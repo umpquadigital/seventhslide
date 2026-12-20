@@ -71,57 +71,6 @@ std::map<std::string, std::int64_t> numbers_by_machine(const json& message, cons
     return out;
 }
 
-/// The numbers of shared log entries or change files in ``view``, by
-/// computer. Throws ``sync::StoreUnreadable`` while the folder cannot be
-/// listed, as the store would: what is asked by them is not answered then.
-const StoreView::Numbers& listed(const StoreView& view, sync::Numbered kind)
-{
-    if (!view.unlisted.empty()) {
-        throw sync::StoreUnreadable(view.unlisted);
-    }
-    return kind == sync::Numbered::Log ? view.log : view.changes;
-}
-
-/// The numbers of ``machine``'s files of ``kind`` in ``view``, lowest first:
-/// of member list entries, those its list was read from. Lives as long as
-/// ``view``.
-const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbered kind, const std::string& machine)
-{
-    static const std::vector<std::int64_t> none;
-    if (kind == sync::Numbered::Members) {
-        const auto& entries = view.members.entries();
-        const auto it = entries.find(machine);
-        return it != entries.end() ? it->second : none;
-    }
-    const auto& by_machine = listed(view, kind);
-    const auto it = by_machine.find(machine);
-    return it != by_machine.end() ? *it->second : none;
-}
-
-/// The computers with files of ``kind`` in ``view``: only these have any
-/// here to list.
-std::set<std::string> machines_here(const StoreView& view, sync::Numbered kind)
-{
-    std::set<std::string> out;
-    if (kind == sync::Numbered::Members) {
-        for (const auto& [machine, numbers] : view.members.entries()) {
-            out.insert(machine);
-        }
-        return out;
-    }
-    for (const auto& [machine, numbers] : listed(view, kind)) {
-        out.insert(machine);
-    }
-    return out;
-}
-
-/// How far ``machine``'s change files were let go of in ``view``; 0 for none.
-std::int64_t dropped_through(const StoreView& view, const std::string& machine)
-{
-    const auto it = view.dropped.find(machine);
-    return it != view.dropped.end() ? it->second : 0;
-}
-
 }  // namespace
 
 Peer::Have Peer::read_have(const json& message)
@@ -167,14 +116,6 @@ bool Peer::lacks(const std::string& uid, const LibraryState& st, const std::stri
            || (fetches_.said(uid, this, name) & FetchTable::flag(FetchTable::Said::Refused)) != 0;
 }
 
-bool Peer::stopped(const std::string& uid, const char* kind, const std::string& machine) const
-{
-    // Of entries, which are taken in turn, one not kept here holds back the
-    // rest; change files are kept out of turn.
-    const bool in_turn = std::string_view(kind) == "member" || std::string_view(kind) == "log";
-    return fetches_.stopped(uid, this, std::string(kind) + "/" + machine + "/", in_turn);
-}
-
 bool Peer::asked(const std::string& uid, const std::string& name) const
 {
     if (is_entry_or_file(name)) {
@@ -212,19 +153,6 @@ bool Peer::fetching(const std::string& uid) const
     }
     const auto st = state_.find(uid);
     return st != state_.end() && (!st->second.requested.empty() || !st->second.storing.empty());
-}
-
-const std::map<std::string, std::int64_t>& Peer::Have::last(sync::Numbered kind) const
-{
-    switch (kind) {
-    case sync::Numbered::Members:
-        return members;
-    case sync::Numbered::Log:
-        return log;
-    case sync::Numbered::Changes:
-        break;
-    }
-    return changes;
 }
 
 std::int64_t Peer::their_last(const std::string& library, sync::Numbered kind,
@@ -334,38 +262,22 @@ try {
         return false;
     }
     // A change file they have and this computer has not, as ``want_more``
-    // would ask for it.
-    const auto may_ask = [&](const std::string& name) { return !blocked(uid, st, name); };
-    std::optional<sync::Gate> files_gate;
-    const auto known = machines_here(*view, sync::Numbered::Changes);
-    for (const auto& [machine, last] : their_have.changes) {
-        if (stopped(uid, store_file_name(StoreFile::Change), machine)) {
-            continue;
+    // would ask for it, whoever is fetching it.
+    std::optional<sync::Gate> gate;
+    const auto may_count = [&](const std::string& machine, std::int64_t n) {
+        if (!gate) {
+            gate.emplace(gate_of(*lib, read));
         }
-        // Listed and read only for a computer with change files here (or let
-        // go of here): of any other, none are here.
-        std::set<std::int64_t> here;
-        std::int64_t dropped = 0;
-        if (known.contains(machine)) {
-            const auto& mine = numbers_here(*view, sync::Numbered::Changes, machine);
-            here.insert(mine.begin(), mine.end());
-            dropped = dropped_through(*view, machine);
-        }
-        // Nor those let go of there: not to be had from them.
-        for (auto n = std::max(dropped, their_have.let_go(machine)) + 1; n <= last; ++n) {
-            if (here.contains(n) || !may_ask(item(StoreFile::Change, machine, n))) {
-                continue;
-            }
-            if (!files_gate) {
-                files_gate.emplace(gate_of(*lib, read));
-            }
-            if (!files_gate->may_count(machine, n)) {
-                break;  // nor any later one of this computer's, for now
-            }
-            return true;
-        }
-    }
-    return false;
+        return gate->may_count(machine, n);
+    };
+    return !plan({.table = fetches_,
+                  .library = uid,
+                  .by = this,
+                  .there = their_have,
+                  .here = *view,
+                  .may_count = may_count,
+                  .coming = true})
+                .changes.empty();
 } catch (const sync::StoreUnreadable&) {
     // Asked from outside the connection's work: a folder that will not list
     // is the library's problem to show, not this connection's to close on.
@@ -608,7 +520,6 @@ void Peer::ask_more(const std::string& uid)
     if (fetches_.quiet(uid, this)) {
         return;
     }
-    const auto& their_have = *st.their_have;
     // Asked again once what was asked for has come. Media and snapshots'
     // parts aside: a video can take an hour, and an edit made after it is not
     // to wait that long.
@@ -616,69 +527,51 @@ void Peer::ask_more(const std::string& uid)
         want_media(uid);
         return;
     }
-    // Halted, the shared log alone: it changes nothing in the library.
+    std::optional<sync::Gate> gate;
+    const auto may_count = [&](const std::string& machine, std::int64_t n) {
+        if (!gate) {
+            gate.emplace(gate_of(*lib, read));
+        }
+        return gate->may_count(machine, n);
+    };
+    // Halted, the shared log alone; where either end is a signage machine,
+    // the member list alone.
     const bool log_only = halted();
+    const bool members_only = list_only(*lib);
+    const auto planned = plan({.table = fetches_,
+                               .library = uid,
+                               .by = this,
+                               .there = *st.their_have,
+                               .here = *view,
+                               .may_count = may_count,
+                               .log_only = log_only,
+                               .members_only = members_only,
+                               .admin_keys = !log_only && !members_only && wants_admin_keys(*lib)});
+    // Claimed, each, as it is asked for.
     const auto now = shared_.now();
+    const auto claim = [&](const std::string& name) { return fetches_.claim(uid, name, this, now); };
     json want{{"type", "want"},           {"library", uid},           {"members", json::array()},
               {"log", json::array()},        {"admin_keys", json::array()}, {"changes", json::array()},
               {"snapshots", json::array()}, {"parts", json::array()},     {"media", json::array()}};
-    int count = 0;
-    // Held here already (held for its media, say), or not to be asked of
-    // this connection now.
-    const auto skip = [&](const std::string& name) {
-        const auto* fetch = fetches_.find(uid, name);
-        return (fetch != nullptr && fetch->owner == this) || blocked(uid, st, name);
-    };
-    const auto numbered = [&](sync::Numbered kind, const char* field, const char* key) {
-        std::optional<sync::Gate> files_gate;
-        // Listed and read only for a computer with files here (or change
-        // files let go of here): of any other, none are here.
-        const auto known = machines_here(*view, kind);
-        for (const auto& [machine, last] : their_have.last(kind)) {
-            if (count >= k_want_batch) {
-                return;
-            }
-            if (stopped(uid, key, machine)) {
-                continue;
-            }
-            std::set<std::int64_t> have_here;
-            // Every one missing here, gaps too: a file can be stored out of
-            // turn (one held for its media while a later one is not). But
-            // for change files let go of as old, here or there: there, one
-            // past that said missing is not there as said, and stops the
-            // asking (``stopped``) with no honest file left behind.
-            std::int64_t from = 1;
-            if (known.contains(machine)) {
-                const auto& mine = numbers_here(*view, kind, machine);
-                have_here.insert(mine.begin(), mine.end());
-                if (kind == sync::Numbered::Changes) {
-                    from = dropped_through(*view, machine) + 1;
-                }
-            }
-            if (kind == sync::Numbered::Changes) {
-                from = std::max(from, their_have.let_go(machine) + 1);
-            }
-            for (std::int64_t n = from; n <= last && count < k_want_batch; ++n) {
-                const auto name = item(key, machine, n);
-                if (have_here.contains(n) || skip(name)) {
-                    continue;
-                }
-                if (kind == sync::Numbered::Changes) {
-                    if (!files_gate) {
-                        files_gate.emplace(gate_of(*lib, read));
-                    }
-                    if (!files_gate->may_count(machine, n)) {
-                        break;  // nor any later one of this computer's, for now
-                    }
-                }
-                if (!fetches_.claim(uid, name, this, now)) {
-                    continue;  // another connection is fetching it
-                }
+    const auto numbered = [&](const std::vector<std::pair<std::string, std::int64_t>>& files, const char* key,
+                              const char* field) {
+        for (const auto& [machine, n] : files) {
+            if (claim(item(key, machine, n))) {
                 want[field].push_back({machine, n});
-                ++count;
             }
         }
     };
+    numbered(planned.log, "log", "log");
+    numbered(planned.members, "member", "members");
+    for (const auto& fp : planned.admin_keys) {
+        if (claim(item("admin_key", fp))) {
+            want["admin_keys"].push_back(fp);
+        }
+    }
+    numbered(planned.changes, store_file_name(StoreFile::Change), "changes");
+    if (planned.snapshot && claim(item(StoreFile::Snapshot, planned.snapshot->machine, planned.snapshot->files))) {
+        want["snapshots"].push_back({planned.snapshot->machine, planned.snapshot->files});
+    }
     // Only what is new: what is on its way is not asked for again.
     const auto asked_more = [&] {
         for (const auto& field : want) {
@@ -688,56 +581,11 @@ void Peer::ask_more(const std::string& uid)
         }
         return false;
     };
-    // Where either end is a signage machine, the member list alone.
-    const bool members_only = list_only(*lib);
-    if (!members_only) {
-        numbered(sync::Numbered::Log, "log", "log");
-    }
-    if (log_only) {
+    if (log_only || members_only) {
         if (asked_more()) {
             send(want);
         }
         return;
-    }
-    numbered(sync::Numbered::Members, "members", "member");
-    if (members_only) {
-        if (asked_more()) {
-            send(want);
-        }
-        return;
-    }
-    if (wants_admin_keys(*lib)) {
-        const auto& mine = view->admin_keys;
-        int keys = 0;
-        for (const auto& fp : their_have.admin_keys) {
-            if (keys >= k_want_batch) {
-                break;
-            }
-            const auto name = item("admin_key", fp);
-            if (std::ranges::find(mine, fp) == mine.end() && !skip(name) && fetches_.claim(uid, name, this, now)) {
-                want["admin_keys"].push_back(fp);
-                ++keys;
-            }
-        }
-    }
-    numbered(sync::Numbered::Changes, "changes", store_file_name(StoreFile::Change));
-    // Only the newest snapshot they have that may be asked for, newer than any
-    // here (``sync::older``), and one at a time: an older one holds nothing
-    // more, and each waits here, index and all, for its parts.
-    if (!fetches_.any(this, uid, item(store_file_name(StoreFile::Snapshot), ""))) {
-        std::optional<sync::SnapshotName> newest;
-        for (const auto& name : their_have.snapshots) {
-            if ((!newest || sync::older(*newest, name)) && !skip(item(StoreFile::Snapshot, name.machine, name.files))) {
-                newest = name;
-            }
-        }
-        if (const auto here = newest_snapshot(*lib); newest && (!here || sync::older(*here, *newest))) {
-            const auto key = item(StoreFile::Snapshot, newest->machine, newest->files);
-            // Fetched by another connection, it is not; nor an older one.
-            if (fetches_.claim(uid, key, this, now)) {
-                want["snapshots"].push_back({newest->machine, newest->files});
-            }
-        }
     }
     ask_parts(uid, want);
     std::set<Peer*> better;

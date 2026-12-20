@@ -205,6 +205,7 @@
 
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
+#include "seventhslide/link/fetch_plan.hpp"
 #include "seventhslide/link/frames.hpp"
 #include "seventhslide/link/media_in.hpp"
 #include "seventhslide/link/outbox.hpp"
@@ -602,37 +603,7 @@ private:
     struct LibraryState;
     struct PartCheck;
 
-    /// What the other end said its store holds of a library (``have``),
-    /// read whole when it came, within bounds (``take_have``).
-    struct Have {
-        /// The last member list entry, shared log entry and change file of
-        /// each computer.
-        std::map<std::string, std::int64_t> members;
-        std::map<std::string, std::int64_t> log;
-        std::map<std::string, std::int64_t> changes;
-        /// How far each computer's change files were let go of there: none
-        /// up to it is asked for, and one past it said missing is not there
-        /// as said.
-        std::map<std::string, std::int64_t> dropped;
-        std::vector<sync::SnapshotName> snapshots;
-        /// The locked admin keys, by fingerprint.
-        std::vector<std::string> admin_keys;
-        /// How far it applied each computer's change files; none while it
-        /// applies nothing (``SyncedLibrary::applied``).
-        std::optional<std::map<std::string, std::int64_t>> applied;
-        /// The library's size there (``SyncedLibrary::size``); 0 when it
-        /// said none.
-        std::int64_t size = 0;
-
-        [[nodiscard]] const std::map<std::string, std::int64_t>& last(sync::Numbered kind) const;
-        /// How far ``machine``'s change files were let go of there; 0 for
-        /// none.
-        [[nodiscard]] std::int64_t let_go(const std::string& machine) const
-        {
-            const auto it = dropped.find(machine);
-            return it != dropped.end() ? it->second : 0;
-        }
-    };
+    using Have = link::Have;
     /// ``message``, a ``have``, read whole: a list longer than any, or
     /// anything in it that is not what it says, is malformed.
     [[nodiscard]] static Have read_have(const nlohmann::json& message);
@@ -670,13 +641,6 @@ private:
     /// Whether ``name`` will not come from the other end: it said it has not
     /// got it, or what it sent of it was refused.
     [[nodiscard]] bool lacks(const std::string& uid, const LibraryState& st, const std::string& name) const;
-    /// Whether nothing more of ``machine``'s numbered files of ``kind``
-    /// ("member", "log", "change") is asked of this connection now: one is
-    /// ``blocked``, but for one said not to be there while others of them
-    /// came (until the other end next says what it has), and for one not kept
-    /// here of change files, which are kept out of turn
-    /// (``FetchTable::stopped``).
-    [[nodiscard]] bool stopped(const std::string& uid, const char* kind, const std::string& machine) const;
     /// Whether ``name`` of ``uid`` is asked of the other end and has not come:
     /// an entry or a file the fetch table holds for this connection at
     /// ``Asked``, anything else in ``requested``.

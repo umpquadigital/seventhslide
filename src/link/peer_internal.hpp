@@ -31,10 +31,6 @@ Q_DECLARE_LOGGING_CATEGORY(lc_link)
 
 using nlohmann::json;
 
-/// The most numbered files (member list entries, shared log entries and
-/// change files, together) one ``want`` asks for, and the most admin keys:
-/// what is asked for again only once they have come.
-inline constexpr int k_want_batch = 200;
 /// The most computers a ``have`` names in each of its lists, and the most
 /// snapshots and admin keys: far more than any library has.
 inline constexpr std::size_t k_have_most = 4096;

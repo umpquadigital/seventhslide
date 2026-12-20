@@ -26,6 +26,7 @@ add_library(seventhslide_link STATIC
     discovery.cpp
     reach.cpp
     admin.cpp
+    fetch_plan.cpp
     fetch_table.cpp
     library_store.cpp
     library_sync.cpp

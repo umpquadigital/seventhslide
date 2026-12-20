@@ -1,0 +1,120 @@
+#pragma once
+
+// What to ask of one connection next (``plan``): worked out from what the
+// other end says it has, what is here, and the fetch table, changing nothing.
+// The connection claims what it gives and asks for it (``Peer::ask_more``);
+// whether a change file is still to come over it is the same rule, asked
+// once (``Peer::coming``).
+//
+// Seam: plain C++20, over the store's view and the gate's word.
+
+#include "seventhslide/link/fetch_table.hpp"
+#include "seventhslide/sync/sync_store.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace seventhslide::link {
+
+struct StoreView;
+
+/// The most numbered files (member list entries, shared log entries and
+/// change files, together) one ``want`` asks for, and the most admin keys:
+/// what is asked for again only once they have come.
+inline constexpr int k_want_batch = 200;
+
+/// What the other end said its store holds of a library (``have``), read
+/// whole when it came, within bounds (``Peer::take_have``).
+struct Have {
+    /// The last member list entry, shared log entry and change file of each
+    /// computer.
+    std::map<std::string, std::int64_t> members;
+    std::map<std::string, std::int64_t> log;
+    std::map<std::string, std::int64_t> changes;
+    /// How far each computer's change files were let go of there: none up to
+    /// it is asked for, and one past it said missing is not there as said.
+    std::map<std::string, std::int64_t> dropped;
+    std::vector<sync::SnapshotName> snapshots;
+    /// The locked admin keys, by fingerprint.
+    std::vector<std::string> admin_keys;
+    /// How far it applied each computer's change files; none while it
+    /// applies nothing (``SyncedLibrary::applied``).
+    std::optional<std::map<std::string, std::int64_t>> applied;
+    /// The library's size there (``SyncedLibrary::size``); 0 when it said
+    /// none.
+    std::int64_t size = 0;
+
+    [[nodiscard]] const std::map<std::string, std::int64_t>& last(sync::Numbered kind) const;
+    /// How far ``machine``'s change files were let go of there; 0 for none.
+    [[nodiscard]] std::int64_t let_go(const std::string& machine) const
+    {
+        const auto it = dropped.find(machine);
+        return it != dropped.end() ? it->second : 0;
+    }
+};
+
+/// What to ask for, of each kind, in the order to ask.
+struct WantPlan {
+    std::vector<std::pair<std::string, std::int64_t>> log;
+    std::vector<std::pair<std::string, std::int64_t>> members;
+    std::vector<std::string> admin_keys;
+    std::vector<std::pair<std::string, std::int64_t>> changes;
+    std::optional<sync::SnapshotName> snapshot;
+
+    [[nodiscard]] bool empty() const
+    {
+        return log.empty() && members.empty() && admin_keys.empty() && changes.empty() && !snapshot;
+    }
+};
+
+/// What ``plan`` is worked out from.
+struct PlanAsk {
+    const FetchTable& table;
+    const std::string& library;
+    /// The connection asked.
+    FetchTable::Owner by = nullptr;
+    const Have& there;
+    const StoreView& here;
+    /// Whether the gate here lets ``machine``'s change file ``n`` in for now:
+    /// none of its later ones is asked for past one it does not. Asked only
+    /// when a change file may be asked for.
+    std::function<bool(const std::string& machine, std::int64_t n)> may_count;
+    /// Halted: the shared log alone, which changes nothing in the library.
+    bool log_only = false;
+    /// A signage machine at either end: the member list alone.
+    bool members_only = false;
+    /// The locked admin keys are asked for too.
+    bool admin_keys = false;
+    /// Whether a change file is still to come over ``by``: the first it has
+    /// that may be asked of it, whoever is fetching it, and nothing else.
+    bool coming = false;
+};
+
+/// The numbers of ``machine``'s files of ``kind`` in ``view``, lowest first:
+/// of member list entries, those its list was read from. Lives as long as
+/// ``view``. Throws ``sync::StoreUnreadable`` for shared log entries and
+/// change files while the folder cannot be listed, as the store would.
+[[nodiscard]] const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbered kind,
+                                                            const std::string& machine);
+/// The computers with files of ``kind`` in ``view``: only these have any
+/// here to list. Throws as ``numbers_here``.
+[[nodiscard]] std::set<std::string> machines_here(const StoreView& view, sync::Numbered kind);
+/// How far ``machine``'s change files were let go of in ``view``; 0 for none.
+[[nodiscard]] std::int64_t dropped_through(const StoreView& view, const std::string& machine);
+
+/// What to ask of ``ask.by`` now: every one missing here, gaps too, of what
+/// it has, but what it said something of (``FetchTable::blocked``), what is
+/// held here already, what another connection is fetching, and any of a
+/// computer it is not to be asked about (``FetchTable::stopped``); at most a
+/// batch of numbered files (``k_want_batch``), and the newest snapshot newer
+/// than any here, while none is fetched over it. Throws
+/// ``sync::StoreUnreadable`` while the folder cannot be listed.
+[[nodiscard]] WantPlan plan(const PlanAsk& ask);
+
+}  // namespace seventhslide::link

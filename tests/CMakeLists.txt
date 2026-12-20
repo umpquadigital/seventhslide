@@ -445,6 +445,7 @@ seventhslide_add_tests(sync
         test_computer_key.cpp
         test_crypto.cpp
         test_discovery.cpp
+        test_fetch_plan.cpp
         test_fetch_table.cpp
         test_fault_store.cpp
         test_lan.cpp
