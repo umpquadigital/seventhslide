@@ -2,8 +2,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "font_fixtures.hpp"
+#include "sparse_file_helpers.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
+#include <seventhslide/fonts/font_file.hpp>
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/box_font.hpp>
 #include <seventhslide/layout/chords.hpp>
@@ -18,6 +21,7 @@
 #include <QImage>
 #include <QPainter>
 
+#include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <string>
@@ -246,6 +250,27 @@ TEST_CASE("QtFontFaces adds each font file to Qt once", "[layout][fonts]")
 
     faces.clear_cache();
     CHECK(added(plain) == before);
+}
+
+TEST_CASE("A library's font file larger than any font is not read", "[layout][fonts]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const auto font = seventhslide::test::fixture_font("SSFixturePlain-Regular.ttf");
+    // A file of its own: Qt may hold one it loaded open.
+    const auto large = dir.path / "large.ttf";
+    std::filesystem::copy_file(font, large);
+    seventhslide::test::lengthen_unstored(
+        large, static_cast<std::uint64_t>(seventhslide::fonts::k_max_font_file_bytes) + 1);
+    const auto loads = [](const std::filesystem::path& file) {
+        auto loaded = seventhslide::layout::QtFontFaces::load_file({.path = file});
+        if (loaded.qt_font_id >= 0) {
+            QFontDatabase::removeApplicationFont(loaded.qt_font_id);
+        }
+        return loaded.loaded;
+    };
+    CHECK(loads(font));
+    CHECK_FALSE(loads(large));
 }
 
 TEST_CASE("Text never takes a face of the family's name from the system", "[layout][fonts]")

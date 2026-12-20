@@ -36,6 +36,9 @@ constexpr std::uint16_t k_name_subfamily = 2;
 constexpr std::uint32_t k_collection_header_bytes = 12;
 /// More faces than any collection has; a file saying otherwise is damaged.
 constexpr std::uint32_t k_max_collection_faces = 1024;
+/// More tables than any face has (about fifty are defined). Every face of a
+/// collection may name one directory, so checking costs faces times tables.
+constexpr std::size_t k_max_tables = 512;
 
 constexpr std::string_view k_damaged = "This font file is damaged.";
 
@@ -100,7 +103,8 @@ struct Sfnt {
         return std::nullopt;
     }
     const std::size_t count = u16_at(file, base + 4);
-    if (count == 0 || (file.size() - base - k_sfnt_header_bytes) / k_table_record_bytes < count) {
+    if (count == 0 || count > k_max_tables
+        || (file.size() - base - k_sfnt_header_bytes) / k_table_record_bytes < count) {
         return std::nullopt;
     }
     for (std::size_t i = 0; i < count; ++i) {
@@ -441,14 +445,22 @@ struct StyleWords {
     return true;
 }
 
-[[nodiscard]] FontFileRead read_collection(std::string_view file)
-{
+/// A font file's faces, all but their bytes, and the tables of each; or why it
+/// is refused, with neither.
+struct Checked {
     FontFileRead read;
-    const auto refuse = [&](std::string_view why) {
-        FontFileRead refused;
-        refused.refusal = why;
-        return refused;
-    };
+    std::vector<Sfnt> fonts;
+};
+
+[[nodiscard]] Checked refuse(std::string_view why)
+{
+    Checked refused;
+    refused.read.refusal = why;
+    return refused;
+}
+
+[[nodiscard]] Checked check_collection(std::string_view file)
+{
     if (file.size() < k_collection_header_bytes) {
         return refuse(k_damaged);
     }
@@ -457,9 +469,7 @@ struct StyleWords {
         || (file.size() - k_collection_header_bytes) / 4 < count) {
         return refuse(k_damaged);
     }
-    // Every face is checked before any is copied out: only then are the bytes
-    // these tables come to known to be reasonable.
-    std::vector<Sfnt> fonts;
+    Checked out;
     std::int64_t total = 0;
     for (std::uint32_t i = 0; i < count; ++i) {
         auto sfnt = read_sfnt(file, u32_at(file, k_collection_header_bytes + i * 4));
@@ -468,7 +478,7 @@ struct StyleWords {
         }
         auto face = face_of(*sfnt);
         if (!face.refusal.empty()) {
-            return face;
+            return refuse(face.refusal);
         }
         std::int64_t bytes = 0;
         for (const auto& [tag, table] : sfnt->tables) {
@@ -481,43 +491,56 @@ struct StyleWords {
         if (total > k_max_collection_face_bytes) {
             return refuse("This font collection is too large.");
         }
-        read.faces.push_back(std::move(face.faces.front()));
-        fonts.push_back(std::move(*sfnt));
+        out.read.faces.push_back(std::move(face.faces.front()));
+        out.fonts.push_back(std::move(*sfnt));
     }
-    if (!settle_slots(read.faces)) {
+    if (!settle_slots(out.read.faces)) {
         return refuse("This font collection has the same font in it twice.");
     }
-    for (std::size_t i = 0; i < fonts.size(); ++i) {
-        read.faces[i].bytes = file_of(fonts[i]);
+    return out;
+}
+
+[[nodiscard]] bool is_collection(std::string_view file)
+{
+    return file.starts_with("ttcf");
+}
+
+[[nodiscard]] Checked check(std::string_view bytes)
+{
+    const auto tag = bytes.substr(0, 4);
+    if (tag == "wOFF" || tag == "wOF2") {
+        return refuse("This is a font for web pages. Use the desktop version, a TTF or OTF file.");
     }
-    return read;
+    if (is_collection(bytes)) {
+        return check_collection(bytes);
+    }
+    auto sfnt = read_sfnt(bytes, 0);
+    if (!sfnt) {
+        return refuse(is_sfnt_version(tag) ? k_damaged : "This is not a font file.");
+    }
+    Checked out;
+    out.read = face_of(*sfnt);
+    if (out.read.refusal.empty()) {
+        out.fonts.push_back(std::move(*sfnt));
+    }
+    return out;
 }
 
 }  // namespace
 
+FontFileRead check_font_file(std::string_view bytes)
+{
+    return check(bytes).read;
+}
+
 FontFileRead read_font_file(std::string_view bytes)
 {
-    const auto tag = bytes.substr(0, 4);
-    if (tag == "wOFF" || tag == "wOF2") {
-        FontFileRead read;
-        read.refusal = "This is a font for web pages. Use the desktop version, a TTF or OTF file.";
-        return read;
+    auto checked = check(bytes);
+    auto& faces = checked.read.faces;
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        faces[i].bytes = is_collection(bytes) ? file_of(checked.fonts[i]) : std::string(bytes);
     }
-    if (tag == "ttcf") {
-        return read_collection(bytes);
-    }
-    const auto sfnt = read_sfnt(bytes, 0);
-    if (!sfnt) {
-        FontFileRead read;
-        read.refusal = is_sfnt_version(tag) ? std::string(k_damaged)
-                                            : std::string("This is not a font file.");
-        return read;
-    }
-    auto read = face_of(*sfnt);
-    if (read.refusal.empty()) {
-        read.faces.front().bytes = bytes;
-    }
-    return read;
+    return std::move(checked.read);
 }
 
 }  // namespace seventhslide::fonts

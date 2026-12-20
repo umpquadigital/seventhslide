@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+using seventhslide::fonts::check_font_file;
 using seventhslide::fonts::read_font_file;
 using seventhslide::test::fixture_font;
 
@@ -39,6 +40,28 @@ std::uint16_t u16_at(std::string_view d, std::size_t at)
 {
     return static_cast<std::uint16_t>((static_cast<unsigned char>(d[at]) << 8)
                                       | static_cast<unsigned char>(d[at + 1]));
+}
+
+/// ``check_font_file`` finds what ``read_font_file`` does in ``bytes``, and
+/// makes no face's file.
+void check_agrees(std::string_view bytes)
+{
+    const auto read = read_font_file(bytes);
+    const auto checked = check_font_file(bytes);
+    CHECK(checked.refusal == read.refusal);
+    REQUIRE(checked.faces.size() == read.faces.size());
+    for (std::size_t i = 0; i < read.faces.size(); ++i) {
+        const auto& is = checked.faces[i];
+        const auto& was = read.faces[i];
+        CHECK(is.bytes.empty());
+        CHECK_FALSE(was.bytes.empty());
+        CHECK(is.family == was.family);
+        CHECK(is.style == was.style);
+        CHECK(is.extension == was.extension);
+        CHECK(is.bold == was.bold);
+        CHECK(is.italic == was.italic);
+        CHECK(is.variable == was.variable);
+    }
 }
 
 /// ``font`` with its ``tag`` table no longer called that.
@@ -263,6 +286,23 @@ TEST_CASE("What is not a usable font is refused, in words for people", "[fonts]"
           != std::string::npos);
 }
 
+TEST_CASE("A font file is checked without making its faces' files", "[fonts]")
+{
+    const auto font = fixture("SSFixtureSans-Regular.ttf");
+    for (const auto* file : {"SSFixtureSans-Regular.ttf", "SSFixtureSans-Bold.ttf",
+                             "SSFixtureCollection.ttc"}) {
+        INFO(file);
+        check_agrees(fixture(file));
+        CHECK(check_font_file(fixture(file)).refusal.empty());
+    }
+    for (const auto& refused :
+         {std::string("Dear friends"), std::string("wOF2 and the rest of it"), std::string("ttcf"),
+          font.substr(0, 40), without_table(font, "glyf")}) {
+        check_agrees(refused);
+        CHECK_FALSE(check_font_file(refused).refusal.empty());
+    }
+}
+
 TEST_CASE("Damaged font files are read without reading past them", "[fonts]")
 {
     for (const auto* file : {"SSFixtureSans-Regular.ttf", "SSFixtureCollection.ttc"}) {
@@ -425,7 +465,34 @@ TEST_CASE("A collection pointing many tables at one is refused before it is copi
         return file;
     };
     // One face larger than any font file.
-    CHECK(read_font_file(crafted(1, 4000)).refusal == "This font file is damaged.");
+    CHECK(read_font_file(crafted(1, 400)).refusal == "This font file is damaged.");
     // Each face possible, all of them together not.
     CHECK(read_font_file(crafted(6, 200)).refusal == "This font collection is too large.");
+    CHECK(check_font_file(crafted(6, 200)).refusal == "This font collection is too large.");
+}
+
+TEST_CASE("A font with more tables than any font has is damaged", "[fonts]")
+{
+    // Tables with nothing in them, so that only how many there are counts.
+    const auto with_tables = [](std::size_t tables) {
+        auto font = fixture("SSFixtureSans-Regular.ttf");
+        const std::size_t own = u16_at(font, 4);
+        const auto more = tables - own;
+        std::string records;
+        for (std::size_t i = 0; i < more; ++i) {
+            put_u32(records, 0x41000000U + static_cast<std::uint32_t>(i));
+            records.append(12, '\0');
+        }
+        for (std::size_t i = 0; i < own; ++i) {
+            const auto at = 12 + i * 16 + 8;
+            set_u32(font, at, u32_at(font, at) + static_cast<std::uint32_t>(records.size()));
+        }
+        std::string count;
+        put_u16(count, static_cast<std::uint16_t>(tables));
+        font.replace(4, 2, count);
+        font.insert(12 + own * 16, records);
+        return font;
+    };
+    CHECK(check_font_file(with_tables(512)).refusal.empty());
+    CHECK(check_font_file(with_tables(513)).refusal == "This font file is damaged.");
 }

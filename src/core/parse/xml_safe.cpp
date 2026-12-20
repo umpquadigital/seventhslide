@@ -4,10 +4,6 @@
 
 #include <pugixml.hpp>
 
-#include <fstream>
-#include <sstream>
-#include <stdexcept>
-
 namespace seventhslide::parse {
 
 bool has_forbidden_doctype(std::string_view data) noexcept
@@ -47,17 +43,6 @@ bool nests_too_deep(const pugi::xml_document& doc)
     pugi::xml_node root = doc;
     root.traverse(check);
     return check.too_deep;
-}
-
-std::string read_file_bytes(const std::filesystem::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        throw std::runtime_error("cannot open file");
-    }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
 }
 
 }  // namespace seventhslide::parse

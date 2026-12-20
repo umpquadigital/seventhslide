@@ -133,8 +133,8 @@ QtFontFaces::FaceEntry QtFontFaces::load_face(const fonts::FontMatch& match)
     // A library's file may have come by sync from anyone, and the font engine is
     // not the place to find out what it holds. What the program ships is known.
     if (!qpath.startsWith(QLatin1Char(':'))) {
-        const auto bytes = util::read_file(match.path);
-        if (!bytes || !fonts::read_font_file(*bytes).refusal.empty()) {
+        const auto bytes = util::read_file(match.path, fonts::k_max_font_file_bytes);
+        if (!bytes || !fonts::check_font_file(*bytes).refusal.empty()) {
             return face;
         }
     }

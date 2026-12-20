@@ -9,7 +9,7 @@
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/song_xml.hpp>
-#include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/read_file.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
@@ -389,10 +389,11 @@ SongFile read_song_file(const std::filesystem::path& path)
         out.error = k_not_recognized;
         return out;
     }
+    out.error = "Could not read file";
     try {
-        return read_song_bytes(name, read_file_bytes(path));
+        const auto bytes = util::read_file(path, k_max_song_file_bytes);
+        return bytes ? read_song_bytes(name, *bytes) : out;
     } catch (const std::exception&) {
-        out.error = "Could not read file";
         return out;
     }
 }
