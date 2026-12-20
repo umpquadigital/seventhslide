@@ -21,6 +21,12 @@ namespace seventhslide::parse {
 [[nodiscard]] std::vector<ImportedSong> read_opensong(std::string_view xml,
                                                       std::string_view fallback_title);
 
+/// Whether ``lines`` hold a ChordPro directive. Unless the file is
+/// ``named_chordpro`` by its extension, only a directive nothing else writes
+/// counts, as plain text puts notes in braces ("{Repeat chorus}").
+[[nodiscard]] bool has_chordpro_directive(const std::vector<std::string_view>& lines,
+                                          bool named_chordpro);
+
 /// ChordPro, one or more songs (``{new_song}``).
 [[nodiscard]] std::vector<ImportedSong> read_chordpro(std::string_view text,
                                                       std::string_view fallback_title);

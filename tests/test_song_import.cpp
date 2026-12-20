@@ -191,6 +191,43 @@ TEST_CASE("detect_song_format goes by content first", "[parse][song_import]")
     CHECK(detect_song_format("a.txt", "T\n\nWords {not a directive} here") == SongFormat::PlainText);
 }
 
+TEST_CASE("A line in braces makes a song ChordPro only when nothing else writes it",
+          "[parse][song_import]")
+{
+    using seventhslide::parse::detect_song_format;
+    for (const auto* line :
+         {"{title: T}", "{Title:T}", "{title Amazing Grace}", "{title-guitar: T}", "{soc}",
+          "{start_of_bridge}", "{start_of_verse Verse 2}", "{start_of_verse\tVerse 2}", "{eoc}", "{new_song}",
+          "{new_page}", "{comment: Slowly}", "{c: Slowly}", "{key: G}", "{meta: key G}",
+          "{define: G frets 3 2 0 0 0 3}"}) {
+        INFO(line);
+        CHECK(detect_song_format("a.txt", std::string("Words\n") + line + "\n") == SongFormat::ChordPro);
+    }
+    for (const auto* line : {"{Repeat chorus}", "{Repeat chorus}\nWords\n{Repeat chorus}", "{Chorus}",
+                             "{Chorus x2}", "{Verse 1}", "{x2}", "{2x}", "{Key change}", "{C}",
+                             "{Repeat: chorus}"}) {
+        INFO(line);
+        const auto text = std::string("Words\n") + line + "\n";
+        CHECK(detect_song_format("a.txt", text) == SongFormat::PlainText);
+        // A file named as ChordPro is, whatever its directives are.
+        CHECK(detect_song_format("a.cho", text) == SongFormat::ChordPro);
+    }
+    CHECK(detect_song_format("a.cho", "Words") == SongFormat::PlainText);
+}
+
+TEST_CASE("A note in braces leaves a plain text song its sections", "[parse][song_import]")
+{
+    const auto file = read_song_bytes(
+        "a.txt", "Title\n\nVerse 1\nOne\n\nChorus\nTwo\n{Repeat chorus}\n\nVerse 2\nThree\n\n{Chorus x2}\n");
+    REQUIRE(file.songs.size() == 1);
+    CHECK(file.songs[0].format == SongFormat::PlainText);
+    const auto& song = file.songs[0].song;
+    CHECK(song.title == "Title");
+    CHECK(song.lyrics
+          == "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n{Repeat chorus}\n\n---[Verse:2]---\nThree");
+    CHECK(song.verse_order == "v1 c1 v2 c1");
+}
+
 TEST_CASE("read_song_bytes names what it cannot read", "[parse][song_import]")
 {
     const auto presenter = read_song_bytes("Sunday.pro", std::string_view("\x0a\x05hello\0\x12", 9));

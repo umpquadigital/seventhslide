@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -182,19 +183,12 @@ void take_leading_key_marker(ImportedSong& imported)
                                 + (old.empty() ? "" : ", not " + old));
 }
 
-/// A line that is a ChordPro directive: ``{name}`` or ``{name: value}``,
-/// the name letters and underscores (and a selector's ``-``).
-[[nodiscard]] bool is_chordpro_directive(std::string_view line)
+/// ChordPro's own extensions.
+[[nodiscard]] bool names_chordpro(std::string_view extension)
 {
-    const auto t = util::trim_view(line);
-    if (t.size() < 3 || t.front() != '{' || t.back() != '}') {
-        return false;
-    }
-    std::size_t i = 1;
-    while (i < t.size() && (util::is_alpha(t[i]) || t[i] == '_' || t[i] == '-')) {
-        ++i;
-    }
-    return i > 1 && (t[i] == '}' || t[i] == ':' || t[i] == ' ');
+    static constexpr std::string_view k_extensions[] = {".cho",      ".crd",   ".chopro",
+                                                        ".chordpro", ".chord", ".pro"};
+    return std::ranges::find(k_extensions, extension) != std::end(k_extensions);
 }
 
 /// Programs whose song files this app knows of but cannot read yet, by
@@ -289,7 +283,7 @@ SongFormat detect_song_format(std::string_view name, std::string_view text)
                        [](std::string_view l) { return util::starts_with_ci(l, "Words="); })) {
         return SongFormat::SongSelectUsr;
     }
-    if (std::any_of(lines.begin(), lines.end(), is_chordpro_directive)) {
+    if (has_chordpro_directive(lines, names_chordpro(ext))) {
         return SongFormat::ChordPro;
     }
     if (ccli_footer_start(lines) < lines.size()) {
