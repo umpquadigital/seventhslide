@@ -4,7 +4,6 @@
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
-#include "seventhslide/db/song_repository.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -26,12 +25,9 @@ model::ServiceItem item_from_row(QSqlQuery& q)
 {
     model::ServiceItem item;
     item.item_id = q.value(0).toLongLong();
-    if (!q.value(1).isNull()) {
-        item.song_id = q.value(1).toLongLong();
-    }
-    item.order_num = q.value(2).toLongLong();
-    item.item_type = q.value(3).toString().toStdString();
-    item.data = parse_json_text(q.value(4).toString(), nlohmann::json::object());
+    item.order_num = q.value(1).toLongLong();
+    item.item_type = q.value(2).toString().toStdString();
+    item.data = parse_json_text(q.value(3).toString(), nlohmann::json::object());
     if (!item.data.is_object()) {
         item.data = nlohmann::json::object();
     }
@@ -84,13 +80,6 @@ std::optional<std::string> service_at_from_text(std::string_view text)
         return std::nullopt;
     }
     return dt.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
-}
-
-nlohmann::json song_to_service_snapshot(const model::Song& song, bool user_modified)
-{
-    auto snapshot = song.to_json();
-    snapshot["user_modified"] = user_modified;
-    return snapshot;
 }
 
 std::int64_t ServiceRepository::create_service(std::string_view name)
@@ -179,18 +168,16 @@ std::vector<model::Service> ServiceRepository::list_services()
 std::int64_t ServiceRepository::add_item(std::int64_t service_id,
                                          std::string_view item_type,
                                          const nlohmann::json& data,
-                                         std::optional<std::int64_t> song_id,
                                          std::optional<int> at_index)
 {
     Transaction tx(db_);
     const auto orders = insert_orders(db_, {"service_items", "order_num", "service_id", service_id},
                                       at_index, 1);
     const auto sql = QStringLiteral(
-        "INSERT INTO service_items (service_id, song_id, order_num, item_type, data) "
-        "VALUES (?, ?, ?, ?, ?)");
+        "INSERT INTO service_items (service_id, order_num, item_type, data) "
+        "VALUES (?, ?, ?, ?)");
     exec(db_, sql,
          {static_cast<qint64>(service_id),
-          sql_id(song_id),
           static_cast<qint64>(orders.front()),
           sql_text(item_type),
           json_to_qstring(data)},
@@ -258,7 +245,7 @@ void ServiceRepository::replace_item_data(std::int64_t item_id, const nlohmann::
 std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_id)
 {
     const auto sql = QStringLiteral(
-        "SELECT id, song_id, order_num, item_type, data FROM service_items WHERE id = ?");
+        "SELECT id, order_num, item_type, data FROM service_items WHERE id = ?");
     auto q = exec(db_, sql, {static_cast<qint64>(item_id)}, "get item");
     if (!q.next()) {
         return std::nullopt;
@@ -269,7 +256,7 @@ std::optional<model::ServiceItem> ServiceRepository::get_item(std::int64_t item_
 std::vector<model::ServiceItem> ServiceRepository::list_items(std::int64_t service_id)
 {
     const auto sql = QStringLiteral(
-        "SELECT id, song_id, order_num, item_type, data FROM service_items "
+        "SELECT id, order_num, item_type, data FROM service_items "
         "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
     auto q = exec(db_, sql, {static_cast<qint64>(service_id)}, "list items");
     std::vector<model::ServiceItem> out;
@@ -288,38 +275,6 @@ int ServiceRepository::item_count(std::int64_t service_id)
                    QString::fromUtf8(model::k_item_type_divider)},
                   "count items");
     return q.next() ? q.value(0).toInt() : 0;
-}
-
-void ServiceRepository::detach_songs(const std::vector<std::int64_t>& song_ids)
-{
-    if (song_ids.empty()) {
-        return;
-    }
-    Transaction tx(db_);
-    std::vector<std::pair<std::int64_t, nlohmann::json>> updates;
-    {
-        auto q = exec(db_,
-                      QStringLiteral("SELECT id, data FROM service_items "
-                                     "WHERE item_type = 'song' AND song_id IN %1")
-                          .arg(id_in_list(song_ids)),
-                      {}, "detach select");
-        while (q.next()) {
-            auto snap = parse_json_text(q.value(1).toString(), nlohmann::json::object());
-            if (!snap.is_object()) {
-                snap = nlohmann::json::object();
-            }
-            // The row keeps its snapshot but is no longer tied to the library.
-            snap["user_modified"] = true;
-            updates.emplace_back(q.value(0).toLongLong(), std::move(snap));
-        }
-    }
-    auto upd = prepare(
-        db_, QStringLiteral("UPDATE service_items SET song_id = NULL, data = ? WHERE id = ?"),
-        "detach update");
-    for (const auto& [item_id, snap] : updates) {
-        exec(upd, {json_to_qstring(snap), static_cast<qint64>(item_id)}, "detach update");
-    }
-    tx.commit();
 }
 
 }  // namespace seventhslide::db

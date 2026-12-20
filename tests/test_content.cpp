@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/key.hpp>
@@ -146,26 +145,17 @@ TEST_CASE("Song authors read name and role objects", "[model][content]")
     REQUIRE(Song::from_json(s.to_json()).authors == s.authors);
 }
 
-TEST_CASE("A song row plays exactly the song it was snapshotted from", "[model][content]")
+TEST_CASE("A song row plays exactly the song it was copied from", "[model][content]")
 {
-    auto song = sample_song();
-    song.id = 5;
+    const auto song = sample_song();
 
     ServiceItem it;
     it.item_id = 10;
-    it.song_id = 5;
     it.item_type = std::string{k_item_type_song};
-    it.data = seventhslide::db::song_to_service_snapshot(song, false);
+    it.data = song.to_json();
     REQUIRE(it.song() == song);
     REQUIRE(it.title() == "Holy Holy");
     REQUIRE(it.theme_map() == song.theme_map);
-    REQUIRE_FALSE(it.has_overrides());  // user_modified false
-
-    it.data["user_modified"] = true;
-    REQUIRE(it.has_overrides());
-    // A snapshot from before the flag existed counts as edited.
-    it.data.erase("user_modified");
-    REQUIRE(it.has_overrides());
 
     // What the row shows follows the stored data, with nothing to refresh.
     it.data["title"] = "Renamed";
@@ -177,12 +167,9 @@ TEST_CASE("ServiceItem titles per kind", "[model][content]")
 {
     ServiceItem bible;
     bible.item_type = std::string{k_item_type_bible};
-    bible.data = {{"ref", "John 3:16"}, {"bible_id", 1}, {"book", "John"},
+    bible.data = {{"ref", "John 3:16"}, {"book", "John"},
                   {"chapter", 3}, {"verse_start", 16}, {"verse_end", 16}};
     REQUIRE(bible.title() == "John 3:16");
-    REQUIRE_FALSE(bible.has_overrides());
-    bible.data["theme_map"] = {{"Main", {{"bible", {{"theme", "t"}}}}}};
-    REQUIRE(bible.has_overrides());
 
     ServiceItem video;
     video.item_type = std::string{k_item_type_video};
@@ -218,13 +205,11 @@ TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
     // A Freeform row's look lives in its document, not in a theme map.
     const auto themed = freeform({{"name", "X"}, {"theme_map", {{"Main", {{"song", {{"bg", "b"}}}}}}}});
     REQUIRE(themed.theme_map().empty());
-    REQUIRE_FALSE(themed.has_overrides());
 }
 
 TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")
 {
     BiblePassage p;
-    p.bible_id = 2;
     p.book = "Romans";
     p.chapter = 8;
     p.verse_start = 28;
@@ -239,7 +224,6 @@ TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")
     REQUIRE(again.ref == "Romans 8:28-29");
     REQUIRE(again.version == "ESV");
     REQUIRE(again.verses == p.verses);
-    REQUIRE(*again.bible_id == 2);
 }
 
 // Stored passages are read tolerantly: a wrong type reads as absent instead of

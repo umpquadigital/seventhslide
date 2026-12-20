@@ -485,7 +485,6 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto song_row = services->add_item(service_id, model::k_item_type_song, song_data);
     (void)services->add_item(service_id, model::k_item_type_divider, nlohmann::json{{"title", "Sermon"}});
     model::WebPage page;
-    page.id = 99;
     page.name = "Giving";
     page.url = "https://example.org/give";
     (void)services->add_item(service_id, model::k_item_type_web, model::web_item_data(page));
@@ -497,8 +496,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto video_row = services->add_item(service_id, model::k_item_type_video,
                                               model::playback_item_data("v1.mp4", "Welcome loop", true));
     (void)services->add_item(service_id, model::k_item_type_image_folder,
-                             nlohmann::json{{"folder_id", 7}, {"folder_name", "Notices"},
-                                            {"images", {"p1.png", "p2.png"}}});
+                             nlohmann::json{{"folder_name", "Notices"}, {"images", {"p1.png", "p2.png"}}});
     // Fades on its output, and on one the library no longer has.
     services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
                                                    {"gone", {{"overlap_ms", 100}}}});
@@ -531,7 +529,6 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         CHECK(rows[0].kind == model::ContentKind::Song);
         CHECK(rows[0].also_play == std::vector<std::size_t>{4});
         CHECK(rows[0].stack_id == "lyrics");
-        CHECK_FALSE(rows[2].data.contains("page_id"));
         CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
         REQUIRE(rows[4].files.size() == 1);
         CHECK(opened->package->find(rows[4].files[0]) != nullptr);
@@ -583,7 +580,6 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK_FALSE(rows[0].data.contains("stack_id"));
     CHECK(model::service_item_also_play(rows[0]) == std::vector<std::int64_t>{*rows[4].item_id});
     CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
-    CHECK_FALSE(rows[2].data.contains("page_id"));
 
     // The video is the library's, in a folder named for the service.
     const auto video = rows[4].data["filename"].get<std::string>();
@@ -595,8 +591,11 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     // The pictures, in a folder of their own beneath the service's.
     const auto pictures = rows[5].data["images"];
     REQUIRE(pictures.size() == 2);
-    const auto folder_id = rows[5].data["folder_id"].get<std::int64_t>();
-    CHECK(to.media_repo()->list_folder_items(MediaKind::Image, folder_id).size() == 2);
+    const auto folders = to.media_repo()->folders(MediaKind::Image).list();
+    const auto notices = std::ranges::find(folders, std::string("Notices"), &model::Folder::name);
+    REQUIRE(notices != folders.end());
+    CHECK(notices->parent_id.has_value());
+    CHECK(to.media_repo()->list_folder_items(MediaKind::Image, *notices->id).size() == 2);
     // The song, as Freeform, on the output here.
     const auto doc = ff::load_document(rows[0].data["document"], "Test Song");
     REQUIRE(doc);
@@ -949,8 +948,7 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "One"));
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p2.png", "Two"));
     (void)services->add_item(service_id, model::k_item_type_image_folder,
-                             nlohmann::json{{"folder_id", 3}, {"folder_name", "Notices"},
-                                            {"images", {"p3.png", "p4.png", "p1.png"}}});
+                             nlohmann::json{{"folder_name", "Notices"}, {"images", {"p3.png", "p4.png", "p1.png"}}});
     auto& exporter = *from.exporter();
     const auto file = out.path / "Morning.zip";
     REQUIRE(wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)))
@@ -978,8 +976,10 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     const auto green_name = rows[0].data["filename"].get<std::string>();
     CHECK(rows[1].data["filename"] == green_name);
     // Blue, the library's own red, then green: in the row's order.
-    const auto folder_id = rows[2].data["folder_id"].get<std::int64_t>();
-    const auto in_folder = to.media_repo()->list_folder_items(MediaKind::Image, folder_id);
+    const auto folders = to.media_repo()->folders(MediaKind::Image).list();
+    const auto notices = std::ranges::find(folders, std::string("Notices"), &model::Folder::name);
+    REQUIRE(notices != folders.end());
+    const auto in_folder = to.media_repo()->list_folder_items(MediaKind::Image, *notices->id);
     REQUIRE(in_folder.size() == 3);
     CHECK(in_folder[1].filename == "own-red.png");
     CHECK(in_folder[2].filename == green_name);

@@ -91,8 +91,7 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
     SECTION("image folder service item lists its images under 'images'")
     {
         (void)services.add_item(sid, "image_folder",
-                                {{"folder_id", 1},
-                                 {"folder_name", "F"},
+                                {{"folder_name", "F"},
                                  {"images", nlohmann::json::array({"b.png", "a.png"})}});
         REQUIRE(referenced(media, "a.png"));
         REQUIRE(referenced(media, "b.png"));
@@ -160,7 +159,7 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     const auto image = services.add_item(sid, "image", {{"filename", "a.png"}});
     const auto folder_item = services.add_item(
         sid, "image_folder",
-        {{"folder_id", 1}, {"images", nlohmann::json::array({"b.png", "images/a.png"})}});
+        {{"images", nlohmann::json::array({"b.png", "images/a.png"})}});
     const auto in_service = services.add_item(
         sid, "freeform", {{"document", doc_with_image("a.png", "/static/images/a.png")}});
     const auto other = services.add_item(sid, "image", {{"filename", "keep.png"}});
@@ -354,7 +353,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     REQUIRE(sid > 0);
     (void)facade.service_repo()->add_item(
         sid, "image_folder",
-        {{"folder_id", folder}, {"folder_name", "Pack"}, {"images", nlohmann::json::array({"in-folder-item.png"})}});
+        {{"folder_name", "Pack"}, {"images", nlohmann::json::array({"in-folder-item.png"})}});
     seventhslide::model::FreeformItem promo;
     promo.name = "Promo";
     promo.document = doc_with_image("in-freeform.png");

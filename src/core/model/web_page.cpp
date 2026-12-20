@@ -145,15 +145,11 @@ WebPage normalized(WebPage page)
 
 nlohmann::json web_item_data(const WebPage& page)
 {
-    nlohmann::json j = {{"name", page.name},
-                        {"url", page.url},
-                        {"width", page.width},
-                        {"height", page.height},
-                        {"zoom", page.zoom}};
-    if (page.id) {
-        j["page_id"] = *page.id;
-    }
-    return j;
+    return {{"name", page.name},
+            {"url", page.url},
+            {"width", page.width},
+            {"height", page.height},
+            {"zoom", page.zoom}};
 }
 
 WebPage web_page_from_item_data(const nlohmann::json& data)
@@ -161,9 +157,6 @@ WebPage web_page_from_item_data(const nlohmann::json& data)
     WebPage page;
     if (!data.is_object()) {
         return page;
-    }
-    if (const auto id = data.find("page_id"); id != data.end() && id->is_number_integer()) {
-        page.id = id->get<std::int64_t>();
     }
     page.url = json::str_or(data, "url");
     if (const auto name = data.find("name"); name != data.end() && name->is_string()) {

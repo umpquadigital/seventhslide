@@ -25,8 +25,8 @@
 //        "before": {"tags": "[\"Easter\"]"}, "document": {...}},
 //       {"table": "songs", "key": "<uid>", "deleted": true,
 //        "base": {"title": [12, "<machine id>"], ...},
-//        "referrers": [{"table": "service_items", "key": "<uid>",
-//                       "versions": {"song_id": [9, "<machine id>"], ...}}]}
+//        "referrers": [{"table": "style_profiles", "key": "<uid>",
+//                       "versions": {"data": [9, "<machine id>"], ...}}]}
 //     ]
 //   }
 //

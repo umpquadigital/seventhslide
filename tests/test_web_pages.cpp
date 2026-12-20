@@ -117,7 +117,6 @@ TEST_CASE("A web page's item carries a snapshot of the page", "[web]")
     CHECK(seventhslide::model::content_kind_from_string("web") == ContentKind::Web);
 
     WebPage p = page("Countdown", "https://example.com/countdown");
-    p.id = 7;
     p.width = 1280;
     p.height = 720;
     p.zoom = 1.5;

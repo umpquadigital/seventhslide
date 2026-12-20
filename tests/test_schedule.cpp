@@ -129,8 +129,8 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
         CHECK(e.starts_at.empty());
         CHECK(e.ends_at.empty());
         CHECK(e.speed_ms == seventhslide::signage::default_speed_ms(e.item_type));
-        // Nothing of the library it came from, nor how it plays.
-        for (const auto* gone : {"song_id", "bible_id", "folder_id", "page_id", "autoplay", "loop"}) {
+        // Nothing of how it played in the library.
+        for (const auto* gone : {"autoplay", "loop"}) {
             CHECK_FALSE(e.data.contains(gone));
         }
     }

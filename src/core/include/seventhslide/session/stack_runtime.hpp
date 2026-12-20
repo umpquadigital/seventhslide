@@ -103,7 +103,6 @@ struct LiveMediaContent {
 };
 
 struct ImagePlaylist {
-    std::optional<std::int64_t> folder_id;
     std::string folder_name;
     std::vector<std::string> images;
     int index = 0;

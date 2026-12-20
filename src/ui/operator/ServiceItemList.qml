@@ -87,7 +87,6 @@ ListView {
         // The rest of the ghost's face, and how many rows go with it.
         property bool dragIsDivider: false
         property bool dragIsLive: false
-        property bool dragHasOverrides: false
         property int dragMoveCount: 1
 
         /// Pick up ``rowItem`` (and the rows selected with it), grabbed at
@@ -99,7 +98,6 @@ ListView {
             itemList.dragMoveCount = n
             itemList.dragIsDivider = n > 1 ? false : rowItem.isDivider
             itemList.dragIsLive = rowItem.selected
-            itemList.dragHasOverrides = n > 1 ? false : rowItem.hasOverrides && !rowItem.entry
             itemList.reorder.start(n > 1 ? qsTr("%n item(s)", "", n) : rowItem.title,
                                    n > 1 ? "" : rowItem.iconKind,
                                    n > 1 ? 0 : rowItem.displayNumber, grabX, grabY)
@@ -118,7 +116,6 @@ ListView {
             required property int itemIndex
             required property var itemId
             required property bool selected
-            required property bool hasOverrides
             required property int displayNumber
             required property var folderImages
             required property string mediaFile
@@ -296,15 +293,6 @@ ListView {
                         text: String(row.images.length)
                         color: row.selected ? Style.countInkSel : Style.textMuted
                         font.pixelSize: Style.fontSmall
-                    }
-
-                    // Edited apart from its library song. An entry's copy is
-                    // its program's own, with no library song to differ from.
-                    Text {
-                        visible: row.hasOverrides && !row.isDivider && !row.entry
-                        text: "●"
-                        color: Style.overrideDot
-                        font.pixelSize: Style.fontMicro
                     }
 
                     Image {

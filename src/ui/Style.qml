@@ -316,8 +316,6 @@ QtObject {
     readonly property color textOk: "#7fa86a"
     /// A message waits to be read: the dot on the bar's Collaboration button.
     readonly property color unreadDot: "#f0a030"
-    /// Marks a rundown item with its own looks.
-    readonly property color overrideDot: "#f0a030"
     /// The remote is running.
     readonly property color runningDot: "#3f9d5a"
     /// A live source's picture is coming; it has stopped (or never came).

@@ -502,7 +502,6 @@ playback position (`videoPositionSec`) is sent at most four times a second.
 | `itemId` | The item's id. |
 | `selected` | The item is live. |
 | `cued` | The item is cued in the tab's Preview. |
-| `hasOverrides` | The item has overrides. |
 | `displayNumber` | The item's number as displayed: counted from 1 among the items that are not dividers, and 0 for a divider. |
 | `folderImages` | For an image folder item, its file names. Empty for other items. |
 | `imageFile` | For an image item, the file whose thumbnail represents it. Empty for other items. |

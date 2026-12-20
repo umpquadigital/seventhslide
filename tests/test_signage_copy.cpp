@@ -3,7 +3,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/content.hpp>
@@ -75,13 +74,11 @@ TEST_CASE("A song's copy keeps its words and leaves the library's behind", "[sig
     song.title = "Amazing Grace";
     song.lyrics = "[V1]\nline";
     song.verse_order = "v1";
-    auto data = with_library_fields(seventhslide::db::song_to_service_snapshot(song, true));
-    data["song_id"] = 12;
-    const auto copy = copied("song", data);
+    const auto copy = copied("song", with_library_fields(song.to_json()));
     CHECK(copy.at("title") == "Amazing Grace");
     CHECK(copy.at("lyrics") == "[V1]\nline");
     CHECK(copy.at("verse_order") == "v1");
-    for (const char* gone : {"song_id", "user_modified", "stack_id", "also_play"}) {
+    for (const char* gone : {"stack_id", "also_play"}) {
         INFO(gone);
         CHECK_FALSE(copy.contains(gone));
     }
@@ -116,8 +113,7 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
         song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
         song.verse_order = "TH1 V1 TH2 C1 TH3 V1";
         song.theme_map = theme_map;
-        auto copy = copy_for_program("song", seventhslide::db::song_to_service_snapshot(song, false),
-                                     library, to);
+        auto copy = copy_for_program("song", song.to_json(), library, to);
         REQUIRE(copy.data);
         CHECK(copy.data->at("verse_order") == "TH1 V1 TH2 C1 TH3 V1");
         return copy.data->at("theme_map");
@@ -193,7 +189,6 @@ TEST_CASE("A song's theme chips go to the program's outputs and themes, else to 
 TEST_CASE("A passage's copy keeps its version and verses", "[signage][copy]")
 {
     seventhslide::model::BiblePassage passage;
-    passage.bible_id = 3;
     passage.book = "John";
     passage.chapter = 3;
     passage.verse_start = 16;
@@ -202,10 +197,8 @@ TEST_CASE("A passage's copy keeps its version and verses", "[signage][copy]")
     passage.verses = {{16, "For God so loved"}, {17, "For God sent not"}};
     passage.theme_map = {{"main", {{"bible", "t1"}}}};
     const auto copy = copied("bible", with_library_fields(passage.to_json()));
-    CHECK_FALSE(copy.contains("bible_id"));
     CHECK_FALSE(copy.contains("theme_map"));
     const auto read = seventhslide::model::BiblePassage::from_json(copy);
-    CHECK_FALSE(read.bible_id);
     CHECK(read.version == "KJV");
     CHECK(read.verses == passage.verses);
     CHECK(read.book == "John");
@@ -219,8 +212,7 @@ TEST_CASE("Pictures, a folder of them, video, web pages and live sources copy wh
     CHECK(image == seventhslide::model::image_item_data("ab12.png", "Lilies"));
 
     // A folder's copy is its pictures, not the library's folder.
-    const auto folder = copied("image_folder", {{"folder_id", 2},
-                                                {"folder_name", "Easter"},
+    const auto folder = copied("image_folder", {{"folder_name", "Easter"},
                                                 {"images", json::array({"a.png", "b.png"})}});
     CHECK(folder == json{{"folder_name", "Easter"}, {"images", json::array({"a.png", "b.png"})}});
 
@@ -229,11 +221,9 @@ TEST_CASE("Pictures, a folder of them, video, web pages and live sources copy wh
     CHECK(video == json{{"filename", "cd34.mp4"}, {"title", "Intro"}});
 
     seventhslide::model::WebPage page;
-    page.id = 9;
     page.name = "Countdown";
     page.url = "https://example.com/countdown";
     const auto web = copied("web", seventhslide::model::web_item_data(page));
-    CHECK_FALSE(web.contains("page_id"));
     CHECK(web.at("url") == "https://example.com/countdown");
 
     seventhslide::model::LiveSource source;

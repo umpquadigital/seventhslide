@@ -25,12 +25,10 @@
 
 namespace seventhslide::app {
 
-/// A row to add: of ``item_type``, carrying ``data`` as the type keeps it; a
-/// song row names the library song it copies.
+/// A row to add: of ``item_type``, carrying ``data`` as the type keeps it.
 struct RundownRow {
     std::string item_type;
     nlohmann::json data;
-    std::optional<std::int64_t> song_id;
 };
 
 /// What a rundown is, beside its rows.

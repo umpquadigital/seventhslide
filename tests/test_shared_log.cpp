@@ -373,7 +373,6 @@ TEST_CASE("A send notes the records people know, by what changed", "[sync][log]"
 
     // A song added, and one removed, say so.
     church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('In Christ Alone', '[V1]\nline')");
-    church.db.exec("DELETE FROM service_items WHERE song_id = 2");
     church.db.exec("DELETE FROM songs WHERE id = 2");
     const auto more = seventhslide::sync::change_notes(church.db, church.sync().sent);
     CHECK(std::ranges::any_of(more.items, [](const auto& i) { return i.title == "In Christ Alone" && i.action == "added"; }));

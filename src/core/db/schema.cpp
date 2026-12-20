@@ -289,17 +289,14 @@ CREATE TABLE services (
 CREATE TABLE service_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service_id INTEGER NOT NULL,
-    song_id INTEGER,
     order_num INTEGER NOT NULL,
     item_type TEXT DEFAULT 'song',
     data TEXT,
     uid TEXT,
-    FOREIGN KEY(service_id) REFERENCES services(id) ON DELETE CASCADE,
-    FOREIGN KEY(song_id) REFERENCES songs(id) ON DELETE SET NULL
+    FOREIGN KEY(service_id) REFERENCES services(id) ON DELETE CASCADE
 )
 )SQL");
     db.exec("CREATE INDEX idx_service_items_service ON service_items(service_id)");
-    db.exec("CREATE INDEX idx_service_items_song ON service_items(song_id)");
     db.exec("CREATE INDEX idx_service_items_type ON service_items(item_type)");
 
     db.exec(R"SQL(

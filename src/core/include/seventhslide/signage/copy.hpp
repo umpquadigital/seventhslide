@@ -5,10 +5,8 @@
 //
 // The copy is made from the data a service row of that kind gets, and is the
 // same shape (model::ServiceItem::data). It keeps what plays and drops what
-// only means something in the library it came from: the library rows it was
-// made from (``song_id``, ``page_id``, ``bible_id``, ``folder_id``), its Also
-// play links, its library stack, and a song's mark of being edited apart from
-// its library song. A passage keeps its version and verses, and an image
+// only means something in the library it came from: its Also play links and
+// its library stack. A passage keeps its version and verses, and an image
 // folder its pictures, as a service row does. How it plays is the entry's
 // (its speed), so ``autoplay`` and ``loop`` go too.
 //

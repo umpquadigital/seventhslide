@@ -164,7 +164,7 @@ ALLOWED = {
     "test_ui_far_drags.cpp": (1230, 0, "settles after clicks, keys and drags, its own and the click "
                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                        "draw"),
-    "test_ui_library_tools.cpp": (1030, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_library_tools.cpp": (1020, 0, "settles after clicks, keys and drags, its own and the "
                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
                                           "window let draw"),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
@@ -184,7 +184,7 @@ ALLOWED = {
                                        "draw"),
     "test_ui_shows.cpp": (150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_song_editor.cpp": (1650, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_song_editor.cpp": (1630, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
     "test_ui_stack_drop.cpp": (650, 0, "settles after clicks, keys and drags, its own and the click "

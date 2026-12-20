@@ -189,7 +189,6 @@ constexpr WireField k_service_item_fields[] = {
     {"itemIndex", ServiceItemModel::ItemIndexRole},
     {"itemId", ServiceItemModel::ItemIdRole},
     {"selected", ServiceItemModel::SelectedRole},
-    {"hasOverrides", ServiceItemModel::HasOverridesRole},
     {"displayNumber", ServiceItemModel::DisplayNumberRole},
     {"folderImages", ServiceItemModel::FolderImagesRole},
     {"imageFile", ServiceItemModel::ImageFileRole},

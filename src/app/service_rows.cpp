@@ -28,7 +28,7 @@ std::string ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<
     db::Transaction tx(db_);
     auto insert_at = at_index;
     for (const auto& row : rows) {
-        (void)repo_.add_item(service_id_, row.item_type, row.data, row.song_id, insert_at);
+        (void)repo_.add_item(service_id_, row.item_type, row.data, insert_at);
         if (insert_at) {
             ++*insert_at;
         }

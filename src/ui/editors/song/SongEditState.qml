@@ -66,9 +66,6 @@ QtObject {
     /// How the key it is moved into is named, when it has two names: "",
     /// "sharps" or "flats".
     property string playSpelling: ""
-    /// For a service item, how the library song is played: ``{transpose,
-    /// capo, playSpelling}``; {} when it has none (or for a library song).
-    property var libraryPlay: ({})
     property string meterText: ""
     property bool showCopyright: false
     // Topics & Comments (library songs only)
@@ -206,23 +203,6 @@ QtObject {
     readonly property string capoHint: state.keyView.shapes.length
                                        ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
                                        : state.capoFret > 0 ? "" : qsTr("No capo")
-    /// For a service item: whether this service plays it otherwise than the
-    /// library does - in another key, or the key named otherwise, or with
-    /// another capo - which ``resetPlayToLibrary`` puts back.
-    readonly property bool playDiffers: {
-        const lib = state.libraryPlay
-        if (state.libraryMode || !lib || lib.transpose === undefined)
-            return false
-        if (state.capoFret !== Number(lib.capo))
-            return true
-        const view = state.keyView
-        if (view.playing.length) {
-            const theirs = SongKeys.describe(state.keyText, "", Number(lib.transpose), 0,
-                                             String(lib.playSpelling || ""))
-            return theirs.playing !== view.playing
-        }
-        return SongKeys.transposeAmount(state.transposeSteps - Number(lib.transpose)) !== 0
-    }
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
                                                && state.selectedAuthorIndex < state.authorModel.count
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
@@ -250,11 +230,10 @@ QtObject {
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadThemeMap(data)
         state.clearDetails()
-        // Details are the library's, but this service has its own key to
-        // play in and capo; the Key field says what they move from.
+        // A service's copy edits its words and how it plays (its key and
+        // capo), not its details; the Key field says what the key moves from.
         state.keyText = data.key ? String(data.key) : ""
         state.loadPlay(data)
-        state.libraryPlay = data.libraryPlay || ({})
         state.error.clear()
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
@@ -272,7 +251,6 @@ QtObject {
         state.itemShow = null
         state.itemId = -1
         state.songId = data.songId
-        state.libraryPlay = ({})
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadDetails(data)
         state.loadThemeMap(data)
@@ -290,7 +268,6 @@ QtObject {
         state.itemShow = null
         state.itemId = -1
         state.songId = -1
-        state.libraryPlay = ({})
         state.loadFields("", "", "")
         state.clearDetails()
         state.loadThemeMap(null)
@@ -517,13 +494,6 @@ QtObject {
             capo: state.capoFret,
             playSpelling: state.playSpelling
         }
-    }
-
-    /// A service item: play it as the library song is played.
-    function resetPlayToLibrary() {
-        if (state.libraryPlay.transpose === undefined)
-            return
-        state.loadPlay(state.libraryPlay)
     }
 
     /// A move of ``n`` semitones as words: "+2", "−3", "0".

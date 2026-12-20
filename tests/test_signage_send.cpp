@@ -452,7 +452,7 @@ TEST_CASE("A song copied into a program plays on a machine with the program's th
                                                {"order", "TH1 v1"},
                                                {"chips", {{"TH1", {{"main", {{"song", {{"bg", "lib-dusk"}}}}}}}}}}})}};
     auto copy = seventhslide::signage::copy_for_program(
-        seventhslide::model::k_item_type_song, seventhslide::db::song_to_service_snapshot(song, false),
+        seventhslide::model::k_item_type_song, song.to_json(),
         {library_main}, made.outputs);
     REQUIRE(copy.data);
     seventhslide::model::SignageEntry entry;

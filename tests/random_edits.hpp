@@ -118,7 +118,7 @@ public:
     }
 
     /// Folders of every kind, what is filed in them, songs, Bibles and a
-    /// service naming them, each with a uid of its own.
+    /// service holding copies of the songs, each with a uid of its own.
     void fill(db::Database& db)
     {
         for (int i = 0; i < 4; ++i) {
@@ -138,9 +138,9 @@ public:
         db.exec("INSERT INTO bibles (name, uid) VALUES ('KJV', '" + uid() + "')");
         db.exec("INSERT INTO services (name, uid) VALUES ('Sabbath', '" + uid() + "')");
         for (int i = 0; i < 4; ++i) {
-            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, song_id, uid) VALUES (1, "
-                    + std::to_string(i) + ", 'song', '{\"bible_id\":1,\"folder_id\":" + std::to_string(i + 1)
-                    + ",\"page_id\":" + std::to_string(i + 1) + "}', " + std::to_string(i + 1) + ", '" + uid() + "')");
+            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) SELECT 1, "
+                    + std::to_string(i) + ", 'song', json_object('title', title, 'lyrics', lyrics), '" + uid()
+                    + "' FROM songs WHERE id = " + std::to_string(i + 1));
         }
         db.exec("INSERT INTO style_profiles (name, data, uid) VALUES ('Default', '{\"songs\":{\"1\":{},\"2\":{}}}', '"
                 + uid() + "')");
@@ -148,8 +148,8 @@ public:
 
     /// What ``Wider`` edits find besides ``fill``'s, called right after it:
     /// tags on the service and the documents, topics on two songs, verses in
-    /// the Bible, a second service naming a song, a page, a folder and the
-    /// Bible, and an image with its file in ``media``. Every time a row keeps
+    /// the Bible, a second service holding copies of a song, a page, a folder
+    /// and a passage of the Bible, and an image with its file in ``media``. Every time a row keeps
     /// is the same on every run (``k_created``), not the wall clock the
     /// schema would write.
     void fill_more(db::Database& db, const std::filesystem::path& media)
@@ -172,12 +172,14 @@ public:
         add_verses(db, 1);
         db.exec("INSERT INTO services (name, uid) VALUES ('Vespers', '" + uid() + "')");
         const auto vespers = std::to_string(db.query_int64("SELECT id FROM services WHERE name = 'Vespers'", -1));
-        const std::vector<std::string> items = {R"('song', '{}', 1)", R"('web', '{"page_id":1}', NULL)",
-                                                R"('image_folder', '{"folder_id":2}', NULL)",
-                                                R"('bible', '{"bible_id":1}', NULL)"};
+        const std::vector<std::string> items = {
+            "'song', (SELECT json_object('title', title, 'lyrics', lyrics) FROM songs WHERE id = 1)",
+            "'web', (SELECT json_object('name', name, 'url', url) FROM web_pages WHERE id = 1)",
+            "'image_folder', (SELECT json_object('folder_name', name) FROM image_folders WHERE id = 2)",
+            "'bible', (SELECT json_object('book', 'John', 'chapter', 1, 'version', name) FROM bibles WHERE id = 1)"};
         for (std::size_t i = 0; i < items.size(); ++i) {
-            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, song_id, uid) VALUES ("
-                    + vespers + ", " + std::to_string(i) + ", " + items[i] + ", '" + uid() + "')");
+            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES (" + vespers + ", "
+                    + std::to_string(i) + ", " + items[i] + ", '" + uid() + "')");
         }
         add_image(db, media);
         db.exec(std::string("UPDATE services SET created_at = '") + k_created + "', service_at = '" + k_created + "'");
@@ -257,8 +259,8 @@ public:
             break;
         case 11:
             if (song && item) {
-                db.exec("UPDATE service_items SET song_id = " + std::to_string(*song) + " WHERE id = "
-                        + std::to_string(*item));
+                db.exec("UPDATE service_items SET data = (SELECT json_object('title', title, 'lyrics', lyrics) "
+                        "FROM songs WHERE id = " + std::to_string(*song) + ") WHERE id = " + std::to_string(*item));
             }
             break;
         case 12:
@@ -266,9 +268,9 @@ public:
                 db::ServiceRepository services(db);
                 auto data = services.get_item(*item)->data;
                 if (kind == 0) {
-                    data["folder_id"] = *folder;
+                    data["folder_name"] = "Folder " + std::to_string(*folder);
                 } else if (const auto page = pick(db, "web_pages")) {
-                    data["page_id"] = *page;
+                    data["url"] = "https://example.com/" + std::to_string(*page);
                 }
                 services.replace_item_data(*item, data);
             }
@@ -412,7 +414,7 @@ private:
             if (const auto id = pick(db, "service_items")) {
                 if (const auto bible = pick(db, "bibles")) {
                     auto data = services.get_item(*id)->data;
-                    data["bible_id"] = *bible;
+                    data["version"] = "Bible " + std::to_string(*bible);
                     services.replace_item_data(*id, data);
                 }
             }
@@ -446,8 +448,8 @@ private:
         }
     }
 
-    /// A service of one to three items, each naming a song, a page, an image
-    /// folder or a Bible.
+    /// A service of one to three items, each a copy of a song, a page, an
+    /// image folder or a passage of a Bible.
     void add_service(db::Database& db)
     {
         const auto uid_of_service = uid();
@@ -457,26 +459,28 @@ private:
             std::to_string(db.query_int64("SELECT id FROM services WHERE uid = '" + uid_of_service + "'", -1));
         for (int i = 0, n = 1 + below(3); i < n; ++i) {
             std::string values;
-            const auto named = [&](const std::string& table) {
+            // A copy of one of ``table``'s rows, as ``fields`` of it.
+            const auto copied = [&](const std::string& table, const std::string& fields) {
                 const auto id = pick(db, table);
-                return id ? std::to_string(*id) : std::string("null");
+                return "coalesce((SELECT json_object(" + fields + ") FROM " + table
+                       + " WHERE id = " + (id ? std::to_string(*id) : std::string("null")) + "), '{}')";
             };
             switch (below(4)) {
             case 0:
-                values = "'song', '{}', " + named("songs");
+                values = "'song', " + copied("songs", "'title', title, 'lyrics', lyrics");
                 break;
             case 1:
-                values = "'web', '{\"page_id\":" + named("web_pages") + "}', NULL";
+                values = "'web', " + copied("web_pages", "'name', name, 'url', url");
                 break;
             case 2:
-                values = "'image_folder', '{\"folder_id\":" + named("image_folders") + "}', NULL";
+                values = "'image_folder', " + copied("image_folders", "'folder_name', name");
                 break;
             default:
-                values = "'bible', '{\"bible_id\":" + named("bibles") + "}', NULL";
+                values = "'bible', " + copied("bibles", "'book', 'John', 'chapter', 1, 'version', name");
                 break;
             }
-            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, song_id, uid) VALUES ("
-                    + service + ", " + std::to_string(i) + ", " + values + ", '" + uid() + "')");
+            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES (" + service
+                    + ", " + std::to_string(i) + ", " + values + ", '" + uid() + "')");
         }
     }
 

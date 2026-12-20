@@ -37,7 +37,7 @@ std::vector<int> listed(ServiceRepository& services, std::int64_t service)
 std::int64_t add(ServiceRepository& services, std::int64_t service, int n,
                  std::optional<int> at = std::nullopt)
 {
-    return services.add_item(service, "divider", nlohmann::json{{"n", n}}, std::nullopt, at);
+    return services.add_item(service, "divider", nlohmann::json{{"n", n}}, at);
 }
 
 std::size_t items_marked(Database& db)

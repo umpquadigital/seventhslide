@@ -66,8 +66,6 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         const auto& preview = session_.focused_stack().preview;
         return item.item_id && preview && item.item_id == preview->service_item_id();
     }
-    case HasOverridesRole:
-        return item.has_overrides();
     case DisplayNumberRole: {
         if (item.item_type == model::k_item_type_divider) {
             return 0;
@@ -182,7 +180,6 @@ QHash<int, QByteArray> ServiceItemModel::roleNames() const
         {ItemIndexRole, "itemIndex"},
         {ItemIdRole, "itemId"},
         {SelectedRole, "selected"},
-        {HasOverridesRole, "hasOverrides"},
         {DisplayNumberRole, "displayNumber"},
         {FolderImagesRole, "folderImages"},
         {ImageFileRole, "imageFile"},
@@ -258,7 +255,6 @@ void ServiceItemModel::rebuild_derived()
         std::size_t h = std::hash<std::string>{}(item.item_type);
         const auto mix = [&h](std::size_t v) { h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2); };
         mix(std::hash<std::int64_t>{}(item.item_id.value_or(-1)));
-        mix(std::hash<std::int64_t>{}(item.song_id.value_or(-1)));
         mix(std::hash<nlohmann::json>{}(item.data));
         mix(std::hash<int>{}(derived_.display_numbers[row]));
         if (item.item_id) {

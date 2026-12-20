@@ -53,9 +53,9 @@ struct WebPage {
 /// name becomes the URL's host (or the URL).
 [[nodiscard]] WebPage normalized(WebPage page);
 
-/// What a web page's service item or live item carries: a snapshot of the
-/// page (``page_id``, ``name``, ``url``, ``width``, ``height``, ``zoom``), so
-/// it plays as it was added even if the library's page changes or goes.
+/// What a web page's service item or live item carries: a copy of the page
+/// (``name``, ``url``, ``width``, ``height``, ``zoom``), so it plays as it was
+/// added even if the library's page changes or goes.
 [[nodiscard]] nlohmann::json web_item_data(const WebPage& page);
 /// The page ``data`` (``web_item_data``'s) describes, normalized; its url is
 /// empty when ``data`` names none a page can show.

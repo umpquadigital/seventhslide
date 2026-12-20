@@ -429,12 +429,9 @@ namespace {
         row.data["folder_name"] = folder_name;
         return true;
     }
-    case model::ContentKind::Web: {
-        auto page = model::web_page_from_item_data(data);
-        page.id.reset();  // a row of this library alone
-        row.data = model::web_item_data(page);
+    case model::ContentKind::Web:
+        row.data = model::web_item_data(model::web_page_from_item_data(data));
         return true;
-    }
     case model::ContentKind::Live:
         // As the row holds it, a stream's key with it: without it, the row
         // would not play where it lands.

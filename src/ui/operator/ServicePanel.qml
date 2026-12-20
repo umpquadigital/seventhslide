@@ -748,7 +748,6 @@ Rectangle {
                     : ""
         live: itemList.dragActive && itemList.dragIsLive
         divider: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
-        marked: itemList.dragActive && itemList.dragHasOverrides
     }
 
     // A service toolbar button. Pressing one ends a library search edit.

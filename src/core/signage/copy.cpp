@@ -21,10 +21,7 @@ namespace seventhslide::signage {
 namespace {
 
 /// What a copy leaves behind: the library's own, and how it played.
-constexpr std::array<const char*, 9> k_dropped = {
-    "song_id",  "page_id",  "bible_id", "folder_id",     "also_play",
-    "stack_id", "autoplay", "loop",     "user_modified",
-};
+constexpr std::array<const char*, 4> k_dropped = {"also_play", "stack_id", "autoplay", "loop"};
 
 /// For each of ``program``'s outputs, by place, the library output whose
 /// theme picks it takes, each given at most once: the one of the same id;

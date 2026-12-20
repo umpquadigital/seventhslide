@@ -96,7 +96,7 @@
 // back, as it was shared (``restore_naming``).
 //
 // A change that needs a record not here yet (a service item before its
-// service, or the song it names) is held, never written in part, and tried
+// service, or a web page before its folder) is held, never written in part, and tried
 // again after each file and at each sync. A delete made on top of a held
 // change drops it.
 //
@@ -307,7 +307,7 @@ struct SyncResult {
     int changes_sent = 0;
     /// "table key" of each change from another computer still waiting, after
     /// this sync, for what it needs: a record it cannot be without (its
-    /// service, its folder), or one it points at (its song).
+    /// service, its folder), or one it points at (a style profile's song).
     std::vector<std::string> held;
     /// Whether this sync wrote a snapshot.
     bool snapshot_written = false;

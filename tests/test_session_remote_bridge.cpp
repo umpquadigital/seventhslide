@@ -305,10 +305,10 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
     for (const auto& [key, value] : items[0].items()) {
         keys.insert(key);
     }
-    const std::set<std::string> wire{"title",       "itemType",    "itemIndex",     "itemId",
-                                     "selected",    "hasOverrides", "displayNumber", "folderImages",
-                                     "imageFile",   "stackId",     "stackIcon",     "alsoPlayIds",
-                                     "alsoPlayWith", "cued"};
+    const std::set<std::string> wire{"title",       "itemType",    "itemIndex",    "itemId",
+                                     "selected",    "displayNumber", "folderImages", "imageFile",
+                                     "stackId",     "stackIcon",   "alsoPlayIds",  "alsoPlayWith",
+                                     "cued"};
     REQUIRE(keys == wire);
     REQUIRE(items[0]["title"] == "Test Song");
     REQUIRE(items[0]["itemType"] == "song");

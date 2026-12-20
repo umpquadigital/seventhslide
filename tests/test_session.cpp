@@ -362,8 +362,7 @@ TEST_CASE("Session image playlist + scene extras + nav", "[session]")
 
     session.play_media(
         {ContentKind::ImageFolder,
-         {{"folder_id", 1},
-          {"folder_name", "Slides"},
+         {{"folder_name", "Slides"},
           {"images", nlohmann::json::array({"a.png", "b.png", "c.png"})}}});
     REQUIRE(session.mode() == SessionMode::Image);
     REQUIRE(session.focused_stack().program.image_mode_active());
@@ -2167,8 +2166,7 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
     session.set_outputs({oc});
 
     session.play_media({ContentKind::ImageFolder,
-                        {{"folder_id", 1},
-                         {"folder_name", "Slides"},
+                        {{"folder_name", "Slides"},
                          {"images", nlohmann::json::array({"a.png", "b.png"})}}});
     auto& stack = session.focused_stack().program;
     REQUIRE(session.scene_frames().at(0).image->url == "/static/images/a.png");

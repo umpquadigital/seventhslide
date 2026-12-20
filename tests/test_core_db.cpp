@@ -23,7 +23,6 @@ using seventhslide::db::ConfigRepository;
 using seventhslide::db::Database;
 using seventhslide::db::ServiceRepository;
 using seventhslide::db::SongRepository;
-using seventhslide::db::song_to_service_snapshot;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::test::memory_library;
@@ -42,8 +41,8 @@ std::optional<std::int64_t> add_song(ServiceRepository& services,
     if (!song) {
         return std::nullopt;
     }
-    return services.add_item(service_id, seventhslide::model::k_item_type_song,
-                             song_to_service_snapshot(*song, false), song_id, at_index);
+    return services.add_item(service_id, seventhslide::model::k_item_type_song, song->to_json(),
+                             at_index);
 }
 
 int table_count(Database& db, const char* name)
@@ -185,7 +184,7 @@ TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs
     CHECK(summaries[0].play_spelling == Spelling::Flats);
 
     // A service plays the song as the library does, from its own copy.
-    const auto snapshot = song_to_service_snapshot(*loaded, false);
+    const auto snapshot = loaded->to_json();
     CHECK(Song::from_json(snapshot).transpose == 6);
     CHECK(Song::from_json(snapshot).capo == 3);
 
@@ -208,7 +207,7 @@ TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs
     CHECK(songs.get(id)->play_spelling == Spelling::Auto);
 }
 
-TEST_CASE("service song snapshots are independent of library edits", "[db][core][snapshots]")
+TEST_CASE("A service's copy of a song and the library's song are edited apart", "[db][core][snapshots]")
 {
     Database db = memory_library();
     SongRepository songs(db);
@@ -229,20 +228,17 @@ TEST_CASE("service song snapshots are independent of library edits", "[db][core]
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].title() == "Snapshot Song");
     REQUIRE(items[0].song().lyrics == "original lyrics");
-    REQUIRE(items[0].song_id == song_id);
-    REQUIRE_FALSE(items[0].has_overrides());
 
-    // Service edit replaces snapshot and marks modified.
+    // An edit of the service's copy leaves the library's song as it is.
     auto snap = items[0].data;
     snap["lyrics"] = "service edit";
-    snap["user_modified"] = true;
     services.replace_item_data(*item_id, snap);
     auto edited = services.get_item(*item_id);
     REQUIRE(edited->song().lyrics == "service edit");
-    REQUIRE(edited->has_overrides());
+    REQUIRE(songs.get(song_id)->lyrics == "library changed");
 }
 
-TEST_CASE("deleting a song detaches snapshots and keeps service items", "[db][core][snapshots]")
+TEST_CASE("Deleting a song keeps the service items that copied it", "[db][core][snapshots]")
 {
     Database db = memory_library();
     SongRepository songs(db);
@@ -258,10 +254,8 @@ TEST_CASE("deleting a song detaches snapshots and keeps service items", "[db][co
 
     auto item = services.get_item(*item_id);
     REQUIRE(item);
-    REQUIRE_FALSE(item->song_id.has_value());
     REQUIRE(item->title() == "Detach Me");
     REQUIRE(item->song().lyrics == "keep me");
-    REQUIRE(item->has_overrides());
 }
 
 TEST_CASE("service items reorder, and go with their service", "[db][core][services]")
@@ -391,19 +385,6 @@ TEST_CASE("ConfigRepository settings and outputs", "[db][core][config]")
     REQUIRE(loaded[1].name == "Main");
 }
 
-TEST_CASE("song_to_service_snapshot shape", "[db][core][snapshots]")
-{
-    Song s = make_song("Shape");
-    const auto snap = song_to_service_snapshot(s, false);
-    REQUIRE(snap["user_modified"] == false);
-    REQUIRE(snap["title"] == "Shape");
-    REQUIRE(snap.contains("lyrics"));
-    REQUIRE(snap.contains("theme_map"));
-    REQUIRE(snap["authors"]
-            == nlohmann::json::array({{{"name", "Author"}, {"roles", nlohmann::json::array()}}}));
-    REQUIRE(snap.contains("show_copyright"));
-}
-
 TEST_CASE("service snapshots carry author roles", "[db][core][snapshots]")
 {
     using seventhslide::model::Author;
@@ -417,7 +398,7 @@ TEST_CASE("service snapshots carry author roles", "[db][core][snapshots]")
 
     seventhslide::model::ServiceItem item;
     item.item_type = std::string{seventhslide::model::k_item_type_song};
-    item.data = song_to_service_snapshot(s, false);
+    item.data = s.to_json();
     REQUIRE(item.song().authors == s.authors);
 }
 
