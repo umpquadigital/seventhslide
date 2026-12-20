@@ -225,12 +225,12 @@ jobs:
           python3 tools/qml_defaults.py
           QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
 
-  # The core, media, remote and sync tests, and the window with sync on,
-  # under AddressSanitizer and UBSan, which find a read past an end, a use
-  # after free or a signed overflow where the tests above pass by luck. The
-  # linux-asan preset builds those programs, in build-asan, and what they
-  # depend on: the sync tests run the app itself as a server, so the whole
-  # app is built too.
+  # The core, media, remote and sync tests, the app's side of the remote and
+  # the window with sync on, under AddressSanitizer and UBSan, which find a
+  # read past an end, a use after free, a signed overflow or a float too large
+  # for its integer where the tests above pass by luck. The linux-asan preset
+  # builds those programs, in build-asan, and what they depend on: the sync
+  # tests run the app itself as a server, so the whole app is built too.
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
