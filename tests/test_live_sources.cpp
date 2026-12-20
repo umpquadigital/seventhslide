@@ -32,12 +32,14 @@
 #include <QPointer>
 #include <QThread>
 #include <QProcess>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 using namespace seventhslide::test::facade;
@@ -878,6 +880,31 @@ TEST_CASE("The Live tab looks for sources off the GUI thread", "[app][live]")
     // A stream saved shows at once, without waiting for a search.
     REQUIRE(live->saveStream({}, {}, QStringLiteral("srt://stage.local:9000")).contains(QStringLiteral("key")));
     CHECK(live->sources().size() == 3);
+}
+
+TEST_CASE("A search for sources that fails is said, and the next one looks again", "[app][live]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* live = facade.liveLibrary();
+    QSignalSpy errors(live, &seventhslide::app::LiveLibraryController::errorOccurred);
+    std::atomic<int> searches{0};
+    live->set_finder(
+        [&] {
+            if (++searches == 1) {
+                throw std::runtime_error("no network");
+            }
+            return two_cameras();
+        },
+        true);
+    REQUIRE(seventhslide::test::wait_until([&] { return !live->scanning(); }, 5000));
+    CHECK(errors.count() == 1);
+    CHECK(live->sources().size() == 0);
+    live->refresh();
+    REQUIRE(seventhslide::test::wait_until([&] { return !live->scanning(); }, 5000));
+    CHECK(errors.count() == 1);
+    CHECK(live->sources().size() == 2);
 }
 
 TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")

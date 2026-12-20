@@ -5,6 +5,7 @@
 #include "destinations_controller.hpp"
 
 #include "destination_rows.hpp"
+#include "off_gui.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/audio/device_sink.hpp>
@@ -16,11 +17,7 @@
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 
-#include <QFutureWatcher>
-#include <QPromise>
 #include <QThreadPool>
-
-#include <memory>
 
 namespace seventhslide::app {
 
@@ -246,19 +243,21 @@ void DestinationsController::probe_encoders_soon() const
     }
     probing_encoders_ = true;
     auto* self = const_cast<DestinationsController*>(this);
-    auto promise = std::make_shared<QPromise<void>>();
-    auto* watcher = new QFutureWatcher<void>(self);
-    connect(watcher, &QFutureWatcherBase::finished, self, [self, watcher] {
-        watcher->deleteLater();
-        self->probing_encoders_ = false;
-        emit self->streamCodecsReady();
-    });
-    watcher->setFuture(promise->future());
-    promise->start();
-    QThreadPool::globalInstance()->start([promise] {
-        stream::probe_encoders();
-        promise->finish();
-    });
+    run_off_gui(
+        self, *QThreadPool::globalInstance(),
+        [] {
+            stream::probe_encoders();
+            return true;
+        },
+        [self](const OffGui<bool>& tried) {
+            self->probing_encoders_ = false;
+            if (tried.error) {
+                // Only logged: they are tried again the next time they are asked for.
+                (void)tried.error_text("probe_encoders");
+                return;
+            }
+            emit self->streamCodecsReady();
+        });
 }
 
 QString DestinationsController::setNdiName(const QString& dest_id,

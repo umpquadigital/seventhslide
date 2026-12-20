@@ -14,21 +14,22 @@
 // thread. Run there, it calls the handler ``set_off_gui_violation_handler``
 // set (the tests fail), or warns once.
 //
-// Seam: Qt Core (QThreadPool, QPromise, QFutureWatcher).
+// Built on the link's ``run_off_thread``, adding what the work throws.
+//
+// Seam: Qt Core (QThreadPool), link/off_thread.hpp.
 
 #include "entry_error.hpp"
 
+#include <seventhslide/link/off_thread.hpp>
+
 #include <QCoreApplication>
-#include <QFutureWatcher>
 #include <QObject>
-#include <QPromise>
 #include <QThread>
 #include <QThreadPool>
 
 #include <atomic>
 #include <cstdint>
 #include <exception>
-#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -77,36 +78,25 @@ void run_off_gui(QObject* context, QThreadPool& pool, Work work, Done done)
 {
     using Result = std::invoke_result_t<Work&>;
     static_assert(!std::is_void_v<Result>, "work() returns what done is told");
-    using Told = OffGui<Result>;
-    auto promise = std::make_shared<QPromise<Told>>();
-    // The watcher is the context's: gone with it, so is ``done``.
-    auto* watcher = new QFutureWatcher<Told>(context);
-    QObject::connect(watcher, &QFutureWatcherBase::finished, context,
-                     [watcher, done = std::move(done)]() mutable {
-                         watcher->deleteLater();
-                         auto future = watcher->future();
-                         if (future.resultCount() == 0) {
-                             return;
-                         }
-                         // An exception must not leave Qt's event dispatch.
-                         try {
-                             done(future.takeResult());
-                         } catch (const std::exception& ex) {
-                             (void)report_entry_error("run_off_gui", ex);
-                         }
-                     });
-    watcher->setFuture(promise->future());
-    promise->start();
-    pool.start([promise, work = std::move(work)]() mutable {
-        Told told;
-        try {
-            told.value.emplace(work());
-        } catch (...) {
-            told.error = std::current_exception();
-        }
-        promise->addResult(std::move(told));
-        promise->finish();
-    });
+    link::run_off_thread(
+        context, pool,
+        [work = std::move(work)]() mutable {
+            OffGui<Result> told;
+            try {
+                told.value.emplace(work());
+            } catch (...) {
+                told.error = std::current_exception();
+            }
+            return told;
+        },
+        [done = std::move(done)](OffGui<Result> told) mutable {
+            // An exception must not leave Qt's event dispatch.
+            try {
+                done(std::move(told));
+            } catch (const std::exception& ex) {
+                (void)report_entry_error("run_off_gui", ex);
+            }
+        });
 }
 
 /// As above; ``done`` is left out once a later request of ``latest``'s

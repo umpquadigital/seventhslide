@@ -22,6 +22,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/session/auto_advance.hpp>
+#include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/sync/changed.hpp>
 
 #include <catch2/generators/catch_generators.hpp>
@@ -32,11 +33,13 @@
 #include <QTest>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1646,6 +1649,35 @@ TEST_CASE("SRT codecs are found off the window's thread, and said when they are"
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].toMap().value(QStringLiteral("key")) == QStringLiteral("h265"));
     CHECK(rows[1].toMap().value(QStringLiteral("key")) == QStringLiteral("h264"));
+}
+
+TEST_CASE("A trial of the SRT encoders that throws is tried again when next asked for", "[app][srt]")
+{
+    using seventhslide::stream::set_encoder_trial_for_tests;
+    seventhslide::test::ensure_qt_application();
+    struct PutBack {
+        ~PutBack() { set_encoder_trial_for_tests({}); }
+    } const put_back;
+    std::atomic<int> trials{0};
+    set_encoder_trial_for_tests([&](const std::string&) {
+        if (++trials == 1) {
+            throw std::runtime_error("no driver");
+        }
+        return true;
+    });
+    SessionFacade facade;
+    auto* destinations = facade.library_show().destinations();
+    int trials_when_ready = 0;  // trials made by the first streamCodecsReady
+    QObject::connect(destinations, &seventhslide::app::DestinationsController::streamCodecsReady, [&] {
+        if (trials_when_ready == 0) {
+            trials_when_ready = trials;
+        }
+    });
+    CHECK(destinations->streamCodecs().isEmpty());
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return !destinations->streamCodecs().isEmpty() && trials_when_ready > 0; }, 10000));
+    // Not said to be ready by the trial that threw.
+    CHECK(trials_when_ready > 1);
 }
 
 TEST_CASE("A stack's Preview is this computer's, kept per library and over a restart",

@@ -4,6 +4,7 @@
 #include "refusals.hpp"
 #include "ffmpeg_live_input.hpp"
 #include "live_sources.hpp"
+#include "off_gui.hpp"
 #include "open_library.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
@@ -15,7 +16,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <QMetaObject>
 #include <QPainter>
 #include <QVariantMap>
 
@@ -499,38 +499,20 @@ void LiveLibraryController::refresh()
         return;
     }
     scanning_ = true;
-    scan_.start([this, find = finder_, generation = finder_generation_] {
-        std::vector<model::LiveSource> found;
-        std::exception_ptr failed;
-        try {
-            if (find) {
-                found = find();
+    run_off_gui(
+        this, scan_, [find = finder_] { return find ? find() : std::vector<model::LiveSource>{}; },
+        [this, generation = finder_generation_](OffGui<std::vector<model::LiveSource>> found) {
+            if (generation != finder_generation_) {
+                return;
             }
-        } catch (...) {
-            failed = std::current_exception();
-        }
-        QMetaObject::invokeMethod(
-            this,
-            [this, generation, found = std::move(found), failed]() mutable {
-                if (generation != finder_generation_) {
-                    return;
-                }
-                scanning_ = false;
-                if (failed) {
-                    try {
-                        std::rethrow_exception(failed);
-                    } catch (const std::exception& ex) {
-                        emit errorOccurred(app::report_entry_error("refresh", ex));
-                    } catch (...) {
-                        emit errorOccurred(tr("Live sources could not be looked for"));
-                    }
-                    return;
-                }
-                scanned_ = std::move(found);
-                take_found();
-            },
-            Qt::QueuedConnection);
-    });
+            scanning_ = false;
+            if (found.error) {
+                emit errorOccurred(found.error_text("refresh"));
+                return;
+            }
+            scanned_ = std::move(*found.value);
+            take_found();
+        });
 }
 
 void LiveLibraryController::take_found()
