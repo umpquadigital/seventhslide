@@ -20,6 +20,7 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/platform/paths.hpp>
@@ -338,8 +339,18 @@ nlohmann::json MediaController::item_data(db::MediaKind kind,
                                           bool loop) const
 {
     const auto title = title_of(kind, filename);
-    return kind == db::MediaKind::Image ? model::image_item_data(filename, title)
-                                        : model::playback_item_data(filename, title, loop);
+    if (kind == db::MediaKind::Image) {
+        return model::image_item_data(filename, title);
+    }
+    auto data = model::playback_item_data(filename, title, loop);
+    // An audio item keeps a copy of its file's fades: what a service or a
+    // program holds plays the same whatever the library's file says later.
+    if (kind == db::MediaKind::Audio && media_repo_) {
+        if (auto fades = media_repo_->audio_fades(filename); !fades.empty()) {
+            data[std::string(model::k_audio_fades_key)] = std::move(fades);
+        }
+    }
+    return data;
 }
 
 std::string MediaController::title_of(db::MediaKind kind, const std::string& filename) const

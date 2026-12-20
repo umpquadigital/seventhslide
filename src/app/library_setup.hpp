@@ -51,7 +51,6 @@ public:
     /// No: a service's stacks play its rows as the operator moves on.
     [[nodiscard]] bool keeps_loops() const override { return false; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override;
-    [[nodiscard]] bool hears_file_fades() const override { return true; }
 
     /// The Audio Mixer is this computer's, as its sound system is: kept in
     /// its AudioMixStore under ``store_key``.

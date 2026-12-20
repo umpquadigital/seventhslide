@@ -385,16 +385,8 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
     auto& session = show.session();
     session.set_ccli_licence_number(open_library_.settings().ccli_licence_number);
     session.set_theme_priority(show.engine().setup().theme_priority());
-    session.set_audio_file_fades(library_file_fades(show));
+    session.set_audio_file_fades(media_->audio_file_fades());
     show.stacks()->apply_settings();
-}
-
-std::map<std::string, nlohmann::json, std::less<>> SessionFacade::library_file_fades(
-    const ShowConsole& show) const
-{
-    return show.engine().setup().hears_file_fades()
-               ? media_->audio_file_fades()
-               : std::map<std::string, nlohmann::json, std::less<>>{};
 }
 
 ScheduleController::Sources SessionFacade::schedule_sources()
@@ -403,11 +395,6 @@ ScheduleController::Sources SessionFacade::schedule_sources()
         open_library_,
         *freeform_library_,
         [this] { return library_engine_->session().outputs(); },
-        [this](std::string_view filename) {
-            const auto fades = media_->audio_file_fades();
-            const auto it = fades.find(filename);
-            return it == fades.end() ? nlohmann::json::object() : it->second;
-        },
         [this](const std::string& family) { return fonts_->files_not_here(family).empty(); },
     };
 }
@@ -525,7 +512,7 @@ void SessionFacade::wire_controllers()
             [this, rundown] { library_->set_open_service(rundown->service_id()); });
     connect(media_.get(), &MediaController::audioFileFadesChanged, this, [this] {
         for (auto* show : shows()) {
-            show->session().set_audio_file_fades(library_file_fades(*show));
+            show->session().set_audio_file_fades(media_->audio_file_fades());
         }
     });
     connect(media_.get(), &MediaController::filesReplaced, this, [this] {

@@ -146,8 +146,7 @@ void ScheduleController::open()
     }
     show_.rundown.open_rundown(program_id_,
                                std::make_unique<SignageEntryRows>(*db, program_id_,
-                                                                  sources_.library_outputs,
-                                                                  sources_.file_fades));
+                                                                  sources_.library_outputs));
     follow();
 }
 

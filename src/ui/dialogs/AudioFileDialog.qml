@@ -39,6 +39,7 @@ AppDialog {
     }
 
     title: qsTr("Edit audio file")
+    blurb: qsTr("Items already in a service or a schedule keep the fades they were added with.")
     cardWidth: Style.modalWideW
     acceptLabel: qsTr("Save")
     acceptEnabled: root.stem.trim().length > 0

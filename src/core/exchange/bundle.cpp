@@ -1,5 +1,6 @@
 #include "seventhslide/exchange/bundle.hpp"
 
+#include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -514,6 +515,13 @@ json row_data(model::ContentKind kind, const json& data)
     case model::ContentKind::Audio:
         keep("autoplay", boolean);
         keep("loop", boolean);
+        if (kind == model::ContentKind::Audio) {
+            if (const auto it = data.find(model::k_audio_fades_key); it != data.end()) {
+                if (auto fades = model::set_audio_fades(*it); !fades.empty()) {
+                    out[std::string(model::k_audio_fades_key)] = std::move(fades);
+                }
+            }
+        }
         break;
     case model::ContentKind::ImageFolder:
         keep("folder_name", text);

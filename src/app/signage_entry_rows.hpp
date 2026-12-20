@@ -35,14 +35,11 @@ class SignageEntryRows final : public IRundownRows {
 public:
     /// The library's outputs now: what a copied Freeform item's slides are for.
     using LibraryOutputs = std::function<std::vector<model::OutputConfig>()>;
-    /// The fades audio file ``filename`` sets now (``model::set_audio_fades``).
-    using FileFades = std::function<nlohmann::json(std::string_view filename)>;
 
     /// The entries of program ``program_id`` in ``db``, which outlives this.
     SignageEntryRows(db::Database& db,
                      std::int64_t program_id,
-                     LibraryOutputs library_outputs,
-                     FileFades file_fades);
+                     LibraryOutputs library_outputs);
 
     /// The program's name and audio fades; a schedule's.
     [[nodiscard]] std::optional<RundownHeader> header() override;
@@ -64,7 +61,6 @@ private:
     db::SignageRepository repo_;
     std::int64_t program_id_;
     LibraryOutputs library_outputs_;
-    FileFades file_fades_;
 };
 
 /// ``entry`` as its row: keyed by the entry's id, its data as it plays.

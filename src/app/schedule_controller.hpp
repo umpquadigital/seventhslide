@@ -96,7 +96,6 @@ public:
         /// Makes an entry's Freeform document name only its own files.
         FreeformLibraryController& freeform;
         SignageEntryRows::LibraryOutputs library_outputs;
-        SignageEntryRows::FileFades file_fades;
         /// Every file of font ``family`` is here.
         std::function<bool(const std::string& family)> font_here;
     };

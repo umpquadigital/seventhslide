@@ -48,9 +48,6 @@ public:
     void save_stacks(const ShowStacks& stacks) override;
     [[nodiscard]] bool keeps_loops() const override { return true; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override;
-    /// No: an entry keeps its file's fades in its copy.
-    [[nodiscard]] bool hears_file_fades() const override { return false; }
-
     [[nodiscard]] bool keeps_mix() const override { return true; }
     /// The program's levels and mutes, and this computer's Listen.
     [[nodiscard]] std::optional<library::LibraryMix> mix() override;

@@ -79,10 +79,6 @@ public:
 
     /// The order theme names are looked for in, when an item names none.
     [[nodiscard]] virtual std::vector<std::string> theme_priority() const = 0;
-    /// Whether the show's rows are heard by the library's audio files' fades
-    /// where they keep none of their own: a service's are. A program's
-    /// entries keep their files' fades in their copies, and nothing else.
-    [[nodiscard]] virtual bool hears_file_fades() const = 0;
 
     /// Whether the show's Audio Mixer is kept at all; when not, it lasts only
     /// as long as the app runs.

@@ -193,8 +193,7 @@ constexpr std::array<const char*, 9> k_dropped = {
 ProgramCopy copy_for_program(std::string_view item_type,
                              nlohmann::json data,
                              const std::vector<model::OutputConfig>& library_outputs,
-                             const std::vector<model::OutputConfig>& program_outputs,
-                             const nlohmann::json& file_fades)
+                             const std::vector<model::OutputConfig>& program_outputs)
 {
     ProgramCopy out;
     const auto kind = model::content_kind_from_string(item_type);
@@ -227,11 +226,6 @@ ProgramCopy copy_for_program(std::string_view item_type,
                 out.refusal = std::move(why);
                 return out;
             }
-        }
-    }
-    if (kind == model::ContentKind::Audio) {
-        if (auto fades = model::set_audio_fades(file_fades); !fades.empty()) {
-            data[std::string(model::k_audio_fades_key)] = std::move(fades);
         }
     }
     out.data = std::move(data);

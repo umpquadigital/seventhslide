@@ -236,6 +236,7 @@ the expected type. A reader drops anything else.
 | Row kind | Keys in `data` |
 | --- | --- |
 | `video`, `audio` | `autoplay`, `loop` (booleans) |
+| `audio` | `audio_fades` (object): the fades the row copied from its file when it was added, only the fields it sets (`fade_in_ms`, `fade_out_ms`, `overlap_ms` and `on_play_pause`) |
 | `image_folder` | `folder_name` (string) |
 | `web` | `name`, `url` (strings); `width`, `height` (integers); `zoom` (number) |
 | `live` | `kind`, `name`, `url` (strings) |
