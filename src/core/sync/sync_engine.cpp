@@ -127,6 +127,12 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
                 }
             }
         }
+    } else if (const auto snapshot = behind()) {
+        // Not caught up from now: what is here holds less than the others
+        // have. Caught up from once it may be, unless it cannot be taken as
+        // its writer wrote it.
+        behind_still = true;
+        result.behind = !catch_up_failed_ || catch_up_failed_->first != *snapshot;
     }
     apply_incoming(result);
     if (!let_go.empty()) {

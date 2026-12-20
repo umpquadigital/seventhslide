@@ -132,6 +132,9 @@ struct LibrarySync::Work {
         bool unsent = false;
         /// Apart from the others: nothing was applied or sent.
         bool apart = false;
+        /// Behind the newest snapshot, and not caught up from it: files were
+        /// still on their way (``SyncResult::behind``).
+        bool behind = false;
         /// A note of what it sent went in the shared log.
         bool logged = false;
         std::string problem;
@@ -482,6 +485,7 @@ struct LibrarySync::Work {
             }
             out.files_applied = result.files_applied;
             out.snapshot = result.snapshot_written;
+            out.behind = result.behind;
             if (result.files_applied > 0) {
                 // The files just applied may be such files themselves. A list
                 // that cannot be read now leaves the settings as they were,
@@ -561,6 +565,15 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
     connect(&debounce_, &QTimer::timeout, this, &LibrarySync::start_sync);
     list_retry_.setSingleShot(true);
     connect(&list_retry_, &QTimer::timeout, this, &LibrarySync::start_sync);
+    once_quiet_.setInterval(k_settle_ms);
+    connect(&once_quiet_, &QTimer::timeout, this, [this] {
+        // Not while a sync is under way: a quiet one stops it, a busy one
+        // leaves it to look again.
+        if (!syncing_ && (!link_busy_ || !link_busy_())) {
+            once_quiet_.stop();
+            sync_now();
+        }
+    });
 
     // Open on the library's thread, then catch up with what is in the store.
     syncing_ = true;
@@ -619,6 +632,7 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
 LibrarySync::~LibrarySync()
 {
     debounce_.stop();
+    once_quiet_.stop();
     if (options_.turns) {
         options_.turns->forget(this);
         if (std::exchange(holding_turn_, false)) {
@@ -724,7 +738,9 @@ void LibrarySync::set_paused(bool paused)
 
 bool LibrarySync::busy() const
 {
-    return debounce_.isActive() || syncing_ || running_ > 0;
+    // One that waits for the link is due once the link is done.
+    return debounce_.isActive() || syncing_ || running_ > 0
+           || (once_quiet_.isActive() && (!link_busy_ || !link_busy_()));
 }
 
 void LibrarySync::start_sync()
@@ -772,6 +788,9 @@ void LibrarySync::start_sync()
 void LibrarySync::run_sync()
 {
     const bool quiet = !link_busy_ || !link_busy_();
+    if (quiet) {
+        once_quiet_.stop();  // this one sees to it
+    }
     {
         // The library's thread looks at the disk from now on.
         const std::lock_guard lock(mutex_);
@@ -881,11 +900,16 @@ void LibrarySync::run_sync()
             }
         }
         give_back_memory();
-        QMetaObject::invokeMethod(this, [this, outcome] {
+        QMetaObject::invokeMethod(this, [this, outcome, quiet] {
             // Whatever the turn did to the folder (wrote, let old files go,
             // set a damaged one aside) is read before anyone is told.
-            files_->refresh(this, [this, outcome] {
+            files_->refresh(this, [this, outcome, quiet] {
                 follow_list(outcome.list_unreadable, outcome.problem);
+                // What it left as files were still on their way is seen to once
+                // none are: the end of them is told by no one.
+                if (!quiet && (outcome.behind || !outcome.waiting_on.empty())) {
+                    once_quiet_.start();
+                }
                 // Said once by ``follow_list``, not at every try.
                 finish_sync(outcome.wrote, outcome.files_applied, outcome.snapshot,
                             outcome.list_unreadable ? std::string() : outcome.problem, outcome.changed);
@@ -1015,6 +1039,7 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
 {
     starting_over_ = true;
     debounce_.stop();
+    once_quiet_.stop();
     ++running_;
     QMetaObject::invokeMethod(context_, [this, work = work_.get(), machine = std::move(machine),
                                          done = std::move(done)] {

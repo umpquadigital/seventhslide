@@ -3062,6 +3062,50 @@ TEST_CASE("A computer joining from a snapshot in parts takes a folder before the
     CHECK(s.sync(office).changes_sent == 0);
 }
 
+TEST_CASE("A computer behind the newest snapshot while files are on their way says so, and writes no snapshot "
+          "until it has caught up",
+          "[sync][catchup]")
+{
+    Shared s;
+    // The laptop goes away, and writes files of its own meanwhile.
+    s.link.computers = {&s.church};
+    s.laptop.db.exec("UPDATE services SET name = 'Vespers'");
+    s.sync(s.laptop);
+    s.laptop.db.exec("UPDATE songs SET key = 'E' WHERE title = 'It Is Well'");
+    s.sync(s.laptop);
+    s.laptop.db.exec("UPDATE services SET name = 'Compline'");
+    s.sync(s.laptop);
+    // At church: a snapshot, and the files it holds let go of.
+    s.church.db.exec("UPDATE songs SET title = 'Amazing Grace (My Chains)' WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    s.church.db.exec("UPDATE services SET name = 'Divine Service'");
+    s.sync(s.church);
+    REQUIRE(s.snapshot(s.church));
+    const auto old = seventhslide::sync::old_files(
+        s.church.store, s.members(), "church", seventhslide::db::SyncBookkeeping(s.church.db).applied(),
+        seventhslide::db::SyncBookkeeping(s.church.db).counter(),
+        {{"laptop", {{{"church", 1}}, "2026-01-01T00:00:00Z"}}}, "2026-06-01T00:00:00Z");
+    seventhslide::sync::let_go(s.church.store, old);
+    REQUIRE(s.church.store.sequences(Numbered::Changes, "church").empty());
+
+    // Back, with files still on their way: a snapshot is due by the count of
+    // files here, more than the newest holds, but what is here holds less
+    // than the others have.
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+    s.laptop.engine.set_snapshot_after(1);
+    const auto before = s.laptop.store.snapshots();
+    const auto busy = s.laptop.engine.sync(false, s.heard_by(s.laptop));
+    CHECK(busy.behind);
+    CHECK_FALSE(busy.caught_up);
+    CHECK_FALSE(busy.snapshot_written);
+    CHECK(s.laptop.store.snapshots() == before);
+
+    const auto quiet = s.sync(s.laptop);
+    CHECK(quiet.caught_up);
+    CHECK_FALSE(quiet.behind);
+}
+
 TEST_CASE("A computer catching up from a snapshot in parts takes a new folder before the new folder it is in",
           "[sync][parts][catchup]")
 {

@@ -27,6 +27,11 @@
 // sync does nothing at all, the report's problem says why, and it is tried
 // again, less often each time; once the list reads, ``listReadable`` says so.
 //
+// A sync while the link has anything on its way does not catch up from a
+// snapshot (``SyncEngine::sync``), nor say which computers it waits on for
+// good (``Report::waiting_on``): the files it lacks may be coming. One that
+// left either runs again once the link has nothing more on its way.
+//
 // While this computer is apart from the others (``sync/housekeeping.hpp``), a
 // sync applies and sends nothing, and the others are told nothing of what it
 // has applied (``applied_files``), which no longer moves: heard from as one
@@ -438,6 +443,10 @@ private:
     /// time (``follow_list``).
     QTimer list_retry_;
     bool list_unreadable_ = false;
+    /// Syncs again once the link has nothing more on its way, after a sync that
+    /// left something for then: a snapshot to catch up from, or a computer its
+    /// files wait on for good.
+    QTimer once_quiet_;
     bool syncing_ = false;
     /// Whether a turn (``Options::turns``) is this library's now.
     bool holding_turn_ = false;

@@ -321,6 +321,10 @@ struct SyncResult {
     MediaUse media;
     /// Whether this sync caught up from a snapshot (above).
     bool caught_up = false;
+    /// Whether it was behind the newest snapshot and did not catch up, as it
+    /// was not to (``sync``'s ``may_catch_up``), from one that may be taken
+    /// here: nor is a snapshot written meanwhile.
+    bool behind = false;
     /// Whether this computer is apart from the others (above): the sync did
     /// nothing else, and the library is to be taken afresh (``refresh``).
     bool apart = false;

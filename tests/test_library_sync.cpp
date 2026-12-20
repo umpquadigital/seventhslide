@@ -982,6 +982,73 @@ std::string unproved_join(const Identity& who, const std::string& library, const
 
 }  // namespace
 
+TEST_CASE("A snapshot that came while the link was busy is caught up from once the link has nothing more on its way",
+          "[librarysync]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    seventhslide::test::TempDir dir;
+    Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    bool busy = false;
+    auto options = quick();
+    options.watch_edits = false;  // nothing else asks for a sync
+    auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [&busy] { return busy; }, options);
+    int turns = 0;
+    QObject::connect(sync.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
+    // Joined with the member list alone.
+    bring_files(church, sync->store(), {Numbered::Members});
+    sync->sync_now();
+    REQUIRE(wait_until([&] { return sync->report().joined && !sync->busy(); }));
+    REQUIRE_FALSE(sync->report().arrived);
+
+    // A snapshot comes, and the church's change files do not: only the
+    // snapshot is brought. The link has something else on its way as the
+    // library syncs.
+    REQUIRE(church.engine.snapshot());
+    for (const auto& part : church.store.parts()) {
+        sync->store().write_part(part.sha256, church.store.read_part(part.sha256));
+    }
+    for (const auto& name : church.store.snapshots()) {
+        sync->store().write_snapshot(name, church.store.read_snapshot(name));
+    }
+    busy = true;
+    turns = 0;
+    sync->sync_now();
+    REQUIRE(wait_until([&] { return turns == 1; }));
+    CHECK_FALSE(sync->report().arrived);
+
+    SECTION("the link is done")
+    {
+        busy = false;
+        CHECK(sync->busy());  // not in step yet
+        REQUIRE(wait_until([&] { return !sync->busy(); }));
+        CHECK(turns == 2);
+    }
+    SECTION("synced again while the link is still busy, it still catches up once the link is done")
+    {
+        sync->sync_now();
+        REQUIRE(wait_until([&] { return turns == 2; }));
+        CHECK_FALSE(sync->report().arrived);
+        busy = false;
+        REQUIRE(wait_until([&] { return !sync->busy(); }));
+        CHECK(turns == 3);
+    }
+    SECTION("paused as the link is done, it goes on after the pause")
+    {
+        sync->set_paused(true);
+        busy = false;
+        REQUIRE(wait_until([&] { return !sync->busy(); }));
+        CHECK(turns == 1);
+        sync->set_paused(false);
+        REQUIRE(wait_until([&] { return !sync->busy(); }));
+    }
+    CHECK(sync->report().problem.empty());
+    CHECK(sync->report().arrived);
+    CHECK(sync->applied_files()->at("church") == 1);
+}
+
 TEST_CASE("A computer whose join today's rules refuse holds up no one: its files go in a snapshot "
           "at once, and a computer waiting on them says so",
           "[librarysync]")
@@ -1050,15 +1117,27 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     // second file waits.
     const auto laptop_root = dir.path / "laptop";
     Identity laptop{"laptop", "Laptop", SigningKey::generate()};
-    auto joiner = std::make_unique<LibrarySync>(laptop_root, uid, laptop, nullptr, quick());
+    bool busy = false;
+    auto joiner = std::make_unique<LibrarySync>(laptop_root, uid, laptop, [&busy] { return busy; }, quick());
+    int turns = 0;
+    QObject::connect(joiner.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
     MemberLog(joiner->store(), laptop, uid)
         .join(seventhslide::sync::read_invite(
             MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
     copy_files(store, joiner->store(), Numbered::Members);
+    joiner->sync_now();
+    REQUIRE(wait_until([&] { return joiner->report().joined && !joiner->busy(); }));
     for (const auto n : store.sequences(Numbered::Changes, "church")) {
         joiner->store().write(Numbered::Changes, "church", n, store.read(Numbered::Changes, "church", n));
     }
-    joiner->schedule_sync();
+    // Not said while the link has more on its way, which may be what it waits
+    // for; then without being asked again.
+    busy = true;
+    turns = 0;
+    joiner->sync_now();
+    REQUIRE(wait_until([&] { return turns == 1; }));
+    CHECK(joiner->report().waiting_on.empty());
+    busy = false;
     REQUIRE(wait_until([&] { return !joiner->report().waiting_on.empty() && !joiner->busy(); }));
     const auto waiting = joiner->report().waiting_on;
     REQUIRE(waiting.size() == 1);
