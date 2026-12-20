@@ -152,8 +152,9 @@ FFmpeg with `CMAKE_PREFIX_PATH`, `SEVENTHSLIDE_MPV_ROOT` or
 - `linux-ci`, `macos-ci`, `windows-ci`: Release builds with warnings as
   errors, as CI builds them. Their test presets set the parallelism and
   timeouts CI uses.
-- `linux-asan`: the core, media, remote and sync tests under AddressSanitizer
-  and UBSan, in `build-asan`.
+- `linux-asan`: the core, media, remote and sync tests, the remote's app side
+  and the window with sync on, under AddressSanitizer and UBSan (with
+  `float-cast-overflow`), in `build-asan`.
 - `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg`,
   `windows-exe`: release packages, in `build-package`.
 
