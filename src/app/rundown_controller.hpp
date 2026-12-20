@@ -166,9 +166,7 @@ public:
     /// Full reorder by durable item ids (must list every row).
     Q_INVOKABLE bool reorderItems(const QVariantList& ordered_item_ids);
     /// Song row ``item_id``'s copy for the song editor, with ``themeMap``
-    /// (``{outputId: {text?, bg?}}``) and ``libraryPlay``: how the library
-    /// song is played (``transpose``, ``capo``, ``playSpelling``), {} when it
-    /// has none or it has gone. Empty when the row is gone or no song.
+    /// (``{outputId: {text?, bg?}}``). Empty when the row is gone or no song.
     Q_INVOKABLE QVariantMap songItem(qint64 item_id);
     /// Keep title, lyrics and verse order on song row ``item_id``'s copy
     /// (never the library's song). A valid ``theme_map`` (``{}`` included)
@@ -215,7 +213,6 @@ private:
     /// Add one row of ``item_type``, ``data`` as the type keeps it.
     [[nodiscard]] bool append_item(std::string_view item_type,
                                    nlohmann::json data,
-                                   std::optional<std::int64_t> song_id,
                                    int at_index);
     /// Add a row of ``item_type`` for each of ``items``, all or none, and
     /// read the rows again once.

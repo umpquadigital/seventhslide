@@ -147,19 +147,13 @@ bool holds(const ArchivedSnapshot& snapshot, const FileName& file)
 int bible_pairs(const Archive& archive)
 {
     std::map<std::string, std::vector<Written>> deleted;
-    std::map<std::string, std::vector<Written>> kept;  // renamed or used
+    std::map<std::string, std::vector<Written>> kept;  // renamed
     for (const auto& [name, file] : archive.files) {
         for (const auto& c : file.changes) {
             if (c.table == "bibles" && c.deleted) {
                 deleted[c.key].push_back({name, &file.seen});
             } else if (c.table == "bibles" && std::ranges::find(c.fields, "name") != c.fields.end()) {
                 kept[c.key].push_back({name, &file.seen});
-            } else if (c.table == "service_items" && !c.deleted && std::ranges::find(c.fields, "data") != c.fields.end()
-                       && c.document.contains("data") && c.document["data"].is_string()) {
-                const auto data = nlohmann::json::parse(c.document["data"].get<std::string>(), nullptr, false);
-                if (data.is_object() && data.contains("bible_id") && data["bible_id"].is_string()) {
-                    kept[data["bible_id"].get<std::string>()].push_back({name, &file.seen});
-                }
             }
         }
     }
@@ -961,7 +955,7 @@ std::string seed_report(const SeedRun& run, bool detail)
     out << "seed " << run.seed << ": " << run.findings.size() << " findings, " << c.files << " files, "
         << c.mid_snapshots << " mid-history snapshots" << (c.final_snapshot ? "" : " and no final one") << ", "
         << c.let_go << " files let go, " << c.holder_catch_ups << " catch-ups onto a partly applied library ("
-        << c.history_catch_ups << " in the history), " << c.bible_pairs << " Bibles deleted against a rename or use, "
+        << c.history_catch_ups << " in the history), " << c.bible_pairs << " Bibles deleted against a rename, "
         << c.split_fields << " fields last set on two computers at once, " << c.settling_files
         << " files sent while settling; " << std::fixed << std::setprecision(1) << run.seconds << " s\n"
         << "  again: SEVENTHSLIDE_SEED=" << run.seed

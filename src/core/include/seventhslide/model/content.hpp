@@ -130,7 +130,6 @@ inline constexpr std::string_view k_item_type_divider = to_string(ContentKind::D
 /// and the only copy: everything else is read out of it when asked for.
 struct ServiceItem {
     std::optional<std::int64_t> item_id;
-    std::optional<std::int64_t> song_id;
     std::int64_t order_num = 0;
     std::string item_type = std::string(k_item_type_song);
     nlohmann::json data = nlohmann::json::object();
@@ -140,15 +139,12 @@ struct ServiceItem {
         return content_kind_from_string(item_type);
     }
 
-    /// The song a song row plays: its snapshot, with ``song_id``.
+    /// The song a song row plays: its copy.
     [[nodiscard]] Song song() const;
     /// What the rundown calls the row; never empty.
     [[nodiscard]] std::string title() const;
     /// The row's own theme choices (none for Freeform, whose document has them).
     [[nodiscard]] nlohmann::json theme_map() const;
-    /// A song row edited apart from its library song, or any other row with
-    /// theme choices of its own.
-    [[nodiscard]] bool has_overrides() const;
 };
 
 [[nodiscard]] inline std::string service_item_stack_id(const ServiceItem& item)
@@ -236,7 +232,6 @@ struct PassageVerse {
 
 /// A passage as it plays live and as a service item stores it (its JSON).
 struct BiblePassage {
-    std::optional<std::int64_t> bible_id;
     std::string book;
     int chapter = 0;
     int verse_start = 0;

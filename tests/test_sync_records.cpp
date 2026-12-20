@@ -103,17 +103,10 @@ TEST_CASE("A record's document holds uids, never this library's ids", "[db][sync
                                   text(db, "SELECT uid FROM service_items WHERE order_num = 0"));
     REQUIRE(item);
     CHECK((*item)["service_id"] == uid(db, "services", 1));
-    CHECK((*item)["song_id"] == song);
 
-    const auto passage = read_record(db, "service_items",
-                                     text(db, "SELECT uid FROM service_items WHERE order_num = 1"));
-    REQUIRE(passage);
-    CHECK(json::parse((*passage)["data"].get<std::string>())["bible_id"] == uid(db, "bibles", 1));
     const auto folder = read_record(db, "service_items",
                                     text(db, "SELECT uid FROM service_items WHERE order_num = 2"));
     REQUIRE(folder);
-    CHECK(json::parse((*folder)["data"].get<std::string>())["folder_id"]
-          == uid(db, "image_folders", 2));
     // The rows that go live with it, by uid.
     CHECK(json::parse((*folder)["data"].get<std::string>())["also_play"]
           == json::array({text(db, "SELECT uid FROM service_items WHERE order_num = 0")}));
@@ -222,7 +215,7 @@ TEST_CASE("Every record copied into another library reads back the same", "[db][
     const auto song = uid(from, "songs", 1);
     const auto here = number(to, "SELECT id FROM songs WHERE uid = '" + song + "'");
     CHECK(here != 1);
-    CHECK(number(to, "SELECT song_id FROM service_items WHERE order_num = 0") == here);
+    CHECK(json::parse(text(to, "SELECT data FROM style_profiles"))["songs"].contains(std::to_string(here)));
     CHECK(number(to, "SELECT COUNT(*) FROM verses") == 2);
     CHECK(seventhslide::db::library_uid(to) == seventhslide::db::library_uid(from));
 }
@@ -260,20 +253,22 @@ TEST_CASE("A reference to a record that is not here", "[db][sync]")
     const auto service = uid(db, "services", 1);
     const std::string missing = "00000000000000000000000000000000";
 
-    SECTION("is written as null, and reported, where it may be")
+    SECTION("is written as null, or left out of its list, and reported, where it may be")
     {
-        const auto written = write_record(db, "service_items", "11111111111111111111111111111111",
-                                          json{{"service_id", service},
-                                               {"song_id", missing},
-                                               {"order_num", 5},
-                                               {"data", R"({"bible_id":")" + missing + R"("})"}});
-        CHECK(written.written);
-        CHECK(written.unresolved == std::vector<std::string>{"data.bible_id", "song_id"});
-        CHECK(number(db, "SELECT COUNT(*) FROM service_items WHERE order_num = 5 "
-                         "AND song_id IS NULL")
-              == 1);
+        const auto page = write_record(db, "web_pages", "11111111111111111111111111111111",
+                                       json{{"name", "Giving"}, {"url", "https://example.com/giving"},
+                                            {"folder_id", missing}});
+        CHECK(page.written);
+        CHECK(page.unresolved == std::vector<std::string>{"folder_id"});
+        CHECK(number(db, "SELECT COUNT(*) FROM web_pages WHERE name = 'Giving' AND folder_id IS NULL") == 1);
+        const auto item = write_record(db, "service_items", "22222222222222222222222222222222",
+                                       json{{"service_id", service},
+                                            {"order_num", 5},
+                                            {"data", R"({"also_play":[")" + missing + R"("]})"}});
+        CHECK(item.written);
+        CHECK(item.unresolved == std::vector<std::string>{"data.also_play"});
         CHECK(json::parse(text(db, "SELECT data FROM service_items WHERE order_num = 5"))
-              == json{{"bible_id", nullptr}});
+              == json{{"also_play", json::array()}});
     }
     SECTION("leaves the record out where it cannot be without it")
     {
@@ -291,13 +286,26 @@ TEST_CASE("A reference to a record that is not here", "[db][sync]")
     SECTION("reads as null when the record it pointed at is gone")
     {
         db.exec("PRAGMA foreign_keys = OFF");
-        db.exec("DELETE FROM songs WHERE id = 1");
+        db.exec("DELETE FROM web_folders WHERE id = 1");
         db.exec("PRAGMA foreign_keys = ON");
-        const auto item = read_record(db, "service_items",
-                                      text(db, "SELECT uid FROM service_items WHERE order_num = 0"));
-        REQUIRE(item);
-        CHECK((*item)["song_id"].is_null());
+        const auto page = read_record(db, "web_pages", text(db, "SELECT uid FROM web_pages WHERE name = 'Countdown'"));
+        REQUIRE(page);
+        CHECK((*page)["folder_id"].is_null());
     }
+}
+
+TEST_CASE("A service's copy of a Freeform document does not name the item whose files it shows", "[db][sync]")
+{
+    const std::string owner = "0123456789abcdef0123456789abcdef";
+    const std::string other = "fedcba9876543210fedcba9876543210";
+    const json image{{"type", "image"}, {"src", "/static/freeform_media/" + owner + "/0a1b2c3d-cross.png"}};
+    const json data{{"document", {{"objects", json::array({image})}}}, {"also_play", json::array({other})}};
+    const json document{{"service_id", "00000000000000000000000000000001"}, {"order_num", 0}, {"data", data.dump()}};
+    const auto names = seventhslide::db::names_in("service_items", "11111111111111111111111111111111", document);
+    // The owner only says where the file is kept; another uid names its record.
+    CHECK_FALSE(names.contains(owner));
+    CHECK(names.contains(other));
+    CHECK(names.contains("00000000000000000000000000000001"));
 }
 
 TEST_CASE("Outputs are records named by their ids", "[db][sync]")

@@ -455,14 +455,5 @@ GroupList {
             font.pixelSize: Style.fontSmall
             elide: Text.ElideRight
         }
-        // Back to how the library plays it, once this service plays it
-        // otherwise.
-        AppButton {
-            objectName: "itemPlayReset"
-            size: "control"
-            visible: group.dialog.playDiffers
-            label: qsTr("As in the library")
-            onClicked: group.dialog.resetPlayToLibrary()
-        }
     }
 }

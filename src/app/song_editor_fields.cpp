@@ -97,11 +97,6 @@ std::optional<QString> read_song_words(const QString& title,
     return std::nullopt;
 }
 
-QVariantMap song_play_to_qml(const model::Song& song)
-{
-    return to_qml_fields(song.to_json(), k_song_play_fields);
-}
-
 void apply_song_play(nlohmann::json& data, const QVariantMap& play)
 {
     // As the theme map: the fields it names, as core normalises them.

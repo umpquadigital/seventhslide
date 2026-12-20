@@ -21,7 +21,6 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
@@ -667,26 +666,13 @@ private:
             auto made = folder != row_folder_.end() ? media_controller_.image_folder_data(folder->second)
                                                     : std::nullopt;
             data = made ? std::move(*made)
-                        : json{{"folder_id", -1},
-                               {"folder_name", row.data.value("folder_name", row.title)},
+                        : json{{"folder_name", row.data.value("folder_name", row.title)},
                                {"images", json::array()}};
             break;
         }
-        case model::ContentKind::Web: {
-            auto page = model::web_page_from_item_data(row.data);
-            page.id.reset();
-            if (!pages_) {
-                pages_ = db::WebPageRepository(db_).all_items();
-            }
-            for (const auto& p : *pages_) {
-                if (p.url == page.url) {
-                    page.id = p.id;
-                    break;
-                }
-            }
-            data = model::web_item_data(page);
+        case model::ContentKind::Web:
+            data = model::web_item_data(model::web_page_from_item_data(row.data));
             break;
-        }
         case model::ContentKind::Live:
             data = model::live_item_data(model::live_source_from_item_data(row.data));
             break;
@@ -776,7 +762,6 @@ private:
     std::vector<MediaImporter::StagedMedia> adopted_;
     std::vector<std::string> adopted_names_;
     std::vector<fs::path> moved_;
-    std::optional<std::vector<model::WebPage>> pages_;
     qint64 service_id_ = -1;
     int items_made_ = 0;
 };

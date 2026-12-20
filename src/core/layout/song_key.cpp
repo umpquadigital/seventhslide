@@ -73,20 +73,6 @@ std::string lyrics_as_played(const model::Song& song)
     return transpose_lyrics(song.lyrics, song_transposition(song));
 }
 
-int transpose_to_match(const model::Song& copy, const model::Song& library)
-{
-    const auto from = written_or_suggested_key(copy);
-    const auto to = written_or_suggested_key(library);
-    if (!from || !to) {
-        return library.transpose;
-    }
-    // By the major key each shares its notes with, so Em and G are one.
-    const auto major_tonic = [](const music::Key& key) {
-        return music::pitch_class(key.tonic) + (key.minor ? 3 : 0);
-    };
-    return music::transpose_amount(library.transpose + major_tonic(*to) - major_tonic(*from));
-}
-
 std::string playing_key_text(const model::Song& song)
 {
     if (music::pitch_mod(song.transpose) == 0) {

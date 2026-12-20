@@ -25,6 +25,8 @@ RETIRED = {
     "quick_transitions": "a take's Fade length, take_fade_ms",
     "songbook_name": "a song's songbooks",
     "songbook_entry": "a song's songbooks",
+    "user_modified": "nothing: a service's copy is its own",
+    "page_id": "nothing: a web page row is a copy of its own",
 }
 
 DIRS = ("src", "tests", "fixtures")

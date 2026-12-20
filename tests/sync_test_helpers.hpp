@@ -50,12 +50,12 @@ inline void fill_library(db::Database& db)
     db.exec("INSERT INTO audio_folders (id, name) VALUES (1, 'Preludes')");
     db.exec("INSERT INTO freeform_folders (id, name) VALUES (1, 'Sermons')");
     db.exec("INSERT INTO services (id, name, tags) VALUES (1, 'Sabbath', '[\"Easter\"]')");
-    db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-            "VALUES (1, 1, 0, 'song')");
     db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data)
-            VALUES (1, 1, 'bible', '{"bible_id":1,"book":"John","chapter":3}'))");
+            VALUES (1, 0, 'song', '{"title":"Amazing Grace","lyrics":"[V1]\nline","key":"G"}'))");
     db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data)
-            VALUES (1, 2, 'image_folder', '{"folder_id":2,"folder_name":"Easter","also_play":[1]}'))");
+            VALUES (1, 1, 'bible', '{"book":"John","chapter":3}'))");
+    db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data)
+            VALUES (1, 2, 'image_folder', '{"folder_name":"Easter","also_play":[1]}'))");
     db.exec("INSERT INTO freeform_items (name, folder_id, document) "
             "VALUES ('Sermon slides', 1, '{\"schema_version\":1}')");
     db.exec("INSERT INTO web_folders (id, name) VALUES (1, 'Screens')");

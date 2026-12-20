@@ -199,8 +199,9 @@ void fill(seventhslide::db::Database& db)
     db.exec("INSERT INTO songs (title, lyrics, key) VALUES ('Amazing Grace', '[V1]\nline', 'G')");
     db.exec("INSERT INTO songs (title, lyrics) VALUES ('It Is Well', '[V1]\nline')");
     db.exec("INSERT INTO services (name) VALUES ('Sabbath')");
-    db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-            "SELECT s.id, g.id, 0, 'song' FROM services s, songs g WHERE g.title = 'Amazing Grace'");
+    db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) "
+            "SELECT s.id, 0, 'song', json_object('title', g.title, 'lyrics', g.lyrics, 'key', g.key) "
+            "FROM services s, songs g WHERE g.title = 'Amazing Grace'");
 }
 
 /// The church's library online, with something in it.
@@ -4160,11 +4161,11 @@ TEST_CASE("A record too large to sync: the library's state says what stays here,
 {
     AppComputer church(QStringLiteral("Church PC"));
     put_online(church);
-    // Some 13 MB of lyrics, and a service item playing it.
+    // Some 13 MB of lyrics, and a style profile giving it a theme.
     church.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', "
                      "'[V1]\n' || substr(hex(randomblob(6600000)), 1, 13000000))");
-    church.db().exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services), id, 5, 'song' FROM songs WHERE title = 'Psalm 119'");
+    church.db().exec("INSERT INTO style_profiles (name, data) SELECT 'Evening', json_object('songs', "
+                     "json_object(CAST(id AS TEXT), json_object('main', 't1'))) FROM songs WHERE title = 'Psalm 119'");
     church.sync->syncNow();
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("problem"); },
                        30000));
@@ -4174,7 +4175,7 @@ TEST_CASE("A record too large to sync: the library's state says what stays here,
     CHECK(church.state().value(QStringLiteral("tooLarge")).toString() == said);
     CHECK(church.state().value(QStringLiteral("trouble")).toBool());
 
-    // Made smaller: it goes, with the item.
+    // Made smaller: it goes, with the style profile.
     church.db().exec("UPDATE songs SET lyrics = '[V1]\nGreat peace' WHERE title = 'Psalm 119'");
     church.sync->syncNow();
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() != QStringLiteral("problem"); },

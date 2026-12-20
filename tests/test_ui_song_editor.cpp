@@ -1520,8 +1520,7 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 }
 
 // A service's copy of a song has no Details page: on the Lyrics page it is
-// played in its own key, with its own capo, saved to that service only, and
-// put back as the library plays it.
+// played in its own key, with its own capo, saved to that service only.
 TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();
@@ -1551,16 +1550,10 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     QTest::qWait(20);
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
-    // As the library plays it, so nothing to put back.
+    // As the library played it when it was added.
     CHECK(state->property("transposeSteps").toInt() == 2);
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from G")) != nullptr);
     CHECK(state->property("chordsNote").toString() == QStringLiteral("Chords as written in G · played in A"));
-    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) == nullptr);
-    // Down 10 is up 2 an octave lower: the same key, as the library plays it.
-    REQUIRE(state->setProperty("transposeSteps", -10));
-    QTest::qWait(10);
-    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) == nullptr);
-    REQUIRE(state->setProperty("transposeSteps", 2));
     // The library song's own controls are not here.
     CHECK(visible_button_under(root, QStringLiteral("playUp")) == nullptr);
 
@@ -1573,7 +1566,6 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     REQUIRE(state->setProperty("capoFret", 3));
     QTest::qWait(10);
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
-    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) != nullptr);
     QVariant changed;
     REQUIRE(QMetaObject::invokeMethod(state, "hasChanges", Q_RETURN_ARG(QVariant, changed)));
     CHECK(changed.toBool());
@@ -1585,32 +1577,17 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     CHECK(item->song().transpose == 3);
     CHECK(item->song().capo == 3);
     CHECK(item->song().lyrics == song.lyrics);
-    CHECK(facade.library_show().rundown()->items()
-              ->data(facade.library_show().rundown()->items()->index(0),
-                     seventhslide::app::ServiceItemModel::HasOverridesRole)
-              .toBool());
     const auto library = facade.song_repo()->get(song_id);
     REQUIRE(library);
     CHECK(library->transpose == 2);
     CHECK(library->capo == 0);
 
-    // Opened again: as this service plays it, and back as the library does.
+    // Opened again: as this service plays it.
     REQUIRE(QMetaObject::invokeMethod(dialog, "openItem",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(item_id))));
     QTest::qWait(20);
     CHECK(state->property("transposeSteps").toInt() == 3);
     CHECK(state->property("capoFret").toInt() == 3);
-    QQuickItem* reset = visible_button_under(root, QStringLiteral("itemPlayReset"));
-    REQUIRE(reset != nullptr);
-    click(ui.window(), centre_of(reset));
-    CHECK(state->property("transposeSteps").toInt() == 2);
-    CHECK(state->property("capoFret").toInt() == 0);
-    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) == nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    item = facade.service_repo()->get_item(static_cast<std::int64_t>(item_id));
-    REQUIRE(item);
-    CHECK(item->song().transpose == 2);
-    CHECK(item->song().capo == 0);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

@@ -3,7 +3,6 @@
 #include "seventhslide/db/query.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
-#include "seventhslide/db/service_repository.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/transpose.hpp"
@@ -245,16 +244,9 @@ std::vector<std::int64_t> SongRepository::list_ids()
 
 bool SongRepository::remove(std::int64_t id)
 {
-    Transaction tx(db_);
-    ServiceRepository services(db_);
-    services.detach_songs({id});
-
     auto q = exec(db_, QStringLiteral("DELETE FROM songs WHERE id = ?"),
                   {static_cast<qint64>(id)}, "delete song");
-    const bool removed = q.numRowsAffected() > 0;
-    tx.commit();
-    return removed;
-
+    return q.numRowsAffected() > 0;
 }
 
 void SongRepository::set_theme_maps(

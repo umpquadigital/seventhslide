@@ -96,9 +96,9 @@ struct Archive {
 /// Whether ``snapshot`` holds change file ``file``.
 [[nodiscard]] bool holds(const ArchivedSnapshot& snapshot, const FileName& file);
 
-/// How many Bibles one editor deleted while another renamed or used them,
-/// neither having seen the other's change (``seen``): the case where an
-/// edit or a use keeps a deleted Bible.
+/// How many Bibles one editor deleted while another renamed them, neither
+/// having seen the other's change (``seen``): the case where an edit keeps a
+/// deleted Bible.
 [[nodiscard]] int bible_pairs(const Archive& archive);
 
 /// How many fields of records were last set by two computers or more at
@@ -345,8 +345,8 @@ struct Counts {
     /// holders, and in the history.
     int holder_catch_ups = 0;
     int history_catch_ups = 0;
-    /// Bibles deleted on one editor and renamed or used on another, neither
-    /// knowing (``bible_pairs``).
+    /// Bibles deleted on one editor and renamed on another, neither knowing
+    /// (``bible_pairs``).
     int bible_pairs = 0;
     /// Fields last set on two computers at once (``split_fields``).
     int split_fields = 0;

@@ -19,18 +19,6 @@ using seventhslide::json::int_or;
 using seventhslide::json::object_or_empty;
 using seventhslide::json::str_or;
 
-
-std::optional<std::int64_t> opt_int64(const nlohmann::json& j, const char* key)
-{
-    if (!j.contains(key) || j[key].is_null()) {
-        return std::nullopt;
-    }
-    if (j[key].is_number_integer()) {
-        return j[key].get<std::int64_t>();
-    }
-    return std::nullopt;
-}
-
 } // namespace
 
 // ---- Song -------------------------------------------------------------------
@@ -126,9 +114,7 @@ std::vector<std::string> normalize_song_topics(const std::vector<std::string>& t
 
 Song ServiceItem::song() const
 {
-    Song song = Song::from_json(data);
-    song.id = song_id;
-    return song;
+    return Song::from_json(data);
 }
 
 std::string ServiceItem::title() const
@@ -190,27 +176,6 @@ nlohmann::json ServiceItem::theme_map() const
                                            : object_or_empty(data, "theme_map");
 }
 
-bool ServiceItem::has_overrides() const
-{
-    switch (kind()) {
-    case ContentKind::Song:
-        return bool_or(data, "user_modified", true);
-    case ContentKind::Freeform:
-        return false;
-    case ContentKind::Bible:
-    case ContentKind::Video:
-    case ContentKind::Audio:
-    case ContentKind::Image:
-    case ContentKind::ImageFolder:
-    case ContentKind::Web:
-    case ContentKind::Live:
-    case ContentKind::Divider:
-    case ContentKind::Empty:
-        break;
-    }
-    return !theme_map().empty();
-}
-
 nlohmann::json image_item_data(std::string_view filename, std::string_view title)
 {
     return {{"filename", filename}, {"title", title.empty() ? filename : title}};
@@ -242,9 +207,6 @@ nlohmann::json BiblePassage::to_json() const
     for (const auto& v : verses) {
         rows.push_back({{"verse_num", v.verse_num}, {"text", v.text}});
     }
-    if (bible_id) {
-        j["bible_id"] = *bible_id;
-    }
     return j;
 }
 
@@ -254,7 +216,6 @@ BiblePassage BiblePassage::from_json(const nlohmann::json& j)
     if (!j.is_object()) {
         return p;
     }
-    p.bible_id = opt_int64(j, "bible_id");
     p.book = str_or(j, "book");
     p.chapter = int_or(j, "chapter", 0);
     p.verse_start = int_or(j, "verse_start", 0);

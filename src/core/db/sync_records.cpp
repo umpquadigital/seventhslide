@@ -291,8 +291,8 @@ std::string turn_json(Uids& uids, std::string_view table, std::string_view colum
         case RefIn::JsonList:
             *it = turn_list(uids, r, *it, dir);
             break;
-        default:
-            *it = turn_value(uids, r, *it, dir);
+        case RefIn::Column:
+        case RefIn::Setting:
             break;
         }
         turned = true;
@@ -770,7 +770,19 @@ bool is_hex_digit(char c)
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
 }
 
-/// Every run of exactly 32 lower-case hex digits in ``text``: a uid.
+/// Whether the run at ``at`` in ``text`` is the owner in a Freeform's own
+/// file's URL (``/static/freeform_media/<owner>/<name>``): it says where the
+/// file is kept (``k_sync_files``), not that the owner is used, and a service's
+/// copy of a library item keeps the item's.
+bool own_media_owner(std::string_view text, std::size_t at)
+{
+    const auto folder = model::k_freeform_media_subdir;
+    return at > folder.size() && text[at - 1] == '/'
+           && text.substr(at - 1 - folder.size(), folder.size()) == folder;
+}
+
+/// Every run of exactly 32 lower-case hex digits in ``text``: a uid, but for
+/// a Freeform's own file's owner.
 void add_uids(std::string_view text, std::set<std::string>& out)
 {
     for (std::size_t at = 0; at < text.size();) {
@@ -782,7 +794,7 @@ void add_uids(std::string_view text, std::set<std::string>& out)
         while (end < text.size() && is_hex_digit(text[end])) {
             ++end;
         }
-        if (end - at == 32) {
+        if (end - at == 32 && !own_media_owner(text, at)) {
             out.emplace(text.substr(at, 32));
         }
         at = end;

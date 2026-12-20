@@ -142,9 +142,6 @@ void StackRuntime::load_image_playlist_from_media()
         }
         pl.index = 0;
     } else if (media_.kind == model::ContentKind::ImageFolder) {
-        if (media_.data.contains("folder_id") && media_.data["folder_id"].is_number_integer()) {
-            pl.folder_id = media_.data["folder_id"].get<std::int64_t>();
-        }
         pl.folder_name = json::str_or(media_.data, "folder_name");
         pl.images = filenames_from_json_array(json::array_or_empty(media_.data, "images"));
         pl.index = 0;

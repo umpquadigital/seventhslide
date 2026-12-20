@@ -114,9 +114,10 @@ bool delete_record(Database& db, std::string_view table, std::string_view key);
 /// The keys of the records ``table``'s record ``key``, holding ``document``
 /// (as ``read_record`` reads it, or its shared form), names: every uid in it
 /// (32 lower-case hex digits, wherever they are, JSON held as text and an
-/// object's member names too), the media files it names where a record may
-/// name one (``k_sync_file_names``: a string that is the file's name or a
-/// path or URL ending in it), and the parts of a key that joins two (a
+/// object's member names too, but for the owner in a Freeform's own file's
+/// URL, which says only where the file is kept), the media files it names
+/// where a record may name one (``k_sync_file_names``: a string that is the
+/// file's name or a path or URL ending in it), and the parts of a key that joins two (a
 /// folder's entry: the folder's uid and the file's name). Naming a record
 /// counts as using it.
 [[nodiscard]] std::set<std::string> names_in(std::string_view table, std::string_view key,

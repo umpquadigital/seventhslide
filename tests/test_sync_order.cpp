@@ -189,17 +189,13 @@ TEST_CASE("Two libraries are compared by what differs, and where", "[sync]")
 {
     using order::Aspect;
     using order::Difference;
-    // A computer writes two change files: a song, a Bible with its verses
-    // and a service naming them; then the song again.
+    // A computer writes two change files: a song and a style profile naming
+    // it; then the song again.
     order::Holder writer("writer");
     writer.engine.set_holds_only(false);
     auto& db = writer.db;
-    db.exec("INSERT INTO songs (title, lyrics) VALUES ('Amazing Grace', '[V1]\nline')");
-    db.exec("INSERT INTO bibles (id, name) VALUES (1, 'King James')");
-    db.exec("INSERT INTO verses (bible_id, book, chapter, verse_num, text) VALUES (1, 'John', 3, 16, 'For God')");
-    db.exec("INSERT INTO services (id, name) VALUES (1, 'Sabbath')");
-    db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data, song_id)
-               VALUES (1, 0, 'bible', '{"bible_id":1}', 1))");
+    db.exec("INSERT INTO songs (id, title, lyrics) VALUES (1, 'Amazing Grace', '[V1]\nline')");
+    db.exec(R"(INSERT INTO style_profiles (name, data) VALUES ('Default', '{"songs":{"1":{"main":"t1"}}}'))");
     writer.engine.share_everything();
     REQUIRE(writer.engine.sync().changes_sent > 0);
     db.exec("UPDATE songs SET title = 'Grace'");
@@ -212,9 +208,7 @@ TEST_CASE("Two libraries are compared by what differs, and where", "[sync]")
     // Two holders fed the same files hold the same.
     const auto one = fed(archive, library);
     const auto song = first_key(one, Aspect::Document, "songs");
-    const auto bible = first_key(one, Aspect::Document, "bibles");
     REQUIRE(!song.empty());
-    REQUIRE(!bible.empty());
     CHECK(order::compare(one, fed(archive, library)).empty());
 
     // The last file not there: what was applied, and the song.
@@ -254,21 +248,21 @@ TEST_CASE("Two libraries are compared by what differs, and where", "[sync]")
     });
     CHECK(order::compare(one, blank).empty());
 
-    // The Bible deleted on one, unsent: its item reads it as none there.
-    // That is one difference, the Bible's, not one of the item's rows.
+    // The song deleted on one, unsent: its style profile reads it as none
+    // there. That is one difference, the song's, not one of the profile's rows.
     const auto deleted = fed(archive, library, [&](auto& d) {
-        d.exec("DELETE FROM bibles");
+        d.exec("DELETE FROM songs");
         seventhslide::db::SyncBookkeeping book(d);
-        book.set_shared("bibles", bible, {std::nullopt, {{"", {99, "writer"}}}, std::nullopt});
+        book.set_shared("songs", song, {std::nullopt, {{"", {99, "writer"}}}, std::nullopt});
         book.clear_marks();
     });
     REQUIRE(std::ranges::any_of(order::compare(one, deleted), [](const Difference& d) {
-        return d.aspect == Aspect::Rows && d.table == "service_items";
+        return d.aspect == Aspect::Rows && d.table == "style_profiles";
     }));
     const auto found = order::classify({{"one", order::ActorRole::Holder, one, "", std::nullopt},
                                         {"two", order::ActorRole::Holder, deleted, "", std::nullopt}});
     REQUIRE(found.size() == 1);
-    CHECK(order::finding_text(found.front()) == "order Alive bibles: {one} | {two}");
+    CHECK(order::finding_text(found.front()) == "order Alive songs: {one} | {two}");
 
     // Two holders that differ in the song's document, and an editor that
     // deleted it: the holders' split is named (order), not the editor's own

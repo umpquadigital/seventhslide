@@ -14,10 +14,7 @@
 #include "song_editor_fields.hpp"
 #include "web_library_controller.hpp"
 
-#include <seventhslide/db/service_repository.hpp>
-#include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
@@ -204,13 +201,12 @@ bool RundownController::reload(std::optional<std::int64_t> edited_item_id)
 
 bool RundownController::append_item(std::string_view item_type,
                                     nlohmann::json data,
-                                    std::optional<std::int64_t> song_id,
                                     int at_index)
 {
     if (!rows_) {
         return false;
     }
-    if (const auto why = rows_->add({{std::string(item_type), std::move(data), song_id}},
+    if (const auto why = rows_->add({{std::string(item_type), std::move(data)}},
                                     optional_index(at_index));
         !why.empty()) {
         // Core's words (signage::copy_for_program).
@@ -230,7 +226,7 @@ bool RundownController::append_items(std::string_view item_type,
     std::vector<RundownRow> rows;
     rows.reserve(items.size());
     for (const auto& data : items) {
-        rows.push_back({std::string(item_type), data, std::nullopt});
+        rows.push_back({std::string(item_type), data});
     }
     if (const auto why = rows_->add(rows, optional_index(at_index)); !why.empty()) {
         emit errorOccurred(QString::fromStdString(why));
@@ -248,8 +244,7 @@ try {
     if (!song) {
         return false;
     }
-    return append_item(model::k_item_type_song, db::song_to_service_snapshot(*song, false),
-                       song_id, at_index);
+    return append_item(model::k_item_type_song, song->to_json(), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -278,7 +273,7 @@ try {
     if (!passage) {
         return false;
     }
-    return append_item(model::k_item_type_bible, passage->to_json(), std::nullopt, at_index);
+    return append_item(model::k_item_type_bible, passage->to_json(), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -286,8 +281,7 @@ try {
 
 bool RundownController::addDivider(const QString& title, int at_index)
 try {
-    return append_item(model::k_item_type_divider, nlohmann::json{{"title", divider_label(title)}},
-                       std::nullopt, at_index);
+    return append_item(model::k_item_type_divider, nlohmann::json{{"title", divider_label(title)}}, at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -299,8 +293,7 @@ try {
     if (fn.empty()) {
         return false;
     }
-    return append_item(model::k_item_type_image, media_.item_data(db::MediaKind::Image, fn),
-                       std::nullopt, at_index);
+    return append_item(model::k_item_type_image, media_.item_data(db::MediaKind::Image, fn), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -312,7 +305,7 @@ try {
     if (!data) {
         return false;
     }
-    return append_item(model::k_item_type_image_folder, std::move(*data), std::nullopt, at_index);
+    return append_item(model::k_item_type_image_folder, std::move(*data), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -368,7 +361,7 @@ try {
     if (!data) {
         return false;
     }
-    return append_item(model::k_item_type_freeform, std::move(*data), std::nullopt, at_index);
+    return append_item(model::k_item_type_freeform, std::move(*data), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -389,7 +382,7 @@ try {
     if (!data) {
         return false;
     }
-    return append_item(model::k_item_type_web, std::move(*data), std::nullopt, at_index);
+    return append_item(model::k_item_type_web, std::move(*data), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -409,7 +402,7 @@ try {
     if (!data) {
         return false;
     }
-    return append_item(model::k_item_type_live, std::move(*data), std::nullopt, at_index);
+    return append_item(model::k_item_type_live, std::move(*data), at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -526,19 +519,6 @@ try {
     }
     auto out = song_to_qml(item->song());
     out.insert(QStringLiteral("itemId"), item_id);
-    out.insert(QStringLiteral("songId"), qml_id(item->song_id));
-    out.insert(QStringLiteral("hasOverrides"), item->has_overrides());
-    out.insert(QStringLiteral("canReset"), item->song_id.has_value());
-    // How the library plays it, for Reset; none once the song has gone. The
-    // copy keeps the key and chords it was added with, so its move is the
-    // one that plays it in the key the library song is played in now.
-    auto library = item->song_id ? library_.song(*item->song_id) : std::nullopt;
-    if (library) {
-        const int transpose = layout::transpose_to_match(item->song(), *library);
-        library->transpose = transpose;
-        library->play_spelling = music::play_spelling_for(transpose, library->play_spelling);
-    }
-    out.insert(QStringLiteral("libraryPlay"), library ? song_play_to_qml(*library) : QVariantMap{});
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -570,14 +550,13 @@ try {
     data["title"] = std::move(words.title);
     data["lyrics"] = std::move(words.lyrics);
     data["verse_order"] = std::move(words.verse_order);
-    data["user_modified"] = true;
     if (theme_map.isValid() && !theme_map.isNull()) {
         data["theme_map"] = song_theme_map_from_qvariant(theme_map);
     }
     if (play.isValid() && !play.isNull()) {
         apply_song_play(data, play.toMap());
     }
-    // The library's song stays as it is, even when the row names it.
+    // The library's song stays as it is.
     rows_->replace_data({{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};

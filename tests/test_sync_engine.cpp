@@ -7,7 +7,6 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
@@ -1054,23 +1053,44 @@ void send_from_office(Shared& s, std::int64_t sequence, std::vector<seventhslide
 }
 
 const std::string k_new_song = "5050505050505050505050505050505a";
-const std::string k_new_item = "6060606060606060606060606060606b";
+const std::string k_new_page = "6060606060606060606060606060606b";
+const std::string k_new_folder = "7070707070707070707070707070707c";
 
-seventhslide::sync::Change new_item(Shared& s)
+/// A web page filed in a folder no other computer has yet.
+seventhslide::sync::Change new_page()
 {
-    return {"service_items", k_new_item, false,
-            {{"service_id", std::nullopt}, {"song_id", std::nullopt}, {"order_num", std::nullopt}},
-            json{{"service_id", s.church.text("SELECT uid FROM services")},
-                 {"song_id", k_new_song},
-                 {"order_num", 9},
-                 {"item_type", "song"},
-                 {"data", nullptr}}};
+    return {"web_pages", k_new_page, false,
+            {{"name", std::nullopt}, {"url", std::nullopt}, {"folder_id", std::nullopt}},
+            json{{"name", "Prayer wall"}, {"url", "https://example.com/prayer"}, {"folder_id", k_new_folder}}};
+}
+
+/// The folder ``new_page`` is filed in.
+seventhslide::sync::Change new_folder()
+{
+    return {"web_folders", k_new_folder, false, {{"name", std::nullopt}}, json{{"name", "Lobby"}}};
 }
 
 seventhslide::sync::Change new_song()
 {
     return {"songs", k_new_song, false, {{"title", std::nullopt}, {"lyrics", std::nullopt}},
             json{{"title", "Be Thou My Vision"}, {"lyrics", "[V1]\nline"}}};
+}
+
+/// Style profile ``profile`` gives song ``title`` a theme of its own, which
+/// names the song by its id.
+void theme_song(Database& db, const std::string& profile, const std::string& title)
+{
+    db.exec("UPDATE style_profiles SET data = json_set(data, '$.songs.\"' || (SELECT id FROM songs WHERE title = '"
+            + title + "') || '\"', json('{\"main\":\"t2\"}')) WHERE name = '" + profile + "'");
+}
+
+/// The titles of the songs ``c``'s style profile ``profile`` gives a theme,
+/// in order.
+std::string themed_songs(Computer& c, const std::string& profile = "Default")
+{
+    return c.text("SELECT coalesce(group_concat(title, ', '), '') FROM (SELECT g.title FROM style_profiles p, "
+                  "json_each(p.data, '$.songs') e JOIN songs g ON CAST(g.id AS TEXT) = e.key WHERE p.name = '"
+                  + profile + "' ORDER BY g.title)");
 }
 
 }  // namespace
@@ -1123,19 +1143,19 @@ TEST_CASE("A large send never makes the window's saves wait", "[sync]")
 TEST_CASE("A change waits for what it needs, then gets through", "[sync]")
 {
     Shared s;
-    send_from_office(s, 1, {new_item(s)});
+    send_from_office(s, 1, {new_page()});
     const auto early = s.sync(s.laptop);
     CHECK(early.files_applied == 1);
-    CHECK(early.held == std::vector<std::string>{"service_items " + k_new_item});
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 0);
+    CHECK(early.held == std::vector<std::string>{"web_pages " + k_new_page});
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_pages WHERE name = 'Prayer wall'") == 0);
     CHECK(s.sync(s.laptop).held.size() == 1);  // still waiting, and kept
 
-    send_from_office(s, 2, {new_song()});
+    send_from_office(s, 2, {new_folder()});
     const auto later = s.sync(s.laptop);
     CHECK(later.held.empty());
-    CHECK(s.laptop.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
-                        "WHERE i.order_num = 9")
-          == "Be Thou My Vision");
+    CHECK(s.laptop.text("SELECT f.name FROM web_pages p JOIN web_folders f ON f.id = p.folder_id "
+                        "WHERE p.name = 'Prayer wall'")
+          == "Lobby");
     // What arrived is the other computers' already: nothing goes back.
     CHECK(later.changes_sent == 0);
 }
@@ -1143,18 +1163,18 @@ TEST_CASE("A change waits for what it needs, then gets through", "[sync]")
 TEST_CASE("A delete made on top of a waiting change takes it away", "[sync]")
 {
     Shared s;
-    send_from_office(s, 1, {new_item(s)});
+    send_from_office(s, 1, {new_page()});
     s.sync(s.laptop);
     send_from_office(s, 2,
-                     {{"service_items", k_new_item, true,
-                       {{"service_id", seventhslide::db::SyncVersion{101, "office"}},
-                        {"song_id", seventhslide::db::SyncVersion{101, "office"}},
-                        {"order_num", seventhslide::db::SyncVersion{101, "office"}}},
+                     {{"web_pages", k_new_page, true,
+                       {{"name", seventhslide::db::SyncVersion{101, "office"}},
+                        {"url", seventhslide::db::SyncVersion{101, "office"}},
+                        {"folder_id", seventhslide::db::SyncVersion{101, "office"}}},
                        json()}});
-    send_from_office(s, 3, {new_song()});
+    send_from_office(s, 3, {new_folder()});
     CHECK(s.sync(s.laptop).held.empty());
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 0);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_pages WHERE name = 'Prayer wall'") == 0);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_folders WHERE name = 'Lobby'") == 1);
 }
 
 TEST_CASE("A service deleted while another computer edits one of its items comes back whole",
@@ -1162,8 +1182,7 @@ TEST_CASE("A service deleted while another computer edits one of its items comes
 {
     Shared s;
     s.church.db.exec("DELETE FROM services");
-    s.laptop.db.exec(R"(UPDATE service_items SET data = '{"bible_id":null,"book":"Psalms"}'
-                        WHERE order_num = 1)");
+    s.laptop.db.exec(R"(UPDATE service_items SET data = '{"book":"Psalms"}' WHERE order_num = 1)");
     SECTION("the delete is sent first")
     {
         s.sync(s.church);
@@ -1183,18 +1202,16 @@ TEST_CASE("A service deleted while another computer edits one of its items comes
     }
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
     CHECK(s.church.count("SELECT COUNT(*) FROM service_items") == 3);
-    CHECK(s.church.text("SELECT data FROM service_items WHERE order_num = 1")
-          == R"({"bible_id":null,"book":"Psalms"})");
+    CHECK(s.church.text("SELECT data FROM service_items WHERE order_num = 1") == R"({"book":"Psalms"})");
 }
 
 TEST_CASE("A file a sync applies reads nothing again of what is marked here that it does not touch", "[sync]")
 {
     // The statements the laptop prepares to apply ``files`` of the church's,
     // each adding a song and deleting the one before, with 300 records of its
-    // own marked and not sent: songs, or the items of a service, which point
-    // at songs.
-    const bool items = GENERATE(false, true);
-    CAPTURE(items);
+    // own marked and not sent: songs, or style profiles, which name songs.
+    const bool profiles = GENERATE(false, true);
+    CAPTURE(profiles);
     const auto applying = [&](int files) {
         Shared s;
         s.church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('New 0', '')");
@@ -1202,11 +1219,11 @@ TEST_CASE("A file a sync applies reads nothing again of what is marked here that
         s.sync(s.laptop);
         const std::string three_hundred =
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) ";
-        if (items) {
-            s.laptop.db.exec("INSERT INTO services (name) VALUES ('Laptop')");
+        if (profiles) {
             s.laptop.db.exec(three_hundred
-                             + "INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                               "SELECT (SELECT id FROM services WHERE name = 'Laptop'), 1, i, 'song' FROM n");
+                             + "INSERT INTO style_profiles (name, data) SELECT 'Laptop ' || i, "
+                               "'{\"songs\":{\"' || (SELECT id FROM songs WHERE title = 'Amazing Grace') "
+                               "|| '\":{\"main\":\"t1\"}}}' FROM n");
         } else {
             s.laptop.db.exec(three_hundred + "INSERT INTO songs (title, lyrics) SELECT 'Laptop ' || i, '' FROM n");
         }
@@ -1244,9 +1261,9 @@ TEST_CASE("What the files a sync applies mark costs the files after them nothing
             s.church.db.exec("DELETE FROM songs WHERE title = 'New " + std::to_string(i - 1) + "'");
             s.church.db.exec("INSERT INTO services (name) VALUES ('Week " + n + "')");
             s.church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12) "
-                             "INSERT INTO service_items (service_id, song_id, order_num, item_type) "
+                             "INSERT INTO service_items (service_id, order_num, item_type) "
                              "SELECT (SELECT id FROM services WHERE name = 'Week "
-                             + n + "'), 1, i, 'song' FROM n");
+                             + n + "'), i, 'song' FROM n");
             s.sync(s.church);
         }
         const auto before = s.laptop.db.statements_prepared();
@@ -1264,15 +1281,14 @@ TEST_CASE("What the files a sync applies mark costs the files after them nothing
 
 TEST_CASE("What the window writes between two files a sync applies is read for the second", "[sync]")
 {
-    // The church adds a song to a service in its second file, which the
-    // window deletes on the laptop as that file is read: it comes back.
+    // The church gives a song a theme in its second file, which the window
+    // deletes on the laptop as that file is read: it comes back.
     Shared s(true);
     s.church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Be Still', '')");
     s.settle();
     s.church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
     s.sync(s.church);
-    s.church.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT 1, id, 9, 'song' FROM songs WHERE title = 'Be Still'");
+    theme_song(s.church.db, "Default", "Be Still");
     s.sync(s.church);
     const auto second = s.church.store.sequences(Numbered::Changes, "church").back();
     auto window = Database::open_file(s.laptop.db.path());
@@ -1289,50 +1305,50 @@ TEST_CASE("What the window writes between two files a sync applies is read for t
     REQUIRE(deleted);
     CHECK(result.files_applied == 2);
     CHECK(result.held.empty());
-    CHECK(s.laptop.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
-                        "WHERE i.order_num = 9")
-          == "Be Still");
+    CHECK(themed_songs(s.laptop) == "Amazing Grace, Be Still");
     s.settle();
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
 TEST_CASE("What a delete in one file a sync applies takes with it is read for the next", "[sync]")
 {
-    // A service item marked on the laptop, as it was shared, names a song.
-    // The church's first file deletes its service, and the item with it; the
-    // second deletes the song, which nothing names now.
+    // A service item marked on the laptop, as it was shared, plays with an
+    // item of another service. The church's first file deletes its service,
+    // and the item with it; the second deletes the item it played with, which
+    // nothing names now.
     Shared s;
-    s.church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Be Still', '')");
+    s.church.db.exec("INSERT INTO service_items (service_id, order_num, item_type) VALUES (1, 9, 'divider')");
     s.church.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
-    s.church.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services WHERE name = 'Vespers'), id, 9, 'song' FROM songs "
-                     "WHERE title = 'Be Still'");
+    s.church.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) "
+                     "SELECT (SELECT id FROM services WHERE name = 'Vespers'), 0, 'song', "
+                     "json_object('also_play', json_array(id)) FROM service_items WHERE order_num = 9");
     s.settle();
-    s.laptop.db.exec("UPDATE service_items SET order_num = 9 WHERE order_num = 9");
+    s.laptop.db.exec("UPDATE service_items SET order_num = 0 "
+                     "WHERE service_id = (SELECT id FROM services WHERE name = 'Vespers')");
     s.church.db.exec("DELETE FROM services WHERE name = 'Vespers'");
     s.sync(s.church);
-    s.church.db.exec("DELETE FROM songs WHERE title = 'Be Still'");
+    s.church.db.exec("DELETE FROM service_items WHERE order_num = 9");
     s.sync(s.church);
     CHECK(s.sync(s.laptop).files_applied == 2);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Be Still'") == 0);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 0);
     s.settle();
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
 TEST_CASE("A record one file a sync applies writes is read again for the next", "[sync]")
 {
-    // A service item marked on the laptop, as it was shared, names a song.
-    // The church's first file moves it to another song (and deletes one, so
-    // what each mark names is read before it is applied); the second deletes
-    // the first song, which nothing names now.
+    // A style profile marked on the laptop, as it was shared, names a song.
+    // The church's first file moves its theme to another song (and deletes
+    // one, so what each mark names is read before it is applied); the second
+    // deletes the first song, which nothing names now.
     Shared s;
     s.church.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Be Still', ''), ('Abide', '')");
-    s.church.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT 1, id, 9, 'song' FROM songs WHERE title = 'Be Still'");
+    s.church.db.exec(R"(INSERT INTO style_profiles (name, data) VALUES ('Evening', '{"songs":{}}'))");
+    theme_song(s.church.db, "Evening", "Be Still");
     s.settle();
-    s.laptop.db.exec("UPDATE service_items SET order_num = 9 WHERE order_num = 9");
-    s.church.db.exec("UPDATE service_items SET song_id = (SELECT id FROM songs WHERE title = 'Abide') "
-                     "WHERE order_num = 9");
+    s.laptop.db.exec("UPDATE style_profiles SET name = 'Evening' WHERE name = 'Evening'");
+    s.church.db.exec(R"(UPDATE style_profiles SET data = '{"songs":{}}' WHERE name = 'Evening')");
+    theme_song(s.church.db, "Evening", "Abide");
     s.church.db.exec("DELETE FROM songs WHERE title = 'It Is Well'");
     s.sync(s.church);
     s.church.db.exec("DELETE FROM songs WHERE title = 'Be Still'");
@@ -1343,13 +1359,44 @@ TEST_CASE("A record one file a sync applies writes is read again for the next", 
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
-TEST_CASE("A song deleted while another computer adds it to a service comes back", "[sync]")
+TEST_CASE("A song deleted while another computer gives it a theme comes back", "[sync]")
 {
     Shared s;
     s.church.db.exec("DELETE FROM songs WHERE title = 'It Is Well'");
-    s.laptop.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services), id, 3, 'song' FROM songs "
-                     "WHERE title = 'It Is Well'");
+    theme_song(s.laptop.db, "Default", "It Is Well");
+    SECTION("the delete is sent first")
+    {
+        s.sync(s.church);
+        s.sync(s.laptop);
+        s.sync(s.church);
+    }
+    SECTION("the theme is sent first")
+    {
+        s.sync(s.laptop);
+        // The style profile uses the song, deleted on the church PC and not
+        // sent: it comes back there at once.
+        const auto back = s.sync(s.church);
+        CHECK(back.held.empty());
+        CHECK(back.changes_sent == 0);
+        s.sync(s.laptop);
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(themed_songs(s.church) == "Amazing Grace, It Is Well");
+    // The song took back its id, so the style profile still finds its verse order.
+    CHECK(s.church.text("SELECT data FROM style_profiles").find("V1 C") != std::string::npos);
+}
+
+TEST_CASE("A song deleted while another computer adds it to a service stays deleted, and the service keeps its words",
+          "[sync]")
+{
+    Shared s;
+    s.church.db.exec("DELETE FROM songs WHERE title = 'It Is Well'");
+    const auto song =
+        seventhslide::db::SongRepository(s.laptop.db).get(s.laptop.count("SELECT id FROM songs WHERE title = 'It Is Well'"));
+    REQUIRE(song);
+    (void)seventhslide::db::ServiceRepository(s.laptop.db)
+        .add_item(s.laptop.count("SELECT id FROM services"), "song", song->to_json());
+    const auto item = s.laptop.text("SELECT uid FROM service_items WHERE data LIKE '%It Is Well%'");
     SECTION("the delete is sent first")
     {
         s.sync(s.church);
@@ -1359,38 +1406,60 @@ TEST_CASE("A song deleted while another computer adds it to a service comes back
     SECTION("the service item is sent first")
     {
         s.sync(s.laptop);
-        // The item uses the song, deleted on the church PC and not sent: it
-        // comes back there at once.
-        const auto back = s.sync(s.church);
-        CHECK(back.held.empty());
-        CHECK(back.changes_sent == 0);
+        CHECK(s.sync(s.church).held.empty());
         s.sync(s.laptop);
     }
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
-    CHECK(s.church.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
-                        "WHERE i.order_num = 3")
-          == "It Is Well");
-    // The song took back its id, so the style profile still finds its verse order.
-    CHECK(s.church.text("SELECT data FROM style_profiles").find("V1 C") != std::string::npos);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == 0);
+        const auto data = json::parse(c->text("SELECT data FROM service_items WHERE uid = '" + item + "'"));
+        CHECK(data.at("title") == "It Is Well");
+        CHECK(data.at("lyrics") == "[V1]\nline");
+    }
 }
 
-TEST_CASE("A song in use, deleted while its service item changes, stays named by the item",
+TEST_CASE("A Freeform document deleted from the library while a service's copy of it changes stays deleted, and the "
+          "copy keeps its files",
           "[sync]")
 {
     Shared s;
-    s.church.db.exec("DELETE FROM songs WHERE title = 'Amazing Grace'");
-    REQUIRE(s.church.count("SELECT COUNT(*) FROM service_items WHERE song_id IS NULL "
-                           "AND order_num = 0")
-            == 1);
-    s.laptop.db.exec(R"(UPDATE service_items SET data = '{"user_modified":true}'
-                        WHERE order_num = 0)");
-    s.sync(s.church);
-    s.sync(s.laptop);
-    s.sync(s.church);
+    // Its own picture is kept under its uid, and named so in the document and
+    // in the service's copy of it.
+    s.church.db.exec("INSERT INTO freeform_items (name, document) VALUES ('Welcome', '{}')");
+    const auto owner = s.church.text("SELECT uid FROM freeform_items WHERE name = 'Welcome'");
+    const auto place = "freeform_media/" + owner + "/0a1b2c3d-cross.png";
+    const json document{{"schema_version", 4},
+                        {"objects", json::array({{{"type", "image"}, {"src", "/static/" + place}}})}};
+    s.church.db.exec("UPDATE freeform_items SET document = '" + document.dump() + "' WHERE uid = '" + owner + "'");
+    s.church.put_file(place, "cross");
+    const json data{{"name", "Welcome"}, {"document", document}};
+    const auto row = seventhslide::db::ServiceRepository(s.church.db).add_item(1, "freeform", data);
+    const auto row_uid = s.church.text("SELECT uid FROM service_items WHERE id = " + std::to_string(row));
+    s.settle();
+    REQUIRE(s.laptop.has_file(place));
+
+    s.church.db.exec("DELETE FROM freeform_items WHERE uid = '" + owner + "'");
+    s.laptop.db.exec("UPDATE service_items SET order_num = 9 WHERE uid = '" + row_uid + "'");
+    SECTION("the delete is sent first")
+    {
+        s.sync(s.church);
+        s.sync(s.laptop);
+        s.sync(s.church);
+    }
+    SECTION("the service's copy is sent first")
+    {
+        s.sync(s.laptop);
+        CHECK(s.sync(s.church).held.empty());
+        s.sync(s.laptop);
+    }
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
-    CHECK(s.church.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
-                        "WHERE i.order_num = 0")
-          == "Amazing Grace");
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM freeform_items WHERE uid = '" + owner + "'") == 0);
+        CHECK(json::parse(c->text("SELECT data FROM service_items WHERE uid = '" + row_uid + "'")) == data);
+        CHECK(c->has_file(place));
+    }
 }
 
 TEST_CASE("A computer that holds the library for the others writes none of it, and they all agree",
@@ -1408,9 +1477,7 @@ TEST_CASE("A computer that holds the library for the others writes none of it, a
     // The merge rules keep a record here and would send it again; its
     // keeping is the computers' that kept it.
     s.church.db.exec("DELETE FROM songs WHERE title = 'It Is Well'");
-    s.laptop.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services), id, 3, 'song' FROM songs "
-                     "WHERE title = 'It Is Well'");
+    theme_song(s.laptop.db, "Default", "It Is Well");
     for (int turn = 0; turn < 3; ++turn) {
         s.sync(s.church);
         s.sync(server);
@@ -1419,9 +1486,7 @@ TEST_CASE("A computer that holds the library for the others writes none of it, a
     s.sync(server);
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
     seventhslide::test::check_same_records(s.church.db, server.db);
-    CHECK(s.church.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
-                        "WHERE i.order_num = 3")
-          == "It Is Well");
+    CHECK(themed_songs(s.church) == "Amazing Grace, It Is Well");
     CHECK(s.link.refused.empty());
 
     // It wrote nothing, and has nothing left to write.
@@ -1435,9 +1500,7 @@ TEST_CASE("A computer that holds the library for the others writes none of it, a
 TEST_CASE("A delete goes through when nothing that belongs to it changed meanwhile", "[sync]")
 {
     Shared s;
-    // The folder takes its folder, the files filed in it, and the service item
-    // showing it points at it from inside its JSON.
-    s.church.db.exec("DELETE FROM service_items WHERE item_type = 'image_folder'");
+    // The folder takes its folder and the files filed in it.
     s.church.db.exec("DELETE FROM image_folders WHERE parent_id IS NULL");
     s.laptop.db.exec("UPDATE songs SET key = 'F' WHERE title = 'It Is Well'");
     s.settle();
@@ -1644,7 +1707,7 @@ TEST_CASE("Items added to one service on two computers are all there, in one ord
     (void)church.add_item(s.church.count("SELECT id FROM services WHERE name = 'Vespers'"), "divider",
                     json{{"n", 10}});
     (void)laptop.add_item(s.laptop.count("SELECT id FROM services WHERE name = 'Vespers'"), "divider",
-                    json{{"n", 20}}, std::nullopt, 2);
+                    json{{"n", 20}}, 2);
     s.settle();
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
     CHECK(order_of(s.church) == order_of(s.laptop));
@@ -1661,7 +1724,7 @@ TEST_CASE("An item moved on one computer stays moved when another adds one", "[s
                          {ids[3], ids[0], ids[1], ids[2]});
     seventhslide::db::ServiceRepository laptop(s.laptop.db);
     (void)laptop.add_item(s.laptop.count("SELECT id FROM services WHERE name = 'Vespers'"), "divider",
-                    json{{"n", 20}}, std::nullopt, 2);
+                    json{{"n", 20}}, 2);
     SECTION("the move is sent first") { s.settle(); }
     SECTION("the addition is sent first")
     {
@@ -2076,7 +2139,7 @@ TEST_CASE("A change still waiting goes in a snapshot, and gets through after joi
           "[sync]")
 {
     Shared s;
-    send_from_office(s, 1, {new_item(s)});
+    send_from_office(s, 1, {new_page()});
     REQUIRE(s.sync(s.laptop).held.size() == 1);
     REQUIRE(s.snapshot(s.laptop));
 
@@ -2085,11 +2148,11 @@ TEST_CASE("A change still waiting goes in a snapshot, and gets through after joi
     pew.engine.join(seventhslide::db::library_uid(s.church.db));
     const auto early = s.sync(pew);
     CHECK(early.files_applied == 0);
-    CHECK(early.held == std::vector<std::string>{"service_items " + k_new_item});
+    CHECK(early.held == std::vector<std::string>{"web_pages " + k_new_page});
 
-    send_from_office(s, 2, {new_song()});
+    send_from_office(s, 2, {new_folder()});
     CHECK(s.sync(pew).held.empty());
-    CHECK(pew.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 1);
+    CHECK(pew.count("SELECT COUNT(*) FROM web_pages WHERE name = 'Prayer wall'") == 1);
     s.sync(s.laptop);
     seventhslide::test::check_same_records(pew.db, s.laptop.db);
 }
@@ -2958,7 +3021,7 @@ void add_folders_backwards(Computer& c)
     c.db.exec("INSERT INTO service_items (id, service_id, order_num, item_type, uid) VALUES (20, 1, 5, 'song', "
               "'fffffffffffffffffffffffffffffff4')");
     c.db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES
-              (1, 6, 'image_folder', '{"folder_id":12,"also_play":[20]}', '00000000000000000000000000000005'))");
+              (1, 6, 'image_folder', '{"also_play":[20]}', '00000000000000000000000000000005'))");
 }
 
 /// The name of ``c``'s image folder ``uid``'s parent; empty for none.
@@ -3124,8 +3187,8 @@ TEST_CASE("A computer catching up from a snapshot in parts keeps the changes it 
     away_while(
         s,
         [&] {
-            // Held at church: its song is not there.
-            send_from_office(s, 1, {new_item(s)});
+            // Held at church: its folder is not there.
+            send_from_office(s, 1, {new_page()});
             s.church.put_file("images/gh90.png", "palms");
             s.church.db.exec("INSERT INTO image_files (filename, display_name) VALUES ('gh90.png', 'Palms')");
         },
@@ -3149,18 +3212,18 @@ TEST_CASE("A computer catching up from a snapshot in parts keeps the changes it 
 
     const auto back = s.sync(s.laptop);
     CHECK(back.caught_up);
-    CHECK(back.held == std::vector<std::string>{"service_items " + k_new_item});
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM sync_held WHERE record_key = '" + k_new_item + "'") == 1);
+    CHECK(back.held == std::vector<std::string>{"web_pages " + k_new_page});
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM sync_held WHERE record_key = '" + k_new_page + "'") == 1);
     for (const char* sql : {"SELECT group_concat(path || size || sha256, ' ') FROM (SELECT * FROM sync_media ORDER BY path)",
                             "SELECT group_concat(change, ' ') FROM sync_held"}) {
         CHECK(s.laptop.text(sql) == s.church.text(sql));
     }
     CHECK(s.laptop.file("images/gh90.png") == "palms");
-    // The held change gets through once its song comes.
-    send_from_office(s, 2, {new_song()});
+    // The held change gets through once its folder comes.
+    send_from_office(s, 2, {new_folder()});
     s.settle();
     for (auto* c : {&s.church, &s.laptop}) {
-        CHECK(c->count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 1);
+        CHECK(c->count("SELECT COUNT(*) FROM web_pages WHERE name = 'Prayer wall'") == 1);
         CHECK(c->count("SELECT COUNT(*) FROM sync_held") == 0);
     }
     seventhslide::test::check_same_records(s.laptop.db, s.church.db);
@@ -3979,20 +4042,23 @@ namespace {
 
 /// Some 13 MB of lyrics: past the largest record.
 constexpr const char* k_too_large_lyrics = "'[V1]\n' || substr(hex(randomblob(6600000)), 1, 13000000)";
+/// Some 13 MB of a name: past the largest record.
+constexpr const char* k_too_large_name = "substr(hex(randomblob(6600000)), 1, 13000000)";
+/// A service whose name is too large to sync.
+const std::string k_large_service = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
 }  // namespace
 
-TEST_CASE("A service item naming a song too large to sync stays here with it, and goes when the song does",
+TEST_CASE("A style profile naming a song too large to sync stays here with it, and goes when the song does",
           "[sync][hardening]")
 {
     Shared s;
     s.church.engine.set_snapshot_after(1);
     s.church.db.exec(std::string("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', ") + k_too_large_lyrics
                      + ")");
-    s.church.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services), id, 3, 'song' FROM songs WHERE title = 'Psalm 119'");
+    s.church.db.exec(R"(INSERT INTO style_profiles (name, data) VALUES ('Evening', '{"songs":{}}'))");
+    theme_song(s.church.db, "Evening", "Psalm 119");
     s.church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
-    const auto items = s.laptop.count("SELECT COUNT(*) FROM service_items");
     auto result = s.sync(s.church);
     CHECK(result.changes_sent == 1);
     // The song alone says so.
@@ -4001,7 +4067,7 @@ TEST_CASE("A service item naming a song too large to sync stays here with it, an
     CHECK(result.snapshot_written);
     s.sync(s.laptop);
     CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "A");
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items") == items);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM style_profiles WHERE name = 'Evening'") == 0);
     CHECK(s.laptop.engine.sync().held.empty());
     // Both still marked here.
     CHECK(seventhslide::db::marked_records(s.church.db).size() == 2);
@@ -4015,29 +4081,27 @@ TEST_CASE("A service item naming a song too large to sync stays here with it, an
     s.sync(office);
     seventhslide::test::check_same_records(office.db, s.laptop.db);
 
-    // Made smaller, the song goes, and the item with it.
+    // Made smaller, the song goes, and the style profile with it.
     s.church.db.exec("UPDATE songs SET lyrics = '[V1]\nGreat peace' WHERE title = 'Psalm 119'");
     result = s.sync(s.church);
     CHECK(result.too_large.empty());
     CHECK(result.changes_sent == 2);
     CHECK(result.snapshot_written);
     s.sync(s.laptop);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items i JOIN songs g ON g.id = i.song_id "
-                         "WHERE g.title = 'Psalm 119'")
-          == 1);
+    CHECK(themed_songs(s.laptop, "Evening") == "Psalm 119");
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
-TEST_CASE("A service item playing with one that waits for a song too large to sync waits too",
+TEST_CASE("A service item playing with one that waits for a service too large to sync waits too",
           "[sync][hardening]")
 {
     Shared s;
-    s.church.db.exec(std::string("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', ") + k_too_large_lyrics
-                     + ")");
+    s.church.db.exec(std::string("INSERT INTO services (uid, name) VALUES ('") + k_large_service + "', "
+                     + k_too_large_name + ")");
     // The one playing with it comes first, by its uid.
-    s.church.db.exec("INSERT INTO service_items (uid, service_id, song_id, order_num, item_type) "
-                     "SELECT 'ffffffffffffffffffffffffffffffff', (SELECT id FROM services), id, 3, 'song' "
-                     "FROM songs WHERE title = 'Psalm 119'");
+    s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type) "
+                     "SELECT 'ffffffffffffffffffffffffffffffff', id, 3, 'song' "
+                     "FROM services WHERE uid = '" + k_large_service + "'");
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
                      "SELECT '00000000000000000000000000000000', (SELECT id FROM services), 4, 'audio', "
                      "json_object('also_play', json_array(id)) FROM service_items "
@@ -4049,7 +4113,7 @@ TEST_CASE("A service item playing with one that waits for a song too large to sy
     s.sync(s.laptop);
     CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items") == items);
 
-    s.church.db.exec("UPDATE songs SET lyrics = '[V1]\nGreat peace' WHERE title = 'Psalm 119'");
+    s.church.db.exec("UPDATE services SET name = 'Psalms' WHERE uid = '" + k_large_service + "'");
     result = s.sync(s.church);
     CHECK(result.changes_sent == 3);
     s.sync(s.laptop);
@@ -4066,19 +4130,17 @@ TEST_CASE("A record naming one too large to sync is sent when an older version o
     s.sync(s.laptop);
     REQUIRE(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Psalm 119'") == 1);
 
-    // Grown past the largest record, then put in a service.
+    // Grown past the largest record, then given a theme.
     s.church.db.exec(std::string("UPDATE songs SET lyrics = ") + k_too_large_lyrics
                      + " WHERE title = 'Psalm 119'");
-    s.church.db.exec("INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-                     "SELECT (SELECT id FROM services), id, 3, 'song' FROM songs WHERE title = 'Psalm 119'");
+    theme_song(s.church.db, "Default", "Psalm 119");
     const auto result = s.sync(s.church);
     CHECK(result.changes_sent == 1);
     REQUIRE(result.too_large.size() == 1);
     CHECK(result.too_large.front().title == "Psalm 119");
     s.sync(s.laptop);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items i JOIN songs g ON g.id = i.song_id "
-                         "WHERE g.title = 'Psalm 119' AND g.lyrics LIKE '%undefiled'")
-          == 1);
+    CHECK(themed_songs(s.laptop) == "Amazing Grace, Psalm 119");
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Psalm 119' AND lyrics LIKE '%undefiled'") == 1);
     CHECK(s.laptop.engine.sync().held.empty());
 }
 
@@ -4086,26 +4148,17 @@ namespace {
 
 using Kept = std::vector<std::pair<std::string, std::string>>;
 
-/// Some 13 MB of verses for Bible ``id``: past the largest record.
-std::string too_large_verses(int id)
-{
-    return "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) "
-           "INSERT INTO verses (bible_id, book, chapter, verse_num, text) SELECT "
-           + std::to_string(id) + ", 'Psalms', i / 100 + 1, i % 100 + 1, substr(hex(randomblob(7000)), 1, 13500) FROM n";
-}
-
 }  // namespace
 
-TEST_CASE("An item naming one kept with a song too large to sync is sent, as that one's older version was shared",
+TEST_CASE("An item naming one kept with a service too large to sync is sent, as that one's older version was shared",
           "[sync][hardening]")
 {
     Shared s;
-    // A plays a song, and C plays with A; C comes first, by its uid.
+    // C plays with A; C comes first, by its uid.
     const std::string a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const std::string c = "00000000000000000000000000000000";
-    s.church.db.exec("INSERT INTO service_items (uid, service_id, song_id, order_num, item_type) "
-                     "SELECT '" + a + "', (SELECT id FROM services), id, 5, 'song' FROM songs "
-                     "WHERE title = 'Amazing Grace'");
+    s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type) "
+                     "VALUES ('" + a + "', (SELECT id FROM services), 5, 'song')");
     s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
                      "SELECT '" + c + "', (SELECT id FROM services), 6, 'audio', "
                      "json_object('also_play', json_array(id)) FROM service_items WHERE uid = '" + a + "'");
@@ -4113,63 +4166,24 @@ TEST_CASE("An item naming one kept with a song too large to sync is sent, as tha
     s.sync(s.laptop);
     REQUIRE(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE uid IN ('" + a + "', '" + c + "')") == 2);
 
-    // A now plays a song too large to sync, and C is moved.
-    s.church.db.exec(std::string("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', ") + k_too_large_lyrics
-                     + ")");
-    s.church.db.exec("UPDATE service_items SET song_id = (SELECT id FROM songs WHERE title = 'Psalm 119') "
-                     "WHERE uid = '" + a + "'");
+    // A now moves to a service too large to sync, and C is moved.
+    s.church.db.exec(std::string("INSERT INTO services (uid, name) VALUES ('") + k_large_service + "', "
+                     + k_too_large_name + ")");
+    s.church.db.exec("UPDATE service_items SET service_id = (SELECT id FROM services WHERE uid = '" + k_large_service
+                     + "') WHERE uid = '" + a + "'");
     s.church.db.exec("UPDATE service_items SET order_num = 7 WHERE uid = '" + c + "'");
     const auto result = s.sync(s.church);
     REQUIRE(result.too_large.size() == 1);
-    CHECK(result.too_large.front().title == "Psalm 119");
+    CHECK(result.too_large.front().key == k_large_service);
     // A stays here; the others have its older version, which C names.
     CHECK(result.kept_with_too_large == Kept{{"service_items", a}});
     CHECK(result.changes_sent == 1);
     s.sync(s.laptop);
     CHECK(s.laptop.count("SELECT order_num FROM service_items WHERE uid = '" + c + "'") == 7);
-    CHECK(s.laptop.text("SELECT g.title FROM service_items i JOIN songs g ON g.id = i.song_id WHERE i.uid = '" + a
-                        + "'")
-          == "Amazing Grace");
+    CHECK(s.laptop.text("SELECT v.name FROM service_items i JOIN services v ON v.id = i.service_id WHERE i.uid = '"
+                        + a + "'")
+          == "Sabbath");
     CHECK(s.laptop.engine.sync().held.empty());
-}
-
-TEST_CASE("An item naming a Bible too large to sync stays with it, and one playing with that item goes",
-          "[sync][hardening]")
-{
-    Shared s;
-    const auto passage = s.church.text("SELECT uid FROM service_items WHERE item_type = 'bible'");
-    // The passage, shared, now reads from a Bible too large to sync; an item
-    // new here plays with it.
-    s.church.db.exec("INSERT INTO bibles (id, name) VALUES (2, 'Long Study Bible')");
-    s.church.db.exec(too_large_verses(2));
-    s.church.db.exec("UPDATE service_items SET data = json_set(data, '$.bible_id', 2) WHERE item_type = 'bible'");
-    s.church.db.exec("INSERT INTO service_items (uid, service_id, order_num, item_type, data) "
-                     "SELECT '00000000000000000000000000000000', (SELECT id FROM services), 6, 'audio', "
-                     "json_object('also_play', json_array(id)) FROM service_items WHERE item_type = 'bible'");
-    const auto items = s.laptop.count("SELECT COUNT(*) FROM service_items");
-    auto result = s.sync(s.church);
-    REQUIRE(result.too_large.size() == 1);
-    CHECK(result.too_large.front().title == "Long Study Bible");
-    CHECK(result.kept_with_too_large == Kept{{"service_items", passage}});
-    CHECK(result.changes_sent == 1);
-    s.sync(s.laptop);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items") == items + 1);
-    CHECK(s.laptop.text("SELECT b.name FROM service_items i JOIN bibles b ON b.id = json_extract(i.data, "
-                        "'$.bible_id') WHERE i.item_type = 'bible'")
-          == "King James");
-    CHECK(s.laptop.engine.sync().held.empty());
-
-    // Made smaller, the Bible goes, and the passage with it.
-    s.church.db.exec("DELETE FROM verses WHERE bible_id = 2 AND verse_num > 10");
-    result = s.sync(s.church);
-    CHECK(result.too_large.empty());
-    CHECK(result.kept_with_too_large.empty());
-    CHECK(result.changes_sent == 2);
-    s.sync(s.laptop);
-    CHECK(s.laptop.text("SELECT b.name FROM service_items i JOIN bibles b ON b.id = json_extract(i.data, "
-                        "'$.bible_id') WHERE i.item_type = 'bible'")
-          == "Long Study Bible");
-    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
 TEST_CASE("Folders naming a folder too large to sync stay with it, but not those in a folder shared before",
@@ -4243,44 +4257,42 @@ TEST_CASE("A record naming one too large to sync, with nothing to send, is not k
     s.church.db.exec("DELETE FROM service_items WHERE uid = '" + a + "'");
     s.sync(s.church);
 
-    // A comes back, never shared since, playing a song too large to sync. C
+    // A comes back, never shared since, in a service too large to sync. C
     // is written again as it was.
-    s.church.db.exec(std::string("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', ") + k_too_large_lyrics
-                     + ")");
-    s.church.db.exec("INSERT INTO service_items (id, uid, service_id, song_id, order_num, item_type) "
-                     "SELECT 900, '" + a + "', (SELECT id FROM services), id, 5, 'song' FROM songs "
-                     "WHERE title = 'Psalm 119'");
+    s.church.db.exec(std::string("INSERT INTO services (uid, name) VALUES ('") + k_large_service + "', "
+                     + k_too_large_name + ")");
+    s.church.db.exec("INSERT INTO service_items (id, uid, service_id, order_num, item_type) "
+                     "SELECT 900, '" + a + "', id, 5, 'song' FROM services WHERE uid = '" + k_large_service + "'");
     s.church.db.exec("UPDATE service_items SET order_num = order_num WHERE uid = '" + c + "'");
     const auto result = s.sync(s.church);
     CHECK(result.changes_sent == 0);
     CHECK(result.too_large.size() == 1);
     CHECK(result.kept_with_too_large == Kept{{"service_items", a}});
-    // The song and A stay marked; C's mark goes.
+    // The service and A stay marked; C's mark goes.
     CHECK(seventhslide::db::marked_records(s.church.db).size() == 2);
 }
 
 TEST_CASE("A record too large to sync, never shared, deleted, lets go of what waited for it", "[sync][hardening]")
 {
     Shared s;
-    s.church.db.exec(std::string("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', ") + k_too_large_lyrics
-                     + ")");
-    s.church.db.exec("INSERT INTO service_items (uid, service_id, song_id, order_num, item_type) "
-                     "SELECT 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', (SELECT id FROM services), id, 3, 'song' "
-                     "FROM songs WHERE title = 'Psalm 119'");
+    s.church.db.exec(std::string("INSERT INTO web_folders (name) VALUES (") + k_too_large_name + ")");
+    s.church.db.exec("INSERT INTO web_pages (uid, name, url, folder_id) "
+                     "SELECT 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Prayer wall', 'https://example.com/prayer', id "
+                     "FROM web_folders WHERE length(name) > 1000");
     auto result = s.sync(s.church);
     REQUIRE(result.too_large.size() == 1);
     CHECK(result.kept_with_too_large.size() == 1);
     CHECK(result.changes_sent == 0);
 
-    s.church.db.exec("DELETE FROM songs WHERE title = 'Psalm 119'");
+    s.church.db.exec("DELETE FROM web_folders WHERE length(name) > 1000");
     result = s.sync(s.church);
     CHECK(result.too_large.empty());
     CHECK(result.kept_with_too_large.empty());
     CHECK(result.changes_sent == 1);
     CHECK(seventhslide::db::marked_records(s.church.db).empty());
     s.sync(s.laptop);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE uid = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "
-                         "AND song_id IS NULL")
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_pages WHERE uid = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "
+                         "AND folder_id IS NULL")
           == 1);
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
@@ -4508,22 +4520,6 @@ TEST_CASE("A file damaged on the disk is set aside and fetched again", "[sync][h
         s.sync(office);
         seventhslide::test::check_same_records(office.db, s.church.db);
     }
-}
-
-TEST_CASE("A web page in a service names that page on every computer", "[sync]")
-{
-    Shared s;
-    // Its id on the laptop will not be the church's.
-    s.laptop.db.exec("INSERT INTO web_pages (name, url) VALUES ('Laptop only', 'https://example.net')");
-    s.church.db.exec("INSERT INTO web_pages (id, name, url) VALUES (7, 'Weather', 'https://example.org')");
-    s.church.db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data)
-                        VALUES (1, 9000, 'web', '{"page_id":7,"name":"Weather","url":"https://example.org"}'))");
-    s.settle();
-    const auto page_here = std::stoll(s.laptop.text("SELECT id FROM web_pages WHERE name = 'Weather'"));
-    CHECK(page_here != 7);
-    const auto data = json::parse(s.laptop.text("SELECT data FROM service_items WHERE item_type = 'web'"));
-    CHECK(data.at("page_id").get<std::int64_t>() == page_here);
-    CHECK(data.at("url") == "https://example.org");
 }
 
 namespace {
@@ -5271,7 +5267,7 @@ TEST_CASE("A snapshot's part holding a held change that is not one a change file
     using seventhslide::sync::Change;
     const std::string item = "0123456789abcdef0123456789abcdef";
     auto change = seventhslide::sync::change_to_json(
-        Change{"service_items", item, false, {{"song_id", std::nullopt}}, json{{"song_id", item}}, {}, {}});
+        Change{"service_items", item, false, {{"service_id", std::nullopt}}, json{{"service_id", item}}, {}, {}});
     change["counter"] = 3;
     change["computer"] = "Church PC";
     const seventhslide::db::HeldChange good{"service_items", item, "church", 2, change};
@@ -5681,27 +5677,27 @@ TEST_CASE("A change file or snapshot counted far past any counter here is not ta
 TEST_CASE("A held change that cannot be applied stays held, is said, and gets through once it can", "[sync][hardening]")
 {
     Shared s;
-    send_from_office(s, 1, {new_item(s)});
+    send_from_office(s, 1, {new_page()});
     REQUIRE(s.sync(s.laptop).held.size() == 1);
-    // The laptop's database refuses the item once its song is here.
-    s.laptop.db.exec("CREATE TRIGGER refuse_item BEFORE INSERT ON service_items WHEN NEW.order_num = 9 "
+    // The laptop's database refuses the page once its folder is here.
+    s.laptop.db.exec("CREATE TRIGGER refuse_page BEFORE INSERT ON web_pages WHEN NEW.name = 'Prayer wall' "
                      "BEGIN SELECT RAISE(ABORT, 'refused here'); END");
-    send_from_office(s, 2, {new_song()});
+    send_from_office(s, 2, {new_folder()});
     seventhslide::sync::SyncResult result;
     REQUIRE_NOTHROW(result = s.sync(s.laptop));
-    // The file that brought the song is applied all the same.
+    // The file that brought the folder is applied all the same.
     CHECK(result.files_applied == 1);
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == 1);
-    CHECK(result.held == std::vector<std::string>{"service_items " + k_new_item});
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_folders WHERE name = 'Lobby'") == 1);
+    CHECK(result.held == std::vector<std::string>{"web_pages " + k_new_page});
     REQUIRE(result.not_applied.size() == 1);
-    CHECK_THAT(result.not_applied.front().why, Catch::Matchers::ContainsSubstring("service_items " + k_new_item));
+    CHECK_THAT(result.not_applied.front().why, Catch::Matchers::ContainsSubstring("web_pages " + k_new_page));
     CHECK_THAT(result.not_applied.front().detail, Catch::Matchers::ContainsSubstring("refused here"));
 
-    s.laptop.db.exec("DROP TRIGGER refuse_item");
+    s.laptop.db.exec("DROP TRIGGER refuse_page");
     const auto later = s.sync(s.laptop);
     CHECK(later.held.empty());
     CHECK(later.not_applied.empty());
-    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM web_pages WHERE name = 'Prayer wall'") == 1);
 }
 
 TEST_CASE("A delete of an earlier schema goes through, though it and what it saw name a field dropped since",
@@ -5760,14 +5756,14 @@ TEST_CASE("A snapshot of an earlier schema is joined from without the fields dro
     REQUIRE(song->document);
     (*song->document)["no_such_field"] = 1;
     song->versions.emplace("no_such_field", seventhslide::db::SyncVersion{1, "church"});
-    // A service item waiting for its song, with a field dropped since.
-    auto item = new_item(s);
-    item.document["no_such_field"] = 1;
-    item.base.emplace("no_such_field", std::nullopt);
-    auto change = seventhslide::sync::change_to_json(item);
+    // A web page waiting for its folder, with a field dropped since.
+    auto page = new_page();
+    page.document["no_such_field"] = 1;
+    page.base.emplace("no_such_field", std::nullopt);
+    auto change = seventhslide::sync::change_to_json(page);
     change["counter"] = 1;
     change["computer"] = "Office";
-    snapshot.held = {{"service_items", k_new_item, "office", 1, change}};
+    snapshot.held = {{"web_pages", k_new_page, "office", 1, change}};
 
     Computer pew{"pew"};
     seventhslide::test::write_snapshot(pew.store, name, snapshot, s.church.me.key);
@@ -5811,13 +5807,6 @@ void delete_media_folder(Computer& c, seventhslide::db::MediaKind kind, std::int
     seventhslide::test::delete_media_folder(c.db, c.media, kind, id);
 }
 
-/// A service item of ``c``'s service "Sabbath" holding ``data``.
-void add_naming_item(Computer& c, const std::string& item_type, const std::string& data)
-{
-    c.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) SELECT id, 7, '" + item_type + "', '"
-              + data + "' FROM services WHERE name = 'Sabbath'");
-}
-
 void move_naming_item(Database& db)
 {
     db.exec("UPDATE service_items SET order_num = 8 WHERE order_num IN (7, 8)");
@@ -5827,19 +5816,6 @@ std::vector<NamedRecord> named_records()
 {
     using seventhslide::db::MediaKind;
     using seventhslide::db::MediaRepository;
-    const auto add_folder_shown = [](Computer& c) {
-        MediaRepository media(c.db);
-        const auto id = media.folders(MediaKind::Image).create("Announcements");
-        // One it shows, which stays, hidden; and one that goes with it.
-        for (const std::string name : {"shown", "other"}) {
-            media.upsert_file(MediaKind::Image, name + ".png", name);
-            c.put_file("images/" + name + ".png", name);
-            (void)media.add_folder_item(MediaKind::Image, id, name + ".png");
-        }
-        add_naming_item(c, "image_folder",
-                        R"({"folder_id":)" + std::to_string(id)
-                            + R"(,"folder_name":"Announcements","images":["shown.png"]})");
-    };
     return {
         {"a media folder holding files",
          [](Computer& c) {
@@ -5855,27 +5831,6 @@ std::vector<NamedRecord> named_records()
          // The entry that stays, in a folder that does.
          [](Database& db) { db.exec("UPDATE audio_folder_items SET sort_order = 9 WHERE filename = 'ef56.mp3'"); },
          "audio_folders", "audio_folder_items"},
-        {"an image folder a service shows", add_folder_shown,
-         [](Computer& c) { delete_media_folder(c, MediaKind::Image, id_of(c, "image_folders", "Announcements")); },
-         move_naming_item, "image_folders", "service_items"},
-        {"a Bible a service names",
-         [](Computer& c) {
-             const auto id = seventhslide::db::BibleRepository(c.db).import_bible(
-                 "Geneva", "", {{std::nullopt, 0, "Ruth", 1, 1, "Now it came to passe"}});
-             add_naming_item(c, "bible", R"({"bible_id":)" + std::to_string(id) + R"(,"book":"Ruth","chapter":1})");
-         },
-         [](Computer& c) { REQUIRE(seventhslide::db::BibleRepository(c.db).remove(id_of(c, "bibles", "Geneva"))); },
-         move_naming_item, "bibles", "service_items"},
-        {"a web page a service names",
-         [](Computer& c) {
-             seventhslide::model::WebPage page;
-             page.name = "Giving";
-             page.url = "https://example.com/giving";
-             const auto id = seventhslide::db::WebPageRepository(c.db).create_item(page);
-             add_naming_item(c, "web_page", R"({"page_id":)" + std::to_string(id) + R"(,"url":"https://example.com/giving"})");
-         },
-         [](Computer& c) { REQUIRE(seventhslide::db::WebPageRepository(c.db).remove_item(id_of(c, "web_pages", "Giving"))); },
-         move_naming_item, "web_pages", "service_items"},
         {"a signage program played on a machine",
          [](Computer& c) {
              seventhslide::db::SignageRepository signage(c.db);
@@ -6156,11 +6111,10 @@ TEST_CASE("A snapshot holding a record that names one neither in it nor deleted 
 TEST_CASE("A snapshot holding a record that names one deleted and one never deleted, or no record at all, is refused",
           "[sync][tombstones]")
 {
+    const auto all = named_records();
+    const auto named = *std::ranges::find(all, "service_items", &NamedRecord::table);
     Shared s;
-    add_naming_item(s.church, "bible", R"({"bible_id":1,"book":"John","folder_id":1})");
-    s.settle();
-    REQUIRE(seventhslide::db::BibleRepository(s.church.db).remove(1));
-    s.settle();
+    delete_everywhere(s, named);
     REQUIRE(s.snapshot(s.church));
     const auto name = s.church.store.snapshots().back();
     auto snapshot = s.church.snapshot(name);
@@ -6169,8 +6123,9 @@ TEST_CASE("A snapshot holding a record that names one deleted and one never dele
     });
     REQUIRE(item != snapshot.records.end());
     auto data = json::parse(item->document->at("data").get<std::string>());
-    REQUIRE(data.at("bible_id").is_string());
-    // First as it is: only the Bible is gone.
+    REQUIRE(data.at("also_play").size() == 1);
+    REQUIRE(data.at("also_play").at(0).is_string());
+    // First as it is: only the item it plays with is gone.
     {
         Computer pew{"pew"};
         seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
@@ -6178,11 +6133,11 @@ TEST_CASE("A snapshot holding a record that names one deleted and one never dele
     }
     SECTION("one never deleted")
     {
-        data["folder_id"] = std::string(32, 'a');
+        data["also_play"].push_back(std::string(32, 'a'));
     }
     SECTION("no record at all")
     {
-        data["folder_id"] = 5;
+        data["also_play"].push_back(5);
     }
     (*item->document)["data"] = data.dump();
     Computer pew{"pew"};
@@ -6237,8 +6192,6 @@ TEST_CASE("A record in a snapshot that names one deleted many times costs as one
           "[sync][tombstones]")
 {
     Shared s;
-    const auto bible = s.church.text("SELECT uid FROM bibles");
-    REQUIRE(seventhslide::db::BibleRepository(s.church.db).remove(1));
     const auto item = s.church.text("SELECT uid FROM service_items WHERE order_num = 0");
     REQUIRE(seventhslide::db::ServiceRepository(s.church.db)
                 .remove_item(s.church.count("SELECT id FROM service_items WHERE order_num = 0")));
@@ -6252,12 +6205,12 @@ TEST_CASE("A record in a snapshot that names one deleted many times costs as one
         });
         REQUIRE(namer != snapshot.records.end());
         const std::vector<std::string> list(static_cast<std::size_t>(times), item);
-        (*namer->document)["data"] = json{{"bible_id", bible}, {"also_play", list}}.dump();
+        (*namer->document)["data"] = json{{"also_play", list}}.dump();
         Computer pew{"pew"};
         seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
         const auto before = pew.db.statements_prepared();
         pew.engine.join(snapshot.library);
-        CHECK(pew.text("SELECT data FROM service_items WHERE order_num = 2") == R"({"also_play":[],"bible_id":null})");
+        CHECK(pew.text("SELECT data FROM service_items WHERE order_num = 2") == R"({"also_play":[]})");
         return pew.db.statements_prepared() - before;
     };
     CHECK(prepared(2000) == prepared(1));
@@ -6414,20 +6367,6 @@ TEST_CASE("A folder moved out of one deleted in the same send keeps its pictures
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
-TEST_CASE("A service item given another song keeps it when the old one is deleted in the same send", "[sync][moves]")
-{
-    Shared s;
-    s.church.db.exec("UPDATE service_items SET song_id = 2 WHERE song_id = 1");
-    REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(1));
-    s.sync(s.church);
-    CHECK(s.sync(s.laptop).changes_sent == 0);
-    s.sync(s.church);
-    for (auto* c : {&s.church, &s.laptop}) {
-        CHECK(c->text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id") == "It Is Well");
-    }
-    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
-}
-
 TEST_CASE("A web page and a Freeform document moved out of a folder deleted in the same send stay where they went",
           "[sync][moves]")
 {
@@ -6489,7 +6428,7 @@ TEST_CASE("What is moved out of what is deleted goes first in a send of several 
     const bool many = GENERATE(true, false);
     CAPTURE(many);
     add_lyrics(s.church, 3'200'000);
-    s.church.db.exec("UPDATE service_items SET song_id = 2 WHERE song_id = 1");
+    s.church.db.exec(R"(UPDATE style_profiles SET data = '{"songs":{"2":{"main":"t1"}}}')");
     REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(1));
     if (many) {
         s.church.db.exec("DELETE FROM songs WHERE id > 1000 AND id <= 2500");
@@ -6508,7 +6447,7 @@ TEST_CASE("What is moved out of what is deleted goes first in a send of several 
     CHECK(s.sync(s.laptop).changes_sent == 0);
     s.sync(s.church);
     check_moved_whole(s.laptop, "", k_first_uid);
-    CHECK(s.laptop.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id") == "It Is Well");
+    CHECK(themed_songs(s.laptop) == "It Is Well");
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
@@ -6542,7 +6481,7 @@ TEST_CASE("A folder deleted while a send is under way goes in the next, after wh
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
 }
 
-TEST_CASE("An item held for its service, coming back in a file that deletes the song it names, keeps naming the song",
+TEST_CASE("An item held for its service, coming back in a file that deletes the song it holds, keeps the song's words",
           "[sync][moves]")
 {
     Shared s;
@@ -6574,8 +6513,7 @@ TEST_CASE("An item held for its service, coming back in a file that deletes the 
     const auto song = seventhslide::db::SongRepository(annex.db).get(
         annex.count("SELECT id FROM songs WHERE title = 'It Is Well'"));
     REQUIRE(song);
-    (void)annexed.add_item(id_of(annex, "services", "Vespers"), "song",
-                           seventhslide::db::song_to_service_snapshot(*song, false), song->id);
+    (void)annexed.add_item(id_of(annex, "services", "Vespers"), "song", song->to_json());
     annex.engine.sync();
     seventhslide::db::ServiceRepository(s.church.db).rename_service(id_of(s.church, "services", "Vespers"), "Evening");
     REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(2));
@@ -6599,9 +6537,10 @@ TEST_CASE("An item held for its service, coming back in a file that deletes the 
     }
     for (auto* c : s.link.computers) {
         CAPTURE(c->machine);
-        CHECK(c->text("SELECT coalesce((SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
+        CHECK(c->text("SELECT coalesce((SELECT json_extract(i.data, '$.title') FROM service_items i "
                       "JOIN services v ON v.id = i.service_id WHERE v.name != 'Sabbath'), 'none')")
               == "It Is Well");
+        CHECK(c->count("SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == 0);
         seventhslide::test::check_same_records(s.church.db, c->db);
     }
 }
@@ -6768,8 +6707,6 @@ json without_deleted(Computer& c, const std::string& table, json document)
             for (auto it = object.begin(); it != object.end();) {
                 it = deleted(std::string(r.target), json(it.key())) ? object.erase(it) : std::next(it);
             }
-        } else if (r.in == seventhslide::db::RefIn::JsonValue && deleted(std::string(r.target), data[member])) {
-            data[member] = nullptr;
         }
         document["data"] = data.dump();
     }
@@ -7096,11 +7033,6 @@ std::vector<AlbumEdit> album_edits()
         {"a folder added in it",
          [](Computer& c) {
              (void)MediaRepository(c.db).folders(MediaKind::Image).create("New", id_of(c, "image_folders", "Album"));
-         }},
-        {"a service shows it",
-         [](Computer& c) {
-             add_naming_item(c, "image_folder",
-                             R"({"folder_id":)" + std::to_string(id_of(c, "image_folders", "Album")) + "}");
          }},
     };
 }
@@ -7529,20 +7461,23 @@ TEST_CASE("Of two records deleted that one names, the one that returns is named 
           "[sync][whole]")
 {
     Shared s;
-    const auto bible = named_records()[2];
-    const auto page = named_records()[3];
-    REQUIRE(bible.table == "bibles");
-    REQUIRE(page.table == "web_pages");
-    bible.add(s.church);
-    page.add(s.church);
-    const auto page_id = id_of(s.church, "web_pages", "Giving");
-    s.church.db.exec("UPDATE service_items SET data = json_set(data, '$.page_id', " + std::to_string(page_id)
-                     + ") WHERE item_type = 'bible' AND order_num = 7");
+    for (const std::string title : {"Nearer My God", "Abide With Me"}) {
+        seventhslide::model::Song song;
+        song.title = title;
+        song.lyrics = "[V1]\nline";
+        (void)seventhslide::db::SongRepository(s.church.db).insert(song);
+    }
+    s.church.db.exec(R"(INSERT INTO style_profiles (name, data) VALUES ('Evening', '{"songs":{}}'))");
+    theme_song(s.church.db, "Evening", "Nearer My God");
+    theme_song(s.church.db, "Evening", "Abide With Me");
     s.settle();
     s.link.computers = {&s.church};
-    const auto geneva = s.church.text("SELECT uid FROM bibles WHERE name = 'Geneva'");
-    bible.remove(s.church);
-    page.remove(s.church);
+    const auto nearer = s.church.text("SELECT uid FROM songs WHERE title = 'Nearer My God'");
+    const auto abide = s.church.text("SELECT uid FROM songs WHERE title = 'Abide With Me'");
+    for (const auto& uid : {nearer, abide}) {
+        REQUIRE(seventhslide::db::SongRepository(s.church.db)
+                    .remove(s.church.count("SELECT id FROM songs WHERE uid = '" + uid + "'")));
+    }
     s.sync(s.church);
     snapshot_and_let_go(s, s.church);
     Computer office{"office", "Office"};
@@ -7550,12 +7485,11 @@ TEST_CASE("Of two records deleted that one names, the one that returns is named 
     office.engine.join(s.library);
     s.sync(office);
     const auto data = [](Computer& c) {
-        return json::parse(c.text("SELECT data FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'"));
+        return json::parse(c.text("SELECT data FROM style_profiles WHERE name = 'Evening'"));
     };
-    REQUIRE(data(office)["bible_id"].is_null());
-    REQUIRE(data(office)["page_id"].is_null());
+    REQUIRE(data(office)["songs"].empty());
 
-    s.laptop.db.exec("UPDATE bibles SET name = 'Geneva 1599' WHERE uid = '" + geneva + "'");
+    s.laptop.db.exec("UPDATE songs SET key = 'D' WHERE uid = '" + nearer + "'");
     const bool changed = GENERATE(false, true);
     CAPTURE(changed);
     s.link.computers = {&s.church, &s.laptop, &office};
@@ -7565,17 +7499,15 @@ TEST_CASE("Of two records deleted that one names, the one that returns is named 
         s.laptop.engine.sync();
         s.link.all();
         s.church.engine.sync();
-        auto mine = data(office);
-        mine["chapter"] = 4;
-        seventhslide::db::ServiceRepository(office.db).replace_item_data(
-            office.count("SELECT id FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'"), mine);
+        office.db.exec(R"(UPDATE style_profiles SET data = json_set(data, '$.outputs', json('{"main":{}}'))
+                          WHERE name = 'Evening')");
         s.link.all();
         s.sync(office);
         sync_round(s);
         for (auto* c : s.link.computers) {
             CAPTURE(c->machine);
-            CHECK(data(*c)["chapter"] == 4);
-            CHECK(data(*c)["bible_id"].is_null());
+            CHECK(data(*c).contains("outputs"));
+            CHECK(data(*c)["songs"].empty());
         }
         return;
     }
@@ -7583,12 +7515,12 @@ TEST_CASE("Of two records deleted that one names, the one that returns is named 
     sync_round(s);
     for (auto* c : s.link.computers) {
         CAPTURE(c->machine);
-        CHECK(data(*c)["bible_id"] == json(c->count("SELECT id FROM bibles WHERE uid = '" + geneva + "'")));
-        // The page is named still, as it was shared: nothing said it is not.
+        CHECK(themed_songs(*c, "Evening") == "Nearer My God");
+        // The other is named still, as it was shared: nothing said it is not.
         seventhslide::db::SyncBookkeeping book(c->db);
-        const auto uid = c->text("SELECT uid FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'");
-        CHECK_FALSE(json::parse(book.shared("service_items", uid)->document->at("data").get<std::string>())["page_id"]
-                        .is_null());
+        const auto uid = c->text("SELECT uid FROM style_profiles WHERE name = 'Evening'");
+        CHECK(json::parse(book.shared("style_profiles", uid)->document->at("data").get<std::string>())["songs"]
+                  .contains(abide));
     }
     CHECK(office.store.sequences(Numbered::Changes, "office").empty());
 }
@@ -7617,7 +7549,7 @@ TEST_CASE("What names a record that returned while this computer was away names 
     // away meanwhile, and takes it from a snapshot.
     const auto column = std::string(named.table == "songs" ? "title" : "name");
     s.laptop.db.exec("UPDATE " + named.table + " SET " + column + " = " + column + " || 'x' WHERE " + column
-                     + " IN ('Announcements', 'Geneva', 'Giving', 'Nearer My God')");
+                     + " = 'Nearer My God'");
     s.link.computers = {&s.church, &s.laptop};
     s.link.all();
     sync_round(s);
@@ -7883,34 +7815,33 @@ TEST_CASE("A computer that holds the library has what the editors resend after i
 TEST_CASE("What names a record a held change brings back names it again on a computer that joined with both",
           "[sync][whole]")
 {
-    const auto named = named_records()[3];
-    REQUIRE(named.table == "web_pages");
+    const auto named = named_records().back();
+    REQUIRE(named.table == "songs");
     Shared s;
     named.add(s.church);
     s.settle();
-    const auto page = s.church.text("SELECT uid FROM web_pages WHERE name = 'Giving'");
-    const auto document = *seventhslide::db::read_record(s.church.db, "web_pages", page);
+    const auto song = s.church.text("SELECT uid FROM songs WHERE title = 'Nearer My God'");
+    const auto document = *seventhslide::db::read_record(s.church.db, "songs", song);
     named.remove(s.church);
     s.settle();
     REQUIRE(s.snapshot(s.church));
     const auto name = s.church.store.snapshots().back();
     auto snapshot = s.church.snapshot(name);
     // Held by the snapshot's writer, and not by the one joining.
-    seventhslide::sync::Change change{"web_pages", page, false, {}, document, {}};
+    seventhslide::sync::Change change{"songs", song, false, {}, document, {}};
     for (const auto& [field, value] : document.items()) {
         change.base.emplace(field, std::nullopt);
     }
     auto waiting = seventhslide::sync::change_to_json(change);
     waiting["counter"] = snapshot.counter;
     waiting["computer"] = "Office";
-    snapshot.held.push_back({"web_pages", page, "office", 1, waiting});
+    snapshot.held.push_back({"songs", song, "office", 1, waiting});
     Computer pew{"pew"};
     seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
     pew.engine.join(snapshot.library);
-    const auto item = [&] { return json::parse(pew.text("SELECT data FROM service_items WHERE order_num = 7")); };
-    REQUIRE(item()["page_id"].is_null());
+    REQUIRE(themed_songs(pew, "Evening").empty());
     CHECK(pew.engine.sync().held.empty());
-    CHECK(item()["page_id"] == json(pew.count("SELECT id FROM web_pages WHERE uid = '" + page + "'")));
+    CHECK(themed_songs(pew, "Evening") == "Nearer My God");
     CHECK(seventhslide::db::marked_records(pew.db).empty());
 }
 

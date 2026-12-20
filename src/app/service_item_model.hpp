@@ -34,7 +34,6 @@ public:
         ItemIndexRole,
         ItemIdRole,
         SelectedRole,
-        HasOverridesRole,
         /// 1-based ordinal among non-divider items; 0 for dividers.
         DisplayNumberRole,
         /// Filenames snapshot for ``image_folder`` items (empty otherwise).

@@ -122,9 +122,6 @@ inline constexpr std::array k_sync_tables = {
 enum class RefIn : std::uint8_t {
     /// A column of its own: the field is the column.
     Column,
-    /// A value in a JSON column: "data.bible_id" is the ``bible_id`` member
-    /// of the object in ``data``.
-    JsonValue,
     /// The member names of an object in a JSON column: "data.songs" is an
     /// object keyed by song id.
     JsonKeys,
@@ -139,7 +136,7 @@ enum class RefIn : std::uint8_t {
 struct SyncReference {
     std::string_view table;
     /// The column, or for a reference inside JSON the column and the member
-    /// in it ("data.bible_id"), or the setting's key.
+    /// in it ("data.songs"), or the setting's key.
     std::string_view field;
     std::string_view target;
     /// Anywhere but a column of its own: no foreign key guards it, and only
@@ -151,7 +148,6 @@ struct SyncReference {
 inline constexpr std::array k_sync_references = {
     // Foreign keys.
     SyncReference{"service_items", "service_id", "services"},
-    SyncReference{"service_items", "song_id", "songs"},
     SyncReference{"freeform_folders", "parent_id", "freeform_folders"},
     SyncReference{"freeform_items", "folder_id", "freeform_folders"},
     SyncReference{"web_folders", "parent_id", "web_folders"},
@@ -169,12 +165,6 @@ inline constexpr std::array k_sync_references = {
     SyncReference{"signage_routes", "output_id", "signage_outputs"},
     SyncReference{"signage_sources", "program_id", "signage_programs"},
     // Inside JSON.
-    SyncReference{"service_items", "data.bible_id", "bibles", RefIn::JsonValue,
-                  "Bible rows: the passage's translation (model::BiblePassage)"},
-    SyncReference{"service_items", "data.folder_id", "image_folders", RefIn::JsonValue,
-                  "image folder rows: the folder they show (MediaController)"},
-    SyncReference{"service_items", "data.page_id", "web_pages", RefIn::JsonValue,
-                  "web page rows: the library page they came from (model::web_item_data)"},
     SyncReference{"service_items", "data.also_play", "service_items", RefIn::JsonList,
                   "the rows that go live with it (model::service_item_also_play)"},
     SyncReference{"style_profiles", "data.songs", "songs", RefIn::JsonKeys,

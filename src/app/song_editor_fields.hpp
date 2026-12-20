@@ -27,9 +27,6 @@ namespace seventhslide::app {
 /// words from ``read_song_words``, so ``fields`` cannot skip its checks.
 [[nodiscard]] model::Song song_with_qml_fields(const model::Song& song, const QVariantMap& fields);
 
-/// How ``song`` is played, by QML name: ``{transpose, capo, playSpelling}``.
-[[nodiscard]] QVariantMap song_play_to_qml(const model::Song& song);
-
 /// Set in a song row's ``data`` how it is played, from QML's ``{transpose?,
 /// capo?, playSpelling?}``, as core normalises them.
 void apply_song_play(nlohmann::json& data, const QVariantMap& play);

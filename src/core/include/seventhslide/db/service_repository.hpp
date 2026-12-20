@@ -1,6 +1,6 @@
 #pragma once
 
-// Services (tagged) and service items with song snapshots.
+// Services (tagged) and their items, each a copy of what it plays.
 // Seam: Qt SQL via Database; domain types from model::*.
 
 #include "seventhslide/db/database.hpp"
@@ -13,10 +13,6 @@
 #include <vector>
 
 namespace seventhslide::db {
-
-/// Build the durable service-item ``data`` blob from a library song.
-[[nodiscard]] nlohmann::json song_to_service_snapshot(const model::Song& song,
-                                                      bool user_modified = false);
 
 /// ``text`` as a service is held at (local ``yyyy-MM-ddTHH:mm:ss``), read as
 /// that, as ISO 8601 or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside:
@@ -49,12 +45,11 @@ public:
 
     // --- Items ---
     /// Add an item of ``item_type`` (a song's copy, a Bible passage, a
-    /// divider, ...), ``data`` stored as given; a song row names its library
-    /// song by ``song_id``. ``at_index`` nullopt appends.
+    /// divider, ...), ``data`` stored as given: a copy of its own, tied to
+    /// nothing in the library. ``at_index`` nullopt appends.
     [[nodiscard]] std::int64_t add_item(std::int64_t service_id,
                                         std::string_view item_type,
                                         const nlohmann::json& data,
-                                        std::optional<std::int64_t> song_id = std::nullopt,
                                         std::optional<int> at_index = std::nullopt);
 
     bool remove_item(std::int64_t item_id);
@@ -73,9 +68,6 @@ public:
     /// How many items the service holds, as the operator's list numbers
     /// them: its dividers are headings, not items, and do not count.
     [[nodiscard]] int item_count(std::int64_t service_id);
-
-    /// Unlink song items from their library rows: null song_id, set user_modified.
-    void detach_songs(const std::vector<std::int64_t>& song_ids);
 
 private:
     Database& db_;

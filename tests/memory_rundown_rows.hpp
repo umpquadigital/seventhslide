@@ -41,7 +41,6 @@ public:
         for (const auto& row : rows) {
             model::ServiceItem item;
             item.item_id = next_id();
-            item.song_id = row.song_id;
             item.item_type = row.item_type;
             item.data = row.data;
             rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(at++), std::move(item));

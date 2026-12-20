@@ -231,7 +231,6 @@ std::optional<model::BiblePassage> BibleRepository::passage(std::int64_t bible_i
         return std::nullopt;
     }
     model::BiblePassage passage;
-    passage.bible_id = bible_id;
     passage.book = std::string(book);
     passage.chapter = chapter;
     passage.verse_start = verse_start;

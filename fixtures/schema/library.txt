@@ -1,4 +1,4 @@
-user_version 19
+user_version 20
 
 table app_settings
   key TEXT pk1
@@ -96,12 +96,10 @@ table outputs autoincrement
 table service_items autoincrement
   id INTEGER pk1
   service_id INTEGER not-null
-  song_id INTEGER
   order_num INTEGER not-null
   item_type TEXT default 'song'
   data TEXT
   uid TEXT
-  foreign key song_id -> songs(id) on update NO ACTION on delete SET NULL
   foreign key service_id -> services(id) on update NO ACTION on delete CASCADE
 
 table services autoincrement
@@ -339,9 +337,6 @@ index idx_image_folders_uid on image_folders
 
 index idx_service_items_service on service_items
   CREATE INDEX idx_service_items_service ON service_items(service_id)
-
-index idx_service_items_song on service_items
-  CREATE INDEX idx_service_items_song ON service_items(song_id)
 
 index idx_service_items_type on service_items
   CREATE INDEX idx_service_items_type ON service_items(item_type)

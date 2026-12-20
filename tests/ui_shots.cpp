@@ -2004,13 +2004,8 @@ std::vector<Scene> song_editor_scenes()
                      call(dialog, "openItem", id);
                      QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
                      REQUIRE(state != nullptr);
-                     // Played up two from its own key, with a capo, unlike
-                     // the library song.
+                     // Played up two from its own key, with a capo.
                      set(state, "keyText", QStringLiteral("G"));
-                     set(state, "libraryPlay",
-                         QVariantMap{{QStringLiteral("transpose"), 0},
-                                     {QStringLiteral("capo"), 0},
-                                     {QStringLiteral("playSpelling"), QString()}});
                      set(state, "transposeSteps", 2);
                      set(state, "capoFret", 2);
                  }});

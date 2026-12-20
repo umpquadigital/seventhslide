@@ -14,11 +14,9 @@ Rectangle {
     property string label: ""
     property int rank: 0
     property url iconSource: ""
-    /// The row's face: live, a divider (its label as a section title), or
-    /// marked with the override dot.
+    /// The row's face: live, or a divider (its label as a section title).
     property bool live: false
     property bool divider: false
-    property bool marked: false
 
     /// Out of sight until it is placed again.
     function hide() {
@@ -71,12 +69,6 @@ Rectangle {
             color: ghost.live ? Style.textStrong : Style.text
             font.pixelSize: Style.fontUi
             elide: Text.ElideRight
-        }
-        Text {
-            visible: !ghost.divider && ghost.marked
-            text: "●"
-            color: Style.overrideDot
-            font.pixelSize: Style.fontMicro
         }
     }
 }

@@ -208,8 +208,9 @@ void fill_church(Database& db)
     db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) "
             "INSERT INTO services (id, name) SELECT i, 'Service ' || i FROM n");
     db.exec("WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 3599) "
-            "INSERT INTO service_items (service_id, song_id, order_num, item_type) "
-            "SELECT i / 12 + 1, (i * 7) % 5000 + 1, i % 12, 'song' FROM n");
+            "INSERT INTO service_items (service_id, order_num, item_type, data) "
+            "SELECT i / 12 + 1, i % 12, 'song', (SELECT json_object('title', title, 'lyrics', lyrics) FROM songs "
+            "WHERE id = (i * 7) % 5000 + 1) FROM n");
     db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50) "
             "INSERT INTO image_folders (id, name) SELECT i, 'Folder ' || i FROM n");
     db.exec("WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 4999) "
