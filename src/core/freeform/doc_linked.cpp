@@ -2,6 +2,8 @@
 
 #include "seventhslide/freeform/doc_edit.hpp"
 
+#include "doc_internal.hpp"
+
 #include "seventhslide/layout/chord_mark.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/rich_text.hpp"
@@ -258,6 +260,16 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
 
 } // namespace
 
+bool continues_line(const Deck& deck, const Cue& cue, bool& owed)
+{
+    const auto* flow = deck.flow_of(cue);
+    if (flow == nullptr || !flow->runs_on) {
+        return false;
+    }
+    owed = owed || !flow->in_word;
+    return true;
+}
+
 std::string cue_text_markup(const Cue& cue)
 {
     return layout::take_chord_marks(cue.text).markup;
@@ -340,9 +352,7 @@ std::string linked_snapshot_markup(const Document& doc, const Deck& deck, int sl
             }
             const auto& cue = doc.cues[static_cast<std::size_t>(c)];
             const std::string markup = effective_cue_markup(deck, obj, cue);
-            const auto* flow = deck.flow_of(cue);
-            const bool runs_on = flow != nullptr && flow->runs_on;
-            spaced = spaced || (runs_on && !flow->in_word);
+            const bool runs_on = continues_line(deck, cue, spaced);
             // Chords with no words: the text has no line for them. Nor does it
             // for nothing, on a line that goes on.
             if (markup.empty() && (runs_on || !cue_display_chords(deck, cue).empty())) {
@@ -372,11 +382,9 @@ namespace {
     bool owed = false;
     for (int k = c + 1; k <= last && k < static_cast<int>(doc.cues.size()); ++k) {
         const auto& cue = doc.cues[static_cast<std::size_t>(k)];
-        const auto* flow = deck.flow_of(cue);
-        if (flow == nullptr || !flow->runs_on) {
+        if (!continues_line(deck, cue, owed)) {
             return false;
         }
-        owed = owed || !flow->in_word;
         if (!markup_plain_joined(cue_display_markup(deck, cue)).empty()) {
             return owed;
         }
@@ -513,14 +521,10 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     for (int c = std::max(0, span->first_cue); c < n && c <= span->last_cue + upcoming; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         std::string plain = strip_newlines(markup_plain_joined(cue_display_markup(deck, cue)));
-        const auto* flow = deck.flow_of(cue);
-        const bool runs_on = flow != nullptr && flow->runs_on && c != span->first_cue
-            && c != span->last_cue + 1;
-        if (!runs_on) {
+        if (c == span->first_cue || c == span->last_cue + 1
+            || !continues_line(deck, cue, spaced)) {
             spaced = false;
             on_line = false;
-        } else {
-            spaced = spaced || !flow->in_word;
         }
         if (!plain.empty()) {
             if (spaced && on_line) {
