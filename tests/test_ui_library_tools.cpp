@@ -866,6 +866,51 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Several kinds of library item dropped together land in order as one change",
+          "[ui][library-tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    const Library lib = build(facade, dir.path);
+    const auto folder = facade.media_repo()->folders(seventhslide::db::MediaKind::Image).create("Set");
+    REQUIRE(facade.media_repo()->add_folder_item(seventhslide::db::MediaKind::Image, folder, "c.png"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("ServicePanel");
+    REQUIRE(panel != nullptr);
+    const auto drop = [panel](const QVariantMap& payload, int at) {
+        QVariant added;
+        REQUIRE(QMetaObject::invokeMethod(panel, "applyLibAddPayload", Q_RETURN_ARG(QVariant, added),
+                                          Q_ARG(QVariant, payload), Q_ARG(QVariant, at)));
+        return added.toBool();
+    };
+    const auto of = [](const char* kind, const char* what, const QVariantList& list) {
+        return QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(what), list}};
+    };
+    const QStringList before = rundown_titles(facade);
+    QSignalSpy changed(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
+
+    CHECK(drop(of("batch", "items",
+                  {of("songs", "songIds", {lib.songs[3], lib.songs[0]}), of("image_folder", "folderIds", {qint64{folder}}),
+                   of("image", "filenames", {QStringLiteral("b.png"), QStringLiteral("a.png")})}),
+               1));
+    QStringList expected = before;
+    expected.insert(1, QStringLiteral("Delta"));
+    expected.insert(2, QStringLiteral("Alpha"));
+    expected.insert(3, QStringLiteral("Set"));
+    expected.insert(4, QStringLiteral("b.png"));
+    expected.insert(5, QStringLiteral("a.png"));
+    CHECK(rundown_titles(facade) == expected);
+    CHECK(changed.count() == 1);
+
+    // Nothing there to add: said to whoever dropped it, and nothing changes.
+    CHECK_FALSE(drop(of("songs", "songIds", {qint64{9999}}), 0));
+    CHECK(rundown_titles(facade) == expected);
+    CHECK(changed.count() == 1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 {
     seventhslide::test::ensure_qt_application();

@@ -15,7 +15,7 @@
 
 namespace seventhslide::test {
 
-class MemoryRundownRows final : public app::IRundownRows {
+class MemoryRundownRows : public app::IRundownRows {
 public:
     /// These rows, in order, as given. A row added later is given the next
     /// id free.

@@ -19,9 +19,12 @@
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
+#include <QJSEngine>
+
 #include <algorithm>
 #include <exception>
 #include <string>
+#include <utility>
 
 namespace seventhslide::app {
 
@@ -217,36 +220,93 @@ bool RundownController::append_item(std::string_view item_type,
                                     nlohmann::json data,
                                     int at_index)
 {
-    if (!rows_) {
-        return false;
-    }
-    if (const auto why = rows_->add({{std::string(item_type), std::move(data)}},
-                                    optional_index(at_index));
-        !why.empty()) {
-        // Core's words (signage::copy_for_program).
-        emit errorOccurred(QString::fromStdString(why));
-        return false;
-    }
-    return reload();
+    return append_rows({{std::string(item_type), std::move(data)}}, at_index);
 }
 
 bool RundownController::append_items(std::string_view item_type,
-                                     const std::vector<nlohmann::json>& items,
+                                     std::vector<nlohmann::json> items,
                                      int at_index)
 {
-    if (!rows_ || items.empty()) {
-        return false;
-    }
     std::vector<RundownRow> rows;
     rows.reserve(items.size());
-    for (const auto& data : items) {
-        rows.push_back({std::string(item_type), data});
+    for (auto& data : items) {
+        rows.push_back({std::string(item_type), std::move(data)});
     }
-    if (const auto why = rows_->add(rows, optional_index(at_index)); !why.empty()) {
-        emit errorOccurred(QString::fromStdString(why));
+    return append_rows(std::move(rows), at_index);
+}
+
+bool RundownController::append_rows(std::vector<RundownRow> rows, int at_index)
+{
+    if (!rows_ || rows.empty()) {
         return false;
     }
-    return reload();
+    if (held_) {
+        held_->push_back(std::move(rows));
+        return true;
+    }
+    return keep_rows(rows, at_index) && reload();
+}
+
+bool RundownController::keep_rows(const std::vector<RundownRow>& rows, int at_index)
+{
+    const auto why = rows_->add(rows, optional_index(at_index));
+    if (!why.empty()) {
+        // Core's words (signage::copy_for_program).
+        emit errorOccurred(QString::fromStdString(why));
+    }
+    return why.empty();
+}
+
+bool RundownController::keep_held(const std::vector<std::vector<RundownRow>>& held, int at_index)
+{
+    std::vector<RundownRow> all;
+    for (const auto& rows : held) {
+        all.insert(all.end(), rows.begin(), rows.end());
+    }
+    if (!rows_ || all.empty()) {
+        return false;
+    }
+    if (rows_->add(all, optional_index(at_index)).empty()) {
+        return reload();
+    }
+    // One was refused, so none went in: put each add in by itself, so only
+    // the refused are left out and each says why.
+    bool kept = false;
+    for (const auto& rows : held) {
+        try {
+            if (!keep_rows(rows, at_index)) {
+                continue;
+            }
+        } catch (const std::exception& ex) {
+            emit errorOccurred(app::report_entry_error(__func__, ex));
+            continue;
+        }
+        kept = true;
+        if (at_index >= 0) {
+            at_index += static_cast<int>(rows.size());
+        }
+    }
+    return kept && reload();
+}
+
+bool RundownController::addTogether(const QJSValue& add, int at_index)
+try {
+    if (!rows_ || held_ || !add.isCallable()) {
+        return false;
+    }
+    held_.emplace();
+    const QJSValue result = add.call();
+    const auto held = std::exchange(held_, std::nullopt);
+    const bool added = held && keep_held(*held, at_index);
+    // Thrown last, so nothing above runs script with an exception pending.
+    if (auto* engine = qjsEngine(this); engine != nullptr && result.isError()) {
+        engine->throwError(result);
+    }
+    return added;
+} catch (const std::exception& ex) {
+    held_.reset();
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return false;
 }
 
 bool RundownController::addSong(qint64 song_id, int at_index)
