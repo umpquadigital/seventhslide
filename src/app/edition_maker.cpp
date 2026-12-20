@@ -1,11 +1,11 @@
 #include "edition_maker.hpp"
 
 #include "entry_error.hpp"
+#include "off_gui.hpp"
 #include "open_library.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/db/schema.hpp>
-#include <seventhslide/link/off_thread.hpp>
 
 #include <exception>
 #include <optional>
@@ -47,28 +47,14 @@ void EditionMaker::make(std::int64_t program_id, const std::string& machine, Mad
         refuse(refusal::program_gone());
         return;
     }
-    using Result = std::pair<std::shared_ptr<const signage::Edition>, std::exception_ptr>;
-    link::run_off_thread(
+    run_off_gui(
         this, pool_,
-        [content = std::move(*content), uid, machine, media = library_.media_root(), pieces]() -> Result {
-            try {
-                return {std::make_shared<const signage::Edition>(
-                            signage::make_edition(content, uid, machine, signage::digests_in(media, pieces))),
-                        nullptr};
-            } catch (const std::exception&) {
-                return {nullptr, std::current_exception()};
-            }
+        [content = std::move(*content), uid, machine, media = library_.media_root(), pieces] {
+            return std::make_shared<const signage::Edition>(
+                signage::make_edition(content, uid, machine, signage::digests_in(media, pieces)));
         },
-        [done = std::move(done)](const Result& made) {
-            if (!made.second) {
-                done(made.first, {});
-                return;
-            }
-            try {
-                std::rethrow_exception(made.second);
-            } catch (const std::exception& ex) {
-                done(nullptr, report_entry_error("make an edition", ex));
-            }
+        [done = std::move(done)](const OffGui<std::shared_ptr<const signage::Edition>>& made) {
+            done(made.value.value_or(nullptr), made.error_text("make an edition"));
         });
 }
 

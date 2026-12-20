@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "local_file_path.hpp"
+#include "off_gui.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
 
@@ -331,14 +332,19 @@ void FontController::take_shipped()
     if (!families) {
         return;
     }
-    workers_.start([this, families = std::move(*families), media_root = library_.media_root(),
-                    generation = generation_] {
-        auto checked = FontStore::write_bundled(families, media_root);
-        QMetaObject::invokeMethod(
-            this,
-            [this, generation, checked = std::move(checked)] { finish_taking(generation, checked); },
-            Qt::QueuedConnection);
-    });
+    run_off_gui(
+        this, workers_,
+        [families = std::move(*families), media_root = library_.media_root()] {
+            return FontStore::write_bundled(families, media_root);
+        },
+        [this, generation = generation_](const OffGui<FontStore::Checked>& checked) {
+            if (checked.value) {
+                finish_taking(generation, *checked.value);
+            } else {
+                // Tried again the next time the library opens.
+                (void)checked.error_text("copy the shipped fonts in");
+            }
+        });
 }
 
 void FontController::finish_taking(std::uint64_t generation, const FontStore::Checked& checked)
