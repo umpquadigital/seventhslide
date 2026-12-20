@@ -186,7 +186,6 @@ remote::PendingThumb pending(PreviewJob job, bool photographic)
 constexpr WireField k_service_item_fields[] = {
     {"title", ServiceItemModel::TitleRole},
     {"itemType", ServiceItemModel::ItemTypeRole},
-    {"itemIndex", ServiceItemModel::ItemIndexRole},
     {"itemId", ServiceItemModel::ItemIdRole},
     {"selected", ServiceItemModel::SelectedRole},
     {"displayNumber", ServiceItemModel::DisplayNumberRole},
@@ -564,21 +563,6 @@ nlohmann::json SessionRemoteBridge::section_advance() const
 
 namespace {
 
-/// The ids in ``args[key]``, an array of integers (the protocol checked).
-QVariantList id_list(const nlohmann::json& args, const char* key)
-{
-    QVariantList ids;
-    const auto it = args.find(key);
-    if (it != args.end() && it->is_array()) {
-        for (const auto& e : *it) {
-            if (e.is_number_integer()) {
-                ids.push_back(static_cast<qint64>(e.get<std::int64_t>()));
-            }
-        }
-    }
-    return ids;
-}
-
 int arg_int(const nlohmann::json& args, const char* key, int fallback = -1)
 {
     return static_cast<int>(qi(args, key, fallback));
@@ -619,14 +603,12 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
 CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const nlohmann::json& a)
 {
     using remote::Command;
-    // The remote works the library show alone: what it adds goes into the
-    // service open there, and what it plays goes live there, whatever the
-    // console shows.
-    auto* library = facade_.library();
+    // The remote works the library show alone: the service it opens is
+    // opened there, and what it plays goes live there, whatever the console
+    // shows.
     auto* rundown = facade_.library_show().rundown();
     auto* live = facade_.library_show().live();
     auto* stacks = facade_.library_show().stacks();
-    const int at_index = arg_int(a, "atIndex");
     // The side a transport command works: the Program, unless it names the
     // Preview.
     SideView* side = facade_.library_show().program();
@@ -721,15 +703,6 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return from_error(stacks->clearPreview(qs(a, "stackId")));
     case Command::SetTakeFade:
         return from_error(stacks->setTakeFadeMs(arg_int(a, "durationMs")));
-    case Command::SetServiceItemStack:
-        return from_error(rundown->set_item_stack(qi(a, "itemId"), qs(a, "stackId")));
-    case Command::SetServiceItemAlsoPlay:
-        return from_error(
-            rundown->set_item_also_play(qi(a, "itemId"), id_list(a, "companionIds")));
-    case Command::LinkServiceItems:
-        return from_error(rundown->linkItems(id_list(a, "itemIds")));
-    case Command::UnlinkServiceItem:
-        return from_error(rundown->unlinkItem(qi(a, "itemId")));
 
     // Per-stack auto-advance: what the arguments leave out stays as it is.
     case Command::SetAutoAdvance: {
@@ -770,53 +743,6 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return from_bool(
             live->selectServiceItemAtImage(arg_int(a, "index"), arg_int(a, "imageIndex")),
             refusal::service_item_gone());
-    case Command::AddSongToService:
-        return from_bool(rundown->addSong(qi(a, "songId"), at_index),
-                         tr("The song could not be added to the service."));
-    case Command::AddFreeformToService:
-        return from_bool(rundown->addFreeform(qi(a, "freeformId"), at_index),
-                         tr("The item could not be added to the service."));
-    case Command::AddBibleRefToService:
-        return from_bool(rundown->add_bible_ref(qi(a, "bibleId"), qs(a, "book"),
-                                                       arg_int(a, "chapter"),
-                                                       arg_int(a, "verseStart"),
-                                                       arg_int(a, "verseEnd"), at_index),
-                         refusal::passage_not_found());
-    case Command::AddImageToService:
-        return from_bool(rundown->addImage(qs(a, "filename"), at_index),
-                         tr("The picture could not be added to the service."));
-    case Command::AddVideoToService:
-        return from_bool(rundown->addVideo(qs(a, "filename"), at_index),
-                         tr("The video could not be added to the service."));
-    case Command::AddImageFolderToService:
-        return from_bool(rundown->addImageFolder(qi(a, "folderId"), at_index),
-                         tr("The folder could not be added to the service."));
-    case Command::AddVideoFolderToService:
-        return from_bool(rundown->addVideoFolder(qi(a, "folderId"), at_index),
-                         tr("The folder could not be added to the service."));
-    case Command::AddFreeformFolderToService:
-        return from_bool(rundown->addFreeformFolder(qi(a, "folderId"), at_index),
-                         tr("The folder could not be added to the service."));
-    case Command::AddDividerToService:
-        return from_bool(rundown->addDivider(qs(a, "title"), at_index),
-                         tr("The divider could not be added to the service."));
-    case Command::RemoveServiceItem:
-        return from_bool(rundown->remove_item(qi(a, "itemId")),
-                         refusal::service_item_gone());
-    case Command::MoveServiceItemTo:
-        return from_bool(
-            rundown->moveItemTo(arg_int(a, "fromIndex"), arg_int(a, "toIndex")),
-            tr("The item could not be moved."));
-    case Command::ReorderServiceItems:
-        return from_bool(rundown->reorderItems(id_list(a, "orderedItemIds")),
-                         tr("The service could not be put in that order."));
-
-    // Service library: rename and delete only
-    case Command::RenameService:
-        return from_error(
-            library->updateService(qi(a, "serviceId"), {{QStringLiteral("name"), qs(a, "name")}}));
-    case Command::DeleteService:
-        return from_error(library->deleteService(qi(a, "serviceId")));
 
     // Library: play only, never change
     case Command::PlaySong:
@@ -931,30 +857,6 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
                 rows.add({{"id", *bible.id}, {"name", bible.name}});
             }
         }
-    } else if (q.kind == "bible-books") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
-            for (const auto& book : repo->list_books(q.folder_id)) {
-                if (search.matches(std::string_view(book)) && rows.take()) {
-                    rows.add({{"book", book}});
-                }
-            }
-        }
-    } else if (q.kind == "bible-chapters") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
-            for (const int chapter : repo->list_chapters(q.folder_id, q.query)) {
-                if (rows.take()) {
-                    rows.add({{"chapter", chapter}});
-                }
-            }
-        }
-    } else if (q.kind == "bible-verses") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0 && q.chapter > 0) {
-            for (const auto& verse : repo->get_chapter(q.folder_id, q.query, q.chapter)) {
-                if (rows.take()) {
-                    rows.add({{"verse", verse.verse_num}, {"text", verse.text}});
-                }
-            }
-        }
     } else if (q.kind == "images" || q.kind == "videos" || q.kind == "audio") {
         const auto kind = q.kind == "images"   ? db::MediaKind::Image
                           : q.kind == "videos" ? db::MediaKind::Video
@@ -1022,8 +924,8 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
 nlohmann::json SessionRemoteBridge::service_list(std::string_view tag,
                                                  std::string_view query) const
 {
-    // Create and tagging stay on the console. The remote may list, open,
-    // rename, and delete.
+    // The remote lists services to open one; everything else done to
+    // services stays on the console.
     nlohmann::json tags = nlohmann::json::array();
     nlohmann::json services = nlohmann::json::array();
     const db::SearchQuery q(query);

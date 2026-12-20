@@ -114,8 +114,8 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         }
     }
     REQUIRE_FALSE(lower.isEmpty());
-    REQUIRE(facade.library_show().rundown()->set_item_stack(it[1], lower).isEmpty());
-    const QString linked = facade.library_show().rundown()->set_item_also_play(it[0], QVariantList{it[1]});
+    REQUIRE(facade.library_show().rundown()->setItemsStack({it[1]}, lower).isEmpty());
+    const QString linked = facade.library_show().rundown()->linkItems({it[0], it[1]});
     INFO(linked.toStdString());
     REQUIRE(linked.isEmpty());
 
@@ -157,7 +157,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == -1);
         CHECK_FALSE(column->property("selectionIsLinked").toBool());
         // And linking it again shows it.
-        REQUIRE(facade.library_show().rundown()->set_item_also_play(it[0], QVariantList{it[1]}).isEmpty());
+        REQUIRE(facade.library_show().rundown()->linkItems({it[0], it[1]}).isEmpty());
         REQUIRE(wait_until([&] { return column->property("selectionIsLinked").toBool(); }, 5000));
         CHECK(column->property("selectionIsLinked").toBool());
     }

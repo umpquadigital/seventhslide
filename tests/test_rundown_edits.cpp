@@ -134,12 +134,12 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
     }
     SECTION("removing another item")
     {
-        REQUIRE(facade.library_show().rundown()->remove_item(s.beta_id));
+        REQUIRE(facade.library_show().rundown()->removeItems({s.beta_id}).isEmpty());
         s.require_alpha_still_live(0);
     }
     SECTION("removing the live item keeps it on screen and clears the highlight")
     {
-        REQUIRE(facade.library_show().rundown()->remove_item(s.alpha_id));
+        REQUIRE(facade.library_show().rundown()->removeItems({s.alpha_id}).isEmpty());
         REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Alpha"));
         REQUIRE(facade.library_show().program()->lineCursor() == 2);
         REQUIRE(facade.library_show().live()->service_item_index() == -1);
@@ -206,7 +206,7 @@ TEST_CASE("Rundown edits leave other stacks alone", "[app][rundown][stacks]")
     facade.library_show().stacks()->setFocusedStackId(QStringLiteral("main"));
     REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(s.gamma_song)));
     REQUIRE(facade.library_show().rundown()->moveItemTo(2, 0));
-    REQUIRE(facade.library_show().rundown()->remove_item(s.beta_id));
+    REQUIRE(facade.library_show().rundown()->removeItems({s.beta_id}).isEmpty());
     REQUIRE(facade.library_show().stacks()->occupiedStacks().size() == 2);
 }
 

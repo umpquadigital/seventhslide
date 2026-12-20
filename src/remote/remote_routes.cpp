@@ -391,7 +391,6 @@ void RemoteServer::register_api_routes()
             q.kind = kind.toStdString();
             q.query = query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).toStdString();
             q.folder_id = id_param(query, QStringLiteral("folderId"), -1);
-            q.chapter = int_param(query, QStringLiteral("chapter"), 0);
             q.offset = std::max(0, int_param(query, QStringLiteral("offset"), 0));
             q.limit = std::clamp(int_param(query, QStringLiteral("limit"), 50), 1, 200);
             return http::json_response(bridge_.library_page(q));

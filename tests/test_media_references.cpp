@@ -453,7 +453,7 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
-    REQUIRE(facade.library_show().rundown()->remove_item(item_id));
+    REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
     // Not from a library this computer only views.
     facade.set_read_only(true);
     facade.media()->prune_hidden_files();

@@ -118,7 +118,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 
     // A third with a Preview (this computer's setting): what is sent to it
     // is cued, for Transition to take. Nothing is sent to it unless a test
-    // names it.
+    // names it, or plays the one row of "Stage cues" (below).
     REQUIRE(facade.library_show().stacks()->addStack(QString::fromUtf8(k_preview_stack)).isEmpty());
     std::string preview_stack;
     for (const auto& def : facade.open_library().settings().stacks) {
@@ -139,8 +139,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         }
     }
     REQUIRE(reading > 0);
-    REQUIRE(rundown->set_item_stack(reading, QString::fromStdString(second_stack))
-                .isEmpty());
+    REQUIRE(rundown->setItemsStack({reading}, QString::fromStdString(second_stack)).isEmpty());
 
     // Audio and video in a service of their own, so the sample's rundown stays
     // as it is.
@@ -148,6 +147,17 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     REQUIRE(media_service > 0);
     REQUIRE(rundown->addAudio(QStringLiteral("Tone.wav")));
     REQUIRE(rundown->addVideo(QStringLiteral("clip.mp4")));
+
+    // A service whose one row, the sample's first song, plays on the stack
+    // with a Preview.
+    const auto stage_service = facade.library()->createService(QStringLiteral("Stage cues"));
+    REQUIRE(stage_service > 0);
+    REQUIRE(rundown->addSong(lib.first_song));
+    const auto stage_rows = facade.service_repo()->list_items(stage_service);
+    REQUIRE(stage_rows.size() == 1);
+    REQUIRE(rundown->setItemsStack({static_cast<qint64>(*stage_rows.front().item_id)},
+                                   QString::fromStdString(preview_stack))
+                .isEmpty());
 
     // A stream on the Live tab: kept by the library, so it is listed with no
     // network to look on. (The sample library has the Browser tab's pages.)
@@ -175,10 +185,10 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         {"firstSongId", lib.first_song},
         {"serviceId", lib.service},
         {"mediaServiceId", media_service},
+        {"stageServiceId", stage_service},
         {"readingItemId", reading},
         {"otherServiceId", lib.other_service},
         {"bibleId", lib.bible},
-        {"imageFolderId", lib.image_folder},
         {"freeformId", lib.freeform},
         {"threeSlidesId", deck},
         {"freeformFolderId", lib.freeform_folder},

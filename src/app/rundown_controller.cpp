@@ -326,8 +326,6 @@ try {
 
 bool RundownController::addBible(int verse_start, int verse_end, int at_index)
 {
-    // The operator's browse selection, into the explicit-coordinate one the
-    // remote also uses, so there is one copy of the work and its errors.
     if (bibles_.selectedBibleId() < 0) {
         return false;
     }
@@ -524,20 +522,6 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-bool RundownController::remove_item(qint64 item_id)
-try {
-    if (!rows_ || item_id < 0) {
-        return false;
-    }
-    if (!rows_->remove({item_id})) {
-        return false;
-    }
-    return reload();
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
 QString RundownController::removeItems(const QVariantList& item_ids)
 try {
     if (!rows_) {
@@ -669,27 +653,6 @@ QString RundownController::persist_item_data(
     return {};
 }
 
-QString RundownController::set_item_stack(qint64 item_id, const QString& stack_id)
-try {
-    if (!rows_) {
-        return refusal::no_service_open();
-    }
-    const auto item = item_id < 0 ? std::nullopt : rows_->get(item_id);
-    if (!item) {
-        return refusal::service_item_gone();
-    }
-    auto data = object_of(item->data);
-    const auto id = stack_id.trimmed().toStdString();
-    if (id.empty()) {
-        data.erase("stack_id");
-    } else {
-        data["stack_id"] = id;
-    }
-    return persist_item_data({{item_id, std::move(data)}});
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
 QString RundownController::setItemsStack(const QVariantList& item_ids, const QString& stack_id)
 try {
     if (!rows_) {
@@ -728,33 +691,6 @@ QString RundownController::why_no_also_play() const
         return tr("A schedule's entries each play in their own time, not together.");
     }
     return {};
-}
-
-QString RundownController::set_item_also_play(qint64 item_id, const QVariantList& companion_ids)
-try {
-    if (const auto why = why_no_also_play(); !why.isEmpty()) {
-        return why;
-    }
-    const auto item = item_id < 0 ? std::nullopt : rows_->get(item_id);
-    if (!item) {
-        return refusal::service_item_gone();
-    }
-    auto ids = parse_id_list(companion_ids);
-    if (!ids) {
-        return refusal::items_gone();
-    }
-    // Validate the whole list first: the live rundown must not be left holding
-    // companions that were rejected, or that the write below failed to store.
-    const auto err = session_.also_play_list_error(item_id, *ids);
-    if (!err.empty()) {
-        return QString::fromStdString(err);
-    }
-    model::ServiceItem probe = *item;
-    probe.data = object_of(item->data);
-    model::set_service_item_also_play(probe, std::move(*ids));
-    return persist_item_data({{item_id, std::move(probe.data)}});
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
 }
 
 QString RundownController::linkItems(const QVariantList& item_ids)
