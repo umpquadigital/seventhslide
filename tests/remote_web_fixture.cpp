@@ -10,7 +10,7 @@
 //
 // out/data is a data directory for the app (SEVENTHSLIDE_DATA_DIR): its
 // default library holds the sample library (sample_library.hpp) plus what
-// only the remote needs, and serves the remote on the port with PIN 2468.
+// only the remote needs, and serves the remote on the port with PIN 246810.
 // The app opens no service when it starts, so a test opens the one it wants.
 // out/fixture.json says what the library holds, for the test to read. The
 // library registry names libraries by absolute path, so out/data cannot be
@@ -53,7 +53,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const char* k_pin = "2468";
+constexpr const char* k_pin = "246810";
 constexpr const char* k_second_stack = "Lower thirds";
 constexpr const char* k_preview_stack = "Stage";
 

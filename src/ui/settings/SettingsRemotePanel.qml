@@ -156,7 +156,7 @@ ScrollPage {
 
         SettingRow {
             label: qsTr("PIN")
-            hint: qsTr("Leave blank for none.")
+            hint: qsTr("Six digits or more. Leave blank for none.")
             DialogField {
                 objectName: "remotePin"
                 implicitWidth: Style.fieldShortW

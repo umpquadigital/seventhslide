@@ -95,10 +95,11 @@ a request is read:
 When no PIN is set, everything is open and no token is needed.
 `POST /api/auth` then answers `{"open": true}`.
 
-When a PIN is set, the client signs in by sending the PIN to `POST /api/auth`:
+A PIN is a string of six digits or more. When one is set, the client signs in
+by sending it to `POST /api/auth`:
 
 ```json
-{"pin": "1234"}
+{"pin": "123456"}
 ```
 
 The server answers `{"open": false}` and sets a token in the `ss_remote`

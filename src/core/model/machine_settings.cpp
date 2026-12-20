@@ -3,7 +3,15 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
+#include <algorithm>
+
 namespace seventhslide::model {
+
+bool remote_pin_allowed(std::string_view pin) noexcept
+{
+    return pin.empty()
+           || (pin.size() >= k_shortest_remote_pin && std::ranges::all_of(pin, util::is_digit));
+}
 
 std::string_view ndi_transport_key(NdiTransport transport) noexcept
 {

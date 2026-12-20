@@ -65,7 +65,7 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
                                QStringLiteral("service"),
                                QStringLiteral("content")});
     fields.insert(QStringLiteral("remoteEnabled"), true);
-    fields.insert(QStringLiteral("remotePin"), QStringLiteral("2468"));
+    fields.insert(QStringLiteral("remotePin"), QStringLiteral("246810"));
     REQUIRE(facade.updateAppSettings(fields).isEmpty());
 
     REQUIRE(facade.remoteEnabled());
@@ -75,12 +75,39 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
     cur = facade.getAppSettings();
     REQUIRE(cur.value(QStringLiteral("ccliLicenceNumber")).toString()
             == QStringLiteral("998877"));
-    REQUIRE(cur.value(QStringLiteral("remotePin")).toString() == QStringLiteral("2468"));
+    REQUIRE(cur.value(QStringLiteral("remotePin")).toString() == QStringLiteral("246810"));
     REQUIRE(cur.value(QStringLiteral("organizationName")).toString()
             == QStringLiteral("Grace Church"));
     REQUIRE(cur.value(QStringLiteral("themePriority")).toList().front().toString()
             == QStringLiteral("global"));
     REQUIRE_FALSE(cur.contains(QStringLiteral("previewVideoMode")));
+}
+
+TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(tmp.path));
+    const auto save = [&facade](const QString& pin) {
+        return facade.updateAppSettings({{QStringLiteral("remotePin"), pin},
+                                         {QStringLiteral("organizationName"), pin}});
+    };
+    REQUIRE(save(QStringLiteral("246810")).isEmpty());
+
+    for (const auto* refused : {"2468", "24681", "24681x", "secret pin"}) {
+        CAPTURE(refused);
+        CHECK_FALSE(save(QString::fromLatin1(refused)).isEmpty());
+        CHECK(facade.remotePin() == QStringLiteral("246810"));
+        CHECK(facade.getAppSettings().value(QStringLiteral("organizationName")).toString()
+              == QStringLiteral("246810"));
+    }
+
+    // Spaces around it are not part of it, and none at all is allowed.
+    CHECK(save(QStringLiteral(" 12345678 ")).isEmpty());
+    CHECK(facade.remotePin() == QStringLiteral("12345678"));
+    CHECK(save(QString()).isEmpty());
+    CHECK(facade.remotePin().isEmpty());
 }
 
 TEST_CASE("This computer's settings outlive a damaged machine.json, and a change lasts the run", "[app]")
@@ -93,7 +120,7 @@ TEST_CASE("This computer's settings outlive a damaged machine.json, and a change
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
         REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
-                                          {QStringLiteral("remotePin"), QStringLiteral("2468")}})
+                                          {QStringLiteral("remotePin"), QStringLiteral("246810")}})
                     .isEmpty());
     }
     auto doc = nlohmann::json::parse(seventhslide::test::file_bytes(file));
@@ -106,7 +133,7 @@ TEST_CASE("This computer's settings outlive a damaged machine.json, and a change
     QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
     REQUIRE(facade.init_libraries(tmp.path));
     CHECK(facade.remoteEnabled() == parses);
-    CHECK(facade.remotePin() == (parses ? QStringLiteral("2468") : QString()));
+    CHECK(facade.remotePin() == (parses ? QStringLiteral("246810") : QString()));
     // Turned off and on, for this run.
     REQUIRE(facade.updateAppSettings(set(!parses)).isEmpty());
     CHECK(facade.remoteEnabled() == !parses);
@@ -548,36 +575,36 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     REQUIRE(facade.init_libraries(data_dir));
     REQUIRE(facade
                 .updateAppSettings({{QStringLiteral("remoteEnabled"), true},
-                                    {QStringLiteral("remotePin"), QStringLiteral("2468")},
+                                    {QStringLiteral("remotePin"), QStringLiteral("246810")},
                                     {QStringLiteral("remotePort"), 9000},
                                     {QStringLiteral("organizationName"), QStringLiteral("Grace Church")}})
                 .isEmpty());
-    CHECK(facade.remotePin() == QStringLiteral("2468"));
+    CHECK(facade.remotePin() == QStringLiteral("246810"));
     CHECK_FALSE(holds_remote_settings(library_settings(grace)));
     CHECK(library_settings(grace).value("organization_name", "") == "Grace Church");
 
     // Another library has the same remote, and its own settings.
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-    CHECK(facade.remotePin() == QStringLiteral("2468"));
+    CHECK(facade.remotePin() == QStringLiteral("246810"));
     CHECK(facade.remotePort() == 9000);
     REQUIRE(facade
-                .updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("3333")},
+                .updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("333333")},
                                     {QStringLiteral("organizationName"), QStringLiteral("Kids")}})
                 .isEmpty());
-    CHECK(facade.remotePin() == QStringLiteral("3333"));
+    CHECK(facade.remotePin() == QStringLiteral("333333"));
     CHECK_FALSE(holds_remote_settings(library_settings(kids)));
     CHECK(library_settings(kids).value("organization_name", "") == "Kids");
 
     // Every library, and the next run, see the same remote.
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
-    CHECK(facade.remotePin() == QStringLiteral("3333"));
+    CHECK(facade.remotePin() == QStringLiteral("333333"));
     CHECK(facade.getAppSettings().value(QStringLiteral("organizationName")).toString()
           == QStringLiteral("Grace Church"));
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(data_dir));
     CHECK(restarted.remoteEnabled());
-    CHECK(restarted.remotePin() == QStringLiteral("3333"));
+    CHECK(restarted.remotePin() == QStringLiteral("333333"));
     CHECK(restarted.remotePort() == 9000);
 }
 
@@ -1771,8 +1798,8 @@ TEST_CASE("A copy opened beside another leaves alone what may be the other's", "
         CHECK(beside.libraries()->deleteLibrary(QStringLiteral("kids"), QStringLiteral("Kids")) == why);
         CHECK(fs::is_directory(data / "libraries" / "kids"));
         // Settings last the run.
-        CHECK(beside.updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("8642")}}).isEmpty());
-        CHECK(beside.remotePin() == QStringLiteral("8642"));
+        CHECK(beside.updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("864209")}}).isEmpty());
+        CHECK(beside.remotePin() == QStringLiteral("864209"));
         // Another library opens, this run.
         CHECK(beside.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
         CHECK(beside.libraries()->activeLibraryId() == QStringLiteral("kids"));

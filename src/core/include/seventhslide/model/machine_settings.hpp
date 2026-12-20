@@ -12,6 +12,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -19,7 +20,7 @@ namespace seventhslide::model {
 
 /// Whether the web remote listens (default off).
 inline constexpr std::string_view k_setting_remote_enabled = "remote_enabled";
-/// Optional PIN; empty means the remote needs none.
+/// Optional PIN (``remote_pin_allowed``); empty means the remote needs none.
 inline constexpr std::string_view k_setting_remote_pin = "remote_pin";
 /// TCP port the remote listens on when enabled.
 inline constexpr std::string_view k_setting_remote_port = "remote_port";
@@ -54,6 +55,13 @@ inline constexpr int k_default_remote_port = 1844;
 {
     return (port >= 1024 && port <= 65535) ? port : k_default_remote_port;
 }
+
+/// The fewest digits a remote PIN has.
+inline constexpr std::size_t k_shortest_remote_pin = 6;
+
+/// Whether ``pin`` (trimmed) may be set: digits, enough of them, as a phone
+/// is given a number pad to enter it; or empty, for none.
+[[nodiscard]] bool remote_pin_allowed(std::string_view pin) noexcept;
 
 /// How this computer's NDI sources are sent to receivers on others.
 enum class NdiTransport {

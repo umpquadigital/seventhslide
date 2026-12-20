@@ -55,7 +55,7 @@ other's changes and any number can run at once:
    (`tests/sample_library.hpp`) plus a playable video and audio file, a
    "Media" service, a three-slide Freeform deck, a second stack ("Lower
    thirds", which the reading in "Sunday Service" plays on), and the remote
-   on a free port with PIN 2468. It writes `fixture.json`, what the library
+   on a free port with PIN 246810. It writes `fixture.json`, what the library
    holds (ids, the output, the stack), for the test to read as
    `app.fixture`.
 2. The app starts on it offscreen, with its own config, cache and data
