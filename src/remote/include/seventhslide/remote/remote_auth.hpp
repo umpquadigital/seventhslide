@@ -7,7 +7,7 @@
 //
 // This is plain HTTP. The PIN controls access; it does not encrypt anything.
 //
-// A PIN may be as short as four digits, so the rate limit is what keeps it
+// A PIN may be as short as six digits, so the rate limit is what keeps it
 // from being guessed: each address (an IPv6 /64 counts as one) waits after
 // every wrong PIN, twice as long as after the one before, and all addresses
 // together get only so many wrong PINs a minute and an hour.

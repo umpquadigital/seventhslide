@@ -1135,6 +1135,10 @@ try {
     auto machine = open_library_.machine_settings().to_json();
     apply_qml_fields(machine, fields, k_machine_setting_fields);
     auto next_machine = model::MachineSettings::from_json(machine);
+    if (next_machine.remote_pin != open_library_.machine_settings().remote_pin
+        && !model::remote_pin_allowed(next_machine.remote_pin)) {
+        return tr("The web remote's PIN needs six digits or more. Leave it blank for none.");
+    }
     if (next_machine != open_library_.machine_settings()
         && !open_library_.save_machine_settings(std::move(next_machine))) {
         const auto* store = open_library_.machine_store();

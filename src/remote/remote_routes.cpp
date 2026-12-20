@@ -110,8 +110,8 @@ QUrlQuery form_query(const QHttpServerRequest& request)
 }
 
 /// The largest /api/auth body parsed; a bigger one is answered 413. The client
-/// sends {"pin": ...}, and this holds any PIN of ASCII characters the Settings
-/// field takes (32767 at most). It spares the parse and nothing else:
+/// sends {"pin": ...}, and this holds any PIN the Settings field takes (32767
+/// digits at most). It spares the parse and nothing else:
 /// QHttpServer has read the whole body into memory before any handler sees
 /// it, and Qt 6.8 has no limit of its own on a body's size.
 constexpr qsizetype k_max_auth_body = 64 * 1024;
