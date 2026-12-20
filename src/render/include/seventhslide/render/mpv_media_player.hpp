@@ -3,10 +3,11 @@
 // libmpv backend for IMediaPlayer: a video's picture, its frames rendered in
 // software to QImage for QPainter outputs, on a thread of the player's own.
 // No call waits for mpv: a player's core is made on another thread, and every
-// call is answered from what mpv last said. A player that goes takes its core
-// with it, so its file is closed once the destructor returns. mpv plays no sound: a video's
-// sound plays through the Audio Mixer (audio::AudioFilePlayer), and the app
-// keeps the picture in step with it (set_speed).
+// call is answered from what mpv last said. A player that goes leaves its core
+// to that thread too, which closes its file: before deleting one, wait for it
+// (wait_for_files_closed). mpv plays no sound: a video's sound plays through
+// the Audio Mixer (audio::AudioFilePlayer), and the app keeps the picture in
+// step with it (set_speed).
 // Seam: Qt Gui + libmpv.
 
 #include "seventhslide/media/media_player.hpp"
@@ -17,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 
 namespace seventhslide::render {
 
@@ -68,16 +70,20 @@ public:
     /// application's end waits for it, as for every core being made.
     static void warm_up();
 
+    /// Wait, at most ``limit``, until the thread that makes and destroys mpv
+    /// cores is idle: every player gone by now has then closed its file. True
+    /// once it is. A player still there may hold its file open.
+    [[nodiscard]] static bool wait_for_files_closed(std::chrono::milliseconds limit);
+
     // ---- For tests ----
     /// While on, no mpv core starts, as if mpv could not.
     static void fail_cores_for_tests(bool fail);
-    /// What the application's end does: wait, at most ``limit``, until the
-    /// thread that makes mpv cores has none queued, none being made and none
-    /// being destroyed. True once it has.
-    [[nodiscard]] static bool finish_making_cores_for_tests(std::chrono::milliseconds limit);
     /// The mpv cores that exist: players', those on their way to one, the
     /// warm-up's, and those being dropped.
     [[nodiscard]] static int mpv_cores_for_tests();
+    /// The thread the last mpv core to go was destroyed on; none before the
+    /// first.
+    [[nodiscard]] static std::thread::id last_core_gone_on_for_tests();
 
 private:
     /// Starts opening ``path`` and returns at once, its first frame the one

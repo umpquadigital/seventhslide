@@ -6,12 +6,14 @@
 #include "store_problems.hpp"
 
 #include <seventhslide/library/cloud_folder.hpp>
+#include <seventhslide/render/mpv_media_player.hpp>
 
 #include <QDesktopServices>
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
 
+#include <chrono>
 #include <exception>
 #include <filesystem>
 #include <optional>
@@ -287,6 +289,11 @@ try {
     }
     if (delete_wait_) {
         delete_wait_();
+    }
+    // A video it just played may still hold its file, which Windows does not
+    // delete.
+    if (!render::MpvMediaPlayer::wait_for_files_closed(std::chrono::seconds(5))) {
+        qWarning("SeventhSlide: a library is deleted with a video's file still open");
     }
     std::error_code ec;
     std::filesystem::remove_all(folder, ec);

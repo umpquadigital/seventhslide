@@ -21,6 +21,7 @@
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/sync/changed.hpp>
@@ -34,6 +35,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -327,6 +329,39 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
     CHECK_FALSE(listed(QStringLiteral("kids")));
     CHECK(changed.count() == 1);
     CHECK(std::filesystem::exists(tmp.path / "libraries.json"));
+}
+
+// Only Windows refuses to delete an open file, so what is checked is that no
+// video's core is left when the folder goes.
+TEST_CASE("A library deleted just after a video played from it has no file of it open",
+          "[app][library][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::render::MpvMediaPlayer;
+    using namespace std::chrono_literals;
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(tmp.path));
+    auto* libraries = facade.libraries();
+    const auto first = libraries->activeLibraryId();
+    REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
+    REQUIRE(libraries->switchLibrary(QStringLiteral("kids")).isEmpty());
+    const auto videos = facade.media_root() / "videos";
+    std::filesystem::create_directories(videos);
+    std::filesystem::copy_file(
+        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36_20s.mp4",
+        videos / "clip.mp4");
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
+    const int before = MpvMediaPlayer::mpv_cores_for_tests();
+
+    REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/true));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return facade.library_show().program()->mediaPositionSec() > 0.0; }, 10000));
+    REQUIRE(libraries->switchLibrary(first).isEmpty());
+    const QString why = libraries->deleteLibrary(QStringLiteral("kids"), QStringLiteral("Kids"));
+    INFO(why.toStdString());
+    CHECK(why.isEmpty());
+    CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
 }
 
 TEST_CASE("A library list that cannot be read is reported at start and left on disk", "[app][library]")

@@ -62,7 +62,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QString removeLibrary(const QString& id);
     /// ``removeLibrary``, and its folder deleted for good, when ``typedName`` is
     /// the library's name and the folder is the library's alone
-    /// (``LibraryRegistry::owns_folder``). Sync lets go of it first.
+    /// (``LibraryRegistry::owns_folder``). Sync lets go of it first, and the
+    /// videos that played from it are closed.
     Q_INVOKABLE [[nodiscard]] QString deleteLibrary(const QString& id, const QString& typedName);
     /// ``removeLibrary`` for a library just made here that came to nothing (a
     /// join that failed), and its folder deleted when it is the library's

@@ -293,6 +293,8 @@ private:
 
 /// The mpv cores that exist, taken up or not (``mpv_cores_for_tests``).
 std::atomic<int> g_cores{0};
+/// Where the last core to go was destroyed (``last_core_gone_on_for_tests``).
+std::atomic<std::thread::id> g_last_core_gone_on;
 
 /// One mpv core, ready to play: its client handle, its render context and the
 /// thread that renders its frames. Made by ``make_core``.
@@ -317,6 +319,7 @@ struct Core {
         if (mpv) {
             mpv_destroy(mpv);
         }
+        g_last_core_gone_on = std::this_thread::get_id();
         --g_cores;
     }
 };
@@ -387,14 +390,14 @@ void use_c_numeric_locale()
     }
 }
 
-/// Makes the players' mpv cores, one at a time and in order, on a thread of
-/// its own: the window's thread, which loads the players, paints every
-/// output. It only makes cores and destroys ones that were never used, so no
-/// job waits on a file; an unused core posted to be destroyed is destroyed
-/// there. The application's end waits for it (``wait_at_application_end``),
-/// for the job in hand and those queued, so mpv is not starting or stopping
-/// a core while the program's static objects and libraries are torn down. A
-/// core made or destroyed after the application has gone is not waited for.
+/// Makes the players' mpv cores and destroys them, one at a time and in
+/// order, on a thread of its own: the window's thread paints every output,
+/// and a core that has played can take a third of a second to stop. A file
+/// mpv is slow to let go of holds up the next video, not the outputs. The
+/// application's end waits for it (``wait_at_application_end``), for the job
+/// in hand and those queued, so mpv is not starting or stopping a core while
+/// the program's static objects and libraries are torn down. A core made or
+/// destroyed after the application has gone is not waited for.
 util::SerialWorker& core_maker()
 {
     static auto* const maker = [] {
@@ -878,21 +881,17 @@ struct MpvMediaPlayer::Impl {
             wakeup->impl = nullptr;
         }
         if (making) {
-            // Not taken up: it opened no file, and the core maker destroys
-            // it, or does not make it.
-            std::shared_ptr<Core> made;
-            {
-                const std::lock_guard lock(making->mu);
-                making->abandoned = true;
-                made = std::move(making->core);
-            }
-            if (made) {
-                core_maker().post([made = std::move(made)] {});
-            }
+            // Not taken up: the core maker does not make it, or it goes as
+            // any other.
+            const std::lock_guard lock(making->mu);
+            making->abandoned = true;
+            core = std::move(making->core);
         }
-        // A core taken up goes here, as the player does, and its file with
-        // it.
-        core.reset();
+        if (core) {
+            // Stopping mpv and closing its file take a while: not on the
+            // window's thread.
+            core_maker().post([gone = std::shared_ptr<Core>(std::move(core))] {});
+        }
     }
 
     /// No file: what a new player says.
@@ -946,7 +945,7 @@ void MpvMediaPlayer::fail_cores_for_tests(bool fail)
     g_fail_cores = fail;
 }
 
-bool MpvMediaPlayer::finish_making_cores_for_tests(std::chrono::milliseconds limit)
+bool MpvMediaPlayer::wait_for_files_closed(std::chrono::milliseconds limit)
 {
     return core_maker().finish(limit);
 }
@@ -954,6 +953,11 @@ bool MpvMediaPlayer::finish_making_cores_for_tests(std::chrono::milliseconds lim
 int MpvMediaPlayer::mpv_cores_for_tests()
 {
     return g_cores.load();
+}
+
+std::thread::id MpvMediaPlayer::last_core_gone_on_for_tests()
+{
+    return g_last_core_gone_on.load();
 }
 
 bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
