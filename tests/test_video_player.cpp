@@ -22,6 +22,7 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <thread>
 
 using seventhslide::media::format_video_countdown;
 using seventhslide::render::MpvMediaPlayer;
@@ -601,16 +602,16 @@ TEST_CASE("A player destroyed while its core is being made goes quietly", "[medi
 TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]")
 {
     seventhslide::test::ensure_qt_application();
-    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     const int before = MpvMediaPlayer::mpv_cores_for_tests();
     {
         // Its core made and not taken up: no call, no events.
         MpvMediaPlayer gone;
         REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
-        REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+        REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
         CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before + 1);
     }
-    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
     {
         // Gone once its core has begun to be made.
@@ -624,8 +625,25 @@ TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]"
         REQUIRE(MpvMediaPlayer::mpv_cores_for_tests() == before + 1);
     }
     MpvMediaPlayer::warm_up();
-    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
+}
+
+TEST_CASE("A player that played leaves its core and its file to the thread that makes cores",
+          "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
+    const int before = MpvMediaPlayer::mpv_cores_for_tests();
+    {
+        MpvMediaPlayer gone;
+        REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", true));
+        gone.play();
+        REQUIRE(plays_until(gone, [&] { return !gone.current_frame().isNull(); }));
+    }
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
+    CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
+    CHECK(MpvMediaPlayer::last_core_gone_on_for_tests() != std::this_thread::get_id());
 }
 
 TEST_CASE("video_area_rect zero size fills canvas", "[render]")
