@@ -105,8 +105,8 @@ jobs:
       # Every library the program and its Qt name is found, with no Qt but
       # its own. Then installed as a person would (apt installs what it
       # depends on, the AppArmor profile is loaded, and the server's unit is
-      # in place with the script that restarts it), and the program starts
-      # (as a server, which needs no display) and stops. Then the
+      # in place with the script that restarts it), the program is hardened,
+      # and it starts (as a server, which needs no display) and stops. Then the
       # window opens and draws on a virtual display (Xvfb, which linux-deps
       # installs for Qt WebEngine), with data and settings in a folder of its
       # own (seventhslide --startup-check): a QML module or plugin left out
@@ -120,6 +120,7 @@ jobs:
             -exec sh -c 'file -b "$1" | grep -q ELF && ldd "$1" | grep "not found" | sed "s|^|$1:|"' _ {} \; || true)
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
           sudo apt-get install -y "./$DEB"
+          sh packaging/linux/check_hardening.sh /usr/bin/seventhslide
           ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
           grep -q 'try-restart seventhslide-server.service' /var/lib/dpkg/info/seventhslide.postinst
           if [ -d /sys/kernel/security/apparmor ]; then
@@ -182,12 +183,14 @@ jobs:
         run: cpack --config build-package/CPackConfig.cmake
 
       # Installed as a person would, with apt installing what it depends on,
-      # the server's unit in place with the script that restarts it, and the
-      # program starts (as a server, which needs no display) and stops.
+      # the server's unit in place with the script that restarts it, the
+      # program hardened, and it starts (as a server, which needs no display)
+      # and stops.
       - name: Check the package
         run: |
           dpkg-deb --info "$DEB"
           apt-get install -y "./$DEB"
+          sh packaging/linux/check_hardening.sh /usr/bin/seventhslide
           ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
           grep -q 'try-restart seventhslide-server.service' /var/lib/dpkg/info/seventhslide.postinst
           seventhslide --server help > /dev/null
@@ -258,8 +261,8 @@ jobs:
 
       # It was built for this Fedora (.fc44 for Fedora 44), what it needs is
       # installable here, the server's unit is in place with the script that
-      # restarts it, and the program starts (as a server, which needs no
-      # display) and stops.
+      # restarts it, the program is hardened, and it starts (as a server,
+      # which needs no display) and stops.
       - name: Check the package
         run: |
           rpm -qip "$RPM"
@@ -269,6 +272,7 @@ jobs:
             *) echo "$RPM is not built for Fedora ${{ matrix.fedora }}"; exit 1 ;;
           esac
           dnf install -y "./$RPM"
+          sh packaging/linux/check_hardening.sh /usr/bin/seventhslide
           ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
           rpm -q --scripts seventhslide | grep -q 'try-restart seventhslide-server.service'
           seventhslide --server help > /dev/null

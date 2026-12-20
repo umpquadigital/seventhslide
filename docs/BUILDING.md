@@ -318,6 +318,10 @@ Each deb and rpm only works on the distribution release it was built for. The
 Windows build has no Qt WebEngine, because MSYS2's Qt doesn't include it. None
 of the packages are code-signed for Windows or macOS.
 
+Release builds, the packages among them, are hardened
+(`cmake/SeventhSlideHardening.cmake`). `release.yml` checks each installed
+Linux package with `packaging/linux/check_hardening.sh`.
+
 To make a release:
 
 1. Set the version in the top-level `CMakeLists.txt` and commit.

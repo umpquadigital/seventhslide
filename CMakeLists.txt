@@ -142,6 +142,7 @@ if(MSVC)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(SeventhSlideHardening)
 include(SeventhSlideDependencies)
 # Also enables the resource compiler on Windows.
 include(SeventhSlideWindows)
