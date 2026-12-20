@@ -101,6 +101,8 @@ struct Computer {
     std::string uid;
     std::vector<QString> closed;
     std::vector<QString> refused;
+    /// What came that the list here did not let in yet (``Link::not_yet``).
+    std::vector<QString> not_yet;
     /// What came and this computer could not keep (``Link::troubled``).
     std::vector<QString> troubles;
     /// The room the library's size limit leaves; -1 for no limit.
@@ -117,6 +119,7 @@ struct Computer {
         QObject::connect(&link, &Link::peer_closed,
                          [this](seventhslide::link::Peer*, const QString& why) { closed.push_back(why); });
         QObject::connect(&link, &Link::refused, [this](const QString& why) { refused.push_back(why); });
+        QObject::connect(&link, &Link::not_yet, [this](const QString& why) { not_yet.push_back(why); });
         QObject::connect(&link, &Link::troubled,
                          [this](const std::string&, const QString& why) { troubles.push_back(why); });
     }

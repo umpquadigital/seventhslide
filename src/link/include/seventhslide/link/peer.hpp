@@ -577,6 +577,10 @@ signals:
     void library_shared(const std::string& library);
     /// A file the gate refused, or one that arrived damaged: why.
     void refused(const QString& why);
+    /// A file the gate here does not let in yet (``Put::NotYet``: by the list
+    /// as it is now, its writer may not write it, or a computer it counts is
+    /// not known): why. Asked for again once the store here changes.
+    void not_yet(const QString& why);
     /// Something of ``library`` this connection was fetching was not had
     /// from it: another connection may have it.
     void let_go(const std::string& library);

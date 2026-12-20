@@ -2709,9 +2709,11 @@ TEST_CASE("A snapshot counting a computer not known here waits, and is not asked
     });
     RawPeer raw("office");
     s.offer(raw, {s.name.machine, s.name.files + 1}, index);
-    REQUIRE(seventhslide::test::wait_until([&] { return !s.laptop.refused.empty(); },
+    REQUIRE(seventhslide::test::wait_until([&] { return !s.laptop.not_yet.empty(); },
                                            seventhslide::test::scaled(20000)));
-    CHECK_THAT(s.laptop.refused.back().toStdString(), ContainsSubstring("a computer this one does not know"));
+    CHECK_THAT(s.laptop.not_yet.back().toStdString(), ContainsSubstring("a computer this one does not know"));
+    // Not yet is no one's fault: nothing is refused.
+    CHECK(s.laptop.refused.empty());
     CHECK(s.snapshots_asked(raw) == 1);
 }
 

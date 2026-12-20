@@ -230,6 +230,8 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
     });
     connect(link_.get(), &Link::refused, this,
             [](const QString& why) { qCInfo(lc_node).noquote() << "Refused:" << why; });
+    connect(link_.get(), &Link::not_yet, this,
+            [](const QString& why) { qCDebug(lc_node).noquote() << "Not taken yet:" << why; });
     connect(link_.get(), &Link::troubled, this, [](const std::string& library, const QString& why) {
         qCWarning(lc_node).noquote()
             << QStringLiteral("This computer could not keep what came for %1: %2").arg(q(library), why);

@@ -276,6 +276,9 @@ signals:
     /// ``peer`` closed (it is deleted later): why, in words.
     void peer_closed(seventhslide::link::Peer* peer, const QString& why);
     void refused(const QString& why);
+    /// A file came that the gate here does not let in yet (``Peer::not_yet``):
+    /// why. Neither the sender's fault nor this computer's.
+    void not_yet(const QString& why);
     /// Something of ``library`` that came could not be kept, and this
     /// computer is why (``PeerShared::not_kept``): why.
     void troubled(const std::string& library, const QString& why);

@@ -391,6 +391,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                 }
             });
     connect(peer, &Peer::refused, this, &Link::refused);
+    connect(peer, &Peer::not_yet, this, &Link::not_yet);
     connect(peer, &Peer::opening_read, this, [this, peer] { emit opening_read(peer); });
     connect(peer, &Peer::update_asked, this,
             [this, peer](const std::string& version) { emit update_asked(peer, version); });

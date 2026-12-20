@@ -63,8 +63,8 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
         fetches_.say(uid, this, name, FetchTable::Said::NotYet);
         return;
     case Put::Bad:
-        // By name and sender, as the other ``refused`` (not yet, out of
-        // order) do not say: what a test of many computers judges by.
+        // By name and sender, as the other ``refused`` do not say: what a test
+        // of many computers judges by.
         qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "refused"
                                    << QString::fromStdString(name) << "of" << QString::fromStdString(uid) << "from"
                                    << QString::fromStdString(machine_) << ":" << QString::fromStdString(taken.why);
@@ -361,7 +361,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         st.pending.push_back(std::move(pending));
         how = Got::Held;  // kept by settle_pending, now or once its media is here
     } else if (taken.put == Put::NotYet) {
-        emit refused(QString::fromStdString(taken.why));
+        emit not_yet(QString::fromStdString(taken.why));
         if (!ask_again) {
             not_taken(file.library, name, taken);
         }
