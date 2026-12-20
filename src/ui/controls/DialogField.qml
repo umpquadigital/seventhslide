@@ -54,6 +54,8 @@ Rectangle {
     signal escaped()
     /// Up (-1) or Down (1) was pressed (``stepsKeys`` only).
     signal stepped(int by)
+    /// Backspace was pressed with nothing typed (not held down from typing).
+    signal erasedPast()
     /// One of ``nextKeys`` was typed.
     signal nextTyped()
 
@@ -111,6 +113,8 @@ Rectangle {
                     && field.nextKeys.indexOf(event.text) >= 0) {
                 event.accepted = true
                 field.nextTyped()
+            } else if (event.key === Qt.Key_Backspace && !input.text.length && !event.isAutoRepeat) {
+                field.erasedPast()
             }
         }
         Keys.onEscapePressed: function (event) {

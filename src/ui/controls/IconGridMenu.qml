@@ -13,13 +13,14 @@ AppMenu {
 
     alignRight: true
     minWidth: 0
+    columns: 6
 
     MenuHeading { text: qsTr("Icon") }
     Grid {
         leftPadding: 4
         rightPadding: 4
         bottomPadding: 4
-        columns: 6
+        columns: grid.columns
         spacing: 3
         Repeater {
             model: grid.icons

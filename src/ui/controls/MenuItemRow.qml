@@ -7,8 +7,7 @@ import SeventhSlide
 // ``checkable`` items keep a slot for a check before the icon (with
 // ``checkSlot`` off, only while checked, so a list of names stays at the
 // left and the one picked moves over for its check). ``danger`` is
-// red. ``current`` lights it as hover does: the row the keys are on, in a
-// list a search field steps through. A ``detail`` goes on a second line (a disabled item says why there);
+// red. A ``detail`` goes on a second line (a disabled item says why there);
 // the check and icon stay level with the label, not the pair.
 Rectangle {
     id: entry
@@ -22,14 +21,34 @@ Rectangle {
     /// A checkable item keeps the check's slot while unchecked.
     property bool checkSlot: true
     property bool danger: false
-    /// Lit as under the pointer: the row the keys are on.
+    /// Lit as under the pointer: the row the keys are on, in a list a search
+    /// field steps through. (A menu's own keys give their row the focus.)
     property bool current: false
     readonly property bool hovered: area.containsMouse
+    readonly property bool _lit: area.containsMouse || entry.current || ring.shown
     signal triggered()
+
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: entry.label
+    Accessible.description: entry.detail
+    Accessible.checkable: entry.checkable
+    Accessible.checked: entry.checked
+    Accessible.focusable: !Modals.keysLive
+    Accessible.onPressAction: {
+        if (entry.enabled)
+            entry.triggered()
+    }
+    Keys.forwardTo: [ring]
+
+    FocusRing {
+        id: ring
+        ink: "transparent"
+        onPressed: entry.triggered()
+    }
 
     readonly property color _ink: !entry.enabled ? Style.textFaint
                                 : entry.danger ? Style.textDanger
-                                : (area.containsMouse || entry.current ? Style.textStrong : Style.textHover)
+                                : (entry._lit ? Style.textStrong : Style.textHover)
     readonly property color _glyphInk: !entry.enabled ? Style.textFaint
                                      : entry.danger ? Style.textDanger : Style.iconIdle
 
@@ -42,7 +61,7 @@ Rectangle {
         return Math.max(0, Math.round((labelText.implicitHeight - size) / 2))
     }
     radius: Style.radiusSmall
-    color: (area.containsMouse || entry.current) && entry.enabled ? Style.menuHover : "transparent"
+    color: entry._lit && entry.enabled ? Style.menuHover : "transparent"
 
     RowLayout {
         id: layout

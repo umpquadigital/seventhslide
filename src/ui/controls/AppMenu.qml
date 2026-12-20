@@ -19,6 +19,11 @@ import SeventhSlide
 // or than the room on the side of the anchor it opens on, scrolls.
 // ``keepAnchorClear`` keeps it off its anchor even when it would fit the
 // window over it: a field's menu, which would hide what it narrows.
+//
+// Over a modal, Up, Down, Home and End move the keys among the rows that can
+// be picked, however they are nested, and Space, Return or Enter picks the one
+// they are on; an icon grid's are ``columns`` across, and Left and Right move
+// in it too. Over the operator window only Escape is the menu's.
 Popup {
     id: menu
     default property alias items: column.data
@@ -31,6 +36,8 @@ Popup {
     property real minWidth: 196
     /// Never taller than this; the items scroll past it.
     property real maxHeight: Overlay.overlay ? Overlay.overlay.height - 8 : 100000
+    /// How many stand side by side: an icon grid's buttons; one, for rows.
+    property int columns: 1
     /// The room on the side of the anchor ``place`` chose.
     property real _room: 100000
     readonly property real _limit: Math.min(menu.maxHeight, menu._room)
@@ -54,7 +61,13 @@ Popup {
     // went) and given there once closed, if it has fallen back.
     property Item _focusBefore: null
     property Item _focusAfter: null
-    onAboutToShow: menu._focusBefore = body.Window.activeFocusItem
+    onAboutToShow: {
+        menu._focusBefore = body.Window.activeFocusItem
+        menu._at = -1
+        // The keys start on none of the rows, not on the one they were on.
+        if (!Modals.keysLive)
+            body.focus = true
+    }
     onAboutToHide: {
         const now = body.Window.activeFocusItem
         menu._focusAfter = menu._fellBack(now, menu._focusBefore) ? menu._focusBefore : now
@@ -81,6 +94,60 @@ Popup {
         }
         return false
     }
+
+    /// What the keys move among, in order: the rows and buttons under ``item``
+    /// that are shown and on.
+    function _stops(item) {
+        let found = []
+        for (const child of item.children) {
+            if (!child.visible || !child.enabled)
+                continue
+            if (child instanceof MenuItemRow || child instanceof AppButton)
+                found.push(child)
+            else
+                found = found.concat(menu._stops(child))
+        }
+        return found
+    }
+    /// Where among them the keys last went.
+    property int _at: -1
+    /// Move the keys as ``key`` says; whether it is a key that does.
+    function _move(key) {
+        const stops = menu._stops(column)
+        const at = stops.indexOf(body.Window.activeFocusItem)
+        const last = stops.length - 1
+        let to = 0
+        if (key === Qt.Key_Down)
+            to = at < 0 ? 0 : at + menu.columns
+        else if (key === Qt.Key_Up)
+            to = at < 0 ? last : at - menu.columns
+        else if (key === Qt.Key_Right && menu.columns > 1)
+            to = at + 1
+        else if (key === Qt.Key_Left && menu.columns > 1)
+            to = at - 1
+        else if (key === Qt.Key_End)
+            to = last
+        else if (key !== Qt.Key_Home)
+            return false
+        if (to >= 0 && to <= last) {
+            menu._at = to
+            stops[to].forceActiveFocus()
+        }
+        return true
+    }
+    // Rows made again as one is ticked (a checklist's) let go of the keys,
+    // which fall to the popup: they go back to the row in its place.
+    readonly property bool _adrift: menu.visible && !Modals.keysLive
+                                    && body.Window.activeFocusItem === body.parent
+    on_AdriftChanged: if (menu._adrift) Qt.callLater(menu._settle)
+    function _settle() {
+        if (!menu._adrift)
+            return
+        const stops = menu._stops(column)
+        const back = stops[Math.min(menu._at, stops.length - 1)] ?? body
+        back.forceActiveFocus()
+    }
+
     // As wide as the widest item asks to be. Not column.implicitWidth: a
     // Column sizes from its children's widths, and they take the menu's.
     implicitWidth: Math.max(menu.minWidth, menu._itemsWidth + Style.scrollGutter(body)
@@ -195,6 +262,16 @@ Popup {
         clip: menu._scrolls
         interactive: menu._scrolls
         boundsBehavior: Flickable.StopAtBounds
+        focus: true
+        Accessible.role: Accessible.PopupMenu
+
+        // Tab goes nowhere: over a modal it would leave the menu open and
+        // walk the window under it.
+        Keys.onPressed: function (event) {
+            event.accepted = !Modals.keysLive
+                             && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
+                                 || menu._move(event.key))
+        }
 
         Column {
             id: column

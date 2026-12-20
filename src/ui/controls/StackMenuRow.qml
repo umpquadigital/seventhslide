@@ -19,6 +19,13 @@ Rectangle {
     readonly property color glyphInk: row.chosen ? Style.textOnAccent : Style.iconIdle
     signal clicked()
 
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: row.label
+    Accessible.checkable: true
+    Accessible.checked: row.chosen
+    Accessible.focusable: false
+    Accessible.onPressAction: row.clicked()
+
     width: parent ? parent.width : 180
     height: 28
     radius: Style.radiusSmall

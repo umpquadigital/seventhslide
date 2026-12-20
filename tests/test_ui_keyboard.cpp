@@ -385,6 +385,227 @@ Window {
     CHECK(card->property("open").toBool());
 }
 
+TEST_CASE("A menu is worked from the keyboard, past what cannot be picked", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 400
+    property alias menu: menu
+    property string picked: ""
+    Ui.AppButton {
+        id: opener
+        objectName: "opener"
+        label: "Menu"
+        onClicked: menu.openAt()
+    }
+    Ui.AppMenu {
+        id: menu
+        anchorItem: opener
+        Ui.MenuHeading { text: "Heading" }
+        Ui.MenuItemRow { objectName: "gone"; visible: false; label: "Gone" }
+        Ui.MenuItemRow { objectName: "one"; label: "One"; onTriggered: win.picked = "one" }
+        Ui.MenuRule {}
+        Ui.MenuItemRow { objectName: "off"; enabled: false; label: "Off" }
+        Column {
+            width: parent ? parent.width : 0
+            Repeater {
+                model: ["two", "three"]
+                Ui.MenuItemRow {
+                    required property string modelData
+                    objectName: modelData
+                    label: modelData
+                    onTriggered: { menu.close(); win.picked = modelData }
+                }
+            }
+        }
+    }
+}
+)QML");
+    auto* menu = window->property("menu").value<QObject*>();
+    REQUIRE(menu != nullptr);
+    const auto open = [&] {
+        QTest::keyClick(window, Qt::Key_Space);
+        REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
+    };
+    const auto picked = [&] { return window->property("picked").toString().toStdString(); };
+    const auto press = [&](Qt::Key key) {
+        QTest::keyClick(window, key);
+        return focused(window);
+    };
+    QTest::keyClick(window, Qt::Key_Tab);
+    REQUIRE(focused(window) == "opener");
+    open();
+
+    // On no row until a key puts it there: the key that opened it picks none.
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(picked().empty());
+    CHECK(press(Qt::Key_Down) == "one");
+    CHECK(press(Qt::Key_Down) == "two");
+    CHECK(press(Qt::Key_Down) == "three");
+    CHECK(press(Qt::Key_Down) == "three");
+    CHECK(press(Qt::Key_Home) == "one");
+    CHECK(press(Qt::Key_Up) == "one");
+    CHECK(press(Qt::Key_End) == "three");
+    CHECK(press(Qt::Key_Up) == "two");
+    CHECK(press(Qt::Key_Tab) == "two");
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(picked() == "two");
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
+    CHECK(focused(window) == "opener");
+
+    // Opened again it starts afresh; Escape closes it, picking nothing.
+    open();
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(picked() == "two");
+    CHECK(press(Qt::Key_Up) == "three");
+    QTest::keyClick(window, Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
+    CHECK(picked() == "two");
+    CHECK(focused(window) == "opener");
+}
+
+TEST_CASE("The keys stay at their place in a checklist whose rows a tick makes again", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 400
+    property alias field: field
+    property var ids: []
+    Ui.ChecklistField {
+        id: field
+        width: 200
+        // A new list each time, so every row is made again.
+        model: win.ids.length >= 0 ? ["a", "b", "c"].map(id => ({ id: id, label: id, icon: "", locked: false }))
+                                   : []
+        checkedIds: win.ids
+        onToggled: id => win.ids = win.ids.concat([id])
+    }
+}
+)QML");
+    auto* field = window->property("field").value<QQuickItem*>();
+    REQUIRE(field != nullptr);
+    click(window, centre_of(field));
+    REQUIRE(QTest::qWaitFor([&] { return field->property("menuOpen").toBool(); }, 5000));
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Down);
+    for (const int ticked : {1, 2}) {
+        QTest::keyClick(window, Qt::Key_Space);
+        REQUIRE(window->property("ids").toList().size() == ticked);
+        CHECK(window->property("ids").toList().constLast().toString() == QStringLiteral("b"));
+        REQUIRE(QTest::qWaitFor(
+            [&] { return is_qml_type(window->activeFocusItem(), "MenuItemRow"); }, 5000));
+    }
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(window->property("ids").toList().constLast().toString() == QStringLiteral("c"));
+}
+
+TEST_CASE("A long menu scrolls to the row the keys are on", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 300
+    property var value: 0
+    Ui.OptionField {
+        objectName: "field"
+        options: Array.from({ length: 40 }, (_, i) => ({ value: i, label: "Option " + i }))
+        value: win.value
+        onPicked: value => win.value = value
+    }
+}
+)QML");
+    auto* field = item(window, "field");
+    click(window, centre_of(field));
+    REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
+    QTest::keyClick(window, Qt::Key_End);
+    auto* row = window->activeFocusItem();
+    REQUIRE(is_qml_type(row, "MenuItemRow"));
+    const auto top = row->mapToScene(QPointF(0, 0)).y();
+    CHECK(top >= 0);
+    CHECK(top + row->height() <= window->height());
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(window->property("value").toInt() == 39);
+}
+
+TEST_CASE("An icon grid is moved about in by its rows and columns", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 400
+    property string current: "music"
+    Ui.IconPickerButton {
+        objectName: "picker"
+        icons: ["music", "image", "video", "display", "tag", "check", "plus", "edit"]
+        current: win.current
+        onPicked: id => win.current = id
+    }
+}
+)QML");
+    auto* picker = item(window, "picker");
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTest::keyClick(window, Qt::Key_Down);
+    REQUIRE(QTest::qWaitFor([&] { return picker->property("menuOpen").toBool(); }, 5000));
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(window->property("current").toString() == QStringLiteral("edit"));
+    REQUIRE(QTest::qWaitFor([&] { return !picker->property("menuOpen").toBool(); }, 5000));
+    CHECK(focused(window) == "picker");
+}
+
+TEST_CASE("Backspace in a tag filter's empty search drops the last tag picked", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 400
+    property var picked: ["Advent", "Youth"]
+    property alias menu: menu
+    Item { id: anchor; width: 40; height: 20 }
+    Ui.TagFilterMenu {
+        id: menu
+        anchorItem: anchor
+        tags: ["Advent", "Lent", "Youth"].map(name => ({ name: name, count: 1 }))
+        picked: win.picked
+        onToggled: name => win.picked = win.picked.filter(n => n !== name)
+    }
+}
+)QML");
+    auto* menu = window->property("menu").value<QObject*>();
+    REQUIRE(menu != nullptr);
+    const auto picked = [&] { return window->property("picked").toStringList(); };
+    REQUIRE(QMetaObject::invokeMethod(menu, "toggle"));
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
+    REQUIRE(menu->property("searchFocused").toBool());
+
+    // A letter typed is erased first.
+    QTest::keyClick(window, Qt::Key_L);
+    QTest::keyClick(window, Qt::Key_Backspace);
+    CHECK(picked().size() == 2);
+    QTest::keyClick(window, Qt::Key_Backspace);
+    CHECK(picked() == QStringList{QStringLiteral("Advent")});
+}
+
 TEST_CASE("The operator window's keys work the live output whatever was clicked last", "[ui][keyboard][shortcuts]")
 {
     seventhslide::test::ensure_qt_application();
@@ -466,6 +687,22 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     REQUIRE(search->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
     live_keys_only();
+
+    // A menu open over the window answers only Escape; while it is open the
+    // live keys step nothing, as a menu has always had them.
+    auto* menu = window->findChild<QObject*>(QStringLiteral("layoutMenu"));
+    REQUIRE(menu != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
+    const int line = program->lineCursor();
+    for (const auto key : {Qt::Key_Home, Qt::Key_End, Qt::Key_Return, Qt::Key_Space, Qt::Key_Down, Qt::Key_Up}) {
+        QTest::keyClick(window, key);
+        CHECK_FALSE(is_qml_type(window->activeFocusItem(), "MenuItemRow"));
+    }
+    CHECK(program->lineCursor() == line);
+    CHECK(menu->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 5000));
 
     // Even one a screen reader focuses answers none.
     freeze->forceActiveFocus();

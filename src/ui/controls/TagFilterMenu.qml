@@ -9,7 +9,8 @@ import SeventhSlide
 // chips, each with an × to drop it; and the rest the search leaves, each with its count, in a list that scrolls past
 // ``rowsShown``. A tag picked leaves the list for the chips, the menu staying
 // open to pick another; the keys step through the list from the search, and
-// Enter picks the one they are on.
+// Enter picks the one they are on; Backspace in the empty search drops the
+// last one picked.
 //
 // The page owns what is picked: ``tags`` is every tag in use ({name, count}),
 // ``picked`` the names narrowed to; ``toggled(name)`` asks it to change. Rows declared inside a TagFilterMenu follow the tags.
@@ -131,6 +132,11 @@ AppMenu {
             onEdited: function (value) { menu.search = value }
             onStepped: function (by) { menu.step(by) }
             onSubmitted: menu.pickAtCursor()
+            // As in a TagField: the last tag picked is let go.
+            onErasedPast: {
+                if (menu.picked.length > 0)
+                    menu.toggled(menu.picked[menu.picked.length - 1])
+            }
         }
     }
     // The tags picked, under the search. They wrap onto a second line as
