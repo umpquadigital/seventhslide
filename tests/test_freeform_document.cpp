@@ -1108,6 +1108,99 @@ TEST_CASE("line-control reorder moves a slide with its lines", "[freeform][edit]
     REQUIRE(reorder_slides(doc, 0, 0, "out-main"));
 }
 
+namespace {
+
+/// A line control document of three lines. Its decks' slides are named by
+/// their line ("1"), or "-" for one with none.
+Document with_blank_slides(const std::vector<std::vector<std::string>>& decks)
+{
+    Document doc;
+    doc.line_control = true;
+    for (int c = 1; c <= 3; ++c) {
+        doc.cues.push_back({.id = "c" + std::to_string(c), .text = std::to_string(c)});
+    }
+    for (std::size_t d = 0; d < decks.size(); ++d) {
+        auto& deck = doc.decks.emplace_back();
+        deck.output_id = "out-" + std::to_string(d);
+        for (std::size_t s = 0; s < decks[d].size(); ++s) {
+            deck.slides.push_back({.id = decks[d][s]});
+            if (decks[d][s] != "-") {
+                deck.line_to_slide.push_back(static_cast<int>(s));
+            }
+        }
+    }
+    return doc;
+}
+
+/// Deck ``d``'s slides by id, each with its lines: "1:1" for a slide that
+/// still has the line it is named by.
+std::vector<std::string> slides_with_lines(const Document& doc, std::size_t d)
+{
+    const auto& deck = doc.decks[d];
+    std::vector<std::string> out;
+    for (int s = 0; s < deck.slide_count(); ++s) {
+        auto name = deck.slides[static_cast<std::size_t>(s)].id;
+        for (std::size_t c = 0; c < doc.cues.size(); ++c) {
+            if (deck.line_to_slide[c] == s) {
+                name += ":" + doc.cues[c].text;
+            }
+        }
+        out.push_back(name);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("line-control reorder moves a slide among those with no lines as asked", "[freeform][edit]")
+{
+    using Slides = std::vector<std::string>;
+    struct Move {
+        Slides slides;
+        int from;
+        int to;
+        Slides expected;
+    };
+    const std::vector<Move> moves{
+        // The others, the blank one among them, only make room.
+        {{"1", "-", "2", "3"}, 2, 3, {"1:1", "-", "3:3", "2:2"}},
+        {{"1", "-", "2", "3"}, 3, 2, {"1:1", "-", "3:3", "2:2"}},
+        {{"1", "-", "2", "3"}, 3, 0, {"3:3", "1:1", "-", "2:2"}},
+        {{"1", "-", "2", "3"}, 0, 3, {"-", "2:2", "3:3", "1:1"}},
+        // On to the blank one's place.
+        {{"1", "-", "2", "3"}, 3, 1, {"1:1", "3:3", "-", "2:2"}},
+        {{"1", "-", "2", "3"}, 0, 1, {"-", "1:1", "2:2", "3:3"}},
+        {{"-", "1", "2", "3"}, 2, 0, {"2:2", "-", "1:1", "3:3"}},
+        {{"1", "2", "3", "-"}, 1, 3, {"1:1", "3:3", "-", "2:2"}},
+        // A blank one first or last, not reached.
+        {{"-", "1", "2", "3"}, 1, 2, {"-", "2:2", "1:1", "3:3"}},
+        {{"1", "2", "3", "-"}, 2, 0, {"3:3", "1:1", "2:2", "-"}},
+    };
+    for (const auto& move : moves) {
+        auto doc = with_blank_slides({move.slides});
+        INFO(move.from << " to " << move.to << " of " << move.slides.size());
+        REQUIRE(reorder_slides(doc, move.from, move.to, "out-0"));
+        CHECK(slides_with_lines(doc, 0) == move.expected);
+    }
+}
+
+TEST_CASE("line-control reorder leaves another deck's slides with no lines in place", "[freeform][edit]")
+{
+    using Slides = std::vector<std::string>;
+    auto doc = with_blank_slides({{"1", "2", "3"}, {"-", "1", "-", "2", "3"}});
+    REQUIRE(reorder_slides(doc, 2, 0, "out-0"));
+    CHECK(slides_with_lines(doc, 0) == Slides{"3:3", "1:1", "2:2"});
+    CHECK(slides_with_lines(doc, 1) == Slides{"-", "3:3", "-", "1:1", "2:2"});
+
+    // No line moved: nothing of any other deck, nor of the lines, does.
+    doc = with_blank_slides({{"1", "-", "2", "3"}, {"-", "1", "-", "2", "3"}});
+    const auto before = doc;
+    REQUIRE(reorder_slides(doc, 0, 1, "out-0"));
+    CHECK(slides_with_lines(doc, 0) == Slides{"-", "1:1", "2:2", "3:3"});
+    CHECK(doc.decks[1] == before.decks[1]);
+    CHECK(doc.cues == before.cues);
+}
+
 TEST_CASE("line-control reorder refuses a slide with no lines", "[freeform][edit]")
 {
     auto doc = load_doc("line_control_fortress.json");

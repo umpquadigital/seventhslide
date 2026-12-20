@@ -503,6 +503,34 @@ TEST_CASE("Editor: edits of one slide and of the slide list undo and redo as one
     }
 }
 
+TEST_CASE("Editor: undo puts back an order of slides with no lines among them", "[freeform][editor]")
+{
+    Editor ed;
+    ed.load(load_fixture("line_control_fortress.json"), "out-main");
+    ed.select_slide(0);
+    REQUIRE(ed.duplicate_slide());  // a slide with no lines, between the two that have them
+    const auto before = ed.document();
+    const auto moved = ed.current_deck()->slides[2].id;
+    const auto first_line = before.cues[4].id;
+
+    // Past the slide with no lines, then past the first slide and its lines too.
+    for (const int to : {1, 0}) {
+        INFO("to " << to);
+        REQUIRE(ed.reorder_slides(2, to));
+        const auto after = ed.document();
+        // The slide moved is where it was let go, and is the one shown.
+        CHECK(ed.slide_index() == to);
+        CHECK(ed.current_deck()->slides[static_cast<std::size_t>(to)].id == moved);
+        CHECK((after.cues[0].id == first_line) == (to == 0));
+
+        REQUIRE(ed.undo());
+        CHECK(ed.document() == before);
+        REQUIRE(ed.redo());
+        CHECK(ed.document() == after);
+        REQUIRE(ed.undo());
+    }
+}
+
 TEST_CASE("Editor: dirty is whether the document differs, edit by edit of single slides",
           "[freeform][editor]")
 {
