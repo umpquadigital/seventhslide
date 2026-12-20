@@ -221,6 +221,7 @@ ScrollPage {
                 // The last tab showing stays on.
                 ToggleSwitch {
                     objectName: "libraryTabToggle"
+                    accessibleName: tabRow.labelText
                     checked: tabRow.shown
                     enabled: panel.dialog.tabToggleable(tabRow.modelData)
                     onToggled: panel.dialog.toggleTab(tabRow.modelData)

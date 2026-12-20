@@ -26,6 +26,7 @@ GroupRow {
         elide: Text.ElideRight
     }
     ToggleSwitch {
+        accessibleName: row.label
         checked: row.checked
         onToggled: row.toggled()
     }

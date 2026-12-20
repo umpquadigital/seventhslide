@@ -367,6 +367,7 @@ LibraryTab {
             DropdownField {
                 id: selectBtn
                 anchors.fill: parent
+                accessibleName: qsTr("Translation")
                 text: tab.translationLabel
                 open: menu.visible
                 onPressed: tab.interacted()

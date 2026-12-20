@@ -59,6 +59,7 @@ GroupList {
             Layout.preferredWidth: 124
             Layout.preferredHeight: Style.controlH
             Layout.alignment: Qt.AlignTop
+            accessibleName: qsTr("Arrangement")
             text: group.dialog.activeArrangementName
             open: arrMenu.visible
             onClicked: {
@@ -412,6 +413,7 @@ GroupList {
         // Only for a key with two names, such as F♯ and G♭.
         SegmentedControl {
             objectName: "itemPlaySpelling"
+            accessibleName: qsTr("Key")
             visible: group.dialog.keyView.spellings.length > 0
             options: group.dialog.keyView.spellings.map(choice => choice.label)
             current: Math.max(0, group.dialog.keyView.spellings.findIndex(

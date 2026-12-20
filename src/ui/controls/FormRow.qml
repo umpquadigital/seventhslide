@@ -20,6 +20,8 @@ Item {
     /// Hint ink: the default, or Style.textWarning for what needs fixing.
     property color hintInk: Style.textHint
     default property alias control: controlSlot.data
+    /// Names the control to a screen reader (js/RowLabels.js).
+    readonly property string rowLabel: row.label
 
     implicitHeight: Math.max(Style.groupRowH - 12, labelCol.implicitHeight,
                              controlSlot.implicitHeight)

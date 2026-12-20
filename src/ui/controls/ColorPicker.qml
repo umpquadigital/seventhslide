@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import SeventhSlide
+import "../js/RowLabels.js" as RowLabels
 
 // Shared HTML hex field + clickable swatch that opens a GUI color picker.
 // Used by Freeform and the text / background theme designers.
@@ -163,6 +164,7 @@ Item {
                 selectByMouse: true
                 clip: true
                 enabled: root.enabled
+                activeFocusOnTab: Modals.tabReaches(fieldInput)
                 Binding on text {
                     when: !fieldInput.activeFocus
                     value: root.value
@@ -207,7 +209,20 @@ Item {
             color: Style.swatchWell
             border.color: swatchHover.containsMouse ? Style.dialogControlBorderHover
                                                     : Style.dialogControlBorder
+            Accessible.role: Accessible.Button
+            Accessible.name: RowLabels.of(root) || root.dialogTitle
+            Accessible.focusable: swatch.activeFocusOnTab
+            Accessible.onPressAction: {
+                if (root.enabled)
+                    root.openDialog()
+            }
+            activeFocusOnTab: Modals.tabReaches(swatch)
+            Keys.forwardTo: [swatchRing]
 
+            FocusRing {
+                id: swatchRing
+                onPressed: root.openDialog()
+            }
             Checkerboard {
                 anchors.fill: parent
                 anchors.margins: 1

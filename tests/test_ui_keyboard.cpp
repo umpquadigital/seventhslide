@@ -12,10 +12,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAccessible>
 #include <QCoreApplication>
 #include <QKeyEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUrl>
@@ -34,6 +36,7 @@ using seventhslide::test::laid_out;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::QmlScene;
 using seventhslide::test::visible_items_of;
+using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 
 QQuickWindow* show(QmlScene& scene, const char* qml)
@@ -77,6 +80,33 @@ std::string focused(QQuickWindow* window)
         }
     }
     return {};
+}
+
+/// What a screen reader is told of ``control``.
+QAccessibleInterface* said(QQuickItem* control)
+{
+    auto* said = QAccessible::queryAccessibleInterface(control);
+    INFO(control->objectName().toStdString());
+    REQUIRE(said != nullptr);
+    return said;
+}
+
+std::string name_of(QQuickItem* control)
+{
+    return said(control)->text(QAccessible::Name).toStdString();
+}
+
+std::string description_of(QQuickItem* control)
+{
+    return said(control)->text(QAccessible::Description).toStdString();
+}
+
+/// Press ``control`` as a screen reader does.
+void press_said(QQuickItem* control)
+{
+    auto* actions = said(control)->actionInterface();
+    REQUIRE(actions != nullptr);
+    actions->doAction(QAccessibleActionInterface::pressAction());
 }
 
 }  // namespace
@@ -604,6 +634,180 @@ Window {
     CHECK(picked().size() == 2);
     QTest::keyClick(window, Qt::Key_Backspace);
     CHECK(picked() == QStringList{QStringLiteral("Advent")});
+}
+
+TEST_CASE("Switches, segments and dropdowns are named by their row and worked from the keyboard", "[ui][keyboard]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 500; height: 400
+    property bool on: false
+    property int segment: 0
+    property int opened: 0
+    Column {
+        width: 500
+        Ui.FormRow {
+            label: "Sound"
+            Ui.ToggleSwitch { objectName: "sound"; checked: win.on; onToggled: win.on = !win.on }
+        }
+        Ui.ToggleSwitch { objectName: "offSwitch"; accessibleName: "Off"; enabled: false; checked: true }
+        Ui.FormRow {
+            label: "View"
+            Ui.SegmentedControl {
+                objectName: "view"
+                options: ["List", "Grid", "Table"]
+                current: win.segment
+                onChosen: index => win.segment = index
+            }
+        }
+        Ui.FormRow {
+            label: "Output"
+            Ui.DropdownField { objectName: "output"; text: "Stage"; onClicked: ++win.opened }
+        }
+        Ui.DropdownField { objectName: "fixed"; text: "Only one"; pickable: false }
+        Ui.DropdownField { objectName: "bare"; text: "Nothing else"; onClicked: ++win.opened }
+    }
+}
+)QML");
+    auto* sound = item(window, "sound");
+    auto* view = item(window, "view");
+    auto* output = item(window, "output");
+    const auto at = [&](Qt::Key key) {
+        QTest::keyClick(window, key);
+        return focused(window);
+    };
+
+    CHECK(said(sound)->role() == QAccessible::CheckBox);
+    CHECK(name_of(sound) == "Sound");
+    CHECK(said(sound)->state().checkable);
+    CHECK_FALSE(said(sound)->state().checked);
+    CHECK(said(sound)->state().focusable);
+    CHECK(said(item(window, "offSwitch"))->state().disabled);
+    CHECK(said(item(window, "offSwitch"))->state().checked);
+    CHECK(said(view)->role() == QAccessible::Grouping);
+    CHECK(name_of(view) == "View");
+    CHECK(description_of(view) == "List");
+    CHECK(said(output)->role() == QAccessible::ComboBox);
+    CHECK(name_of(output) == "Output");
+    CHECK(description_of(output) == "Stage");
+    CHECK(name_of(item(window, "bare")) == "Nothing else");
+
+    // A click works each, and gives none the keyboard.
+    auto* before = window->activeFocusItem();
+    click(window, centre_of(sound));
+    CHECK(window->property("on").toBool());
+    CHECK(said(sound)->state().checked);
+    click(window, centre_of(view));
+    CHECK(window->property("segment").toInt() == 1);
+    CHECK(description_of(view) == "Grid");
+    click(window, centre_of(output));
+    CHECK(window->property("opened").toInt() == 1);
+    CHECK(window->activeFocusItem() == before);
+
+    CHECK(at(Qt::Key_Tab) == "sound");
+    CHECK(ringed(sound));
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK_FALSE(window->property("on").toBool());
+
+    CHECK(at(Qt::Key_Tab) == "view");
+    CHECK(ringed(view));
+    for (const int segment : {2, 2}) {
+        CHECK(at(Qt::Key_Right) == "view");
+        CHECK(window->property("segment").toInt() == segment);
+    }
+    for (const int segment : {1, 0, 0}) {
+        CHECK(at(Qt::Key_Left) == "view");
+        CHECK(window->property("segment").toInt() == segment);
+    }
+
+    CHECK(at(Qt::Key_Tab) == "output");
+    CHECK(ringed(output));
+    QTest::keyClick(window, Qt::Key_Down);
+    CHECK(window->property("opened").toInt() == 2);
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(window->property("opened").toInt() == 3);
+    CHECK(at(Qt::Key_Tab) == "bare");
+
+    press_said(sound);
+    CHECK(window->property("on").toBool());
+    press_said(output);
+    CHECK(window->property("opened").toInt() == 4);
+    for (QQuickItem* each : visible_items_of(view, "QQuickItem")) {
+        auto* option = QAccessible::queryAccessibleInterface(each);
+        if (option != nullptr && option->role() == QAccessible::RadioButton
+            && option->text(QAccessible::Name) == QStringLiteral("Table")) {
+            option->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
+        }
+    }
+    CHECK(window->property("segment").toInt() == 2);
+}
+
+TEST_CASE("A field's dropdown opens, picks and closes from the keyboard", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 300
+    property string value: "a"
+    Ui.OptionField {
+        objectName: "field"
+        options: ["a", "b", "c"].map(id => ({ value: id, label: "Option " + id }))
+        value: win.value
+        onPicked: value => win.value = value
+    }
+}
+)QML");
+    auto* field = item(window, "field");
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(ringed(field));
+    QTest::keyClick(window, Qt::Key_Down);
+    REQUIRE(QTest::qWaitFor([&] { return field->property("open").toBool(); }, 5000));
+    QTest::keyClick(window, Qt::Key_End);
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(window->property("value").toString() == QStringLiteral("c"));
+    REQUIRE(QTest::qWaitFor([&] { return field->hasActiveFocus(); }, 5000));
+    CHECK_FALSE(field->property("open").toBool());
+    CHECK(ringed(field));
+}
+
+TEST_CASE("Tab reaches each switch of Settings, and each has a name", "[ui][keyboard][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(window != nullptr);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
+    REQUIRE(settings != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    laid_out(window);
+
+    QSet<QQuickItem*> switches;
+    for (QQuickItem* at : visible_qml_items_of(settings, "ToggleSwitch")) {
+        INFO("switch " << at->objectName().toStdString());
+        CHECK_FALSE(name_of(at).empty());
+        if (at->isEnabled()) {
+            switches.insert(at);
+        }
+    }
+    REQUIRE(switches.size() > 1);
+    for (int i = 0; i < 80 && !switches.isEmpty(); ++i) {
+        QTest::keyClick(window, Qt::Key_Tab);
+        switches.remove(window->activeFocusItem());
+    }
+    CHECK(switches.isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
 }
 
 TEST_CASE("The operator window's keys work the live output whatever was clicked last", "[ui][keyboard][shortcuts]")

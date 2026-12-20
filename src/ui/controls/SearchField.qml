@@ -46,6 +46,7 @@ Rectangle {
         font.pixelSize: Style.fontBody
         selectByMouse: true
         clip: true
+        activeFocusOnTab: Modals.tabReaches(input)
         Keys.onEscapePressed: function (event) {
             field.escaped()
             event.accepted = true

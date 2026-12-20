@@ -307,6 +307,7 @@ Item {
                     spacing: 0
                     RibbonDropdown {
                         objectName: "slideEditorOutput"
+                        accessibleName: qsTr("Output")
                         bar: true
                         // A theme belongs to its output: only a deck can change.
                         visible: dialog.isFreeform
@@ -323,6 +324,7 @@ Item {
                     }
                     RibbonDropdown {
                         objectName: "slideEditorContext"
+                        accessibleName: qsTr("Shown with")
                         bar: true
                         Layout.alignment: Qt.AlignVCenter
                         visible: dialog.isTextTheme && !!root.edit && root.edit.contexts.length > 1

@@ -41,6 +41,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
+        accessibleName: optRow.label
         checked: optRow.checked
         onToggled: optRow.toggled(!optRow.checked)
     }

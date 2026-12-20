@@ -71,6 +71,7 @@ Item {
         anchors.rightMargin: side.tab === "properties" ? Style.scrollGutter(flick) : 0
         height: visible ? implicitHeight : 0
         stretch: true
+        accessibleName: qsTr("Sidebar")
         options: [qsTr("Properties"), qsTr("Build"), qsTr("Notes")]
         current: side.tabIndex
         onChosen: function (index) { side.dialog.sidebarTab = side.tabIds[index] }

@@ -8,6 +8,8 @@ Rectangle {
     id: row
     required property string label
     default property alias control: slot.data
+    /// Names the controls to a screen reader (js/RowLabels.js).
+    readonly property string rowLabel: row.label
     /// The controls take the row from its left edge (a strip of choices), no label.
     property bool wide: false
 

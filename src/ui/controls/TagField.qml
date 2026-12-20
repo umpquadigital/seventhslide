@@ -76,6 +76,7 @@ Rectangle {
             font.pixelSize: Style.fontBody
             selectByMouse: true
             clip: true
+            activeFocusOnTab: Modals.tabReaches(input)
             onAccepted: field._addTyped()
             onActiveFocusChanged: {
                 if (!activeFocus)

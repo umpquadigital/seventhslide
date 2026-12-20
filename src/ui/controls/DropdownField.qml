@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/RowLabels.js" as RowLabels
 
 // A field that opens a dropdown: the current choice and a chevron, in the
 // field face. The caller owns the menu: it opens and closes it on
@@ -8,7 +9,8 @@ import SeventhSlide
 // ignores the pointer. With ``placeholder`` the text is a stand-in ("Nothing",
 // "Select service…") and drawn as one. A ``detail`` is said quietly at the
 // right, as a menu item's shortcut is (a size beside its name). Not
-// ``pickable``, there is nothing to choose: it only shows its text.
+// ``pickable``, there is nothing to choose: it only shows its text. Tab reaches
+// it, and Space, Return or Down is a click.
 Rectangle {
     id: field
 
@@ -31,8 +33,32 @@ Rectangle {
     property bool pickable: true
     /// Its menu is showing.
     property bool open: false
+    /// What is chosen, to a screen reader: unless given, its form row's label,
+    /// and with neither, the choice itself names it.
+    property string accessibleName: RowLabels.of(field)
     signal pressed()
     signal clicked()
+
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: field.accessibleName.length ? field.accessibleName : field.text
+    Accessible.description: field.accessibleName.length ? field.text : ""
+    Accessible.focusable: field.activeFocusOnTab
+    Accessible.onPressAction: {
+        if (field.enabled && field.pickable)
+            field.clicked()
+    }
+    activeFocusOnTab: field.pickable && Modals.tabReaches(field)
+    Keys.forwardTo: [ring]
+    Keys.onDownPressed: function (event) {
+        event.accepted = ring.shown
+        if (ring.shown)
+            field.clicked()
+    }
+
+    FocusRing {
+        id: ring
+        onPressed: field.clicked()
+    }
 
     implicitWidth: Style.fieldLongW
     implicitHeight: Style.controlH

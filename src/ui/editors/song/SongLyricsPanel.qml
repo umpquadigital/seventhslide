@@ -339,6 +339,7 @@ Item {
                     font.pixelSize: Style.fontSmall
                 },
                 SegmentedControl {
+                    accessibleName: qsTr("Lyrics")
                     options: [qsTr("Guided"), qsTr("XML")]
                     current: panel.dialog.lyricsMode === "raw" ? 1 : 0
                     onChosen: function (index) {

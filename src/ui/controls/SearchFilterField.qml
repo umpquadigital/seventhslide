@@ -72,6 +72,7 @@ Rectangle {
         selectByMouse: true
         clip: true
         text: field.text
+        activeFocusOnTab: Modals.tabReaches(input)
         onTextChanged: if (text !== field.text) field.edited(text)
         Keys.onEscapePressed: function (event) {
             field.escaped()
@@ -95,6 +96,20 @@ Rectangle {
         width: filterRow.implicitWidth + 16
         color: field.filtering ? Style.onTint
              : (filterArea.containsMouse ? Style.btnNeutralHoverTop : "transparent")
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Filter by tag")
+        Accessible.description: field.filterLabel
+        Accessible.focusable: filterButton.activeFocusOnTab
+        Accessible.onPressAction: {
+            if (field.enabled)
+                field.filterClicked()
+        }
+        activeFocusOnTab: Modals.tabReaches(filterButton)
+        Keys.forwardTo: [ring]
+        FocusRing {
+            id: ring
+            onPressed: field.filterClicked()
+        }
         Rectangle {
             width: 1
             height: parent.height

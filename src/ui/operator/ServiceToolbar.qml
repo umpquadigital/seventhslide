@@ -35,6 +35,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Style.controlH
             Layout.maximumWidth: 10000
+            accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service") : qsTr("Program")
             text: !svcToolbar.panel.servicesHere
                   ? (svcToolbar.panel.session ? svcToolbar.panel.session.openProgramName : "")
                   : svcToolbar.panel.show && svcToolbar.panel.show.rundown.name.length

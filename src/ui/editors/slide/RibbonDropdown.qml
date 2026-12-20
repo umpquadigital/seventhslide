@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
+import "../../js/RowLabels.js" as RowLabels
 
 // A choice on the ribbon: the app's dropdown field over its menu. ``options``
 // are [{value, label}] or plain strings; ``value`` is the current one;
@@ -23,6 +24,9 @@ Row {
     property bool compact: false
     /// On the tab row, not the ribbon: the app's control height.
     property bool bar: false
+    /// What is chosen, to a screen reader: unless given, its caption or its
+    /// sidebar row's label.
+    property string accessibleName: drop.label.length ? drop.label : RowLabels.of(drop)
     signal picked(var value)
 
     readonly property string currentLabel: {
@@ -54,6 +58,7 @@ Row {
         icon: drop.icon
         fontSize: drop.compact || drop.bar ? Style.fontBody : Style.ribbonFont
         open: drop.open
+        accessibleName: drop.accessibleName
         enabled: drop.enabled
         onClicked: drop.open = !drop.open
     }
