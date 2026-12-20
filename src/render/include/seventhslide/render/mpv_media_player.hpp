@@ -15,6 +15,7 @@
 #include <QImage>
 
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -27,7 +28,13 @@ namespace seventhslide::render {
  */
 class MpvMediaPlayer final : public media::IMediaPlayer {
 public:
-    MpvMediaPlayer();
+    /// ``on_frame`` is called on the window's thread soon after a new
+    /// ``current_frame``, once for several close together, and never once the
+    /// player has gone. A file's first picture is drawn only once
+    /// ``current_frame`` has asked for it, so ask until it comes. Ask at one
+    /// size everywhere: a frame asked for at another is drawn, and told of,
+    /// again.
+    explicit MpvMediaPlayer(std::function<void()> on_frame = {});
     ~MpvMediaPlayer() override;
 
     void play() override;

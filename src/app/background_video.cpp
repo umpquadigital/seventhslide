@@ -24,7 +24,7 @@ void BackgroundVideo::stop()
 bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
 {
     if (!player_) {
-        player_ = std::make_unique<render::MpvMediaPlayer>();
+        player_ = std::make_unique<render::MpvMediaPlayer>(on_frame_);
     }
     std::string url;
     for (const auto& frame : frames) {
@@ -66,19 +66,24 @@ PlayerTick BackgroundVideo::tick()
 {
     PlayerTick done;
     done.active = player_ && player_->has_media();
-    if (!done.active) {
-        return done;
+    done.moved = take_picture();
+    return done;
+}
+
+bool BackgroundVideo::take_picture()
+{
+    if (!player_ || !player_->has_media()) {
+        return false;
     }
     const auto before = frame_.cacheKey();
     QImage picture = player_->current_frame();
     if (!picture.isNull()) {
         frame_ = std::move(picture);
     }
-    done.moved = frame_.cacheKey() != before;
     if (windows_ != nullptr) {
         windows_->set_background_video_frame(frame_);
     }
-    return done;
+    return frame_.cacheKey() != before;
 }
 
 }  // namespace seventhslide::app

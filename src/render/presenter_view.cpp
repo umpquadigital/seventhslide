@@ -69,11 +69,9 @@ PresenterView::PresenterView(QQuickItem* parent)
     : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
-    // The cadence every destination keeps (see OffscreenSink): transitions
-    // step on the presenter's grid, so checking faster would find nothing new.
     // Started by ``tick`` when something moves.
     timer_ = new QTimer(this);
-    timer_->setInterval(k_fade_step_ms);
+    timer_->setInterval(k_preview_step_ms);
     connect(timer_, &QTimer::timeout, this, &PresenterView::tick);
 }
 
@@ -120,6 +118,14 @@ void PresenterView::set_max_height(int max_height)
     refresh();
 }
 
+void PresenterView::set_step_ms(int ms)
+{
+    // A coarse timer may come a few ms either way, a frame late on a 60 Hz
+    // screen.
+    timer_->setTimerType(Qt::PreciseTimer);
+    timer_->setInterval(ms);
+}
+
 QSize PresenterView::pixel_size() const
 {
     const qreal dpr = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
@@ -134,10 +140,10 @@ void PresenterView::refresh()
 
 void PresenterView::wake()
 {
-    // Ticking, the next tick finds it, on the cadence a video's pictures are
-    // taken at. Asleep, a look as soon as the window's thread is free: queued,
-    // so the presenter is not looked at in the middle of its change, and a
-    // few changes in one pass make one look.
+    // Ticking, the next tick finds it, at the view's step. Asleep, a look as
+    // soon as the window's thread is free: queued, so the presenter is not
+    // looked at in the middle of its change, and a few changes in one pass
+    // make one look.
     if (timer_->isActive() || wake_queued_) {
         return;
     }

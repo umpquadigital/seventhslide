@@ -11,6 +11,7 @@
 #include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QPainter>
@@ -20,6 +21,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
@@ -627,6 +629,57 @@ TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]"
     MpvMediaPlayer::warm_up();
     REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
+}
+
+TEST_CASE("A player tells of each new frame, and of none once it has gone", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    std::optional<MpvMediaPlayer> p;
+    int told = 0;
+    int taken = 0;
+    qint64 last = 0;
+    p.emplace([&] {
+        ++told;
+        const QImage frame = p->current_frame();
+        if (!frame.isNull() && frame.cacheKey() != last) {
+            last = frame.cacheKey();
+            ++taken;
+        }
+    });
+    REQUIRE(p->load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", true));
+    p->play();
+    // The first is asked for; from then on only the calls ask.
+    REQUIRE(plays_until(*p, [&] { return taken > 0; }));
+    const int from = taken;
+    REQUIRE(QTest::qWaitFor([&] { return taken >= from + 5; }, 10000));
+
+    p.reset();
+    const int then = told;
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
+    QCoreApplication::processEvents();
+    CHECK(told == then);
+}
+
+TEST_CASE("A player may be let go by its own call", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    std::unique_ptr<MpvMediaPlayer> p;
+    bool gone = false;
+    p = std::make_unique<MpvMediaPlayer>([&] {
+        p.reset();
+        gone = true;
+    });
+    REQUIRE(p->load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", true));
+    p->play();
+    REQUIRE(QTest::qWaitFor([&] {
+        if (p) {
+            (void)p->current_frame();
+        }
+        return gone;
+    }, 10000));
+    REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
+    QCoreApplication::processEvents();
+    CHECK(p == nullptr);
 }
 
 TEST_CASE("A player that played leaves its core and its file to the thread that makes cores",

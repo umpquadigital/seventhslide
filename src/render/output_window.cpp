@@ -37,6 +37,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
     setPersistentSceneGraph(true);
 
     view_ = new PresenterView(contentItem());
+    view_->set_step_ms(k_fade_step_ms);
 
     if (screen) {
         screen_key_ = DeviceCatalog::screen_key(screen);
@@ -68,6 +69,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     setMinimumSize(QSize(160, 90));
 
     view_ = new PresenterView(contentItem());
+    view_->set_step_ms(k_fade_step_ms);
     setGeometry(geometry);
 
     // Where the operator leaves it is kept with its destination.
