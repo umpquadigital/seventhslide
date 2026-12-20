@@ -27,6 +27,8 @@ namespace {
 struct Directive {
     std::string name;
     std::string value;
+    /// Its value comes after a colon.
+    bool colon = false;
 };
 
 /// ``{name: value}``, ``{name value}`` or ``{name}``; nullopt for a line
@@ -47,7 +49,8 @@ struct Directive {
     }
     Directive d{util::to_lower(body.substr(0, end)), {}};
     auto value = body.substr(end);
-    if (!value.empty() && value.front() == ':') {
+    if (value.starts_with(':')) {
+        d.colon = true;
         value.remove_prefix(1);
     }
     d.value = util::trim(value);
@@ -109,6 +112,29 @@ struct Directive {
 [[nodiscard]] bool is_block_end(std::string_view name)
 {
     return name.starts_with("end_of_") || is_any(name, {"eov", "eoc", "eob", "eot", "eog"});
+}
+
+/// A directive only ChordPro writes: a block, page or song mark, or a value
+/// under a name ``SongReader`` reads. A name that is also a plain word ("key",
+/// "c") needs its colon. ``{chorus}`` is a heading in plain text, so not one.
+[[nodiscard]] bool is_chordpro_only(const Directive& d)
+{
+    const auto name = std::string_view(d.name).substr(0, d.name.find('-'));
+    if (name.starts_with("start_of_") || is_block_end(name)
+        || is_any(name, {"sov", "soc", "sob", "sot", "sog", "new_song", "ns", "new_page", "np",
+                         "new_physical_page", "npp", "column_break", "colb"})) {
+        return true;
+    }
+    if (!d.value.empty()
+        && is_any(name, {"title", "subtitle", "artist", "composer", "lyricist", "arranger",
+                         "copyright", "ccli", "ccli_song_number", "meta", "comment",
+                         "comment_italic", "comment_box", "define"})) {
+        return true;
+    }
+    return d.colon
+        && is_any(name, {"t", "st", "su", "author", "key", "topic", "topics", "keywords", "theme",
+                         "themes", "capo", "transpose", "tempo", "time", "album", "year",
+                         "duration", "c", "ci", "cb", "highlight"});
 }
 
 /// SongSelect sets chords on held syllables apart: "word - [G]" for
@@ -405,6 +431,14 @@ private:
 }
 
 }  // namespace
+
+bool has_chordpro_directive(const std::vector<std::string_view>& lines, bool named_chordpro)
+{
+    return std::ranges::any_of(lines, [&](std::string_view line) {
+        const auto d = directive_of(line);
+        return d && (named_chordpro || is_chordpro_only(*d));
+    });
+}
 
 std::vector<ImportedSong> read_chordpro(std::string_view text, std::string_view fallback_title)
 {
