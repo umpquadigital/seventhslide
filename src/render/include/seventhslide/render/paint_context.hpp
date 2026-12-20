@@ -16,6 +16,7 @@ class QtFontFaces;
 namespace seventhslide::render {
 
 class BackgroundImageCache;
+class EffectsCache;
 class ElementRasterCache;
 
 struct PaintContext {
@@ -32,6 +33,9 @@ struct PaintContext {
     /// Rasters of elements already drawn, reused while they are unchanged.
     /// Null draws every element live.
     ElementRasterCache* rasters = nullptr;
+    /// The effects of elements drawn live on every frame, reused while their
+    /// shape is the same. Null makes them each time.
+    EffectsCache* effects = nullptr;
     /// Pictures drawn elsewhere, by source: video items, web pages, live
     /// sources and video objects (``scene::video_object_key``).
     const SourceFrames* source_frames = nullptr;

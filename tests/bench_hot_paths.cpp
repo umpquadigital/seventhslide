@@ -39,6 +39,7 @@
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/render/background_painter.hpp>
+#include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/render/output_view.hpp>
@@ -1812,6 +1813,184 @@ QtObject {
                   painter.setRenderHint(QPainter::Antialiasing, true);
                   parsed.render(&painter);
               }));
+}
+
+TEST_CASE("bench: effects per frame", "[.bench]")
+{
+    // What effects cost where an element is drawn live, at 1080p and 4K: a
+    // video object with a new picture each frame, and a slide of twelve
+    // objects (six panels, three photos and three boxes of words) that fade
+    // one by one into twelve others.
+    namespace sc = seventhslide::scene;
+    using seventhslide::canvas::Effects;
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
+    REQUIRE(test_pattern(1600, 1067).save(
+        QString::fromStdString((root.path / "images" / "photo.png").string())));
+    seventhslide::render::BackgroundImageCache images;
+    images.set_static_root(root.path);
+    const QSize sizes[] = {QSize(1920, 1080), QSize(3840, 2160)};
+
+    Effects shadow;
+    shadow.shadow.on = true;
+    shadow.shadow.blur = 16;
+    shadow.shadow.distance = 12;
+    Effects shadow_glow = shadow;
+    shadow_glow.glow.on = true;
+    shadow_glow.glow.size = 20;
+    Effects all = shadow_glow;
+    all.soft_edge = 12;
+    const std::pair<const char*, Effects> looks[] = {
+        {"no effects", {}}, {"shadow", shadow}, {"shadow, glow", shadow_glow}, {"and soft edge", all}};
+
+    // As a presenter's compositor paints: one of each for its output.
+    const auto resources = [&](seventhslide::render::ElementRasterCache& rasters,
+                               seventhslide::render::EffectsCache& kept) {
+        seventhslide::render::SceneResources res;
+        res.cache = &images;
+        res.faces = &measurer.faces();
+        res.rasters = &rasters;
+        res.effects = &kept;
+        return res;
+    };
+
+    std::vector<QImage> pictures;
+    for (int i = 0; i < 8; ++i) {
+        QImage picture(1280, 720, QImage::Format_ARGB32_Premultiplied);
+        picture.fill(QColor::fromHsv(i * 40, 160, 200));
+        pictures.push_back(picture);
+    }
+    std::printf("\neffects per frame, a 1280x720 video object\n");
+    for (const QSize size : sizes) {
+        for (const auto& [name, effects] : looks) {
+            sc::SceneFrame frame;
+            frame.mode = sc::SceneMode::Freeform;
+            frame.background.type = seventhslide::layout::BackgroundType::Color;
+            frame.background.color = "#102030";
+            sc::SceneObject video;
+            video.plays = true;
+            video.object.emplace();
+            video.object->type = seventhslide::canvas::ObjectType::Video;
+            video.object->filename = "clip.mp4";
+            video.object->x = 320;
+            video.object->y = 180;
+            video.object->w = 1280;
+            video.object->h = 720;
+            video.object->effects = effects;
+            frame.objects.push_back(video);
+            const auto url = seventhslide::canvas::object_media_url(*video.object);
+            REQUIRE(url);
+            const std::string key = sc::video_object_key(*url);
+            seventhslide::render::ElementRasterCache rasters;
+            seventhslide::render::EffectsCache kept;
+            auto res = resources(rasters, kept);
+            seventhslide::render::SourceFrames sources;
+            res.source_frames = &sources;
+            QImage target;
+            std::size_t next = 0;
+            const auto draw = [&] {
+                sources[key].image = pictures[++next % pictures.size()];
+                seventhslide::render::render_scene_presentation_into(
+                    target, seventhslide::render::ScenePresentation::still(frame), size.width(),
+                    size.height(), QColor(Qt::black), res);
+            };
+            draw();
+            char label[64];
+            std::snprintf(label, sizeof label, "%dx%d, %s", size.width(), size.height(), name);
+            report(label, ms_per_call(30, draw));
+            std::printf("    %.1f MB of effects kept\n",
+                        static_cast<double>(kept.bytes()) / (1024.0 * 1024.0));
+        }
+    }
+
+    const auto slide = [&](int tag, const Effects& effects) {
+        sc::SceneFrame frame;
+        frame.mode = sc::SceneMode::Freeform;
+        frame.background.type = seventhslide::layout::BackgroundType::Color;
+        frame.background.color = "#102030";
+        for (int i = 0; i < 12; ++i) {
+            sc::SceneObject obj;
+            obj.id = "object " + std::to_string(i);
+            obj.z = i;
+            obj.transition.type = seventhslide::model::TransitionType::Fade;
+            // No two alike, and off whole pixels: none shares another's effects.
+            const double x = 40.0 + 470.0 * (i % 4) + 5.3 * tag;
+            const double y = 40.25 + 340.0 * (i / 4);
+            const double w = 400.0 - 7.0 * i - 3.0 * tag;
+            const double h = 280.0 - 5.0 * i;
+            if (i % 4 == 3) {
+                seventhslide::layout::OverlayBox words;
+                words.x = x;
+                words.y = y;
+                words.w = w;
+                words.h = h;
+                words.font_family = "Liberation Sans";
+                words.font_size = 64;
+                words.font_color = "#ffffff";
+                words.effects.text_shadow = effects.shadow;
+                words.lines.push_back(seventhslide::model::parse_inline_markup(
+                    "A mighty fortress " + std::to_string(i + tag)));
+                words.layout = seventhslide::layout::lay_out_overlay(words, measurer);
+                obj.text = words;
+            } else {
+                obj.object.emplace();
+                obj.object->x = x;
+                obj.object->y = y;
+                obj.object->w = w;
+                obj.object->h = h;
+                obj.object->effects = effects;
+                if (i % 4 == 2) {
+                    obj.object->type = seventhslide::canvas::ObjectType::Image;
+                    obj.object->filename = "photo.png";
+                } else {
+                    obj.object->type = seventhslide::canvas::ObjectType::Shape;
+                    obj.object->shape_kind = seventhslide::geom::ShapeKind::RoundedRect;
+                    obj.object->fill.color = "#c81e3c";
+                }
+            }
+            frame.objects.push_back(obj);
+        }
+        return frame;
+    };
+    std::printf("\neffects per frame, twelve objects fading one by one (30 frames)\n");
+    for (const QSize size : sizes) {
+        for (const auto& [name, effects] : looks) {
+            const auto from = slide(0, effects);
+            const auto to = slide(1, effects);
+            seventhslide::render::ElementRasterCache rasters;
+            seventhslide::render::EffectsCache kept;
+            const auto res = resources(rasters, kept);
+            seventhslide::render::SceneFadeLayers scratch;
+            QImage target;
+            for (int i = 0; i < 3; ++i) {
+                seventhslide::render::render_scene_presentation_into(
+                    target, seventhslide::render::ScenePresentation::still(from), size.width(),
+                    size.height(), QColor(Qt::black), res);
+            }
+            int step = 0;
+            const double ms = ms_per_call(30, [&] {
+                seventhslide::render::ScenePresentation pres;
+                pres.current = &to;
+                pres.outgoing = &from;
+                pres.content_type = seventhslide::model::TransitionType::Fade;
+                pres.content_progress = ++step / 31.0;
+                pres.elapsed_ms = 500.0 * pres.content_progress;
+                pres.fade_layers = &scratch;
+                seventhslide::render::render_scene_presentation_into(
+                    target, pres, size.width(), size.height(), QColor(Qt::black), res);
+            });
+            char label[64];
+            std::snprintf(label, sizeof label, "%dx%d, %s", size.width(), size.height(), name);
+            report(label, ms);
+            std::printf("    %.1f MB of effects kept, made %llu times\n",
+                        static_cast<double>(kept.bytes()) / (1024.0 * 1024.0),
+                        static_cast<unsigned long long>(kept.misses()));
+        }
+    }
 }
 
 TEST_CASE("bench: compositing per video frame", "[.bench]")

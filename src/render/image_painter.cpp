@@ -238,7 +238,8 @@ void paint_table(QPainter& painter, const canvas::Object& table, const PaintCont
 
 /// A video object: its player's latest picture, or until it plays
 /// its poster, in its box by its fit; a black plate before either has come.
-/// Drawn live: its picture moves every frame.
+/// Drawn live: its picture moves every frame. Its effects follow its shape,
+/// which does not.
 void paint_video_object(QPainter& painter, const canvas::Object& video, bool plays,
                         const PaintContext& ctx)
 {
@@ -266,7 +267,7 @@ void paint_video_object(QPainter& painter, const canvas::Object& video, bool pla
         } else {
             paint_picture(q, pix, local, video.object_fit, {});
         }
-    });
+    }, ctx.effects);
     painter.restore();
 }
 
@@ -465,10 +466,11 @@ void paint_one_build(QPainter& painter,
     if (move.isIdentity()) {
         paint_one_scene_object(painter, obj, ctx);
     } else {
-        // Moving, it is somewhere new each frame: a raster of it would be
-        // used once and crowd out the ones that are kept.
+        // Moving, it is somewhere new each frame: a raster of it, or its
+        // effects, would be used once and crowd out the ones that are kept.
         PaintContext live = ctx;
         live.rasters = nullptr;
+        live.effects = nullptr;
         paint_one_scene_object(painter, obj, live);
     }
     painter.restore();

@@ -2,6 +2,7 @@
 
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/background_painter.hpp>
+#include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/live_painter.hpp>
@@ -532,17 +533,22 @@ void paint_moving(QPainter& painter,
         if (!incoming && carried_out) {
             painter.drawImage(viewport.topLeft(), *carried);
         }
+        FrameSide live = incoming ? in : out;
+        if (!place.transform.isIdentity()) {
+            // Somewhere new each frame: effects kept would be used once.
+            live.ctx.effects = nullptr;
+        }
         std::size_t run = incoming ? outgoing_runs : 0;
         for (const auto& op : incoming ? in_ops : out_ops) {
             if (!op.run.empty()) {
-                draw_run(painter, op, incoming ? in : out,
+                draw_run(painter, op, live,
                          run < pictured ? &pictures.runs[run] : nullptr, pictures.spare, fit,
                          viewport);
                 ++run;
                 continue;
             }
             in_canvas(painter, fit, [&] {
-                paint_step(painter, incoming ? in : out, op.live,
+                paint_step(painter, live, op.live,
                            incoming && builds ? std::optional(layer.elapsed_ms) : std::nullopt);
             });
         }
@@ -773,6 +779,9 @@ void paint_scene_presentation(QPainter& painter,
     if (res.rasters != nullptr) {
         res.rasters->begin_pass();
     }
+    if (res.effects != nullptr) {
+        res.effects->begin_pass();
+    }
 
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
@@ -804,6 +813,9 @@ void paint_scene_presentation(QPainter& painter,
         }
     }
     paint_layer(painter, pres, fit, viewport, canvas, res, true);
+    if (res.effects != nullptr) {
+        res.effects->end_pass();
+    }
 }
 
 void render_scene_presentation_into(QImage& target,

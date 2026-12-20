@@ -20,7 +20,10 @@
 #include <QPainter>
 #include <QRectF>
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace seventhslide::render {
 
@@ -37,8 +40,79 @@ namespace seventhslide::render {
 /// shadow or a glow paints.
 [[nodiscard]] QImage tinted_coverage(const QImage& coverage, const QColor& color, double gain = 1.0);
 
-/// Fade ``body``'s edge inward over ``radius`` pixels.
-void apply_soft_edge(QImage& body, double radius);
+/// What a body's effects are made with, in device pixels.
+struct EffectsLook {
+    /// Invalid for none.
+    QColor shadow;
+    double shadow_blur = 0.0;
+    /// Invalid for none.
+    QColor glow;
+    double glow_size = 0.0;
+    double soft_edge = 0.0;
+
+    [[nodiscard]] bool operator==(const EffectsLook&) const = default;
+};
+
+/// A body's effects, each the size of its layer: null where it has none.
+struct EffectsPictures {
+    QImage shadow;
+    QImage glow;
+    /// Half at the body's edge and whole inside it: what the edge fades by.
+    QImage soft_edge_mask;
+};
+
+/**
+ * The effects of elements drawn live lately, such as a playing video's
+ * shadow. Found by the body's coverage, compared whole, so nothing needs
+ * invalidating: another slide, size or shape is another coverage.
+ *
+ * Use from the thread that paints with it.
+ */
+class EffectsCache {
+public:
+    /// Kept while unused for this many composites: enough for an output's
+    /// destinations of different sizes to take turns.
+    static constexpr std::uint64_t k_keep_passes = 8;
+    static constexpr std::size_t k_default_budget_bytes = 128u * 1024u * 1024u;
+
+    explicit EffectsCache(std::size_t budget_bytes = k_default_budget_bytes);
+
+    /// A composite starts: effects not drawn in the last ``k_keep_passes``
+    /// composites are released.
+    void begin_pass();
+    /// The composite is done. One that drew no effects live has none to keep
+    /// for the next, which may be long in coming: all are released.
+    void end_pass();
+
+    /// The effects ``look`` gives a body of ``coverage``: kept ones, or made
+    /// now and kept if they fit the budget. Nothing in use is let go for
+    /// them, so a slide with more than fits still keeps what did.
+    [[nodiscard]] EffectsPictures effects_of(const QImage& coverage, const EffectsLook& look);
+
+    [[nodiscard]] std::size_t size() const noexcept { return entries_.size(); }
+    [[nodiscard]] std::size_t bytes() const noexcept { return bytes_; }
+    /// Effects made / found kept, since construction.
+    [[nodiscard]] std::uint64_t misses() const noexcept { return misses_; }
+    [[nodiscard]] std::uint64_t hits() const noexcept { return hits_; }
+
+private:
+    struct Entry {
+        QImage coverage;
+        EffectsLook look;
+        EffectsPictures pictures;
+        std::size_t bytes = 0;
+        std::uint64_t last_pass = 0;
+    };
+
+    std::size_t budget_bytes_;
+    std::size_t bytes_ = 0;
+    std::uint64_t pass_ = 0;
+    /// Effects were asked for in this composite, kept or not.
+    bool drew_live_ = false;
+    std::uint64_t misses_ = 0;
+    std::uint64_t hits_ = 0;
+    std::vector<Entry> entries_;
+};
 
 /**
  * Draw ``body`` with ``effects`` round it: its shadow, its glow, then the body
@@ -46,10 +120,11 @@ void apply_soft_edge(QImage& body, double radius);
  * coordinates; the effects reach past it by canvas::effects_reach (in the
  * same units), which the caller's clip and raster bounds allow for. A shadow
  * falls at its angle on the slide whatever the body's turn. With no effect on,
- * ``body`` is drawn directly.
+ * ``body`` is drawn directly. ``kept``, for an element drawn live on every
+ * frame, keeps its effects between them; the pixels are the same without.
  */
 void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const QRectF& bounds,
-                        const std::function<void(QPainter&)>& body);
+                        const std::function<void(QPainter&)>& body, EffectsCache* kept = nullptr);
 
 /// ``body`` (words) over its text shadow, when ``shadow`` is on.
 void paint_with_text_shadow(QPainter& painter, const canvas::Shadow& shadow, const QRectF& bounds,
