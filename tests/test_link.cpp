@@ -2047,6 +2047,7 @@ TEST_CASE("A library taken offline while a computer is connected", "[link]")
     REQUIRE(laptop.sync().changes_sent == 1);
     REQUIRE(settle({&church, &laptop}));
     CHECK(church.store.sequences(Numbered::Changes, "laptop").empty());
+    CHECK(fetches_nothing(church));
 
     // Put back online, it is offered to the laptop still connected, and
     // catches up.
@@ -2676,6 +2677,7 @@ TEST_CASE("A snapshot waiting for its parts is let go of once one newer is store
     // Nothing more is waited for, however long a busy computer takes to see so.
     CHECK(settle_while([&] { return s.laptop.link.busy(); }, seventhslide::test::scaled(20000)));
     CHECK_FALSE(s.stored());
+    CHECK(fetches_nothing(s.laptop));
 }
 
 TEST_CASE("A snapshot naming more parts than any library has is refused", "[link][hardening]")
@@ -3616,6 +3618,7 @@ TEST_CASE("A connection that closes stores what it held, and later edits are tak
     REQUIRE(wait_until([&] { return stored() == std::vector<std::int64_t>{1}; }));
     // The library hears of it, as of anything stored, though the connection is gone.
     REQUIRE(wait_until([&] { return told > 0; }));
+    CHECK(fetches_nothing(laptop));
     CHECK(laptop.link.media_coming(church.uid).empty());  // no connection: nothing known to come
     laptop.engine.join(church.uid);
     CHECK(laptop.sync().files_applied == 1);
@@ -3731,7 +3734,7 @@ TEST_CASE("A change file that cannot be written while its connection is paused i
         CHECK(laptop.troubles.size() == 1);
         CHECK(let_go == 1);
     }
-    CHECK_FALSE(laptop.link.shared().fetches.claimed(church.uid, "change/church/1"));
+    CHECK(fetches_nothing(laptop));
 }
 
 TEST_CASE("What is stored for a connection gone is told of though the member list cannot be read", "[link]")
@@ -4059,6 +4062,7 @@ TEST_CASE("A file being checked when the pause comes is let go of, and comes aga
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     CHECK(laptop.store.sequences(Numbered::Changes, "church").empty());
     CHECK_FALSE(laptop.has_file("images/ab12.png"));
+    CHECK(fetches_nothing(laptop));
 
     laptop.link.set_paused(false);
     REQUIRE(settle({&church, &laptop}));
@@ -6056,6 +6060,7 @@ TEST_CASE("A connection waits while the member list cannot be read, and goes on 
         REQUIRE(laptop.sync().changes_sent == 1);
         REQUIRE(settle({&church, &laptop}));
         CHECK_FALSE(in_step());
+        CHECK(fetches_nothing(church));
         CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
         CHECK(laptop_there->libraries().contains(church.uid));
     }
@@ -6576,6 +6581,7 @@ TEST_CASE("A library offered again by its join entry asks anew what was not answ
     REQUIRE(laptop.link.connect_to("127.0.0.1", laptop.port(), church.key(), {{church.uid, laptop.join_entry()}})
             == raw_there);
     REQUIRE(raw.run_until("offer"));
+    CHECK_FALSE(laptop.link.shared().fetches.any(raw_there));
     raw.send(have);
     REQUIRE(raw.run_until("want"));
     CHECK(wants_of(raw, ghost) == 1);
@@ -6612,6 +6618,7 @@ TEST_CASE("What a computer is asked for and never sends is let go of, and it is 
     CHECK(church.link.busy());
     clock.advance(1);
     REQUIRE(wait_until([&] { return !church.link.busy(); }));
+    CHECK(fetches_nothing(church));
     // Nothing of it is asked of that computer again, whatever happens here,
     // until it says what it has, or answers late.
     raw.got.clear();

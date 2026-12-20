@@ -35,7 +35,7 @@ std::set<std::string> Peer::media_coming(const std::string& library) const
     }
     if (const auto owed = shared_.owed_media.find(library); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!lacks(st->second, item("media", path))) {
+            if (!lacks(library, st->second, item("media", path))) {
                 out.insert(path);
             }
         }
@@ -56,7 +56,7 @@ std::set<std::string> Peer::media_going(const std::string& library) const
 bool Peer::said_missing(const std::string& library, const std::string& path) const
 {
     const auto st = state_.find(library);
-    return st != state_.end() && lacks(st->second, item("media", path));
+    return st != state_.end() && lacks(library, st->second, item("media", path));
 }
 
 std::int64_t Peer::library_size(const std::string& library) const
@@ -90,7 +90,7 @@ bool Peer::could_take(const std::string& library, const db::MediaDigest& file) c
     const auto st = state_.find(library);
     const auto* lib = this->library(library);
     if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || st == state_.end()
-        || !st->second.their_have || st->second.quiet || lib == nullptr || list_only(*lib)) {
+        || !st->second.their_have || fetches_.quiet(library, this) || lib == nullptr || list_only(*lib)) {
         return false;
     }
     const auto name = item("media", file.path);
@@ -128,7 +128,7 @@ bool Peer::take_over(const std::string& library, const db::MediaDigest& file)
     const auto* lib = this->library(library);
     const auto name = item("media", file.path);
     if (lib == nullptr || !could_take(library, file) || !media_in_.free_to_begin(library, file.path)
-        || !fetches_.claim(library, name, this)) {
+        || !fetches_.claim(library, name, this, shared_.now())) {
         return false;
     }
     auto& st = state_[library];
@@ -155,7 +155,7 @@ void Peer::handed_over(const std::string& uid, const std::string& path)
     if (!taken) {
         emit let_go(uid);  // whoever may, this one too
     }
-    if (st.requested.empty()) {
+    if (st.requested.empty() && !asking(uid)) {
         want_more(uid);
     } else {
         want_media(uid);

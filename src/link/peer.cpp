@@ -231,10 +231,9 @@ bool Peer::busy() const
     if (outbox_.busy() || incoming_ || media_in_.busy() || !arrived_.empty() || checking_) {
         return true;
     }
-    return std::ranges::any_of(state_, [](const auto& entry) {
-        const auto& st = entry.second;
-        return !st.requested.empty() || !st.pending.empty() || !st.waiting.empty() || !st.storing.empty();
-    });
+    return fetches_.any(this) || std::ranges::any_of(state_, [](const auto& entry) {
+               return !entry.second.requested.empty() || !entry.second.storing.empty();
+           });
 }
 
 void Peer::library_changed(const std::string& uid)
@@ -258,8 +257,7 @@ void Peer::library_changed(const std::string& uid)
         if (resumed && resume_undecided(uid)) {
             return;
         }
-        const auto known = state_.find(uid);
-        const auto refused = known != state_.end() ? known->second.refused.size() : 0;
+        const auto refused = fetches_.count(uid, this, FetchTable::Said::Refused);
         if (shared && allowed_.contains(uid)) {
             // The member list may have changed: one removed, or whose invite
             // was withdrawn, is served no more. What is here was said first:
@@ -281,12 +279,8 @@ void Peer::library_changed(const std::string& uid)
         // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
         // So is what waited for the list to be read (``undecided_``).
-        if (const auto st = state_.find(uid);
-            resumed
-            || (st != state_.end() && (!st->second.not_yet.empty() || st->second.refused.size() < refused))) {
-            if (st != state_.end()) {
-                st->second.not_yet.clear();
-            }
+        const bool not_yet = fetches_.store_changed(uid, this);
+        if (resumed || not_yet || fetches_.count(uid, this, FetchTable::Said::Refused) < refused) {
             if (ready_ && allowed_.contains(uid)) {
                 want_more(uid);
             }
@@ -316,10 +310,7 @@ bool Peer::moving(const std::string& library) const
     if (outbox_.sending(library)) {
         return true;
     }
-    const auto st = state_.find(library);
-    return st != state_.end()
-           && (!st->second.requested.empty() || !st->second.pending.empty() || !st->second.waiting.empty()
-               || !st->second.storing.empty());
+    return fetching(library);
 }
 
 void Peer::upload_cap_changed()
@@ -445,7 +436,7 @@ void Peer::store_changed(const std::string& uid)
     changed_.insert(uid);
     // Who may write, or what was built on, may have changed: what waited is
     // asked for again.
-    state_[uid].not_yet.clear();
+    fetches_.store_changed(uid, this);
 }
 
 void Peer::tell_stored_soon()
@@ -538,7 +529,7 @@ void Peer::handle(const json& message)
     // An answer to what was asked, of a library shared here: the other end is
     // answering (its bytes too, ``handle_bytes``). What it asks or says it
     // has is no answer.
-    const bool late = is_answer(type) && state_[uid].quiet;
+    const bool late = is_answer(type) && fetches_.quiet(uid, this);
     if (is_answer(type)) {
         heard_answer();
     }
@@ -553,8 +544,8 @@ void Peer::handle(const json& message)
 
 void Peer::answered_late(const std::string& uid)
 {
+    fetches_.answered_late(uid, this);
     auto& st = state_[uid];
-    st.quiet = false;
     for (const auto& name : std::exchange(st.unanswered, {})) {
         st.missing_there.erase(name);
     }
@@ -668,15 +659,16 @@ void Peer::halt()
 
 bool Peer::in_hand(const std::string& uid, const std::string& name) const
 {
+    using Stage = FetchTable::Stage;
+    // An entry or a file: come, and being checked or written.
+    if (fetches_.holds(uid, name, this, Stage::Arrived) || fetches_.holds(uid, name, this, Stage::Storing)) {
+        return true;
+    }
     const auto st = state_.find(uid);
     if (st != state_.end() && st->second.storing.contains(name)) {
         return true;
     }
-    if (checking_ == std::pair{uid, name}) {
-        return true;
-    }
-    return std::ranges::any_of(arrived_, [&](const Arrived& a) { return a.library == uid && a.name() == name; })
-           || (name.starts_with("media/") && media_in_.placing(uid, name.substr(6)));
+    return name.starts_with("media/") && media_in_.placing(uid, name.substr(6));
 }
 
 bool Peer::edition_ask(const std::string& uid, const std::string& name) const
@@ -690,52 +682,54 @@ bool Peer::release_asked(const std::string& uid, bool halting, std::set<std::str
 {
     auto& st = state_[uid];
     bool any = false;
-    for (auto it = st.requested.begin(); it != st.requested.end();) {
-        const auto name = *it;
-        const bool media = name.starts_with("media/");
-        // A media file being put in place stays this connection's: no other
-        // may write its part meanwhile. An edition goes on, or is lost, by
-        // itself (``let_go_of_quiet_editions``). Halted, the shared log goes
-        // on moving; else what is in this computer's hands ends by itself.
-        const bool placing = media && media_in_.placing(uid, name.substr(6));
-        if (placing || edition_ask(uid, name) || (halting ? name.starts_with("log/") : in_hand(uid, name))) {
-            ++it;
-            continue;
-        }
-        fetches_.release(uid, name, this);
-        it = st.requested.erase(it);
+    // Let go of: another connection may fetch it, or this one again.
+    const auto drop = [&](const std::string& name) {
         any = true;
-        if (media) {
-            media_in_.forget(uid, name.substr(6));
-            handing_to_.erase({uid, name.substr(6)});
-        }
         st.in_pieces.erase(name);
         if (incoming_ && incoming_->library == uid
             && (incoming_->kind == Incoming::Kind::StoreFile ? incoming_->path : item("media", incoming_->path))
                    == name) {
             incoming_->accept = false;  // what is left of it is let by
         }
-        // A part is not marked: the snapshot waiting for it is, below.
+        // A part is not marked: the snapshot waiting for it is.
         if (mark != nullptr && !is_part_item(name)) {
             mark->insert(name);
         }
-    }
-    // What waits here for its media or parts too: another connection
-    // fetches it, and with it what it waits for (from where the part ends).
-    for (const auto& p : st.pending) {
-        const auto name = item(StoreFile::Change, p.machine, p.number);
+    };
+    for (auto it = st.requested.begin(); it != st.requested.end();) {
+        const auto name = *it;
+        const bool media = name.starts_with("media/");
+        // A media file being put in place stays this connection's: no other
+        // may write its part meanwhile. An edition goes on, or is lost, by
+        // itself (``let_go_of_quiet_editions``). Halted, nothing of it is in
+        // this computer's hands; else what is ends by itself.
+        const bool placing = media && media_in_.placing(uid, name.substr(6));
+        if (placing || edition_ask(uid, name) || (!halting && in_hand(uid, name))) {
+            ++it;
+            continue;
+        }
         fetches_.release(uid, name, this);
-        if (mark != nullptr) {
-            mark->insert(name);
+        it = st.requested.erase(it);
+        if (media) {
+            media_in_.forget(uid, name.substr(6));
+            handing_to_.erase({uid, name.substr(6)});
         }
-        any = true;
+        drop(name);
     }
-    for (const auto& w : st.waiting) {
-        fetches_.release(uid, w.name(), this);
-        if (mark != nullptr) {
-            mark->insert(w.name());
+    // Entries and files, by their stage. Halted, the shared log goes on
+    // moving. What came is checked, and ends by itself, unless halted. What
+    // waits here for its media or parts goes: another connection fetches it,
+    // and with it what it waits for (from where the part ends). What is
+    // being written ends when the write does.
+    using Stage = FetchTable::Stage;
+    for (const auto& [name, stage] : fetches_.held_by(this, uid)) {
+        const bool keep = !is_entry_or_file(name) || stage == Stage::Storing
+                          || (stage == Stage::Asked && halting && name.starts_with("log/"))
+                          || (stage == Stage::Arrived && !halting);
+        if (!keep) {
+            fetches_.release(uid, name, this);
+            drop(name);
         }
-        any = true;
     }
     st.pending.clear();
     st.waiting.clear();
@@ -762,10 +756,9 @@ void Peer::new_session(const std::string& uid)
     // Nothing is asked for again until it says what it has.
     st.their_have.reset();
     st.missing_there.clear();
-    st.came.clear();
-    st.coming_there.clear();
-    st.quiet = false;
     st.unanswered.clear();
+    fetches_.new_have(uid, this);
+    st.coming_there.clear();
     // It may have forgotten: told again at the next look.
     st.told_coming.clear();
     st.told_met.clear();
@@ -790,15 +783,7 @@ void Peer::let_go_of_unanswered()
     const auto longest = std::chrono::milliseconds(shared_.unanswered_ms);
     // What this computer could not keep is tried again, by any connection,
     // a while after: the first to look lifts it.
-    std::set<std::string> lifted;
-    for (auto it = shared_.ours.begin(); it != shared_.ours.end();) {
-        if (now - it->second.since >= longest) {
-            lifted.insert(it->first.first);
-            it = shared_.ours.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    const auto lifted = fetches_.lift_ours(now, longest);
     if (shared_.fetch_again) {
         for (const auto& uid : lifted) {
             shared_.fetch_again(uid);
@@ -813,9 +798,14 @@ void Peer::let_go_of_unanswered()
     // next, when first seen asked. An edition has a time of its own
     // (``let_go_of_quiet_editions``).
     const bool asked = std::ranges::any_of(state_, [&](const auto& entry) {
-        return std::ranges::any_of(entry.second.requested, [&](const std::string& name) {
-            return !in_hand(entry.first, name) && !edition_ask(entry.first, name);
-        });
+        const auto& uid = entry.first;
+        return std::ranges::any_of(entry.second.requested,
+                                   [&](const std::string& name) {
+                                       return !in_hand(uid, name) && !edition_ask(uid, name);
+                                   })
+               || std::ranges::any_of(fetches_.held_by(this, uid), [](const auto& held) {
+                      return held.second == FetchTable::Stage::Asked && is_entry_or_file(held.first);
+                  });
     });
     if (!asked || !arrived_.empty() || checking_ || !may_read() || reading_held_) {
         answered_ = now;
@@ -841,14 +831,17 @@ void Peer::let_go_of_unanswered()
         }
         std::set<std::string> released;
         if (release_asked(uid, false, &released)) {
-            st.quiet = true;
+            fetches_.set_quiet(uid, this);
             quiet.push_back(uid);
         }
         // Taken as said missing there, until it says what it has or answers
         // late: but for media, of which it said nothing
         // (``said_missing``).
         for (const auto& name : released) {
-            if (!name.starts_with("media/")) {
+            if (is_entry_or_file(name)) {
+                fetches_.say(uid, this, name, FetchTable::Said::Missing);
+                fetches_.say(uid, this, name, FetchTable::Said::Unanswered);
+            } else if (!name.starts_with("media/")) {
                 st.missing_there.insert(name);
                 st.unanswered.insert(name);
             }

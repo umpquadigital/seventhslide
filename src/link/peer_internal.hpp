@@ -150,6 +150,17 @@ inline bool is_part_item(const std::string& name)
     return name.starts_with(part_item(""));
 }
 
+/// Whether ``name`` names a member list entry, shared log entry, admin key,
+/// change file or snapshot's index in a fetch: what the fetch table follows
+/// from asked to stored (``PeerShared::fetches``). Media, parts and an
+/// edition's files are each followed by their own.
+inline bool is_entry_or_file(const std::string& name)
+{
+    return name.starts_with("member/") || name.starts_with("log/") || name.starts_with("admin_key/")
+           || name.starts_with(item(store_file_name(StoreFile::Change), ""))
+           || name.starts_with(item(store_file_name(StoreFile::Snapshot), ""));
+}
+
 /// Whether a message of ``type`` answers what was asked: an entry, a file, a
 /// part (an edition's too) or media, a piece of one, or that it is missing.
 /// What the other end asks, offers, or says of itself is no answer

@@ -157,15 +157,16 @@ void Peer::part_checked(const std::string& uid, const std::string& sha256, const
 
 void Peer::drop_waiting(const std::string& uid, const std::string& sha256, const Taken* ours)
 {
-    auto& st = state_[uid];
     std::set<std::string> dropped;
-    if (!let_go_waiting(uid, [&](const Waiting& w) { return w.needs.contains(sha256); },
-                        ours != nullptr ? &dropped : &st.missing_there)) {
+    if (!let_go_waiting(uid, [&](const Waiting& w) { return w.needs.contains(sha256); }, &dropped)) {
         return;
     }
-    if (ours != nullptr) {
-        for (const auto& name : dropped) {
+    // Not to be had there whole, or not to be kept here.
+    for (const auto& name : dropped) {
+        if (ours != nullptr) {
             not_taken(uid, name, *ours);
+        } else {
+            fetches_.say(uid, this, name, FetchTable::Said::Missing);
         }
     }
     emit let_go(uid);

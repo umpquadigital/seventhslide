@@ -46,9 +46,8 @@ void Peer::take_store_file(const SyncedLibrary& lib, const json& m)
 
 void Peer::refuse(const std::string& uid, const std::string& name)
 {
-    auto& refused = state_[uid].refused;
-    refused.insert(name);
-    if (refused.size() > k_most_refused) {
+    fetches_.say(uid, this, name, FetchTable::Said::Refused);
+    if (fetches_.count(uid, this, FetchTable::Said::Refused) > k_most_refused) {
         malformed("more refused than any library holds");
     }
 }
@@ -61,7 +60,7 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
         return;
     case Put::NotYet:
         // Until the store here changes (``store_changed``).
-        state_[uid].not_yet.insert(name);
+        fetches_.say(uid, this, name, FetchTable::Said::NotYet);
         return;
     case Put::Bad:
         // By name and sender, as the other ``refused`` (not yet, out of
@@ -87,17 +86,14 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
 void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
                       std::function<void(sync::SyncStore&)> keep, bool shared_log)
 {
-    auto& st = state_[lib.uid];
     // Sent only in answer to a want (``serve``), and put once: anything else
     // is let by.
-    if (!st.requested.contains(name) || st.storing.contains(name)) {
+    if (!asked(lib.uid, name)) {
         return;
     }
-    st.storing.insert(name);
     // Still fetched, until put, whether or not this connection lasts that
-    // long, or pauses: claimed by what outlasts it.
-    fetches_.release(lib.uid, name, this);
-    fetches_.claim(lib.uid, name, &shared_.context);
+    // long, or pauses: the link's once it is gone (``FetchTable::release_all``).
+    fetches_.move(lib.uid, name, this, FetchTable::Stage::Storing, shared_.now());
     // Gated by the list as the worker reads it: by every entry put before
     // this one, through any connection.
     lib.files->put(
@@ -108,14 +104,9 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
         },
         &shared_.context,
         [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log](const Taken& taken) {
-            shared->fetches.release(uid, name, &shared->context);
+            shared->fetches.stored(uid, name);
             // This connection is gone, or shares the library no more.
             if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
-                if (here) {
-                    if (const auto state = state_.find(uid); state != state_.end()) {
-                        state->second.storing.erase(name);
-                    }
-                }
                 const auto& told = shared_log ? shared->logged : shared->stored;
                 if (taken.kept() && told) {
                     told(uid);
@@ -127,7 +118,6 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
                 return;
             }
             contained([&] {
-                state_[uid].storing.erase(name);
                 if (taken.kept()) {
                     // The log changes nothing the gate lets in by: no
                     // ``store_changed``.
@@ -192,10 +182,10 @@ void Peer::take_file(const SyncedLibrary& lib, std::string machine, std::int64_t
     const auto name = file.name();
     // Only a file asked for, and only once: one come again while it waits or
     // is checked is let by.
-    if (!state_[lib.uid].requested.contains(name) || checking_ == std::pair{lib.uid, name}
-        || std::ranges::any_of(arrived_, [&](const Arrived& a) { return a.library == lib.uid && a.name() == name; })) {
+    if (!asked(lib.uid, name)) {
         return;
     }
+    fetches_.move(lib.uid, name, this, FetchTable::Stage::Arrived, shared_.now());
     file.text = std::make_shared<const std::string>(std::move(text));
     arrived_.push_back(std::move(file));
     check_next();
@@ -208,10 +198,7 @@ void Peer::check_next()
     // that holds them. The files of a library keep their order; another's
     // are checked meanwhile.
     const auto entries_coming = [this](const std::string& uid) {
-        const auto st = state_.find(uid);
-        return st != state_.end() && std::ranges::any_of(st->second.storing, [](const std::string& name) {
-                   return name.starts_with("member/");
-               });
+        return fetches_.any(this, uid, "member/", FetchTable::bit(FetchTable::Stage::Storing));
     };
     while (!checking_) {
         const auto next = std::ranges::find_if(arrived_, [&](const Arrived& a) { return !entries_coming(a.library); });
@@ -224,9 +211,8 @@ void Peer::check_next()
             read_soon();  // room for another to wait
         }
         const auto* lib = library(file.library);
-        const auto st = state_.find(file.library);
         // Only a file asked for, and not let go of since (a pause).
-        if (lib == nullptr || st == state_.end() || !st->second.requested.contains(file.name())) {
+        if (lib == nullptr || !fetches_.holds(file.library, file.name(), this, FetchTable::Stage::Arrived)) {
             continue;
         }
         // Of the list as it is now: the gate's copy goes with the file. Not
@@ -307,7 +293,16 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
     const auto it = state_.find(file.library);
     // Let go of meanwhile (a pause, the library gone, the connection closed):
     // fetched again, from here or elsewhere.
-    if (closed_ || halted() || lib == nullptr || it == state_.end() || !it->second.requested.contains(name)) {
+    if (!fetches_.holds(file.library, name, this, FetchTable::Stage::Arrived)) {
+        check_next();
+        return;
+    }
+    if (closed_ || halted() || lib == nullptr || it == state_.end()) {
+        fetches_.release(file.library, name, this);
+        // The other end paused: another connection may have it.
+        if (halted() && !shared_.paused) {
+            emit let_go(file.library);
+        }
         check_next();
         return;
     }
@@ -339,6 +334,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
     if (taken.kept() && file.snapshot) {
         // Kept once its parts are; it stays this connection's to fetch
         // meanwhile.
+        fetches_.move(file.library, name, this, FetchTable::Stage::Held, shared_.now());
         st.waiting.push_back({file.machine, file.number, file.text, std::move(checked.parts_absent)});
         how = Got::Held;
         settle_waiting(file.library);
@@ -361,6 +357,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
             pending.needs.insert(digest.path);
             st.media_expected[digest.path] = digest;
         }
+        fetches_.move(file.library, name, this, FetchTable::Stage::Held, shared_.now());
         st.pending.push_back(std::move(pending));
         how = Got::Held;  // kept by settle_pending, now or once its media is here
     } else if (taken.put == Put::NotYet) {
@@ -385,11 +382,9 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
 {
     const auto uid = lib.uid;
     const auto name = item(snapshot ? StoreFile::Snapshot : StoreFile::Change, machine, number);
-    state_[uid].storing.insert(name);
     // Still fetched, until written, whether or not this connection lasts that
-    // long: claimed by, and reported through, what outlasts it.
-    fetches_.release(uid, name, this);
-    fetches_.claim(uid, name, &shared_.context);
+    // long: the link's once it is gone, and reported through what outlasts it.
+    fetches_.move(uid, name, this, FetchTable::Stage::Storing, shared_.now());
     ++shared_.storing;
     // The parts an index names that are gone: said by the worker, read here
     // once it is done.
@@ -432,10 +427,18 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
         [this, here = QPointer(this), shared = &shared_, uid, name, machine, number, text, gone](const Taken& taken) {
             const StoreOutcome out{taken, std::move(*gone)};
             --shared->storing;
-            shared->fetches.release(uid, name, &shared->context);
             const bool written = out.gone.empty() && out.taken.kept();
+            const bool gone_here = !here || closed_ || failing_ || !allowed_.contains(uid);
+            // A part gone: fetched again over this connection, and the index
+            // waits for it as before, while the fetch is still its own. Anything
+            // else ends the fetch, before anything here can fail.
+            const bool again = !out.gone.empty() && !gone_here && !halted()
+                               && shared->fetches.move(uid, name, this, FetchTable::Stage::Held, shared->now());
+            if (!again) {
+                shared->fetches.stored(uid, name);
+            }
             // This connection is gone, or shares the library no more.
-            if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
+            if (gone_here) {
                 if (written && shared->stored) {
                     shared->stored(uid);
                 }
@@ -453,11 +456,7 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
             contained([&] {
                 heard_answer();
                 auto& st = state_[uid];
-                st.storing.erase(name);
-                // A part gone: fetched again, and the index waits for it as
-                // before.
-                if (!out.gone.empty() && !halted()) {
-                    fetches_.claim(uid, name, this);
+                if (again) {
                     st.waiting.push_back({machine, number, text, out.gone});
                     want_media(uid);
                     return;
@@ -543,12 +542,11 @@ void Peer::store_held()
             owe(uid, file);
         }
         // Still fetched, until written: no other connection is to ask for it
-        // meanwhile. Claimed by what outlasts this connection.
+        // meanwhile. The link's, as it outlasts this connection.
         std::vector<std::string> names;
         for (const auto& file : st.pending) {
             auto name = item(StoreFile::Change, file.machine, file.number);
-            fetches_.release(uid, name, this);
-            if (fetches_.claim(uid, name, &shared_.context)) {
+            if (fetches_.move(uid, name, this, FetchTable::Stage::Storing, shared_.now(), fetches_.link())) {
                 names.push_back(std::move(name));
             }
         }
@@ -576,7 +574,7 @@ void Peer::store_held()
             [shared = &shared_, library = uid, names = std::move(names)](const Taken& taken) {
                 --shared->storing;
                 for (const auto& name : names) {
-                    shared->fetches.release(library, name, &shared->context);
+                    shared->fetches.stored(library, name);
                 }
                 if (taken.kept() && shared->stored) {
                     shared->stored(library);

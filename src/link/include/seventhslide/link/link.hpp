@@ -11,7 +11,7 @@
 // One connection to each computer: reaching out to one connected already
 // joins over that connection, and when two computers reach each other at
 // once, both close the same one of the two (``keep_one``). Across all its
-// connections, the link fetches each file from one at a time (``Fetches``),
+// connections, the link fetches each file from one at a time (``FetchTable``),
 // and each connection a few files at a time, so the work is shared. Media goes
 // to the clearly better route (``routes.hpp``): a connection leaves a file to a
 // better one with room for it (``better_for``), and every second a file coming

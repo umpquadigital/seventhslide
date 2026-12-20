@@ -158,29 +158,60 @@ Peer::Have Peer::read_have(const json& message)
 
 bool Peer::blocked(const std::string& uid, const LibraryState& st, const std::string& name) const
 {
-    return st.refused.contains(name) || st.not_yet.contains(name) || st.missing_there.contains(name)
-           || shared_.ours.contains({uid, name});
+    return st.missing_there.contains(name) || fetches_.blocked(uid, this, name);
 }
 
-bool Peer::lacks(const LibraryState& st, const std::string& name)
+bool Peer::lacks(const std::string& uid, const LibraryState& st, const std::string& name) const
 {
-    return st.missing_there.contains(name) || st.refused.contains(name);
+    return st.missing_there.contains(name)
+           || (fetches_.said(uid, this, name) & FetchTable::flag(FetchTable::Said::Refused)) != 0;
 }
 
-bool Peer::stopped(const std::string& uid, const LibraryState& st, const char* kind, const std::string& machine) const
+bool Peer::stopped(const std::string& uid, const char* kind, const std::string& machine) const
 {
-    const auto prefix = std::string(kind) + "/" + machine + "/";
-    const auto any = [&](const std::set<std::string>& names) {
-        const auto it = names.lower_bound(prefix);
-        return it != names.end() && it->starts_with(prefix);
-    };
     // Of entries, which are taken in turn, one not kept here holds back the
     // rest; change files are kept out of turn.
-    const auto ours = shared_.ours.lower_bound({uid, prefix});
     const bool in_turn = std::string_view(kind) == "member" || std::string_view(kind) == "log";
-    const bool not_kept = in_turn && ours != shared_.ours.end() && ours->first.first == uid
-                          && ours->first.second.starts_with(prefix);
-    return any(st.refused) || any(st.not_yet) || not_kept || (any(st.missing_there) && !st.came.contains(prefix));
+    return fetches_.stopped(uid, this, std::string(kind) + "/" + machine + "/", in_turn);
+}
+
+bool Peer::asked(const std::string& uid, const std::string& name) const
+{
+    if (is_entry_or_file(name)) {
+        return fetches_.holds(uid, name, this, FetchTable::Stage::Asked);
+    }
+    const auto st = state_.find(uid);
+    return st != state_.end() && st->second.requested.contains(name);
+}
+
+bool Peer::asking(const std::string& uid) const
+{
+    using Stage = FetchTable::Stage;
+    const auto on_way = FetchTable::bit(Stage::Asked) | FetchTable::bit(Stage::Arrived);
+    // An entry being written may let in what is asked next: its writer, say.
+    const auto entry = on_way | FetchTable::bit(Stage::Storing);
+    if (fetches_.any(this, uid, "member/", entry) || fetches_.any(this, uid, "log/", entry)
+        || fetches_.any(this, uid, "admin_key/", entry)
+        || fetches_.any(this, uid, item(store_file_name(StoreFile::Change), ""), on_way)
+        || fetches_.any(this, uid, item(store_file_name(StoreFile::Snapshot), ""), on_way)) {
+        return true;
+    }
+    const auto st = state_.find(uid);
+    if (st == state_.end()) {
+        return false;
+    }
+    const auto& requested = st->second.requested;
+    const auto part = requested.lower_bound(edition_part_item(""));
+    return part != requested.end() && is_edition_part_item(*part);
+}
+
+bool Peer::fetching(const std::string& uid) const
+{
+    if (fetches_.any(this, uid)) {
+        return true;
+    }
+    const auto st = state_.find(uid);
+    return st != state_.end() && (!st->second.requested.empty() || !st->second.storing.empty());
 }
 
 const std::map<std::string, std::int64_t>& Peer::Have::last(sync::Numbered kind) const
@@ -239,13 +270,13 @@ try {
         return false;
     }
     const auto& st = it->second;
-    if (!st.requested.empty() || !st.pending.empty() || !st.waiting.empty() || !st.storing.empty()) {
+    if (fetching(uid)) {
         return true;
     }
     // The member list alone moves: asked for as soon as it is said to be had.
     // Nor anything of a connection that did not answer, until it next says
     // what it has.
-    if (list_only(*lib) || st.quiet) {
+    if (list_only(*lib) || fetches_.quiet(uid, this)) {
         return false;
     }
     // Nothing more is asked for while the list cannot be read here: its
@@ -258,7 +289,7 @@ try {
     // Owed by a file stored without it, unless it will not come from them.
     if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!lacks(st, item("media", path))) {
+            if (!lacks(uid, st, item("media", path))) {
                 return true;
             }
         }
@@ -308,7 +339,7 @@ try {
     std::optional<sync::Gate> files_gate;
     const auto known = machines_here(*view, sync::Numbered::Changes);
     for (const auto& [machine, last] : their_have.changes) {
-        if (stopped(uid, st, store_file_name(StoreFile::Change), machine)) {
+        if (stopped(uid, store_file_name(StoreFile::Change), machine)) {
             continue;
         }
         // Listed and read only for a computer with change files here (or let
@@ -429,9 +460,8 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     auto& st = state_[lib.uid];
     st.their_have = std::move(have);
     st.missing_there.clear();
-    st.came.clear();
-    st.quiet = false;
     st.unanswered.clear();
+    fetches_.new_have(lib.uid, this);
     want_more(lib.uid);
 }
 
@@ -534,6 +564,10 @@ void Peer::want_more(const std::string& uid)
     }
     auto& st = state_[uid];
     const auto asked = st.requested;
+    std::set<std::string> held;
+    for (auto& [name, stage] : fetches_.held_by(this, uid)) {
+        held.insert(std::move(name));
+    }
     try {
         ask_more(uid);
     } catch (const sync::StoreUnreadable&) {
@@ -545,6 +579,11 @@ void Peer::want_more(const std::string& uid)
                 it = st.requested.erase(it);
             }
         }
+        for (const auto& [name, stage] : fetches_.held_by(this, uid)) {
+            if (!held.contains(name)) {
+                fetches_.release(uid, name, this);
+            }
+        }
         undecide(uid);
     }
 }
@@ -553,12 +592,6 @@ void Peer::ask_more(const std::string& uid)
 {
     auto& st = state_[uid];
     const auto* lib = library(uid);
-    // Asked again once what was asked for has come. Media and snapshots'
-    // parts aside: a video can take an hour, and an edit made after it is not
-    // to wait that long.
-    const bool asking = std::ranges::any_of(st.requested, [](const std::string& name) {
-        return !name.starts_with("media/") && !is_item(StoreFile::Part, name);
-    });
     if (lib == nullptr || !st.their_have) {
         return;
     }
@@ -572,29 +605,30 @@ void Peer::ask_more(const std::string& uid)
     }
     // Not of a connection that did not answer, until it next says what it
     // has (``let_go_of_unanswered``).
-    if (st.quiet) {
+    if (fetches_.quiet(uid, this)) {
         return;
     }
     const auto& their_have = *st.their_have;
-    if (asking) {
+    // Asked again once what was asked for has come. Media and snapshots'
+    // parts aside: a video can take an hour, and an edit made after it is not
+    // to wait that long.
+    if (asking(uid)) {
         want_media(uid);
         return;
     }
-    const auto asked_before = st.requested.size();
     // Halted, the shared log alone: it changes nothing in the library.
     const bool log_only = halted();
-    std::set<std::string> held = st.storing;
-    for (const auto& p : st.pending) {
-        held.insert(item(StoreFile::Change, p.machine, p.number));
-    }
-    for (const auto& w : st.waiting) {
-        held.insert(w.name());
-    }
+    const auto now = shared_.now();
     json want{{"type", "want"},           {"library", uid},           {"members", json::array()},
               {"log", json::array()},        {"admin_keys", json::array()}, {"changes", json::array()},
               {"snapshots", json::array()}, {"parts", json::array()},     {"media", json::array()}};
     int count = 0;
-    const auto skip = [&](const std::string& name) { return held.contains(name) || blocked(uid, st, name); };
+    // Held here already (held for its media, say), or not to be asked of
+    // this connection now.
+    const auto skip = [&](const std::string& name) {
+        const auto* fetch = fetches_.find(uid, name);
+        return (fetch != nullptr && fetch->owner == this) || blocked(uid, st, name);
+    };
     const auto numbered = [&](sync::Numbered kind, const char* field, const char* key) {
         std::optional<sync::Gate> files_gate;
         // Listed and read only for a computer with files here (or change
@@ -604,7 +638,7 @@ void Peer::ask_more(const std::string& uid)
             if (count >= k_want_batch) {
                 return;
             }
-            if (stopped(uid, st, key, machine)) {
+            if (stopped(uid, key, machine)) {
                 continue;
             }
             std::set<std::int64_t> have_here;
@@ -637,22 +671,28 @@ void Peer::ask_more(const std::string& uid)
                         break;  // nor any later one of this computer's, for now
                     }
                 }
-                if (!fetches_.claim(uid, name, this)) {
+                if (!fetches_.claim(uid, name, this, now)) {
                     continue;  // another connection is fetching it
                 }
                 want[field].push_back({machine, n});
-                st.requested.insert(name);
                 ++count;
             }
         }
+    };
+    // Only what is new: what is on its way is not asked for again.
+    const auto asked_more = [&] {
+        for (const auto& field : want) {
+            if (field.is_array() && !field.empty()) {
+                return true;
+            }
+        }
+        return false;
     };
     // Where either end is a signage machine, the member list alone.
     const bool members_only = list_only(*lib);
     if (!members_only) {
         numbered(sync::Numbered::Log, "log", "log");
     }
-    // Only what is new: what is on its way is not asked for again.
-    const auto asked_more = [&] { return st.requested.size() > asked_before; };
     if (log_only) {
         if (asked_more()) {
             send(want);
@@ -674,9 +714,8 @@ void Peer::ask_more(const std::string& uid)
                 break;
             }
             const auto name = item("admin_key", fp);
-            if (std::ranges::find(mine, fp) == mine.end() && !skip(name) && fetches_.claim(uid, name, this)) {
+            if (std::ranges::find(mine, fp) == mine.end() && !skip(name) && fetches_.claim(uid, name, this, now)) {
                 want["admin_keys"].push_back(fp);
-                st.requested.insert(name);
                 ++keys;
             }
         }
@@ -685,9 +724,7 @@ void Peer::ask_more(const std::string& uid)
     // Only the newest snapshot they have that may be asked for, newer than any
     // here (``sync::older``), and one at a time: an older one holds nothing
     // more, and each waits here, index and all, for its parts.
-    const auto is_snapshot = [](const std::string& name) { return is_item(StoreFile::Snapshot, name); };
-    if (st.waiting.empty() && std::ranges::none_of(st.requested, is_snapshot)
-        && std::ranges::none_of(st.storing, is_snapshot)) {
+    if (!fetches_.any(this, uid, item(store_file_name(StoreFile::Snapshot), ""))) {
         std::optional<sync::SnapshotName> newest;
         for (const auto& name : their_have.snapshots) {
             if ((!newest || sync::older(*newest, name)) && !skip(item(StoreFile::Snapshot, name.machine, name.files))) {
@@ -697,9 +734,8 @@ void Peer::ask_more(const std::string& uid)
         if (const auto here = newest_snapshot(*lib); newest && (!here || sync::older(*here, *newest))) {
             const auto key = item(StoreFile::Snapshot, newest->machine, newest->files);
             // Fetched by another connection, it is not; nor an older one.
-            if (fetches_.claim(uid, key, this)) {
+            if (fetches_.claim(uid, key, this, now)) {
                 want["snapshots"].push_back({newest->machine, newest->files});
-                st.requested.insert(key);
             }
         }
     }
@@ -743,7 +779,7 @@ void Peer::want_media(const std::string& uid)
     const auto st = state_.find(uid);
     const auto* lib = library(uid);
     if (!ready_ || closed_ || halted() || !allowed_.contains(uid) || lib == nullptr || st == state_.end()
-        || !st->second.their_have || st->second.quiet || list_only(*lib)) {
+        || !st->second.their_have || fetches_.quiet(uid, this) || list_only(*lib)) {
         return;
     }
     json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}, {"media", json::array()}};
@@ -791,7 +827,7 @@ void Peer::ask_media(const std::string& uid, json& want, std::set<Peer*>& better
                 }
             }
         }
-        if (!fetches_.claim(uid, name, this)) {
+        if (!fetches_.claim(uid, name, this, shared_.now())) {
             return;
         }
         // Claimed: the part on the disk is this connection's to write.
@@ -934,7 +970,7 @@ void Peer::got(const std::string& uid, const std::string& name, Got how)
         // of it is a gap, not all there is.
         for (const auto* kind : {"member", "log", store_file_name(StoreFile::Change)}) {
             if (const auto prefix = item(kind, ""); name.starts_with(prefix)) {
-                st.came.insert(name.substr(0, name.rfind('/') + 1));
+                fetches_.came(uid, this, name.substr(0, name.rfind('/') + 1));
             }
         }
     }
@@ -951,7 +987,7 @@ void Peer::got(const std::string& uid, const std::string& name, Got how)
     }
     // Held, what it waits for is asked for now: a snapshot's parts are not to
     // wait behind a video.
-    if (st.requested.empty()) {
+    if (st.requested.empty() && !asking(uid)) {
         want_more(uid);
     } else if (how == Got::Held || name.starts_with("media/") || is_item(StoreFile::Part, name)) {
         want_media(uid);  // room for another, or what it waits for
@@ -966,30 +1002,31 @@ void Peer::take_missing(const SyncedLibrary& lib, const json& m)
         return;
     }
     auto& st = state_[lib.uid];
-    std::string name;
     if (kind == "media" && edition_file_asked(lib.uid, media_path_of(m))) {
         edition_file_missing(lib.uid, media_path_of(m));
         return;
     }
     if (kind == "media") {
         const auto path = media_path_of(m);
-        name = item("media", path);
         for (auto& p : st.pending) {
             p.needs.erase(path);  // kept without it; fetched once someone has it
         }
         settle_pending(lib.uid);
-    } else {
-        if (kind == "admin_key") {
-            name = item("admin_key", text_of(m, "fingerprint"));
-        } else {
-            name = item(kind.c_str(), text_of(m, "machine"),
-                        number_of(m, store_file_kind(kind) == StoreFile::Snapshot ? "files" : "sequence"));
-        }
-        if (!st.requested.contains(name)) {
-            return;  // not asked for: nothing to let go of
-        }
+        st.missing_there.insert(item("media", path));
+        got(lib.uid, item("media", path), Got::NotHere);
+        return;
     }
-    st.missing_there.insert(name);
+    std::string name;
+    if (kind == "admin_key") {
+        name = item("admin_key", text_of(m, "fingerprint"));
+    } else {
+        name = item(kind.c_str(), text_of(m, "machine"),
+                    number_of(m, store_file_kind(kind) == StoreFile::Snapshot ? "files" : "sequence"));
+    }
+    if (!asked(lib.uid, name)) {
+        return;  // not asked for: nothing to let go of
+    }
+    fetches_.say(lib.uid, this, name, FetchTable::Said::Missing);
     got(lib.uid, name, Got::NotHere);
 }
 

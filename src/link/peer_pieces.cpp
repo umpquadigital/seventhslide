@@ -48,7 +48,7 @@ void Peer::take_piece_announced(const SyncedLibrary& lib, const json& m)
     // Only a file asked for, of a size it may have: a part of the size its
     // index names.
     auto& st = state_[lib.uid];
-    in->accept = st.requested.contains(in->path)
+    in->accept = asked(lib.uid, in->path)
                  && (in->file == StoreFile::Part || in->file == StoreFile::EditionPart || in->number >= 1)
                  && in->offset >= 0 && in->size > 0;
     if (in->accept && in->file == StoreFile::Part && !size_as_named(lib.uid, in->name, in->size)) {
@@ -174,6 +174,8 @@ void Peer::take_piece(const SyncedLibrary& lib, const Incoming& in, const QByteA
                          .arg(QString::fromStdString(in.path)));
         if (in.file == StoreFile::Part) {
             drop_waiting(lib.uid, in.name);
+        } else if (is_entry_or_file(in.path)) {
+            fetches_.say(lib.uid, this, in.path, FetchTable::Said::Missing);
         } else {
             st.missing_there.insert(in.path);
         }

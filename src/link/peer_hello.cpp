@@ -280,7 +280,7 @@ bool Peer::keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read)
     // (``library_changed`` asks for them again).
     if (auto in = lets_in(list); in != state_[lib.uid].let_in) {
         state_[lib.uid].let_in = std::move(in);
-        std::erase_if(state_[lib.uid].refused, [](const std::string& name) {
+        fetches_.lift_refused(lib.uid, this, [](const std::string& name) {
             return name.starts_with("log/") || name.starts_with("admin_key/")
                    || name.starts_with(item(store_file_name(StoreFile::Snapshot), ""));
         });

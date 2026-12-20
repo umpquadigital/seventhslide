@@ -243,7 +243,7 @@ void Link::remove_library(const std::string& uid)
     std::erase_if(libraries_, [&](const SyncedLibrary& lib) { return lib.uid == uid; });
     own_files_.erase(uid);
     shared_.owed_media.erase(uid);
-    std::erase_if(shared_.ours, [&](const auto& trouble) { return trouble.first.first == uid; });
+    shared_.fetches.forget(uid);
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
 }
 
@@ -505,7 +505,9 @@ void Link::wait_for_writes()
 
 bool Link::busy() const
 {
-    return !shared_.parts_at_work.empty() || shared_.storing > 0
+    // What a closed connection was putting in the store is the link's until
+    // it is in.
+    return !shared_.parts_at_work.empty() || shared_.storing > 0 || shared_.fetches.any(shared_.fetches.link())
            || std::ranges::any_of(peers_, [](const Peer* p) { return p->busy(); })
            || std::ranges::any_of(libraries_, [](const SyncedLibrary& lib) { return lib.files->busy(); });
 }
@@ -550,14 +552,7 @@ std::set<std::string> Link::media_going(const std::string& library) const
 
 std::string Link::trouble(const std::string& library) const
 {
-    const PeerShared::Trouble* newest = nullptr;
-    for (auto it = shared_.ours.lower_bound({library, ""}); it != shared_.ours.end() && it->first.first == library;
-         ++it) {
-        if (newest == nullptr || newest->since < it->second.since) {
-            newest = &it->second;
-        }
-    }
-    return newest != nullptr ? newest->why : std::string();
+    return shared_.fetches.trouble(library);
 }
 
 bool Link::nobody_has(const std::string& library, const std::string& path) const

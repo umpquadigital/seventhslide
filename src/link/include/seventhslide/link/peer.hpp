@@ -178,7 +178,7 @@
 // missing or held back is of what was asked for. What this computer could
 // not keep (its disk, its folder: ``Put::Ours``) is not held against the
 // computer that sent it: it is told (``PeerShared::troubled``), and asked for
-// again of any connection a while later (``PeerShared::ours``).
+// again of any connection a while later (``FetchTable::not_kept``).
 //
 // Whatever is asked is answered or let go of. An ``offer`` of a library
 // already shared (it was let go of there and taken up again) ends, at both
@@ -669,15 +669,26 @@ private:
     [[nodiscard]] bool blocked(const std::string& uid, const LibraryState& st, const std::string& name) const;
     /// Whether ``name`` will not come from the other end: it said it has not
     /// got it, or what it sent of it was refused.
-    [[nodiscard]] static bool lacks(const LibraryState& st, const std::string& name);
+    [[nodiscard]] bool lacks(const std::string& uid, const LibraryState& st, const std::string& name) const;
     /// Whether nothing more of ``machine``'s numbered files of ``kind``
     /// ("member", "log", "change") is asked of this connection now: one is
     /// ``blocked``, but for one said not to be there while others of them
     /// came (until the other end next says what it has), and for one not kept
-    /// here of change files, which are kept out of turn. Each set of names
-    /// then holds few of each computer's.
-    [[nodiscard]] bool stopped(const std::string& uid, const LibraryState& st, const char* kind,
-                               const std::string& machine) const;
+    /// here of change files, which are kept out of turn
+    /// (``FetchTable::stopped``).
+    [[nodiscard]] bool stopped(const std::string& uid, const char* kind, const std::string& machine) const;
+    /// Whether ``name`` of ``uid`` is asked of the other end and has not come:
+    /// an entry or a file the fetch table holds for this connection at
+    /// ``Asked``, anything else in ``requested``.
+    [[nodiscard]] bool asked(const std::string& uid, const std::string& name) const;
+    /// Whether an entry or a file asked of the other end for ``uid`` is not
+    /// taken in yet: asked, come, or an entry being written; or an edition's
+    /// part asked for. A file held for its media or parts, or being written,
+    /// goes on by itself.
+    [[nodiscard]] bool asking(const std::string& uid) const;
+    /// Whether anything of ``uid`` is being fetched over this connection, at
+    /// any stage.
+    [[nodiscard]] bool fetching(const std::string& uid) const;
 
     void on_encrypted();
     void on_read();
@@ -930,8 +941,8 @@ private:
     bool size_as_named(const std::string& uid, const std::string& sha256, std::int64_t size);
     /// Let go of the snapshots of ``uid`` waiting for part ``sha256``: not
     /// asked of this connection again until it next says what it has
-    /// (``missing_there``) or, ``ours`` (this computer could not keep the
-    /// part), as ``not_taken`` says. Another connection may fetch them.
+    /// (``FetchTable::Said::Missing``) or, ``ours`` (this computer could not
+    /// keep the part), as ``not_taken`` says. Another connection may fetch them.
     void drop_waiting(const std::string& uid, const std::string& sha256, const Taken* ours = nullptr);
     /// Let go of the snapshots of ``uid`` waiting here ``which`` picks, and of
     /// the parts asked for only for them, each marked in ``mark`` when given:
@@ -947,11 +958,10 @@ private:
     /// let go of as if it had said it has not got it (media is cancelled
     /// there, and not taken as said missing), and nothing more is asked of
     /// those libraries until it next says what it has or answers late
-    /// (``LibraryState::quiet``). An edition being fetched is not counted:
-    /// it has a time of its own (``let_go_of_quiet_editions``). What this
-    /// computer could not keep that
-    /// long ago is asked for again (``PeerShared::ours``). On every
-    /// ``keep_alive`` tick.
+    /// (``FetchTable::quiet``). An edition being fetched is not counted: it
+    /// has a time of its own (``let_go_of_quiet_editions``). What this
+    /// computer could not keep that long ago is asked for again
+    /// (``FetchTable::lift_ours``). On every ``keep_alive`` tick.
     void let_go_of_unanswered();
     /// An answer to what was asked came, or what came was checked or
     /// written: the other end is answering (``let_go_of_unanswered``).
@@ -1005,11 +1015,10 @@ private:
     void halt();
     /// Let go of what was asked for of ``uid`` over this connection and what
     /// waits here for its media or parts, each marked in ``mark`` when given:
-    /// whether there was any. ``halting``: the shared log goes on being
-    /// asked for, and nothing else is kept. Else what is in this computer's
-    /// hands is kept: what came and is checked or written now. A media file
-    /// being put in place, and an edition's part or file, are kept either
-    /// way.
+    /// whether there was any. What is being written is kept either way, as
+    /// are a media file being put in place and an edition's part or file.
+    /// ``halting``: the shared log goes on being asked for, and nothing else
+    /// is kept. Else what came and is being checked is kept too.
     bool release_asked(const std::string& uid, bool halting, std::set<std::string>* mark);
     /// Whether ``name``, asked for of ``uid``, is of an edition being
     /// fetched: of a library only listed over this connection.
@@ -1036,7 +1045,7 @@ private:
     const sync::Identity& me_;
     const std::vector<SyncedLibrary>& libraries_;
     PeerShared& shared_;
-    Fetches& fetches_;
+    FetchTable& fetches_;
     std::optional<crypto::PublicKey> expected_;
     std::vector<Joining> joining_;
     bool outgoing_ = false;
@@ -1160,41 +1169,36 @@ private:
     /// (``take_hello``): a computer that shares nothing yet is not waited on.
     std::map<std::string, nlohmann::json> undecided_;
     std::uint64_t take_backs_ = 0;
-    /// Per library: the other end's last ``have``, what we asked for and
-    /// have not got, what we refused (``refuse``), what may be
-    /// let in once more is known here, what we hold back for its media, and
-    /// the digests of media we expect. Each set of names holds only names
-    /// asked for (media aside).
+    /// Per library: the other end's last ``have``, the media, parts and an
+    /// edition's files asked for and not got, what we hold back for its media
+    /// or parts, and the digests of media we expect. Entries and files asked
+    /// for, and what the other end said of them, are the fetch table's
+    /// (``PeerShared::fetches``).
     struct LibraryState {
         std::optional<Have> their_have;
+        /// Media, snapshots' parts and an edition's files asked for.
         std::set<std::string> requested;
-        std::set<std::string> refused;
-        std::set<std::string> not_yet;
-        /// What the other end said it has not got, until its next ``have``
-        /// (or ``have_media``).
+        /// The media and parts the other end said it has not got, or did not
+        /// answer for, until its next ``have`` (or ``have_media``).
         std::set<std::string> missing_there;
-        /// The computers and kinds (``"change/<machine>/"``) of the numbered
-        /// files that came from the other end since its last ``have``.
-        std::set<std::string> came;
         /// The media files the other end says are on their way to it.
         std::set<std::string> coming_there;
         /// What it was last told is on its way here (``tell_coming``).
         std::set<std::string> told_coming;
         /// The port it takes connections on, while it asks to be introduced.
         std::optional<std::uint16_t> asks_port;
-        /// Nothing it was asked for came (``let_go_of_unanswered``): nothing
-        /// more is asked of it until it next says what it has, offers the
-        /// library again, or answers late (``answered_late``).
-        bool quiet = false;
-        /// What was let go of then, taken as said missing there meanwhile.
+        /// The parts let go of when nothing it was asked for came
+        /// (``let_go_of_unanswered``), taken as said missing there until it
+        /// next says what it has or answers late (``answered_late``).
         std::set<std::string> unanswered;
         /// Who it was told is where (``introduce``): "fingerprint address".
         std::set<std::string> told_met;
+        /// Change files held for their media, at ``FetchTable::Stage::Held``.
         std::vector<Pending> pending;
-        /// Snapshots let in, waiting for their parts.
+        /// Snapshots let in, waiting for their parts, at
+        /// ``FetchTable::Stage::Held``.
         std::vector<Waiting> waiting;
-        /// What is being put in the store (``take_entry``, ``store_file``), by
-        /// item.
+        /// The parts being checked and written (``part_came``).
         std::set<std::string> storing;
         std::map<std::string, db::MediaDigest> media_expected;
         /// Change files, snapshots' indexes and parts arriving in pieces, by

@@ -5,7 +5,7 @@
 //
 // Seam: Qt Core (QThreadPool).
 
-#include "seventhslide/link/fetches.hpp"
+#include "seventhslide/link/fetch_table.hpp"
 #include "seventhslide/link/routes.hpp"
 
 #include "seventhslide/crypto/signing.hpp"
@@ -64,7 +64,10 @@ inline constexpr std::size_t k_most_parts = 4096;
 /// files are read through on, and how often a quiet connection is asked
 /// whether it is still there.
 struct PeerShared {
-    Fetches fetches;
+    /// What is fetched of each library, from which connection and how far it
+    /// has got, what each connection said of it, and what could not be kept
+    /// here.
+    FetchTable fetches;
     /// Media files are worked out in pieces here, to be sent, and put in
     /// place once arrived, a file at a time: a disk read through is the
     /// cost.
@@ -99,7 +102,7 @@ struct PeerShared {
     /// connection to fetch, and nothing more is asked of it until it next
     /// says what it has (``Peer::let_go_of_unanswered``). A part of 16 MiB
     /// comes in pieces of 1 MiB, so it is one piece in two minutes, about 70
-    /// kbit/s. What this computer could not keep (``ours``) is tried again
+    /// kbit/s. What this computer could not keep (``not_kept``) is tried again
     /// after as long.
     int unanswered_ms = 120000;
     /// A library taken back from a computer no longer on its list
@@ -170,34 +173,26 @@ struct PeerShared {
     /// it until it is here, as it would a file the library says is missing,
     /// without waiting for the library to have taken the file in.
     std::map<std::string, std::map<std::string, db::MediaDigest>> owed_media;
-    /// What this computer could not keep of what another computer sent
-    /// (``Put::Ours``: a full disk, a folder it may not write), by library and
-    /// what the peer names it, and since when: asked of no connection until
-    /// ``unanswered_ms`` after, as no store change mends it
-    /// (``Peer::let_go_of_unanswered``).
-    struct Trouble {
-        std::chrono::steady_clock::time_point since;
-        std::string why;
-    };
-    std::map<std::pair<std::string, std::string>, Trouble> ours;
-    /// Told each time something is put in ``ours``: of which library, and why
-    /// (``Link::troubled``).
+    /// Told each time something could not be kept here (``not_kept``): of
+    /// which library, and why (``Link::troubled``).
     std::function<void(const std::string& library, const std::string& why)> troubled;
-    /// ``name`` of ``library`` could not be kept here, for ``why``: noted in
-    /// ``ours`` and told (``troubled``). The one writer of ``ours``, through
-    /// ``Peer::not_taken``, or for a connection gone by the time a write
-    /// ended.
+    /// ``name`` of ``library`` could not be kept here (``Put::Ours``: a full
+    /// disk, a folder it may not write), for ``why``: asked of no connection
+    /// until ``unanswered_ms`` after, as no store change mends it
+    /// (``FetchTable::not_kept``, ``Peer::let_go_of_unanswered``), and told
+    /// (``troubled``). Through ``Peer::not_taken``, or for a connection gone
+    /// by the time a write ended.
     void not_kept(const std::string& library, const std::string& name, const std::string& why)
     {
-        ours.insert_or_assign({library, name}, Trouble{now(), why});
+        fetches.not_kept(library, name, why, now());
         if (troubled) {
             troubled(library, why);
         }
     }
-    /// Something of ``library`` that was not asked for may be now (``ours``
+    /// Something of ``library`` that was not asked for may be now (``not_kept``
     /// let go of): every connection asks for what is missing.
     std::function<void(const std::string& library)> fetch_again;
-    /// The time, by which ``unanswered_ms`` and ``ours`` are counted: the
+    /// The time, by which ``unanswered_ms`` and ``not_kept`` are counted: the
     /// steady clock unless given (tests move one on by hand). Read on the
     /// main thread only.
     std::function<std::chrono::steady_clock::time_point()> clock;

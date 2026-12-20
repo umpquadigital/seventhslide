@@ -344,6 +344,13 @@ private:
     }
 };
 
+/// Whether every fetch of ``c``'s has ended, whoever owned it: no connection
+/// or link holds anything in its fetch table.
+inline bool fetches_nothing(Computer& c)
+{
+    return c.link.shared().fetches.empty();
+}
+
 /// Why ``c``'s connections closed, for a failing test to say.
 inline std::string why(const Computer& c)
 {
