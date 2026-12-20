@@ -227,6 +227,13 @@ jobs:
           python3 tools/qml_defaults.py
           python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
 
+      # Computers syncing in worlds of their own, seeded, and every store call
+      # failed once: one at a time, last, as they take minutes. A seed that
+      # fails says how to run it again by itself, after its trace, so all of a
+      # failed test's output is kept.
+      - name: Test the sync worlds
+        run: ctest --preset linux-ci-worlds --test-output-size-failed 10000000
+
   # The core, media, remote and sync tests, the app's side of the remote and
   # the window with sync on, under AddressSanitizer and UBSan, which find a
   # read past an end, a use after free, a signed overflow or a float too large

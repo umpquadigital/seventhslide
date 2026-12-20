@@ -468,6 +468,25 @@ seventhslide_add_tests(sync
         test_sync_tables.cpp
         test_sync_world.cpp
 )
+# Computers syncing in worlds of their own, seeded (the hidden "[.world]"
+# test), a seed to a test, and every store call failed once ("[.faults]"):
+# labelled sync_world, one at a time, as each runs many computers on its own
+# clock, each world given a deadline inside its TIMEOUT so a stall is said
+# before ctest stops it. CI runs them on Linux after the rest (the
+# linux-ci-worlds test preset); the other test presets leave them out. A seed
+# that fails is run again by itself with
+#   SEVENTHSLIDE_SEED=<seed> SEVENTHSLIDE_SEEDS=1 seventhslide_tests_sync "[.world]"
+foreach(seed IN ITEMS 1 6)
+    set(world "A world of computers syncing, seed ${seed}")
+    add_test(NAME "${world}" COMMAND seventhslide_tests_sync "[.world]")
+    set_tests_properties("${world}" PROPERTIES
+        LABELS sync_world RUN_SERIAL TRUE TIMEOUT 600
+        ENVIRONMENT "SEVENTHSLIDE_SEED=${seed};SEVENTHSLIDE_SEEDS=1;SEVENTHSLIDE_WORLD_DEADLINE_MS=240000")
+endforeach()
+add_test(NAME "Every store call failed once, the end is the same"
+         COMMAND seventhslide_tests_sync "[.faults]")
+set_tests_properties("Every store call failed once, the end is the same" PROPERTIES
+    LABELS sync_world RUN_SERIAL TRUE TIMEOUT 900)
 # test_server_config.cpp drives the settings' form (FTXUI); its headers are
 # not held to this project's warnings.
 FetchContent_GetProperties(ftxui)

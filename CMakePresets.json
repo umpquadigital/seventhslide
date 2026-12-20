@@ -179,8 +179,10 @@
     {
       "name": "base",
       "hidden": true,
+      "description": "Every test preset but linux-ci-worlds: the offscreen platform and the output of a test that fails. The worlds of computers syncing (label sync_world) are left out: linux-ci-worlds runs them.",
       "output": {"outputOnFailure": true},
-      "environment": {"QT_QPA_PLATFORM": "offscreen"}
+      "environment": {"QT_QPA_PLATFORM": "offscreen"},
+      "filter": {"exclude": {"label": "^sync_world$"}}
     },
     {
       "name": "ci",
@@ -191,6 +193,15 @@
     },
     {"name": "linux", "inherits": "base", "configurePreset": "linux"},
     {"name": "linux-ci", "inherits": "ci", "configurePreset": "linux-ci"},
+    {
+      "name": "linux-ci-worlds",
+      "description": "The worlds of computers syncing, seeded, and every store call failed once (label sync_world), as Linux CI runs them after the rest: one at a time, each given its own time, and none found is a failure.",
+      "configurePreset": "linux-ci",
+      "output": {"outputOnFailure": true},
+      "environment": {"QT_QPA_PLATFORM": "offscreen"},
+      "execution": {"noTestsAction": "error"},
+      "filter": {"include": {"label": "^sync_world$"}}
+    },
     {
       "name": "linux-asan",
       "description": "The core, media, remote, sync and DeckLink driver tests, the app's side of the remote, and the window with sync on, under the sanitizers, each given 300 seconds, as on macOS. The app's and the interface's tests (app, ui) are not run here: building and running them under the sanitizers would take CI's job past its time limit. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. The times the tests give the link are made eight times longer (SEVENTHSLIDE_TEST_TIME_SCALE), as the sanitizers slow it. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and the one that gives mpv's calls 50 ms, which the sanitizers' slowness outruns. Each is named whole, so a test whose name starts as one does is still run; tools/excluded_tests.py checks that each names a test.",

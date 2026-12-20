@@ -151,7 +151,9 @@ FFmpeg with `CMAKE_PREFIX_PATH`, `SEVENTHSLIDE_MPV_ROOT` or
 - `linux`, `macos`, `windows-msvc`, `windows-mingw`: Debug builds in `build`.
 - `linux-ci`, `macos-ci`, `windows-ci`: Release builds with warnings as
   errors, as CI builds them. Their test presets set the parallelism and
-  timeouts CI uses.
+  timeouts CI uses. No test preset but `linux-ci-worlds` runs the seeded
+  worlds of computers syncing and the store-fault test (label `sync_world`);
+  that one runs them alone, on a `linux-ci` build.
 - `linux-asan`: the core, media, remote and sync tests, the remote's app side
   and the window with sync on, under AddressSanitizer and UBSan (with
   `float-cast-overflow`), in `build-asan`.
@@ -173,7 +175,9 @@ media, remote and sync programs don't link app code, so tests of app code go
 in one of the others.
 
 Run everything with `ctest`, or one program with its label, for example
-`ctest -L sync`.
+`ctest -L sync`. Plain `ctest` also runs the seeded sync worlds (label
+`sync_world`, a few minutes); `ctest -LE sync_world` or a test preset leaves
+them out.
 
 A test program still running 60 seconds after its tests finish is killed by a
 watchdog (exit code 124), which prints where it was stuck. Set
@@ -270,8 +274,9 @@ for i in 1 2 3 4 5 6 7 8 9; do sudo ifconfig lo0 alias "127.0.1.$i" up; done
 The workflows are in `.github/workflows`:
 
 - `linux.yml`: the `tools/` checks, a `linux-ci` build and test run (with the
-  browser tests), QML lint, a sanitizer build, clang-tidy, and a build with Qt
-  WebEngine that runs the `[webengine]` tests.
+  browser tests, and the `linux-ci-worlds` tests last), QML lint, a sanitizer
+  build, clang-tidy, and a build with Qt WebEngine that runs the
+  `[webengine]` tests.
 - `macos.yml`: a `macos-ci` build and test run, and the `macos_app` disk image.
 - `windows.yml`: a `windows-ci` build with MSYS2, a startup check of the
   deployed program (`packaging/windows/check.ps1`), and the tests.

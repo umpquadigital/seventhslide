@@ -836,9 +836,13 @@ TEST_CASE("Worlds of computers, seeded", "[.world]")
     const int cut = seventhslide::test::env_number("SEVENTHSLIDE_WORLD_EVENTS", 0);
     const int repeat = seventhslide::test::env_number("SEVENTHSLIDE_WORLD_REPEAT", 0);
     const bool trace = seventhslide::test::env_number("SEVENTHSLIDE_WORLD_TRACE", 0) == 1;
+    // Given by ctest (tests/CMakeLists.txt), so a world that never ends says so
+    // before ctest stops it.
+    const int deadline = seventhslide::test::env_number("SEVENTHSLIDE_WORLD_DEADLINE_MS", 0);
     const auto script_of = [&](unsigned seed) {
         WorldConfig config;
         config.trace_always = trace;
+        config.deadline_ms = deadline;
         auto s = make_script(seed, config);
         if (cut > 0 && static_cast<std::size_t>(cut) < s.events.size()) {
             s.events.resize(static_cast<std::size_t>(cut));
@@ -882,7 +886,14 @@ TEST_CASE("Worlds of computers, seeded", "[.world]")
         }
         again << "\n";
     }
-    const auto table = report(results) + again.str();
+    std::ostringstream rerun;
+    for (const auto& r : results) {
+        if (!r.counted().empty()) {
+            rerun << "seed " << r.seed << " again by itself: QT_QPA_PLATFORM=offscreen SEVENTHSLIDE_SEED=" << r.seed
+                  << " SEVENTHSLIDE_SEEDS=1 build/bin/seventhslide_tests_sync \"[.world]\"\n";
+        }
+    }
+    const auto table = report(results) + again.str() + rerun.str();
     std::cout << table;
     INFO(table);
     CHECK(std::ranges::all_of(results, [](const SeedResult& r) { return r.counted().empty(); }));
