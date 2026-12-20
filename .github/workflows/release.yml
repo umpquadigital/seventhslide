@@ -2,11 +2,12 @@ name: Release
 
 # A tag v1.2.3 (or v1.2.3-beta.1, a pre-release) builds every package from the
 # tagged commit and puts them in a draft release of that tag, with their
-# checksums and a GitHub attestation of where each was built. Nothing is
-# published until the draft is: check it, and that the Linux and macOS
-# workflows passed on the same commit, then publish it on GitHub. The files
-# have the same names in every release (cmake/SeventhSlidePackaging.cmake),
-# so .../releases/latest/download/<name> is always the newest:
+# checksums and a GitHub attestation of where each was built. It stops at once
+# unless the Linux, macOS and Windows workflows have passed on that commit.
+# Nothing is published until the draft is: check it, then publish it on
+# GitHub. The files have the same names in every release
+# (cmake/SeventhSlidePackaging.cmake), so .../releases/latest/download/<name>
+# is always the newest:
 #
 #   seventhslide-ubuntu-24.04-amd64.deb   Ubuntu 24.04, Mint 22
 #   seventhslide-ubuntu-26.04-amd64.deb   Ubuntu 26.04 and what is built on it
@@ -18,9 +19,10 @@ name: Release
 #
 # Started by hand (Actions > Release > Run workflow) on any branch, it builds
 # the packages and keeps them with the run, with no release: a trial before
-# tagging. A trial is labelled alpha.dev.<run number> (1.3.0-alpha.dev.57), so
-# it comes before every beta and release of its version and they install over
-# it as upgrades. docs/BUILDING.md, "Releases", says how a release is made.
+# tagging, which CI not having passed only warns of. A trial is labelled
+# alpha.dev.<run number> (1.3.0-alpha.dev.57), so it comes before every beta
+# and release of its version and they install over it as upgrades.
+# docs/BUILDING.md, "Releases", says how a release is made.
 #
 # The jobs that build have only read access; only the last one, which makes
 # the release, can write. The actions from outside this repository are pinned
@@ -39,9 +41,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The tag and CMakeLists.txt agree, or nothing is built.
+  # The tag and CMakeLists.txt agree, and CI passed on the tagged commit, or
+  # nothing is built.
   version:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       numbers: ${{ steps.version.outputs.numbers }}
@@ -61,6 +67,27 @@ jobs:
           else
             python3 tools/release_version.py --run "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
           fi
+
+      # A run started by a push or by hand counts; a pull request's tests the
+      # commit merged with its base. A tag pushed too soon stops here: re-run
+      # the failed job once CI has passed. A trial is only warned.
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          level=warning
+          if [ "$GITHUB_REF_TYPE" = tag ]; then level=error; fi
+          missing=0
+          for workflow in linux macos windows; do
+            passed=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs" \
+              -f head_sha="$GITHUB_SHA" -f status=success -f per_page=100 \
+              --jq '[.workflow_runs[] | select(.event != "pull_request")] | length')
+            if [ "$passed" -eq 0 ]; then
+              echo "::$level::$workflow.yml has not passed on $GITHUB_SHA"
+              missing=1
+            fi
+          done
+          if [ "$level" = error ]; then exit $missing; fi
 
   # Ubuntu 24.04's Qt is below the 6.8 floor, so this deb carries Qt from aqt
   # in /opt/seventhslide.
