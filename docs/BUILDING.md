@@ -321,18 +321,20 @@ of the packages are code-signed for Windows or macOS.
 To make a release:
 
 1. Set the version in the top-level `CMakeLists.txt` and commit.
-2. Tag the commit `v1.3.0` (or `v1.3.0-beta.1`) and push the tag. The workflow
-   stops if the tag doesn't match the project version.
+2. Once the Linux, macOS and Windows workflows have passed on that commit (a
+   pull request's run does not count), tag it `v1.3.0` (or `v1.3.0-beta.1`)
+   and push the tag. The workflow stops if they have not (re-run its failed
+   jobs once they have), or if the tag doesn't match the project version.
 3. The workflow builds the packages, checks that they install and start, and
    creates a draft release with the files, generated notes and build
    attestations (`gh attestation verify <file> --repo <owner>/<repo>`).
-4. Once the Linux and macOS workflows have passed on the same commit, sign the
-   checksums (below), edit the notes and publish. The app won't offer an
-   unsigned release.
+4. Sign the checksums (below), edit the notes and publish. The app won't offer
+   an unsigned release.
 
 To try the packages without releasing, run the Release workflow by hand on a
 branch. The packages are kept as run artifacts, versioned
-`<version>-alpha.dev.<run>`, which sorts below any beta or release.
+`<version>-alpha.dev.<run>`, which sorts below any beta or release. CI not
+having passed only warns there.
 
 ### Signing a release
 
