@@ -281,8 +281,9 @@ public:
     /// How the audio item ``stack_id`` plays comes and goes on each output,
     /// by output id: the output's own fades, the open service's on it and the audio
     /// file's, in the theme priority's order (``model::resolve_audio_fades``).
-    /// The file's are those its row carries when it has them (a schedule
-    /// entry's ``audio_fades``), else the library's (``set_audio_file_fades``).
+    /// The file's are those its row copied (``audio_fades``) for an item
+    /// played from a row, else, for a file played from the library, the
+    /// library's now (``set_audio_file_fades``).
     /// Every output is named; each hears the item fade by its own.
     [[nodiscard]] ByOutput<model::AudioFades> audio_fades_on(std::string_view stack_id) const;
     /// The fades the open service sets, by output (``model::set_service_audio_fades``:
@@ -290,8 +291,9 @@ public:
     /// library's to say as it opens a service and as they change. An empty
     /// object sets none.
     void set_service_audio_fades(nlohmann::json fades);
-    /// The fades each audio file sets for itself, by filename: the library's
-    /// to say as it opens and as they change.
+    /// The fades each audio file sets for itself, by filename, for a file
+    /// played from the library: the library's to say as it opens and as they
+    /// change.
     void set_audio_file_fades(std::map<std::string, nlohmann::json, std::less<>> by_file);
     /// Forget entries for stacks that no longer exist. Returns true if any went.
     bool prune_auto_advance();

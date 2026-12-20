@@ -2819,23 +2819,30 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     CHECK(on().at(main_id) == AudioFades{500, 0, 0});
     CHECK(on().at(stage_id) == AudioFades{500, 900, 0});
 
-    // The file's own over the service's, wherever it plays.
+    // The file's own, over the service's, in an item added since: it keeps
+    // a copy of them. The item added before keeps what it had: none.
     REQUIRE(media->setAudioFileFades(QStringLiteral("long.wav"),
                                      {{QStringLiteral("fade_in_ms"), 0},
                                       {QStringLiteral("fade_out_ms"), 2000}})
                 .isEmpty());
     CHECK(media->audioFileFades(QStringLiteral("long.wav"))
           == QVariantMap{{QStringLiteral("fade_in_ms"), 0}, {QStringLiteral("fade_out_ms"), 2000}});
+    CHECK(on().at(main_id) == AudioFades{500, 0, 0});
+    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("long.wav")));
+    REQUIRE(facade.library_show().live()->selectServiceItem(1));
     CHECK(on().at(main_id) == AudioFades{0, 2000, 0});
     CHECK(on().at(stage_id) == AudioFades{0, 2000, 0});
     // It comes in as they say.
     auto* playback = facade.library_show().playback();
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack, stage_id) == 1.0f; }, 3000));
 
-    // Each given back: the outputs' again.
+    // The file's given back: the item keeps its copy.
     REQUIRE(media->setAudioFileFades(QStringLiteral("long.wav"), {}).isEmpty());
-    REQUIRE(set_fades({}).isEmpty());
     CHECK(media->audioFileFades(QStringLiteral("long.wav")).isEmpty());
+    CHECK(on().at(stage_id) == AudioFades{0, 2000, 0});
+    // The service's given back, the first item plays by the outputs' again.
+    REQUIRE(set_fades({}).isEmpty());
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     CHECK(on().at(stage_id) == AudioFades{0, 900, 0});
 
     // Another service open has none of this one's.

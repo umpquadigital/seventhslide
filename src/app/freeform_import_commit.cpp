@@ -653,9 +653,13 @@ private:
             break;
         case model::ContentKind::Video:
         case model::ContentKind::Audio:
-            // ``read_rundown`` kept these only as booleans.
+            // ``read_rundown`` kept these only as booleans, and an audio row's
+            // fades only as the fields they set.
             data = model::playback_item_data(library_name(row.files), row.title, row.data.value("loop", false));
             data["autoplay"] = row.data.value("autoplay", true);
+            if (const auto it = row.data.find(model::k_audio_fades_key); it != row.data.end()) {
+                data[std::string(model::k_audio_fades_key)] = *it;
+            }
             break;
         case model::ContentKind::ImageFolder: {
             // The folder's own codec, reading the folder as this transaction made it.

@@ -468,10 +468,6 @@ private:
     /// engine and its console, each going before what it borrows.
     struct OtherShow;
 
-    /// The fades the library's audio files set, for ``show``: none for a
-    /// program's, whose entries keep their own.
-    [[nodiscard]] std::map<std::string, nlohmann::json, std::less<>> library_file_fades(
-        const ShowConsole& show) const;
     /// What a program's schedule borrows of the library.
     [[nodiscard]] ScheduleController::Sources schedule_sources();
 

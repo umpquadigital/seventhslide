@@ -47,13 +47,11 @@ OutputConfig program_output(std::string name, int width, int height)
 }
 
 /// ``data`` copied for a program with ``outputs``; it must copy.
-json copied(std::string_view type, json data, const std::vector<OutputConfig>& outputs = {},
-            const json& fades = json::object())
+json copied(std::string_view type, json data, const std::vector<OutputConfig>& outputs = {})
 {
     auto copy = copy_for_program(type, std::move(data), library_outputs(),
                                  outputs.empty() ? std::vector{program_output("Lobby", 1920, 1080)}
-                                                 : outputs,
-                                 fades);
+                                                 : outputs);
     INFO(copy.refusal);
     REQUIRE(copy.data);
     CHECK(copy.refusal.empty());
@@ -245,15 +243,12 @@ TEST_CASE("Pictures, a folder of them, video, web pages and live sources copy wh
     CHECK(live == seventhslide::model::live_item_data(source));
 }
 
-TEST_CASE("An audio file's fades go into its copy", "[signage][copy][audio]")
+TEST_CASE("An audio row's copy of its file's fades goes into the entry", "[signage][copy][audio]")
 {
-    const auto data = seventhslide::model::playback_item_data("ef56.mp3", "Prelude");
-    const auto copy = copied("audio", data, {}, {{"fade_in_ms", 2000}, {"junk", true}});
-    CHECK(copy.at("audio_fades") == json{{"fade_in_ms", 2000}});
-    // A file that sets none adds none.
+    auto data = seventhslide::model::playback_item_data("ef56.mp3", "Prelude");
     CHECK_FALSE(copied("audio", data).contains("audio_fades"));
-    // Only a sound's are its file's.
-    CHECK_FALSE(copied("video", data, {}, {{"fade_in_ms", 2000}}).contains("audio_fades"));
+    data["audio_fades"] = {{"fade_in_ms", 2000}};
+    CHECK(copied("audio", data).at("audio_fades") == json{{"fade_in_ms", 2000}});
 }
 
 TEST_CASE("A Freeform copy's decks go to the program's outputs of their shape", "[signage][copy][freeform]")

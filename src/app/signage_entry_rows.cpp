@@ -28,13 +28,11 @@ model::ServiceItem entry_row(const model::SignageEntry& entry)
 
 SignageEntryRows::SignageEntryRows(db::Database& db,
                                    std::int64_t program_id,
-                                   LibraryOutputs library_outputs,
-                                   FileFades file_fades)
+                                   LibraryOutputs library_outputs)
     : db_(db)
     , repo_(db)
     , program_id_(program_id)
     , library_outputs_(std::move(library_outputs))
-    , file_fades_(std::move(file_fades))
 {
 }
 
@@ -78,10 +76,7 @@ std::string SignageEntryRows::add(const std::vector<RundownRow>& rows, std::opti
     const auto library = library_outputs_ ? library_outputs_() : std::vector<model::OutputConfig>{};
     auto insert_at = at_index;
     for (const auto& row : rows) {
-        const auto fades = row.item_type == model::k_item_type_audio && file_fades_
-                               ? file_fades_(json::str_or(row.data, "filename"))
-                               : nlohmann::json::object();
-        auto copy = signage::copy_for_program(row.item_type, row.data, library, outputs, fades);
+        auto copy = signage::copy_for_program(row.item_type, row.data, library, outputs);
         if (!copy.data) {
             // Nothing is kept: the transaction rolls back.
             return copy.refusal;

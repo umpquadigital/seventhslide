@@ -29,6 +29,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/media/convert.hpp>
 #include <seventhslide/session/still_frames.hpp>
+#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/static_media.hpp>
@@ -730,7 +731,10 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "Bake sale.png"));
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "Again"));
-    (void)services->add_item(service_id, model::k_item_type_audio, model::playback_item_data("a1.mp3", "Offering"));
+    // The audio row's copy of its file's fades travels with it.
+    auto offering = model::playback_item_data("a1.mp3", "Offering");
+    offering[std::string(model::k_audio_fades_key)] = {{"fade_out_ms", 2500}};
+    (void)services->add_item(service_id, model::k_item_type_audio, offering);
     (void)services->add_item(service_id, model::k_item_type_video, model::playback_item_data("gone.mp4", "Gone"));
     model::BiblePassage passage;
     passage.book = "John";
@@ -763,6 +767,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     CHECK(rows[0].files == rows[1].files);  // one file for both rows
     CHECK(rows[0].files[0] == "Media/01 Bake sale.png");  // its extension once
     CHECK(rows[3].files.empty());            // the row goes without its file
+    CHECK(rows[2].data.at("audio_fades") == nlohmann::json{{"fade_out_ms", 2500}});
     CHECK(opened->items.size() == 2);        // the Bible passage and the Freeform
     std::size_t media_entries = 0;
     for (const auto& e : opened->package->entries()) {
@@ -789,6 +794,7 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     REQUIRE(imported.size() == 4);  // the two pictures, the audio, the video without its file
     CHECK(imported[0].data["filename"] == imported[1].data["filename"]);
     CHECK(imported[3].data["filename"] == "");
+    CHECK(imported[2].data["audio_fades"] == nlohmann::json{{"fade_out_ms", 2500}});
     CHECK(result.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("John 3:16")));
     CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
 }

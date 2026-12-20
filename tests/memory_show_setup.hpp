@@ -75,7 +75,6 @@ public:
     }
     [[nodiscard]] bool keeps_loops() const override { return loops; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override { return priority; }
-    [[nodiscard]] bool hears_file_fades() const override { return true; }
     [[nodiscard]] bool keeps_mix() const override { return keep_mix; }
     [[nodiscard]] std::optional<library::LibraryMix> mix() override { return kept_mix; }
     [[nodiscard]] bool listen_kept() const override { return kept_mix.has_value(); }

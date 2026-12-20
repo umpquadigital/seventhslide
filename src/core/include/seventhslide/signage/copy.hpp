@@ -54,14 +54,12 @@ struct ProgramCopy {
 
 /// The copy, for a program whose outputs are ``program_outputs``, of an item
 /// of ``item_type`` whose service row data would be ``data``, in a library
-/// whose outputs are ``library_outputs``. ``file_fades`` is the fades its
-/// audio file sets (``model::set_audio_fades``), for an audio item. Refused for
-/// a divider, which is not an entry, and for a Freeform with no slides for
-/// any output of the program's shape.
+/// whose outputs are ``library_outputs``. Refused for a divider, which is not
+/// an entry, and for a Freeform with no slides for any output of the
+/// program's shape.
 [[nodiscard]] ProgramCopy copy_for_program(std::string_view item_type,
                                            nlohmann::json data,
                                            const std::vector<model::OutputConfig>& library_outputs,
-                                           const std::vector<model::OutputConfig>& program_outputs,
-                                           const nlohmann::json& file_fades = nlohmann::json::object());
+                                           const std::vector<model::OutputConfig>& program_outputs);
 
 }  // namespace seventhslide::signage

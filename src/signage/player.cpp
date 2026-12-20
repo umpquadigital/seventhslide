@@ -60,7 +60,6 @@ public:
     void save_stacks(const app::ShowStacks& /*stacks*/) override { refuse(); }
     [[nodiscard]] bool keeps_loops() const override { return true; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override { return program_.theme_priority; }
-    [[nodiscard]] bool hears_file_fades() const override { return false; }
     /// Its levels and mutes are the program's.
     [[nodiscard]] bool keeps_mix() const override { return true; }
     [[nodiscard]] std::optional<library::LibraryMix> mix() override { return program_.mix; }
@@ -222,7 +221,6 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     session.set_stacks(stacks.defs, stacks.type_defaults);
     session.set_theme_priority(program.theme_priority);
     session.set_ccli_licence_number(content.ccli_licence);
-    session.set_audio_file_fades({});
     engine.mixer().open(&show_->setup);
     engine.follow_factories();
 

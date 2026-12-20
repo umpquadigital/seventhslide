@@ -588,12 +588,11 @@ it.
   outputs and stacks are read and kept through it, its theme priority read,
   its Audio Mixer kept, and its `store_key` names what this computer's
   stores keep its destinations, outputs off and Preview stacks under. It
-  names a new output's id, and says whether its stacks each have a Loop and
-  whether its rows hear the library's audio files' fades. `LibrarySetup` is
-  the library's, `SignageSetup` a program's. The controllers that edit a
-  show's outputs, themes and stacks (`ThemeController`,
-  `OutputSettingsController`, `StackController`) go through it, never
-  through the library's tables or settings.
+  names a new output's id, and says whether its stacks each have a Loop.
+  `LibrarySetup` is the library's, `SignageSetup` a program's. The
+  controllers that edit a show's outputs, themes and stacks
+  (`ThemeController`, `OutputSettingsController`, `StackController`) go
+  through it, never through the library's tables or settings.
 - A rundown's rows are read and kept through `IRundownRows`
   (`rundown_rows.hpp`), which also says what the rundown is called and what
   it sets for every row (`header`). `ServiceRows` is a service's, which

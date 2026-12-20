@@ -16,6 +16,7 @@
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
@@ -389,6 +390,13 @@ namespace {
         for (const char* key : {"autoplay", "loop"}) {
             if (const auto it = data.find(key); it != data.end() && it->is_boolean()) {
                 row.data[key] = *it;
+            }
+        }
+        if (row.kind == model::ContentKind::Audio) {
+            if (const auto it = data.find(model::k_audio_fades_key); it != data.end()) {
+                if (auto kept = model::set_audio_fades(*it); !kept.empty()) {
+                    row.data[std::string(model::k_audio_fades_key)] = std::move(kept);
+                }
             }
         }
         return true;
