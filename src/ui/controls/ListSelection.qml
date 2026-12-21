@@ -31,10 +31,6 @@ QtObject {
     property var keyRoles: sel.keyRole >= 0 ? [sel.keyRole] : []
     /// Keep keys in row order rather than in the order they were picked.
     property bool rowOrder: false
-    /// Rows the view hides (a function of the row, true for one hidden):
-    /// they cannot be selected, so a range or a marquee passes over them.
-    /// Say so (rowsChanged) when what it hides changes.
-    property var hidden: null
     /// The view a marquee is drawn in (its content coordinates).
     property Flickable view: null
     /// For a GridView of tiles: its columns, and a tile's size in its cell
@@ -125,9 +121,16 @@ QtObject {
         return rows
     }
 
+    /// Row ``row`` is hidden by the view: it cannot be selected, so a range
+    /// or a marquee passes over it. A list that hides rows overrides this,
+    /// and calls rowsChanged when what it hides changes.
+    function rowHidden(row) {
+        return false
+    }
+
     /// The key of row ``row``, or null when that row cannot be selected.
     function keyOf(row) {
-        if (!sel.model || row < 0 || row >= sel.model.rowCount() || (sel.hidden && sel.hidden(row)))
+        if (!sel.model || row < 0 || row >= sel.model.rowCount() || sel.rowHidden(row))
             return null
         const k = sel.model.data(sel.model.index(row, 0), sel.keyRole)
         if (k === undefined || k === null || k === "" || (typeof k === "number" && k < 0))

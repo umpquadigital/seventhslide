@@ -42,6 +42,8 @@ Rectangle {
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
         onChanged: root.syncItemType()
+        // What is folded away in a collapsed section.
+        function rowHidden(row) { return itemList.folded(row) }
     }
     readonly property var selectedItemIds: root.itemSelection.keys
     readonly property var selectedItemId: root.itemSelection.current !== null
