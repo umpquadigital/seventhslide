@@ -1136,14 +1136,22 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         conditions.song_copyright = req.extras.song_copyright;
         const auto pos = context_slide_pos(rt, frame.slide_index,
                                            req.mode == SceneMode::Song, title_design);
-        // A song's Upcoming boxes show the lines after this slide.
+        // Upcoming boxes show the lines (verses) after this slide.
         UpcomingSource upcoming;
+        upcoming.transition = timing.content;
         if (req.mode == SceneMode::Song) {
             upcoming.lines = [&rt, slide_index](const theme::BodyOptions& options) {
                 return build::upcoming_lines(rt.layout, slide_index, options.upcoming_shows,
                                              options.upcoming_count);
             };
-            upcoming.transition = timing.content;
+        } else if (req.mode == SceneMode::Bible) {
+            upcoming.lines = [&rt, slide_index,
+                              cited = theme.bible.show_verse_numbers](
+                                 const theme::BodyOptions& options) {
+                return build::bible_upcoming_lines(rt.bible_plan, rt.line_to_slide, slide_index,
+                                                   options.upcoming_shows,
+                                                   options.upcoming_count, cited);
+            };
         }
         auto themed = build_theme_element_objects(
             theme.elements.at(*element_ctx), pos.index, pos.count,

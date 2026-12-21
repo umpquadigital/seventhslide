@@ -104,8 +104,10 @@ struct PictureStandIn {
 /// The lines still to come that a frame's Upcoming boxes show
 /// (``theme::ElementBinding::Upcoming``).
 struct UpcomingSource {
-    /// A box's lines for its options (``build::upcoming_lines`` on a song's
-    /// slide); none, or no function, and the box paints nothing.
+    /// A box's lines for its options, as inline markup (``build::upcoming_lines``
+    /// on a song's slide, ``build::bible_upcoming_lines`` on a passage's);
+    /// none, and the box paints only its frame, if it has one; no function,
+    /// and nothing.
     std::function<std::vector<std::string>(const theme::BodyOptions&)> lines;
     /// How a box with no transition of its own changes: as the slide's words
     /// do.

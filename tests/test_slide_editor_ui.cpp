@@ -959,9 +959,30 @@ TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[u
     w.objects()->selectObject(upcoming_id);
     w.commit("ribbonFontSize", lyrics_size + 7);
     REQUIRE(el("font_size").toInt() == lyrics_size + 7);
-    REQUIRE(QMetaObject::invokeMethod(w.control("sideMatchLyrics"), "clicked"));
+    REQUIRE(QMetaObject::invokeMethod(w.control("sideMatchBody"), "clicked"));
     CHECK(el("font_size").toInt() == lyrics_size);
     CHECK(el("next_count").toInt() == 3);
+
+    // In a Bible design it counts verses, and matches the Bible box.
+    w.open_theme("bible");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+    REQUIRE(w.control("ribbonInsertUpcoming")->property("visible").toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertUpcoming"), "clicked"));
+    REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("upcoming"));
+    CHECK(w.control("sideMatchBody")->property("label").toString() == QStringLiteral("Match Bible box"));
+    const auto options = w.control("sideUpcomingShows")->property("options").toList();
+    REQUIRE(options.size() == 2);
+    CHECK(options[1].toMap().value(QStringLiteral("label")).toString() == QStringLiteral("Next verses"));
+    w.pick("sideUpcomingShows", QStringLiteral("next_lines"));
+    CHECK(w.control("sideUpcomingCount")->property("visible").toBool());
+    const auto upcoming_id_bible = el("id").toString();
+    w.objects()->selectObject(QStringLiteral("te_bible_text"));
+    const auto bible_size = el("font_size").toInt();
+    w.objects()->selectObject(upcoming_id_bible);
+    w.commit("ribbonFontSize", bible_size + 5);
+    REQUIRE(QMetaObject::invokeMethod(w.control("sideMatchBody"), "clicked"));
+    CHECK(w.state->property("errorText").toString().isEmpty());
+    CHECK(el("font_size").toInt() == bible_size);
 }
 
 TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")

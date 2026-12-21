@@ -77,9 +77,10 @@ public:
     [[nodiscard]] freeform::EditResult insert(freeform::ObjectType type, ElementBinding binding,
                                               std::string_view shape_kind = {});
 
-    /// Give the selected Upcoming box the look of the words of the song's
-    /// lyrics box (its type, but not where it anchors them, and its effects),
-    /// as one undo step. Nothing stays linked: either can change after.
+    /// Give the selected Upcoming box the look of the words (their type, but
+    /// not where they anchor, and their effects) of the body box its lines
+    /// come from - the Bible box in a Bible design, else the song's lyrics
+    /// box - as one undo step. Nothing stays linked: either can change after.
     [[nodiscard]] freeform::EditResult match_body_type();
 
     // Theme-wide edits: each is one undo step, and a value the theme already

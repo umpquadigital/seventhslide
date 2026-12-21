@@ -115,7 +115,8 @@ bool binding_fits_context(ElementContext ctx, ElementBinding binding) noexcept
     case ElementBinding::Indicator:
         return ctx == ElementContext::Song;
     case ElementBinding::Upcoming:
-        return ctx == ElementContext::Song || ctx == ElementContext::Titles;
+        return ctx == ElementContext::Song || ctx == ElementContext::Titles
+               || ctx == ElementContext::Bible;
     case ElementBinding::BibleText:
         return ctx == ElementContext::Bible;
     case ElementBinding::Countdown:

@@ -457,4 +457,88 @@ BibleOutputSlides build_bible_slides_for_output(
     return packer.finish();
 }
 
+std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
+                                              const std::vector<int>& line_to_slide,
+                                              int slide_index,
+                                              theme::UpcomingShows shows,
+                                              int count,
+                                              bool citations_shown)
+{
+    // Each chunk in ``plain_lines`` order, with its verse.
+    struct Chunk {
+        std::string_view text;
+        int verse_num = 0;
+        bool opens_verse = false;
+    };
+    std::vector<Chunk> chunks;
+    for (const auto& vc : plan.verses) {
+        for (std::size_t i = 0; i < vc.chunks.size(); ++i) {
+            chunks.push_back({vc.chunks[i], vc.verse_num, i == 0});
+        }
+    }
+    const std::size_t n = std::min(chunks.size(), line_to_slide.size());
+    std::size_t from = 0;
+    bool own = false;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (line_to_slide[i] == slide_index) {
+            from = i + 1;
+            own = true;
+        }
+    }
+    if (!own || from >= n) {
+        return {};
+    }
+    std::size_t to = n;
+    if (shows == theme::UpcomingShows::NextSlide) {
+        to = from;
+        while (to < n && line_to_slide[to] == line_to_slide[from]) {
+            ++to;
+        }
+    }
+    const std::size_t most = shows == theme::UpcomingShows::NextSlide
+                                 ? n
+                                 : static_cast<std::size_t>(std::max(0, count));
+
+    std::vector<std::string> out;
+    std::string verse;
+    const auto flush = [&out, &verse] {
+        for (std::size_t at = 0; at <= verse.size();) {
+            const auto end = std::min(verse.find('\n', at), verse.size());
+            if (end > at) {
+                out.push_back(verse.substr(at, end - at));
+            }
+            at = end + 1;
+        }
+        verse.clear();
+    };
+    std::size_t verses = 0;
+    for (std::size_t i = from; i < to; ++i) {
+        const auto& chunk = chunks[i];
+        if (i == from || chunk.opens_verse) {
+            if (verses == most) {
+                break;
+            }
+            flush();
+            ++verses;
+        }
+        std::string_view piece = chunk.text;
+        if (chunk.opens_verse && !citations_shown) {
+            // As the slide shows it: without its number.
+            const std::string ref = verse_ref(plan.chapter, chunk.verse_num);
+            if (piece == ref) {
+                continue;
+            }
+            if (piece.starts_with(ref + ' ')) {
+                piece.remove_prefix(ref.size() + 1);
+            }
+        }
+        if (!verse.empty()) {
+            verse += ' ';
+        }
+        verse += piece;
+    }
+    flush();
+    return out;
+}
+
 }  // namespace seventhslide::build

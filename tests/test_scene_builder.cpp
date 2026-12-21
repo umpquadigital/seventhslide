@@ -1670,3 +1670,53 @@ TEST_CASE("An app that does not know a box's binding paints nothing for it", "[s
     CHECK(el.object.text.empty());
     CHECK(seventhslide::scene::build_theme_element_objects({el}, 0, 1, {}).empty());
 }
+
+TEST_CASE("An upcoming lines box in a Bible design shows the verses after the slide",
+          "[scene][bible][upcoming]")
+{
+    using seventhslide::freeform::ObjectType;
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
+    using seventhslide::theme::ElementBinding;
+    using seventhslide::theme::make_element;
+    ApproxTextMeasurer measurer;
+    const Transition fade{TransitionType::Fade, 500};
+
+    const auto build_with = [&](bool numbers) {
+        OutputConfig oc = make_song_oc();
+        seventhslide::test::set_look(
+            oc, {{"bible_fluid_verses", false},
+                 {"transitions", seventhslide::test::every_transition(fade)}});
+        auto design = th::design_of(oc);
+        th::element_in(design.bible, "te_bible_text").body.show_verse_numbers = numbers;
+        th::add_element(design.bible, make_element(ObjectType::Text, ElementBinding::Upcoming,
+                                                   "te_next", {1920, 1080}));
+        th::use_design(oc, design);
+        SlideBuildInput in;
+        in.kind = BuildKind::Bible;
+        in.selection.kind = ContentKind::Bible;
+        in.bible.chapter = 1;
+        in.bible.verses = {{1, "In the beginning"}, {2, "And the earth"}};
+        in.outputs = {oc};
+        return build_slides(in, measurer);
+    };
+    const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
+        seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Bible, 1920, 1080,
+                                                   slide, {}};
+        req.measurer = &measurer;
+        return build_scene_frame(req);
+    };
+
+    const auto built = build_with(false);
+    REQUIRE(built.outputs[0].slide_texts.size() == 2);
+    const auto first = frame_at(built, 0);
+    CHECK(element_text(first, "te_next") == "And the earth");
+    for (const auto& so : first.objects) {
+        if (so.id == "te_next") {
+            CHECK(so.transition == fade);
+        }
+    }
+    CHECK(element_text(frame_at(built, 1), "te_next").empty());
+    // With the verse numbers the Bible box shows.
+    CHECK(element_text(frame_at(build_with(true), 0), "te_next") == "1:2 And the earth");
+}

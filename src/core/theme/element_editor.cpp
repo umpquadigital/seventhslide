@@ -157,21 +157,24 @@ EditResult Editor::match_body_type()
 {
     const Element* item = selected_item();
     if (item == nullptr || item->binding != ElementBinding::Upcoming) {
-        return EditResult::fail("Select an upcoming lines box to match it to the lyrics box.");
+        return EditResult::fail("Select an upcoming lines box to match it to the lyrics or Bible box.");
     }
-    // The song's lyrics box, whichever of the song's contexts is edited: a
-    // title design has none of its own.
-    const auto& song = doc_.elements.song;
-    const auto lyrics = std::find_if(song.begin(), song.end(), [](const Element& el) {
-        return el.binding == ElementBinding::Lyrics;
+    // A passage's Bible box; else the song's lyrics box, whichever of the
+    // song's contexts is edited: a title design has none of its own.
+    const bool bible = ctx_ == ElementContext::Bible;
+    const auto& list = bible ? doc_.elements.bible : doc_.elements.song;
+    const auto body = bible ? ElementBinding::BibleText : ElementBinding::Lyrics;
+    const auto source = std::find_if(list.begin(), list.end(), [body](const Element& el) {
+        return el.binding == body;
     });
-    if (lyrics == song.end()) {
-        return EditResult::fail("The song design has no lyrics box to match.");
+    if (source == list.end()) {
+        return EditResult::fail(bible ? "The Bible design has no Bible box to match."
+                                      : "The song design has no lyrics box to match.");
     }
-    const canvas::BoxType type = lyrics->object;
-    const canvas::Effects effects = lyrics->object.effects;
+    const canvas::BoxType type = source->object;
+    const canvas::Effects effects = source->object.effects;
     return mutate_selected([&](Element& el) {
-        // Its words look as the lyrics box's do; where it sits, how it
+        // Its words look as the body box's do; where it sits, how it
         // fills its frame, and what it shows stay its own.
         auto& o = el.object;
         const std::string anchor = o.vertical_align;

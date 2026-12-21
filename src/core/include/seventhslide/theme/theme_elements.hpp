@@ -112,7 +112,7 @@ enum class ElementBinding {
     VideoArea,   // rectangle the live video is fitted into (Image objects)
     ImageArea,   // rectangle a still image is fitted into (Image objects)
     WebArea,     // rectangle a web page is fitted into (Image objects)
-    Upcoming,    // the song's lines still to come (Text objects)
+    Upcoming,    // the song's lines or passage's verses still to come (Text objects)
 };
 
 [[nodiscard]] std::string_view to_string(ElementBinding binding) noexcept;
@@ -120,8 +120,8 @@ enum class ElementBinding {
 
 /// Lyrics / BibleText / VideoArea / ImageArea / WebArea: one per context.
 [[nodiscard]] bool binding_is_exclusive(ElementBinding binding) noexcept;
-/// Insert menu rules: lyrics and indicators on song, upcoming lines on song
-/// and its title slides, passage on bible, the picture area on image, the
+/// Insert menu rules: lyrics and indicators on song, upcoming lines on song,
+/// its title slides and bible, passage on bible, the picture area on image, the
 /// video area and countdown on video, the web area on web, the video area on
 /// live. ``Static`` goes anywhere.
 [[nodiscard]] bool binding_fits_context(ElementContext ctx, ElementBinding binding) noexcept;
@@ -229,20 +229,20 @@ enum class ChordShapes {
 /// What follow-lines paints the lines other than the active one in.
 inline constexpr std::string_view k_default_dim_color = "#888888";
 
-/// What an Upcoming box shows of the lines still to come.
+/// What an Upcoming box shows of the lines (a passage's verses) still to come.
 enum class UpcomingShows {
     /// The next lyric slide's own lines: what is current after the next
-    /// click, title slides passed over.
+    /// click, title slides passed over. In a passage, the next slide's verses.
     NextSlide,
     /// The next lines after the slide's own, as many as the box's count,
-    /// whatever slide or section they are on.
+    /// whatever slide or section they are on. In a passage, verses.
     NextLines,
 };
 
 [[nodiscard]] std::string_view to_string(UpcomingShows shows) noexcept;
 [[nodiscard]] UpcomingShows upcoming_shows_from_string(std::string_view s) noexcept;
 
-/// The most lines an Upcoming box counts out.
+/// The most lines (verses) an Upcoming box counts out.
 inline constexpr int k_max_upcoming_count = 20;
 
 /**
@@ -279,7 +279,7 @@ struct BodyOptions {
 
     // Upcoming
     UpcomingShows upcoming_shows = UpcomingShows::NextSlide;
-    /// How many lines ``UpcomingShows::NextLines`` shows.
+    /// How many lines (verses) ``UpcomingShows::NextLines`` shows.
     int upcoming_count = 2;
 
     [[nodiscard]] bool operator==(const BodyOptions&) const noexcept = default;

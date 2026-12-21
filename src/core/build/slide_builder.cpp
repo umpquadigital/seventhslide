@@ -510,6 +510,7 @@ void build_bible(SlideBuildResult& result,
         rt.line_to_slide = std::move(slides.line_to_slide);
         pad_line_to_slide(rt.line_to_slide, total_lines,
                           std::max(0, static_cast<int>(rt.slide_texts.size()) - 1));
+        rt.bible_plan = plan;
         result.outputs.push_back(std::move(rt));
     }
 }

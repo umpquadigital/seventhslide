@@ -1,11 +1,13 @@
 import QtQuick
 import SeventhSlide
 
-// A theme's upcoming lines box: which lines still to come it shows, and its
-// words matched to the lyrics box's once, on request.
+// A theme's upcoming lines box: which lines (a passage's verses) still to
+// come it shows, and its words matched to the lyrics or Bible box's once, on
+// request.
 SidebarSection {
     id: sec
     required property var side // SlideSidebar
+    readonly property bool bible: sec.dialog.themeContext === "bible"
     visible: sec.side.upcoming
     dialog: sec.side.dialog
     sectionId: "upcoming"
@@ -19,13 +21,13 @@ SidebarSection {
             fieldWidth: 130
             options: [
                 { value: "next_slide", label: qsTr("Next slide") },
-                { value: "next_lines", label: qsTr("Next lines") }
+                { value: "next_lines", label: sec.bible ? qsTr("Next verses") : qsTr("Next lines") }
             ]
         }
     }
     SidebarRow {
         visible: sec.side.sel.next_shows === "next_lines"
-        label: qsTr("Lines")
+        label: sec.bible ? qsTr("Verses") : qsTr("Lines")
         SidebarNumber {
             objectName: "sideUpcomingCount"
             dialog: sec.dialog
@@ -35,9 +37,9 @@ SidebarSection {
     SidebarRow {
         label: qsTr("Look")
         AppButton {
-            objectName: "sideMatchLyrics"
+            objectName: "sideMatchBody"
             size: "compact"
-            label: qsTr("Match lyrics box")
+            label: sec.bible ? qsTr("Match Bible box") : qsTr("Match lyrics box")
             onClicked: sec.dialog.report(sec.dialog.edit.theme.matchBodyType())
         }
     }
