@@ -16,16 +16,38 @@ ScrollPage {
     signal installAsked()
     readonly property ToolsController tools: panel.session.tools
     readonly property YtdlpUpdater ytdlp: panel.tools.ytdlp
+    /// What the tools list knows of the yt-dlp downloads use: the app's own
+    /// copy when it is installed, since that is looked for first, else the
+    /// system's.
+    readonly property var ytdlpTool: panel.tools.tools.find(t => t.name === "yt-dlp") ?? null
     /// A yt-dlp is found somewhere, the app's own or another.
-    readonly property bool ytdlpFound: panel.tools.tools.some(t => t.name === "yt-dlp" && t.found)
-    /// Whether the app's own yt-dlp is installed, and if not, what downloads
-    /// use instead.
-    readonly property string ytdlpState: panel.ytdlp.installed
-        ? qsTr("Installed in the tools folder.")
-        : panel.ytdlpFound
-          ? qsTr("Not installed. Downloads use the yt-dlp listed above, which "
-                 + "SeventhSlide does not update.")
-          : qsTr("Not installed. Downloading needs it.")
+    readonly property bool ytdlpFound: !!panel.ytdlpTool && !!panel.ytdlpTool.found
+    /// That yt-dlp's version, as the tools list read it.
+    readonly property string ytdlpVersion: {
+        if (!panel.ytdlpFound)
+            return qsTr("Not installed")
+        if (panel.ytdlpTool.probing)
+            return qsTr("Checking…")
+        return panel.ytdlpTool.version || qsTr("Found")
+    }
+    /// Under the dedicated binary: an install, update or uninstall going on
+    /// or what it came to, unless the newer build's own row shows it.
+    readonly property string ytdlpInstallNote: {
+        const ours = panel.ytdlp.action === "uninstall"
+                     || (panel.ytdlp.action === "update" && !panel.ytdlp.available)
+        return ours ? panel.ytdlp.status : ""
+    }
+    /// Under yt-dlp's Check for updates: what a check is doing or came to,
+    /// else when the last one was and whether that found the copy current.
+    readonly property string ytdlpCheckState: {
+        if (panel.ytdlp.action === "check" && panel.ytdlp.status.length)
+            return panel.ytdlp.status
+        const last = DateText.momentText(panel.ytdlp.lastChecked)
+        if (!last.length)
+            return qsTr("Not checked yet.")
+        return panel.ytdlp.available ? qsTr("Last checked %1.").arg(last)
+                                     : qsTr("Up to date. Last checked %1.").arg(last)
+    }
     /// Under Check for updates: what a check is doing or came to, else when
     /// the last one was.
     readonly property string updateState: {
@@ -285,14 +307,34 @@ ScrollPage {
         width: panel.columnWidth
 
         SettingRow {
+            label: qsTr("Version")
+            // The version, and under it, as the Programs list puts a path,
+            // which copy it is when it is not the app's own.
+            Column {
+                spacing: 3
+                Text {
+                    anchors.right: parent.right
+                    text: panel.ytdlpVersion
+                    color: panel.ytdlpFound ? Style.textStrong : Style.textCaption
+                    font.pixelSize: Style.fontBody
+                }
+                Text {
+                    anchors.right: parent.right
+                    visible: !panel.ytdlp.installed && panel.ytdlpFound
+                    text: qsTr("System binary")
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontSmall
+                }
+            }
+        }
+        // Install while the app has no copy of its own, even with the
+        // system's found; Uninstall once it has.
+        SettingRow {
             label: qsTr("Dedicated binary")
-            // A check's progress alone; else whether it is installed, then
-            // the last outcome on a line of its own.
-            hint: panel.ytdlp.busy ? panel.ytdlp.status
-                : panel.ytdlp.status.length ? panel.ytdlpState + "\n" + panel.ytdlp.status
-                : panel.ytdlpState
-            hintInk: panel.ytdlp.failed && !panel.ytdlp.busy ? Style.textWarning
-                                                             : Style.textHint
+            // Only an install or uninstall going on, or what it came to.
+            hint: panel.ytdlpInstallNote
+            hintInk: panel.ytdlp.failed && !panel.ytdlp.busy && panel.ytdlpInstallNote.length
+                     ? Style.textWarning : Style.textHint
             Row {
                 spacing: 6
                 // Not while a version is read: Windows will not delete a
@@ -306,18 +348,61 @@ ScrollPage {
                     onClicked: panel.ytdlp.uninstall()
                 }
                 AppButton {
+                    visible: !panel.ytdlp.installed
                     size: "control"
-                    label: panel.ytdlp.installed ? qsTr("Check for updates") : qsTr("Install")
+                    primary: true
+                    label: qsTr("Install")
                     enabled: !panel.ytdlp.busy
                     onClicked: panel.ytdlp.update()
                 }
             }
         }
         SettingRow {
-            label: qsTr("Update automatically")
+            visible: panel.ytdlp.installed
+            label: qsTr("Check for updates")
+            hint: panel.ytdlpCheckState
+            hintInk: panel.ytdlp.failed && !panel.ytdlp.busy && panel.ytdlp.action === "check"
+                     ? Style.textWarning : Style.textHint
+            AppButton {
+                size: "control"
+                label: qsTr("Check now")
+                enabled: !panel.ytdlp.busy
+                onClicked: panel.ytdlp.check()
+            }
+        }
+        SettingRow {
+            visible: panel.ytdlp.installed
+            label: qsTr("Query automatically")
             ToggleSwitch {
-                checked: panel.ytdlp.autoUpdate
-                onToggled: panel.ytdlp.autoUpdate = !panel.ytdlp.autoUpdate
+                checked: panel.ytdlp.autoCheck
+                onToggled: panel.ytdlp.autoCheck = !panel.ytdlp.autoCheck
+            }
+        }
+    }
+
+    // A newer build, in a group of its own under the settings.
+    Item {
+        width: 1
+        height: 12
+        visible: panel.ytdlp.available
+    }
+    GroupList {
+        width: panel.columnWidth
+        visible: panel.ytdlp.available
+
+        SettingRow {
+            label: panel.ytdlp.latestVersion.length
+                   ? qsTr("yt-dlp %1 is available").arg(panel.ytdlp.latestVersion)
+                   : qsTr("A newer yt-dlp is available")
+            hint: panel.ytdlp.action === "update" ? panel.ytdlp.status : ""
+            hintInk: panel.ytdlp.failed && !panel.ytdlp.busy ? Style.textWarning
+                                                             : Style.textHint
+            AppButton {
+                size: "control"
+                primary: true
+                label: qsTr("Update")
+                enabled: !panel.ytdlp.busy
+                onClicked: panel.ytdlp.update()
             }
         }
     }

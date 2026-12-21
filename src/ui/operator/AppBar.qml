@@ -516,6 +516,22 @@ Rectangle {
                 font.pixelSize: Style.fontSmall
             }
         }
+        // A newer build of the app's own yt-dlp, found by a check. Like the
+        // app's, it only waits here, for Settings' Update button.
+        BarButton {
+            objectName: "ytdlpUpdateButton"
+            icon: "download"
+            dot: true
+            visible: !!bar.session && bar.session.tools.ytdlp.available
+            enabled: !!bar.session && bar.session.ready
+            onClicked: bar.updatesRequested()
+
+            Text {
+                text: qsTr("yt-dlp update")
+                color: Style.textCaption
+                font.pixelSize: Style.fontSmall
+            }
+        }
         BarButton {
             icon: "settings"
             enabled: !!bar.session && bar.session.ready

@@ -17,8 +17,6 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/platform/tools.hpp>
 
-#include <QDateTime>
-#include <QSettings>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
@@ -65,7 +63,8 @@ struct Library {
     SessionFacade facade;
 
     /// yt-dlp installed as the system's (or, with ``managed``, as the app's
-    /// own copy, freshly checked so no test goes online).
+    /// own copy, its releases a folder that is not there, so no test goes
+    /// online).
     explicit Library(const std::string& script = fake_ytdlp(), bool managed = false)
     {
         seventhslide::test::ensure_qt_application();
@@ -83,7 +82,6 @@ struct Library {
         auto& updater = *facade.tools()->ytdlp();
         updater.set_release_base(QUrl::fromLocalFile(
             QString::fromStdString((dir.path / "no-release").string()) + QStringLiteral("/")));
-        QSettings().setValue(QStringLiteral("tools/ytdlpChecked"), QDateTime::currentDateTimeUtc());
     }
 
     QVariantMap lookup(const QString& url)
@@ -270,13 +268,13 @@ TEST_CASE("A download can be stopped, and leaves nothing behind", "[app][downloa
     CHECK_FALSE(download.downloading());
 }
 
-TEST_CASE("A download waiting for yt-dlp's check stops at once when stopped", "[app][download]")
+TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "[app][download]")
 {
     Library lib(fake_ytdlp(), true);
-    // The app's own copy is due a check, and the check gets no answer.
+    // The app's own copy is being updated, and the update gets no answer.
     seventhslide::test::SilentServer github;
     lib.facade.tools()->ytdlp()->set_release_base(github.url());
-    QSettings().remove(QStringLiteral("tools/ytdlpChecked"));
+    lib.facade.tools()->ytdlp()->update();
     auto& download = *lib.facade.download();
     QSignalSpy spy(&download, &DownloadController::downloadFinished);
     const qint64 id = download.downloadUrl(QStringLiteral("https://v.example/abc"), {},
