@@ -22,8 +22,7 @@
 
 namespace seventhslide::remote::protocol {
 
-/// Wire format version. Bumped when a client would misread an older server;
-/// docs/REMOTE_PROTOCOL.md describes the current one.
+/// Wire format version. Bumped when a client would misread an older server.
 inline constexpr int k_protocol_version = 7;
 
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a

@@ -3,12 +3,12 @@
 
 The area controllers share state (OpenLibrary, PreviewResources, a show's
 session and setup) and announce changes by signals; a show's ShowConsole
-decides what follows within the show, and SessionFacade::wire_controllers
-what follows across the library and its shows. A controller that holds another controller is a dependency docs/CODING.md
-has to name. This lists every ``SomethingController&`` or ``*`` a header in
-src/app holds or takes, other than its own class's, and fails on any not in
-ALLOWED. It knows a controller by that name alone: a class that is one, named
-otherwise, is not seen.
+decides what follows within the show, and SessionFacade::wire_controllers what
+follows across the library and its shows. A controller that holds another
+controller is a dependency ALLOWED below has to name. This lists every
+``SomethingController&`` or ``*`` a header in src/app holds or takes, other
+than its own class's, and fails on any not in ALLOWED. It knows a controller
+by that name alone: a class that is one, named otherwise, is not seen.
 
     python3 tools/controller_deps.py    # exit 1 and list each one not allowed
 
@@ -20,7 +20,7 @@ import sys
 
 from _check import blank, report, source_files
 
-# Header -> the controllers it may hold. Keep in step with docs/CODING.md.
+# Header -> the controllers it may hold, and why.
 ALLOWED = {
     # The use cases that reach across areas by what they are. What plays and
     # what a rundown row carries are made by the library tab that holds it;

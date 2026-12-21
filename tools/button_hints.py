@@ -2,13 +2,12 @@
 """Check that every icon-only button says what it does.
 
 A button with a glyph and no label shows the operator only the glyph, and
-tells accessibility tools nothing. ``AppButton.hint`` is the words for it:
-the tip shown while the pointer rests on the button, and its accessible name
-(docs/CODING.md, "Shared controls"). This fails on a button in src/ui's QML,
-an AppButton or any type built on one, that sets ``icon:`` or
-``iconSource:`` and neither ``label:`` nor ``hint:``. The types built on
-AppButton are found from each file's root object and each inline
-``component X: Y``. ALLOWED lists the few buttons, each by its file and
+tells accessibility tools nothing. ``AppButton.hint`` is the words for it: the
+tip shown while the pointer rests on the button, and its accessible name. This
+fails on a button in src/ui's QML, an AppButton or any type built on one, that
+sets ``icon:`` or ``iconSource:`` and neither ``label:`` nor ``hint:``. The
+types built on AppButton are found from each file's root object and each
+inline ``component X: Y``. ALLOWED lists the few buttons, each by its file and
 its ``id``, whose glyph is all there is to say; an entry that matches nothing
 fails too. Comments are not read.
 

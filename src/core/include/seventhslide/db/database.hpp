@@ -1,7 +1,6 @@
 #pragma once
 
 // SQLite access via Qt SQL (QSQLITE).
-// Seam: Qt Core + Qt Sql only - documented boundary for seventhslide_core.
 // No QML. Repositories in this module own domain table access.
 
 #include <cstdint>

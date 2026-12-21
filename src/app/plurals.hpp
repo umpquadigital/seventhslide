@@ -2,7 +2,7 @@
 
 // The English forms of every string that counts with %n ("%n file(s)" reads
 // "1 file" and "3 files"): src/i18n/seventhslide_en.ts, which the build turns
-// into a .qm file inside the program (docs/CODING.md, "Wording"). Held for as
+// into a .qm file inside the program. Held for as
 // long as the application object, from just after it is made.
 
 #include <QTranslator>

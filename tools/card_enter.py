@@ -6,7 +6,7 @@ a file whose root is one, or one declared in a view. A field is a control
 that says when Enter is pressed in it (``signal submitted``: ``DialogField``,
 ``NumberField``, ``FadeRows``), or a type built on one. Every field in a card
 has ``onSubmitted``: the card's ``submit()``, which does nothing while the
-accept is off, or the step the field is for (docs/CODING.md). In a card with
+accept is off, or the step the field is for. In a card with
 no accept (``acknowledge: true``), ``onCommitted`` does too: Enter keeps what
 was typed. This fails on a field that does neither. Comments are not read.
 

@@ -6,7 +6,7 @@ environment: under a single-byte locale ``std::isspace`` takes a UTF-8
 continuation byte for a space and ``std::isalpha`` takes one for a letter,
 and under a Turkish one ``std::tolower('I')`` is not ``'i'``. Text is tested
 with ``util::is_space``, ``is_alpha``, ``is_alnum``, ``is_digit``,
-``is_hex_digit``, ``to_lower`` and the rest (docs/CODING.md, "ASCII text"),
+``is_hex_digit``, ``to_lower`` and the rest,
 which read every byte past ASCII as none of them. This fails on
 ``#include <cctype>`` or ``<ctype.h>`` and on a call of one of <cctype>'s
 functions, with ``std::`` or without, or one passed by its qualified name

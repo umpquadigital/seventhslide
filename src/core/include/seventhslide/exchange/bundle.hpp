@@ -2,8 +2,7 @@
 
 // A Freeform file: one item (.ssff) or several (.ssfb), with the pictures,
 // videos and fonts they use, as one ZIP of stored entries. The two are the
-// same format; an .ssff is a bundle of one. docs/FREEFORM_FILES.md is the
-// reference this is held to.
+// same format; an .ssff is a bundle of one.
 //
 //     manifest.json            what the file holds (Manifest), first
 //     service.json             a service's rundown (Rundown), when it has one

@@ -2,8 +2,8 @@
 """Check that windows and cards end in the one footer.
 
 ``FooterButtons`` is every window's and card's Cancel and accept: one look,
-one width, the accept primary or, when it destroys something, red
-(docs/CODING.md, "Shared controls"). This fails on, in src/ui's QML:
+one width, the accept primary or, when it destroys something, red. This fails
+on, in src/ui's QML:
 
 - an ``AppButton`` labelled ``qsTr("Cancel")`` outside FooterButtons, which
   is a footer made by hand, unless ALLOWED names its file with a reason;

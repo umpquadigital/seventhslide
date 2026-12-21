@@ -265,7 +265,7 @@ if(SEVENTHSLIDE_BUILD_APP)
     # The English forms of every string that counts with %n ("1 file", "3
     # files"), built into applib as :/i18n/seventhslide_en.qm (plurals.hpp).
     # The seventhslide_lupdate target brings src/i18n/seventhslide_en.ts up to
-    # date with the code (docs/CODING.md, "Wording"). lupdate reads the
+    # date with the code. lupdate reads the
     # sources, not what the build makes of them, and not the sync's
     # sync_controller.cpp and Settings pages, which word their own counts.
     find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)

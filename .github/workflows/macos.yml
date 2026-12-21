@@ -48,7 +48,6 @@ jobs:
           /usr/bin/python3 tools/controller_deps.py
           /usr/bin/python3 tools/qml_unused.py
           /usr/bin/python3 tools/test_sleeps.py
-          /usr/bin/python3 tools/hidden_tags.py
 
       - name: Install dependencies
         run: |

@@ -2,8 +2,8 @@
 """Check that what the app says is in sentence case.
 
 A button, a menu item, a card's title, a heading, a placeholder and a file
-chooser's filter each start with a capital and go on in lower case
-(docs/CODING.md, "Wording"). Capitals after the first word are for
+chooser's filter each start with a capital and go on in lower case. Capitals
+after the first word are for
 
   - a name the app gives one of its own windows, Settings pages, panels,
     tabs or theme tiers, as it is titled, and a product's or an example's

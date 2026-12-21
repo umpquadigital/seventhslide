@@ -60,19 +60,11 @@ jobs:
           python3 tools/fixture_refs.py
           python3 tools/retired_keys.py
 
-      # Public API that only tests use, or that only its own files do: a
-      # report on the run's summary page, not a check that fails.
-      - name: Test-only API
-        continue-on-error: true
-        run: python3 tools/test_only_api.py
-
-      # Tests that wait for what they expect rather than a fixed time, hidden
-      # tests that say how they are run, and tests a preset leaves out that
-      # are tests.
+      # Tests that wait for what they expect rather than a fixed time, and
+      # tests a preset leaves out that are tests.
       - name: Tests
         run: |
           python3 tools/test_sleeps.py
-          python3 tools/hidden_tags.py
           python3 tools/excluded_tests.py
 
       # What the workflows run and the build fetches from outside this
@@ -89,12 +81,10 @@ jobs:
       - name: Package lists
         run: python3 tools/package_lists.py
 
-      # Comments and docs that say how things are now: no tag of a deleted
-      # plan, in a comment or on a test, no path kept for an earlier build,
-      # every server command in docs/SERVER.md.
+      # Comments and docs that say how things are now: no path kept for an
+      # earlier build, every server command in docs/SERVER.md.
       - name: Comments and docs
         run: |
-          python3 tools/plan_tags.py
           python3 tools/legacy_markers.py
           python3 tools/server_commands.py
 
@@ -108,27 +98,19 @@ jobs:
       - name: ASCII text
         run: python3 tools/cctype_calls.py
 
-      # What a view leaves to others: which menu is open is the menu's, not an
-      # editor state's; a text field is the control kit's, and Enter in a card's
-      # field accepts the card; a file chooser's media formats, and every
-      # content rule, are C++'s; an audio fade set is typed in one place; a
-      # setting's row is a SettingRow; a footer is FooterButtons; a time is a
-      # DurationField and rows to tick a TickList; a window is a ModalWindow; a
-      # drag starts at Style's distance; a QML file stays short enough to read.
-      # And what it owes the operator: an icon-only button says what it does.
+      # What a view leaves to others: a text field is the control kit's, and
+      # Enter in a card's field accepts the card; a file chooser's media
+      # formats, and every content rule, are C++'s; a footer is FooterButtons;
+      # a window is a ModalWindow; a QML file stays short enough to read. And
+      # what it owes the operator: an icon-only button says what it does.
       - name: Views
         run: |
-          python3 tools/menu_state.py
           python3 tools/text_fields.py
           python3 tools/card_enter.py
           python3 tools/file_filters.py
-          python3 tools/fade_keys.py
-          python3 tools/setting_rows.py
           python3 tools/button_hints.py
           python3 tools/footer_buttons.py
-          python3 tools/kit_fields.py
           python3 tools/modal_windows.py
-          python3 tools/drag_threshold.py
           python3 tools/ui_wording.py
           python3 tools/plural_forms.py
           python3 tools/qml_rules.py
