@@ -3,10 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// General page of the Output window: the output's name, canvas and icon,
-// which stacks and content types it shows, how audio fades on it, and whether
-// global Blank / Freeze reach it. The output is OutputEditState (`dialog`); its
-// Save saves these.
+// General page of the Output window: the output's name, canvas and icon, whose
+// slide breaks it shows, which stacks and content types it shows, how audio
+// fades on it, and whether global Blank / Freeze reach it. The output is
+// OutputEditState (`dialog`); its Save saves these.
 ScrollPage {
     id: panel
 
@@ -131,6 +131,29 @@ ScrollPage {
                 icons: panel.dialog.show ? panel.dialog.show.outputSettings.iconIds() : []
                 current: panel.dialog.editIcon
                 onPicked: function (id) { panel.dialog.editIcon = id }
+            }
+        }
+        // An output can show another's slides as that one shows them: it has
+        // no say in where they break, and words too big for its box shrink.
+        SettingRow {
+            label: qsTr("Slide breaks")
+            hint: panel.dialog.slideBreaksFrom
+                  ? qsTr("Songs and passages break into slides as that output's do. Words too "
+                         + "big for a slide shrink to fit.")
+                  : panel.dialog.slideBreaksShownBy.length > 0
+                    ? qsTr("Its slides are shown on %1, so it keeps its own.")
+                          .arg(panel.dialog.slideBreaksShownBy.join(", "))
+                    : qsTr("It can show the slides another output shows.")
+            OptionField {
+                objectName: "outputSlideBreaks"
+                implicitWidth: Style.fieldLongW
+                value: panel.dialog.slideBreaksFrom
+                options: [{ value: "", label: qsTr("Its own") }].concat(
+                             panel.dialog.slideBreakSources.map(o => ({
+                                 value: o.id,
+                                 label: qsTr("Same as %1").arg(o.name)
+                             })))
+                onPicked: v => panel.dialog.slideBreaksFrom = v
             }
         }
     }

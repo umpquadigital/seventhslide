@@ -1763,3 +1763,37 @@ TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes,
     CHECK(thumb() != without);
     CHECK(kept() == first + 1);
 }
+
+TEST_CASE("An output's General page takes its slide breaks from another output",
+          "[app][outputs][slide_breaks]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* settings = facade.library_show().outputSettings();
+    const QString main = QStringLiteral("Main");
+    const QString stage = QStringLiteral("Stage");
+    REQUIRE(settings->createOutput(stage).value(QStringLiteral("error")).toString().isEmpty());
+    const auto main_id = settings->getOutputSettings(main).value(QStringLiteral("id")).toString();
+    CHECK(settings->getOutputSettings(stage).value(QStringLiteral("slideBreaksFrom")).toString().isEmpty());
+
+    const auto sources = settings->slideBreakSources(stage);
+    REQUIRE(sources.size() == 1);
+    CHECK(sources[0].toMap().value(QStringLiteral("id")).toString() == main_id);
+    CHECK(sources[0].toMap().value(QStringLiteral("name")).toString() == main);
+
+    const auto saved =
+        settings->updateOutputSettings(stage, {{QStringLiteral("slideBreaksFrom"), main_id}});
+    REQUIRE(saved.value(QStringLiteral("error")).toString().isEmpty());
+    CHECK(settings->getOutputSettings(stage).value(QStringLiteral("slideBreaksFrom")).toString()
+          == main_id);
+    // Main is followed, so it breaks its own, and says by whom.
+    CHECK(settings->slideBreakSources(main).isEmpty());
+    CHECK(settings->getOutputSettings(main).value(QStringLiteral("slideBreaksShownBy")).toStringList()
+          == QStringList{stage});
+    const auto refused = settings->updateOutputSettings(
+        main, {{QStringLiteral("slideBreaksFrom"),
+                settings->getOutputSettings(stage).value(QStringLiteral("id"))}});
+    CHECK(refused.value(QStringLiteral("error")).toString()
+          == QStringLiteral("Stage takes its slide breaks from another output."));
+}

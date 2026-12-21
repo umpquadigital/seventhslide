@@ -348,6 +348,12 @@ TEST_CASE("An upcoming lines box shows the next slide's own lines", "[layout][so
     CHECK(upcoming_lines(titled, 1, UpcomingShows::NextLines, 5) == Lines{"c"});
     CHECK(upcoming_lines(titled, 2, UpcomingShows::NextSlide, 2) == Lines{"c"});
     CHECK(upcoming_lines(titled, 2, UpcomingShows::NextLines, 5) == Lines{"c"});
+
+    // A slide with no lines of its own (another output's breaks make it, for
+    // a line only that one shows) goes on from the slide before it.
+    const auto gap = layout_of({"a", "b", "c"}, {group({0}, 1), group({}, 0), group({1, 2}, 2)});
+    CHECK(upcoming_lines(gap, 1, UpcomingShows::NextLines, 2) == Lines{"b", "c"});
+    CHECK(upcoming_lines(gap, 1, UpcomingShows::NextSlide, 2) == Lines{"b", "c"});
 }
 
 TEST_CASE("An upcoming lines box counts the lines after the slide's own", "[layout][song][upcoming]")

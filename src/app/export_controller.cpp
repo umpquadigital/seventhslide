@@ -178,8 +178,10 @@ struct StillEntry {
 
 /// Everything an image export reads, copied off the session and library.
 struct StillsJob {
-    /// The outputs exported, in order.
+    /// The outputs laid out, in order: those exported, after the ``lead_only``
+    /// laid out first only for the slide breaks one of them shows.
     std::vector<model::OutputConfig> outputs;
+    std::size_t lead_only = 0;
     std::vector<std::string> theme_priority;
     std::string ccli_licence_number;
     theme::OutputThemeMap service_themes;
@@ -223,9 +225,9 @@ struct LaidOut {
         }
         auto stills = session::still_frames(job.entries[i].source, ctx);
         std::size_t frames = 0;
-        for (const auto& output : stills) {
-            frames += output.frames.size();
-            most_slides = std::max(most_slides, output.frames.size());
+        for (std::size_t o = job.lead_only; o < stills.size(); ++o) {
+            frames += stills[o].frames.size();
+            most_slides = std::max(most_slides, stills[o].frames.size());
         }
         if (frames == 0) {
             ++out.skipped;
@@ -269,16 +271,16 @@ struct LaidOut {
 
     // A folder per output when there are several, named as the outputs are.
     std::vector<std::string> folders(job.outputs.size());
-    if (job.outputs.size() > 1) {
+    if (job.outputs.size() - job.lead_only > 1) {
         std::unordered_set<std::string> taken;
-        for (std::size_t o = 0; o < job.outputs.size(); ++o) {
+        for (std::size_t o = job.lead_only; o < job.outputs.size(); ++o) {
             folders[o] = claim_name(taken, util::portable_file_name(job.outputs[o].name, "Output"), "")
                          + "/";
         }
     }
 
     std::size_t done = 0;
-    for (std::size_t o = 0; o < job.outputs.size(); ++o) {
+    for (std::size_t o = job.lead_only; o < job.outputs.size(); ++o) {
         const auto canvas = model::output_canvas(job.outputs[o]);
         for (std::size_t k = 0; k < laid.size(); ++k) {
             auto& frames = laid[k].stills[o].frames;
@@ -354,6 +356,14 @@ struct LaidOut {
         job.outputs = session.outputs();
     } else if (const auto* oc = model::find_output_by_id(session.outputs(), output_id.toStdString())) {
         job.outputs = {*oc};
+        // One showing another's slide breaks is laid out beside it, as it plays.
+        const auto* lead = oc->slide_breaks_from.empty()
+                               ? nullptr
+                               : model::find_output_by_id(session.outputs(), oc->slide_breaks_from);
+        if (lead != nullptr && lead->slide_breaks_from.empty()) {
+            job.outputs.insert(job.outputs.begin(), *lead);
+            job.lead_only = 1;
+        }
     } else {
         return refusal::output_gone();
     }

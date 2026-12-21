@@ -89,21 +89,33 @@ struct OutputGeneral {
     bool exempt_from_global_freeze = false;
     std::string icon{k_default_output_icon};
     AudioFades audio_fades{};
+    /// ``OutputConfig::slide_breaks_from``.
+    std::string slide_breaks_from;
 };
 
 /// ``oc``'s general settings, to change and pass back to update_output_settings.
 [[nodiscard]] OutputGeneral output_general(const OutputConfig& oc);
 
+/// Why the output at ``index`` cannot take its slide breaks from output
+/// ``id``, or empty when it can (an empty ``id``, its own, always can). The
+/// one it takes them from is another output that breaks its own; one that
+/// others take theirs from breaks its own.
+[[nodiscard]] std::string slide_break_problem(const std::vector<OutputConfig>& outputs,
+                                              std::size_t index,
+                                              std::string_view id);
+
 /// Apply ``general`` to ``oc`` (at ``index`` in ``all``), leaving its themes.
-/// The name is sanitised and made unique; a canvas out of range is refused and
-/// changes nothing; an unknown icon becomes the default.
+/// The name is sanitised and made unique; a canvas out of range, or slide
+/// breaks it cannot take (``slide_break_problem``), is refused and changes
+/// nothing; an unknown icon becomes the default.
 [[nodiscard]] OutputMutationResult update_output_settings(OutputConfig& oc,
                                                           const std::vector<OutputConfig>& all,
                                                           std::size_t index,
                                                           OutputGeneral general);
 
 /// Remove by index, the last one too: a library may have no outputs. Caller
-/// deletes owned theme assets.
+/// deletes owned theme assets. Outputs that took their slide breaks from it
+/// break their own.
 [[nodiscard]] OutputMutationResult remove_output(std::vector<OutputConfig>& outputs,
                                                  std::size_t index);
 

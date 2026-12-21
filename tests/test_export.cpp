@@ -4,6 +4,7 @@
 #include "file_test_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
+#include "theme_test_helpers.hpp"
 
 #include "export_controller.hpp"
 #include "media_controller.hpp"
@@ -430,6 +431,38 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
                 .toBool());
     CHECK(names_of(read_zip(read_file(one)))
           == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
+}
+
+TEST_CASE("Export of one output that shows another's slide breaks draws its slides",
+          "[export][app][slide_breaks]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    // The hall shows a line a slide; the main screen shows its slides.
+    auto outputs = facade.library_show().session().outputs();
+    auto hall = outputs.front();
+    hall.id = "out-hall";
+    hall.name = "Hall";
+    seventhslide::test::set_look(hall, {{"font_size", 48}, {"height_px", 60}});
+    outputs.front().slide_breaks_from = "out-hall";
+    outputs.push_back(hall);
+    facade.set_outputs(outputs);
+    auto song = two_verse_song();
+    const auto id = facade.song_repo()->insert(song);
+
+    auto& exporter = *facade.exporter();
+    const auto file = tmp.path / "main.zip";
+    const auto result = wait_for_export(
+        exporter, exporter.exportSongImages(QVariantList{QVariant::fromValue<qint64>(id)},
+                                            QString::fromStdString(outputs.front().id),
+                                            url_of(file)));
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    // Its own way it would show two; the hall's alone is not exported.
+    CHECK(names_of(read_zip(read_file(file)))
+          == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png",
+                                      "01-03 Test Song.png", "01-04 Test Song.png"});
 }
 
 TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")

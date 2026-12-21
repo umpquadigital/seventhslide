@@ -177,12 +177,15 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
  *
  * The single owner of song layout -> rows: the audience frame and the theme
  * designer's sample both go through here. An out-of-range group yields the box
- * with no lines; ``show_lyrics`` is the caller's decision.
+ * with no lines; ``show_lyrics`` is the caller's decision. ``rewrap``: every
+ * line is wrapped again at the box, none kept as layout wrapped it (``theme``
+ * is not the one it was laid out in: its type shrunk to fit).
  */
 [[nodiscard]] SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
                                                      const theme::ResolvedTheme& theme,
                                                      int group_index,
-                                                     layout::ITextMeasurer* measurer);
+                                                     layout::ITextMeasurer* measurer,
+                                                     bool rewrap = false);
 
 /// Build one paint frame (song / bible / freeform / empty / blank).
 [[nodiscard]] SceneFrame build_scene_frame(const SceneFrameRequest& req);

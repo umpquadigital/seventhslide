@@ -133,6 +133,7 @@ add_library(seventhslide_core STATIC
     layout/overlays.cpp
     layout/qt_font_faces.cpp
     layout/qt_text_measurer.cpp
+    layout/shrink_fit.cpp
     layout/slide_grouper.cpp
     layout/song_key.cpp
     layout/text_measurer.cpp
