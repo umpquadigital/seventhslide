@@ -157,14 +157,13 @@ public:
     // --- per-stack auto-advance ---
     // Owned by Session rather than ControllerColumn.qml so the web remote can
     // both see and drive it, and so a stack keeps its timer across a focus
-    // change. New settings count the interval from now. Empty return = ok.
+    // change. It steps through the item the stack shows. New settings count
+    // the interval from now. Empty return = ok.
     Q_INVOKABLE [[nodiscard]] QString setAutoAdvance(const QString& stack_id,
                                                      bool enabled,
                                                      int interval_sec,
-                                                     bool loop,
-                                                     bool through,
-                                                     bool stop_at_dividers);
-    /// {enabled, intervalSec, loop, through, stopAtDividers} for one stack,
+                                                     bool loop);
+    /// {enabled, intervalSec, loop} for one stack,
     /// always every field: a stack with no settings of its own, or no stack,
     /// has the defaults (``session::AutoAdvanceState``).
     Q_INVOKABLE [[nodiscard]] QVariantMap autoAdvanceFor(const QString& stack_id) const;

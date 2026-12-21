@@ -35,6 +35,26 @@ struct StackAdvance {
     [[nodiscard]] bool operator==(const StackAdvance&) const noexcept = default;
 };
 
+/// What times the steps of a show's stacks: its advance clock, however its
+/// driver keeps it (AdvanceClock). Whatever lands items on the stacks (a
+/// played section, a schedule) tells it so.
+class IStepTimer {
+public:
+    IStepTimer() = default;
+    virtual ~IStepTimer() = default;
+    IStepTimer(const IStepTimer&) = delete;
+    IStepTimer& operator=(const IStepTimer&) = delete;
+    IStepTimer(IStepTimer&&) = delete;
+    IStepTimer& operator=(IStepTimer&&) = delete;
+
+    /// Stack ``stack_id``'s auto-advance was just set
+    /// (``AdvanceClock::reset``).
+    virtual void settings_set(std::string_view stack_id) = 0;
+    /// What stack ``stack_id`` shows just came in by other than a step
+    /// (``AdvanceClock::restart``).
+    virtual void came_in(std::string_view stack_id) = 0;
+};
+
 class AdvanceClock {
 public:
     /// Milliseconds on the driver's steady clock.

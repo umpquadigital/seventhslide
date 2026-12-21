@@ -32,7 +32,7 @@ using seventhslide::session::Session;
 using seventhslide::signage::EntryProblem;
 using seventhslide::signage::EntryTiming;
 using seventhslide::signage::Instant;
-using seventhslide::signage::IStepTimer;
+using seventhslide::session::IStepTimer;
 using seventhslide::signage::Runner;
 
 namespace {

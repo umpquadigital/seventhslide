@@ -23,6 +23,7 @@
 #include "profile_controller.hpp"
 #include "programs_controller.hpp"
 #include "rundown_controller.hpp"
+#include "section_controller.hpp"
 #include "service_item_model.hpp"
 #include "session_facade.hpp"
 #include "stack_controller.hpp"

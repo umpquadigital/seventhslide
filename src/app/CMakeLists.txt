@@ -39,6 +39,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     signage_entry_rows.cpp
     signage_time.cpp
     rundown_controller.cpp
+    section_controller.cpp
     service_rows.cpp
     song_editor_fields.cpp
     shipped_bibles.cpp

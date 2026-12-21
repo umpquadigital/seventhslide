@@ -1,0 +1,486 @@
+// A service's sections played as a whole (session::SectionPlay): each item
+// after the one before, on its own stack, paced by its divider, on a clock
+// the test keeps.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "counting_player.hpp"
+#include "theme_test_helpers.hpp"
+
+#include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/section.hpp>
+#include <seventhslide/model/stack.hpp>
+#include <seventhslide/session/advance_clock.hpp>
+#include <seventhslide/session/section_play.hpp>
+#include <seventhslide/session/session.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <vector>
+
+using nlohmann::json;
+using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::model::OutputConfig;
+using seventhslide::model::Section;
+using seventhslide::model::ServiceItem;
+using seventhslide::session::AdvanceClock;
+using seventhslide::session::IStepTimer;
+using seventhslide::session::SectionPlay;
+using seventhslide::session::Session;
+using seventhslide::session::StackSide;
+
+namespace {
+
+using Ms = AdvanceClock::Ms;
+constexpr Ms k_second = 1000;
+
+ServiceItem divider(std::int64_t id, Section section = {})
+{
+    ServiceItem item;
+    item.item_id = id;
+    item.item_type = std::string(seventhslide::model::k_item_type_divider);
+    item.data = {{"title", "Section " + std::to_string(id)}};
+    seventhslide::model::set_section(item.data, section);
+    return item;
+}
+
+/// A song of ``slides`` slides.
+ServiceItem song(std::int64_t id, int slides)
+{
+    std::string lyrics = "---[Verse:1]---\n";
+    for (int i = 0; i < slides; ++i) {
+        lyrics += "Line " + std::to_string(i + 1) + "\n[---][---]\n";
+    }
+    ServiceItem item;
+    item.item_id = id;
+    item.item_type = "song";
+    item.data = {{"title", "Song " + std::to_string(id)}, {"lyrics", lyrics}, {"verse_order", "v1"}};
+    return item;
+}
+
+ServiceItem picture(std::int64_t id)
+{
+    ServiceItem item;
+    item.item_id = id;
+    item.item_type = "image";
+    item.data = {{"filename", "picture" + std::to_string(id) + ".jpg"}};
+    return item;
+}
+
+/// Video or sound (``type``); ``extra`` its other data (``loop``, ``autoplay``).
+ServiceItem media(std::int64_t id, const char* type, json extra = json::object())
+{
+    ServiceItem item;
+    item.item_id = id;
+    item.item_type = type;
+    item.data = {{"filename", "file" + std::to_string(id)}};
+    item.data.update(extra);
+    return item;
+}
+
+/// A show with Main (songs, video), Lobby in front of it (pictures) and
+/// Music (sound), playing sections on the test's clock as the app does:
+/// steps at their deadlines, a check after each change.
+struct Show final : IStepTimer {
+    ApproxTextMeasurer measurer;
+    Session session{measurer};
+    AdvanceClock clock;
+    seventhslide::test::Players players;
+    Ms now = 0;
+    std::string main;
+    std::string lobby;
+    std::string music;
+    SectionPlay play{session, *this};
+
+    Show()
+    {
+        OutputConfig oc;
+        oc.name = "Main";
+        seventhslide::test::set_look(oc, {{"width_px", 800}, {"height_px", 600}, {"video_enabled", true}});
+        session.set_outputs({oc});
+        main = session.focused_stack_id();
+        auto stacks = session.stack_defs();
+        const auto added_lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
+        REQUIRE(added_lobby.ok);
+        lobby = added_lobby.id;
+        const auto added_music = seventhslide::model::add_stack(stacks, "Music", "music");
+        REQUIRE(added_music.ok);
+        music = added_music.id;
+        auto defaults = session.type_defaults();
+        defaults.for_type("image") = lobby;
+        defaults.for_type("audio") = music;
+        session.set_stacks(stacks, defaults);
+        session.set_players(players.source());
+    }
+
+    void settings_set(std::string_view stack_id) override { clock.reset(session, stack_id, now); }
+    void came_in(std::string_view stack_id) override { clock.restart(session, stack_id, now); }
+
+    void open(std::vector<ServiceItem> rows) { session.open_service(1, {}, std::move(rows)); }
+
+    bool start(std::int64_t divider_id)
+    {
+        const bool ok = play.start(divider_id);
+        session.attach_players();
+        return ok;
+    }
+
+    /// Look again after a change, as the app does once it is done.
+    void settle()
+    {
+        if (play.check()) {
+            session.attach_players();
+        }
+    }
+
+    /// Play on until ``until``.
+    void drive(Ms until)
+    {
+        settle();
+        while (true) {
+            const auto due = clock.next_due(session);
+            if (!due || *due > until) {
+                now = std::max(now, until);
+                return;
+            }
+            now = std::max(now, *due);
+            play.stepped(clock.run(session, now));
+            settle();
+        }
+    }
+
+    /// The item ``stack`` shows live.
+    [[nodiscard]] std::optional<std::int64_t> on(const std::string& stack) const
+    {
+        return session.find_stack(stack)->program.service_item_id();
+    }
+    [[nodiscard]] int line(const std::string& stack) const
+    {
+        return session.find_stack(stack)->program.player().line_cursor();
+    }
+    [[nodiscard]] bool advancing(const std::string& stack) const
+    {
+        return session.auto_advance(stack).enabled;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A section shows each slide for its time, then plays its next item", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), song(2, 3), song(3, 2), divider(4), song(5, 1)});
+    show.session.set_focused_stack_id(show.lobby);
+    REQUIRE(show.start(1));
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+    CHECK(show.on(show.main) == 2);
+    // Played from the divider, the operator's place is left alone.
+    CHECK(show.session.focused_stack_id() == show.lobby);
+
+    show.drive(8 * k_second);
+    CHECK(show.line(show.main) == 1);
+    show.drive(24 * k_second - 1);
+    CHECK(show.on(show.main) == 2);
+    show.drive(24 * k_second);
+    CHECK(show.on(show.main) == 3);
+    CHECK(show.line(show.main) == 0);
+
+    // Without Loop it stops after its last item, which stays, and does not
+    // go on into the next section.
+    show.drive(10 * 60 * k_second);
+    CHECK(show.on(show.main) == 3);
+    CHECK(show.line(show.main) == 1);
+    CHECK(show.play.playing().empty());
+    CHECK_FALSE(show.advancing(show.main));
+}
+
+TEST_CASE("A section's time is its divider's", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.advance_ms = 3 * static_cast<int>(k_second)}), picture(2), picture(3)});
+    REQUIRE(show.start(1));
+    show.drive(3 * k_second - 1);
+    CHECK(show.on(show.lobby) == 2);
+    show.drive(3 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+}
+
+TEST_CASE("Each item plays on its own stack, and what an earlier one showed stays", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), media(2, "audio", {{"loop", true}}), picture(3), song(4, 1)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.music) == 2);
+    auto& sound = show.players.audio_of(show.session.find_stack(show.music)->program);
+
+    // Looping music shows for the section's time like a picture, then plays
+    // on under what comes after it.
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(16 * k_second);
+    CHECK(show.on(show.main) == 4);
+    CHECK(show.on(show.lobby) == 3);
+    CHECK(show.on(show.music) == 2);
+    CHECK(sound.unloads == 0);
+    CHECK(sound.pauses == 0);
+}
+
+TEST_CASE("A video or sound that stops at its end plays to it", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), media(2, "video"), media(3, "audio"), picture(4)});
+    REQUIRE(show.start(1));
+    CHECK_FALSE(show.advancing(show.main));
+    // The app loads what the session hands out.
+    auto& clip = show.players.video_of(show.session.find_stack(show.main)->program);
+    REQUIRE(clip.load("file2", false));
+
+    // However long it runs, it holds the section.
+    show.drive(10 * 60 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.on(show.music) == std::nullopt);
+    clip.end();
+    show.drive(show.now);
+    CHECK(show.on(show.music) == 3);
+
+    auto& sound = show.players.audio_of(show.session.find_stack(show.music)->program);
+    REQUIRE(sound.load("file3", false));
+    show.drive(show.now + 10 * 60 * k_second);
+    CHECK(show.on(show.lobby) == std::nullopt);
+    sound.end();
+    show.drive(show.now);
+    CHECK(show.on(show.lobby) == 4);
+}
+
+TEST_CASE("A video that waits to be played shows for the section's time", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), media(2, "video", {{"autoplay", false}}), picture(3)});
+    REQUIRE(show.start(1));
+    CHECK(show.advancing(show.main));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+}
+
+TEST_CASE("With Loop a section starts again after its last item", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.loop = true}), song(2, 2), picture(3), divider(4), song(5, 1)});
+    REQUIRE(show.start(1));
+    show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(24 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.line(show.main) == 0);
+    show.drive(40 * k_second);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+    CHECK(show.advancing(show.lobby));
+}
+
+TEST_CASE("A section of one item with Loop shows it again", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.loop = true}), song(2, 2)});
+    REQUIRE(show.start(1));
+    show.drive(16 * k_second);
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.line(show.main) == 0);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+    CHECK(show.advancing(show.main));
+}
+
+TEST_CASE("Rows that went live with an item are not played again after it", "[session][section]")
+{
+    Show show;
+    auto first = song(2, 1);
+    seventhslide::model::set_service_item_also_play(first, {3});
+    show.open({divider(1), first, picture(3), picture(4)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.main) == 2);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 4);
+}
+
+TEST_CASE("A row that went live with an earlier item is passed over", "[session][section]")
+{
+    Show show;
+    auto first = song(2, 1);
+    seventhslide::model::set_service_item_also_play(first, {4});
+    show.open({divider(1), first, picture(3), picture(4), picture(5)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.lobby) == 4);
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 5);
+}
+
+TEST_CASE("A section stops when its stack's auto-advance is set by anyone else", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), song(2, 3), song(3, 1)});
+    REQUIRE(show.start(1));
+    seventhslide::session::AutoAdvanceState mine;
+    mine.enabled = true;
+    mine.interval_ms = 3000;
+    SECTION("its time")
+    {
+    }
+    SECTION("switched off")
+    {
+        mine.enabled = false;
+    }
+    show.session.set_auto_advance(show.main, mine);
+    show.settings_set(show.main);
+    show.settle();
+    CHECK(show.play.playing().empty());
+    // What they set stands.
+    CHECK(show.session.auto_advance(show.main) == mine);
+    show.drive(60 * k_second);
+    CHECK(show.on(show.main) == 2);
+}
+
+TEST_CASE("A divider keeps how its section plays, within its limits", "[model][section]")
+{
+    using seventhslide::model::section_of;
+    auto row = divider(1);
+    CHECK(section_of(row) == Section{});
+    // The defaults are not written.
+    CHECK_FALSE(row.data.contains("advance_ms"));
+    CHECK_FALSE(row.data.contains("loop"));
+    seventhslide::model::set_section(row.data, {.advance_ms = 1, .loop = true});
+    CHECK(section_of(row) == Section{.advance_ms = seventhslide::model::k_section_advance_min_ms, .loop = true});
+    row.data["advance_ms"] = 99999999;
+    CHECK(section_of(row).advance_ms == seventhslide::model::k_section_advance_max_ms);
+    // Only a divider keeps one.
+    auto other = song(2, 1);
+    other.data["loop"] = true;
+    CHECK(section_of(other) == Section{});
+}
+
+TEST_CASE("A section stops when the operator puts something else on its stack", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), song(2, 3), song(3, 1), divider(4), song(5, 1)});
+    REQUIRE(show.start(1));
+    show.drive(5 * k_second);
+
+    SECTION("another row")
+    {
+        REQUIRE(show.session.select_service_item(4));
+    }
+    SECTION("a clear")
+    {
+        REQUIRE(show.session.clear_stack(show.main));
+    }
+    show.settle();
+    CHECK(show.play.playing().empty());
+    // What is put there is not paced by the section.
+    CHECK_FALSE(show.advancing(show.main));
+    show.drive(60 * k_second);
+    CHECK(show.on(show.main) != 3);
+}
+
+TEST_CASE("A section stops when an edit takes its item out of it", "[session][section]")
+{
+    Show show;
+    const auto rows = std::vector{divider(1), song(2, 3), song(3, 1), divider(4), song(5, 1)};
+    show.open(rows);
+    REQUIRE(show.start(1));
+    // An edit elsewhere leaves it playing.
+    show.session.replace_service_items({rows[0], rows[1], rows[2], rows[3]});
+    show.settle();
+    REQUIRE(show.play.playing() == std::vector<std::int64_t>{1});
+
+    SECTION("its item taken out")
+    {
+        show.session.replace_service_items({rows[0], rows[2], rows[3], rows[4]});
+    }
+    SECTION("its divider taken out")
+    {
+        show.session.replace_service_items({rows[1], rows[2], rows[3], rows[4]});
+    }
+    SECTION("its item moved to another section")
+    {
+        show.session.replace_service_items({rows[0], rows[2], rows[3], rows[1], rows[4]});
+    }
+    show.settle();
+    CHECK(show.play.playing().empty());
+    CHECK_FALSE(show.advancing(show.main));
+}
+
+TEST_CASE("Sections play side by side, and stop on their own", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.loop = true}), picture(2), picture(3), divider(4), song(5, 3), song(6, 1)});
+    REQUIRE(show.start(1));
+    REQUIRE(show.start(4));
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1, 4});
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    CHECK(show.line(show.main) == 1);
+
+    show.play.stop(1);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{4});
+    CHECK_FALSE(show.advancing(show.lobby));
+    CHECK(show.advancing(show.main));
+    show.drive(24 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    CHECK(show.on(show.main) == 6);
+}
+
+TEST_CASE("A section played on a stack another plays on takes it over", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), song(2, 3), divider(3), song(4, 3)});
+    REQUIRE(show.start(1));
+    REQUIRE(show.start(3));
+    show.settle();
+    CHECK(show.play.playing() == std::vector<std::int64_t>{3});
+    // The stack goes on for the section that holds it.
+    CHECK(show.advancing(show.main));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.main) == 4);
+    CHECK(show.line(show.main) == 1);
+}
+
+TEST_CASE("A section played again starts from its first item", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), picture(2), picture(3)});
+    REQUIRE(show.start(1));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.lobby) == 2);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+}
+
+TEST_CASE("A section with nothing to play does not start", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), divider(2), song(3, 1)});
+    CHECK_FALSE(show.start(1));
+    CHECK_FALSE(show.start(3));   // not a divider
+    CHECK_FALSE(show.start(99));  // not in the service
+    CHECK(show.play.playing().empty());
+    CHECK(show.on(show.main) == std::nullopt);
+}
+
+TEST_CASE("A section plays live past a stack's Preview", "[session][section][preview]")
+{
+    Show show;
+    REQUIRE(show.session.set_preview_stacks({show.main}));
+    show.open({divider(1), song(2, 1), song(3, 1)});
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.main) == 2);
+    show.drive(8 * k_second);
+    CHECK(show.on(show.main) == 3);
+    CHECK(show.session.runtime({show.main, StackSide::Preview})->service_item_id() == std::nullopt);
+}

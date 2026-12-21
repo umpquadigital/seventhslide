@@ -981,13 +981,25 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     CHECK(save_as->property("acceptLabel").toString() == QStringLiteral("Create"));
     REQUIRE(QMetaObject::invokeMethod(save_as, "close"));
 
-    // A divider in the service.
+    // A divider in the service: a dialog of its own, to add one or edit it.
     QObject* service = ui.find_component("ServicePanel");
     REQUIRE(service != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(service, "openDividerDialog", Q_ARG(QVariant, QStringLiteral("add"))));
-    CHECK(shown() == Shown{QStringLiteral("Add divider"), QStringLiteral("Add")});
-    REQUIRE(QMetaObject::invokeMethod(service, "openDividerDialog", Q_ARG(QVariant, QStringLiteral("rename"))));
-    CHECK(shown() == Shown{QStringLiteral("Rename divider"), QStringLiteral("Rename")});
+    REQUIRE(QMetaObject::invokeMethod(service, "openDividerDialog"));
+    QObject* divider = ui.built_component("DividerDialog");
+    REQUIRE(divider != nullptr);
+    const auto divider_shown = [&]() -> Shown {
+        CHECK(divider->property("open").toBool());
+        const Shown out{divider->property("title").toString(), divider->property("acceptLabel").toString()};
+        REQUIRE(QMetaObject::invokeMethod(divider, "close"));
+        return out;
+    };
+    CHECK(divider_shown() == Shown{QStringLiteral("Add divider"), QStringLiteral("Add")});
+    REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Welcome"), -1, {}));
+    const auto& rows = facade.library_show().session().service_items();
+    REQUIRE_FALSE(rows.empty());
+    REQUIRE(QMetaObject::invokeMethod(divider, "openToEdit",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(*rows.back().item_id))));
+    CHECK(divider_shown() == Shown{QStringLiteral("Edit divider"), QStringLiteral("Save")});
 
     // An arrangement of a song.
     QObject* dialog = ui.find_component("SongEditDialog");

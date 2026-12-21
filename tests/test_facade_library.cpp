@@ -13,6 +13,7 @@
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/model/app_settings.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/sync/changed.hpp>
@@ -250,12 +251,26 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
                             ->data(facade.library_show().rundown()->items()->index(1),
                                    seventhslide::app::ServiceItemModel::ItemIdRole)
                             .toLongLong();
-    REQUIRE(facade.library_show().rundown()->renameDivider(div_id, QStringLiteral("Message")).isEmpty());
+    REQUIRE(facade.library_show().rundown()->setDivider(div_id, QStringLiteral("Message"), {}).isEmpty());
     REQUIRE(facade.library_show().rundown()->items()
                 ->data(facade.library_show().rundown()->items()->index(1),
                        seventhslide::app::ServiceItemModel::TitleRole)
                 .toString()
             == QStringLiteral("Message"));
+
+    // How its section plays: what is not sent is kept, and a time is held
+    // within its limits.
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(rundown->setDivider(div_id, QStringLiteral("Message"),
+                                {{QStringLiteral("advanceMs"), 12000}, {QStringLiteral("loop"), true}})
+                .isEmpty());
+    REQUIRE(rundown->setDivider(div_id, QStringLiteral("Message"), {{QStringLiteral("advanceMs"), 1}}).isEmpty());
+    const auto kept = rundown->divider(div_id);
+    CHECK(kept.value(QStringLiteral("title")).toString() == QStringLiteral("Message"));
+    CHECK(kept.value(QStringLiteral("advanceMs")).toInt() == seventhslide::model::k_section_advance_min_ms);
+    CHECK(kept.value(QStringLiteral("loop")).toBool());
+    // A new divider's: the defaults.
+    CHECK(rundown->divider(-1).value(QStringLiteral("advanceMs")).toInt() == seventhslide::model::k_section_advance_ms);
 
     // Empty title falls back to "Section".
     REQUIRE(facade.library_show().rundown()->addDivider(QString()));

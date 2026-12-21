@@ -107,9 +107,7 @@ std::vector<CommandSpec> build_table()
          {stack_id,
           {"enabled", ArgType::Bool, false},
           {"intervalSec", ArgType::Int, false},
-          {"loop", ArgType::Bool, false},
-          {"through", ArgType::Bool, false},
-          {"stopAtDividers", ArgType::Bool, false}},
+          {"loop", ArgType::Bool, false}},
          // advancingStackIds is in the session section.
          {S::Session, S::Advance}},
 

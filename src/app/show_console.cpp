@@ -17,6 +17,7 @@
 #include "playback_controller.hpp"
 #include "rundown_controller.hpp"
 #include "schedule_controller.hpp"
+#include "section_controller.hpp"
 #include "service_item_model.hpp"
 #include "side_view.hpp"
 #include "stack_controller.hpp"
@@ -63,6 +64,7 @@ ShowConsole::ShowConsole(QString id,
     , rundown_(std::make_unique<RundownController>(engine.session(), tabs.library, tabs.bibles,
                                                    tabs.media, tabs.freeform, tabs.web, tabs.live,
                                                    this))
+    , sections_(std::make_unique<SectionController>(engine.session(), engine.advance(), this))
 {
     wire_controllers();
 }
@@ -103,6 +105,19 @@ void ShowConsole::wire_controllers()
     follow_live(*rundown_);
     follow_live(*stack_ctl_);
     follow_live(*live_);
+    // A section played goes on, or stops, once each change is done: a step,
+    // media that ended, a new service, anything that went live.
+    connect(sections_.get(), &SectionController::liveChanged, this, [this](bool rebuild_models) {
+        stack_ctl_->auto_advance_changed_elsewhere();
+        after_mutation(rebuild_models);
+    });
+    connect(&engine_.advance(), &AdvanceTimer::stepped, sections_.get(), &SectionController::stepped);
+    connect(&engine_.playback(), &PlaybackController::programMediaEnded, sections_.get(),
+            &SectionController::follow);
+    connect(rundown_.get(), &RundownController::serviceOpened, sections_.get(), &SectionController::follow);
+    connect(this, &ShowConsole::sessionChanged, sections_.get(), &SectionController::follow);
+    connect(stack_ctl_.get(), &StackController::autoAdvanceChanged, sections_.get(),
+            &SectionController::follow);
     // A take traded a stack's sides; after_mutation says so for the focused
     // stack's, once the console has its focus (see focusedSidesSwapping).
     connect(stack_ctl_.get(), &StackController::sidesSwapped, this,

@@ -55,6 +55,9 @@ public:
         LinkSetRole,
         /// The focused stack's Preview holds the row: it is cued.
         CuedRole,
+        /// The item id of the divider over the row (a divider's own), or
+        /// -1 before any divider.
+        SectionIdRole,
     };
     Q_ENUM(Roles)
 
@@ -99,6 +102,8 @@ private:
         std::unordered_map<std::int64_t, QString> also_play_with;
         /// Item id -> its Also-play set's number (see ``LinkSetRole``).
         std::unordered_map<std::int64_t, int> link_set;
+        /// Per row: ``SectionIdRole``.
+        std::vector<std::int64_t> section_ids;
         /// Per row: a hash of what its roles show, but for ``k_stack_roles``.
         std::vector<std::size_t> contents;
     };

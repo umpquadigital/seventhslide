@@ -87,6 +87,9 @@ QtObject {
     readonly property color btnGhost: "#101010"
     readonly property color btnGhostHover: "#191919"
     readonly property color btnGhostPress: "#0c0c0c"
+    /// A button with no face (AppButton ``bare``): its glyph muted until
+    /// pointed at (solid: a glyph's ink has no alpha).
+    readonly property color btnBareInk: style.textMuted
     readonly property color btnDangerFill: "#1c1616"
     readonly property color btnDangerHover: "#2a1818"
     readonly property color btnDangerPress: "#181010"
@@ -346,8 +349,22 @@ QtObject {
     readonly property color thumbWellDark: "#0d0d0d"
     /// Behind the "inherit" theme card.
     readonly property color inheritWell: "#161616"
-    /// A divider row in the rundown.
-    readonly property color dividerRow: "#181818"
+    /// A divider row in the rundown: a band the grey of a panel's own header
+    /// bar (dividerBand), raised by a lit top edge (dividerEdge).
+    readonly property color sectionBand: style.dockHeaderBg
+    readonly property int dividerRowH: 28
+    /// From a divider band's right end to the middle of its play button.
+    readonly property int sectionPlayInset: 21
+    /// The room above a divider, between its section and the one before.
+    readonly property int sectionGap: 6
+    /// A divider's band: lifted when it is hovered or selected.
+    function dividerBand(lifted) {
+        return lifted ? Qt.lighter(style.sectionBand, 1.15) : style.sectionBand
+    }
+    /// A divider band's lit top edge.
+    function dividerEdge(lifted) {
+        return Qt.lighter(style.dividerBand(lifted), 1.45)
+    }
     /// Drop shadow under menus and cards.
     readonly property color shadow: "#000000"
     /// Behind a colour swatch.

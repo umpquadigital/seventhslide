@@ -20,6 +20,33 @@ import "../js/MultiSelect.js" as MultiSelect
 // here: an entry taken out of the rundown cannot be put back.
 ListView {
         id: itemList
+    /// Divider id -> true, for the sections collapsed.
+    property var collapsedSections: ({})
+    function isCollapsed(dividerId) {
+        return dividerId >= 0 && !!itemList.collapsedSections[String(dividerId)]
+    }
+    function toggleSection(dividerId) {
+        const key = String(dividerId)
+        const next = Object.assign({}, itemList.collapsedSections)
+        if (next[key])
+            delete next[key]
+        else
+            next[key] = true
+        itemList.collapsedSections = next
+        // What folds away is no longer selected: what is not seen is not
+        // deleted.
+        const picked = itemList.panel.itemSelection
+        picked.rowsChanged()
+        picked.set(picked.keys.filter(k => picked.rowOfKey(k) >= 0))
+    }
+    /// Row ``row`` is folded away in a collapsed section.
+    function folded(row) {
+        const at = itemList.model.index(row, 0)
+        return itemList.model.data(at, ServiceItemModel.ItemTypeRole) !== "divider"
+            && itemList.isCollapsed(itemList.model.data(at, ServiceItemModel.SectionIdRole))
+    }
+    // What is folded away cannot be selected.
+    Component.onCompleted: itemList.panel.itemSelection.hidden = itemList.folded
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
     /// tools/panel_refs.py checks the names used on it.
     required property var panel // ServicePanel
@@ -125,6 +152,19 @@ ListView {
             required property var alsoPlayIds
             required property string alsoPlayWith
             required property int linkSet
+            required property var sectionId
+            /// Its section is collapsed: the row is hidden.
+            readonly property bool folded: !row.isDivider && itemList.isCollapsed(row.sectionId)
+            /// A divider whose section is collapsed.
+            readonly property bool sectionShut: row.isDivider && itemList.isCollapsed(row.itemId)
+            /// A divider whose section can be played: not in a program's
+            /// show, whose stacks go by its schedule.
+            readonly property bool sectionPlayable: row.isDivider && !!itemList.panel.show
+                                                    && !itemList.panel.show.stacks.loopsKept
+            /// A divider whose section plays (show.sections).
+            readonly property bool sectionPlaying: row.sectionPlayable
+                    && itemList.panel.show.sections.playingIds.indexOf(row.itemId) >= 0
+            visible: !row.folded
 
             width: ListView.view.width - Style.scrollGutter(ListView.view)
             readonly property bool isDivider: row.itemType === "divider"
@@ -144,8 +184,10 @@ ListView {
             readonly property bool isLinked: !!(row.alsoPlayIds && row.alsoPlayIds.length)
                     || !!(row.alsoPlayWith && row.alsoPlayWith.length)
             readonly property bool hasStackPin: !!(row.stackId && row.stackId.length)
-            /// Where the lines end: short of the stack pin, when there is one.
-            readonly property int endInset: row.hasStackPin ? 10 + 14 + 6 : 10
+            /// Where the lines end: short of the stack pin, when there is
+            /// one, or a divider's play button.
+            readonly property int endInset: row.isDivider ? Style.sectionPlayInset + 14
+                                          : row.hasStackPin ? 10 + 14 + 6 : 10
             readonly property string iconKind: itemList.panel.typeIconKind(row.itemType)
             /// What the schedule says of the row, when it is an entry's.
             readonly property var entry: itemList.panel.scheduleEntries[String(row.itemId)] || null
@@ -160,16 +202,23 @@ ListView {
                     return qsTr("Its stack is gone: it plays on its content’s stack.")
                 return ""
             }
-            readonly property int lineH: row.isDivider ? 26 : Style.listRowH
+            readonly property int lineH: row.isDivider ? Style.dividerRowH : Style.listRowH
+            /// The pointer is on the row, or on its play button.
+            readonly property bool hovered: rowDrag.containsMouse || sectionPlay.hovered
+            /// Room above a divider, between its section and the one before;
+            /// none above the first row.
+            readonly property int gapAbove: row.isDivider && row.itemIndex > 0 ? Style.sectionGap : 0
             readonly property int headerH: row.lineH + (row.entry ? 14 : 0)
             readonly property int nestedH: row.folderOpen
                     ? Math.max(0, row.images.length) * 28 : 0
-            height: row.headerH + row.nestedH
+            // A hidden row takes back the gap the view puts after it.
+            height: row.folded ? -itemList.spacing : row.gapAbove + row.headerH + row.nestedH
             radius: Style.radiusSmall
             opacity: row.isDragging ? 0.4 : 1
+            // A divider's band is its own (dividerBand).
             color: {
                 if (row.isDivider)
-                    return Style.dividerRow
+                    return "transparent"
                 if (row.selected)
                     return rowDrag.containsMouse ? Style.liveRowHover : Style.liveRow
                 return Style.panelRowBg(row.uiSelected, rowDrag.containsMouse)
@@ -199,22 +248,25 @@ ListView {
                 color: Style.accent
             }
 
-            // Divider chrome
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 1
+                id: dividerBand
                 visible: row.isDivider
-                color: Style.rule
-            }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                y: row.headerH - 1
-                height: 1
-                visible: row.isDivider
-                color: Style.rule
+                anchors.fill: headerRow
+                // Rounded above, square below: it heads the rows under it.
+                radius: Style.radiusSmall
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
+                color: Style.dividerBand(row.hovered || row.uiSelected)
+                // Raised: lit along its top.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.leftMargin: Style.radiusSmall
+                    anchors.rightMargin: Style.radiusSmall
+                    height: 1
+                    color: Style.dividerEdge(row.hovered || row.uiSelected)
+                }
             }
 
             Item {
@@ -222,18 +274,31 @@ ListView {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
+                anchors.topMargin: row.gapAbove
                 height: row.headerH
 
                 RowLayout {
+                    // Over the row's press, for its play button; the rest
+                    // of it takes no mouse.
+                    z: 1
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
                     height: row.lineH
-                    anchors.leftMargin: row.isDivider ? 8 : 10
+                    anchors.leftMargin: 10
                     anchors.rightMargin: row.endInset
                     spacing: 6
                     opacity: row.entry && row.entry.neverReached ? 0.55 : 1
 
+                    // Collapses its section, or opens it.
+                    Image {
+                        visible: row.isDivider
+                        Layout.preferredWidth: 10
+                        Layout.preferredHeight: 10
+                        Layout.rightMargin: 2
+                        source: Icons.url(row.sectionShut ? "chevronRight" : "chevronDown", Style.textCaption, 2.5)
+                        sourceSize: Qt.size(10, 10)
+                    }
                     Image {
                         visible: row.isImageFolder
                         Layout.preferredWidth: 10
@@ -264,10 +329,17 @@ ListView {
                         cache: true
                     }
 
-                    SectionTitle {
+                    // A quiet label over its rows, below the panel's title
+                    // and toolbar: small, grey, a little heavy.
+                    Text {
                         visible: row.isDivider
                         Layout.fillWidth: true
-                        title: row.title
+                        text: row.title
+                        color: Style.textMuted
+                        font.pixelSize: Style.fontSmall
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.3
+                        elide: Text.ElideRight
                     }
                     Text {
                         visible: !row.isDivider
@@ -308,6 +380,26 @@ ListView {
                         cache: true
                     }
 
+                }
+
+                // Plays the section's items one after another, or stops
+                // them: shown while it plays, and on hover.
+                AppButton {
+                    id: sectionPlay
+                    objectName: "sectionPlay"
+                    z: 1
+                    visible: row.sectionPlayable && (row.hovered || row.sectionPlaying)
+                    anchors.right: parent.right
+                    anchors.rightMargin: Style.sectionPlayInset - sectionPlay.width / 2
+                    // Level with the title.
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Style.btnCompactH
+                    hint: row.sectionPlaying ? qsTr("Stop section") : qsTr("Play section")
+                    size: "compact"
+                    bare: true
+                    // As heavy as the chevron at the other end.
+                    iconSource: Icons.url(row.sectionPlaying ? "stop" : "play", sectionPlay.ink, 2.5)
+                    onClicked: itemList.panel.report(itemList.panel.show.sections.play(row.itemId))
                 }
 
                 // The stack it is pinned to, at the end of the row: in the
@@ -368,6 +460,11 @@ ListView {
                         rowDrag.pressContentY =
                                 rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
                         itemList.panel.itemSelection.press(row.itemId, mouse.modifiers)
+                        if (row.isDivider && mouse.x < 28) {
+                            itemList.toggleSection(row.itemId)
+                            itemList.reorder.from = -1
+                            return
+                        }
                         // Chevron hit - expand/collapse instead of drag.
                         if (row.isImageFolder && mouse.x < 28) {
                             itemList.panel.toggleFolderExpanded(row.itemId)

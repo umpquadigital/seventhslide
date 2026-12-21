@@ -44,8 +44,6 @@ Rectangle {
     readonly property bool autoAdvance: !!(focusedAdvance && focusedAdvance.enabled)
     readonly property int autoAdvanceIntervalSec: focusedAdvance ? focusedAdvance.intervalSec : 0
     readonly property bool autoAdvanceLoop: !!(focusedAdvance && focusedAdvance.loop)
-    readonly property bool autoAdvanceThrough: !!(focusedAdvance && focusedAdvance.through)
-    readonly property bool autoAdvanceStopAtDividers: !!(focusedAdvance && focusedAdvance.stopAtDividers)
 
     readonly property var advancingStackIds: show ? show.stacks.advancingIds : []
 
@@ -149,8 +147,7 @@ Rectangle {
         if (!id || !root.show)
             return
         const next = Object.assign({}, root.advanceState(id), fields)
-        root.show.stacks.setAutoAdvance(id, !!next.enabled, next.intervalSec,
-                                    !!next.loop, !!next.through, !!next.stopAtDividers)
+        root.show.stacks.setAutoAdvance(id, !!next.enabled, next.intervalSec, !!next.loop)
     }
 
     /// Scroll the wells to their current lines (the options' Follow live line).

@@ -86,16 +86,6 @@ AppMenu {
             checked: ctrlMenu.column.autoAdvanceLoop
             onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ loop: on }) }
         }
-        ControllerMenuOptionRow {
-            label: qsTr("Continue to next item")
-            checked: ctrlMenu.column.autoAdvanceThrough
-            onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ through: on }) }
-        }
-        ControllerMenuOptionRow {
-            label: qsTr("Stop at dividers")
-            checked: ctrlMenu.column.autoAdvanceStopAtDividers
-            onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ stopAtDividers: on }) }
-        }
     }
 
     // "Clear stack" acts on the focused stack.

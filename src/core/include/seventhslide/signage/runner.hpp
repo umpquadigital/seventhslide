@@ -22,7 +22,7 @@
 // Its clock is an argument: it is told the time at every call, and says
 // when to call next (``Outcome::wake``), so a test runs a week of schedule
 // at once. Steps are timed by the show's advance clock, which the Runner
-// tells of every entry it lands (IStepTimer); its steps come back through
+// tells of every entry it lands (session::IStepTimer); its steps come back through
 // ``stepped``. The caller learns a video ended, or trouble began, however
 // it can, and runs the Runner then.
 //
@@ -48,25 +48,6 @@
 #include <vector>
 
 namespace seventhslide::signage {
-
-/// What times the steps of a show's stacks: its advance clock, however its
-/// driver keeps it (session::AdvanceClock).
-class IStepTimer {
-public:
-    IStepTimer() = default;
-    virtual ~IStepTimer() = default;
-    IStepTimer(const IStepTimer&) = delete;
-    IStepTimer& operator=(const IStepTimer&) = delete;
-    IStepTimer(IStepTimer&&) = delete;
-    IStepTimer& operator=(IStepTimer&&) = delete;
-
-    /// Stack ``stack_id``'s auto-advance was just set
-    /// (``AdvanceClock::reset``).
-    virtual void settings_set(std::string_view stack_id) = 0;
-    /// What stack ``stack_id`` shows just came in by other than a step
-    /// (``AdvanceClock::restart``).
-    virtual void came_in(std::string_view stack_id) = 0;
-};
 
 /// When an entry is due and how long it plays: what the Runner needs of an
 /// entry beside its row.
@@ -110,7 +91,7 @@ public:
 
     /// Plays ``session``'s rundown, its steps timed by ``timer``. Both must
     /// outlive it.
-    Runner(session::Session& session, IStepTimer& timer);
+    Runner(session::Session& session, session::IStepTimer& timer);
 
     /// Each entry's times and speed, and the stacks with Loop on. A new
     /// speed of an entry playing applies from its next step. ``run`` next
@@ -161,7 +142,7 @@ private:
                                                           std::span<const PlanEntry> entries) const;
 
     session::Session& session_;
-    IStepTimer& timer_;
+    session::IStepTimer& timer_;
     std::map<std::int64_t, EntryTiming> timings_;
     std::set<std::string, std::less<>> looping_;
     StackStates states_;

@@ -48,7 +48,6 @@ Rectangle {
                                           ? root.itemSelection.current : -1
     /// The current item's type; kept while its row is out of the model.
     property string selectedItemType: ""
-    property string dividerDialogMode: "add"  // add | rename
     property var stackMenuIds: []
     property var stackMenuAnchor: null
 
@@ -105,7 +104,7 @@ Rectangle {
         if (!root.canEditItem)
             return
         if (root.selectedItemType === "divider") {
-            root.openDividerDialog("rename")
+            dividerDialog.openToEdit(root.selectedItemId)
             return
         }
         if (root.selectedItemType === "freeform") {
@@ -158,35 +157,9 @@ Rectangle {
         itemList.endRowDrag()
     }
 
-    function openDividerDialog(mode) {
-        dividerDialogMode = mode || "add"
-        dividerDialog.ask(dividerDialogMode === "rename"
-                          ? root.selectedItemTitle() : qsTr("Section"))
-    }
-
-    function selectedItemTitle() {
-        if (!root.show || root.selectedItemId < 0)
-            return qsTr("Section")
-        const row = root.rowOfItem(root.selectedItemId)
-        if (row < 0)
-            return qsTr("Section")
-        return String(MultiSelect.modelValue(root.show.rundown.items, row, ServiceItemModel.TitleRole)
-                      || qsTr("Section"))
-    }
-
-    function submitDividerDialog() {
-        if (!root.show)
-            return
-        const title = dividerDialog.trimmedValue || qsTr("Section")
-        if (dividerDialogMode === "rename") {
-            if (root.selectedItemId < 0)
-                return
-            root.report(root.show.rundown.renameDivider(root.selectedItemId, title))
-        } else {
-            if (!root.serviceOpen)
-                return
-            root.show.rundown.addDivider(title)
-        }
+    function openDividerDialog() {
+        if (root.serviceOpen)
+            dividerDialog.openToAdd()
     }
 
     function stackName(id) {
@@ -827,12 +800,10 @@ Rectangle {
         }
     }
 
-    AppPromptDialog {
+    DividerDialog {
         id: dividerDialog
-        title: root.dividerDialogMode === "rename" ? qsTr("Rename divider")
-                                                   : qsTr("Add divider")
-        acceptLabel: root.dividerDialogMode === "rename" ? qsTr("Rename") : qsTr("Add")
-        onAccepted: root.submitDividerDialog()
+        show: root.show
+        onFailed: function (message) { root.report(message) }
     }
 
     StackSendMenu {

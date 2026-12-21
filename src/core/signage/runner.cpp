@@ -8,7 +8,7 @@
 
 namespace seventhslide::signage {
 
-Runner::Runner(session::Session& session, IStepTimer& timer)
+Runner::Runner(session::Session& session, session::IStepTimer& timer)
     : session_(session)
     , timer_(timer)
 {

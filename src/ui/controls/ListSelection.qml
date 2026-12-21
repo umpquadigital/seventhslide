@@ -15,7 +15,7 @@ import "../js/MultiSelect.js" as MultiSelect
 // Rows are named by key (an id, a filename, ...), so a selection survives the
 // model resetting under it. A row's key is its ``keyRole`` value; a list whose
 // rows need a composite key overrides keyOf(). A row whose key is null (or
-// a negative id, or an empty string) cannot be selected.
+// a negative id, or an empty string), or one hidden, cannot be selected.
 QtObject {
     id: sel
 
@@ -31,6 +31,10 @@ QtObject {
     property var keyRoles: sel.keyRole >= 0 ? [sel.keyRole] : []
     /// Keep keys in row order rather than in the order they were picked.
     property bool rowOrder: false
+    /// Rows the view hides (a function of the row, true for one hidden):
+    /// they cannot be selected, so a range or a marquee passes over them.
+    /// Say so (rowsChanged) when what it hides changes.
+    property var hidden: null
     /// The view a marquee is drawn in (its content coordinates).
     property Flickable view: null
     /// For a GridView of tiles: its columns, and a tile's size in its cell
@@ -123,7 +127,7 @@ QtObject {
 
     /// The key of row ``row``, or null when that row cannot be selected.
     function keyOf(row) {
-        if (!sel.model || row < 0 || row >= sel.model.rowCount())
+        if (!sel.model || row < 0 || row >= sel.model.rowCount() || (sel.hidden && sel.hidden(row)))
             return null
         const k = sel.model.data(sel.model.index(row, 0), sel.keyRole)
         if (k === undefined || k === null || k === "" || (typeof k === "number" && k < 0))

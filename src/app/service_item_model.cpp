@@ -66,6 +66,8 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         const auto& preview = session_.focused_stack().preview;
         return item.item_id && preview && item.item_id == preview->service_item_id();
     }
+    case SectionIdRole:
+        return derived_matches_rows() ? qint64(derived_.section_ids[row]) : qint64(-1);
     case DisplayNumberRole: {
         if (item.item_type == model::k_item_type_divider) {
             return 0;
@@ -191,6 +193,7 @@ QHash<int, QByteArray> ServiceItemModel::roleNames() const
         {AlsoPlayWithRole, "alsoPlayWith"},
         {LinkSetRole, "linkSet"},
         {CuedRole, "cued"},
+        {SectionIdRole, "sectionId"},
     };
 }
 
@@ -209,6 +212,16 @@ void ServiceItemModel::rebuild_derived()
         } else {
             derived_.display_numbers.push_back(++num);
         }
+    }
+
+    // Each row's section: the divider over it.
+    derived_.section_ids.reserve(items.size());
+    std::int64_t section = -1;
+    for (const auto& item : items) {
+        if (item.item_type == model::k_item_type_divider) {
+            section = item.item_id.value_or(-1);
+        }
+        derived_.section_ids.push_back(section);
     }
 
     // Reverse also-play map: who lists me as a companion.
@@ -257,6 +270,7 @@ void ServiceItemModel::rebuild_derived()
         mix(std::hash<std::int64_t>{}(item.item_id.value_or(-1)));
         mix(std::hash<nlohmann::json>{}(item.data));
         mix(std::hash<int>{}(derived_.display_numbers[row]));
+        mix(std::hash<std::int64_t>{}(derived_.section_ids[row]));
         if (item.item_id) {
             const auto with = derived_.also_play_with.find(*item.item_id);
             mix(with == derived_.also_play_with.end() ? 0 : qHash(with->second));

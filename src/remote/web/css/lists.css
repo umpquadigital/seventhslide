@@ -97,7 +97,7 @@
   padding: 0 8px;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
-  background: var(--divider-row);
+  background: var(--section-band);
   color: var(--text-caption);
   font-size: var(--font-caption);
   font-weight: 700;

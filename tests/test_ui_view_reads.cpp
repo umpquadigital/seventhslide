@@ -140,7 +140,6 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         REQUIRE(list != nullptr);
         click(ui.window(), centre_of(row_of(list, 0)));
         CHECK(column->property("selectedItemId").toLongLong() == it[0]);
-        CHECK(call(column, "selectedItemTitle").toString() == QStringLiteral("Alpha"));
         CHECK(column->property("selectionIsLinked").toBool());
         click(ui.window(), centre_of(row_of(list, 3)));
         CHECK_FALSE(column->property("selectionIsLinked").toBool());

@@ -573,9 +573,7 @@ bool StackController::next_service_slide()
 QString StackController::setAutoAdvance(const QString& stack_id,
                                         bool enabled,
                                         int interval_sec,
-                                        bool loop,
-                                        bool through,
-                                        bool stop_at_dividers)
+                                        bool loop)
 try {
     const std::string id = stack_id.trimmed().toStdString();
     if (id.empty() || session_.find_stack(id) == nullptr) {
@@ -589,8 +587,6 @@ try {
     state.enabled = enabled;
     state.interval_ms = std::clamp(interval_sec, 1, 3600) * 1000;
     state.loop = loop;
-    state.through = through;
-    state.stop_at_dividers = stop_at_dividers;
     session_.set_auto_advance(id, state);
     advance_.settings_set(id);
     emit autoAdvanceChanged();
@@ -606,8 +602,6 @@ QVariantMap StackController::autoAdvanceFor(const QString& stack_id) const
     out.insert(QStringLiteral("enabled"), state.enabled);
     out.insert(QStringLiteral("intervalSec"), state.interval_ms / 1000);
     out.insert(QStringLiteral("loop"), state.loop);
-    out.insert(QStringLiteral("through"), state.through);
-    out.insert(QStringLiteral("stopAtDividers"), state.stop_at_dividers);
     return out;
 }
 
@@ -623,15 +617,14 @@ QStringList StackController::advancingStackIds() const
 void StackController::on_stepped(const std::vector<session::StackAdvance>& steps)
 {
     bool advanced = false;
-    bool changed_item = false;
     bool exhausted = false;
     for (const auto& step : steps) {
         advanced = advanced || step.tick.did_advance;
-        changed_item = changed_item || step.tick.changed_item;
         exhausted = exhausted || step.tick.exhausted;
     }
+    // A step moves within its item: no row changes.
     if (advanced) {
-        emit liveChanged(changed_item);
+        emit liveChanged(false);
     }
     if (exhausted) {
         emit autoAdvanceChanged();

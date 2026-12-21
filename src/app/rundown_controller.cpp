@@ -15,6 +15,7 @@
 #include "web_library_controller.hpp"
 
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
@@ -44,6 +45,19 @@ std::string divider_label(const QString& title)
 {
     auto label = title.trimmed().toStdString();
     return label.empty() ? std::string("Section") : label;
+}
+
+/// The section QML gives (``advanceMs``, ``loop``), each value
+/// it leaves out as ``base`` has it.
+model::Section section_from(const QVariantMap& section, model::Section base = {})
+{
+    if (section.contains(QStringLiteral("advanceMs"))) {
+        base.advance_ms = section.value(QStringLiteral("advanceMs")).toInt();
+    }
+    if (section.contains(QStringLiteral("loop"))) {
+        base.loop = section.value(QStringLiteral("loop")).toBool();
+    }
+    return base;
 }
 
 /// ``data`` as an object, for a field to be set in it.
@@ -279,9 +293,11 @@ try {
     return false;
 }
 
-bool RundownController::addDivider(const QString& title, int at_index)
+bool RundownController::addDivider(const QString& title, int at_index, const QVariantMap& section)
 try {
-    return append_item(model::k_item_type_divider, nlohmann::json{{"title", divider_label(title)}}, at_index);
+    nlohmann::json data{{"title", divider_label(title)}};
+    model::set_section(data, section_from(section));
+    return append_item(model::k_item_type_divider, data, at_index);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;
@@ -410,7 +426,23 @@ try {
 
 // --- editing rows ---------------------------------------------------------
 
-QString RundownController::renameDivider(qint64 item_id, const QString& title)
+QVariantMap RundownController::divider(qint64 item_id) const
+{
+    const auto section = [](const model::Section& s) {
+        return QVariantMap{{QStringLiteral("advanceMs"), s.advance_ms},
+                           {QStringLiteral("loop"), s.loop}};
+    };
+    for (const auto& item : session_.service_items()) {
+        if (item.item_id == item_id && item.item_type == model::k_item_type_divider) {
+            auto out = section(model::section_of(item));
+            out.insert(QStringLiteral("title"), QString::fromStdString(item.title()));
+            return out;
+        }
+    }
+    return section({});
+}
+
+QString RundownController::setDivider(qint64 item_id, const QString& title, const QVariantMap& section)
 try {
     if (!rows_) {
         return refusal::no_service_open();
@@ -424,6 +456,7 @@ try {
     }
     auto data = object_of(item->data);
     data["title"] = divider_label(title);
+    model::set_section(data, section_from(section, model::section_of(*item)));
     rows_->replace_data({{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};

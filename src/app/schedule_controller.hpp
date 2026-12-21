@@ -82,7 +82,7 @@ public:
     struct Show {
         session::Session& session;
         /// What times the show's steps (its AdvanceTimer).
-        signage::IStepTimer& timer;
+        session::IStepTimer& timer;
         RundownController& rundown;
         ThemeController& themes;
         /// What stack ``stack_id`` plays is in trouble

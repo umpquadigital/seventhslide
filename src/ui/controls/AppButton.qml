@@ -22,6 +22,8 @@ Rectangle {
 
     property bool primary: false
     property bool ghost: false
+    /// No face, just its glyph: on a band of its own, as a divider's.
+    property bool bare: false
     property bool danger: false
 
     property string size: "standard" // compact | control | ribbon | standard | command
@@ -100,6 +102,8 @@ Rectangle {
             return "danger"
         if (root.ghost)
             return "ghost"
+        if (root.bare)
+            return "bare"
         return "neutral"
     }
 
@@ -113,6 +117,8 @@ Rectangle {
             return root.hovered ? Style.text : Style.textMuted
         if (_role === "on")
             return Style.onInk
+        if (_role === "bare")
+            return root.hovered && !root.down ? Style.textStrong : Style.btnBareInk
         if (_emphasis)
             return Style.textOnAccent
         return root.hovered ? Style.btnInkHover : Style.text
@@ -128,6 +134,13 @@ Rectangle {
                      : (hov ? Style.btnGhostHover : Style.btnGhost)
             face.bot = face.top
             face.edge = hov && !press ? Style.btnEdgeHover : Style.btnEdge
+            face.sheen = 0
+            return face
+        }
+        if (role === "bare") {
+            face.top = "transparent"
+            face.bot = face.top
+            face.edge = "transparent"
             face.sheen = 0
             return face
         }

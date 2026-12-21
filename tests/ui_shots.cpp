@@ -3559,6 +3559,105 @@ std::vector<Scene> dialog_scenes()
     return s;
 }
 
+/// The id of the rundown's divider titled ``title``.
+qint64 divider_id(SessionFacade& facade, const std::string& title)
+{
+    for (const auto& item : facade.library_show().session().service_items()) {
+        if (item.item_type == "divider" && item.title() == title) {
+            return *item.item_id;
+        }
+    }
+    FAIL("no such divider");
+    return -1;
+}
+
+/// The rundown in sections: Pre-service and its walk-in music, both
+/// looping, before the sample service's.
+void add_sections(SessionFacade& facade, const Library& lib)
+{
+    auto* rundown = facade.library_show().rundown();
+    const QVariantMap looping{{QStringLiteral("loop"), true}};
+    REQUIRE(rundown->addDivider(QStringLiteral("Pre-service"), 0, looping));
+    REQUIRE(rundown->addFreeform(lib.freeform, 1));
+    REQUIRE(rundown->addImage(QStringLiteral("sunrise.png"), 2));
+    REQUIRE(rundown->addImageFolder(lib.image_folder, 3));
+    REQUIRE(rundown->addDivider(QStringLiteral("Walk-in music"), 4, looping));
+    REQUIRE(rundown->addAudio(QStringLiteral("Prelude in G.mp3"), 5));
+    REQUIRE(rundown->addAudio(QStringLiteral("Gathering pad.wav"), 6));
+    REQUIRE(rundown->addAudio(QStringLiteral("Postlude.flac"), 7));
+    REQUIRE(rundown->addDivider(QStringLiteral("Worship"), 8));
+}
+
+/// The pointer on the rundown row of divider ``title``.
+void hover_divider(OperatorUi& ui, const QString& title)
+{
+    Shooter::settle(*ui.window());
+    // A view's rows are drawn under it, not its QObject children.
+    const std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* root) -> QQuickItem* {
+        for (QQuickItem* item : root->childItems()) {
+            if (item->isVisible() && item->property("isDivider").toBool()
+                && item->property("title").toString() == title) {
+                return item;
+            }
+            if (QQuickItem* found = find(item)) {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    QQuickItem* found = find(ui.window()->contentItem());
+    REQUIRE(found != nullptr);
+    const QPointF at = found->mapToScene(QPointF(found->width() * 0.6, found->height() / 2));
+    QTest::mouseMove(ui.window(), at.toPoint());
+}
+
+std::vector<Scene> section_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
+    const auto service_column = [](OperatorUi& ui) {
+        ui.dock_layout()->setCollapsed(QStringLiteral("library"), true);
+    };
+    s.push_back({"sections", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                 }});
+    s.push_back({"sections_collapsed", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                     call(component(ui, "ServiceItemList"), "toggleSection",
+                          QVariant::fromValue(divider_id(facade, "Pre-service")));
+                     hover_divider(ui, QStringLiteral("Walk-in music"));
+                 }});
+    s.push_back({"sections_hover", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                     hover_divider(ui, QStringLiteral("Pre-service"));
+                 }});
+    s.push_back({"sections_playing", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                     REQUIRE(facade.library_show()
+                                 .sections()
+                                 ->play(divider_id(facade, "Walk-in music"))
+                                 .isEmpty());
+                     hover_divider(ui, QStringLiteral("Pre-service"));
+                 }});
+    s.push_back({"sections_edit", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                     call(state_of(ui, "ServicePanel", "DividerDialog"), "openToEdit",
+                          QVariant::fromValue(divider_id(facade, "Pre-service")));
+                 }});
+    s.push_back({"sections_add", [service_column](F& facade, OperatorUi& ui, const L& lib) {
+                     add_sections(facade, lib);
+                     service_column(ui);
+                     call(state_of(ui, "ServicePanel", "DividerDialog"), "openToAdd");
+                 }});
+    return s;
+}
+
 /// Shoots each scene ``make`` makes whose name holds SEVENTHSLIDE_SHOTS_ONLY
 /// (all of them without it) into SEVENTHSLIDE_SHOTS_DIR, then says how many
 /// it shot and which never settled.
@@ -3629,6 +3728,11 @@ void shoot(std::vector<Scene> (*make)())
 TEST_CASE("UI shots: main window", "[.shots]")
 {
     shoot(main_window_scenes);
+}
+
+TEST_CASE("UI shots: sections", "[.shots]")
+{
+    shoot(section_scenes);
 }
 
 TEST_CASE("UI shots: live", "[.shots]")

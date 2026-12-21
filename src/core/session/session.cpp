@@ -261,8 +261,7 @@ void Session::fire_also_play(const model::ServiceItem& item,
         }
         used.push_back(stack);
         auto& target = stack_or_focused(stack);
-        // The companion is the row its stack shows: running through, that
-        // stack goes on from it.
+        // The companion is the row its stack shows.
         show_service_row(target.id(), static_cast<int>(member - service_items_.data()), false);
         if (showing == Companions::KeepShowing && target.program.service_item_id() == member_id) {
             continue;
@@ -1342,22 +1341,6 @@ std::vector<std::string> Session::advancing_stack_ids() const
     return ids;
 }
 
-namespace {
-
-/// True when ``item`` is a non-divider row whose resolved target is ``stack_id``.
-bool item_targets_stack(const Session& session,
-                        const model::ServiceItem& item,
-                        std::string_view stack_id)
-{
-    if (item.item_type == model::k_item_type_divider) {
-        return false;
-    }
-    return session.resolve_planned_stack(item.item_type, model::service_item_stack_id(item))
-        == stack_id;
-}
-
-} // namespace
-
 int Session::transition_ms_on(std::string_view stack_id) const
 {
     const auto* stack = find_stack(stack_id);
@@ -1435,8 +1418,8 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
         return tick;
     }
     const AutoAdvanceState state = it->second;
-    // Taken off the air with what it showed cued: it waits for the take,
-    // neither putting the rundown on air nor switching itself off.
+    // Taken off the air with what it showed cued: it waits for the take
+    // rather than switching itself off.
     if (const auto* stack = find_stack(stack_id); stack != nullptr && !stack->program.occupied()
                                                   && stack->preview && stack->preview->occupied()) {
         return tick;
@@ -1450,75 +1433,13 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
         return tick;
     }
 
-    const bool focus_target = focused_stack_id_ == stack_id;
-
-    // 2. Run on into the rundown, when configured to.
-    if (state.through) {
-        // On from the row this stack shows; showing none, from the top.
-        const int from = service_item_index_on(stack_id);
-
-        for (int j = from + 1; j < static_cast<int>(service_items_.size()); ++j) {
-            const auto& item = service_items_[static_cast<std::size_t>(j)];
-            if (item.item_type == model::k_item_type_divider) {
-                // The section ends here: loop within it, or stop.
-                if (state.stop_at_dividers) {
-                    break;
-                }
-                continue;
-            }
-            if (!item_targets_stack(*this, item, stack_id)) {
-                continue;
-            }
-            if (select_service_item(j, focus_target, Land::Live)) {
-                tick.did_advance = true;
-                tick.changed_item = true;
-                return tick;
-            }
-        }
-
-        if (state.loop) {
-            // With stop_at_dividers the loop is bounded to the current section:
-            // rewind to the row after the last divider preceding the selection.
-            int section_start = 0;
-            if (state.stop_at_dividers && from >= 0) {
-                for (int i = 0; i < from; ++i) {
-                    if (service_items_[static_cast<std::size_t>(i)].item_type == model::k_item_type_divider) {
-                        section_start = i + 1;
-                    }
-                }
-                while (section_start < static_cast<int>(service_items_.size())
-                       && service_items_[static_cast<std::size_t>(section_start)].item_type
-                           == model::k_item_type_divider) {
-                    ++section_start;
-                }
-            }
-            for (int k = section_start; k < static_cast<int>(service_items_.size()); ++k) {
-                const auto& item = service_items_[static_cast<std::size_t>(k)];
-                if (item.item_type == model::k_item_type_divider) {
-                    if (state.stop_at_dividers) {
-                        break;
-                    }
-                    continue;
-                }
-                if (!item_targets_stack(*this, item, stack_id)) {
-                    continue;
-                }
-                if (select_service_item(k, focus_target, Land::Live)) {
-                    tick.did_advance = true;
-                    tick.changed_item = true;
-                    return tick;
-                }
-            }
-        }
-    } else if (state.loop) {
-        // 3. Loop within the current item.
-        if (jump_to_line_on(live, 0)) {
-            tick.did_advance = true;
-            return tick;
-        }
+    // 2. Start the item again.
+    if (state.loop && jump_to_line_on(live, 0)) {
+        tick.did_advance = true;
+        return tick;
     }
 
-    // 4. Nothing left to do - switch the stack off.
+    // 3. Nothing left to do - switch the stack off.
     it->second.enabled = false;
     tick.exhausted = true;
     return tick;

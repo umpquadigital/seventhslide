@@ -603,8 +603,7 @@ TEST_CASE("Bridge: the advance section reports every stack", "[app][remote][brid
         REQUIRE(state["enabled"] == false);
         REQUIRE(state.contains("intervalSec"));
         REQUIRE(state.contains("loop"));
-        REQUIRE(state.contains("through"));
-        REQUIRE(state.contains("stopAtDividers"));
+        CHECK_FALSE(state.contains("through"));
     }
 }
 

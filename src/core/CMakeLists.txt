@@ -97,6 +97,7 @@ add_library(seventhslide_core STATIC
     model/rich_text.cpp
     model/rich_text_edit.cpp
     model/rich_text_import.cpp
+    model/section.cpp
     model/signage_machine.cpp
     model/signage_program.cpp
     model/songbook.cpp
@@ -232,6 +233,7 @@ add_library(seventhslide_core STATIC
 
     session/advance_clock.cpp
     session/player_controller.cpp
+    session/section_play.cpp
     session/session.cpp
     session/stack_runtime.cpp
     session/still_frames.cpp
