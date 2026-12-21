@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "scene_test_helpers.hpp"
 
@@ -314,4 +315,69 @@ TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible
     cite.shown = false;
     const auto hidden = bible_text_measurer(box, cite, {"1:2"}, measurer);
     REQUIRE(hidden("x 1:2 y") == 7.0);
+}
+
+TEST_CASE("An upcoming lines box shows a passage's verses after the slide",
+          "[layout][bible][upcoming]")
+{
+    using seventhslide::build::bible_upcoming_lines;
+    using seventhslide::theme::UpcomingShows;
+    using Lines = std::vector<std::string>;
+    // John 3:16-19 on three slides: 16 and the start of 17; the rest of 17
+    // and 18; 19, its two lines set out apart. 18's number and words were cut
+    // apart.
+    const auto plan = plan_of(3, {{16, {"3:16 For God"}},
+                                  {17, {"3:17 For God sent", "not His Son"}},
+                                  {18, {"3:18", "He who believes"}},
+                                  {19, {"3:19 And this\nis the condemnation"}}});
+    const std::vector<int> line_to_slide{0, 0, 1, 1, 1, 2};
+
+    const auto at = [&](int slide, UpcomingShows shows, int count, bool cited) {
+        return bible_upcoming_lines(plan, line_to_slide, slide, shows, count, cited);
+    };
+    // The next slide, a verse a line: a cut verse's rest has no number.
+    CHECK(at(0, UpcomingShows::NextSlide, 1, true) == Lines{"not His Son", "3:18 He who believes"});
+    CHECK(at(0, UpcomingShows::NextSlide, 1, false) == Lines{"not His Son", "He who believes"});
+    // The next verses, the rest of a cut one counted as one.
+    CHECK(at(0, UpcomingShows::NextLines, 1, true) == Lines{"not His Son"});
+    CHECK(at(0, UpcomingShows::NextLines, 2, false) == Lines{"not His Son", "He who believes"});
+    // A verse set out in lines shows them apart, and counts once.
+    CHECK(at(1, UpcomingShows::NextLines, 1, true) == Lines{"3:19 And this", "is the condemnation"});
+    CHECK(at(1, UpcomingShows::NextSlide, 9, false) == Lines{"And this", "is the condemnation"});
+    // None after the last slide, nor for a slide there is not.
+    CHECK(at(2, UpcomingShows::NextSlide, 2, true).empty());
+    CHECK(at(2, UpcomingShows::NextLines, 2, true).empty());
+    CHECK(at(7, UpcomingShows::NextLines, 2, true).empty());
+    CHECK(bible_upcoming_lines(plan, {0, 0}, 0, UpcomingShows::NextLines, 2, true).empty());
+}
+
+TEST_CASE("A passage laid out shows its next verses as its slides carry them",
+          "[layout][bible][upcoming]")
+{
+    using seventhslide::build::bible_upcoming_lines;
+    using seventhslide::theme::UpcomingShows;
+    LenTextMeasurer measurer;
+    const bool shown = GENERATE(false, true);
+    const bool fluid = GENERATE(false, true);
+    // A short box, so verses are cut across slides and run on together.
+    auto theme = theme_from_geom({{"size", 10}, {"w", 30}, {"h", 24}}, shown);
+    theme.behavior.bible_fluid_verses = fluid;
+    const std::vector<BibleVerseInput> verses{
+        {.verse_num = 1, .text = "In the beginning God created the heavens and the earth."},
+        {.verse_num = 2, .text = "The earth was without form, and void."},
+        {.verse_num = 3, .text = "Then God said, Let there be light."}};
+    const auto plan = plan_bible_chunks(1, verses, {&theme}, measurer);
+    const auto slides = build_bible_slides_for_output(theme, plan, measurer);
+    REQUIRE(slides.slides.size() > 2);
+    // Each slide's next is the slide after it, as it shows it, a verse a line.
+    for (std::size_t i = 0; i + 1 < slides.slides.size(); ++i) {
+        INFO("slide " << i << " shown " << shown << " fluid " << fluid);
+        const auto next = bible_upcoming_lines(plan, slides.line_to_slide, static_cast<int>(i),
+                                               UpcomingShows::NextSlide, 1, shown);
+        std::string joined;
+        for (const auto& line : next) {
+            joined += (joined.empty() ? "" : " ") + line;
+        }
+        CHECK(joined == slides.slides[i + 1].text);
+    }
 }

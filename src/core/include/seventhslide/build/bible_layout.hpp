@@ -161,4 +161,19 @@ struct BibleCitationMarker {
     const BibleChunkPlan& plan,
     layout::ITextMeasurer& measurer);
 
+/**
+ * What an Upcoming box shows on slide ``slide_index`` of an output that packed
+ * ``plan`` as ``line_to_slide`` says: a line per verse, or per line of a verse
+ * set out in lines. ``NextSlide`` is the verses on the next slide;
+ * ``NextLines`` the ``count`` verses after this slide's, the rest of a verse
+ * this slide cuts counted as one. A whole verse starts with its ``"ch:v "``
+ * when ``citations_shown``. None after the last slide.
+ */
+[[nodiscard]] std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
+                                                            const std::vector<int>& line_to_slide,
+                                                            int slide_index,
+                                                            theme::UpcomingShows shows,
+                                                            int count,
+                                                            bool citations_shown);
+
 }  // namespace seventhslide::build

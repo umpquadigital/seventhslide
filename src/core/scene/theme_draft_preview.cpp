@@ -178,6 +178,19 @@ void append_plain_line(SceneTextContent& content,
     return build_song_slide_text(layout, theme, static_cast<int>(group_i), &measurer);
 }
 
+/// What an Upcoming box in a Bible design previews, whatever it is set to
+/// show: the sample's second verse, as if the slide showed the first, with its
+/// number when the theme shows them.
+[[nodiscard]] std::vector<std::string> sample_bible_upcoming_lines(bool citations_shown)
+{
+    std::string verse(k_sample_bible_verses[1]);
+    if (citations_shown) {
+        verse = std::to_string(k_sample_bible_chapter) + ':'
+                + std::to_string(k_sample_bible_first_verse + 1) + ' ' + verse;
+    }
+    return {verse};
+}
+
 [[nodiscard]] SceneTextContent sample_bible_text_unwrapped(const theme::ResolvedTheme& theme)
 {
     SceneTextContent content;
@@ -362,13 +375,18 @@ namespace {
         const auto picture_stand_in =
             designer_stage ? std::optional(PictureStandIn{k_picture_stand_in, canvas})
                            : std::nullopt;
-        // Only a song's designs hold Upcoming boxes.
+        // A song's and a passage's designs hold Upcoming boxes.
         UpcomingSource upcoming;
         if (*elements_ctx == theme::ElementContext::Song
             || *elements_ctx == theme::ElementContext::Titles) {
             const std::size_t shown = *elements_ctx == theme::ElementContext::Song ? 2 : 0;
             upcoming.lines = [shown](const theme::BodyOptions& options) {
                 return sample_upcoming_lines(options, shown);
+            };
+        } else if (*elements_ctx == theme::ElementContext::Bible) {
+            upcoming.lines = [cited = resolved.bible.show_verse_numbers](
+                                 const theme::BodyOptions&) {
+                return sample_bible_upcoming_lines(cited);
             };
         }
         auto objects = build_theme_element_objects(

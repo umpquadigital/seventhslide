@@ -851,6 +851,16 @@ TEST_CASE("The designer previews an upcoming lines box with the sample song",
     CHECK(element_text(song, "te_next")
           == "All the universe will sing,\nHallelujah! Christ is King!");
     CHECK(element_text(song, "te_line") == "All the universe will sing,");
+    // A Bible design's shows the sample's second verse, numbered as the Bible
+    // box numbers them.
+    auto bible_next = next;
+    bible_next.object.id = "te_bible_next";
+    for (const bool numbers : {false, true}) {
+        nlohmann::json flat = {{"font_size", 40}, {"show_bible_verse_numbers", numbers}};
+        const auto bible = draft_frame(designed(flat, {{ElementContext::Bible, bible_next}}),
+                                       "bible");
+        CHECK(element_text(bible, "te_bible_next").starts_with(numbers ? "14:7 saying" : "saying"));
+    }
     // A title slide's next slide is the song's first.
     CHECK(element_text(draft_frame(style, "titles"), "te_title_next")
           == "Soon the heavens will open wide,\nChrist will come to claim His bride.");

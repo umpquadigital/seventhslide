@@ -40,7 +40,7 @@ TEST_CASE("theme editor insert refuses a second exclusive binding", "[theme][edi
     REQUIRE(ed.dirty());
 }
 
-TEST_CASE("A song design holds any number of upcoming lines boxes", "[theme][editor][upcoming]")
+TEST_CASE("Song, title and Bible designs hold any number of upcoming lines boxes", "[theme][editor][upcoming]")
 {
     Editor ed;
     ed.load(default_elements());
@@ -60,6 +60,8 @@ TEST_CASE("A song design holds any number of upcoming lines boxes", "[theme][edi
     ed.set_context(ElementContext::Titles);
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
     ed.set_context(ElementContext::Bible);
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    ed.set_context(ElementContext::Image);
     REQUIRE_FALSE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
 }
 
@@ -118,6 +120,29 @@ TEST_CASE("An upcoming lines box is matched to the lyrics box's words once", "[t
     none.load(bare);
     REQUIRE(none.insert(ObjectType::Text, ElementBinding::Upcoming));
     CHECK_FALSE(none.match_body_type());
+}
+
+TEST_CASE("An upcoming lines box in a Bible design is matched to the Bible box", "[theme][editor][upcoming]")
+{
+    Editor ed;
+    ed.load(default_elements());
+    ed.set_context(ElementContext::Bible);
+    ed.select("te_bible_text");
+    REQUIRE(ed.set_property("font_size", 66));
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    REQUIRE(ed.match_body_type());
+    CHECK(ed.selected_item()->object.font_size == 66);
+
+    // With no Bible box, it is refused, though the song has a lyrics box.
+    auto bare = default_elements();
+    std::erase_if(bare.bible, [](const auto& el) { return el.binding == ElementBinding::BibleText; });
+    Editor none;
+    none.load(bare);
+    none.set_context(ElementContext::Bible);
+    REQUIRE(none.insert(ObjectType::Text, ElementBinding::Upcoming));
+    const auto refused = none.match_body_type();
+    CHECK_FALSE(refused);
+    CHECK(refused.error == "The Bible design has no Bible box to match.");
 }
 
 TEST_CASE("a theme without a Web area gets one, once, filling the canvas", "[theme][editor][web]")

@@ -423,7 +423,7 @@ constexpr std::array k_body_fields = {
     enum_row<upcoming_shows_from_string, k_upcoming_shows_choices, &Body::upcoming_shows>(
         "next_shows", "next_shows", k_upcoming, "invalid upcoming lines"),
     number_row<&Body::upcoming_count>("next_count", "next_count", k_upcoming, k_upcoming_count_range,
-                                      "expected a line count"),
+                                      "expected a count"),
 };
 
 }  // namespace
