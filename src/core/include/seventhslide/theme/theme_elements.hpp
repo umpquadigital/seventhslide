@@ -100,6 +100,8 @@ inline constexpr ElementContext k_content_contexts[] = {
  *
  * A context may hold at most one ``Lyrics`` and one ``BibleText`` element: they
  * own the laid-out body, which the layout engine packs one box at a time.
+ * ``Upcoming`` boxes only show lines of that body, so a context may hold any
+ * number of them, and they never change where its slides break.
  */
 enum class ElementBinding {
     Static,
@@ -110,6 +112,7 @@ enum class ElementBinding {
     VideoArea,   // rectangle the live video is fitted into (Image objects)
     ImageArea,   // rectangle a still image is fitted into (Image objects)
     WebArea,     // rectangle a web page is fitted into (Image objects)
+    Upcoming,    // the song's lines still to come (Text objects)
 };
 
 [[nodiscard]] std::string_view to_string(ElementBinding binding) noexcept;
@@ -117,9 +120,10 @@ enum class ElementBinding {
 
 /// Lyrics / BibleText / VideoArea / ImageArea / WebArea: one per context.
 [[nodiscard]] bool binding_is_exclusive(ElementBinding binding) noexcept;
-/// Insert menu rules: lyrics and indicators on song, passage on bible, the
-/// picture area on image, the video area and countdown on video, the web
-/// area on web, the video area on live. ``Static`` goes anywhere.
+/// Insert menu rules: lyrics and indicators on song, upcoming lines on song
+/// and its title slides, passage on bible, the picture area on image, the
+/// video area and countdown on video, the web area on web, the video area on
+/// live. ``Static`` goes anywhere.
 [[nodiscard]] bool binding_fits_context(ElementContext ctx, ElementBinding binding) noexcept;
 
 /// Which of the slide editor's controls change how an object paints, by its
@@ -225,13 +229,30 @@ enum class ChordShapes {
 /// What follow-lines paints the lines other than the active one in.
 inline constexpr std::string_view k_default_dim_color = "#888888";
 
+/// What an Upcoming box shows of the lines still to come.
+enum class UpcomingShows {
+    /// The next lyric slide's own lines: what is current after the next
+    /// click, title slides passed over.
+    NextSlide,
+    /// The next lines after the slide's own, as many as the box's count,
+    /// whatever slide or section they are on.
+    NextLines,
+};
+
+[[nodiscard]] std::string_view to_string(UpcomingShows shows) noexcept;
+[[nodiscard]] UpcomingShows upcoming_shows_from_string(std::string_view s) noexcept;
+
+/// The most lines an Upcoming box counts out.
+inline constexpr int k_max_upcoming_count = 20;
+
 /**
  * Paint settings that exist only for the dynamic body bindings.
  *
  * These are the parts of a laid-out body a theme styles but a static text box
- * has no use for: the follow-lines highlight/dim pair (Lyrics) and the inline
- * verse-number run (BibleText). Each is one row of ``body_fields()``
- * (body_fields.hpp), which stores, reads, scales and edits it.
+ * has no use for: the follow-lines highlight/dim pair (Lyrics), the inline
+ * verse-number run (BibleText) and which lines still to come are shown
+ * (Upcoming). Each is one row of ``body_fields()`` (body_fields.hpp), which
+ * stores, reads, scales and edits it.
  */
 struct BodyOptions {
     // Lyrics. Follow-lines sets the active line and the other lines each in a
@@ -255,6 +276,11 @@ struct BodyOptions {
     /// ``super`` | ``middle`` | ``baseline``.
     std::string verse_valign = "super";
     int verse_margin_right_pct = 40;
+
+    // Upcoming
+    UpcomingShows upcoming_shows = UpcomingShows::NextSlide;
+    /// How many lines ``UpcomingShows::NextLines`` shows.
+    int upcoming_count = 2;
 
     [[nodiscard]] bool operator==(const BodyOptions&) const noexcept = default;
 };

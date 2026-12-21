@@ -121,6 +121,23 @@ struct SongChords {
     const SongChords& chords = {});
 
 /**
+ * What an Upcoming box shows on slide ``slide_index`` of ``layout``: each line
+ * as lyric markup (no chords; ``<b>/<i>/<u>`` kept).
+ *
+ * A slide's own lines are those it shows as current: a title slide's, its
+ * title alone, whatever lyrics it borrows to show below. ``NextSlide`` is the
+ * own lines of the next slide that is no title; ``NextLines`` the ``count``
+ * lines after this slide's own, whatever slide or section they are on, title
+ * lines passed over. A line the box would show blank (chords alone where
+ * they are shown) is passed over and not counted, and a line laid out in
+ * parts counts each part. None after the last.
+ */
+[[nodiscard]] std::vector<std::string> upcoming_lines(const LayoutResult& layout,
+                                                      int slide_index,
+                                                      theme::UpcomingShows shows,
+                                                      int count);
+
+/**
  * True when ``line_index`` follows ``prev_line_index`` across a verse boundary
  * that fluid slides separate with the theme's ``verse_gap``. Sections of one
  * lettered verse (``v1a`` / ``v1b``) are not separated.

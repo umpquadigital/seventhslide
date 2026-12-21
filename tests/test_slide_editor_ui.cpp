@@ -933,6 +933,37 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
 
 }
 
+TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[ui][slide-editor][upcoming]")
+{
+    EditorWindow w;
+    w.open_theme("song");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+    REQUIRE(w.control("ribbonInsertUpcoming")->property("visible").toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertUpcoming"), "clicked"));
+    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
+    REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("upcoming"));
+    CHECK(el("next_shows").toString() == QStringLiteral("next_slide"));
+    // The line count shows only for a box showing lines.
+    CHECK_FALSE(w.control("sideUpcomingCount")->property("visible").toBool());
+    w.pick("sideUpcomingShows", QStringLiteral("next_lines"));
+    CHECK(w.control("sideUpcomingCount")->property("visible").toBool());
+    w.commit("sideUpcomingCount", 3);
+    CHECK(el("next_shows").toString() == QStringLiteral("next_lines"));
+    CHECK(el("next_count").toInt() == 3);
+
+    // Its words take the lyrics box's look once, on request.
+    const auto upcoming_id = el("id").toString();
+    REQUIRE_FALSE(upcoming_id.isEmpty());
+    w.objects()->selectObject(QStringLiteral("te_lyrics"));
+    const auto lyrics_size = el("font_size").toInt();
+    w.objects()->selectObject(upcoming_id);
+    w.commit("ribbonFontSize", lyrics_size + 7);
+    REQUIRE(el("font_size").toInt() == lyrics_size + 7);
+    REQUIRE(QMetaObject::invokeMethod(w.control("sideMatchLyrics"), "clicked"));
+    CHECK(el("font_size").toInt() == lyrics_size);
+    CHECK(el("next_count").toInt() == 3);
+}
+
 TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")
 {
     EditorWindow w;

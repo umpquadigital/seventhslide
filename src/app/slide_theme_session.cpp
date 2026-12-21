@@ -136,6 +136,14 @@ void SlideThemeSession::setContextTransition(const QString& type, int duration_m
     commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
+QString SlideThemeSession::matchBodyType()
+{
+    if (!owner_.text_theme_mode()) {
+        return {};
+    }
+    return owner_.apply(owner_.theme_editor_.match_body_type());
+}
+
 void SlideThemeSession::commit(const freeform::EditResult& result)
 {
     if (const QString error = owner_.apply(result); !error.isEmpty()) {
@@ -303,6 +311,9 @@ QVariantList SlideThemeSession::insertKinds() const
     out.push_back(insert_kind("text", tr("Text box"), "textBox", "text", "static"));
     if (ctx == theme::ElementContext::Song && !has(theme::ElementBinding::Lyrics)) {
         out.push_back(insert_kind("lyrics", tr("Lyrics box"), "song", "text", "lyrics"));
+    }
+    if (theme::binding_fits_context(ctx, theme::ElementBinding::Upcoming)) {
+        out.push_back(insert_kind("upcoming", tr("Upcoming lines"), "advance", "text", "upcoming"));
     }
     if (ctx == theme::ElementContext::Bible && !has(theme::ElementBinding::BibleText)) {
         out.push_back(insert_kind("bible_text", tr("Bible box"), "bible", "text", "bible_text"));

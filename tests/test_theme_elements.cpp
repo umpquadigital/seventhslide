@@ -591,7 +591,7 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     namespace th = seventhslide::theme;
     check_names(every(ElementContext::Titles), [](ElementContext e) { return th::to_string(e); },
                 [](const std::string& s) { return th::element_context_from_string(s); });
-    check_names(every(ElementBinding::WebArea), [](ElementBinding e) { return th::to_string(e); },
+    check_names(every(ElementBinding::Upcoming), [](ElementBinding e) { return th::to_string(e); },
                 [](const std::string& s) { return th::element_binding_from_string(s); });
     check_names(every(SlideRule::ExceptLast), [](SlideRule e) { return th::to_string(e); },
                 [](const std::string& s) { return th::slide_rule_from_string(s); });
@@ -599,6 +599,8 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
                 [](const std::string& s) { return th::show_when_from_string(s); });
     check_names(every(th::ChordShapes::Capo), [](th::ChordShapes e) { return th::to_string(e); },
                 [](const std::string& s) { return th::chord_shapes_from_string(s); });
+    check_names(every(th::UpcomingShows::NextLines), [](th::UpcomingShows e) { return th::to_string(e); },
+                [](const std::string& s) { return th::upcoming_shows_from_string(s); });
     check_names(every(th::ThemeKind::Bg), [](th::ThemeKind e) { return th::to_string(e); },
                 [](const std::string& s) { return th::parse_theme_kind(s).value_or(th::ThemeKind::Song); });
     // An unknown name reads as the default.
@@ -607,6 +609,7 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     CHECK(th::slide_rule_from_string("nope") == SlideRule::All);
     CHECK(th::show_when_from_string("nope") == ShowWhen::Always);
     CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);
+    CHECK(th::upcoming_shows_from_string("nope") == th::UpcomingShows::NextSlide);
     CHECK_FALSE(th::parse_theme_kind("nope").has_value());
 }
 
@@ -686,6 +689,8 @@ TEST_CASE("Each theme body option is one row with its own names", "[theme][eleme
         {"verse_color", "verse_color"},
         {"verse_valign", "verse_valign"},
         {"verse_margin_right_pct", "verse_margin_pct"},
+        {"next_shows", "next_shows"},
+        {"next_count", "next_count"},
     };
     std::set<std::pair<std::string_view, std::string_view>> table;
     for (const auto& row : seventhslide::theme::body_fields()) {
@@ -707,7 +712,8 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
 
     for (const auto& row : seventhslide::theme::body_fields()) {
         CAPTURE(row.stored);
-        const bool lyrics = row.binding == ElementBinding::Lyrics;
+        // Lyrics and Upcoming boxes are a song's, the passage a Bible's.
+        const bool song = row.binding != ElementBinding::BibleText;
         const auto fresh = make_element(ObjectType::Text, row.binding, "te1", small);
         const auto sample = body_sample(row);
 
@@ -735,8 +741,9 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
         REQUIRE(stored.at("body").contains(std::string(row.stored)));
         REQUIRE(stored.get<Element>() == el);
         auto other = make_element(ObjectType::Text,
-                                  lyrics ? ElementBinding::BibleText : ElementBinding::Lyrics, "te2",
-                                  small);
+                                  row.binding == ElementBinding::Lyrics ? ElementBinding::BibleText
+                                                                        : ElementBinding::Lyrics,
+                                  "te2", small);
         other.body = el.body;
         REQUIRE_FALSE(nlohmann::json(other).at("body").contains(std::string(row.stored)));
         auto plain = make_element(ObjectType::Text, ElementBinding::Static, "te3", small);
@@ -755,22 +762,25 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
         }
         ElementSet set;
         set.canvas = small;
-        (lyrics ? set.song : set.bible) = {el};
+        (song ? set.song : set.bible) = {el};
         nlohmann::json style = {{std::string(k_elements_key), set.to_json()}};
         REQUIRE(resize_elements(style, big));
         const auto moved = ElementSet::from_json(style.at(std::string(k_elements_key)));
-        const auto& moved_list = lyrics ? moved.song : moved.bible;
+        const auto& moved_list = song ? moved.song : moved.bible;
         REQUIRE(moved_list.size() == 1);
         // Each binding stores its own options: what the element keeps of
         // the other's goes with it.
         REQUIRE(moved_list.front().body == nlohmann::json(resized).get<Element>().body);
 
-        // The box the theme paints with has it.
+        // The box the theme paints with has it (an Upcoming box paints as
+        // an element of its own, with the body it keeps).
         set.canvas = small;
         style = {{std::string(k_elements_key), set.to_json()}};
         const auto theme = resolve_styles(style, {}, small);
-        const BodyOptions& painted = lyrics ? static_cast<const BodyOptions&>(theme.song)
-                                            : static_cast<const BodyOptions&>(theme.bible);
+        const BodyOptions& painted =
+            row.binding == ElementBinding::Lyrics       ? static_cast<const BodyOptions&>(theme.song)
+            : row.binding == ElementBinding::BibleText ? static_cast<const BodyOptions&>(theme.bible)
+                                                       : theme.elements.song.front().body;
         REQUIRE(painted == el.body);
     }
 }

@@ -885,6 +885,67 @@ bool needs_verse_gap(const LayoutResult& layout,
                                        layout.verse_codes[static_cast<std::size_t>(v_idx)]);
 }
 
+std::vector<std::string> upcoming_lines(const LayoutResult& layout,
+                                        int slide_index,
+                                        theme::UpcomingShows shows,
+                                        int count)
+{
+    std::vector<std::string> out;
+    const auto& groups = layout.groups;
+    const auto& lines = layout.lines;
+    if (slide_index < 0 || slide_index >= static_cast<int>(groups.size())) {
+        return out;
+    }
+    const auto shown = [&lines](int i) -> const LayoutLine* {
+        if (i < 0 || i >= static_cast<int>(lines.size())) {
+            return nullptr;
+        }
+        const auto& ln = lines[static_cast<std::size_t>(i)];
+        if (ln.is_title || model::plain_text(model::parse_inline_markup(ln.text)).empty()) {
+            return nullptr;
+        }
+        return &ln;
+    };
+
+    if (shows == theme::UpcomingShows::NextSlide) {
+        for (auto g = static_cast<std::size_t>(slide_index) + 1; g < groups.size(); ++g) {
+            if (groups[g].is_title) {
+                continue;
+            }
+            const auto& next = groups[g];
+            const auto own = std::min(static_cast<std::size_t>(std::max(0, next.active_count)),
+                                      next.indices.size());
+            for (std::size_t k = 0; k < own; ++k) {
+                if (const auto* ln = shown(next.indices[k])) {
+                    out.push_back(ln->text);
+                }
+            }
+            break;
+        }
+        return out;
+    }
+
+    // The last line this slide shows as its own: a title slide's is its
+    // title, not the lyrics it borrows.
+    const auto& here = groups[static_cast<std::size_t>(slide_index)];
+    int last_own = -1;
+    if (here.is_title) {
+        last_own = here.owner_line >= 0 ? here.owner_line
+                   : here.indices.empty() ? -1
+                                          : here.indices.front();
+    } else if (here.active_count > 0 && !here.indices.empty()) {
+        const auto own = std::min(static_cast<std::size_t>(here.active_count), here.indices.size());
+        last_own = here.indices[own - 1];
+    }
+    for (int i = last_own + 1;
+         i < static_cast<int>(lines.size()) && static_cast<int>(out.size()) < count; ++i) {
+        if (const auto* ln = shown(i)) {
+            out.push_back(ln->text);
+        }
+    }
+    return out;
+}
+
 int painted_line_height_px(const LayoutLine& line,
                            const theme::ResolvedTheme& theme,
                            layout::ITextMeasurer& measurer)

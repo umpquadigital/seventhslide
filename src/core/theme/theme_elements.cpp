@@ -48,6 +48,7 @@ constexpr util::Named<ElementBinding> k_binding_names[] = {
     {ElementBinding::VideoArea, "video_area"},
     {ElementBinding::ImageArea, "image_area"},
     {ElementBinding::WebArea, "web_area"},
+    {ElementBinding::Upcoming, "upcoming"},
 };
 constexpr util::Named<SlideRule> k_slide_rule_names[] = {
     {SlideRule::All, "all"},
@@ -61,7 +62,7 @@ constexpr util::Named<ShowWhen> k_show_when_names[] = {
     {ShowWhen::SongCopyrightOn, "song_copyright"},
 };
 static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementContext::Titles) + 1);
-static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::WebArea) + 1);
+static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::Upcoming) + 1);
 static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
 static_assert(std::size(k_show_when_names) == static_cast<std::size_t>(ShowWhen::SongCopyrightOn) + 1);
 
@@ -99,6 +100,7 @@ bool binding_is_exclusive(ElementBinding binding) noexcept
     case ElementBinding::Static:
     case ElementBinding::Indicator:
     case ElementBinding::Countdown:
+    case ElementBinding::Upcoming:
         break;
     }
     return false;
@@ -112,6 +114,8 @@ bool binding_fits_context(ElementContext ctx, ElementBinding binding) noexcept
     case ElementBinding::Lyrics:
     case ElementBinding::Indicator:
         return ctx == ElementContext::Song;
+    case ElementBinding::Upcoming:
+        return ctx == ElementContext::Song || ctx == ElementContext::Titles;
     case ElementBinding::BibleText:
         return ctx == ElementContext::Bible;
     case ElementBinding::Countdown:
@@ -137,7 +141,8 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
                            || binding == ElementBinding::Indicator
                            || binding == ElementBinding::Countdown
                            || binding == ElementBinding::Lyrics
-                           || binding == ElementBinding::BibleText;
+                           || binding == ElementBinding::BibleText
+                           || binding == ElementBinding::Upcoming;
     const bool typed = text || indicator || clock || type == ObjectType::Table;
     ObjectControls out;
     out.runs = text;
@@ -422,6 +427,15 @@ Element make_element(freeform::ObjectType type,
         el.object.text_align = "center";
         el.object.vertical_align = "middle";
         break;
+    case ElementBinding::Upcoming:
+        // Under the stock lyrics box, its words shrunk to fit.
+        el.object.w = cw * 2.0 / 3.0;
+        el.object.h = ch * 0.2;
+        el.object.font_size = 40;
+        el.object.text_align = "center";
+        el.object.vertical_align = "top";
+        el.object.paragraph.autofit = canvas::Autofit::Shrink;
+        break;
     case ElementBinding::VideoArea:
     case ElementBinding::ImageArea:
     case ElementBinding::WebArea:
@@ -484,6 +498,9 @@ Element make_element(freeform::ObjectType type,
         && binding != ElementBinding::WebArea) {
         el.object.x = std::round((cw - el.object.w) / 2.0);
         el.object.y = std::round((ch - el.object.h) / 2.0);
+    }
+    if (binding == ElementBinding::Upcoming) {
+        el.object.y = std::round(ch * 0.7);
     }
     resize_element(el, geom::k_reference_canvas, canvas);
     return el;

@@ -153,6 +153,35 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
     });
 }
 
+EditResult Editor::match_body_type()
+{
+    const Element* item = selected_item();
+    if (item == nullptr || item->binding != ElementBinding::Upcoming) {
+        return EditResult::fail("Select an upcoming lines box to match it to the lyrics box.");
+    }
+    // The song's lyrics box, whichever of the song's contexts is edited: a
+    // title design has none of its own.
+    const auto& song = doc_.elements.song;
+    const auto lyrics = std::find_if(song.begin(), song.end(), [](const Element& el) {
+        return el.binding == ElementBinding::Lyrics;
+    });
+    if (lyrics == song.end()) {
+        return EditResult::fail("The song design has no lyrics box to match.");
+    }
+    const canvas::BoxType type = lyrics->object;
+    const canvas::Effects effects = lyrics->object.effects;
+    return mutate_selected([&](Element& el) {
+        // Its words look as the lyrics box's do; where it sits, how it
+        // fills its frame, and what it shows stay its own.
+        auto& o = el.object;
+        const std::string anchor = o.vertical_align;
+        static_cast<canvas::BoxType&>(o) = type;
+        o.vertical_align = anchor;
+        o.effects = effects;
+        return EditResult::success();
+    });
+}
+
 template <class Field>
 EditResult Editor::set_design(Field Design::* field, Field value)
 {

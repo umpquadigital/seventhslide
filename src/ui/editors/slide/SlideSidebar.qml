@@ -25,6 +25,8 @@ Item {
     readonly property bool effectable: side.has && side.dialog.selSupports("effects")
     readonly property bool lyrics: side.dialog.isTextTheme && side.binding === "lyrics"
     readonly property bool passage: side.dialog.isTextTheme && side.binding === "bible_text"
+    /// A theme's box of the lines still to come.
+    readonly property bool upcoming: side.dialog.isTextTheme && side.binding === "upcoming"
     /// The box a theme's live sources play in.
     readonly property bool liveArea: side.dialog.themeContext === "live" && side.binding === "video_area"
     /// A theme's lines follow: the active one in its own type.
@@ -163,6 +165,10 @@ Item {
             }
 
             SidebarLyricLinesSection {
+                side: side
+            }
+
+            SidebarUpcomingSection {
                 side: side
             }
 

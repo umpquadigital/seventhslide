@@ -283,3 +283,111 @@ TEST_CASE("needs_verse_gap separates verses only when fluid slides ask for it", 
     REQUIRE_FALSE(needs_verse_gap(layout, true, 0, 2, 1));    // no gap configured
     REQUIRE_FALSE(needs_verse_gap(layout, true, 20, 3, 1));   // out of range
 }
+
+namespace {
+
+using seventhslide::build::LayoutLine;
+using seventhslide::build::LayoutResult;
+using seventhslide::layout::SlideGroup;
+using seventhslide::theme::UpcomingShows;
+
+/// A layout of ``texts`` (``"T"`` a title line) grouped as ``groups``.
+[[nodiscard]] LayoutResult layout_of(const std::vector<std::string>& texts,
+                                     std::vector<SlideGroup> groups)
+{
+    LayoutResult out;
+    for (const auto& text : texts) {
+        LayoutLine ln;
+        ln.is_title = text == "T";
+        ln.text = ln.is_title ? std::string() : text;
+        out.lines.push_back(std::move(ln));
+    }
+    out.groups = std::move(groups);
+    return out;
+}
+
+[[nodiscard]] SlideGroup group(std::vector<int> indices, int active, bool title = false,
+                               int owner = -1)
+{
+    return {.indices = std::move(indices), .active_count = active, .is_title = title,
+            .owner_line = owner};
+}
+
+using Lines = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("An upcoming lines box shows the next slide's own lines", "[layout][song][upcoming]")
+{
+    using seventhslide::build::upcoming_lines;
+    // Paging: two slides of two lines.
+    const auto paged = layout_of({"a", "b", "c", "d"}, {group({0, 1}, 2), group({2, 3}, 2)});
+    CHECK(upcoming_lines(paged, 0, UpcomingShows::NextSlide, 2) == Lines{"c", "d"});
+    // Nothing after the last slide, or for a slide there is not.
+    CHECK(upcoming_lines(paged, 1, UpcomingShows::NextSlide, 2).empty());
+    CHECK(upcoming_lines(paged, 2, UpcomingShows::NextSlide, 2).empty());
+    CHECK(upcoming_lines(paged, -1, UpcomingShows::NextSlide, 2).empty());
+
+    // Follow lines: a slide's own lines are its active ones, not those it
+    // shows following them.
+    const auto follow = layout_of({"a", "b", "c", "d"},
+                                  {group({0, 1, 2}, 1), group({1, 2, 3}, 1), group({2, 3}, 1),
+                                   group({3}, 1)});
+    CHECK(upcoming_lines(follow, 0, UpcomingShows::NextSlide, 9) == Lines{"b"});
+    CHECK(upcoming_lines(follow, 0, UpcomingShows::NextLines, 2) == Lines{"b", "c"});
+
+    // A title slide (its own line, and the first lyric slide's lines
+    // borrowed below it) is followed by that first lyric slide; one in the
+    // middle of a song is passed over.
+    const auto titled = layout_of({"T", "a", "b", "T", "c"},
+                                  {group({1, 2}, 0, true, 0), group({1, 2}, 2),
+                                   group({3}, 1, true, 3), group({4}, 1)});
+    CHECK(upcoming_lines(titled, 0, UpcomingShows::NextSlide, 2) == Lines{"a", "b"});
+    CHECK(upcoming_lines(titled, 0, UpcomingShows::NextLines, 1) == Lines{"a"});
+    CHECK(upcoming_lines(titled, 1, UpcomingShows::NextSlide, 2) == Lines{"c"});
+    CHECK(upcoming_lines(titled, 1, UpcomingShows::NextLines, 5) == Lines{"c"});
+    CHECK(upcoming_lines(titled, 2, UpcomingShows::NextSlide, 2) == Lines{"c"});
+    CHECK(upcoming_lines(titled, 2, UpcomingShows::NextLines, 5) == Lines{"c"});
+}
+
+TEST_CASE("An upcoming lines box counts the lines after the slide's own", "[layout][song][upcoming]")
+{
+    using seventhslide::build::upcoming_lines;
+    // Two sections, the second's lines on slides of their own. A blank line
+    // (chords alone, where they are shown) is passed over and not counted;
+    // the parts of a split line each count; inline styles are kept.
+    const auto layout = layout_of({"a", "b", "", "<b>c</b>", "d (1/2)", "d (2/2)"},
+                                  {group({0, 1}, 2), group({2, 3}, 2), group({4, 5}, 2)});
+    CHECK(upcoming_lines(layout, 0, UpcomingShows::NextLines, 1) == Lines{"<b>c</b>"});
+    CHECK(upcoming_lines(layout, 0, UpcomingShows::NextLines, 3)
+          == Lines{"<b>c</b>", "d (1/2)", "d (2/2)"});
+    CHECK(upcoming_lines(layout, 0, UpcomingShows::NextSlide, 9) == Lines{"<b>c</b>"});
+    // Fewer near the end; none after the last line.
+    CHECK(upcoming_lines(layout, 1, UpcomingShows::NextLines, 9) == Lines{"d (1/2)", "d (2/2)"});
+    CHECK(upcoming_lines(layout, 2, UpcomingShows::NextLines, 9).empty());
+}
+
+TEST_CASE("An upcoming lines box shows a laid-out song's lines without chords",
+          "[layout][song][upcoming]")
+{
+    using seventhslide::build::upcoming_lines;
+    ApproxTextMeasurer m;
+    // A box that shows chords; a line of chords alone is a blank line in it.
+    auto theme = resolved_from_flat(nlohmann::json{{"font_size", 40}});
+    theme.song.show_chords = true;
+    const auto layout = compute_song_layout(
+        theme, m,
+        "---[Verse:1]---\n[G]One line\nTwo [C]line\n---[Chorus:1]---\nThree [D]line\n[G]\nFour line\n",
+        "v1 c1");
+    REQUIRE(layout.groups.size() >= 2);
+    // Every line after the first slide's own, in order, without chords or
+    // the blank one.
+    const auto rest = upcoming_lines(layout, 0, UpcomingShows::NextLines, 9);
+    const Lines all{"One line", "Two line", "Three line", "Four line"};
+    REQUIRE_FALSE(rest.empty());
+    REQUIRE(rest.size() < all.size());
+    CHECK(rest == Lines(all.end() - static_cast<std::ptrdiff_t>(rest.size()), all.end()));
+    const auto next = upcoming_lines(layout, 0, UpcomingShows::NextSlide, 9);
+    REQUIRE_FALSE(next.empty());
+    CHECK(next.front() == rest.front());
+}

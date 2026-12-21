@@ -50,7 +50,7 @@ struct BodyField {
     std::string_view stored;
     /// Its property name in the designer (a LineType's names start with it).
     std::string_view designer;
-    /// The binding whose body stores it: Lyrics or BibleText.
+    /// The binding whose body stores it: Lyrics, BibleText or Upcoming.
     ElementBinding binding;
     BodyFieldKind kind;
     /// The span the designer holds it to (a LineType's: its size's, past 0).
@@ -80,11 +80,12 @@ struct BodyField {
 /// Every body option, Lyrics' first.
 [[nodiscard]] std::span<const BodyField> body_fields() noexcept;
 
-/// Whether ``binding`` has a body: what Lyrics and BibleText elements store
-/// their options in.
+/// Whether ``binding`` has a body: what Lyrics, BibleText and Upcoming
+/// elements store their options in.
 [[nodiscard]] constexpr bool has_body(ElementBinding binding) noexcept
 {
-    return binding == ElementBinding::Lyrics || binding == ElementBinding::BibleText;
+    return binding == ElementBinding::Lyrics || binding == ElementBinding::BibleText
+           || binding == ElementBinding::Upcoming;
 }
 
 }  // namespace seventhslide::theme

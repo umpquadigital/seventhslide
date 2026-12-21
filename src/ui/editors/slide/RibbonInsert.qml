@@ -66,6 +66,13 @@ Row {
                 onClicked: tab.dialog.insert("lyrics")
             },
             RibbonButton {
+                objectName: "ribbonInsertUpcoming"
+                visible: tab.dialog.isTextTheme && tab.kindOffered("upcoming")
+                icon: "advance"
+                label: qsTr("Upcoming lines")
+                onClicked: tab.dialog.insert("upcoming")
+            },
+            RibbonButton {
                 objectName: "ribbonInsertBible"
                 visible: tab.dialog.isTextTheme && tab.kindOffered("bible_text")
                 icon: "bible"

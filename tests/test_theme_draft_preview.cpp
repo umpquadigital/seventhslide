@@ -828,3 +828,30 @@ TEST_CASE("a theme showing capo shapes previews them", "[theme][draft_preview][c
     CHECK(first_chord({{"font_size", 48}, {"show_chords", true}}) == "G");
     CHECK(first_chord({{"font_size", 48}, {"show_chords", true}, {"chord_shapes", "capo"}}) == "D");
 }
+
+TEST_CASE("The designer previews an upcoming lines box with the sample song",
+          "[theme][draft_preview][upcoming]")
+{
+    using seventhslide::theme::ElementBinding;
+    using seventhslide::theme::make_element;
+    auto next = make_element(seventhslide::freeform::ObjectType::Text, ElementBinding::Upcoming,
+                             "te_next", seventhslide::geom::k_reference_canvas);
+    auto line = next;
+    line.object.id = "te_line";
+    line.body.upcoming_shows = seventhslide::theme::UpcomingShows::NextLines;
+    line.body.upcoming_count = 1;
+    auto title_next = next;
+    title_next.object.id = "te_title_next";
+    const nlohmann::json style = designed({{"font_size", 40}},
+                                          {{ElementContext::Song, next},
+                                           {ElementContext::Song, line},
+                                           {ElementContext::Titles, title_next}});
+
+    const auto song = draft_frame(style, "song");
+    CHECK(element_text(song, "te_next")
+          == "All the universe will sing,\nHallelujah! Christ is King!");
+    CHECK(element_text(song, "te_line") == "All the universe will sing,");
+    // A title slide's next slide is the song's first.
+    CHECK(element_text(draft_frame(style, "titles"), "te_title_next")
+          == "Soon the heavens will open wide,\nChrist will come to claim His bride.");
+}

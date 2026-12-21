@@ -172,6 +172,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SidebarTableSection.qml
         editors/slide/SidebarVideoSection.qml
         editors/slide/SidebarTextSection.qml
+        editors/slide/SidebarUpcomingSection.qml
         editors/slide/SidebarLiveSection.qml
         editors/slide/SidebarShownOnSection.qml
         editors/slide/SidebarGeometrySection.qml

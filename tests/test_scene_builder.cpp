@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -1560,4 +1561,112 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
         style, seventhslide::scene::DraftContext::Image);
     REQUIRE(card.image.has_value());
     CHECK(card.image->area.z == 10);
+}
+
+TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upcoming]")
+{
+    using seventhslide::freeform::ObjectType;
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
+    using seventhslide::theme::ElementBinding;
+    using seventhslide::theme::make_element;
+    ApproxTextMeasurer measurer;
+    const Transition fade{TransitionType::Fade, 500};
+
+    // Two verses, a slide each; a song design with a box of the next slide, a
+    // box of the next line, and in its title design one of the next slide.
+    const auto build_with = [&](bool upcoming, std::string_view order,
+                                std::optional<Transition> own = std::nullopt) {
+        OutputConfig oc = make_song_oc();
+        seventhslide::test::set_look(
+            oc, {{"follow_lines", 0}, {"transitions", seventhslide::test::every_transition(fade)}});
+        auto design = th::design_of(oc);
+        if (upcoming) {
+            auto next = make_element(ObjectType::Text, ElementBinding::Upcoming, "te_next", {1920, 1080});
+            if (own) {
+                next.object.transition = *own;
+            }
+            th::add_element(design.song, next);
+            auto line = make_element(ObjectType::Text, ElementBinding::Upcoming, "te_line", {1920, 1080});
+            line.body.upcoming_shows = seventhslide::theme::UpcomingShows::NextLines;
+            line.body.upcoming_count = 1;
+            line.object.fill.color = "#80000000";
+            th::add_element(design.song, line);
+            next.object.id = "te_title_next";
+            th::add_element(design.titles, next);
+            auto title = th::title_text_element("A title");
+            title.object.id = "te_title_name";
+            th::add_element(design.titles, title);
+        }
+        th::use_design(oc, design);
+        SlideBuildInput in;
+        in.kind = BuildKind::Song;
+        in.selection.kind = ContentKind::Song;
+        in.song.lyrics = "---[Verse:1]---\nOne\nTwo\n---[Verse:2]---\nThree\nFour\n";
+        in.song.verse_order = std::string(order);
+        in.outputs = {oc};
+        return build_slides(in, measurer);
+    };
+    const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
+        seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Song, 1920, 1080,
+                                                   slide, {}};
+        req.measurer = &measurer;
+        return build_scene_frame(req);
+    };
+    const auto object = [](const seventhslide::scene::SceneFrame& frame, std::string_view id)
+        -> const seventhslide::scene::SceneObject* {
+        for (const auto& so : frame.objects) {
+            if (so.id == id) {
+                return &so;
+            }
+        }
+        return nullptr;
+    };
+
+    const auto built = build_with(true, "v1 v2");
+    REQUIRE(built.outputs[0].layout.groups.size() == 2);
+    const auto first = frame_at(built, 0);
+    CHECK(element_text(first, "te_next") == "Three\nFour");
+    CHECK(element_text(first, "te_line") == "Three");
+    // It changes as the slide's words do.
+    REQUIRE(object(first, "te_next") != nullptr);
+    CHECK(first.content_transition == fade);
+    CHECK(object(first, "te_next")->transition == fade);
+    // Nothing is still to come on the last slide: a box with a fill keeps
+    // it, its words gone.
+    const auto last = frame_at(built, 1);
+    CHECK(object(last, "te_next") == nullptr);
+    REQUIRE(object(last, "te_line") != nullptr);
+    CHECK(object(last, "te_line")->object.has_value());
+    CHECK_FALSE(object(last, "te_line")->text.has_value());
+    // The lyrics box is as it is without one.
+    CHECK(frame_at(build_with(false, "v1 v2"), 0).text == first.text);
+
+    // A transition of its own is its own.
+    const Transition push{TransitionType::Push, 300};
+    const auto own = frame_at(build_with(true, "v1 v2", push), 0);
+    REQUIRE(object(own, "te_next") != nullptr);
+    CHECK(object(own, "te_next")->transition == push);
+
+    // A title slide, with title boxes of its own, shows the first lyric slide.
+    const auto titled = build_with(true, "");
+    REQUIRE(titled.outputs[0].layout.groups[0].is_title);
+    const auto title = frame_at(titled, 0);
+    CHECK_FALSE(title.overlay.empty());
+    CHECK(element_text(title, "te_title_next") == "One\nTwo");
+    CHECK(object(title, "te_next") == nullptr);
+}
+
+TEST_CASE("An app that does not know a box's binding paints nothing for it", "[scene][upcoming]")
+{
+    // What an older app reads of an upcoming lines box: a static text box
+    // with no words.
+    auto stored = json(seventhslide::theme::make_element(seventhslide::freeform::ObjectType::Text,
+                                                         seventhslide::theme::ElementBinding::Upcoming,
+                                                         "te_next", {1920, 1080}));
+    stored["binding"] = "a_binding_from_later";
+    const auto el = stored.get<seventhslide::theme::Element>();
+    CHECK(el.binding == seventhslide::theme::ElementBinding::Static);
+    CHECK(el.object.text.empty());
+    CHECK(seventhslide::scene::build_theme_element_objects({el}, 0, 1, {}).empty());
 }
