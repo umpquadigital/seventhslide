@@ -201,6 +201,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_hash.cpp
         test_hostile_text.cpp
         test_json_read.cpp
+        test_layout_snapshot.cpp
         test_library_db.cpp
         test_library_registry.cpp
         test_lyrics_blocks.cpp
