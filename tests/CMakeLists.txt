@@ -560,6 +560,13 @@ if(UNIX AND NOT APPLE)
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_signage_trial.sh
                 ${CMAKE_SOURCE_DIR}/packaging/linux/signage/signage-trial)
     set_tests_properties(signage_trial PROPERTIES LABELS packaging)
+    # The deb's and the rpm's own scripts, which restart the server on every
+    # install (packaging/linux/debian, packaging/linux/rpm), with a stand-in
+    # systemctl.
+    add_test(NAME package_scripts
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_package_scripts.sh
+                ${CMAKE_SOURCE_DIR}/packaging)
+    set_tests_properties(package_scripts PROPERTIES LABELS packaging)
 endif()
 
 # tools/sign_release.py, which the owner signs a release's checksums with:

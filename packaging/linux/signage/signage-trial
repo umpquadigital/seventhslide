@@ -17,8 +17,9 @@ set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 022
-# No prompt can be answered, and no service is to be restarted over it: the
-# machine's own is about to be started.
+# No prompt can be answered, and needrestart restarts nothing: the machine's
+# own service is about to be started, and the scripts of the package put back
+# (postinst, posttrans) restart a server on the same computer.
 DEBIAN_FRONTEND=noninteractive
 NEEDRESTART_SUSPEND=1
 export DEBIAN_FRONTEND NEEDRESTART_SUSPEND

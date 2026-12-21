@@ -17,8 +17,10 @@
 #      too, as no library says it needs them. An AppArmor profile lets Qt
 #      WebEngine's sandbox run (packaging/linux/apparmor-seventhslide.in).
 # Both carry the helper the app installs its own updates with, as root
-# (packaging/linux/seventhslide-install-update), and need pkexec for it; and
-# what sets a computer up as a signage machine (packaging/linux/signage).
+# (packaging/linux/seventhslide-install-update), and need pkexec for it;
+# what sets a computer up as a signage machine (packaging/linux/signage); and
+# the server's unit (packaging/server), off, restarted by every install when
+# it runs.
 # rpm: one Fedora (SEVENTHSLIDE_RPM_FOR), the one it is built on, against
 #      Fedora's Qt and FFmpeg in /usr; rpm reads the libraries the program
 #      needs itself, by soname, so it installs only on that Fedora. FFmpeg is
@@ -89,8 +91,8 @@ ${_ss_deb_depends}")
             "qt6-xdgdesktopportal-platformtheme, qt6-gtk-platformtheme")
     endif()
     # Its AppArmor profile, a conffile, loaded once installed and unloaded once
-    # removed, and its services, seen by systemd at once and stopped before they
-    # go (packaging/linux/debian).
+    # removed, and its services, seen by systemd at once, the server restarted
+    # on it when it runs, and stopped before they go (packaging/linux/debian).
     set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
         "${CMAKE_SOURCE_DIR}/packaging/linux/debian/postinst"
         "${CMAKE_SOURCE_DIR}/packaging/linux/debian/postrm"
@@ -117,9 +119,11 @@ else()
     # controls, layouts and dialogs) and its Wayland platform; and polkit's
     # pkexec, which runs the app's update helper as root.
     set(CPACK_RPM_PACKAGE_REQUIRES "qt6-qtdeclarative, qt6-qtsvg, qt6-qtwayland, polkit")
-    # A signage machine's service, stopped before it goes. systemd's own
-    # triggers see the rest.
+    # A signage machine's service and the server's, stopped before they go;
+    # the server restarted on it when it runs, once the whole transaction is
+    # done. systemd's own triggers see the rest.
     set(CPACK_RPM_PRE_UNINSTALL_SCRIPT_FILE "${CMAKE_SOURCE_DIR}/packaging/linux/rpm/preun")
+    set(CPACK_RPM_POST_TRANS_SCRIPT_FILE "${CMAKE_SOURCE_DIR}/packaging/linux/rpm/posttrans")
     # The folders the system and the desktop already own.
     set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
         /usr/lib/systemd
