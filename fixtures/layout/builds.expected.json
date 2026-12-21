@@ -1,0 +1,2655 @@
+{
+ "passage": {
+  "chords": [],
+  "labels": ["23:1","23:2","23:3","23:4","23:4","23:6"],
+  "lines": [
+   "23:1 The Lord is my shepherd;\nI shall not want.",
+   "23:2 He makes me to lie down in green pastures;\nHe leads me beside the still waters.",
+   "23:3 He restores my soul;\nHe leads me in the paths of righteousness\nFor His name's sake.",
+   "23:4 Yea, though I walk through the valley of the shadow of death, I will fear no evil; for You are with me; Your rod and Your staff, they comfort me.",
+   "You prepare a table before me in the presence of my enemies; You anoint my head with oil; my cup runs over.",
+   "23:6 Surely goodness and mercy shall follow me\nAll the days of my life;\nAnd I will dwell in the house of the Lord\nForever."
+  ],
+  "outputs": [
+   {
+    "frames": [
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 0,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[672.0,68.0,50.8,0.0],"text":"The Lord is my shepherd;"},
+        {"role":"normal","size":[476.0,68.0,50.8,0.0],"text":"I shall not want."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 1,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[1176.0,68.0,50.8,0.0],"text":"He makes me to lie down in green pastures;"},
+        {"role":"normal","size":[1008.0,68.0,50.8,0.0],"text":"He leads me beside the still waters."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 2,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[560.0,68.0,50.8,0.0],"text":"He restores my soul;"},
+        {"role":"normal","size":[1148.0,68.0,50.8,0.0],"text":"He leads me in the paths of righteousness"},
+        {"role":"normal","size":[560.0,68.0,50.8,0.0],"text":"For His name's sake."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 3,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[1232.0,68.0,50.8,0.0],"text":"Yea, though I walk through the valley of the"},
+        {
+         "role": "normal",
+         "size": [1260.0,68.0,50.8,0.0],
+         "text": "shadow of death, I will fear no evil; for You",
+         "wrap": "c"
+        },
+        {"role":"normal","size":[1176.0,68.0,50.8,0.0],"text":"are with me; Your rod and Your staff, they","wrap":"c"},
+        {"role":"normal","size":[308.0,68.0,50.8,0.0],"text":"comfort me.","wrap":"c"}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 4,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[1260.0,68.0,50.8,0.0],"text":"You prepare a table before me in the presence"},
+        {"role":"normal","size":[1204.0,68.0,50.8,0.0],"text":"of my enemies; You anoint my head with oil;","wrap":"c"},
+        {"role":"normal","size":[476.0,68.0,50.8,0.0],"text":"my cup runs over.","wrap":"c"}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 5,
+      "text": {
+       "box": [320,340,1280,400,56],
+       "lines": [
+        {"role":"normal","size":[1148.0,68.0,50.8,0.0],"text":"Surely goodness and mercy shall follow me"},
+        {"role":"normal","size":[672.0,68.0,50.8,0.0],"text":"All the days of my life;"},
+        {"role":"normal","size":[1148.0,68.0,50.8,0.0],"text":"And I will dwell in the house of the Lord"},
+        {"role":"normal","size":[224.0,68.0,50.8,0.0],"text":"Forever."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     }
+    ],
+    "line_to_slide": [0,1,2,3,4,5],
+    "output": "out-main",
+    "slide_citations": [[],[],[],[],[],[]],
+    "slide_texts": [
+     "The Lord is my shepherd;\nI shall not want.",
+     "He makes me to lie down in green pastures;\nHe leads me beside the still waters.",
+     "He restores my soul;\nHe leads me in the paths of righteousness\nFor His name's sake.",
+     "Yea, though I walk through the valley of the shadow of death, I will fear no evil; for You are with me; Your rod and Your staff, they comfort me.",
+     "You prepare a table before me in the presence of my enemies; You anoint my head with oil; my cup runs over.",
+     "Surely goodness and mercy shall follow me\nAll the days of my life;\nAnd I will dwell in the house of the Lord\nForever."
+    ],
+    "slides": 6,
+    "verse_codes": [],
+    "verse_indices": []
+   },
+   {
+    "frames": [
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [66.667,600.0,533.333,66.667,20],
+         "height": 46.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,40.0,23.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 0,
+      "text": {
+       "box": [213,227,800,200,24],
+       "lines": [
+        {
+         "role": "normal",
+         "size": [326.592,29.0,21.7,0.0],
+         "text": "<color=#ffffff><font=Liberation Sans><size=67><super><gap=40>23:1</gap></super></size></font></color>The Lord is my shepherd;"
+        },
+        {"role":"normal","size":[204.0,29.0,21.7,0.0],"text":"I shall not want."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [66.667,600.0,533.333,66.667,20],
+         "height": 46.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,40.0,23.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 1,
+      "text": {
+       "box": [213,227,800,200,24],
+       "lines": [
+        {
+         "role": "normal",
+         "size": [542.592,29.0,21.7,0.0],
+         "text": "<color=#ffffff><font=Liberation Sans><size=67><super><gap=40>23:2</gap></super></size></font></color>He makes me to lie down in green pastures;"
+        },
+        {"role":"normal","size":[432.0,29.0,21.7,0.0],"text":"He leads me beside the still waters."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [66.667,600.0,533.333,66.667,20],
+         "height": 46.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,40.0,23.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 2,
+      "text": {
+       "box": [213,227,800,200,24],
+       "lines": [
+        {
+         "role": "normal",
+         "size": [278.592,29.0,21.7,0.0],
+         "text": "<color=#ffffff><font=Liberation Sans><size=67><super><gap=40>23:3</gap></super></size></font></color>He restores my soul;"
+        },
+        {"role":"normal","size":[492.0,29.0,21.7,0.0],"text":"He leads me in the paths of righteousness"},
+        {"role":"normal","size":[240.0,29.0,21.7,0.0],"text":"For His name's sake."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [66.667,600.0,533.333,66.667,20],
+         "height": 46.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,40.0,23.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 3,
+      "text": {
+       "box": [213,227,800,200,24],
+       "lines": [
+        {
+         "role": "normal",
+         "size": [794.592,29.0,21.7,0.0],
+         "text": "<color=#ffffff><font=Liberation Sans><size=67><super><gap=40>23:4</gap></super></size></font></color>Yea, though I walk through the valley of the shadow of death, I"
+        },
+        {
+         "role": "normal",
+         "size": [768.0,29.0,21.7,0.0],
+         "text": "will fear no evil; for You are with me; Your rod and Your staff,",
+         "wrap": "c"
+        },
+        {
+         "role": "normal",
+         "size": [780.0,29.0,21.7,0.0],
+         "text": "they comfort me. You prepare a table before me in the presence of",
+         "wrap": "c"
+        },
+        {
+         "role": "normal",
+         "size": [696.0,29.0,21.7,0.0],
+         "text": "my enemies; You anoint my head with oil; my cup runs over.",
+         "wrap": "c"
+        }
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     },
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [66.667,600.0,533.333,66.667,20],
+         "height": 46.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,40.0,23.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 4,
+      "text": {
+       "box": [213,227,800,200,24],
+       "lines": [
+        {
+         "role": "normal",
+         "size": [530.592,29.0,21.7,0.0],
+         "text": "<color=#ffffff><font=Liberation Sans><size=67><super><gap=40>23:6</gap></super></size></font></color>Surely goodness and mercy shall follow me"
+        },
+        {"role":"normal","size":[288.0,29.0,21.7,0.0],"text":"All the days of my life;"},
+        {"role":"normal","size":[492.0,29.0,21.7,0.0],"text":"And I will dwell in the house of the Lord"},
+        {"role":"normal","size":[96.0,29.0,21.7,0.0],"text":"Forever."}
+       ],
+       "z": 0
+      },
+      "transition": {"duration_ms":500,"type":"cut"}
+     }
+    ],
+    "line_to_slide": [0,1,2,3,3,4],
+    "output": "out-stage",
+    "slide_citations": [["23:1"],["23:2"],["23:3"],["23:4"],["23:6"]],
+    "slide_texts": [
+     "23:1 The Lord is my shepherd;\nI shall not want.",
+     "23:2 He makes me to lie down in green pastures;\nHe leads me beside the still waters.",
+     "23:3 He restores my soul;\nHe leads me in the paths of righteousness\nFor His name's sake.",
+     "23:4 Yea, though I walk through the valley of the shadow of death, I will fear no evil; for You are with me; Your rod and Your staff, they comfort me. You prepare a table before me in the presence of my enemies; You anoint my head with oil; my cup runs over.",
+     "23:6 Surely goodness and mercy shall follow me\nAll the days of my life;\nAnd I will dwell in the house of the Lord\nForever."
+    ],
+    "slides": 5,
+    "verse_codes": [],
+    "verse_indices": []
+   },
+   {
+    "frames": [
+     {
+      "background": "#000000",
+      "mode": 2,
+      "objects": [
+       {
+        "id": "te_bible_ref",
+        "text": {
+         "box": [100.0,900.0,800.0,100.0,30],
+         "height": 70.0,
+         "lines": ["Psalm 23:1-6","NKJV"],
+         "rows": [[0.0,0.0,180.0,35.0],[0.0,35.0,60.0,35.0]],
+         "scale": 1.0
+        },
+        "z": 20
+       }
+      ],
+      "slide": 0,
+      "transition": {"duration_ms":500,"type":"cut"}
+     }
+    ],
+    "line_to_slide": [0,0,0,0,0,0],
+    "output": "out-lower",
+    "slide_citations": [],
+    "slide_texts": [""],
+    "slides": 1,
+    "verse_codes": [],
+    "verse_indices": []
+   }
+  ]
+ },
+ "previews": {
+  "bible": {
+   "background": "#000000",
+   "mode": 2,
+   "objects": [
+    {
+     "id": "te_bible_ref",
+     "text": {
+      "box": [100.0,900.0,800.0,100.0,30],
+      "height": 70.0,
+      "lines": ["Revelation 14:6-7","NKJV"],
+      "rows": [[0.0,0.0,255.0,35.0],[0.0,35.0,60.0,35.0]],
+      "scale": 1.0
+     },
+     "z": 20
+    }
+   ],
+   "slide": 0,
+   "text": {
+    "box": [320,340,1280,400,56],
+    "lines": [
+     {"role":"normal","size":[1232.0,68.0,50.8,0.0],"text":"Then I saw another angel flying in the midst"},
+     {"role":"normal","size":[1204.0,68.0,50.8,0.0],"text":"of heaven, having the everlasting gospel to","wrap":"c"},
+     {"role":"normal","size":[1176.0,68.0,50.8,0.0],"text":"preach to those who dwell on the earth— to","wrap":"c"},
+     {"role":"normal","size":[1120.0,68.0,50.8,0.0],"text":"every nation, tribe, tongue, and people—","wrap":"c"}
+    ],
+    "z": 0
+   },
+   "transition": {"duration_ms":500,"type":"cut"}
+  },
+  "song": {
+   "background": "#000000",
+   "mode": 1,
+   "objects": [
+    {
+     "id": "te_indicator",
+     "text": {
+      "box": [10.0,1000.0,75.0,40.0,30],
+      "height": 35.0,
+      "lines": ["<color=#808080>V1 </color><b>C1</b>"],
+      "rows": [[0.0,0.0,75.0,35.0]],
+      "scale": 1.0
+     },
+     "z": 10
+    },
+    {
+     "id": "te_copyright",
+     "text": {
+      "box": [100.0,980.0,1720.0,80.0,20],
+      "height": 69.0,
+      "lines": ["Wayne Hooper","© 1962","CCLI License #123456"],
+      "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,60.0,23.0],[0.0,46.0,200.0,23.0]],
+      "scale": 1.0
+     },
+     "z": 20
+    }
+   ],
+   "slide": 0,
+   "text": {
+    "box": [320,340,1600,700,60],
+    "lines": [
+     {"role":"normal","size":[960.0,72.0,54.0,0.0],"text":"Soon the heavens will open wide,"},
+     {"role":"normal","size":[1080.0,72.0,54.0,0.0],"text":"Christ will come to claim His bride."},
+     {"role":"normal","size":[810.0,72.0,54.0,0.0],"text":"All the universe will sing,"},
+     {"role":"normal","size":[810.0,72.0,54.0,0.0],"text":"Hallelujah! Christ is King!"},
+     {"role":"normal","size":[1530.0,72.0,54.0,0.0],"text":"We have this hope, this faith and God's great love."},
+     {"role":"normal","size":[720.0,72.0,54.0,0.0],"text":"We are united in Christ."}
+    ],
+    "z": 0
+   },
+   "transition": {"duration_ms":500,"type":"cut"}
+  },
+  "titles": {
+   "background": "#000000",
+   "mode": 0,
+   "objects": [
+    {
+     "id": "te_title_copyright",
+     "text": {
+      "box": [100.0,980.0,1720.0,80.0,20],
+      "height": 69.0,
+      "lines": ["Wayne Hooper","© 1962","CCLI License #123456"],
+      "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,60.0,23.0],[0.0,46.0,200.0,23.0]],
+      "scale": 1.0
+     },
+     "z": 0
+    },
+    {
+     "id": "te_title1",
+     "text": {
+      "box": [100.0,200.0,800.0,120.0,48],
+      "height": 56.0,
+      "lines": ["<b>We Have This Hope</b>"],
+      "rows": [[0.0,0.0,408.0,56.0]],
+      "scale": 1.0
+     },
+     "z": 0
+    }
+   ],
+   "slide": 0,
+   "transition": {"duration_ms":500,"type":"cut"}
+  }
+ },
+ "songs": {
+  "chords": {
+   "chords": [
+    "[A]Soon the heavens will [D]open [A]wide,",
+    "Christ will [E]come to claim His [A]bride.",
+    "All the [D]universe will [A]sing,",
+    "Halle[F#m]lujah! [E]Christ is [A]King!",
+    "",
+    ""
+   ],
+   "labels": ["v1","v1","v1","v1","v1","v1"],
+   "lines": [
+    "Soon the heavens will open wide,",
+    "Christ will come to claim His bride.",
+    "All the universe will sing,",
+    "Hallelujah! Christ is King!",
+    "We have this hope, this faith and God's great love.",
+    "We are united in Christ."
+   ],
+   "outputs": [
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {"box":[10.0,1000.0,75.0,40.0,30],"height":35.0,"lines":["<b>V1</b>"],"rows":[[0.0,0.0,30.0,35.0]],"scale":1.0},
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[960.0,72.0,54.0,0.0],"text":"Soon the heavens will open wide,"},
+         {"role":"normal","size":[1080.0,72.0,54.0,0.0],"text":"Christ will come to claim His bride."},
+         {"role":"normal","size":[810.0,72.0,54.0,0.0],"text":"All the universe will sing,"},
+         {"role":"normal","size":[810.0,72.0,54.0,0.0],"text":"Hallelujah! Christ is King!"},
+         {"role":"normal","size":[1530.0,72.0,54.0,0.0],"text":"We have this hope, this faith and God's great love."},
+         {"role":"normal","size":[720.0,72.0,54.0,0.0],"text":"We are united in Christ."}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":6,"lines":[0,1,2,3,4,5]}],
+     "line_to_slide": [0,0,0,0,0,0],
+     "output": "out-main",
+     "row_lines": [0,1,2,3,4,5],
+     "slide_style_index": [0],
+     "slides": 1,
+     "verse_codes": ["v1"],
+     "verse_indices": [0,0,0,0,0,0]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"chords":"G C G","role":"active","size":[432.0,52.0,43.6,19.875],"text":"Soon the heavens will open wide,"},
+         {"chords":"D G","role":"active","size":[486.0,52.0,43.6,19.875],"text":"Christ will come to claim His bride."},
+         {
+          "chords": "C G",
+          "role": "follow",
+          "size": [364.5,52.0,43.6,19.875],
+          "text": "All the universe will sing,",
+          "type": {"color":"#888888"}
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"chords":"C G","role":"active","size":[364.5,52.0,43.6,19.875],"text":"All the universe will sing,"},
+         {"chords":"Em D G","role":"active","size":[364.5,52.0,43.6,19.875],"text":"Hallelujah! Christ is King!"},
+         {
+          "role": "follow",
+          "size": [688.5,33.0,24.6,0.0],
+          "text": "We have this hope, this faith and God's great love.",
+          "type": {"color":"#888888"}
+         },
+         {"role":"follow","size":[324.0,33.0,24.6,0.0],"text":"We are united in Christ.","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[688.5,33.0,24.6,0.0],"text":"We have this hope, this faith and God's great love."},
+         {"role":"active","size":[324.0,33.0,24.6,0.0],"text":"We are united in Christ."}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":2,"lines":[0,1,2]},{"active":2,"lines":[2,3,4,5]},{"active":2,"lines":[4,5]}],
+     "line_to_slide": [0,0,1,1,2,2],
+     "output": "out-stage",
+     "row_lines": [0,1,2,3,4,5],
+     "slide_style_index": [0,0,0],
+     "slides": 3,
+     "verse_codes": ["v1"],
+     "verse_indices": [0,0,0,0,0,0]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[768.0,58.0,43.4,0.0],"text":"Soon the heavens will open wide,"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[864.0,58.0,43.4,0.0],"text":"Christ will come to claim His bride."}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[648.0,58.0,43.4,0.0],"text":"All the universe will sing,"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[648.0,58.0,43.4,0.0],"text":"Hallelujah! Christ is King!"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[1224.0,58.0,43.4,0.0],"text":"We have this hope, this faith and God's great love."}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 5,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[576.0,58.0,43.4,0.0],"text":"We are united in Christ."}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":1,"lines":[0]},
+      {"active":1,"lines":[1]},
+      {"active":1,"lines":[2]},
+      {"active":1,"lines":[3]},
+      {"active":1,"lines":[4]},
+      {"active":1,"lines":[5]}
+     ],
+     "line_to_slide": [0,1,2,3,4,5],
+     "output": "out-lower",
+     "row_lines": [0,1,2,3,4,5],
+     "slide_style_index": [0,0,0,0,0,0],
+     "slides": 6,
+     "verse_codes": ["v1"],
+     "verse_indices": [0,0,0,0,0,0]
+    }
+   ]
+  },
+  "forced_breaks": {
+   "chords": ["","[---]","","","","","","","[---]","","",""],
+   "labels": ["v1","v1","v1","v1","v1","v2","v2","v1","v1","v1","v1","v1"],
+   "lines": ["Line A","","Line B","Line C","Line D","Line E","Line F","Line A","","Line B","Line C","Line D"],
+   "outputs": [
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 70.0,
+          "lines": ["<b>V1 </b><color=#808080>V2 </color><color=#808080>V1</color>"],
+          "rows": [[0.0,0.0,75.0,35.0],[0.0,35.0,30.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line A"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line B"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line C"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line D"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line E"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line F"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line A"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line B"},
+         {"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line C"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 70.0,
+          "lines": ["<color=#808080>V1 </color><color=#808080>V2 </color><b>V1</b>"],
+          "rows": [[0.0,0.0,75.0,35.0],[0.0,35.0,30.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {"box":[320,340,1600,700,60],"lines":[{"role":"normal","size":[180.0,72.0,54.0,0.0],"text":"Line D"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":9,"lines":[0,1,2,3,4,5,6,7,8]},{"active":1,"lines":[9]}],
+     "line_to_slide": [0,0,0,0,0,0,0,0,0,0,0,1],
+     "output": "out-main",
+     "row_lines": [0,-1,1,2,3,4,5,6,-1,7,8,9],
+     "slide_style_index": [0,0],
+     "slides": 2,
+     "verse_codes": ["v1","v2","v1"],
+     "verse_indices": [0,0,0,0,0,1,1,2,2,2,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line A"},
+         {"chords":"---","role":"active","size":[30.375,52.0,43.6,19.875],"text":""},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line B","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line C","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line D","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line B"},
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line C"},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line D","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line E","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line F","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line A","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line D"},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line E","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line F","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line A","type":{"color":"#888888"}},
+         {"chords":"---","role":"follow","size":[30.375,52.0,43.6,19.875],"text":"","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line E"},
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line F"},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line A","type":{"color":"#888888"}},
+         {"chords":"---","role":"follow","size":[30.375,52.0,43.6,19.875],"text":"","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line B","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line A"},
+         {"chords":"---","role":"active","size":[30.375,52.0,43.6,19.875],"text":""},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line B","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line C","type":{"color":"#888888"}},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line D","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 5,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line B"},
+         {"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line C"},
+         {"role":"follow","size":[81.0,33.0,24.6,0.0],"text":"Line D","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 6,
+       "text": {"box":[213,227,800,200,27],"lines":[{"role":"active","size":[81.0,33.0,24.6,0.0],"text":"Line D"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":2,"lines":[0,1,2,3,4]},
+      {"active":2,"lines":[2,3,4,5,6,7]},
+      {"active":1,"lines":[4,5,6,7,8]},
+      {"active":2,"lines":[5,6,7,8,9]},
+      {"active":2,"lines":[7,8,9,10,11]},
+      {"active":2,"lines":[9,10,11]},
+      {"active":1,"lines":[11]}
+     ],
+     "line_to_slide": [0,0,1,1,2,3,3,4,4,5,5,6],
+     "output": "out-stage",
+     "row_lines": [0,1,2,3,4,5,6,7,8,9,10,11],
+     "slide_style_index": [0,0,0,0,0,0,0],
+     "slides": 7,
+     "verse_codes": ["v1","v2","v1"],
+     "verse_indices": [0,0,0,0,0,1,1,2,2,2,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line A"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line B"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line C"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line D"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line E"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 5,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line F"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 6,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line A"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 7,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line B"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 8,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line C"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 9,
+       "text": {"box":[320,920,1700,70,48],"lines":[{"role":"normal","size":[144.0,58.0,43.4,0.0],"text":"Line D"}],"z":0},
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":1,"lines":[0]},
+      {"active":1,"lines":[1]},
+      {"active":1,"lines":[2]},
+      {"active":1,"lines":[3]},
+      {"active":1,"lines":[4]},
+      {"active":1,"lines":[5]},
+      {"active":1,"lines":[6]},
+      {"active":1,"lines":[7]},
+      {"active":1,"lines":[8]},
+      {"active":1,"lines":[9]}
+     ],
+     "line_to_slide": [0,0,1,2,3,4,5,6,6,7,8,9],
+     "output": "out-lower",
+     "row_lines": [0,-1,1,2,3,4,5,6,-1,7,8,9],
+     "slide_style_index": [0,0,0,0,0,0,0,0,0,0],
+     "slides": 10,
+     "verse_codes": ["v1","v2","v1"],
+     "verse_indices": [0,0,0,0,0,1,1,2,2,2,2,2]
+    }
+   ]
+  },
+  "long_lines": {
+   "chords": [
+    "[A]Amazing [E/G#]grace how [Dmaj7]sweet the [A]sound that [Esus4]saved a [F#m7]wretch like [D]me.",
+    "I [A]once was [E]lost, but [A]now am [Bm7]found; was [C]blind but [G#m7b5]now I [A]see[E]",
+    "[A][E][F#m][D]",
+    "<b>[A]Twas grace that</b> [E]taught my <i>[G]heart to [D]fear</i>",
+    "[D]How [A]pre[Bm]cious [G]did that [D]grace ap[A]pear[D]",
+    "Supercalifragilistic[A]expialidocious[E]antidisestablishmentarianism",
+    "",
+    "",
+    "[A]Amazing [E/G#]grace how [Dmaj7]sweet the [A]sound that [Esus4]saved a [F#m7]wretch like [D]me.",
+    "I [A]once was [E]lost, but [A]now am [Bm7]found; was [C]blind but [G#m7b5]now I [A]see[E]",
+    "[A][E][F#m][D]",
+    "<b>[A]Twas grace that</b> [E]taught my <i>[G]heart to [D]fear</i>"
+   ],
+   "labels": ["v1 (1/2)","v1 (2/2)","v1","v1","c1","c1","c1 (1/2)","c1 (2/2)","v1 (1/2)","v1 (2/2)","v1","v1"],
+   "lines": [
+    "Amazing grace how sweet the sound that saved a wretch like me.",
+    "I once was lost, but now am found; was blind but now I see",
+    "",
+    "<b>Twas grace that</b> taught my <i>heart to fear</i>",
+    "How precious did that grace appear",
+    "Supercalifragilisticexpialidociousantidisestablishmentarianism",
+    "No chords on this line,",
+    "which is long enough to wrap in most of the boxes here",
+    "Amazing grace how sweet the sound that saved a wretch like me.",
+    "I once was lost, but now am found; was blind but now I see",
+    "",
+    "<b>Twas grace that</b> taught my <i>heart to fear</i>"
+   ],
+   "outputs": [
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 70.0,
+          "lines": ["<b>V1 </b><color=#808080>C1 </color><color=#808080>V1</color>"],
+          "rows": [[0.0,0.0,75.0,35.0],[0.0,35.0,30.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[1590.0,72.0,54.0,0.0],"text":"Amazing grace how sweet the sound that saved a wretch"},
+         {
+          "role": "normal",
+          "size": [1590.0,72.0,54.0,0.0],
+          "text": "like me. I once was lost, but now am found; was blind",
+          "wrap": "c"
+         },
+         {"role":"normal","size":[390.0,72.0,54.0,0.0],"text":"but now I see","wrap":"c"},
+         {"role":"normal","size":[1170.0,72.0,54.0,0.0],"text":"<b>Twas grace that</b> taught my <i>heart to fear</i>"},
+         {"role":"normal","size":[1020.0,72.0,54.0,0.0],"text":"How precious did that grace appear"},
+         {"role":"normal","size":[1590.0,72.0,54.0,0.0],"text":"Supercalifragilisticexpialidociousantidisestablishmen"},
+         {"role":"normal","size":[270.0,72.0,54.0,0.0],"text":"tarianism","wrap":"cw"},
+         {"role":"normal","size":[1560.0,72.0,54.0,0.0],"text":"No chords on this line, which is long enough to wrap"},
+         {"role":"normal","size":[750.0,72.0,54.0,0.0],"text":"in most of the boxes here","wrap":"c"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 70.0,
+          "lines": ["<color=#808080>V1 </color><color=#808080>C1 </color><b>V1</b>"],
+          "rows": [[0.0,0.0,75.0,35.0],[0.0,35.0,30.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[1590.0,72.0,54.0,0.0],"text":"Amazing grace how sweet the sound that saved a wretch"},
+         {
+          "role": "normal",
+          "size": [1590.0,72.0,54.0,0.0],
+          "text": "like me. I once was lost, but now am found; was blind",
+          "wrap": "c"
+         },
+         {"role":"normal","size":[390.0,72.0,54.0,0.0],"text":"but now I see","wrap":"c"},
+         {"role":"normal","size":[1170.0,72.0,54.0,0.0],"text":"<b>Twas grace that</b> taught my <i>heart to fear</i>"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":5,"lines":[0,1,2,3,4]},{"active":2,"lines":[5,6]}],
+     "line_to_slide": [0,0,0,0,0,0,0,0,1,1,1,1],
+     "output": "out-main",
+     "row_lines": [0,0,-1,1,2,3,4,4,5,5,-1,6],
+     "slide_style_index": [0,0],
+     "slides": 2,
+     "verse_codes": ["v1","c1","v1"],
+     "verse_indices": [0,0,0,0,1,1,1,1,2,2,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {
+          "chords": "G D/F♯ Cmaj7 G Dsus4 Em7",
+          "role": "active",
+          "size": [783.0,52.0,43.6,19.875],
+          "text": "Amazing grace how sweet the sound that saved a wretch like"
+         },
+         {
+          "chords": "C G D G Am7 B♭ F♯m7♭5",
+          "role": "active",
+          "size": [783.0,52.0,43.6,19.875],
+          "text": "me. I once was lost, but now am found; was blind but now I",
+          "wrap": "c"
+         },
+         {"chords":"G D","role":"active","size":[50.625,52.0,43.6,19.875],"text":"see","wrap":"c"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"chords":"G D Em C","role":"active","size":[81.0,52.0,43.6,19.875],"text":""},
+         {
+          "chords": "G D F C",
+          "role": "active",
+          "size": [526.5,52.0,43.6,19.875],
+          "text": "<b>Twas grace that</b> taught my <i>heart to fear</i>"
+         },
+         {
+          "chords": "C G Am F C G C",
+          "role": "follow",
+          "size": [469.125,52.0,43.6,19.875],
+          "text": "How precious did that grace appear",
+          "type": {"color":"#888888"}
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {
+          "chords": "C G Am F C G C",
+          "role": "active",
+          "size": [469.125,52.0,43.6,19.875],
+          "text": "How precious did that grace appear"
+         },
+         {"chords":"","role":"active","size":[270.0,52.0,43.6,19.875],"text":"Supercalifragilistic"},
+         {
+          "chords": "G D",
+          "role": "active",
+          "size": [567.0,52.0,43.6,19.875],
+          "text": "expialidociousantidisestablishmentarianism",
+          "wrap": "cw"
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[742.5,33.0,24.6,0.0],"text":"No chords on this line, which is long enough to wrap in"},
+         {"role":"active","size":[297.0,33.0,24.6,0.0],"text":"most of the boxes here","wrap":"c"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {
+          "chords": "G D/F♯ Cmaj7 G Dsus4 Em7",
+          "role": "active",
+          "size": [783.0,52.0,43.6,19.875],
+          "text": "Amazing grace how sweet the sound that saved a wretch like"
+         },
+         {
+          "chords": "C G D G Am7 B♭ F♯m7♭5",
+          "role": "active",
+          "size": [783.0,52.0,43.6,19.875],
+          "text": "me. I once was lost, but now am found; was blind but now I",
+          "wrap": "c"
+         },
+         {"chords":"G D","role":"active","size":[50.625,52.0,43.6,19.875],"text":"see","wrap":"c"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 5,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"chords":"G D Em C","role":"active","size":[81.0,52.0,43.6,19.875],"text":""},
+         {
+          "chords": "G D F C",
+          "role": "active",
+          "size": [526.5,52.0,43.6,19.875],
+          "text": "<b>Twas grace that</b> taught my <i>heart to fear</i>"
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":1,"lines":[0]},
+      {"active":2,"lines":[1,2,3]},
+      {"active":2,"lines":[3,4]},
+      {"active":1,"lines":[5]},
+      {"active":1,"lines":[6]},
+      {"active":2,"lines":[7,8]}
+     ],
+     "line_to_slide": [0,0,1,1,2,2,3,3,4,4,5,5],
+     "output": "out-stage",
+     "row_lines": [0,0,1,2,3,4,5,5,6,6,7,8],
+     "slide_style_index": [0,0,0,0,0,0],
+     "slides": 6,
+     "verse_codes": ["v1","c1","v1"],
+     "verse_indices": [0,0,0,0,1,1,1,1,2,2,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {
+          "role": "normal",
+          "size": [1488.0,58.0,43.4,0.0],
+          "text": "Amazing grace how sweet the sound that saved a wretch like me."
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {
+          "role": "normal",
+          "size": [1392.0,58.0,43.4,0.0],
+          "text": "I once was lost, but now am found; was blind but now I see"
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[936.0,58.0,43.4,0.0],"text":"<b>Twas grace that</b> taught my <i>heart to fear</i>"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[816.0,58.0,43.4,0.0],"text":"How precious did that grace appear"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {
+          "role": "normal",
+          "size": [1488.0,58.0,43.4,0.0],
+          "text": "Supercalifragilisticexpialidociousantidisestablishmentarianism"
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 5,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[552.0,58.0,43.4,0.0],"text":"No chords on this line,"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 6,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {"role":"normal","size":[1296.0,58.0,43.4,0.0],"text":"which is long enough to wrap in most of the boxes here"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 7,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {
+          "role": "normal",
+          "size": [1488.0,58.0,43.4,0.0],
+          "text": "Amazing grace how sweet the sound that saved a wretch like me."
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 8,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [
+         {
+          "role": "normal",
+          "size": [1392.0,58.0,43.4,0.0],
+          "text": "I once was lost, but now am found; was blind but now I see"
+         }
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 9,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[936.0,58.0,43.4,0.0],"text":"<b>Twas grace that</b> taught my <i>heart to fear</i>"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":1,"lines":[0]},
+      {"active":1,"lines":[1]},
+      {"active":1,"lines":[2]},
+      {"active":1,"lines":[3]},
+      {"active":1,"lines":[4]},
+      {"active":1,"lines":[5]},
+      {"active":1,"lines":[6]},
+      {"active":1,"lines":[7]},
+      {"active":1,"lines":[8]},
+      {"active":1,"lines":[9]}
+     ],
+     "line_to_slide": [0,1,1,2,3,4,5,6,7,8,8,9],
+     "output": "out-lower",
+     "row_lines": [0,1,-1,2,3,4,5,6,7,8,-1,9],
+     "slide_style_index": [0,0,0,0,0,0,0,0,0,0],
+     "slides": 10,
+     "verse_codes": ["v1","c1","v1"],
+     "verse_indices": [0,0,0,0,1,1,1,1,2,2,2,2]
+    }
+   ]
+  },
+  "theme_chip": {
+   "chords": ["","","",""],
+   "labels": ["v1","v1","c1","c1"],
+   "lines": [
+    "Holy, holy, holy! Lord God Almighty!",
+    "Early in the morning",
+    "Holy, holy, holy, merciful and mighty",
+    "God in three persons"
+   ],
+   "outputs": [
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 35.0,
+          "lines": ["<b>V1 </b><color=#808080>C1</color>"],
+          "rows": [[0.0,0.0,75.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[1080.0,72.0,54.0,0.0],"text":"Holy, holy, holy! Lord God Almighty!"},
+         {"role":"normal","size":[600.0,72.0,54.0,0.0],"text":"Early in the morning"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,340,1280,400,80],
+        "lines": [
+         {"role":"normal","size":[1200.0,96.0,72.0,0.0],"text":"Holy, holy, holy, merciful and"},
+         {"role":"normal","size":[240.0,96.0,72.0,0.0],"text":"mighty","wrap":"c"},
+         {"role":"normal","size":[800.0,96.0,72.0,0.0],"text":"God in three persons"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":2,"lines":[0,1]},{"active":2,"lines":[2,3]}],
+     "line_to_slide": [0,0,1,1],
+     "output": "out-main",
+     "row_lines": [0,1,2,3],
+     "slide_style_index": [0,1],
+     "slides": 2,
+     "verse_codes": ["v1","c1"],
+     "verse_indices": [0,0,1,1]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[486.0,33.0,24.6,0.0],"text":"Holy, holy, holy! Lord God Almighty!"},
+         {"role":"active","size":[270.0,33.0,24.6,0.0],"text":"Early in the morning"},
+         {
+          "role": "follow",
+          "size": [499.5,33.0,24.6,0.0],
+          "text": "Holy, holy, holy, merciful and mighty",
+          "type": {"color":"#888888"}
+         },
+         {"role":"follow","size":[270.0,33.0,24.6,0.0],"text":"God in three persons","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [213,227,853,267,53],
+        "lines": [
+         {"role":"normal","size":[795.0,64.0,47.9,0.0],"text":"Holy, holy, holy, merciful and"},
+         {"role":"normal","size":[159.0,64.0,47.9,0.0],"text":"mighty","wrap":"c"},
+         {"role":"normal","size":[530.0,64.0,47.9,0.0],"text":"God in three persons"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":2,"lines":[0,1,2,3]},{"active":2,"lines":[2,3]}],
+     "line_to_slide": [0,0,1,1],
+     "output": "out-stage",
+     "row_lines": [0,1,2,3],
+     "slide_style_index": [0,1],
+     "slides": 2,
+     "verse_codes": ["v1","c1"],
+     "verse_indices": [0,0,1,1]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 0,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[864.0,58.0,43.4,0.0],"text":"Holy, holy, holy! Lord God Almighty!"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[480.0,58.0,43.4,0.0],"text":"Early in the morning"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[888.0,58.0,43.4,0.0],"text":"Holy, holy, holy, merciful and mighty"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[480.0,58.0,43.4,0.0],"text":"God in three persons"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":1,"lines":[0]},{"active":1,"lines":[1]},{"active":1,"lines":[2]},{"active":1,"lines":[3]}],
+     "line_to_slide": [0,1,2,3],
+     "output": "out-lower",
+     "row_lines": [0,1,2,3],
+     "slide_style_index": [0,0,1,1],
+     "slides": 4,
+     "verse_codes": ["v1","c1"],
+     "verse_indices": [0,0,1,1]
+    }
+   ]
+  },
+  "title_slide": {
+   "chords": ["","","","",""],
+   "labels": ["t1","v1","v1","v2","v2"],
+   "lines": [
+    "A Mighty Fortress",
+    "A mighty fortress is our God",
+    "A bulwark never failing",
+    "Did we in our own strength confide",
+    "Our striving would be losing"
+   ],
+   "outputs": [
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "overlay": [
+        {
+         "box": [100.0,980.0,1720.0,80.0,20],
+         "height": 69.0,
+         "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+         "scale": 1.0
+        },
+        {
+         "box": [100.0,200.0,800.0,120.0,48],
+         "height": 56.0,
+         "lines": ["<b>A Mighty Fortress</b>"],
+         "rows": [[0.0,0.0,408.0,56.0]],
+         "scale": 1.0
+        }
+       ],
+       "slide": 0,
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_indicator",
+         "text": {
+          "box": [10.0,1000.0,75.0,40.0,30],
+          "height": 70.0,
+          "lines": ["<color=#808080>T1 </color><b>V1 </b><color=#808080>V2</color>"],
+          "rows": [[0.0,0.0,75.0,35.0],[0.0,35.0,30.0,35.0]],
+          "scale": 1.0
+         },
+         "z": 10
+        },
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,340,1600,700,60],
+        "lines": [
+         {"role":"normal","size":[840.0,72.0,54.0,0.0],"text":"A mighty fortress is our God"},
+         {"role":"normal","size":[690.0,72.0,54.0,0.0],"text":"A bulwark never failing"},
+         {"role":"normal","size":[1020.0,72.0,54.0,0.0],"text":"Did we in our own strength confide"},
+         {"role":"normal","size":[840.0,72.0,54.0,0.0],"text":"Our striving would be losing"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":1,"lines":[0],"owner":0,"title":true},{"active":4,"lines":[1,2,3,4]}],
+     "line_to_slide": [0,1,1,1,1],
+     "output": "out-main",
+     "row_lines": [0,1,2,3,4],
+     "slide_style_index": [0,0],
+     "slides": 2,
+     "verse_codes": ["t1","v1","v2"],
+     "verse_indices": [0,1,1,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "overlay": [
+        {
+         "box": [66.667,653.333,1146.667,53.333,13],
+         "height": 45.0,
+         "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+         "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+         "scale": 1.0
+        }
+       ],
+       "slide": 0,
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[378.0,33.0,24.6,0.0],"text":"A mighty fortress is our God"},
+         {"role":"active","size":[310.5,33.0,24.6,0.0],"text":"A bulwark never failing"},
+         {
+          "role": "follow",
+          "size": [459.0,33.0,24.6,0.0],
+          "text": "Did we in our own strength confide",
+          "type": {"color":"#888888"}
+         },
+         {"role":"follow","size":[378.0,33.0,24.6,0.0],"text":"Our striving would be losing","type":{"color":"#888888"}}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [66.667,653.333,1146.667,53.333,13],
+          "height": 45.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,78.0,15.0],[0.0,15.0,84.5,15.0],[0.0,30.0,136.5,15.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [213,227,800,200,27],
+        "lines": [
+         {"role":"active","size":[459.0,33.0,24.6,0.0],"text":"Did we in our own strength confide"},
+         {"role":"active","size":[378.0,33.0,24.6,0.0],"text":"Our striving would be losing"}
+        ],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [{"active":1,"lines":[0],"owner":0,"title":true},{"active":2,"lines":[1,2,3,4]},{"active":2,"lines":[3,4]}],
+     "line_to_slide": [0,1,1,2,2],
+     "output": "out-stage",
+     "row_lines": [0,1,2,3,4],
+     "slide_style_index": [0,0,0],
+     "slides": 3,
+     "verse_codes": ["t1","v1","v2"],
+     "verse_indices": [0,1,1,2,2]
+    },
+    {
+     "frames": [
+      {
+       "background": "#000000",
+       "mode": 1,
+       "overlay": [
+        {
+         "box": [100.0,980.0,1720.0,80.0,20],
+         "height": 69.0,
+         "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+         "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+         "scale": 1.0
+        }
+       ],
+       "slide": 0,
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 1,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[672.0,58.0,43.4,0.0],"text":"A mighty fortress is our God"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 2,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[552.0,58.0,43.4,0.0],"text":"A bulwark never failing"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 3,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[816.0,58.0,43.4,0.0],"text":"Did we in our own strength confide"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      },
+      {
+       "background": "#000000",
+       "mode": 1,
+       "objects": [
+        {
+         "id": "te_copyright",
+         "text": {
+          "box": [100.0,980.0,1720.0,80.0,20],
+          "height": 69.0,
+          "lines": ["Wayne Hooper","Public domain","CCLI License #1234567"],
+          "rows": [[0.0,0.0,120.0,23.0],[0.0,23.0,130.0,23.0],[0.0,46.0,210.0,23.0]],
+          "scale": 1.0
+         },
+         "z": 20
+        }
+       ],
+       "slide": 4,
+       "text": {
+        "box": [320,920,1700,70,48],
+        "lines": [{"role":"normal","size":[672.0,58.0,43.4,0.0],"text":"Our striving would be losing"}],
+        "z": 0
+       },
+       "transition": {"duration_ms":500,"type":"cut"}
+      }
+     ],
+     "groups": [
+      {"active":1,"lines":[0],"owner":0,"title":true},
+      {"active":1,"lines":[1]},
+      {"active":1,"lines":[2]},
+      {"active":1,"lines":[3]},
+      {"active":1,"lines":[4]}
+     ],
+     "line_to_slide": [0,1,2,3,4],
+     "output": "out-lower",
+     "row_lines": [0,1,2,3,4],
+     "slide_style_index": [0,0,0,0,0],
+     "slides": 5,
+     "verse_codes": ["t1","v1","v2"],
+     "verse_indices": [0,1,1,2,2]
+    }
+   ]
+  }
+ }
+}
