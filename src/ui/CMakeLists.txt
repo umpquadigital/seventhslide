@@ -52,6 +52,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ColorPicker.qml
         operator/ServicePanel.qml
         operator/ServiceItemList.qml
+        operator/DividerDialog.qml
         operator/ServiceToolButton.qml
         operator/ServiceToolbar.qml
         operator/LibraryPanel.qml

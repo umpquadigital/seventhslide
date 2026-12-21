@@ -122,7 +122,7 @@ Rectangle {
                     label: qsTr("Add divider")
                     onTriggered: {
                         svcAddMenu.close()
-                        svcToolbar.panel.openDividerDialog("add")
+                        svcToolbar.panel.openDividerDialog()
                     }
                 }
                 MenuItemRow {

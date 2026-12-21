@@ -68,6 +68,7 @@ class OpenLibrary;
 class OutputListModel;
 class OutputPreviewController;
 class OutputSettingsController;
+class SectionController;
 class PointerConfinement;
 class RundownController;
 class SideView;
@@ -107,6 +108,8 @@ class ShowConsole : public QObject {
     Q_PROPERTY(seventhslide::app::DestinationsController* destinations READ destinations CONSTANT)
     /// The rundown's rows, and every edit of them (see rundown_controller.hpp).
     Q_PROPERTY(seventhslide::app::RundownController* rundown READ rundown CONSTANT)
+    /// Its sections played as a whole (see section_controller.hpp).
+    Q_PROPERTY(seventhslide::app::SectionController* sections READ sections CONSTANT)
     /// A signage program's show: how each entry of its schedule plays, and
     /// Run schedule (see schedule_controller.hpp). Null for any other show.
     Q_PROPERTY(seventhslide::app::ScheduleController* schedule READ schedule CONSTANT)
@@ -166,6 +169,7 @@ public:
     [[nodiscard]] DestinationsController* destinations() noexcept { return destinations_.get(); }
     [[nodiscard]] RundownController* rundown() noexcept { return rundown_.get(); }
     [[nodiscard]] const RundownController* rundown() const noexcept { return rundown_.get(); }
+    [[nodiscard]] SectionController* sections() noexcept { return sections_.get(); }
     [[nodiscard]] ScheduleController* schedule() noexcept { return schedule_.get(); }
     [[nodiscard]] const ScheduleController* schedule() const noexcept { return schedule_.get(); }
     [[nodiscard]] StackController* stacks() noexcept { return stack_ctl_.get(); }
@@ -315,6 +319,7 @@ private:
     std::unique_ptr<LiveController> live_;
     std::unique_ptr<OutputPreviewController> output_previews_;
     std::unique_ptr<RundownController> rundown_;
+    std::unique_ptr<SectionController> sections_;
     /// After everything it plays through.
     std::unique_ptr<ScheduleController> schedule_;
 

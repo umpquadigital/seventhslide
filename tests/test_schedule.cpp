@@ -417,10 +417,10 @@ TEST_CASE("A program's stacks go by its schedule: auto-advance is refused", "[ap
     ProgramOpen t;
     auto* stacks = t.show().stacks();
     const auto stack = QString::fromStdString(t.main_stack());
-    CHECK_FALSE(stacks->setAutoAdvance(stack, true, 1, false, true, false).isEmpty());
+    CHECK_FALSE(stacks->setAutoAdvance(stack, true, 1, false).isEmpty());
     CHECK_FALSE(t.show().session().auto_advance(t.main_stack()).enabled);
     auto* library = t.facade.library_show().stacks();
-    CHECK(library->setAutoAdvance(library->focusedStackId(), true, 1, false, true, false).isEmpty());
+    CHECK(library->setAutoAdvance(library->focusedStackId(), true, 1, false).isEmpty());
 }
 
 TEST_CASE("An edit to a playing entry's copy shows at once, where it stands",

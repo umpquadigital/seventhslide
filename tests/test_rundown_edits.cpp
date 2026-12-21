@@ -137,7 +137,7 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
     SECTION("renaming a divider")
     {
         REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Word")));
-        REQUIRE(facade.library_show().rundown()->renameDivider(item_id_at(facade, 2), QStringLiteral("Sermon"))
+        REQUIRE(facade.library_show().rundown()->setDivider(item_id_at(facade, 2), QStringLiteral("Sermon"), {})
                     .isEmpty());
         s.require_alpha_still_live(0);
     }

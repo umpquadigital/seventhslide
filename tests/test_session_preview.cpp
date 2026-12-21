@@ -487,7 +487,6 @@ TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][
 
     seventhslide::session::AutoAdvanceState state;
     state.enabled = true;
-    state.through = true;
     session.set_auto_advance(t.main_id, state);
     REQUIRE(session.transition(t.main_id));
 
@@ -501,36 +500,11 @@ TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][
     CHECK(t.preview().service_item_id() == 1);
     CHECK(session.auto_advance(t.main_id).enabled);
 
-    // Taken back on, it runs on from where it was.
+    // Taken back on, it steps on from where it was.
     REQUIRE(session.transition(t.main_id));
-    bool changed_item = false;
-    for (int i = 0; i < 8 && !changed_item; ++i) {
-        changed_item = session.tick_auto_advance(t.main_id).changed_item;
-    }
-    REQUIRE(changed_item);
-    CHECK(t.program().service_item_id() == 2);
-}
-
-TEST_CASE("Auto-advance runs on into the service live, past the Preview", "[session][preview][auto]")
-{
-    PreviewSession t;
-    auto& session = t.session;
-    session.open_service(1, {}, {song_item(1, "First"), song_item(2, "Second")});
-    REQUIRE(session.select_service_item(0, true, Land::Live));
-    session.play_song(song("Cued", 1), t.main_id);
-
-    seventhslide::session::AutoAdvanceState state;
-    state.enabled = true;
-    state.through = true;
-    session.set_auto_advance(t.main_id, state);
-    bool changed_item = false;
-    for (int i = 0; i < 8 && !changed_item; ++i) {
-        changed_item = session.tick_auto_advance(t.main_id).changed_item;
-    }
-    REQUIRE(changed_item);
-    CHECK(t.program().service_item_id() == 2);
-    CHECK(session.service_item_index() == 1);
-    CHECK(t.preview().song().title == "Cued");
+    REQUIRE(t.program().player().line_cursor() == 0);
+    CHECK(session.tick_auto_advance(t.main_id).did_advance);
+    CHECK(t.program().player().line_cursor() == 1);
 }
 
 TEST_CASE("A cued place survives a rebuild and an edit of its row", "[session][preview][service]")

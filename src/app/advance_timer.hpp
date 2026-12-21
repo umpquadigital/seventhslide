@@ -7,15 +7,15 @@
 // sleeps until the soonest, so a stack steps on its deadline, not on the
 // next poll. Whatever works the show tells it when a stack's settings are
 // set or what a stack shows came in by other than a step, and hears every
-// step it takes (``stepped``): the operator's StackController, and a
-// schedule playing the show (signage::Runner, through IStepTimer).
+// step it takes (``stepped``): the operator's StackController, a played
+// section (session::SectionPlay) and a schedule playing the show
+// (signage::Runner), the last two through session::IStepTimer.
 // ShowEngine owns one per show, and follows and presents each step that
 // moves what is live.
 //
 // Seam: Qt Core. Call on the GUI thread.
 
 #include <seventhslide/session/advance_clock.hpp>
-#include <seventhslide/signage/runner.hpp>
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -33,7 +33,7 @@ class Session;
 
 namespace seventhslide::app {
 
-class AdvanceTimer : public QObject, public signage::IStepTimer {
+class AdvanceTimer : public QObject, public session::IStepTimer {
     Q_OBJECT
 
 public:

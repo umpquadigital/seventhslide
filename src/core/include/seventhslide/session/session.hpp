@@ -260,11 +260,9 @@ public:
     void set_auto_advance(std::string_view stack_id, AutoAdvanceState state);
     /// Ids of every stack whose timer should currently be running.
     [[nodiscard]] std::vector<std::string> advancing_stack_ids() const;
-    /// Run one step for ``stack_id``. Switches the stack off when exhausted.
-    /// Nothing live and something cued, it waits for the take. Running
-    /// ``through``, it goes on from the stack's own row
-    /// (``service_item_index_on``), so stacks running through one service
-    /// each keep their place.
+    /// Run one step for ``stack_id``: its next slide, or with ``loop`` its
+    /// first again. Switches the stack off when exhausted. Nothing live and
+    /// something cued, it waits for the take.
     [[nodiscard]] AdvanceTick tick_auto_advance(std::string_view stack_id);
     /// How long what ``stack_id`` shows now takes to come in, on the output
     /// it takes longest on: its content or background transition, whichever

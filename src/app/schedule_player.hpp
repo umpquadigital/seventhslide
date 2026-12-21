@@ -42,7 +42,7 @@ public:
     struct Show {
         session::Session& session;
         /// What times the show's steps (its AdvanceTimer).
-        signage::IStepTimer& timer;
+        session::IStepTimer& timer;
         /// What stack ``stack_id`` plays is in trouble
         /// (ShowEngine::program_in_trouble).
         std::function<bool(std::string_view stack_id)> in_trouble;

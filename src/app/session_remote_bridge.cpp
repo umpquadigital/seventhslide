@@ -555,8 +555,6 @@ nlohmann::json SessionRemoteBridge::section_advance() const
             {"enabled", state.enabled},
             {"intervalSec", state.interval_ms / 1000},
             {"loop", state.loop},
-            {"through", state.through},
-            {"stopAtDividers", state.stop_at_dividers},
         };
     }
     return {{"byStack", std::move(byStack)}};
@@ -739,9 +737,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         const auto current = facade_.library_show().session().auto_advance(stack.toStdString());
         return from_error(stacks->setAutoAdvance(
             stack, qb(a, "enabled", current.enabled),
-            arg_int(a, "intervalSec", current.interval_ms / 1000), qb(a, "loop", current.loop),
-            qb(a, "through", current.through),
-            qb(a, "stopAtDividers", current.stop_at_dividers)));
+            arg_int(a, "intervalSec", current.interval_ms / 1000), qb(a, "loop", current.loop)));
     }
 
     // Media transport

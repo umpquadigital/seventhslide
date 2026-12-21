@@ -160,8 +160,6 @@ TEST_CASE("A stack's auto-advance settings are always whole: the defaults where 
         CHECK(state.value(QStringLiteral("enabled")) == QVariant(defaults.enabled));
         CHECK(state.value(QStringLiteral("intervalSec")) == QVariant(defaults.interval_ms / 1000));
         CHECK(state.value(QStringLiteral("loop")) == QVariant(defaults.loop));
-        CHECK(state.value(QStringLiteral("through")) == QVariant(defaults.through));
-        CHECK(state.value(QStringLiteral("stopAtDividers")) == QVariant(defaults.stop_at_dividers));
     };
     const auto stack = facade.library_show().stacks()->focusedStackId();
     REQUIRE_FALSE(stack.isEmpty());
@@ -169,7 +167,7 @@ TEST_CASE("A stack's auto-advance settings are always whole: the defaults where 
     check_defaults(facade.library_show().stacks()->autoAdvanceFor(QString()));
     check_defaults(facade.library_show().stacks()->autoAdvanceFor(QStringLiteral("no-such-stack")));
 
-    REQUIRE(facade.library_show().stacks()->setAutoAdvance(stack, true, 12, true, false, false).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setAutoAdvance(stack, true, 12, true).isEmpty());
     const auto state = facade.library_show().stacks()->autoAdvanceFor(stack);
     CHECK(state.value(QStringLiteral("intervalSec")).toInt() == 12);
     CHECK(state.value(QStringLiteral("loop")).toBool());
@@ -211,7 +209,7 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
 
     QElapsedTimer since;
     since.start();
-    REQUIRE(show.stacks()->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
+    REQUIRE(show.stacks()->setAutoAdvance(stack, true, 1, false).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return line() == 1; }, 5000));
     // Both clocks count whole milliseconds, and this one started before the
     // show's clock read when auto-advance was set: the step comes more than
@@ -243,7 +241,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
     CHECK_FALSE(advance.next_step_in());
 
     // Set: an interval from now.
-    REQUIRE(stacks->setAutoAdvance(stack, true, 5, true, false, false).isEmpty());
+    REQUIRE(stacks->setAutoAdvance(stack, true, 5, true).isEmpty());
     REQUIRE(advance.next_step_in());
     CHECK(*advance.next_step_in() > 4500);
     CHECK(*advance.next_step_in() <= 5000);
@@ -263,7 +261,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
     REQUIRE(stacks->addStack(QStringLiteral("Ticker")).isEmpty());
     const auto ticker = QString::fromStdString(show.session().stack_defs().back().id);
     REQUIRE(ticker != stack);
-    REQUIRE(stacks->setAutoAdvance(ticker, true, 1, false, false, false).isEmpty());
+    REQUIRE(stacks->setAutoAdvance(ticker, true, 1, false).isEmpty());
     CHECK(*advance.next_step_in() <= 1000);
     REQUIRE(stacks->removeStack(ticker).isEmpty());
     REQUIRE(advance.next_step_in());
@@ -271,7 +269,7 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
 
     // Run out: nothing is due.
     show.live()->play_song(demo_song(), seventhslide::session::Land::Live);
-    REQUIRE(stacks->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
+    REQUIRE(stacks->setAutoAdvance(stack, true, 1, false).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return stacks->advancingStackIds().isEmpty(); }, 10000));
     CHECK_FALSE(advance.next_step_in());
 }
@@ -1607,7 +1605,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     CHECK(stacks->setStackTypeDefault(QStringLiteral("song"), nope) == refusal::stack_gone());
     CHECK(stacks->setStackPreview(nope, true) == refusal::stack_gone());
     CHECK(stacks->transition(nope) == refusal::stack_gone());
-    CHECK(stacks->setAutoAdvance(nope, true, 5, false, false, false) == refusal::stack_gone());
+    CHECK(stacks->setAutoAdvance(nope, true, 5, false) == refusal::stack_gone());
     CHECK(stacks->reorderStacks({}) == QStringLiteral("Id list must include every stack"));
     CHECK(names() == start);
 

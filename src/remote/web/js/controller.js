@@ -101,8 +101,6 @@ export function renderAdvance() {
   const chip = $('btnAutoAdvance');
   const interval = $('autoAdvanceInterval');
   const loop = $('autoAdvanceLoop');
-  const through = $('autoAdvanceThrough');
-  const stop = $('autoAdvanceAtDividers');
   if (chip) {
     chip.classList.toggle('is-on', !!(adv && adv.enabled));
     chip.disabled = !adv;
@@ -112,8 +110,6 @@ export function renderAdvance() {
     interval.value = String(adv.intervalSec);
   }
   if (loop) loop.checked = !!adv.loop;
-  if (through) through.checked = !!adv.through;
-  if (stop) stop.checked = !!adv.stopAtDividers;
 }
 
 /* Only the setting the operator changed: the server keeps every one left
@@ -216,9 +212,6 @@ export function wireController() {
     else e.target.value = String(advanceFor(focusedStackId())?.intervalSec ?? '');
   };
   $('autoAdvanceLoop').onchange = (e) => patchAdvance({ loop: e.target.checked });
-  $('autoAdvanceThrough').onchange = (e) => patchAdvance({ through: e.target.checked });
-  $('autoAdvanceAtDividers').onchange = (e) =>
-    patchAdvance({ stopAtDividers: e.target.checked });
   $('autoScroll').onchange = (e) => {
     state.autoScroll = e.target.checked;
     if (state.autoScroll) {

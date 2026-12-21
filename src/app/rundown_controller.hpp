@@ -134,8 +134,12 @@ public:
                        int verse_start,
                        int verse_end,
                        int at_index = -1);
-    /// A labelled section divider. Empty title -> "Section".
-    Q_INVOKABLE bool addDivider(const QString& title = QString(), int at_index = -1);
+    /// A labelled section divider. Empty title -> "Section". ``section`` is
+    /// how its section plays (``divider``'s ``advanceMs`` and ``loop``);
+    /// what it leaves out is the default.
+    Q_INVOKABLE bool addDivider(const QString& title = QString(),
+                                int at_index = -1,
+                                const QVariantMap& section = {});
     Q_INVOKABLE bool addImage(const QString& filename, int at_index = -1);
     Q_INVOKABLE bool addImageFolder(qint64 folder_id, int at_index = -1);
     Q_INVOKABLE bool addVideo(const QString& filename, int at_index = -1);
@@ -154,8 +158,13 @@ public:
     Q_INVOKABLE bool addLiveSource(const QString& kind, const QString& name, int at_index = -1);
 
     // --- editing rows ---
-    /// Rename a divider's label. Empty return = ok.
-    Q_INVOKABLE QString renameDivider(qint64 item_id, const QString& title);
+    /// Divider ``item_id``: its ``title``, and its section's ``advanceMs``
+    /// and ``loop``. For an id that is no divider of the open service (-1), a
+    /// new divider's section, with no ``title``.
+    Q_INVOKABLE [[nodiscard]] QVariantMap divider(qint64 item_id) const;
+    /// Set divider ``item_id``'s title and its section, as ``divider`` gives
+    /// them; what ``section`` leaves out is kept. Empty return = ok.
+    Q_INVOKABLE QString setDivider(qint64 item_id, const QString& title, const QVariantMap& section);
     /// Take row ``item_id`` out: the web remote's. A view takes rows out
     /// with removeItems.
     bool remove_item(qint64 item_id);
