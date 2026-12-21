@@ -96,6 +96,36 @@ sudo apt install ./seventhslide-ubuntu-26.04-amd64.deb   # or dnf
 sudo systemctl restart seventhslide-signage
 ```
 
+### A server on the same machine
+
+A signage machine that is always on can also be a library's server: the same
+program, run a second time as its own service. Set the server up as in
+[SERVER.md](SERVER.md#linux), then give it its own port and name, since both
+use 8766 and the computer's name by default. The machine keeps 8766, so the
+server's first start may fail until you do:
+
+```bash
+sudo systemctl stop seventhslide-server
+sudo -u seventhslide seventhslide --server settings port 8767
+sudo -u seventhslide seventhslide --server settings name "Lobby server"
+sudo systemctl start seventhslide-server
+```
+
+If the server took 8766 before the machine ever started, restart the machine
+too. Open TCP port 8767 in the firewall, and forward it if the server is
+reached from outside. Both share UDP port 8766. With their own ports, either
+can start first.
+
+Each already has its own data folder: `/var/lib/seventhslide-server` for the
+server, `~signage` for the machine. The server keeps every library's media,
+the machine only what its programs play, so size the disk for the server.
+
+The machine's updates, and going back from one, restart the server too, so the
+two always run the same version. The server is away while it restarts: usually
+a few seconds, up to two minutes if it is finishing a library. A server started
+any other way than its service isn't restarted. The server runs behind
+playback: when the processor is busy, the screens come first.
+
 ## macOS
 
 macOS signage machines don't update themselves. The Signage page shows when one
@@ -135,7 +165,9 @@ needs updating.
 
 To update, stop it with
 `launchctl bootout gui/$(id -u)/com.seventhslide.signage`, install the new
-version and start it again.
+version and start it again. Stop a server on the same computer too and start it
+again afterwards, so the two run the same version
+([SERVER.md](SERVER.md#macos)).
 
 ## Windows
 
@@ -154,4 +186,6 @@ one needs updating.
    - **Settings:** If the task is already running, **Do not start a new
      instance**. Untick **Stop the task if it runs longer than**.
 
-To update, end the task, run the new installer and start the task again.
+To update, end the task, run the new installer and start the task again. End a
+server's task on the same computer too and start it again afterwards, so the
+two run the same version ([SERVER.md](SERVER.md#windows)).

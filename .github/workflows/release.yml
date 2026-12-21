@@ -104,8 +104,9 @@ jobs:
 
       # Every library the program and its Qt name is found, with no Qt but
       # its own. Then installed as a person would (apt installs what it
-      # depends on, and the AppArmor profile is loaded), and the program
-      # starts (as a server, which needs no display) and stops. Then the
+      # depends on, the AppArmor profile is loaded, and the server's unit is
+      # in place with the script that restarts it), and the program starts
+      # (as a server, which needs no display) and stops. Then the
       # window opens and draws on a virtual display (Xvfb, which linux-deps
       # installs for Qt WebEngine), with data and settings in a folder of its
       # own (seventhslide --startup-check): a QML module or plugin left out
@@ -119,6 +120,8 @@ jobs:
             -exec sh -c 'file -b "$1" | grep -q ELF && ldd "$1" | grep "not found" | sed "s|^|$1:|"' _ {} \; || true)
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
           sudo apt-get install -y "./$DEB"
+          ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
+          grep -q 'try-restart seventhslide-server.service' /var/lib/dpkg/info/seventhslide.postinst
           if [ -d /sys/kernel/security/apparmor ]; then
             sudo cat /sys/kernel/security/apparmor/profiles | grep -E '^seventhslide(-webengine)? '
             [ "$(sudo grep -cE '^seventhslide(-webengine)? ' /sys/kernel/security/apparmor/profiles)" = 2 ]
@@ -179,12 +182,14 @@ jobs:
         run: cpack --config build-package/CPackConfig.cmake
 
       # Installed as a person would, with apt installing what it depends on,
-      # and the program starts (as a server, which needs no display) and
-      # stops.
+      # the server's unit in place with the script that restarts it, and the
+      # program starts (as a server, which needs no display) and stops.
       - name: Check the package
         run: |
           dpkg-deb --info "$DEB"
           apt-get install -y "./$DEB"
+          ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
+          grep -q 'try-restart seventhslide-server.service' /var/lib/dpkg/info/seventhslide.postinst
           seventhslide --server help > /dev/null
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -252,7 +257,8 @@ jobs:
         run: cpack --config build-package/CPackConfig.cmake
 
       # It was built for this Fedora (.fc44 for Fedora 44), what it needs is
-      # installable here, and the program starts (as a server, which needs no
+      # installable here, the server's unit is in place with the script that
+      # restarts it, and the program starts (as a server, which needs no
       # display) and stops.
       - name: Check the package
         run: |
@@ -263,6 +269,8 @@ jobs:
             *) echo "$RPM is not built for Fedora ${{ matrix.fedora }}"; exit 1 ;;
           esac
           dnf install -y "./$RPM"
+          ls /usr/lib/systemd/system/seventhslide-server.service /usr/lib/systemd/system/seventhslide.slice
+          rpm -q --scripts seventhslide | grep -q 'try-restart seventhslide-server.service'
           seventhslide --server help > /dev/null
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

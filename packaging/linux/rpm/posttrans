@@ -1,0 +1,13 @@
+# The server restarted on the version installed when it runs, so it never
+# runs another, however this one came (a signage machine's update or its going
+# back, the app's update, or by hand): once the whole transaction is done, and
+# with its unit as this version has it, reloaded here, as systemd's own
+# trigger may reload the units only after this runs. The signage machine's own
+# service is never started or stopped here, as its updates install this under
+# it.
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || :
+    # Nothing when it is not running; a server that fails to start again
+    # fails no install.
+    systemctl try-restart seventhslide-server.service || :
+fi

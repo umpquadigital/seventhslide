@@ -1,8 +1,12 @@
 #!/bin/sh
 # The deb's AppArmor profile (/etc/apparmor.d/seventhslide) in force now,
 # not only from the next start: where AppArmor runs, which is not everywhere.
-# And its services as they are in this version, where systemd runs; none is
-# started or stopped, as a signage machine's updates install this under it.
+# And its services as they are in this version, where systemd runs: the
+# server restarted on it when it runs, so it never runs another version than
+# the one installed, however this one came (a signage machine's update or
+# its going back, the app's update, or by hand). The signage machine's own
+# service is never started or stopped here, as its updates install this
+# under it.
 set -e
 
 if [ "$1" = configure ] && command -v apparmor_parser >/dev/null 2>&1 \
@@ -12,6 +16,9 @@ fi
 
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
+    # Nothing when it is not running; a server that fails to start again
+    # fails no install.
+    systemctl try-restart seventhslide-server.service || true
 fi
 
 exit 0

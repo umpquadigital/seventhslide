@@ -1,0 +1,15 @@
+# Where SeventhSlide's server runs (seventhslide-server.service): beside the
+# system's services and the users' sessions, and given less of a busy
+# computer than either. A signage machine's player runs in its user's
+# session, so on a computer that is both, playback comes first. Weights only
+# count when the processor or the disk is busy: a server with them to
+# itself runs at full speed. IOWeight counts only where the disk's scheduler
+# takes weights (BFQ).
+
+[Unit]
+Description=SeventhSlide server, behind the computer's other work
+Documentation=https://github.com/umpquadigital/seventhslide/blob/main/docs/SERVER.md
+
+[Slice]
+CPUWeight=20
+IOWeight=20

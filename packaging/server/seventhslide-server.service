@@ -1,12 +1,14 @@
-# SeventhSlide as a server, run by systemd (docs/SERVER.md, "Linux").
+# SeventhSlide as a server, run by systemd (docs/SERVER.md, "Running as a
+# service"). The deb and the rpm install it, off; installing either restarts
+# it when it runs, so it runs the version installed.
 #
 #   sudo useradd --system --home-dir /var/lib/seventhslide-server --shell /usr/sbin/nologin seventhslide
-#   sudo cp seventhslide-server.service /etc/systemd/system/
 #   sudo systemctl enable --now seventhslide-server
 #
-# So the commands find its data folder (server.json, beside this file):
+# So the commands find its data folder (as server.json beside this file says):
 #
-#   sudo mkdir -p /etc/seventhslide && sudo cp server.json /etc/seventhslide/
+#   sudo mkdir -p /etc/seventhslide
+#   echo '{"data": "/var/lib/seventhslide-server"}' | sudo tee /etc/seventhslide/server.json
 #
 # The settings screen and the commands run as the same user:
 #
@@ -23,11 +25,13 @@ User=seventhslide
 Group=seventhslide
 # Its name, addresses and port are the settings screen's: a flag here would override
 # them at every start.
-ExecStart=/usr/local/bin/seventhslide --server --data /var/lib/seventhslide-server
+ExecStart=/usr/bin/seventhslide --server --data /var/lib/seventhslide-server
 Restart=on-failure
 RestartSec=10
 # Stopping waits for a library being applied to finish.
 TimeoutStopSec=120
+# Behind what plays on the screens of the same computer (seventhslide.slice).
+Slice=seventhslide.slice
 
 StateDirectory=seventhslide-server
 StateDirectoryMode=0700

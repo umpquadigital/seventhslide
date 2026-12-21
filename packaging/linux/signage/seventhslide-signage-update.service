@@ -8,8 +8,10 @@ Description=Install a SeventhSlide signage machine's update
 
 [Service]
 Type=oneshot
-# Nobody is there to answer, and no service is to be restarted over it: the
-# machine's own starts the new version once this has ended.
+# Nobody is there to answer, and needrestart restarts nothing: the machine's
+# own service starts the new version once this has ended, and the package's
+# own scripts (postinst, posttrans) restart a server on the same computer
+# before it does.
 Environment=DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 ExecStart=/usr/bin/seventhslide --install-update
 TimeoutStartSec=1h

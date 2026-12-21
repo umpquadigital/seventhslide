@@ -234,16 +234,17 @@ computer's address**, or run `settings sharing off` on the server.
 
 ### Linux
 
-Copy `seventhslide-server.service` and `server.json` from `packaging/server`
-in the repository. If you installed a package rather than with
-`cmake --install`, change `/usr/local/bin/seventhslide` in the unit's
-`ExecStart` to `/usr/bin/seventhslide`.
+The deb and rpm packages install `seventhslide-server.service`, turned off. If
+you installed with `cmake --install` instead, first copy
+`seventhslide-server.service` and `seventhslide.slice` from `packaging/server`
+in the repository to `/etc/systemd/system/`, and change
+`/usr/bin/seventhslide` in the unit's `ExecStart` to
+`/usr/local/bin/seventhslide`.
 
 ```text
 sudo useradd --system --home-dir /var/lib/seventhslide-server --shell /usr/sbin/nologin seventhslide
-sudo cp seventhslide-server.service /etc/systemd/system/
 sudo mkdir -p /etc/seventhslide
-sudo cp server.json /etc/seventhslide/
+echo '{"data": "/var/lib/seventhslide-server"}' | sudo tee /etc/seventhslide/server.json >/dev/null
 sudo systemctl enable --now seventhslide-server
 journalctl -u seventhslide-server -f               # follow the log
 sudo -u seventhslide seventhslide --server config  # open the settings screen
@@ -252,6 +253,16 @@ sudo -u seventhslide seventhslide --server config  # open the settings screen
 Run the commands as the `seventhslide` user, as in the last line. The unit
 sets `ProtectHome=yes`, so SeventhSlide and its Qt libraries must be installed
 outside home folders.
+
+A unit of the same name in `/etc/systemd/system/` takes the package's place. If
+you copied one there before installing a package, remove it, then run
+`sudo systemctl daemon-reload` and `sudo systemctl reenable seventhslide-server`.
+
+The unit runs the server in `seventhslide.slice`, which gets less of a busy
+processor than other services and users' sessions, and all of an idle one (the
+same for the disk, where its scheduler supports weights, as BFQ does). On a
+signage machine this puts playback first (see
+[SIGNAGE_MACHINE.md](SIGNAGE_MACHINE.md#a-server-on-the-same-machine)).
 
 ### macOS
 
@@ -330,6 +341,10 @@ its Sync page (**Edit…** on the server's entry).
 
 ## Updating
 
-Stop the server, install the new version of SeventhSlide, and start it again.
+On Linux, installing the new deb or rpm restarts the server's service on the
+new version if it is running, and so do a signage machine's own updates on the
+same computer. A server started any other way, and one on macOS or Windows,
+has to be stopped, updated and started again by hand.
+
 If a release changes the sync protocol, every computer in the library must be
 updated before they will sync with each other again.
