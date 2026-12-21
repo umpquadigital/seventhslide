@@ -40,6 +40,86 @@ TEST_CASE("theme editor insert refuses a second exclusive binding", "[theme][edi
     REQUIRE(ed.dirty());
 }
 
+TEST_CASE("A song design holds any number of upcoming lines boxes", "[theme][editor][upcoming]")
+{
+    Editor ed;
+    ed.load(default_elements());
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    const auto* box = ed.selected_item();
+    REQUIRE(box != nullptr);
+    CHECK(box->binding == ElementBinding::Upcoming);
+    // Under the stock lyrics box, its words shrunk to fit.
+    const auto& lyrics = default_elements().song.front().object;
+    REQUIRE(default_elements().song.front().binding == ElementBinding::Lyrics);
+    CHECK(box->object.y >= lyrics.y + lyrics.h);
+    CHECK(box->object.paragraph.autofit == seventhslide::canvas::Autofit::Shrink);
+    CHECK(box->body.upcoming_shows == seventhslide::theme::UpcomingShows::NextSlide);
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    CHECK(ed.current().size() == 4);
+
+    ed.set_context(ElementContext::Titles);
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    ed.set_context(ElementContext::Bible);
+    REQUIRE_FALSE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+}
+
+TEST_CASE("An upcoming lines box is matched to the lyrics box's words once", "[theme][editor][upcoming]")
+{
+    Editor ed;
+    ed.load(default_elements());
+    // Only an upcoming lines box is matched.
+    ed.select("te_lyrics");
+    CHECK_FALSE(ed.match_body_type());
+
+    REQUIRE(ed.set_property("font_size", 72));
+    REQUIRE(ed.set_property("font_color", "#ffcc00"));
+    REQUIRE(ed.set_property("text_case", "upper"));
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    const std::string id = ed.selected_item()->object.id;
+    const auto before = *ed.selected_item();
+
+    REQUIRE(ed.match_body_type());
+    const auto& matched = *ed.selected_item();
+    CHECK(matched.object.font_size == 72);
+    CHECK(matched.object.font_color == "#ffcc00");
+    CHECK(matched.object.text_case == seventhslide::canvas::TextCase::Upper);
+    // Where it sits, where it anchors its words and what it shows stay its own.
+    CHECK(matched.object.vertical_align == before.object.vertical_align);
+    CHECK(static_cast<const seventhslide::canvas::BoxRect&>(matched.object)
+          == static_cast<const seventhslide::canvas::BoxRect&>(before.object));
+    CHECK(matched.object.paragraph == before.object.paragraph);
+    CHECK(matched.body == before.body);
+
+    // Nothing stays linked; one undo step takes the match back.
+    ed.select("te_lyrics");
+    REQUIRE(ed.set_property("font_size", 30));
+    const auto find = [&ed](const std::string& want) {
+        for (const auto& el : ed.current()) {
+            if (el.object.id == want) {
+                return el;
+            }
+        }
+        FAIL("no element " << want);
+        return seventhslide::theme::Element{};
+    };
+    CHECK(find(id).object.font_size == 72);
+    REQUIRE(ed.undo());
+    REQUIRE(ed.undo());
+    CHECK(find(id).object.font_size == before.object.font_size);
+
+    // A title design matches the song's lyrics box; with none, it is refused.
+    ed.set_context(ElementContext::Titles);
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
+    REQUIRE(ed.match_body_type());
+    CHECK(ed.selected_item()->object.font_size == 72);
+    auto bare = default_elements();
+    std::erase_if(bare.song, [](const auto& el) { return el.binding == ElementBinding::Lyrics; });
+    Editor none;
+    none.load(bare);
+    REQUIRE(none.insert(ObjectType::Text, ElementBinding::Upcoming));
+    CHECK_FALSE(none.match_body_type());
+}
+
 TEST_CASE("a theme without a Web area gets one, once, filling the canvas", "[theme][editor][web]")
 {
     // Every theme saved before web pages had an area lacks one.
@@ -465,6 +545,8 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
     CHECK(object_controls(ObjectType::Image, ElementBinding::ImageArea) == ObjectControls{.fit = true});
     CHECK(object_controls(ObjectType::Image, ElementBinding::VideoArea) == ObjectControls{});
     CHECK(object_controls(ObjectType::Image, ElementBinding::WebArea) == ObjectControls{.fit = true});
+    // An upcoming lines box is styled as a lyrics box is.
+    CHECK(object_controls(ObjectType::Text, ElementBinding::Upcoming) == text);
 }
 
 TEST_CASE("theme editor groups, aligns, and locks the selection", "[theme][editor][layout]")

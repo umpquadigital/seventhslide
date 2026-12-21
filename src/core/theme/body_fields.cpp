@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace seventhslide::theme {
@@ -24,6 +25,15 @@ constexpr util::Named<ChordShapes> k_chord_shapes_names[] = {
 };
 static_assert(std::size(k_chord_shapes_names) == static_cast<std::size_t>(ChordShapes::Capo) + 1);
 constexpr auto k_chord_shapes_choices = util::names(k_chord_shapes_names);
+constexpr util::Named<UpcomingShows> k_upcoming_shows_names[] = {
+    {UpcomingShows::NextSlide, "next_slide"},
+    {UpcomingShows::NextLines, "next_lines"},
+};
+static_assert(std::size(k_upcoming_shows_names)
+              == static_cast<std::size_t>(UpcomingShows::NextLines) + 1);
+constexpr auto k_upcoming_shows_choices = util::names(k_upcoming_shows_names);
+/// How many lines an Upcoming box shows.
+constexpr Range k_upcoming_count_range{1, k_max_upcoming_count};
 
 /// Where a verse number sits beside the words, the first the default.
 constexpr std::array<std::string_view, 3> k_verse_valign_choices = {"super", "middle", "baseline"};
@@ -239,19 +249,20 @@ template <auto... Path>
     };
 }
 
-/// ChordShapes by its stored name; stored only when it is not the default.
-template <auto... Path>
-[[nodiscard]] constexpr BodyField chord_shapes_row(std::string_view stored, ElementBinding binding,
-                                                   std::string_view message)
+/// An enum by its stored name (``to_string`` and ``FromString``, ``Choices``
+/// its names, default first); stored only when it is not the default.
+template <auto FromString, const auto& Choices, auto... Path>
+[[nodiscard]] constexpr BodyField enum_row(std::string_view stored, std::string_view designer,
+                                           ElementBinding binding, std::string_view message)
 {
     return {
         .stored = stored,
-        .designer = stored,
+        .designer = designer,
         .binding = binding,
         .kind = BodyFieldKind::Choice,
         .range = std::nullopt,
         .message = message,
-        .choices = k_chord_shapes_choices,
+        .choices = Choices,
         .write =
             [](const BodyField& row, const BodyOptions& from, json& body) {
                 if (field<Path...>(from) != field<Path...>(defaults())) {
@@ -260,18 +271,19 @@ template <auto... Path>
             },
         .read =
             [](const BodyField& row, const json& body, BodyOptions& to) {
-                field<Path...>(to) = chord_shapes_from_string(seventhslide::json::str_or(
+                field<Path...>(to) = FromString(seventhslide::json::str_or(
                     body, key_of(row.stored).c_str(), to_string(field<Path...>(defaults()))));
             },
         .set =
             [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
-                const auto shapes = pv::named(
-                    v, [](std::string_view s) { return chord_shapes_from_string(s); },
-                    [](ChordShapes c) { return to_string(c); });
-                if (!shapes) {
+                using Enum = std::remove_cvref_t<decltype(field<Path...>(to))>;
+                const auto value = pv::named(
+                    v, [](std::string_view s) { return FromString(s); },
+                    [](Enum e) { return to_string(e); });
+                if (!value) {
                     return EditResult::fail(std::string(row.message));
                 }
-                field<Path...>(to) = *shapes;
+                field<Path...>(to) = *value;
                 return EditResult::success();
             },
         .value =
@@ -378,6 +390,7 @@ template <auto... Path>
 
 constexpr auto k_lyrics = ElementBinding::Lyrics;
 constexpr auto k_bible_text = ElementBinding::BibleText;
+constexpr auto k_upcoming = ElementBinding::Upcoming;
 using Body = BodyOptions;
 using Chords = layout::ChordStyle;
 
@@ -391,7 +404,8 @@ constexpr std::array k_body_fields = {
     number_row<&Body::chords, &Chords::gap_pct>("chord_gap_pct", "chord_gap_pct", k_lyrics,
                                         k_chord_gap_range, "expected a chord gap"),
     color_row<&Body::chords, &Chords::color>("chord_color", k_lyrics),
-    chord_shapes_row<&Body::chord_shapes>("chord_shapes", k_lyrics, "invalid chord shapes"),
+    enum_row<chord_shapes_from_string, k_chord_shapes_choices, &Body::chord_shapes>(
+        "chord_shapes", "chord_shapes", k_lyrics, "invalid chord shapes"),
     // BibleText: the verse numbers' run.
     flag_row<&Body::show_verse_numbers>("verse_numbers", k_bible_text),
     text_row<set_font, BodyFieldKind::Font, &Body::verse_font_family>("verse_font_family", k_bible_text,
@@ -405,6 +419,11 @@ constexpr std::array k_body_fields = {
         "verse_valign", k_bible_text, "invalid verse number position", k_verse_valign_choices),
     number_row<&Body::verse_margin_right_pct>("verse_margin_right_pct", "verse_margin_pct", k_bible_text,
                                            k_verse_margin_range, "expected a margin"),
+    // Upcoming: which lines still to come it shows.
+    enum_row<upcoming_shows_from_string, k_upcoming_shows_choices, &Body::upcoming_shows>(
+        "next_shows", "next_shows", k_upcoming, "invalid upcoming lines"),
+    number_row<&Body::upcoming_count>("next_count", "next_count", k_upcoming, k_upcoming_count_range,
+                                      "expected a line count"),
 };
 
 }  // namespace
@@ -422,6 +441,16 @@ std::string_view to_string(ChordShapes shapes) noexcept
 ChordShapes chord_shapes_from_string(std::string_view s) noexcept
 {
     return util::value_of(k_chord_shapes_names, s);
+}
+
+std::string_view to_string(UpcomingShows shows) noexcept
+{
+    return util::name_of(k_upcoming_shows_names, shows);
+}
+
+UpcomingShows upcoming_shows_from_string(std::string_view s) noexcept
+{
+    return util::value_of(k_upcoming_shows_names, s);
 }
 
 }  // namespace seventhslide::theme

@@ -12,6 +12,7 @@
 #include "seventhslide/theme/theme_elements.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -100,14 +101,26 @@ struct PictureStandIn {
     geom::CanvasSize canvas;
 };
 
+/// The lines still to come that a frame's Upcoming boxes show
+/// (``theme::ElementBinding::Upcoming``).
+struct UpcomingSource {
+    /// A box's lines for its options (``build::upcoming_lines`` on a song's
+    /// slide); none, or no function, and the box paints nothing.
+    std::function<std::vector<std::string>(const theme::BodyOptions&)> lines;
+    /// How a box with no transition of its own changes: as the slide's words
+    /// do.
+    model::Transition transition;
+};
+
 /**
  * The theme's own canvas objects for one frame.
  *
- * Bound elements are skipped: the body boxes and media rectangles were
- * projected onto the resolved output's typed fields before layout ran, because
- * the packer and the media painters need them long before a frame exists. What is left - text, shapes,
- * images, clocks, indicators - has any number of instances and paints as
- * ordinary scene objects, beside Freeform's own.
+ * The body boxes and media rectangles are skipped: they were projected onto
+ * the resolved output's typed fields before layout ran, because the packer and
+ * the media painters need them long before a frame exists. What is left -
+ * text, shapes, images, clocks, indicators, Upcoming boxes - has any number of
+ * instances and paints as ordinary scene objects, beside Freeform's own. An
+ * Upcoming box shows what ``upcoming`` gives it.
  *
  * ``skip_static_text`` leaves authored text boxes out: in playback the Titles
  * context paints those through the overlay, which layout consults. ``suppress_id``
@@ -128,7 +141,8 @@ struct PictureStandIn {
     bool skip_static_text = false,
     std::string_view suppress_id = {},
     const theme::ElementConditions& conditions = {},
-    const std::optional<PictureStandIn>& picture_stand_in = std::nullopt);
+    const std::optional<PictureStandIn>& picture_stand_in = std::nullopt,
+    const UpcomingSource& upcoming = {});
 
 /// Put ``frame``'s picture, video, page and live source where ``theme`` puts
 /// them: each one's area, its place in the stack included, and the fit of a

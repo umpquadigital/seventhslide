@@ -1,6 +1,7 @@
 #include <seventhslide/scene/scene_builder.hpp>
 
 #include "seventhslide/build/bible_layout.hpp"
+#include "seventhslide/build/song_layout.hpp"
 
 #include "seventhslide/freeform/builds.hpp"
 #include "seventhslide/freeform/paint.hpp"
@@ -775,7 +776,8 @@ std::vector<SceneObject> build_theme_element_objects(
     bool skip_static_text,
     std::string_view suppress_id,
     const theme::ElementConditions& conditions,
-    const std::optional<PictureStandIn>& picture_stand_in)
+    const std::optional<PictureStandIn>& picture_stand_in,
+    const UpcomingSource& upcoming)
 {
     std::vector<SceneObject> out;
     for (const auto& el :
@@ -799,6 +801,36 @@ std::vector<SceneObject> build_theme_element_objects(
         case theme::ElementBinding::ImageArea:
         case theme::ElementBinding::WebArea:
             continue;  // projected onto the typed body fields before layout
+        case theme::ElementBinding::Upcoming: {
+            if (o.type != freeform::ObjectType::Text || !upcoming.lines) {
+                continue;
+            }
+            const auto lines = upcoming.lines(el.body);
+            const bool framed = canvas::paints_frame(o);
+            if (lines.empty() && !framed) {
+                continue;  // nothing still to come, and no frame to keep
+            }
+            if (!lines.empty()) {
+                auto own = o;
+                own.text.clear();
+                auto box = freeform::text_box_from_object(own, {});
+                for (const auto& line : lines) {
+                    box.lines.push_back(layout::styled_line(model::parse_inline_markup(line),
+                                                            o.bold, o.italic, o.underline));
+                }
+                box.id = o.id;
+                so.text = std::move(box);
+            }
+            if (framed) {
+                so.object = freeform::painted_object(o);
+            }
+            // Its lines change with the slide's words, unless it says otherwise.
+            if (!o.transition.plays()) {
+                so.transition = upcoming.transition;
+            }
+            out.push_back(std::move(so));
+            continue;
+        }
         case theme::ElementBinding::Countdown:
         case theme::ElementBinding::Indicator:
         case theme::ElementBinding::Static:
@@ -1104,10 +1136,19 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         conditions.song_copyright = req.extras.song_copyright;
         const auto pos = context_slide_pos(rt, frame.slide_index,
                                            req.mode == SceneMode::Song, title_design);
+        // A song's Upcoming boxes show the lines after this slide.
+        UpcomingSource upcoming;
+        if (req.mode == SceneMode::Song) {
+            upcoming.lines = [&rt, slide_index](const theme::BodyOptions& options) {
+                return build::upcoming_lines(rt.layout, slide_index, options.upcoming_shows,
+                                             options.upcoming_count);
+            };
+            upcoming.transition = timing.content;
+        }
         auto themed = build_theme_element_objects(
             theme.elements.at(*element_ctx), pos.index, pos.count,
             frame_token_pool(req.extras), indicator_items,
-            *element_ctx == theme::ElementContext::Titles, {}, conditions);
+            *element_ctx == theme::ElementContext::Titles, {}, conditions, std::nullopt, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(themed.begin()),
                              std::make_move_iterator(themed.end()));
         std::stable_sort(frame.objects.begin(), frame.objects.end(),

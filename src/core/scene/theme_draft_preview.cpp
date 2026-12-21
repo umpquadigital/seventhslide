@@ -102,6 +102,25 @@ void append_plain_line(SceneTextContent& content,
     return lines;
 }
 
+/// What an Upcoming box previews: the sample song as if its slide showed its
+/// first ``shown`` lines - the next two for the next slide, or the next
+/// ``count``. A title slide shows none, so its next lines are the song's
+/// first. Not laid out: the sample fits one slide in most boxes, which would
+/// leave the box with nothing to show while it is styled.
+[[nodiscard]] std::vector<std::string> sample_upcoming_lines(const theme::BodyOptions& options,
+                                                             std::size_t shown)
+{
+    constexpr std::size_t k_shown = 2;
+    const auto lines = sample_song_lines();
+    const std::size_t want = options.upcoming_shows == theme::UpcomingShows::NextSlide
+                                 ? k_shown
+                                 : static_cast<std::size_t>(std::max(0, options.upcoming_count));
+    const auto from = std::min(shown, lines.size());
+    const auto to = std::min(lines.size(), from + want);
+    return {lines.begin() + static_cast<std::ptrdiff_t>(from),
+            lines.begin() + static_cast<std::ptrdiff_t>(to)};
+}
+
 /// Without a measurer there is no layout: the sample lines, one row each.
 /// Following shows the first line live and the next two following it.
 [[nodiscard]] SceneTextContent sample_song_text_unwrapped(const theme::ResolvedTheme& theme,
@@ -343,11 +362,20 @@ namespace {
         const auto picture_stand_in =
             designer_stage ? std::optional(PictureStandIn{k_picture_stand_in, canvas})
                            : std::nullopt;
+        // Only a song's designs hold Upcoming boxes.
+        UpcomingSource upcoming;
+        if (*elements_ctx == theme::ElementContext::Song
+            || *elements_ctx == theme::ElementContext::Titles) {
+            const std::size_t shown = *elements_ctx == theme::ElementContext::Song ? 2 : 0;
+            upcoming.lines = [shown](const theme::BodyOptions& options) {
+                return sample_upcoming_lines(options, shown);
+            };
+        }
         auto objects = build_theme_element_objects(
             resolved.elements.at(*elements_ctx), 0, 1,
             designer_stage ? std::map<std::string, std::string>{} : sample_token_pool(),
             std::vector<IndicatorItem>{{"V1", false}, {"C1", true}}, false, suppress_id, conditions,
-            picture_stand_in);
+            picture_stand_in, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(objects.begin()),
                              std::make_move_iterator(objects.end()));
     };

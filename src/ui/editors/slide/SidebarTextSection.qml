@@ -91,7 +91,7 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.staticText
+        visible: sec.side.staticText || sec.side.upcoming
         label: qsTr("Shrink text to fit")
         ToggleSwitch {
             objectName: "sideAutofit"
