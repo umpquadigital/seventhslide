@@ -30,7 +30,9 @@ of the current song and three outputs](docs/images/main-window.png)
 - **Freeform slides:** A slide editor for everything else. Items and whole
   services can be exported as files and imported into another library.
 - **Media:** Images, video and audio, with an audio mixer. Webcams and
-  capture cards can be shown from the Live tab.
+  capture cards can be shown from the Live tab. On Windows, with PowerPoint
+  installed, a presentation's slides can be brought in as pictures, in an
+  image folder of their own.
 - **Outputs:** Each output can be shown on as many destinations as you like:
   full-screen displays, desktop windows, virtual cameras, NDI, Blackmagic
   DeckLink and SRT streams.

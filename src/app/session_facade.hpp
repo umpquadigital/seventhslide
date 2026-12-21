@@ -73,6 +73,7 @@ Q_MOC_INCLUDE("app_updater.hpp")
 Q_MOC_INCLUDE("release_notes.hpp")
 Q_MOC_INCLUDE("convert_controller.hpp")
 Q_MOC_INCLUDE("download_controller.hpp")
+Q_MOC_INCLUDE("powerpoint_controller.hpp")
 Q_MOC_INCLUDE("export_controller.hpp")
 Q_MOC_INCLUDE("profile_controller.hpp")
 Q_MOC_INCLUDE("service_thumbs.hpp")
@@ -124,6 +125,7 @@ class ReleaseNotes;
 class FontController;
 class ConvertController;
 class DownloadController;
+class PowerPointController;
 class ExportController;
 class FreeformImportController;
 class ProgramsController;
@@ -213,6 +215,9 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::ConvertController* convert READ convert CONSTANT)
     /// Download from the internet with yt-dlp (download_controller.hpp).
     Q_PROPERTY(seventhslide::app::DownloadController* download READ download CONSTANT)
+    /// A PowerPoint presentation brought in as an image folder, by the
+    /// PowerPoint installed here (powerpoint_controller.hpp).
+    Q_PROPERTY(seventhslide::app::PowerPointController* powerPoint READ powerPoint CONSTANT)
     /// Export: slides as images, songs as XML, media files back out
     /// (export_controller.hpp).
     Q_PROPERTY(seventhslide::app::ExportController* exporter READ exporter CONSTANT)
@@ -406,6 +411,7 @@ public:
     /// The fonts and measurer every preview draws with (OverlayTextItem).
     [[nodiscard]] PreviewResources& previews() noexcept { return previews_; }
     [[nodiscard]] DownloadController* download() noexcept { return download_.get(); }
+    [[nodiscard]] PowerPointController* powerPoint() noexcept { return power_point_.get(); }
     [[nodiscard]] ExportController* exporter() noexcept { return exporter_.get(); }
     [[nodiscard]] FreeformImportController* freeformImport() noexcept { return freeform_import_.get(); }
 
@@ -573,6 +579,7 @@ private:
     /// After the tools and the media library it converts into.
     std::unique_ptr<ConvertController> convert_;
     std::unique_ptr<DownloadController> download_;
+    std::unique_ptr<PowerPointController> power_point_;
     /// It reads from the library controllers above, and its worker stops
     /// before any of them goes.
     std::unique_ptr<ExportController> exporter_;

@@ -90,6 +90,8 @@ set(SEVENTHSLIDE_APP_SOURCES
     signed_release_fetch.cpp
     verified_download.cpp
     download_controller.cpp
+    powerpoint_controller.cpp
+    powerpoint_export.cpp
     service_item_model.cpp
     service_list_model.cpp
     service_browser.cpp

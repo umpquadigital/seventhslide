@@ -13,13 +13,17 @@ MediaBrowserEntries {
     offersCreate: true
     createIcon: "plus"
     // A Freeform item or a web page is made here; video and sound can come
-    // from the internet too, images only from this computer.
+    // from the internet too, images from this computer, and a PowerPoint
+    // presentation's slides as an image folder where PowerPoint is installed.
     createChoices: root.isFreeform ? [{ id: "new", label: qsTr("New Freeform item"), icon: "freeform" },
                                       { id: "importFile", label: qsTr("Import Freeform file…"), icon: "import" }]
                  : root.isWeb ? [{ id: "new", label: qsTr("New web page…"), icon: "web" }]
                  : root.isVideo || root.isAudio
                    ? [{ id: "computer", label: qsTr("From this computer…"), icon: "import" },
                       { id: "internet", label: qsTr("From the internet…"), icon: "globe" }]
+                 : root.session && root.session.powerPoint.available
+                   ? [{ id: "computer", label: qsTr("From this computer…"), icon: "import" },
+                      { id: "powerPoint", label: qsTr("From a PowerPoint presentation…"), icon: "folder" }]
                  : [{ id: "computer", label: qsTr("From this computer…"), icon: "import" }]
     offersNewFolder: true
     // Freeform items leave as their slides; media files leave as the files
@@ -122,6 +126,23 @@ MediaBrowserEntries {
             root.importDialog().open()
         else if (id === "internet")
             root.downloadDialog().openDialog(root.isAudio)
+        else if (id === "powerPoint")
+            root.powerPointDialog().open()
+    }
+
+    /// The PowerPoint imports this tab started, whose ends it reports.
+    property var powerPointRequests: []
+
+    Connections {
+        target: root.session ? root.session.powerPoint : null
+        function onImportFinished(requestId, result) {
+            if (root.powerPointRequests.indexOf(requestId) < 0)
+                return
+            root.powerPointRequests = root.powerPointRequests.filter(id => id !== requestId)
+            if (!root.reportActionError(qsTr("Could not import the presentation"), result.error)
+                    && root.currentFolderId === result.parentId)
+                root.selectFolder(result.folderId, false)
+        }
     }
 
     /// Freeform: the selected items and folders as images, or as a Freeform
@@ -392,6 +413,9 @@ MediaBrowserEntries {
     function audioFileDialog(): AudioFileDialog {
         return audioFileLoader.load() as AudioFileDialog
     }
+    function powerPointDialog(): FileDialog {
+        return powerPointLoader.load() as FileDialog
+    }
 
     // Import a Freeform file or a service's package.
     LazyLoader {
@@ -459,6 +483,22 @@ MediaBrowserEntries {
                                                              convert.sources.map(f => f.filename),
                                                              choice, folder, replaceOriginal, name)
                 root.convertRequests = root.convertRequests.concat([id])
+            }
+        }
+    }
+
+    // A presentation whose slides come in as an image folder, inside the
+    // folder showing.
+    LazyLoader {
+        id: powerPointLoader
+        objectName: "PowerPointFileDialog"
+        sourceComponent: FileDialog {
+            title: qsTr("Import a PowerPoint presentation")
+            fileMode: FileDialog.OpenFile
+            nameFilters: root.session ? root.session.powerPoint.nameFilters : []
+            onAccepted: {
+                const id = root.session.powerPoint.importSlides(selectedFile.toString(), root.currentFolderId)
+                root.powerPointRequests = root.powerPointRequests.concat([id])
             }
         }
     }

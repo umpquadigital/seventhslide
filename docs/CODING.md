@@ -670,6 +670,14 @@ folders named by their whole path: an empty or relative `PATH` entry is
 skipped. A conversion or a download is written under a staging name and then
 taken into the library through `MediaImporter::adopt_staged`.
 
+PowerPoint is one more such tool, on Windows only, and never looked for on
+`PATH`: where it is installed, the Images tab brings a presentation in as an
+image folder (`PowerPointController`, `session.powerPoint`). The system's
+PowerShell drives PowerPoint over COM (`powerpoint_export.hpp`), which draws
+the slides into a staging folder; its pictures are adopted together with
+their new folder in one transaction. SeventhSlide reads nothing of the
+presentation itself, and nothing of it but the slides' pictures comes in.
+
 The app's own yt-dlp (`YtdlpUpdater`) is updated from yt-dlp's latest release
 and kept only when it matches the digest in that release's `SHA2-256SUMS`.
 That digest comes from the same release, so it catches a damaged download,

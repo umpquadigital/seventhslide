@@ -323,6 +323,7 @@ seventhslide_add_tests(app APP
         test_destination_rows.cpp
         test_dock_layout.cpp
         test_download_controller.cpp
+        test_powerpoint_controller.cpp
         test_error_text.cpp
         test_export.cpp
         test_facade_freeform.cpp
