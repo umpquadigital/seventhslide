@@ -5,11 +5,10 @@ The files the app keeps for this computer in its data folder (the library
 list, the destinations, its sync key, its settings) are written by
 ``library::StoreFile`` (``src/core/library/store_file.cpp``), which never
 writes over a file it found damaged or could not read, and makes each file
-whole and the computer user's alone (docs/CODING.md, "This computer's own
-files"). This fails on any other file in src/core/library that writes a file
-itself: ``write_file_atomically``, ``write_new_file_atomically``,
-``write_cache_file``, ``move_file_durably``, ``std::ofstream``, ``fopen`` or
-``QFile``.
+whole and the computer user's alone. This fails on any other file in
+src/core/library that writes a file itself: ``write_file_atomically``,
+``write_new_file_atomically``, ``write_cache_file``, ``move_file_durably``,
+``std::ofstream``, ``fopen`` or ``QFile``.
 
     python3 tools/store_files.py    # exit 1 and list each one found
 """

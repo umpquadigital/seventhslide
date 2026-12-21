@@ -1,7 +1,7 @@
 include(FetchContent)
 
-# Each by its release's own file and that file's SHA-256 (docs/CODING.md,
-# "CI and third-party code"): both parse what other people send.
+# Each by its release's own file and that file's SHA-256
+# (tools/fetch_pinned.py): both parse what other people send.
 FetchContent_Declare(
     nlohmann_json
     URL      https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
@@ -18,10 +18,7 @@ set(PUGIXML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(pugixml)
 
 # seventhslide_core - UI-agnostic domain library.
-# Rules (see docs/CODING.md):
-#   - No QML / Qt Quick imports
-#   - Qt Core/Gui only at documented boundaries
-#   - No HTTP / remote serving code
+# No QML / Qt Quick imports (docs/CODING.md).
 
 add_library(seventhslide_core STATIC
     util/atomic_file.cpp
@@ -280,7 +277,6 @@ endif()
 
 target_compile_features(seventhslide_core PUBLIC cxx_std_20)
 
-# Core stays free of Qt Quick. Documented seams: docs/CODING.md.
 
 set_target_properties(seventhslide_core PROPERTIES
     OUTPUT_NAME seventhslide_core

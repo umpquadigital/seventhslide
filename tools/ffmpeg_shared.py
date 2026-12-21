@@ -2,7 +2,7 @@
 """Check that FFmpeg's log level, error words and owners are set up once.
 
 Every user of FFmpeg (the audio module, the stream module, the app) shares
-``seventhslide/audio/ffmpeg.hpp`` (docs/CODING.md, "Audio"): ``quiet_ffmpeg``,
+``seventhslide/audio/ffmpeg.hpp``: ``quiet_ffmpeg``,
 which lowers FFmpeg's log level and keeps a quieter one already set,
 ``av_error_text``, and a deleter and ``unique_ptr`` for each FFmpeg object.
 A second copy of any of them differs sooner or later; two log-level setters

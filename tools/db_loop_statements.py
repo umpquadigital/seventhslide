@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that a statement run in a loop is prepared once, before it.
 
-docs/CODING.md ("Database statements and schema"): a statement that runs once
+A statement that runs once
 for each row of a loop is prepared once (``prepare``) and run with each row's
 values (``exec`` on the prepared query). This fails on a call that prepares a
 statement inside the body of a ``for``, ``while`` or ``do`` loop in
@@ -9,12 +9,12 @@ src/core/db: ``prepare(``, ``prepare_forward_only(``, the one-statement
 ``exec(db, ...)``, and ``next_order(`` (``NextOrder`` is prepared once).
 
 A loop over a list of tables named for them (``k_item_data_tables``) runs a
-different statement for each and is not one. Nor is a loop over a few
-tables named in place, or one that runs a statement a few times by design;
-ALLOWED names those, by file and by what the call says it does (its last
-argument), and says why. The check sees only calls written in the loop: a function a loop
-calls that prepares its own statement is for the tests' ``statements_prepared``
-counts to hold.
+different statement for each and is not one. Nor is a loop over a few tables
+named in place, or one that runs a statement a few times by design; ALLOWED
+names those, by file and by what the call says it does (its last argument),
+and says why. The check sees only calls written in the loop: a function a loop
+calls that prepares its own statement is for the tests'
+``statements_prepared`` counts to hold.
 
     python3 tools/db_loop_statements.py    # exit 1 and list each one found
 """

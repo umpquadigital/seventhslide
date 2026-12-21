@@ -1,5 +1,4 @@
-// A second client of the remote, speaking the protocol directly
-// (docs/REMOTE_PROTOCOL.md): what the server holds, read apart from what the
+// A second client of the remote, speaking the protocol directly: what the server holds, read apart from what the
 // page shows. It is a device of its own, so its sections describe its own
 // stack tab.
 

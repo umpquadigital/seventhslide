@@ -1,7 +1,6 @@
 .pragma library
 
-// The keys of a list the operator picks rows in (docs/CODING.md, "List
-// keys"). Each takes a key event and says whether it is that key.
+// The keys of a list the operator picks rows in. Each takes a key event and says whether it is that key.
 
 function plain(event) {
     return (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0

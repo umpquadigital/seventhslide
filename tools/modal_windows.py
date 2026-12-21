@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Check that every window over the app's own is a ModalWindow.
 
-``ModalWindow`` is a window's frame: the scrim, the keys while it is open
-and their return when it closes, Escape, and the discard confirm
-(docs/CODING.md, "Shared controls"). A window that makes its own drifts
-from the rest, and one that is not a focus scope loses its keys to what
-opens inside it. This fails on, in src/ui's QML:
+``ModalWindow`` is a window's frame: the scrim, the keys while it is open and
+their return when it closes, Escape, and the discard confirm. A window that
+makes its own drifts from the rest, and one that is not a focus scope loses
+its keys to what opens inside it. This fails on, in src/ui's QML:
 
 - a file with a ``WindowShell`` whose root is not a ``ModalWindow``;
 - an item put on the window's own content item

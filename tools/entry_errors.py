@@ -2,7 +2,7 @@
 """Check that what src/app shows for a failure is in words for people.
 
 What the operator, or a phone on the remote, is shown for a failure is a
-sentence for people (docs/CODING.md, src/app/entry_error.hpp). Three ways back
+sentence for people (src/app/entry_error.hpp). Three ways back
 from that are easy to write and look like the rest. This fails on any:
 
 * ``what()`` (``ex.what()``, ``e->what()``), in src/app and src/remote,

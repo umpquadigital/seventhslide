@@ -2,10 +2,9 @@
 """Check that no QML file grows past LIMIT lines.
 
 A QML file holds one job a reader can keep in mind. One that does more is
-split by job, into a view-model, a pane, a section or a layer of its own
-(docs/CODING.md, "Module structure"). This fails on a QML file under src/
-longer than LIMIT lines: its newlines, as ``wc -l`` counts them, and a last
-line without one.
+split by job, into a view-model, a pane, a section or a layer of its own. This
+fails on a QML file under src/ longer than LIMIT lines: its newlines, as ``wc
+-l`` counts them, and a last line without one.
 
 The files longer than that are ALLOWED at their length, and each only
 shrinks: one longer than its entry fails, and so does one shorter, until its

@@ -1525,8 +1525,7 @@ TEST_CASE("A ribbon menu shut from outside opens at the next press", "[ui][slide
     CHECK_FALSE(font->property("open").toBool());
 }
 
-// Each menu keeps whether it is open (CODING.md: no open-menu flags in
-// state), and one open when the window goes goes with it.
+// Each menu keeps whether it is open (no open-menu flags in state), and one open when the window goes goes with it.
 TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-editor]")
 {
     EditorWindow w;

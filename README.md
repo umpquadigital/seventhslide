@@ -40,7 +40,6 @@ of the current song and three outputs](docs/images/main-window.png)
 - **Sync:** Keep libraries in sync across computers, either directly or
   through a server (`seventhslide --server`; see
   [docs/SERVER.md](docs/SERVER.md)).
-
 - **Digital signage:** Make programs that play on a schedule, with nobody at
   them, and send them to the computers that show them
   (`seventhslide --signage`; see

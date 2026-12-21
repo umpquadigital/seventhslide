@@ -34,8 +34,7 @@ which the browser reports only when that line runs. Before ESLint, and
 without anything installed, it checks what no browser reports at all:
 
 - `commands.mjs`: every protocol command is sent by the client or has a
-  bridge test, and `docs/REMOTE_PROTOCOL.md` marks exactly those the
-  client does not send;
+  bridge test;
 - `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
   module looks up exists;
@@ -87,8 +86,7 @@ not compared by pixel and do not run with the specs:
   what a person does with it. Specs go through it, so a change to the
   client's markup is fixed there once. `remote.commands(name)` lists the
   commands the page sent.
-- `observer`: a second client speaking the protocol
-  (`docs/REMOTE_PROTOCOL.md`), to check what the server did apart from what
+- `observer`: a second client speaking the protocol, to check what the server did apart from what
   the page shows (`observer.waitFor(state => ..., 'what')`) and to set a
   test up (`remote.openServiceFrom(observer, ...)`). It is a device of its
   own, with its own stack tab.

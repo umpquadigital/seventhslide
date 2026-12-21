@@ -4,7 +4,7 @@
 A string that counts things says so with ``%n`` and gives the count to
 ``qsTr()`` or ``tr()`` (``qsTr("%n file(s)", "", n)``); the English forms,
 "1 file" and "3 files", are in src/i18n/seventhslide_en.ts, which the
-program loads at start-up (docs/CODING.md, "Wording"). This fails on
+program loads at start-up. This fails on
 
   - a hand-made plural: "(s)", "(es)" or "(ies)" in a string with no %n,
     which shows as it is written;
@@ -20,16 +20,16 @@ program loads at start-up (docs/CODING.md, "Wording"). This fails on
 
 The strings read are the first argument of ``qsTr()``, ``tr()``,
 ``QT_TR_NOOP()`` and ``QT_TR_N_NOOP()``, and the second of ``translate()``,
-``QT_TRANSLATE_NOOP()`` and ``QT_TRANSLATE_N_NOOP()``, the parts of a
-string joined with ``+`` (or set side by side in C++) read as one, in the
-QML, JavaScript and C++ of the folders lupdate reads (READ); a ``*_NOOP`` marks a string, so it is given its
-count where it is translated. The web remote has no Qt translations: its
-strings, in src/remote/web's JavaScript and HTML, are read for "(s)" only.
-SKIP's files are the sync's, which words its own counts, and are not read
-(nor does lupdate read them: CMakeLists.txt). CI also brings
-the .ts file up to date with the code (the seventhslide_lupdate target)
-and fails on any change, which a string moved to another file or class
-makes. Comments are not read.
+``QT_TRANSLATE_NOOP()`` and ``QT_TRANSLATE_N_NOOP()``, the parts of a string
+joined with ``+`` (or set side by side in C++) read as one, in the QML,
+JavaScript and C++ of the folders lupdate reads (READ); a ``*_NOOP`` marks a
+string, so it is given its count where it is translated. The web remote has no
+Qt translations: its strings, in src/remote/web's JavaScript and HTML, are
+read for "(s)" only. SKIP's files are the sync's, which words its own counts,
+and are not read (nor does lupdate read them: CMakeLists.txt). CI also brings
+the .ts file up to date with the code (the seventhslide_lupdate target) and
+fails on any change, which a string moved to another file or class makes.
+Comments are not read.
 
     python3 tools/plural_forms.py    # exit 1 and list each one found
 """

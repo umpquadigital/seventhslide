@@ -5,7 +5,7 @@ A cast of a double to an integer type that cannot hold it is undefined
 behaviour, and a number read from a stored or synced JSON value, or from
 another program's output, can be anything. Such a number becomes an integer
 through ``json::int_or``, ``json::int_value``, ``json::style_int`` or
-``util::int_from`` (docs/CODING.md, "Numbers read from outside"), which say
+``util::int_from``, which say
 when it does not fit. This fails on a ``static_cast`` to an integer type whose
 argument reads a double from JSON (``get<double>()``, ``num_or(``) or from a
 reader of another program's numbers (``number_or(``, ``number_of(``), in src/,

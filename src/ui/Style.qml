@@ -181,7 +181,7 @@ QtObject {
     /// themselves.
     readonly property int listRowH: 32
     /// How far the pointer moves from a press before the press becomes a
-    /// drag. Every drag starts at this distance (tools/drag_threshold.py).
+    /// drag. Every drag starts at this distance.
     readonly property int dragStart: 6
     /// Also-play sets. A linked row's chain icon takes its set's color,
     /// cycling through these in rundown order so neighboring sets differ.

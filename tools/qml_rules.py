@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Check that a content rule C++ owns is not written again in QML or JavaScript.
 
-Rules about content live in C++, and the views call them (docs/CODING.md,
-"Content rules in C++"). Once a rule has moved, a second copy in a view
-drifts from the C++ one without any test noticing; so does a rule one shared
-JavaScript file owns (js/ListKeys.js). Each entry of RULES names a rule, the
-code that owns it, the folders it is checked in, and a pattern that only a
-copy of it would write. This fails on every match in the QML and
-JavaScript of those folders, unless ALLOWED names the file for that rule, and
-on an ALLOWED entry that matches nothing. Comments are not read; strings and
-regular expressions are.
+Rules about content live in C++, and the views call them. Once a rule has
+moved, a second copy in a view drifts from the C++ one without any test
+noticing; so does a rule one shared JavaScript file owns (js/ListKeys.js).
+Each entry of RULES names a rule, the code that owns it, the folders it is
+checked in, and a pattern that only a copy of it would write. This fails on
+every match in the QML and JavaScript of those folders, unless ALLOWED names
+the file for that rule, and on an ALLOWED entry that matches nothing. Comments
+are not read; strings and regular expressions are.
 
     python3 tools/qml_rules.py    # exit 1 and list each one found
 """
