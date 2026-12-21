@@ -45,8 +45,6 @@ ListView {
         return itemList.model.data(at, ServiceItemModel.ItemTypeRole) !== "divider"
             && itemList.isCollapsed(itemList.model.data(at, ServiceItemModel.SectionIdRole))
     }
-    // What is folded away cannot be selected.
-    Component.onCompleted: itemList.panel.itemSelection.hidden = itemList.folded
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
     /// tools/panel_refs.py checks the names used on it.
     required property var panel // ServicePanel
