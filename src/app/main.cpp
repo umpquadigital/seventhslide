@@ -15,6 +15,7 @@
 #include "session_facade.hpp"
 #include "start_failure.hpp"
 #include "startup_check.hpp"
+#include "tools_controller.hpp"
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
 #include "webengine_renderer.hpp"
 #endif
@@ -357,16 +358,18 @@ int main(int argc, char* argv[])
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif
     // Sound to this computer's speakers, and, a minute after starting and then
-    // once a day, a look for a newer SeventhSlide on GitHub. Tests never make
-    // these calls, so they run the mixer silently on its timer and never go
-    // online. Nor does the startup check: it is about the window, on a
-    // computer that may have no sound device. Beside another copy, the
-    // updates are left to it: starting them clears the folder its downloads
-    // go to.
+    // once a day, a look for a newer SeventhSlide on GitHub, and for a newer
+    // build of the app's own yt-dlp (which only asks: it installs nothing).
+    // Tests never make these calls, so they run the mixer silently on its
+    // timer and never go online. Nor does the startup check: it is about the
+    // window, on a computer that may have no sound device. Beside another
+    // copy, the updates are left to it: starting them clears the folder its
+    // downloads go to.
     if (!check) {
         session.start_listen_device();
         if (!beside_another) {
             session.updates()->start();
+            session.tools()->ytdlp()->start();
         }
     }
 

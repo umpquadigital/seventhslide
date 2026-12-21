@@ -1,16 +1,19 @@
 // The app's own yt-dlp: installed, checked and updated from a release, and
-// only ever replaced by a build whose checksum matches. A file:// folder
-// stands in for yt-dlp's release page, so nothing here goes online.
+// only ever replaced by a build whose checksum matches, when asked. A file://
+// folder (or a server on this computer) stands in for yt-dlp's release page,
+// so nothing here goes online.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "file_test_helpers.hpp"
+#include "http_stub.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QSettings>
@@ -92,8 +95,19 @@ struct Fixture {
         updater.set_platform(std::string{k_platform}, "x86_64");
         updater.set_release_base(QUrl::fromLocalFile(
             QString::fromStdString((tmp.path / "release").string()) + QStringLiteral("/")));
-        QSettings().remove(QStringLiteral("tools/ytdlpChecked"));
-        QSettings().remove(QStringLiteral("tools/ytdlpAutoUpdate"));
+        for (const char* key : {"tools/ytdlpChecked", "tools/ytdlpAutoCheck", "tools/ytdlpNewer",
+                                "tools/ytdlpNewerVersion"}) {
+            QSettings().remove(QString::fromLatin1(key));
+        }
+    }
+
+    /// ``check`` and wait for its outcome.
+    std::pair<bool, QString> check()
+    {
+        QSignalSpy finished(&updater, &YtdlpUpdater::finished);
+        updater.check();
+        REQUIRE(finished.wait(10000));
+        return {finished[0][0].toBool(), finished[0][1].toString()};
     }
 
     /// ``update`` and wait for its outcome.
@@ -147,6 +161,7 @@ TEST_CASE("A copy that matches the release is up to date; a newer release replac
     auto [ok, message] = f.update();
     CHECK(ok);
     CHECK(message == QStringLiteral("Up to date"));
+    CHECK_FALSE(f.updater.available());
 
     publish(f.tmp.path / "release", k_build_b);
     std::tie(ok, message) = f.update();
@@ -171,8 +186,7 @@ TEST_CASE("A download that does not match the published checksum is never used",
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
 }
 
-TEST_CASE("A check that gets no answer gives up, and the downloads waiting on it go on",
-          "[ytdlp][updater]")
+TEST_CASE("A check that gets no answer gives up, and says so", "[ytdlp][updater]")
 {
     Fixture f;
     publish(f.tmp.path / "release", k_build_a);
@@ -182,15 +196,12 @@ TEST_CASE("A check that gets no answer gives up, and the downloads waiting on it
     seventhslide::test::SilentServer github;
     f.updater.set_release_base(github.url());
     f.updater.set_transfer_timeout(std::chrono::milliseconds(300));
-    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
-                         QDateTime::currentDateTimeUtc().addDays(-2));
-    QSignalSpy finished(&f.updater, &YtdlpUpdater::finished);
-    bool ran = false;
-    f.updater.when_fresh([&ran] { ran = true; });
-    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
-    REQUIRE(finished.size() == 1);
-    CHECK_FALSE(finished[0][0].toBool());
-    CHECK(finished[0][1].toString().contains(QStringLiteral("did not answer")));
+    const auto [ok, message] = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("did not answer")));
+    CHECK(f.updater.action() == QStringLiteral("check"));
+    CHECK(f.updater.status() == message);
+    CHECK(f.updater.failed());
     CHECK_FALSE(f.updater.busy());
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
 }
@@ -235,50 +246,144 @@ TEST_CASE("A release with no build for this computer, or none at all, says so",
     CHECK_FALSE(f.updater.installed());
 }
 
-TEST_CASE("Before a download, yt-dlp is checked at most once a day", "[ytdlp][updater]")
+TEST_CASE("A check only asks: a newer build is installed by update alone", "[ytdlp][updater]")
 {
     Fixture f;
     publish(f.tmp.path / "release", k_build_a);
     REQUIRE(f.update().first);
+    CHECK(f.updater.lastChecked().isValid());
+
+    auto [ok, message] = f.check();
+    CHECK(ok);
+    CHECK(message == QStringLiteral("Up to date"));
+    CHECK_FALSE(f.updater.available());
+    // What the page says of it is when it was checked, not the status.
+    CHECK(f.updater.status().isEmpty());
+
     publish(f.tmp.path / "release", k_build_b);
-
-    // Checked just now: the download goes ahead with the copy it has.
-    bool ran = false;
-    f.updater.when_fresh([&ran] { ran = true; });
-    CHECK_FALSE(ran);
-    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
+    std::tie(ok, message) = f.check();
+    CHECK(ok);
+    // A folder of files names no release: no version to give.
+    CHECK(message == QStringLiteral("A newer yt-dlp is available"));
+    CHECK(f.updater.available());
+    CHECK(f.updater.latestVersion().isEmpty());
+    CHECK_FALSE(f.updater.failed());
+    // Nothing downloaded or replaced.
     CHECK(read_file(f.updater.managed_path()) == k_build_a);
+    CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
 
-    // A day on, it updates first.
-    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
-                         QDateTime::currentDateTimeUtc().addDays(-2));
-    ran = false;
-    f.updater.when_fresh([&ran] { ran = true; });
-    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 10000));
-    CHECK(read_file(f.updater.managed_path()) == k_build_b);
+    // Kept for the next run, as the settings are.
+    {
+        YtdlpUpdater again(f.tools);
+        CHECK(again.available());
+    }
 
-    // Turned off, it never checks.
-    f.updater.setAutoUpdate(false);
-    CHECK_FALSE(f.updater.autoUpdate());
-    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
-                         QDateTime::currentDateTimeUtc().addDays(-2));
-    publish(f.tmp.path / "release", k_build_a);
-    ran = false;
-    f.updater.when_fresh([&ran] { ran = true; });
-    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
+    std::tie(ok, message) = f.update();
+    CHECK(ok);
+    CHECK(message == QStringLiteral("Updated"));
     CHECK(read_file(f.updater.managed_path()) == k_build_b);
-    f.updater.setAutoUpdate(true);
+    CHECK_FALSE(f.updater.available());
 }
 
-TEST_CASE("With no copy of its own, the app checks nothing before a download",
+TEST_CASE("A check reads the newer build's version from where the release's address leads",
           "[ytdlp][updater]")
 {
     Fixture f;
     publish(f.tmp.path / "release", k_build_a);
+    REQUIRE(f.update().first);
+
+    // GitHub's latest/download/ answers with the release's own folder.
+    const std::string sums = sha256(k_build_b) + "  " + release_asset() + "\n";
+    seventhslide::test::HttpStub folder(
+        QByteArray("HTTP/1.1 200 OK\r\nContent-Length: ") + QByteArray::number(sums.size())
+        + "\r\nConnection: close\r\n\r\n" + QByteArray::fromStdString(sums));
+    const QUrl at = folder.url().resolved(
+        QUrl(QStringLiteral("/yt-dlp/yt-dlp/releases/download/2026.10.22/SHA2-256SUMS")));
+    seventhslide::test::HttpStub latest(
+        QByteArray("HTTP/1.1 302 Found\r\nLocation: ") + at.toEncoded()
+        + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    f.updater.set_release_base(latest.url().resolved(QUrl(QStringLiteral("/latest/download/"))));
+
+    const auto [ok, message] = f.check();
+    CHECK(ok);
+    CHECK(message == QStringLiteral("yt-dlp 2026.10.22 is available"));
+    CHECK(f.updater.available());
+    CHECK(f.updater.latestVersion() == QStringLiteral("2026.10.22"));
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
+}
+
+TEST_CASE("A download waits for an install or update, never for a check", "[ytdlp][updater]")
+{
+    Fixture f;
+    publish(f.tmp.path / "release", k_build_a);
+    REQUIRE(f.update().first);
+    seventhslide::test::SilentServer github;
+    f.updater.set_release_base(github.url());
+    f.updater.set_transfer_timeout(std::chrono::milliseconds(500));
+
+    // A check under way: the download goes ahead.
+    QSignalSpy finished(&f.updater, &YtdlpUpdater::finished);
+    f.updater.check();
+    REQUIRE(f.updater.busy());
     bool ran = false;
-    f.updater.when_fresh([&ran] { ran = true; });
+    f.updater.when_ready([&ran] { ran = true; });
+    CHECK_FALSE(ran);
+    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 200));
+    REQUIRE(finished.wait(5000));
+
+    // An update under way: it waits for the update to be over, not for the
+    // event loop.
+    f.updater.update();
+    REQUIRE(f.updater.busy());
+    ran = false;
+    f.updater.when_ready([&ran] { ran = true; });
+    QCoreApplication::processEvents();
+    CHECK_FALSE(ran);
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
+    CHECK_FALSE(f.updater.busy());
+}
+
+TEST_CASE("Checks on their own come at most once a day, with a copy installed and asked for",
+          "[ytdlp][updater]")
+{
+    Fixture f;
+    publish(f.tmp.path / "release", k_build_a);
+    QSignalSpy finished(&f.updater, &YtdlpUpdater::finished);
+    // Started with no wait: its first look is made once the event loop
+    // turns, and a check it starts says so (``changed``) as it starts.
+    const auto checks = [&f] {
+        QSignalSpy changed(&f.updater, &YtdlpUpdater::changed);
+        f.updater.start(std::chrono::milliseconds(0), std::chrono::hours(1));
+        QCoreApplication::processEvents();
+        return !changed.isEmpty();
+    };
+
+    // With no copy of its own, nothing is checked.
+    CHECK_FALSE(checks());
     CHECK_FALSE(f.updater.installed());
+
+    REQUIRE(f.update().first);
+    publish(f.tmp.path / "release", k_build_b);
+    finished.clear();
+
+    // Checked just now (the install was a check): not again.
+    CHECK_FALSE(checks());
+
+    // A day on, it checks, and only checks.
+    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
+                         QDateTime::currentDateTimeUtc().addDays(-2));
+    CHECK(checks());
+    REQUIRE(QTest::qWaitFor([&finished] { return !finished.isEmpty(); }, 5000));
+    CHECK(f.updater.available());
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
+
+    // Turned off, it never checks.
+    f.updater.setAutoCheck(false);
+    CHECK_FALSE(f.updater.autoCheck());
+    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
+                         QDateTime::currentDateTimeUtc().addDays(-2));
+    CHECK_FALSE(checks());
+    f.updater.setAutoCheck(true);
 }
 
 TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp][updater]")
@@ -300,6 +405,7 @@ TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp]
     CHECK_FALSE(f.updater.failed());
     CHECK(changed.count() >= 1);
     CHECK_FALSE(QSettings().contains(QStringLiteral("tools/ytdlpChecked")));
+    CHECK_FALSE(f.updater.available());
     // No longer found as the app's own.
     const auto found = f.tools.location("yt-dlp");
     CHECK((!found || found->source != ToolSource::Managed));
@@ -375,9 +481,16 @@ TEST_CASE("The status says what is news beside whether yt-dlp is installed",
     CHECK(f.updater.status().isEmpty());
     CHECK_FALSE(f.updater.failed());
 
+    // Up to date: whether it is available says so.
     REQUIRE(f.update().first);
-    CHECK(f.updater.status() == QStringLiteral("Up to date"));
+    CHECK(f.updater.status().isEmpty());
     CHECK_FALSE(f.updater.failed());
+
+    // Updated: news the page shows under the version.
+    publish(f.tmp.path / "release", k_build_b);
+    REQUIRE(f.update().first);
+    CHECK(f.updater.status() == QStringLiteral("Updated"));
+    CHECK(f.updater.action() == QStringLiteral("update"));
 
     fs::remove_all(f.tmp.path / "release");
     CHECK_FALSE(f.update().first);

@@ -7,8 +7,8 @@
 // comes in), then downloaded (``downloadUrl``) into a staging folder in the
 // kind's media folder; each file yt-dlp finishes there is taken into the
 // library (MediaImporter::adopt_staged), and the folder goes afterwards,
-// whatever happened. Before either, the app's own yt-dlp is brought up to
-// date when a day has passed (YtdlpUpdater::when_fresh).
+// whatever happened. Before either, an install or update of the app's own
+// yt-dlp under way is waited for (YtdlpUpdater::when_ready).
 //
 // SessionFacade owns one and exposes it as `session.download`.
 

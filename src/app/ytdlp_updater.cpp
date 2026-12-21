@@ -13,6 +13,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSysInfo>
 
@@ -23,8 +24,20 @@ namespace seventhslide::app {
 
 namespace {
 
-const QString k_auto_key = QStringLiteral("tools/ytdlpAutoUpdate");
+const QString k_auto_key = QStringLiteral("tools/ytdlpAutoCheck");
 const QString k_checked_key = QStringLiteral("tools/ytdlpChecked");
+/// The digest of the newer build the last check found, and its version.
+const QString k_newer_key = QStringLiteral("tools/ytdlpNewer");
+const QString k_newer_version_key = QStringLiteral("tools/ytdlpNewerVersion");
+
+/// The release's tag in an address that /releases/latest/download/ leads
+/// to: /<owner>/<repo>/releases/download/<tag>/<file>.
+QString release_tag(const QUrl& url)
+{
+    static const QRegularExpression k_tag(QStringLiteral("/releases/download/([^/]+)/"));
+    const QRegularExpressionMatch match = k_tag.match(url.path());
+    return match.hasMatch() ? match.captured(1) : QString{};
+}
 
 } // namespace
 
@@ -35,6 +48,7 @@ YtdlpUpdater::YtdlpUpdater(ToolsController& tools, QObject* parent)
     , base_(QString::fromLatin1(k_release_base))
     , arch_(QSysInfo::currentCpuArchitecture().toStdString())
 {
+    connect(&timer_, &QTimer::timeout, this, &YtdlpUpdater::on_timer);
 }
 
 YtdlpUpdater::~YtdlpUpdater()
@@ -79,23 +93,46 @@ bool YtdlpUpdater::installed() const
     return platform::is_executable_file(managed_path(), platform_id());
 }
 
-bool YtdlpUpdater::autoUpdate() const
+bool YtdlpUpdater::available() const
+{
+    return installed() && !QSettings().value(k_newer_key).toString().isEmpty();
+}
+
+QString YtdlpUpdater::latestVersion() const
+{
+    return available() ? QSettings().value(k_newer_version_key).toString() : QString{};
+}
+
+bool YtdlpUpdater::autoCheck() const
 {
     return QSettings().value(k_auto_key, true).toBool();
 }
 
-void YtdlpUpdater::setAutoUpdate(bool on)
+void YtdlpUpdater::setAutoCheck(bool on)
 {
-    if (on == autoUpdate()) {
+    if (on == autoCheck()) {
         return;
     }
     QSettings().setValue(k_auto_key, on);
     emit changed();
 }
 
-QDateTime YtdlpUpdater::last_check() const
+QDateTime YtdlpUpdater::lastChecked() const
 {
     return QSettings().value(k_checked_key).toDateTime();
+}
+
+void YtdlpUpdater::remember(const std::string& digest, const QString& version)
+{
+    QSettings settings;
+    settings.setValue(k_checked_key, QDateTime::currentDateTimeUtc());
+    if (digest.empty()) {
+        settings.remove(k_newer_key);
+        settings.remove(k_newer_version_key);
+    } else {
+        settings.setValue(k_newer_key, QString::fromStdString(digest));
+        settings.setValue(k_newer_version_key, version);
+    }
 }
 
 QUrl YtdlpUpdater::url_of(const QString& name) const
@@ -103,12 +140,38 @@ QUrl YtdlpUpdater::url_of(const QString& name) const
     return base_.resolved(QUrl(name));
 }
 
+void YtdlpUpdater::start(std::chrono::milliseconds first, std::chrono::milliseconds every)
+{
+    QTimer::singleShot(first, this, [this, every] {
+        on_timer();
+        timer_.start(every);
+    });
+}
+
+void YtdlpUpdater::on_timer()
+{
+    const QDateTime last = lastChecked();
+    const bool due = !last.isValid()
+                     || last.secsTo(QDateTime::currentDateTimeUtc()) >= k_check_every_s;
+    if (autoCheck() && installed() && due && !busy()) {
+        fetch_sums(false);
+    }
+}
+
+void YtdlpUpdater::check()
+{
+    if (busy()) {
+        return;
+    }
+    fetch_sums(false);
+}
+
 void YtdlpUpdater::update()
 {
     if (busy()) {
         return;
     }
-    fetch_sums();
+    fetch_sums(true);
 }
 
 QString YtdlpUpdater::uninstall()
@@ -140,7 +203,11 @@ QString YtdlpUpdater::uninstall()
         return refuse_uninstall(tr("Could not remove yt-dlp. Something may still be using it: "
                                    "try again in a moment."));
     }
-    QSettings().remove(k_checked_key);
+    QSettings settings;
+    settings.remove(k_checked_key);
+    settings.remove(k_newer_key);
+    settings.remove(k_newer_version_key);
+    action_.clear();
     status_.clear();
     failed_ = false;
     // Found again before ``changed``, so the page reads what downloads use now.
@@ -151,6 +218,7 @@ QString YtdlpUpdater::uninstall()
 
 QString YtdlpUpdater::refuse_uninstall(const QString& why)
 {
+    action_ = QStringLiteral("uninstall");
     status_ = why;
     failed_ = true;
     emit changed();
@@ -162,30 +230,25 @@ void YtdlpUpdater::clearStatus()
     if (busy() || (status_.isEmpty() && !failed_)) {
         return;
     }
+    action_.clear();
     status_.clear();
     failed_ = false;
     emit changed();
 }
 
-void YtdlpUpdater::when_fresh(std::function<void()> then)
+void YtdlpUpdater::when_ready(std::function<void()> then)
 {
-    const QDateTime checked = last_check();
-    const bool due = !checked.isValid()
-                     || checked.secsTo(QDateTime::currentDateTimeUtc()) >= k_check_every_s;
-    if (busy()) {
+    if (download_ || (reply_ && installing_)) {
         waiting_.push_back(std::move(then));
         return;
     }
-    if (!autoUpdate() || !installed() || !due) {
-        QMetaObject::invokeMethod(this, std::move(then), Qt::QueuedConnection);
-        return;
-    }
-    waiting_.push_back(std::move(then));
-    fetch_sums();
+    QMetaObject::invokeMethod(this, std::move(then), Qt::QueuedConnection);
 }
 
-void YtdlpUpdater::fetch_sums()
+void YtdlpUpdater::fetch_sums(bool installing)
 {
+    installing_ = installing;
+    action_ = installing ? QStringLiteral("update") : QStringLiteral("check");
     if (media::ytdlp_release_asset(platform_id(), arch_).empty()) {
         // Reported from the event loop, as every other outcome is.
         QMetaObject::invokeMethod(
@@ -200,8 +263,16 @@ void YtdlpUpdater::fetch_sums()
     failed_ = false;
     // A list of a few dozen lines.
     constexpr qint64 k_max_sums_bytes = 1024 * 1024;
+    tag_.clear();
     reply_ = get_small(*network_, QNetworkRequest(url_of(QString::fromLatin1(k_sums_name))),
                        k_max_sums_bytes, sums_timeout_);
+    // latest/download/ leads to the release's own folder, named for its tag,
+    // and on from there to where GitHub keeps the file.
+    connect(reply_, &QNetworkReply::redirected, this, [this](const QUrl& to) {
+        if (tag_.isEmpty()) {
+            tag_ = release_tag(to);
+        }
+    });
     connect(reply_, &QNetworkReply::finished, this, &YtdlpUpdater::on_sums);
     emit changed();
 }
@@ -229,9 +300,22 @@ void YtdlpUpdater::on_sums()
         done(false, tr("yt-dlp’s latest release has no %1.").arg(asset));
         return;
     }
+    if (!installing_ && !installed()) {
+        // Nothing to compare with: only an install would tell.
+        done(true, tr("Not installed"), false);
+        return;
+    }
     if (installed() && crypto::sha256_hex_of_file(managed_path()) == it->second) {
-        QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
-        done(true, tr("Up to date"));
+        remember({}, {});
+        done(true, tr("Up to date"), false);
+        return;
+    }
+    if (!installing_) {
+        remember(it->second, tag_);
+        done(true,
+             tag_.isEmpty() ? tr("A newer yt-dlp is available")
+                            : tr("yt-dlp %1 is available").arg(tag_),
+             false);
         return;
     }
     fetch_build(asset, it->second);
@@ -297,7 +381,7 @@ void YtdlpUpdater::on_build_done(VerifiedDownload::Outcome outcome, const QStrin
         return;
     }
     const bool had = replacing_;
-    QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
+    remember({}, {});
     tools_.refresh();
     // A copy just installed is news ``installed`` tells by itself.
     done(true, had ? tr("Updated") : tr("Installed"), had);

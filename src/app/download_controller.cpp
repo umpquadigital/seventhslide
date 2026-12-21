@@ -161,7 +161,7 @@ qint64 DownloadController::lookupUrl(const QString& url)
         refuse_lookup(id, QString::fromUtf8(k_no_ytdlp), true);
         return id;
     }
-    tools_.ytdlp()->when_fresh([self = QPointer(this), id, link] {
+    tools_.ytdlp()->when_ready([self = QPointer(this), id, link] {
         if (!self) {
             return;
         }
@@ -267,7 +267,7 @@ qint64 DownloadController::downloadUrl(const QString& url,
     const qint64 id = download->id;
     (void)downloads_.add(std::move(download));
     emit jobsChanged();
-    tools_.ytdlp()->when_fresh([self = QPointer(this), id] {
+    tools_.ytdlp()->when_ready([self = QPointer(this), id] {
         if (self) {
             self->start(id);
         }

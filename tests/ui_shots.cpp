@@ -71,6 +71,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
@@ -85,6 +86,7 @@
 #include <QSharedPointer>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
+#include <QSettings>
 #include <QString>
 #include <QTest>
 #include <QVariant>
@@ -134,6 +136,10 @@ void check_saved_releases(seventhslide::app::AppUpdater& updates)
     updates.checkNow();
     REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
 }
+
+/// Where a check of yt-dlp keeps what it found, on this computer.
+const char* const k_ytdlp_newer_keys[] = {"tools/ytdlpChecked", "tools/ytdlpNewer",
+                                          "tools/ytdlpNewerVersion"};
 
 /// ``notes`` read from that reply: each release by its tag, in a folder.
 void show_saved_notes(seventhslide::app::ReleaseNotes& notes)
@@ -267,6 +273,28 @@ std::string run_mark()
 fs::path run_temp(const std::string& name, const std::string& extension = {})
 {
     return QDir(QDir::tempPath()).filesystemPath() / (name + run_mark() + extension);
+}
+
+/// The app's own yt-dlp (a stand-in that reads 2025.10.22), and a check a
+/// moment ago that found 2025.11.12: the bar's notice, and the Update row in
+/// Settings. ``shoot`` forgets it after the scene.
+void ytdlp_newer_found(SessionFacade& facade)
+{
+    const fs::path root = run_temp("seventhslide-shots-ytdlp");
+    fs::remove_all(root);
+    (void)seventhslide::test::write_fake_tool(root / "tools", "yt-dlp", "echo 2025.10.22");
+    seventhslide::platform::ToolSearch search;
+    search.platform_id = seventhslide::test::tool_platform();
+    search.path_env = (root / "bin").string();
+    search.tools_dir = root / "tools";
+    facade.tools()->set_search(search);
+    QSettings settings;
+    settings.setValue(QString::fromLatin1(k_ytdlp_newer_keys[0]), QDateTime::currentDateTimeUtc());
+    settings.setValue(QString::fromLatin1(k_ytdlp_newer_keys[1]), QString(64, QLatin1Char('0')));
+    settings.setValue(QString::fromLatin1(k_ytdlp_newer_keys[2]), QStringLiteral("2025.11.12"));
+    // As a check that ends says.
+    REQUIRE(QMetaObject::invokeMethod(facade.tools()->ytdlp(), "changed"));
+    REQUIRE(facade.tools()->ytdlp()->available());
 }
 
 /// Where the library is built: the same path every run alone, so a path
@@ -853,6 +881,10 @@ std::vector<Scene> main_window_scenes()
     // the bar.
     s.push_back({"main_update_available", [](F& facade, OperatorUi&, const L&) {
                      check_saved_releases(*facade.updates());
+                 }});
+    // A newer yt-dlp found by a check: its own notice on the bar.
+    s.push_back({"main_ytdlp_update", [](F& facade, OperatorUi&, const L&) {
+                     ytdlp_newer_found(facade);
                  }});
     s.push_back({"main_songs_selected",[](F&, OperatorUi& ui, const L& lib) {
                      QObject* songs = component(ui, "SongsTab");
@@ -2325,6 +2357,50 @@ std::vector<Scene> settings_scenes()
                          5000));
                  }});
 
+    // The app's own yt-dlp installed, and a newer build found: its version,
+    // Check for updates and Query automatically, then the Update row, with
+    // the page scrolled to its foot.
+    s.push_back({"settings_tools_ytdlp", [](F& facade, OperatorUi& ui, const L&) {
+                     ytdlp_newer_found(facade);
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("tools"));
+                     REQUIRE(QTest::qWaitFor(
+                         [&facade] {
+                             return facade.tools()->refreshed() && !facade.tools()->probing();
+                         },
+                         5000));
+                     Shooter::settle(*ui.window());
+                     QObject* page = component(ui, "SettingsToolsPanel");
+                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
+                                                             - page->property("height").toReal()));
+                 }});
+    // yt-dlp on the system alone, the app with none of its own: its version,
+    // and Install for the dedicated binary, with the page at its foot.
+    s.push_back({"settings_tools_ytdlp_system", [](F& facade, OperatorUi& ui, const L&) {
+                     const fs::path root = run_temp("seventhslide-shots-ytdlp-system");
+                     fs::remove_all(root);
+                     (void)seventhslide::test::write_fake_tool(root / "bin", "yt-dlp",
+                                                               "echo 2025.09.26");
+                     seventhslide::platform::ToolSearch search;
+                     search.platform_id = seventhslide::test::tool_platform();
+                     search.path_env = (root / "bin").string();
+                     search.tools_dir = root / "tools";
+                     facade.tools()->set_search(search);
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("tools"));
+                     REQUIRE(QTest::qWaitFor(
+                         [&facade] {
+                             return facade.tools()->refreshed() && !facade.tools()->probing();
+                         },
+                         5000));
+                     Shooter::settle(*ui.window());
+                     QObject* page = component(ui, "SettingsToolsPanel");
+                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
+                                                             - page->property("height").toReal()));
+                 }});
+
     // The web remote running: its address and QR code, on the run's port.
     s.push_back({"settings_remote_running", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
@@ -3617,6 +3693,10 @@ void shoot(std::vector<Scene> (*make)())
             }
         }
         facade.slideEdit()->cancel();
+        // Kept on this computer: no later scene finds it.
+        for (const char* key : k_ytdlp_newer_keys) {
+            QSettings().remove(QString::fromLatin1(key));
+        }
     }
     std::cout << "shots: " << shooter.count() << "\n";
     for (const auto& name : shooter.unsettled()) {
