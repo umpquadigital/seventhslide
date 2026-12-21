@@ -41,6 +41,8 @@ Rectangle {
     readonly property bool exporting: !!bar.session && bar.session.exporter.exporting
     readonly property bool converting: !!bar.session && bar.session.convert.converting
     readonly property bool downloading: !!bar.session && bar.session.download.downloading
+    /// A PowerPoint presentation's slides being made and brought in.
+    readonly property bool presenting: !!bar.session && bar.session.powerPoint.importing
     /// A Freeform file or a service's package being read or brought in.
     readonly property bool bringing: !!bar.session && bar.session.freeformImport.busy
     /// The libraries joined here that have not all come yet
@@ -63,15 +65,16 @@ Rectangle {
     }
     readonly property bool joining: bar.joins.length > 0
     readonly property bool working: bar.importing || bar.exporting || bar.converting
-                                    || bar.downloading || bar.bringing || bar.joining
+                                    || bar.downloading || bar.presenting || bar.bringing || bar.joining
     /// How many kinds of work are going on, for the button's words.
     readonly property int workKinds: (bar.importing ? 1 : 0) + (bar.exporting ? 1 : 0)
                                      + (bar.converting ? 1 : 0) + (bar.downloading ? 1 : 0)
-                                     + (bar.bringing ? 1 : 0) + (bar.joining ? 1 : 0)
-    /// 0 to 1 across all of it: each conversion, download and library being
-    /// joined counting once, and imports, then exports, once between them. A
-    /// library being joined counts not at all until how far it has come is
-    /// known: as 0, the ring would fall back when one starts.
+                                     + (bar.presenting ? 1 : 0) + (bar.bringing ? 1 : 0)
+                                     + (bar.joining ? 1 : 0)
+    /// 0 to 1 across all of it: each conversion, download, presentation and
+    /// library being joined counting once, and imports, then exports, once
+    /// between them. A library being joined counts not at all until how far
+    /// it has come is known: as 0, the ring would fall back when one starts.
     readonly property real workProgress: {
         if (!bar.working)
             return 0
@@ -79,16 +82,18 @@ Rectangle {
         const e = bar.exporting ? 1 : 0
         const c = bar.converting ? bar.session.convert.jobs.length : 0
         const d = bar.downloading ? bar.session.download.jobs.length : 0
+        const p = bar.presenting ? bar.session.powerPoint.jobs.length : 0
         const b = bar.bringing ? 1 : 0
         const joins = bar.joins.filter(join => join.measured)
         const j = joins.reduce((sum, join) => sum + join.progress, 0)
-        const others = i + e + c + d + b
+        const others = i + e + c + d + p + b
         if (others + joins.length === 0)
             return 0
         if (others === 0)
             return j / joins.length
         return (bar.session.media.importProgress * i + bar.session.exporter.progress * e
                 + bar.session.convert.progress * c + bar.session.download.progress * d
+                + bar.session.powerPoint.progress * p
                 + bar.session.freeformImport.progress * b + j)
                / (others + joins.length)
     }
@@ -352,7 +357,7 @@ Rectangle {
                     return qsTr("Importing")
                 if (bar.exporting)
                     return qsTr("Exporting")
-                if (bar.bringing)
+                if (bar.bringing || bar.presenting)
                     return qsTr("Importing")
                 if (bar.converting) {
                     const n = bar.session.convert.jobs.length
@@ -422,6 +427,19 @@ Rectangle {
             model: bar.downloading ? bar.session.download.jobs : []
             delegate: JobRow {
                 onStopRequested: id => bar.session.download.cancelDownload(id)
+            }
+        }
+        MenuRule {
+            visible: bar.presenting && bar.workKinds > 1
+        }
+        MenuHeading {
+            visible: bar.presenting
+            text: qsTr("Importing from PowerPoint")
+        }
+        Repeater {
+            model: bar.presenting ? bar.session.powerPoint.jobs : []
+            delegate: JobRow {
+                onStopRequested: id => bar.session.powerPoint.cancelImport(id)
             }
         }
         MenuRule {

@@ -39,6 +39,7 @@ ALLOWED = {
                                        "FontController", "LibraryController"},
     "convert_controller.hpp": {"ToolsController", "MediaController"},
     "download_controller.hpp": {"ToolsController", "MediaController"},
+    "powerpoint_controller.hpp": {"ToolsController", "MediaController"},
     "output_preview_controller.hpp": {"PlaybackController"},
     "background_theme_copier.hpp": {"MediaController"},
     # The Freeform editor brings a file into the open item's own folder, and

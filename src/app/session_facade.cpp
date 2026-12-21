@@ -30,6 +30,7 @@
 #include "release_notes.hpp"
 #include "convert_controller.hpp"
 #include "download_controller.hpp"
+#include "powerpoint_controller.hpp"
 #include "export_controller.hpp"
 #include "freeform_import_controller.hpp"
 #include "programs_controller.hpp"
@@ -143,6 +144,7 @@ SessionFacade::SessionFacade(QObject* parent)
                                                       previews_, this))
     , convert_(std::make_unique<ConvertController>(*tools_, open_library_, *media_, this))
     , download_(std::make_unique<DownloadController>(*tools_, open_library_, *media_, this))
+    , power_point_(std::make_unique<PowerPointController>(*tools_, open_library_, *media_, this))
     , exporter_(std::make_unique<ExportController>(library_engine_->session(), previews_,
                                                    open_library_, *library_, *bibles_,
                                                    *freeform_library_, *media_, this))
@@ -825,8 +827,8 @@ void SessionFacade::close_library()
     // media folder. (Media imports stop when the library detaches.)
     media_->cancel_thumb_warmers();
     library_console_->themes()->cancel_asset_copies();
-    // Conversions and downloads write there too, and exports read its
-    // pictures and media files.
+    // Conversions, downloads and PowerPoint imports write there too, and
+    // exports read its pictures and media files.
     tools_->jobs().cancel_all();
     exporter_->cancel_exports();
     freeform_import_->library_closing();
