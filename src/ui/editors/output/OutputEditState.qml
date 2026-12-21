@@ -90,6 +90,12 @@ QtObject {
     property bool audioFadesOnPlayPause: false
     /// The output's glyph (one of outputSettings.iconIds()).
     property string editIcon: "display"
+    /// The id of the output whose slide breaks this one shows; empty for its
+    /// own. The ones it may pick: [{id, name}] (slideBreakSources). The names
+    /// of the outputs showing its own, which it then keeps.
+    property string slideBreaksFrom: ""
+    property var slideBreakSources: []
+    property var slideBreaksShownBy: []
     /// General as it was loaded (``generalForm``), to tell whether it changed.
     property string loadedGeneral: ""
 
@@ -146,6 +152,11 @@ QtObject {
         state.audioFades = Fades.outputTyped(fades)
         state.audioFadesOnPlayPause = !!fades.on_play_pause
         state.editIcon = d.icon
+        state.slideBreakSources = state.show.outputSettings.slideBreakSources(d.name)
+        state.slideBreaksShownBy = d.slideBreaksShownBy || []
+        // One no longer offered (gone, or now showing another's) is its own.
+        const from = d.slideBreaksFrom || ""
+        state.slideBreaksFrom = state.slideBreakSources.some(o => o.id === from) ? from : ""
         state.outputName = d.name
         state.outputId = d.id || ""
         state.loadedGeneral = state.generalKey()
@@ -217,6 +228,7 @@ QtObject {
             exemptFromGlobalBlank: state.exemptBlank,
             exemptFromGlobalFreeze: state.exemptFreeze,
             icon: state.editIcon,
+            slideBreaksFrom: state.slideBreaksFrom,
             // Not a number is a cut; the range is the output's to keep.
             audioFades: Object.assign(Fades.outputStored(state.audioFades),
                                       { on_play_pause: state.audioFadesOnPlayPause })

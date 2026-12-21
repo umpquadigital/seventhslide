@@ -102,6 +102,14 @@ struct SongChords {
  * after it wherever they are played; no slide shows the change itself, and a
  * line with nothing else takes no row. ``lyrics`` itself, the chords as
  * written, is left as it is.
+ *
+ * ``leads`` gives, per output, the index of the output whose slide breaks it
+ * shows, or -1 where it breaks its own; missing entries are -1, and so is one naming itself or an
+ * output that does not break its own. Such an output splits nothing and adds
+ * no row: it shows a line in parts where its lead does, each line on the
+ * slide its lead shows on the line's first row, so it has as many slides as
+ * its lead, a slide it shows nothing on empty. A line only it would show
+ * (chords alone) it does not show.
  */
 [[nodiscard]] std::vector<LayoutResult> compute_song_layouts(
     const std::vector<const theme::ResolvedTheme*>& themes,
@@ -109,7 +117,8 @@ struct SongChords {
     std::string_view lyrics,
     std::string_view verse_order = {},
     bool suppress_titles = false,
-    const SongChords& chords = {});
+    const SongChords& chords = {},
+    const std::vector<int>& leads = {});
 
 /// ``compute_song_layouts`` for one output.
 [[nodiscard]] LayoutResult compute_song_layout(
@@ -128,9 +137,10 @@ struct SongChords {
  * title alone, whatever lyrics it borrows to show below. ``NextSlide`` is the
  * own lines of the next slide that is no title; ``NextLines`` the ``count``
  * lines after this slide's own, whatever slide or section they are on, title
- * lines passed over. A line the box would show blank (chords alone where
- * they are shown) is passed over and not counted, and a line laid out in
- * parts counts each part. None after the last.
+ * lines passed over; a slide with no own lines goes on from the last slide
+ * before it that has some. A line the box would show blank (chords alone
+ * where they are shown) is passed over and not counted, and a line laid out
+ * in parts counts each part. None after the last.
  */
 [[nodiscard]] std::vector<std::string> upcoming_lines(const LayoutResult& layout,
                                                       int slide_index,

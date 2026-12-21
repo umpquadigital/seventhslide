@@ -121,6 +121,9 @@ struct OutputRuntime {
     std::vector<std::optional<layout::BackgroundFill>> slide_bg_overrides;
     /// Freeform compiled slides (text / image / shape objects).
     std::vector<freeform::CompiledSlide> compiled_slides;
+    /// Its slides are another output's (``OutputConfig::slide_breaks_from``):
+    /// its body box shrinks the type of one that does not fit.
+    bool follows_breaks = false;
     int index = 0;
 
     [[nodiscard]] int slide_count() const noexcept;
@@ -153,6 +156,12 @@ struct SlideBuildResult {
 [[nodiscard]] SlideBuildResult build_slides(const SlideBuildInput& input,
                                             const std::vector<model::OutputConfig>& outputs,
                                             layout::ITextMeasurer& measurer);
+
+/// Per output, the index in ``outputs`` of the one whose slide breaks it shows
+/// (``OutputConfig::slide_breaks_from``), or -1 where it breaks its own: as it
+/// does when that names no other output in ``outputs`` (one off on this
+/// computer is not built) or one that does not break its own.
+[[nodiscard]] std::vector<int> slide_break_leads(const std::vector<model::OutputConfig>& outputs);
 
 /// Pad / truncate ``line_to_slide`` to ``total_lines``.
 void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx);

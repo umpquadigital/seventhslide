@@ -100,6 +100,9 @@ nlohmann::json OutputConfig::to_persist_dict() const
     out["exempt_from_global_blank"] = exempt_from_global_blank;
     out["exempt_from_global_freeze"] = exempt_from_global_freeze;
     out["icon"] = icon;
+    if (!slide_breaks_from.empty()) {
+        out["slide_breaks_from"] = slide_breaks_from;
+    }
     out[std::string(k_audio_fades_key)] = audio_fades.to_json();
     out["song_themes"] = song_themes;
     out["bible_themes"] = bible_themes;
@@ -128,6 +131,7 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     oc.exempt_from_global_blank = json::bool_or(d, "exempt_from_global_blank", false);
     oc.exempt_from_global_freeze = json::bool_or(d, "exempt_from_global_freeze", false);
     oc.icon = normalize_output_icon(json::str_or(d, "icon", k_default_output_icon));
+    oc.slide_breaks_from = json::str_or(d, "slide_breaks_from");
     if (const auto it = d.find(std::string(k_audio_fades_key)); it != d.end()) {
         oc.audio_fades = AudioFades::from_json(*it);
     }

@@ -7,6 +7,7 @@
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/shrink_fit.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
@@ -278,7 +279,8 @@ void append_layout_line(SceneTextContent& content,
                         const canvas::LineType& baked,
                         int margin_top_px,
                         layout::ITextMeasurer* measurer,
-                        const SceneTextBoxStyle& box)
+                        const SceneTextBoxStyle& box,
+                        bool rewrap)
 {
     if (ln.has_chord_layout) {
         append_chord_rows(content, ln.chords, role, type, margin_top_px, measurer);
@@ -292,7 +294,7 @@ void append_layout_line(SceneTextContent& content,
     const bool type_rewrap =
         measurer != nullptr && layout::make_font_style(box, type) != layout::make_font_style(box, baked);
     const bool follow_rewrap = measurer != nullptr && role == SceneLineRole::Follow;
-    if (type_rewrap || follow_rewrap) {
+    if (type_rewrap || follow_rewrap || (rewrap && measurer != nullptr)) {
         append_wrapped_text(content, ln.text, role, type, margin_top_px, measurer, box);
         return;
     }
@@ -317,7 +319,8 @@ void append_layout_line(SceneTextContent& content,
 SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
                                        const theme::ResolvedTheme& theme,
                                        int group_index,
-                                       layout::ITextMeasurer* measurer)
+                                       layout::ITextMeasurer* measurer,
+                                       bool rewrap)
 {
     SceneTextContent content;
     content.box = song_box(theme);
@@ -362,7 +365,7 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
             margin = theme.behavior.verse_gap;
         }
 
-        append_layout_line(content, ln, role, *type, others, margin, measurer, content.box);
+        append_layout_line(content, ln, role, *type, others, margin, measurer, content.box, rewrap);
     }
     return content;
 }
@@ -373,7 +376,8 @@ namespace {
     const build::OutputRuntime& rt,
     const theme::ResolvedTheme& theme,
     int slide_index,
-    layout::ITextMeasurer* measurer)
+    layout::ITextMeasurer* measurer,
+    bool rewrap)
 {
     // Same contract as the passage box: the body switches off, the chrome
     // (copyright / indicator / clock) and the background stay.
@@ -383,7 +387,7 @@ namespace {
     if (slide_index < 0 || slide_index >= static_cast<int>(rt.layout.groups.size())) {
         return std::nullopt;
     }
-    auto content = build_song_slide_text(rt.layout, theme, slide_index, measurer);
+    auto content = build_song_slide_text(rt.layout, theme, slide_index, measurer, rewrap);
     if (content.lines.empty()) {
         return std::nullopt;
     }
@@ -416,6 +420,76 @@ namespace {
         return std::nullopt;
     }
     return content;
+}
+
+/// The height ``content``'s rows take, measured.
+[[nodiscard]] double text_height(SceneTextContent& content, layout::ITextMeasurer& measurer)
+{
+    measure_text_content(content, measurer);
+    double height = 0.0;
+    for (const auto& line : content.lines) {
+        height += line.margin_top_px + (line.metrics ? line.metrics->height : 0.0);
+    }
+    return height;
+}
+
+/// ``to``'s body boxes as ``from``'s with their type scaled by ``scale``: the
+/// size, the letter spacing, the follow-lines types' and verse numbers' own
+/// sizes, and the gap between verses.
+void scale_body_type(theme::ResolvedTheme& to, const theme::ResolvedTheme& from, double scale)
+{
+    to.song = from.song;
+    to.bible = from.bible;
+    for (canvas::TextBox* box : {static_cast<canvas::TextBox*>(&to.song),
+                                 static_cast<canvas::TextBox*>(&to.bible)}) {
+        box->font_size = layout::scaled_font_size(box->font_size, scale);
+        box->letter_spacing *= scale;
+    }
+    for (canvas::LineType* type : {&to.song.active_line, &to.song.other_lines}) {
+        if (type->size > 0) {
+            type->size = layout::scaled_font_size(type->size, scale);
+        }
+    }
+    if (to.bible.verse_font_size > 0) {
+        to.bible.verse_font_size = layout::scaled_font_size(to.bible.verse_font_size, scale);
+    }
+    to.behavior.verse_gap = static_cast<int>(std::lround(from.behavior.verse_gap * scale));
+}
+
+/**
+ * The body text ``build(theme, rewrap)`` makes. On an output showing another's
+ * slides (``OutputRuntime::follows_breaks``), whose slides were not cut to
+ * fit its box, a slide whose rows run past the box is built again with the
+ * type shrunk (``scale_body_type``) to the largest of the steps a text box
+ * set to shrink takes that fits, its lines wrapped again at that size. The
+ * steps go down from ``largest``, the largest type the text is set in.
+ */
+template <class Build>
+[[nodiscard]] std::optional<SceneTextContent> fitted_body_text(const build::OutputRuntime& rt,
+                                                               const theme::ResolvedTheme& theme,
+                                                               layout::ITextMeasurer* measurer,
+                                                               int largest,
+                                                               Build build)
+{
+    auto text = build(theme, false);
+    if (!text || !rt.follows_breaks || measurer == nullptr
+        || text_height(*text, *measurer) <= text->box.height) {
+        return text;
+    }
+    const auto scales = layout::shrink_scales(largest);
+    if (scales.empty()) {
+        return text;
+    }
+    theme::ResolvedTheme smaller = theme;
+    return layout::shrink_to_fit(
+        scales,
+        [&](double scale) {
+            scale_body_type(smaller, theme, scale);
+            return build(smaller, true);
+        },
+        [measurer](std::optional<SceneTextContent>& laid) {
+            return !laid || text_height(*laid, *measurer) <= laid->box.height;
+        });
 }
 
 [[nodiscard]] layout::OverlayScene overlay_at(const build::OutputRuntime& rt, int slide_index)
@@ -1098,7 +1172,14 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         // A title slide with a theme overlay shows the overlay alone.
         const bool title_with_overlay = title_slide && !frame.overlay.empty();
         if (!title_with_overlay) {
-            frame.text = build_song_text(rt, theme, slide_index, req.measurer);
+            // A follow-lines active line may be larger than the box's type.
+            const int largest = std::max({theme.song.font_size, theme.song.active_line.size,
+                                          theme.song.other_lines.size});
+            frame.text = fitted_body_text(
+                rt, theme, req.measurer, largest,
+                [&](const theme::ResolvedTheme& look, bool rewrap) {
+                    return build_song_text(rt, look, slide_index, req.measurer, rewrap);
+                });
         }
         // A title slide is designed in its own context: the boxes come through
         // the overlay (they gate the upcoming-lines rule in layout), everything
@@ -1111,7 +1192,12 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         break;
     }
     case SceneMode::Bible:
-        frame.text = build_bible_text(rt, theme, slide_index, req.measurer);
+        // Passage rows are always wrapped at the box.
+        frame.text = fitted_body_text(
+            rt, theme, req.measurer, std::max(theme.bible.font_size, theme.bible.verse_font_size),
+            [&](const theme::ResolvedTheme& look, bool /*rewrap*/) {
+                return build_bible_text(rt, look, slide_index, req.measurer);
+            });
         element_ctx = theme::ElementContext::Bible;
         break;
     case SceneMode::Freeform:

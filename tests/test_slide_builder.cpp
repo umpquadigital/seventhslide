@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
@@ -821,6 +822,20 @@ namespace {
     return false;
 }
 
+/// Each slide's lines, as layout has them.
+[[nodiscard]] std::vector<std::vector<std::string>> slide_lines(
+    const seventhslide::build::OutputRuntime& rt)
+{
+    std::vector<std::vector<std::string>> out;
+    for (const auto& group : rt.layout.groups) {
+        auto& slide = out.emplace_back();
+        for (const int idx : group.indices) {
+            slide.push_back(rt.layout.lines.at(static_cast<std::size_t>(idx)).text);
+        }
+    }
+    return out;
+}
+
 [[nodiscard]] OutputConfig song_box(std::string id, int width_px, int lines_high)
 {
     OutputConfig oc;
@@ -895,4 +910,298 @@ TEST_CASE("A chord-only line keeps its row on outputs that hide chords", "[slide
     CHECK(main_rt.line_to_slide[1] == main_rt.line_to_slide[0]);
     CHECK(slide_at_row_shows(main_rt, 2, "Second line"));
     CHECK(built.outputs[0].line_to_slide[1] != built.outputs[0].line_to_slide[0]);
+}
+
+// An output set to show another's slide breaks shows exactly its slides, and
+// has no say in where any output's slides break.
+TEST_CASE("A song output shows the slides of the output it takes its breaks from",
+          "[slides][song][slide_breaks]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    // An empty order opens with a title slide.
+    in.song.verse_order = GENERATE(std::string("v1 c1"), std::string());
+    in.song.lyrics = "---[Verse:1]---\nLine one\nThis is a very long line of lyrics that will "
+                     "certainly not fit in the small lower third box at all, it keeps going "
+                     "and going and going.\nLine three\n---[Chorus:1]---\nLine four\nLine five";
+    const auto main = song_box("main", 1800, 2);
+    auto stage = song_box("stage", 600, 1);
+
+    in.outputs = {main};
+    const auto alone = build_slides(in, measurer);
+    in.outputs = {main, stage};
+    const auto own = build_slides(in, measurer);
+    stage.slide_breaks_from = "main";
+    in.outputs = {stage, main};
+    const auto led = build_slides(in, measurer);
+
+    // Breaking its own, the narrow stage cuts the long line into parts that
+    // the main screen walks too.
+    REQUIRE(own.player.total_lines > alone.player.total_lines);
+    CHECK_FALSE(own.outputs[1].follows_breaks);
+
+    const auto& stage_rt = led.outputs[0];
+    const auto& main_rt = led.outputs[1];
+    CHECK(led.player.all_lines == alone.player.all_lines);
+    CHECK(main_rt.layout.groups == alone.outputs[0].layout.groups);
+    CHECK(main_rt.line_to_slide == alone.outputs[0].line_to_slide);
+    CHECK_FALSE(main_rt.follows_breaks);
+    CHECK(stage_rt.follows_breaks);
+    CHECK(stage_rt.line_to_slide == main_rt.line_to_slide);
+    CHECK(slide_lines(stage_rt) == slide_lines(main_rt));
+    REQUIRE(stage_rt.layout.groups.size() == main_rt.layout.groups.size());
+    for (std::size_t g = 0; g < main_rt.layout.groups.size(); ++g) {
+        CHECK(stage_rt.layout.groups[g].is_title == main_rt.layout.groups[g].is_title);
+    }
+
+    // One that takes its breaks from an output not built (off here), from
+    // one that takes another's, or from one that shows no lyrics, breaks its
+    // own.
+    in.outputs = {stage};
+    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks);
+    auto other = main;
+    other.slide_breaks_from = "stage";
+    in.outputs = {stage, other};
+    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks);
+    auto hidden = main;
+    seventhslide::test::set_look(hidden, {{"show_lyrics", false}});
+    in.outputs = {stage, hidden};
+    const auto unled = build_slides(in, measurer);
+    CHECK_FALSE(unled.outputs[0].follows_breaks);
+    CHECK(unled.outputs[0].line_to_slide != unled.outputs[1].line_to_slide);
+}
+
+TEST_CASE("A song output showing another's slides splits a line where that one does",
+          "[slides][song][slide_breaks]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.verse_order = "v1";
+    in.song.lyrics = "---[Verse:1]---\nLine one\nThis is a very long line of lyrics that will "
+                     "certainly not fit in the small lower third box at all, it keeps going "
+                     "and going and going.\nLine three\nLine four\nLine five";
+    auto stage = song_box("stage", 1800, 4);
+    stage.slide_breaks_from = "main";
+
+    SECTION("the one it shows splits it: it shows the parts, on that one's slides")
+    {
+        in.outputs = {song_box("main", 600, 1), stage};
+        const auto built = build_slides(in, measurer);
+        const auto& main_rt = built.outputs[0];
+        const auto& stage_rt = built.outputs[1];
+        REQUIRE(main_rt.layout.lines.size() > 5);
+        CHECK(stage_rt.layout.lines.size() == main_rt.layout.lines.size());
+        CHECK(slide_lines(stage_rt) == slide_lines(main_rt));
+    }
+    SECTION("another output splits it: it shows it whole, as the one it shows does")
+    {
+        in.outputs = {song_box("main", 1800, 4), song_box("narrow", 600, 1), stage};
+        const auto built = build_slides(in, measurer);
+        const auto& main_rt = built.outputs[0];
+        const auto& stage_rt = built.outputs[2];
+        REQUIRE(built.player.total_lines > 5);
+        REQUIRE(main_rt.layout.lines.size() == 5);
+        CHECK(stage_rt.layout.lines.size() == 5);
+        CHECK(slide_lines(stage_rt) == slide_lines(main_rt));
+        CHECK(stage_rt.line_to_slide == main_rt.line_to_slide);
+    }
+}
+
+TEST_CASE("A song output showing another's slides fills its room with what follows",
+          "[slides][song][slide_breaks][follow]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.verse_order = "v1";
+    in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four";
+    auto stage = song_box("stage", 1800, 4);
+    seventhslide::test::set_look(stage, {{"follow_lines", 1}});
+    stage.slide_breaks_from = "main";
+    in.outputs = {song_box("main", 1800, 1), stage};
+    const auto built = build_slides(in, measurer);
+    const auto& stage_rt = built.outputs[1];
+    REQUIRE(stage_rt.layout.groups.size() == built.outputs[0].layout.groups.size());
+    // The main screen's one line, then the lines after it, following.
+    const auto& first = stage_rt.layout.groups.at(0);
+    CHECK(first.active_count == 1);
+    CHECK(first.indices.size() > 1);
+    CHECK(stage_rt.line_to_slide == built.outputs[0].line_to_slide);
+}
+
+TEST_CASE("A song output showing another's slides shows its own chords on them",
+          "[slides][song][slide_breaks][chords]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.verse_order = "v1";
+    in.song.lyrics = "---[Verse:1]---\n[G]First line\n[G] [D] [Em]\nSecond line";
+    auto band = song_box("band", 1800, 1);
+    seventhslide::test::set_look(band, {{"show_chords", true}});
+    band.slide_breaks_from = "main";
+    in.outputs = {song_box("main", 1800, 1), band};
+    const auto built = build_slides(in, measurer);
+    const auto& main_rt = built.outputs[0];
+    const auto& band_rt = built.outputs[1];
+
+    // The chords-alone line is a row only where an output breaking its own
+    // shows it: the band screen leaves it out.
+    CHECK(built.player.total_lines == 2);
+    REQUIRE(band_rt.layout.lines.size() == 2);
+    CHECK(band_rt.layout.lines[0].has_chord_layout);
+    CHECK_FALSE(main_rt.layout.lines[0].has_chord_layout);
+    CHECK(band_rt.line_to_slide == main_rt.line_to_slide);
+    CHECK(band_rt.layout.groups.size() == main_rt.layout.groups.size());
+}
+
+TEST_CASE("A Bible output shows the slides of the output it takes its breaks from",
+          "[slides][bible][slide_breaks]")
+{
+    auto bible_box = [](std::string id, int width, int height) {
+        OutputConfig oc;
+        oc.id = id;
+        oc.name = std::move(id);
+        seventhslide::test::set_look(oc, {{"show_bible_text", true},
+                                          {"bible_text_box_width", width},
+                                          {"bible_text_box_height", height},
+                                          {"bible_main_font_size", 40}});
+        return oc;
+    };
+    SlideBuildInput in;
+    in.kind = BuildKind::Bible;
+    in.selection.kind = ContentKind::Bible;
+    in.bible.chapter = 3;
+    in.bible.verses = {
+        {16, "For God so loved the world that He gave His only begotten Son, that whoever "
+             "believes in Him should not perish but have everlasting life."},
+        {17, "For God did not send His Son into the world to condemn the world."},
+        {18, "He who believes in Him is not condemned."},
+    };
+    ApproxTextMeasurer measurer;
+    const auto main = bible_box("main", 1600, 240);
+    auto stage = bible_box("stage", 400, 60);
+
+    in.outputs = {main};
+    const auto alone = build_slides(in, measurer);
+    in.outputs = {main, stage};
+    const auto own = build_slides(in, measurer);
+    stage.slide_breaks_from = "main";
+    in.outputs = {stage, main};
+    const auto led = build_slides(in, measurer);
+
+    // Its own way, the small stage box cuts the verses finer, for everyone.
+    REQUIRE(own.player.total_lines > alone.player.total_lines);
+    const auto& stage_rt = led.outputs[0];
+    const auto& main_rt = led.outputs[1];
+    CHECK(led.player.all_lines == alone.player.all_lines);
+    CHECK(main_rt.slide_texts == alone.outputs[0].slide_texts);
+    CHECK(main_rt.line_to_slide == alone.outputs[0].line_to_slide);
+    CHECK(stage_rt.follows_breaks);
+    CHECK(stage_rt.slide_texts == main_rt.slide_texts);
+    CHECK(stage_rt.line_to_slide == main_rt.line_to_slide);
+
+    // With its own passage box hidden it still has the slides, for a design
+    // that shows only what comes next.
+    seventhslide::test::set_look(stage, {{"show_bible_text", false}});
+    in.outputs = {stage, main};
+    const auto hidden = build_slides(in, measurer);
+    CHECK(hidden.outputs[0].follows_breaks);
+    CHECK(hidden.outputs[0].slide_count() == main_rt.slide_count());
+    CHECK(hidden.outputs[0].line_to_slide == main_rt.line_to_slide);
+    CHECK_FALSE(hidden.outputs[0].bible_plan.verses.empty());
+
+    // One that shows no passage gives no breaks: the stage cuts its own.
+    seventhslide::test::set_look(stage, {{"show_bible_text", true}});
+    auto blank_main = main;
+    seventhslide::test::set_look(blank_main, {{"show_bible_text", false}});
+    in.outputs = {stage, blank_main};
+    const auto unled = build_slides(in, measurer);
+    CHECK_FALSE(unled.outputs[0].follows_breaks);
+    CHECK(unled.outputs[0].slide_count() > main_rt.slide_count());
+}
+
+TEST_CASE("A slide another output's breaks make too full shrinks to fit the box",
+          "[slides][song][slide_breaks][scene]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.verse_order = "v1";
+    in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four";
+    auto stage = song_box("stage", 1800, 2);
+    stage.slide_breaks_from = "main";
+    in.outputs = {song_box("main", 1800, 4), stage};
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs[1].layout.groups.at(0).indices.size() == 4);
+
+    auto frame_of = [&](const seventhslide::build::OutputRuntime& rt) {
+        seventhslide::scene::SceneFrameRequest req{rt, SceneMode::Song, 1920, 1080, 0, {}};
+        req.measurer = &measurer;
+        return build_scene_frame(req);
+    };
+    auto height_of = [](const seventhslide::scene::SceneTextContent& text) {
+        double h = 0.0;
+        for (const auto& line : text.lines) {
+            h += line.margin_top_px + line.metrics.value().height;
+        }
+        return h;
+    };
+    const auto main_frame = frame_of(built.outputs[0]);
+    const auto stage_frame = frame_of(built.outputs[1]);
+    REQUIRE(main_frame.text);
+    REQUIRE(stage_frame.text);
+    CHECK(main_frame.text->box.font_size == 48);
+    CHECK(stage_frame.text->lines.size() == 4);
+    CHECK(stage_frame.text->box.font_size < 48);
+    CHECK(height_of(*stage_frame.text) <= stage_frame.text->box.height);
+
+    // A slide that fits keeps its type.
+    auto roomy = song_box("stage", 1800, 4);
+    roomy.slide_breaks_from = "main";
+    in.outputs = {song_box("main", 1800, 4), roomy};
+    const auto fits = build_slides(in, measurer);
+    const auto roomy_frame = frame_of(fits.outputs[1]);
+    REQUIRE(roomy_frame.text);
+    CHECK(roomy_frame.text->box.font_size == 48);
+
+    // A passage's slide too, its verse numbers with it.
+    auto bible_box = [](std::string id, int width, int height) {
+        OutputConfig oc;
+        oc.id = id;
+        oc.name = std::move(id);
+        seventhslide::test::set_look(oc, {{"show_bible_text", true},
+                                          {"bible_text_box_width", width},
+                                          {"bible_text_box_height", height},
+                                          {"bible_main_font_size", 40}});
+        return oc;
+    };
+    SlideBuildInput passage;
+    passage.kind = BuildKind::Bible;
+    passage.selection.kind = ContentKind::Bible;
+    passage.bible.chapter = 3;
+    passage.bible.verses = {{16, "For God so loved the world that He gave His only begotten "
+                                 "Son, that whoever believes in Him should not perish."}};
+    auto small = bible_box("stage", 600, 60);
+    small.slide_breaks_from = "main";
+    passage.outputs = {bible_box("main", 1600, 240), small};
+    const auto verses = build_slides(passage, measurer);
+    seventhslide::scene::SceneFrameRequest req{verses.outputs[1], SceneMode::Bible, 1920, 1080, 0, {}};
+    req.measurer = &measurer;
+    const auto bible_frame = build_scene_frame(req);
+    REQUIRE(bible_frame.text);
+    CHECK(bible_frame.text->box.font_size < 40);
+    CHECK(height_of(*bible_frame.text) <= bible_frame.text->box.height);
 }

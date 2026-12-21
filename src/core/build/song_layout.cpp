@@ -415,11 +415,14 @@ struct SongStep {
 /// that cannot show the line whole, at every size it draws it at, refines the
 /// parts settled on so far: subdividing a part never makes it stop fitting a
 /// box it already fit (less wraps to no more rows), so the result fits all of
-/// them. ``shown_in_verse`` says, per output, whether it has shown a line of
-/// this verse yet, and is kept up to date.
+/// them. An output that takes its slide breaks from another (``leads``) is
+/// measured but settles nothing: its line takes a row only where another
+/// output shows it. ``shown_in_verse`` says, per output, whether it has shown
+/// a line of this verse yet, and is kept up to date.
 void plan_parts(SongStep& step,
                 const std::vector<std::string>& verse_codes,
                 const std::vector<LineLayoutCtx>& lays,
+                const std::vector<int>& leads,
                 std::vector<bool>& shown_in_verse)
 {
     step.measured.reserve(lays.size());
@@ -432,6 +435,9 @@ void plan_parts(SongStep& step,
             continue;
         }
         shown_in_verse[o] = true;
+        if (leads[o] >= 0) {
+            continue;
+        }
         step.shown = true;
         if (m->fits(lay)) {
             continue;
@@ -502,7 +508,8 @@ void plan_parts(SongStep& step,
  * chords moved as it shows them, with the same lines (``same_lines``).
  */
 [[nodiscard]] std::vector<SongStep> read_song(std::span<const parse::LyricsBlocks> views,
-                                              const std::vector<LineLayoutCtx>& lays)
+                                              const std::vector<LineLayoutCtx>& lays,
+                                              const std::vector<int>& leads)
 {
     const parse::LyricsBlocks& blocks = views.front();
     std::vector<SongStep> steps;
@@ -530,7 +537,7 @@ void plan_parts(SongStep& step,
                 for (const auto& view_lines : lines) {
                     step.lyrics.push_back(lyric_line(view_lines[i]));
                 }
-                plan_parts(step, blocks.verse_codes, lays, shown_in_verse);
+                plan_parts(step, blocks.verse_codes, lays, leads, shown_in_verse);
             }
             steps.push_back(std::move(step));
         }
@@ -630,11 +637,28 @@ void plan_parts(SongStep& step,
     return ln;
 }
 
+/// Whether output ``o`` shows ``step``'s line in its parts rather than whole.
+[[nodiscard]] bool shown_in_parts(const SongStep& step, std::size_t o, const LineLayoutCtx& lay)
+{
+    const auto& m = step.measured[o];
+    return m && !step.parts.empty() && !m->fits(lay);
+}
+
+/// The output whose slides another shows (``compute_song_layouts``' ``leads``):
+/// how it was laid out, and its result.
+struct Lead {
+    std::size_t index = 0;
+    const LineLayoutCtx& lay;
+    const LayoutResult& result;
+};
+
 /// Lay out one planned lyric line on output ``o``: whole when it fits there
 /// (covering every row of the parts), else as the parts it shows something for.
+/// An output showing ``lead``'s slides splits it where ``lead`` does.
 void emit_lyric(const SongStep& step,
                 std::size_t o,
                 const LineLayoutCtx& lay,
+                const Lead* lead,
                 std::string_view verse_label,
                 layout::SlideGrouper& grouper,
                 std::vector<LayoutLine>& lines,
@@ -659,7 +683,9 @@ void emit_lyric(const SongStep& step,
         return idx;
     };
 
-    if (step.parts.empty() || m->fits(lay)) {
+    const bool in_parts =
+        lead != nullptr ? shown_in_parts(step, lead->index, lead->lay) : shown_in_parts(step, o, lay);
+    if (!in_parts) {
         LayoutLine ln = lay_out_part(lay, line, *m, whole_part(line), m->extra_px);
         ln.text = line.text;
         ln.chord_text = played.chord_text;
@@ -704,9 +730,42 @@ void emit_lyric(const SongStep& step,
     }
 }
 
+/// ``lead``'s slides holding this output's ``lines``: each on the slide
+/// ``lead`` shows on the first row it covers (``row_lines``), in order, every
+/// one active. A title slide's own line is the title. A slide this output
+/// shows nothing on is empty.
+[[nodiscard]] std::vector<layout::SlideGroup> lead_groups(const std::vector<int>& row_lines,
+                                                          const std::vector<LayoutLine>& lines,
+                                                          const LayoutResult& lead)
+{
+    std::vector<layout::SlideGroup> groups(lead.groups.size());
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        groups[g].is_title = lead.groups[g].is_title;
+    }
+    const auto slides = row_to_slide(lead);
+    int last = -1;
+    for (std::size_t r = 0; r < row_lines.size() && r < slides.size(); ++r) {
+        const int line = row_lines[r];
+        const auto slide = static_cast<std::size_t>(slides[r]);
+        // A line held across rows is listed once.
+        if (line <= last || slide >= groups.size()) {
+            continue;
+        }
+        last = line;
+        auto& g = groups[slide];
+        g.indices.push_back(line);
+        ++g.active_count;
+        if (g.is_title && lines[static_cast<std::size_t>(line)].is_title) {
+            g.owner_line = line;
+        }
+    }
+    return groups;
+}
+
 [[nodiscard]] LayoutResult layout_output(const std::vector<SongStep>& steps,
                                          std::size_t o,
                                          const LineLayoutCtx& lay,
+                                         const Lead* lead,
                                          const parse::LyricsBlocks& blocks)
 {
     const auto& theme = lay.theme;
@@ -759,14 +818,15 @@ void emit_lyric(const SongStep& step,
         const auto v = static_cast<std::size_t>(step.v_idx);
         const std::string_view label =
             v < blocks.verse_codes.size() ? std::string_view(blocks.verse_codes[v]) : "";
-        emit_lyric(step, o, lay, label, grouper, lines, row_lines);
+        emit_lyric(step, o, lay, lead, label, grouper, lines, row_lines);
     }
     grouper.flush_buffer();
 
     LayoutResult result;
     result.verse_codes = blocks.verse_codes;
+    result.groups = lead != nullptr ? lead_groups(row_lines, lines, lead->result)
+                                    : grouper.take_groups();
     result.lines = std::move(lines);
-    result.groups = grouper.take_groups();
     result.row_lines = std::move(row_lines);
     apply_even_wrap_if_enabled(
         result, theme, lay.base.measure, lay.width(), static_cast<double>(lay.avail_h));
@@ -782,7 +842,8 @@ std::vector<LayoutResult> compute_song_layouts(
     std::string_view lyrics,
     std::string_view verse_order,
     bool suppress_titles,
-    const SongChords& chords)
+    const SongChords& chords,
+    const std::vector<int>& leads)
 {
     // The chords as they sound, then - only where some output shows capo
     // shapes, and they differ - as those.
@@ -815,12 +876,32 @@ std::vector<LayoutResult> compute_song_layouts(
         }
     }
     const parse::LyricsBlocks& blocks = views.front();
-    const auto steps = read_song(views, lays);
+    // Only another output that breaks its own can lead.
+    const auto breaks_own = [&leads](std::size_t o) { return o >= leads.size() || leads[o] < 0; };
+    std::vector<int> lead_of(lays.size(), -1);
+    for (std::size_t o = 0; o < lays.size() && o < leads.size(); ++o) {
+        const int l = leads[o];
+        const auto lead = static_cast<std::size_t>(l);
+        if (l >= 0 && lead < lays.size() && lead != o && breaks_own(lead)) {
+            lead_of[o] = l;
+        }
+    }
+    const auto steps = read_song(views, lays, lead_of);
 
-    std::vector<LayoutResult> out;
-    out.reserve(lays.size());
-    for (std::size_t o = 0; o < lays.size(); ++o) {
-        out.push_back(layout_output(steps, o, lays[o], blocks));
+    // The outputs that break their own first: the others show their slides.
+    std::vector<LayoutResult> out(lays.size());
+    for (const bool led : {false, true}) {
+        for (std::size_t o = 0; o < lays.size(); ++o) {
+            if ((lead_of[o] >= 0) != led) {
+                continue;
+            }
+            std::optional<Lead> lead;
+            if (led) {
+                const auto l = static_cast<std::size_t>(lead_of[o]);
+                lead.emplace(Lead{l, lays[l], out[l]});
+            }
+            out[o] = layout_output(steps, o, lays[o], lead ? &*lead : nullptr, blocks);
+        }
     }
     return out;
 }
@@ -926,16 +1007,21 @@ std::vector<std::string> upcoming_lines(const LayoutResult& layout,
     }
 
     // The last line this slide shows as its own: a title slide's is its
-    // title, not the lyrics it borrows.
-    const auto& here = groups[static_cast<std::size_t>(slide_index)];
+    // title, not the lyrics it borrows. A slide with none (one another
+    // output's breaks make, holding only what this output does not show)
+    // goes by the nearest slide before it that has one.
     int last_own = -1;
-    if (here.is_title) {
-        last_own = here.owner_line >= 0 ? here.owner_line
-                   : here.indices.empty() ? -1
-                                          : here.indices.front();
-    } else if (here.active_count > 0 && !here.indices.empty()) {
-        const auto own = std::min(static_cast<std::size_t>(here.active_count), here.indices.size());
-        last_own = here.indices[own - 1];
+    for (int g = slide_index; g >= 0 && last_own < 0; --g) {
+        const auto& here = groups[static_cast<std::size_t>(g)];
+        if (here.is_title) {
+            last_own = here.owner_line >= 0 ? here.owner_line
+                       : here.indices.empty() ? -1
+                                              : here.indices.front();
+        } else if (here.active_count > 0 && !here.indices.empty()) {
+            const auto own =
+                std::min(static_cast<std::size_t>(here.active_count), here.indices.size());
+            last_own = here.indices[own - 1];
+        }
     }
     for (int i = last_own + 1;
          i < static_cast<int>(lines.size()) && static_cast<int>(out.size()) < count; ++i) {

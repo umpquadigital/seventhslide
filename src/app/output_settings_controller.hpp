@@ -51,7 +51,9 @@ public:
 
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
     /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze, icon,
-    /// destinations}. Any output may be deleted, the last one too.
+    /// audioFades, slideBreaksFrom (an output's id, or empty), slideBreaksShownBy
+    /// (the names of the outputs that show its slide breaks), destinations}. Any
+    /// output may be deleted, the last one too.
     Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_name);
     /// Save the General fields given in ``fields`` (named as getOutputSettings
     /// names them; any left out keep their values). Returns {name} or {error};
@@ -64,6 +66,9 @@ public:
                                                                const QVariantMap& fields);
     /// The icons an output may have, in picker order.
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;
+    /// The outputs the one named ``output_name`` may take its slide breaks
+    /// from (model::slide_break_problem), in list order: [{id, name}].
+    Q_INVOKABLE [[nodiscard]] QVariantList slideBreakSources(const QString& output_name) const;
     /// The canvas sizes offered by name, by shape in menu order:
     /// [{heading, presets: [{name, title, width, height}]}] (geom::k_canvas_presets).
     Q_INVOKABLE [[nodiscard]] QVariantList canvasPresetGroups() const;

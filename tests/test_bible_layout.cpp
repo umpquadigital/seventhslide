@@ -381,3 +381,36 @@ TEST_CASE("A passage laid out shows its next verses as its slides carry them",
         CHECK(joined == slides.slides[i + 1].text);
     }
 }
+
+TEST_CASE("A passage cut as another output cuts it keeps this output's verse numbers",
+          "[bible][layout][slide_breaks]")
+{
+    const auto plan = plan_of(3, {
+                                     {16, {"3:16 For God so loved"}},
+                                     {17, {"3:17", "For God sent"}},
+                                     {18, {"3:18 He who believes", "is not condemned"}},
+                                 });
+    const std::vector<int> lead{0, 0, 1, 1, 2};
+
+    const auto shown = seventhslide::build::bible_slides_following(plan, lead, 3, true);
+    CHECK(slide_texts(shown)
+          == std::vector<std::string>{"3:16 For God so loved 3:17", "For God sent 3:18 He who believes",
+                                      "is not condemned"});
+    CHECK(shown.slides[0].citations == std::vector<std::string>{"3:16", "3:17"});
+    CHECK(shown.slides[1].citations == std::vector<std::string>{"3:18"});
+    CHECK(shown.slides[2].citations.empty());
+    CHECK(shown.line_to_slide == lead);
+
+    // Hidden, a number alone shows nothing; its slide keeps the rest.
+    const auto hidden = seventhslide::build::bible_slides_following(plan, lead, 3, false);
+    CHECK(slide_texts(hidden)
+          == std::vector<std::string>{"For God so loved", "For God sent He who believes",
+                                      "is not condemned"});
+    CHECK(hidden.slides[0].citations.empty());
+
+    // A slide holding only a hidden number is empty, not dropped.
+    const auto lone = seventhslide::build::bible_slides_following(plan, {0, 1, 2, 2, 2}, 3, false);
+    CHECK(slide_texts(lone)
+          == std::vector<std::string>{"For God so loved", "",
+                                      "For God sent He who believes is not condemned"});
+}

@@ -1,10 +1,10 @@
 #include "seventhslide/layout/overlay_layout.hpp"
 
 #include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/shrink_fit.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <span>
 #include <string>
 #include <utility>
@@ -273,12 +273,6 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     return out;
 }
 
-/// The whole-pixel size ``font_size`` scaled by ``scale`` comes to.
-[[nodiscard]] int scaled_font_size(int font_size, double scale)
-{
-    return std::max(1, static_cast<int>(std::lround(font_size * scale)));
-}
-
 /// ``box`` with its type scaled by ``scale``: what autofit lays out.
 [[nodiscard]] OverlayBox scaled_box(const OverlayBox& box, double scale)
 {
@@ -322,67 +316,27 @@ OverlayLayout lay_out_overlay(const OverlayBox& box, ITextMeasurer& measurer)
     if (box.paragraph.autofit != canvas::Autofit::Shrink || out.rows.empty()) {
         return out;
     }
-    // Shrink to fit: the largest of the type's steps whose rows fit the box's
-    // height (the margins taken out), else the smallest. Each step is 5%
-    // smaller than the one before, rounded to a whole pixel, down to the first
-    // at 8 px or under; a step that rounds to the size before it is passed
-    // over. Smaller type never needs more height, so steps 0, 1, 3, 7, ... are
-    // tried until one fits, and the gap below it is halved: a box a step or
-    // two too full is laid out once or twice more. The scale reported is the
-    // one the rounded size came out at.
-    constexpr double k_step = 0.95;
-    constexpr int k_smallest = 8;
+    // Shrink to fit: the largest of the type's steps (``shrink_scales``)
+    // whose rows fit the box's height, the margins taken out, else the
+    // smallest. The scale reported is the one the rounded size came out at.
     const double avail_h =
         box.h - std::max(0.0, box.paragraph.margins.top) - std::max(0.0, box.paragraph.margins.bottom);
-    if (out.height <= avail_h || box.font_size <= k_smallest) {
+    if (out.height <= avail_h) {
         return out;
     }
-    std::vector<double> scales;
-    double scale = 1.0;
-    for (int size = box.font_size; size > k_smallest;) {
-        scale *= k_step;
-        const int smaller = scaled_font_size(box.font_size, scale);
-        if (smaller != size) {
-            size = smaller;
-            scales.push_back(scale);
-        }
+    const auto scales = shrink_scales(box.font_size);
+    if (scales.empty()) {
+        return out;
     }
-    const auto lay_out_step = [&](std::size_t step) {
-        const OverlayBox smaller = scaled_box(box, scales[step]);
-        OverlayLayout laid = lay_out_overlay_as_is(smaller, measurer);
-        laid.font_scale = static_cast<double>(smaller.font_size) / box.font_size;
-        return laid;
-    };
-    // Every step below ``lo`` is too big. The steps tried stop at one that
-    // fits, ``hi``, which ``out`` is then laid out at, or at the last, which is
-    // taken fitting or not.
-    const std::size_t last = scales.size() - 1;
-    std::size_t lo = 0;
-    std::size_t hi = 0;
-    for (std::size_t probe = 0;; probe = std::min(last, probe * 2 + 1)) {
-        OverlayLayout laid = lay_out_step(probe);
-        const bool fits = laid.height <= avail_h;
-        if (fits || probe == last) {
-            out = std::move(laid);
-            if (!fits) {
-                return out;
-            }
-            hi = probe;
-            break;
-        }
-        lo = probe + 1;
-    }
-    while (lo < hi) {
-        const std::size_t mid = lo + (hi - lo) / 2;
-        OverlayLayout laid = lay_out_step(mid);
-        if (laid.height <= avail_h) {
-            hi = mid;
-            out = std::move(laid);
-        } else {
-            lo = mid + 1;
-        }
-    }
-    return out;
+    return shrink_to_fit(
+        scales,
+        [&](double scale) {
+            const OverlayBox smaller = scaled_box(box, scale);
+            OverlayLayout laid = lay_out_overlay_as_is(smaller, measurer);
+            laid.font_scale = static_cast<double>(smaller.font_size) / box.font_size;
+            return laid;
+        },
+        [avail_h](const OverlayLayout& laid) { return laid.height <= avail_h; });
 }
 
 }  // namespace seventhslide::layout

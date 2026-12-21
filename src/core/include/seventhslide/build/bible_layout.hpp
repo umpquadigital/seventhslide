@@ -162,6 +162,18 @@ struct BibleCitationMarker {
     layout::ITextMeasurer& measurer);
 
 /**
+ * The slides of an output that shows another's (``line_to_slide``, flat chunk
+ * index -> slide, of ``slide_count`` slides): each holds the chunks that one
+ * puts on it, joined by a space, as ``build_bible_slides_for_output`` joins
+ * them, its citations shown or hidden as ``citations_shown`` says. Its
+ * ``line_to_slide`` is the one given. A slide it shows nothing of is empty.
+ */
+[[nodiscard]] BibleOutputSlides bible_slides_following(const BibleChunkPlan& plan,
+                                                       const std::vector<int>& line_to_slide,
+                                                       int slide_count,
+                                                       bool citations_shown);
+
+/**
  * What an Upcoming box shows on slide ``slide_index`` of an output that packed
  * ``plan`` as ``line_to_slide`` says: a line per verse, or per line of a verse
  * set out in lines. ``NextSlide`` is the verses on the next slide;

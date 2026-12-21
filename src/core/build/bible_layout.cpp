@@ -457,6 +457,44 @@ BibleOutputSlides build_bible_slides_for_output(
     return packer.finish();
 }
 
+BibleOutputSlides bible_slides_following(const BibleChunkPlan& plan,
+                                         const std::vector<int>& line_to_slide,
+                                         int slide_count,
+                                         bool citations_shown)
+{
+    BibleOutputSlides out;
+    out.slides.resize(static_cast<std::size_t>(std::max(1, slide_count)));
+    out.line_to_slide = line_to_slide;
+    std::size_t at = 0;
+    for (const auto& vc : plan.verses) {
+        const std::string ref = verse_ref(plan.chapter, vc.verse_num);
+        for (std::size_t i = 0; i < vc.chunks.size(); ++i, ++at) {
+            if (at >= line_to_slide.size()) {
+                return out;
+            }
+            const auto slide_index = static_cast<std::size_t>(line_to_slide[at]);
+            if (slide_index >= out.slides.size()) {
+                continue;
+            }
+            auto& slide = out.slides[slide_index];
+            std::string_view piece = vc.chunks[i];
+            if (i == 0 && citations_shown) {
+                slide.citations.push_back(ref);
+            } else if (i == 0 && piece.starts_with(ref + ' ')) {
+                piece.remove_prefix(ref.size() + 1);
+            } else if (i == 0 && piece == ref && vc.chunks.size() > 1) {
+                // A box too small for the number and a word cut them apart.
+                continue;
+            }
+            if (!slide.text.empty()) {
+                slide.text += ' ';
+            }
+            slide.text += piece;
+        }
+    }
+    return out;
+}
+
 std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
                                               const std::vector<int>& line_to_slide,
                                               int slide_index,
