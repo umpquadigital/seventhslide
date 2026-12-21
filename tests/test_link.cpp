@@ -3647,12 +3647,17 @@ TEST_CASE("A change file being written as its connection closes is told of once 
             writing = std::make_unique<HeldWorker>(*laptop.link.files(uid), laptop.link);
         }
     });
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    // The church lists the invite's entry with its first, so the laptop takes
+    // both before the change file: nothing else is written behind it.
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    church.reread();
+    join_through(laptop, church.uid, code, church.key(), church.port());
     REQUIRE(wait_until([&] {
         return writing && laptop.has_file("images/ab12.png") && laptop.has_file("videos/cd34.mp4")
                && laptop.has_file("audio/ef56.mp3") && laptop.link.shared().storing == 1;
     }));
+    CHECK(laptop.store.sequences(Numbered::Members, "church") == std::vector<std::int64_t>{1, 2});
+    CHECK(laptop.store.admin_keys().size() == 1);
     const auto stored = [&] { return laptop.store.sequences(Numbered::Changes, "church"); };
     const auto fetched = [&] { return laptop.link.shared().fetches.claimed(church.uid, "change/church/1"); };
     CHECK(stored().empty());
