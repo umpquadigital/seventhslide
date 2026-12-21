@@ -49,8 +49,9 @@ TEST_CASE("Song, title and Bible designs hold any number of upcoming lines boxes
     REQUIRE(box != nullptr);
     CHECK(box->binding == ElementBinding::Upcoming);
     // Under the stock lyrics box, its words shrunk to fit.
-    const auto& lyrics = default_elements().song.front().object;
-    REQUIRE(default_elements().song.front().binding == ElementBinding::Lyrics);
+    const auto stock = default_elements();
+    const auto& lyrics = stock.song.front().object;
+    REQUIRE(stock.song.front().binding == ElementBinding::Lyrics);
     CHECK(box->object.y >= lyrics.y + lyrics.h);
     CHECK(box->object.paragraph.autofit == seventhslide::canvas::Autofit::Shrink);
     CHECK(box->body.upcoming_shows == seventhslide::theme::UpcomingShows::NextSlide);
