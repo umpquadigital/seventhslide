@@ -1125,6 +1125,30 @@ TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]
           == seventhslide::scene::indicator_line({{"V1", true}, {"C1", false}}, 2.0));
 }
 
+TEST_CASE("A title design shows its indicator beside its text", "[scene][indicator]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "A title";
+    in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.song.verse_order = "t1 v1";
+
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    auto title = th::title_text_element();
+    title.object.id = "te_title";
+    design.titles = {title, th::indicator_element()};
+    th::use_design(oc, design);
+    in.outputs.push_back(oc);
+
+    const auto built = build_slides(in, measurer);
+    const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}});
+    REQUIRE_FALSE(frame.overlay.empty());
+    CHECK(element_text(frame, "te_indicator") == "T1 V1");
+}
+
 TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene][indicator]")
 {
     ApproxTextMeasurer measurer;

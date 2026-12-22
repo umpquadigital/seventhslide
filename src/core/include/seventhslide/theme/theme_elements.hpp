@@ -120,10 +120,10 @@ enum class ElementBinding {
 
 /// Lyrics / BibleText / VideoArea / ImageArea / WebArea: one per context.
 [[nodiscard]] bool binding_is_exclusive(ElementBinding binding) noexcept;
-/// Insert menu rules: lyrics and indicators on song, upcoming lines on song,
-/// its title slides and bible, passage on bible, the picture area on image, the
-/// video area and countdown on video, the web area on web, the video area on
-/// live. ``Static`` goes anywhere.
+/// Insert menu rules: lyrics on song, indicators on song and its title slides,
+/// upcoming lines on those and bible, passage on bible, the picture area on
+/// image, the video area and countdown on video, the web area on web, the video
+/// area on live. ``Static`` goes anywhere.
 [[nodiscard]] bool binding_fits_context(ElementContext ctx, ElementBinding binding) noexcept;
 
 /// Which of the slide editor's controls change how an object paints, by its
