@@ -171,10 +171,6 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     remote.insert(QStringLiteral("remotePort"), port);
     REQUIRE(facade.updateAppSettings(remote).isEmpty());
 
-    // The active style profile mirrors the live tables; the app flushes it
-    // on exit, and opening the library applies it.
-    REQUIRE(facade.profiles()->capture_active_profile().isEmpty());
-
     const auto& outputs = facade.library_show().session().outputs();
     REQUIRE_FALSE(outputs.empty());
     return {

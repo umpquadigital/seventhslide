@@ -280,12 +280,10 @@ int main(int argc, char* argv[])
             check->add_problem(QStringLiteral("No library opened: ") + session.databaseError());
         }
     }
-    // The active style profile mirrors the live assignment tables - flush on exit.
+    // A shipped Bible still being written is let go of, so the quit does not
+    // wait for it.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &session, [&session]() {
-        // That write would wait for a shipped Bible's.
         session.library()->stop_taking_bibles();
-        // The window is going, so a failure is only logged.
-        (void)session.profiles()->capture_active_profile();
     });
     // Release image-provider workers blocked on the GUI thread before the
     // engine joins them on teardown.
