@@ -107,6 +107,11 @@ void project_boxes(ResolvedTheme& theme)
             project_song(theme.song, el);
         }
     }
+    // With the active lines alone, those a title slide shows ahead are set in
+    // the active line's type too.
+    if (theme.behavior.active_lines_only) {
+        theme.song.other_lines = theme.song.active_line;
+    }
     for (const auto& el : theme.elements.bible) {
         if (el.binding == ElementBinding::BibleText) {
             project_bible(theme.bible, el);
@@ -200,6 +205,8 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
             }
         }
     }
+    behavior.active_lines_only =
+        json::bool_or(style, "active_lines_only", behavior.active_lines_only);
     behavior.balance_wrapped_lines =
         json::bool_or(style, "balance_wrapped_lines", behavior.balance_wrapped_lines);
     behavior.balance_wrapped_strength = k_balance_strength_range.clamp(

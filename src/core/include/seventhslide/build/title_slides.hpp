@@ -46,10 +46,11 @@ void prepend_title_line(LayoutResult& result, bool show_upcoming_lines);
 
 /**
  * Show the next lyric window on the title slide ``group_index``: its lines,
- * with ``active_count = 0``. The title line stays the slide's own. False when
- * no lyric slide follows. Does not rebuild ``line_to_slide``.
+ * with ``active_count = 0``, or with ``active_only`` just those active there.
+ * The title line stays the slide's own. False when no lyric slide follows.
+ * Does not rebuild ``line_to_slide``.
  */
-bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index);
+bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only = false);
 
 /**
  * ``show_upcoming_on_title`` for every title slide. Rebuilds the map.

@@ -232,7 +232,8 @@ void extend_follow_across_theme_segments(
         if (g.is_title || g.indices.empty()) {
             continue;
         }
-        if (gi >= slide_themes.size() || slide_themes[gi]->behavior.follow_lines <= 0) {
+        if (gi >= slide_themes.size() || slide_themes[gi]->behavior.follow_lines <= 0
+            || slide_themes[gi]->behavior.active_lines_only) {
             continue;
         }
         const auto& theme = *slide_themes[gi];
@@ -281,7 +282,8 @@ void extend_follow_across_theme_segments(
         const bool has_overlay = gi < overlays.size() && !overlays[gi].empty();
         if (gi < slide_themes.size()
             && build::should_show_title_upcoming(true, *slide_themes[gi], has_overlay)) {
-            (void)build::show_upcoming_on_title(layout, gi);
+            (void)build::show_upcoming_on_title(layout, gi,
+                                                slide_themes[gi]->behavior.active_lines_only);
         }
     }
 }

@@ -36,6 +36,7 @@ inline constexpr std::string_view k_bg_theme_keys[] = {
  * ``theme::ResolvedTheme`` after resolve.
  */
 inline constexpr std::string_view k_song_theme_keys[] = {
+    "active_lines_only",
     "balance_wrapped_lines",
     "balance_wrapped_strength",
     "elements",

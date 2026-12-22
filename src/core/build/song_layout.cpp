@@ -770,7 +770,8 @@ void emit_lyric(const SongStep& step,
 {
     const auto& theme = lay.theme;
     layout::SlideGrouper grouper(lay.avail_h, theme.behavior.follow_lines,
-                                 theme.behavior.prevent_mixed_active);
+                                 theme.behavior.prevent_mixed_active,
+                                 theme.behavior.active_lines_only);
     std::vector<LayoutLine> lines;
     std::vector<int> row_lines;
     int prev_verse = -1;

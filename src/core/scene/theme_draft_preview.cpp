@@ -102,27 +102,29 @@ void append_plain_line(SceneTextContent& content,
     return lines;
 }
 
-/// What an Upcoming box previews: the sample song as if its slide showed its
-/// first ``shown`` lines - the next two for the next slide, or the next
+/// What an Upcoming box previews: the sample song as if each slide showed two
+/// lines, or ``follow_lines`` when lines follow - the next slide's, or the next
 /// ``count``. A title slide shows none, so its next lines are the song's
 /// first. Not laid out: the sample fits one slide in most boxes, which would
 /// leave the box with nothing to show while it is styled.
 [[nodiscard]] std::vector<std::string> sample_upcoming_lines(const theme::BodyOptions& options,
-                                                             std::size_t shown)
+                                                             int follow_lines,
+                                                             bool title_slide)
 {
-    constexpr std::size_t k_shown = 2;
+    const std::size_t a_slide = follow_lines > 0 ? static_cast<std::size_t>(follow_lines) : 2;
     const auto lines = sample_song_lines();
     const std::size_t want = options.upcoming_shows == theme::UpcomingShows::NextSlide
-                                 ? k_shown
+                                 ? a_slide
                                  : static_cast<std::size_t>(std::max(0, options.upcoming_count));
-    const auto from = std::min(shown, lines.size());
+    const auto from = title_slide ? 0 : std::min(a_slide, lines.size() - 1);
     const auto to = std::min(lines.size(), from + want);
     return {lines.begin() + static_cast<std::ptrdiff_t>(from),
             lines.begin() + static_cast<std::ptrdiff_t>(to)};
 }
 
 /// Without a measurer there is no layout: the sample lines, one row each.
-/// Following shows the first line live and the next two following it.
+/// Following shows the first line live and, unless the theme shows the active
+/// lines only, the next two following it.
 [[nodiscard]] SceneTextContent sample_song_text_unwrapped(const theme::ResolvedTheme& theme,
                                                           bool follow_demo)
 {
@@ -137,8 +139,8 @@ void append_plain_line(SceneTextContent& content,
         }
         return content;
     }
-    constexpr std::size_t k_follow_demo_lines = 3;
-    for (std::size_t i = 0; i < std::min(k_follow_demo_lines, lines.size()); ++i) {
+    const std::size_t follow_demo_lines = theme.behavior.active_lines_only ? 1 : 3;
+    for (std::size_t i = 0; i < std::min(follow_demo_lines, lines.size()); ++i) {
         if (i == 0) {
             append_plain_line(content, lines[i], SceneLineRole::Active, theme.song.active_line);
         } else {
@@ -379,9 +381,10 @@ namespace {
         UpcomingSource upcoming;
         if (*elements_ctx == theme::ElementContext::Song
             || *elements_ctx == theme::ElementContext::Titles) {
-            const std::size_t shown = *elements_ctx == theme::ElementContext::Song ? 2 : 0;
-            upcoming.lines = [shown](const theme::BodyOptions& options) {
-                return sample_upcoming_lines(options, shown);
+            upcoming.lines = [follow_lines = resolved.behavior.follow_lines,
+                              title_slide = *elements_ctx == theme::ElementContext::Titles](
+                                 const theme::BodyOptions& options) {
+                return sample_upcoming_lines(options, follow_lines, title_slide);
             };
         } else if (*elements_ctx == theme::ElementContext::Bible) {
             upcoming.lines = [cited = resolved.bible.show_verse_numbers](

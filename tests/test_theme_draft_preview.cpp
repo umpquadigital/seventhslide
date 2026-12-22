@@ -851,6 +851,13 @@ TEST_CASE("The designer previews an upcoming lines box with the sample song",
     CHECK(element_text(song, "te_next")
           == "All the universe will sing,\nHallelujah! Christ is King!");
     CHECK(element_text(song, "te_line") == "All the universe will sing,");
+    // Where lines follow, they come after those the sample's slide has active.
+    auto following = style;
+    following["follow_lines"] = 1;
+    CHECK(element_text(draft_frame(following, "song"), "te_next")
+          == "Christ will come to claim His bride.");
+    following["follow_lines"] = 20;
+    CHECK_FALSE(element_text(draft_frame(following, "song"), "te_next").empty());
     // A Bible design's shows the sample's second verse, numbered as the Bible
     // box numbers them.
     auto bible_next = next;

@@ -104,6 +104,9 @@ enum class LiveSignalLoss {
 /// What is stored on the text theme, not on any one element: layout policy,
 /// what a lost live source shows, and the transition of each content type.
 struct ThemeBehavior {
+    /// Under follow-lines, a slide shows its active lines alone, not the lines
+    /// after them that fit.
+    bool active_lines_only = false;
     bool balance_wrapped_lines = false;
     int balance_wrapped_strength = 100;
     bool bible_fluid_verses = false;

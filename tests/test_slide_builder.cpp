@@ -764,6 +764,86 @@ TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chi
     }
 }
 
+TEST_CASE("A theme showing its active lines only shows none after them", "[session][theme_chips][follow]")
+{
+    using seventhslide::theme::ElementBinding;
+
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    json look = {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 2},
+                 {"active_lines_only", true}, {"fluid_slides", true},
+                 {"title_slide_show_lines", true}, {"other_lines", {{"color", "#888888"}}},
+                 {"active_line", {{"color", "#ffcc00"}}}};
+    auto design = seventhslide::devsupport::elements_from_flat_style(look);
+    design.titles.clear();
+    design.song.push_back(seventhslide::theme::make_element(
+        seventhslide::freeform::ObjectType::Text, ElementBinding::Upcoming, "te_next", {1920, 1080}));
+    look["elements"] = design.to_json();
+    oc.song_themes = {seventhslide::model::ThemeEntry{"t-a", "A", look},
+                      seventhslide::model::ThemeEntry{"t-b", "B", look}};
+
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "Test";
+    in.song.lyrics = "---[Verse:1]---\nOne\nTwo\nThree\n---[Verse:2]---\nFour\nFive\n";
+    in.song.verse_order = "TH1 t1 v1 TH2 v2";
+    in.song.theme_map = {
+        {"active", "a1"},
+        {"arrangements",
+         json::array({json{{"id", "a1"},
+                           {"name", "Default"},
+                           {"order", "TH1 t1 v1 TH2 v2"},
+                           {"chips",
+                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
+                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
+    in.outputs = {oc};
+
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(in, measurer);
+    const auto& rt = built.outputs.front();
+    const auto shown_on = [&](std::size_t slide) {
+        std::vector<std::string> out;
+        for (const int idx : rt.layout.groups.at(slide).indices) {
+            out.push_back(rt.layout.lines.at(static_cast<std::size_t>(idx)).text);
+        }
+        return out;
+    };
+    // The title slide borrows the first slide's lines, and no more.
+    REQUIRE(rt.layout.groups.size() == 4);
+    CHECK(shown_on(0) == std::vector<std::string>{"One", "Two"});
+    CHECK(shown_on(1) == std::vector<std::string>{"One", "Two"});
+    CHECK(shown_on(2) == std::vector<std::string>{"Three"});
+    CHECK(shown_on(3) == std::vector<std::string>{"Four", "Five"});
+    // The other lines' type is not used: the title's lines look as they will.
+    CHECK(rt.theme.song.other_lines.color == "#ffcc00");
+
+    seventhslide::scene::SceneFrameRequest req{rt, SceneMode::Song, 1920, 1080, 1, {}};
+    req.measurer = &measurer;
+    const auto frame = build_scene_frame(req);
+    REQUIRE(frame.text);
+    CHECK(frame.text->lines.size() == 2);
+    const auto next = std::ranges::find(frame.objects, "te_next", &seventhslide::scene::SceneObject::id);
+    REQUIRE(next != frame.objects.end());
+    REQUIRE(next->text);
+    REQUIRE(next->text->lines.size() == 1);
+    CHECK(seventhslide::model::plain_text(next->text->lines.front()) == "Three");
+
+    // The title's theme decides what it borrows, whatever the next slide's shows.
+    auto filling = look;
+    filling["active_lines_only"] = false;
+    in.outputs[0].song_themes[1].style = filling;
+    in.song.verse_order = "TH1 t1 TH2 v1";
+    in.song.theme_map["arrangements"][0]["order"] = "TH1 t1 TH2 v1";
+    const auto mixed = build_slides(in, measurer);
+    const auto& groups = mixed.outputs.front().layout.groups;
+    REQUIRE(groups.size() >= 2);
+    REQUIRE(groups[0].is_title);
+    CHECK(groups[0].indices.size() == 2);
+    CHECK(groups[1].indices.size() == 3);
+}
+
 TEST_CASE("paging does not mix active lines across a theme chip", "[session][theme_chips]")
 {
     using seventhslide::model::ThemeEntry;
@@ -1035,6 +1115,11 @@ TEST_CASE("A song output showing another's slides fills its room with what follo
     CHECK(first.active_count == 1);
     CHECK(first.indices.size() > 1);
     CHECK(stage_rt.line_to_slide == built.outputs[0].line_to_slide);
+
+    // A theme showing its active lines only adds none.
+    seventhslide::test::set_look(in.outputs[1], {{"follow_lines", 1}, {"active_lines_only", true}});
+    const auto alone = build_slides(in, measurer);
+    CHECK(alone.outputs[1].layout.groups.at(0).indices == std::vector<int>{0});
 }
 
 TEST_CASE("A song output showing another's slides shows its own chords on them",

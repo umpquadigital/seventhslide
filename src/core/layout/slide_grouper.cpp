@@ -5,10 +5,12 @@
 
 namespace seventhslide::layout {
 
-SlideGrouper::SlideGrouper(int max_visual_px, int follow_lines, bool prevent_mixed_active)
+SlideGrouper::SlideGrouper(int max_visual_px, int follow_lines, bool prevent_mixed_active,
+                           bool active_only)
     : max_visual_px_(std::max(1, max_visual_px))
     , follow_lines_(follow_lines)
     , prevent_mixed_active_(prevent_mixed_active)
+    , active_only_(active_only)
 {
 }
 
@@ -85,6 +87,9 @@ void SlideGrouper::flush_follow_mode(int step)
         if (static_cast<int>(slide_grp.size()) < actual_active) {
             actual_active = std::max(1, static_cast<int>(slide_grp.size()));
             slide_grp = pack_from(curr_start, actual_active).first;
+        }
+        if (active_only_ && slide_grp.size() > static_cast<std::size_t>(actual_active)) {
+            slide_grp.resize(static_cast<std::size_t>(actual_active));
         }
         if (!slide_grp.empty()) {
             SlideGroup g;

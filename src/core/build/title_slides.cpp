@@ -87,7 +87,7 @@ void prepend_title_line(LayoutResult& result, bool show_upcoming_lines)
     result.line_to_slide = layout::build_line_to_slide(result.groups, result.lines.size());
 }
 
-bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index)
+bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only)
 {
     auto& groups = result.groups;
     for (std::size_t j = group_index + 1; j < groups.size(); ++j) {
@@ -101,6 +101,10 @@ bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index)
             title.owner_line = title.indices.front();
         }
         title.indices = groups[j].indices;
+        const auto active = static_cast<std::size_t>(std::max(0, groups[j].active_count));
+        if (active_only && active < title.indices.size()) {
+            title.indices.resize(active);
+        }
         title.active_count = 0;
         return true;
     }

@@ -904,6 +904,7 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
     }
     return {
         {QStringLiteral("transitions"), transitions},
+        {QStringLiteral("active_lines_only"), b.active_lines_only},
         {QStringLiteral("balance_wrapped_lines"), b.balance_wrapped_lines},
         {QStringLiteral("balance_wrapped_strength"), b.balance_wrapped_strength},
         {QStringLiteral("bible_fluid_verses"), b.bible_fluid_verses},
