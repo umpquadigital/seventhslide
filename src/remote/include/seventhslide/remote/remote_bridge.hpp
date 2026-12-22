@@ -73,6 +73,9 @@ enum class Command {
     Transition,
     ClearPreview,
     SetTakeFade,
+    SetServiceItemStack,
+    LinkServiceItems,
+    UnlinkServiceItem,
     // Per-stack auto-advance
     SetAutoAdvance,
     // Media transport
@@ -88,6 +91,21 @@ enum class Command {
     OpenService,
     CloseService,
     SelectServiceItem,
+    AddSongToService,
+    AddFreeformToService,
+    AddBibleRefToService,
+    AddImageToService,
+    AddVideoToService,
+    AddImageFolderToService,
+    AddVideoFolderToService,
+    AddFreeformFolderToService,
+    AddDividerToService,
+    RemoveServiceItem,
+    MoveServiceItemTo,
+    ReorderServiceItems,
+    // Service library: rename and delete only
+    RenameService,
+    DeleteService,
     // Library: play only, never change
     PlaySong,
     PlayFreeform,
@@ -124,12 +142,14 @@ struct CommandResult {
 };
 
 /// A page of library rows. ``kind`` is one of songs | freeform | bibles |
-/// videos | images | audio | web | live. Media, freeform and web honour
-/// ``folder_id``.
+/// bible-books | bible-chapters | bible-verses | videos | images | audio |
+/// web | live. Media, freeform and web honour ``folder_id``; bible-verses also
+/// honour ``chapter``.
 struct LibraryQuery {
     std::string kind;
     std::string query;
     std::int64_t folder_id = -1;
+    int chapter = 0;
     int offset = 0;
     int limit = 50;
 };
@@ -210,12 +230,11 @@ public:
     /// One page of library rows, plus a total for the client's paging.
     [[nodiscard]] virtual nlohmann::json library_page(const LibraryQuery& q) const = 0;
 
-    /// The services, for a client to find the one to open: ``{tag, tags:
-    /// [{name, count}], services: [{id, name, serviceAt, createdAt, tags,
-    /// isOpen}]}``. With no tag and no query, every tag in use and every
-    /// service; with ``tag``, its services; with ``query``, the tags and
-    /// services it finds (by name or tag) anywhere. Services come newest
-    /// first, those with no date last.
+    /// The services for the selector sheet: ``{tag, tags: [{name, count}],
+    /// services: [{id, name, serviceAt, createdAt, tags, isOpen}]}``. With no
+    /// tag and no query, every tag in use and every service; with ``tag``, its
+    /// services; with ``query``, the tags and services it finds (by name or
+    /// tag) anywhere. Services come newest first, those with no date last.
     [[nodiscard]] virtual nlohmann::json service_list(std::string_view tag,
                                                       std::string_view query) const = 0;
 

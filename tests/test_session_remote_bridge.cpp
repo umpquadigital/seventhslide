@@ -808,20 +808,15 @@ TEST_CASE("Bridge: library_page answers an unknown kind with an empty page", "[a
     REQUIRE(facade.open_memory_database());
     Remote bridge{facade};
 
-    // A Bible is read through resolveBibleRef, not browsed book by book.
-    for (const char* kind : {"not-a-kind", "bible-books", "bible-chapters", "bible-verses"}) {
-        INFO(kind);
-        seventhslide::remote::LibraryQuery q;
-        q.kind = kind;
-        const nlohmann::json page = bridge.library_page(q);
-        REQUIRE(page.is_object());
-        REQUIRE(page["rows"].is_array());
-        REQUIRE(page["rows"].empty());
-        // Its refusal is a sentence, as the bridge's others are.
-        REQUIRE(page.contains("error"));
-        CHECK(page["error"]
-              == SessionRemoteBridge::tr("That is not one of the library’s lists.").toStdString());
-    }
+    seventhslide::remote::LibraryQuery q;
+    q.kind = "not-a-kind";
+    const nlohmann::json page = bridge.library_page(q);
+    REQUIRE(page.is_object());
+    REQUIRE(page["rows"].is_array());
+    REQUIRE(page["rows"].empty());
+    // Its refusal is a sentence, as the bridge's others are.
+    CHECK(page["error"]
+          == SessionRemoteBridge::tr("That is not one of the library’s lists.").toStdString());
 }
 
 // --- service list --------------------------------------------------------
@@ -1182,6 +1177,9 @@ TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][re
             case protocol::ArgType::String:
                 args[key] = "no-such-thing";
                 break;
+            case protocol::ArgType::IdArray:
+                args[key] = nlohmann::json::array();
+                break;
             }
         }
         INFO("command " << spec.name);
@@ -1237,6 +1235,26 @@ struct SampleFixture {
     }
 
     [[nodiscard]] nlohmann::json items() { return bridge.section(Section::Service)["items"]; }
+
+    [[nodiscard]] std::vector<std::string> titles()
+    {
+        std::vector<std::string> out;
+        for (const auto& item : items()) {
+            out.push_back(item["title"].get<std::string>());
+        }
+        return out;
+    }
+
+    [[nodiscard]] std::int64_t item_id(std::string_view title)
+    {
+        for (const auto& item : items()) {
+            if (item["title"] == title) {
+                return item["itemId"].get<std::int64_t>();
+            }
+        }
+        FAIL("no rundown item " << title);
+        return -1;
+    }
 
     /// A new stack called ``name``; its id.
     [[nodiscard]] std::string add_stack(const char* name)
@@ -1301,6 +1319,9 @@ TEST_CASE("Bridge: the remote works the library show while the console shows ano
           "[app][remote][bridge][rundown][shows]")
 {
     SampleFixture fx;
+    const auto library_service = fx.facade.library_show().rundown()->serviceId();
+    REQUIRE(library_service >= 0);
+    const auto rows_before = fx.items().size();
 
     // A second show, shown on the console, with a rundown of its own.
     auto setup = std::make_unique<seventhslide::test::MemoryShowSetup>();
@@ -1312,24 +1333,153 @@ TEST_CASE("Bridge: the remote works the library show while the console shows ano
     other->rundown()->open_rundown(rehearsal, seventhslide::test::memory_rows({}));
     REQUIRE(other->rundown()->addDivider(QStringLiteral("From the console")));
 
-    // A row of the library's service goes live there.
-    REQUIRE(fx.run(Command::SelectServiceItem, {{"index", 1}}));
-    CHECK(fx.facade.library_show().session().focused_stack().program.occupied());
-    CHECK(fx.bridge.section(Section::Session)["serviceItemIndex"] == 1);
-    CHECK(other->session().occupied_stacks().empty());
-
-    // The service the remote opens, and the song it plays, are the library
-    // show's; the shown show keeps its own rundown, and nothing live.
-    REQUIRE(fx.run(Command::OpenService, {{"serviceId", fx.lib.other_service}}));
+    REQUIRE(fx.run(Command::AddDividerToService, {{"title", "From the phone"}}));
+    REQUIRE(fx.run(Command::AddSongToService, {{"songId", fx.lib.first_song}}));
     REQUIRE(fx.run(Command::PlaySong, {{"songId", fx.lib.first_song}}));
-    CHECK(fx.facade.library_show().rundown()->serviceId() == fx.lib.other_service);
+
+    // The library's service has the remote's rows and the library show plays
+    // its song; the shown show has its own row alone, and nothing live.
+    CHECK(fx.facade.library_show().rundown()->serviceId() == library_service);
+    const auto titles = fx.titles();
+    REQUIRE(titles.size() == rows_before + 2);
+    CHECK(titles[rows_before] == "From the phone");
+    CHECK(titles[rows_before + 1] == "Amazing Grace");
     CHECK(fx.facade.library_show().session().focused_stack().program.occupied());
-    CHECK(other->rundown()->serviceId() == rehearsal);
     REQUIRE(other->session().service_items().size() == 1);
     CHECK(other->session().service_items().front().title() == "From the console");
     CHECK(other->session().occupied_stacks().empty());
     CHECK(fx.facade.service_repo()->list_items(rehearsal).empty());
     CHECK(&fx.facade.shown_show() == other);
+}
+
+TEST_CASE("Bridge: the add commands put library content in the open service",
+          "[app][remote][bridge][other-clients]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::OpenService, {{"serviceId", fx.lib.other_service}}));
+
+    REQUIRE(fx.run(Command::AddSongToService, {{"songId", fx.lib.first_song}}));
+    REQUIRE(fx.run(Command::AddFreeformToService, {{"freeformId", fx.lib.freeform}}));
+    REQUIRE(fx.run(Command::AddBibleRefToService, {{"bibleId", fx.lib.bible},
+                                                   {"book", "John"},
+                                                   {"chapter", 3},
+                                                   {"verseStart", 16},
+                                                   {"verseEnd", 18}}));
+    REQUIRE(fx.run(Command::AddImageToService, {{"filename", "city.png"}}));
+    REQUIRE(fx.run(Command::AddVideoToService, {{"filename", "welcome loop.mp4"}}));
+    REQUIRE(fx.run(Command::AddImageFolderToService, {{"folderId", fx.lib.image_folder}}));
+    // atIndex puts it there rather than at the end.
+    REQUIRE(fx.run(Command::AddDividerToService, {{"title", "Opening"}, {"atIndex", 0}}));
+
+    const auto items = fx.items();
+    REQUIRE(items.size() == 8);
+    CHECK(items[0]["itemType"] == "divider");
+    CHECK(items[0]["title"] == "Opening");
+    CHECK(items[1]["itemType"] == "song");
+    CHECK(items[1]["title"] == "Amazing Grace");
+    CHECK(items[2]["itemType"] == "freeform");
+    CHECK(items[3]["itemType"] == "bible");
+    CHECK(items[3]["title"] == "John 3:16-18");
+    CHECK(items[4]["itemType"] == "image");
+    CHECK(items[4]["imageFile"] == "city.png");
+    CHECK(items[5]["itemType"] == "video");
+    // A folder goes in as its images.
+    CHECK(items[6]["itemType"] == "image");
+    CHECK(items[6]["imageFile"] == "ocean.png");
+    CHECK(items[7]["imageFile"] == "forest.png");
+
+    // A song that is not there adds nothing.
+    CHECK_FALSE(fx.run(Command::AddSongToService, {{"songId", 987654}}));
+    CHECK(fx.items().size() == 8);
+}
+
+TEST_CASE("Bridge: a video or Freeform folder goes into the service whole",
+          "[app][remote][bridge][other-clients]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::OpenService, {{"serviceId", fx.lib.other_service}}));
+
+    auto* repo = fx.facade.media_repo();
+    const auto clips = repo->folders(seventhslide::db::MediaKind::Video).create("Clips");
+    (void)repo->add_folder_item(seventhslide::db::MediaKind::Video, clips, "welcome loop.mp4");
+    REQUIRE(fx.run(Command::AddVideoFolderToService, {{"folderId", clips}}));
+
+    REQUIRE(fx.facade.freeformLibrary()
+                ->moveItems(QVariantList{fx.lib.freeform}, fx.lib.freeform_folder)
+                .isEmpty());
+    REQUIRE(fx.run(Command::AddFreeformFolderToService, {{"folderId", fx.lib.freeform_folder}}));
+
+    const auto items = fx.items();
+    REQUIRE(items.size() == 2);
+    CHECK(items[0]["itemType"] == "video");
+    CHECK(items[1]["itemType"] == "freeform");
+    CHECK(items[1]["title"] == "Welcome");
+}
+
+TEST_CASE("Bridge: the rundown's items move, reorder and go",
+          "[app][remote][bridge][other-clients]")
+{
+    SampleFixture fx;
+    const auto start = fx.titles();
+    REQUIRE(start.front() == "Amazing Grace");
+    REQUIRE(start.back() == "Welcome");
+
+    REQUIRE(fx.run(Command::MoveServiceItemTo, {{"fromIndex", 0}, {"toIndex", 1}}));
+    CHECK(fx.titles()[0] == "Holy Holy Holy");
+    CHECK(fx.titles()[1] == "Amazing Grace");
+
+    std::vector<std::int64_t> reversed;
+    for (const auto& item : fx.items()) {
+        reversed.insert(reversed.begin(), item["itemId"].get<std::int64_t>());
+    }
+    REQUIRE(fx.run(Command::ReorderServiceItems, {{"orderedItemIds", reversed}}));
+    CHECK(fx.titles().front() == "Welcome");
+    CHECK(fx.titles().back() == "Holy Holy Holy");
+
+    const auto removed = fx.item_id("Welcome");
+    REQUIRE(fx.run(Command::RemoveServiceItem, {{"itemId", removed}}));
+    const auto left = fx.titles();
+    CHECK(left.size() == start.size() - 1);
+    CHECK(std::ranges::find(left, "Welcome") == left.end());
+    CHECK_FALSE(fx.run(Command::RemoveServiceItem, {{"itemId", removed}}));
+}
+
+TEST_CASE("Bridge: renameService and deleteService change the service library",
+          "[app][remote][bridge][other-clients]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::RenameService,
+                   {{"serviceId", fx.lib.service}, {"name", "Morning Worship"}}));
+    CHECK(fx.bridge.section(Section::Session)["openServiceName"] == "Morning Worship");
+
+    REQUIRE(fx.run(Command::DeleteService, {{"serviceId", fx.lib.other_service}}));
+    CHECK(service_names(fx.bridge.service_list("", ""))
+          == std::vector<std::string>{"Morning Worship"});
+    CHECK_FALSE(fx.run(Command::DeleteService, {{"serviceId", fx.lib.other_service}}));
+}
+
+TEST_CASE("Bridge: items are pinned to a stack and linked to play together",
+          "[app][remote][bridge][other-clients][stacks]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    const auto reading = fx.item_id("John 3:16-17");
+    const auto picture = fx.item_id("sunrise.png");
+
+    REQUIRE(fx.run(Command::SetServiceItemStack, {{"itemId", reading}, {"stackId", lower}}));
+    CHECK(fx.items()[3]["stackId"] == lower);
+
+    // Together: only items on different stacks.
+    CHECK_FALSE(fx.run(Command::LinkServiceItems, {{"itemIds", {grace, picture}}}));
+    REQUIRE(fx.run(Command::LinkServiceItems, {{"itemIds", {grace, reading}}}));
+    CHECK(fx.items()[0]["alsoPlayIds"] == nlohmann::json::array({reading}));
+    REQUIRE(fx.run(Command::UnlinkServiceItem, {{"itemId", grace}}));
+    CHECK(fx.items()[0]["alsoPlayIds"].empty());
+
+    // Back to its type's stack.
+    REQUIRE(fx.run(Command::SetServiceItemStack, {{"itemId", reading}, {"stackId", ""}}));
+    CHECK(fx.items()[3]["stackId"] == "");
 }
 
 TEST_CASE("Bridge: armSendTo names the stack the next item goes to",

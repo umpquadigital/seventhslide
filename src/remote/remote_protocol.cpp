@@ -36,12 +36,15 @@ const std::vector<S> k_cue{S::Session, S::Lines,   S::Stacks,       S::Service,
 const std::vector<S> k_mask{S::Session, S::Outputs, S::Stacks};
 /// A stack's blank, of what is live or of what its Preview has cued.
 const std::vector<S> k_stack_blank{S::Session, S::Outputs, S::Stacks, S::Preview};
+/// The rundown changed shape.
+const std::vector<S> k_rundown{S::Service};
 /// Wholesale change - a different service, or a focus switch.
 const std::vector<S>& k_everything = all_sections();
 
 std::vector<CommandSpec> build_table()
 {
     const ArgSpec stack_id{"stackId", ArgType::String, true};
+    const ArgSpec at_index{"atIndex", ArgType::Int, false};
     // Which side of the tab's stack a command works: "program" (the default)
     // or "preview".
     const ArgSpec side{"side", ArgType::String, false};
@@ -84,6 +87,15 @@ std::vector<CommandSpec> build_table()
         {C::ClearPreview, "clearPreview", {stack_id}, k_cue},
         // This computer's, as Transition's menu on the console sets it.
         {C::SetTakeFade, "setTakeFade", {{"durationMs", ArgType::Int, true}}, {S::Stacks}},
+        {C::SetServiceItemStack, "setServiceItemStack",
+         {{"itemId", ArgType::Id, true}, stack_id},
+         {S::Service, S::Stacks}},
+        {C::LinkServiceItems, "linkServiceItems",
+         {{"itemIds", ArgType::IdArray, true}},
+         {S::Service, S::Stacks}},
+        {C::UnlinkServiceItem, "unlinkServiceItem",
+         {{"itemId", ArgType::Id, true}},
+         {S::Service, S::Stacks}},
 
         // ---- per-stack auto-advance ----
         {C::SetAutoAdvance, "setAutoAdvance",
@@ -110,6 +122,46 @@ std::vector<CommandSpec> build_table()
         // A row by its place in the service section's items, from 0, dividers
         // counted.
         {C::SelectServiceItem, "selectServiceItem", {{"index", ArgType::Int, true}}, k_everything},
+        {C::AddSongToService, "addSongToService",
+         {{"songId", ArgType::Id, true}, at_index}, k_rundown},
+        {C::AddFreeformToService, "addFreeformToService",
+         {{"freeformId", ArgType::Id, true}, at_index}, k_rundown},
+        {C::AddBibleRefToService, "addBibleRefToService",
+         {{"bibleId", ArgType::Id, true},
+          {"book", ArgType::String, true},
+          {"chapter", ArgType::Int, true},
+          {"verseStart", ArgType::Int, true},
+          {"verseEnd", ArgType::Int, true},
+          at_index},
+         k_rundown},
+        {C::AddImageToService, "addImageToService",
+         {{"filename", ArgType::String, true}, at_index}, k_rundown},
+        {C::AddVideoToService, "addVideoToService",
+         {{"filename", ArgType::String, true}, at_index}, k_rundown},
+        {C::AddImageFolderToService, "addImageFolderToService",
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
+        {C::AddVideoFolderToService, "addVideoFolderToService",
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
+        {C::AddFreeformFolderToService, "addFreeformFolderToService",
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
+        {C::AddDividerToService, "addDividerToService",
+         {{"title", ArgType::String, false}, at_index}, k_rundown},
+        {C::RemoveServiceItem, "removeServiceItem",
+         {{"itemId", ArgType::Id, true}},
+         {S::Service, S::Session, S::Lines, S::Images, S::Preview, S::PreviewLines,
+          S::PreviewImages}},
+        {C::MoveServiceItemTo, "moveServiceItemTo",
+         {{"fromIndex", ArgType::Int, true}, {"toIndex", ArgType::Int, true}},
+         k_rundown},
+        {C::ReorderServiceItems, "reorderServiceItems",
+         {{"orderedItemIds", ArgType::IdArray, true}},
+         k_rundown},
+
+        // ---- service library: rename/delete; create stays on the console ----
+        {C::RenameService, "renameService",
+         {{"serviceId", ArgType::Id, true}, {"name", ArgType::String, true}},
+         {S::Session}},
+        {C::DeleteService, "deleteService", {{"serviceId", ArgType::Id, true}}, k_everything},
 
         // ---- library: play only, never mutate ----
         {C::PlaySong, "playSong", {{"songId", ArgType::Id, true}}, k_live},
@@ -173,6 +225,10 @@ bool type_matches(ArgType type, const nlohmann::json& v)
         return v.is_boolean();
     case ArgType::String:
         return v.is_string();
+    case ArgType::IdArray:
+        return v.is_array() && std::all_of(v.begin(), v.end(), [](const nlohmann::json& id) {
+                   return type_matches(ArgType::Id, id);
+               });
     }
     return false;
 }
@@ -185,6 +241,7 @@ std::string_view type_name(ArgType type)
     case ArgType::Number: return "a number";
     case ArgType::Bool: return "a boolean";
     case ArgType::String: return "a string";
+    case ArgType::IdArray: return "an array of integers";
     }
     return "a value";
 }

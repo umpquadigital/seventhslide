@@ -126,6 +126,14 @@ public:
     /// ``at_index``. True when any row was added. If the rundown refuses one
     /// item, each goes in by itself and each refusal is said.
     Q_INVOKABLE bool addPayload(const QVariantMap& payload, int at_index = -1);
+    /// Add a passage by its coordinates, apart from the browse selection an
+    /// ``addPayload`` of a Bible reads. False when there is no such passage.
+    bool add_bible_ref(qint64 bible_id,
+                       const QString& book_name,
+                       int chapter,
+                       int verse_start,
+                       int verse_end,
+                       int at_index = -1);
     /// A labelled section divider. Empty title -> "Section". ``section`` is
     /// how its section plays (``divider``'s ``advanceMs`` and ``loop``);
     /// what it leaves out is the default. False when no rundown is open.
