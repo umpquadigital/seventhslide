@@ -73,6 +73,52 @@ std::vector<CommandSpec> build_table()
                                    "played, in seconds: 1 to 3600."};
     const ArgSpec section_loop{"loop", A::Bool, false,
                                "Its section starts again after its last item."};
+    const ArgSpec song{"song", A::String, true, "The song's id."};
+    const ArgSpec song_title{"title", A::String, false, "Its title."};
+    const ArgSpec lyrics{"lyrics", A::String, false,
+                         "Its words, with a header before each verse, or a blank line between "
+                         "them."};
+    const ArgSpec verse_order{"verseOrder", A::String, false,
+                              "The verses in the order they play: V1 C1 V2 C1."};
+    const auto required = [](ArgSpec arg) {
+        arg.required = true;
+        return arg;
+    };
+    const ArgSpec transpose{"transpose", A::Int, false,
+                            "How many semitones up its chords are played from how they are "
+                            "written; down when negative."};
+    const ArgSpec capo{"capo", A::Int, false, "The fret of the capo, 0 to 11; 0 for none."};
+    const ArgSpec play_spelling{"playSpelling", A::String, false,
+                                "How the key it is played in is named, when it is transposed to "
+                                "one with two names.",
+                                {"auto", "sharps", "flats"}};
+    // The rest a library song has.
+    const std::vector<ArgSpec> song_details{
+        {"authors", A::ObjectArray, false, "Who is credited, all of them.", {},
+         {{"name", A::String, true, "Their name."},
+          {"roles", A::ObjectArray, false, "What for.", {},
+           {{"type", A::String, true, "The credit.",
+             {"words", "music", "translation", "arrangement", "other"}},
+            {"lang", A::String, false, "A translation's language."}}}}},
+        {"songbooks", A::ObjectArray, false, "The songbooks it is in, all of them.", {},
+         {{"name", A::String, false, "The book."},
+          {"entry", A::String, false, "Its number in the book, as printed."},
+          {"tune", A::String, false, "The tune the book sets it to."}}},
+        {"copyright", A::String, false, "Its copyright line."},
+        {"ccliSongNumber", A::String, false, "Its CCLI song number."},
+        {"showCopyright", A::Bool, false, "Whether its copyright shows on its slides."},
+        {"key", A::String, false, "The key its chords are written in."},
+        transpose,
+        capo,
+        play_spelling,
+        {"meter", A::String, false, "Its hymn meter."},
+        {"topics", A::StringArray, false, "Words that group songs, all of them."},
+        {"comments", A::String, false, "Notes on it, never shown on an output."},
+    };
+    const auto with = [](std::vector<ArgSpec> first, const std::vector<ArgSpec>& rest) {
+        first.insert(first.end(), rest.begin(), rest.end());
+        return first;
+    };
     const ArgSpec filename{"filename", A::String, true, "The file's name in the library."};
     const ArgSpec folder{"folder", A::String, true, "The folder's id."};
 
@@ -162,9 +208,8 @@ std::vector<CommandSpec> build_table()
          "Choose the stack this connection follows. WebSocket only.", everything},
 
         // ---- library: play only, never change ----
-        {C::SongPlay, "song.play",
-         {{"song", A::String, true, "The song's id."}, to_stack, live},
-         Scope::Control, "Play a song.", k_live},
+        {C::SongPlay, "song.play", {song, to_stack, live}, Scope::Control, "Play a song.",
+         k_live},
         {C::BiblePlay, "bible.play",
          {bible, book, chapter, verse_start, verse_end, to_stack, live}, Scope::Control,
          "Play a Bible passage.", k_live},
@@ -191,6 +236,16 @@ std::vector<CommandSpec> build_table()
         {C::BibleSuggestBooks, "bible.suggestBooks",
          {bible, {"reference", A::String, true, "The reference, as typed so far."}}, Scope::Read,
          "Return the books a reference being typed could mean.", {}},
+
+        // ---- the library's songs: read and change ----
+        {C::SongGet, "song.get", {song}, Scope::Read, "Return a song, words and all.", {}},
+        {C::SongCreate, "song.create",
+         with({required(song_title), required(lyrics), required(verse_order)}, song_details),
+         Scope::Library, "Add a song to the library.", {}},
+        {C::SongUpdate, "song.update", with({song, song_title, lyrics, verse_order}, song_details),
+         Scope::Library, "Change a song of the library. What is left out stays as it is.", {}},
+        {C::SongDelete, "song.delete", {song}, Scope::Library, "Delete a song from the library.",
+         {}},
 
         // ---- services ----
         {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service.",
@@ -242,8 +297,7 @@ std::vector<CommandSpec> build_table()
          "Play the item before the one live on a stack: the one before it in the rundown "
          "that plays there, past dividers. Refused when there is none, or when nothing of the "
          "service is live there.", everything},
-        {C::RundownAddSong, "rundown.addSong",
-         {{"song", A::String, true, "The song's id."}, index}, Scope::Rundown, "Add a song.",
+        {C::RundownAddSong, "rundown.addSong", {song, index}, Scope::Rundown, "Add a song.",
          k_rundown},
         {C::RundownAddBible, "rundown.addBible",
          {bible, book, chapter, verse_start, verse_end, index}, Scope::Rundown,
@@ -279,6 +333,11 @@ std::vector<CommandSpec> build_table()
          {{"item", A::String, true, "The divider's id, in the open service."},
           {"title", A::String, false, "What the divider says."}, section_interval, section_loop},
          Scope::Rundown, "Change a divider. What is left out stays as it is.", k_rundown},
+        {C::RundownGetSong, "rundown.getSong", {item}, Scope::Read,
+         "Return a song item's own copy of its song.", {}},
+        {C::RundownUpdateSong, "rundown.updateSong",
+         {item, song_title, lyrics, verse_order, transpose, capo, play_spelling}, Scope::Rundown,
+         "Change a song item's own copy of its song. What is left out stays as it is.", k_live},
         {C::RundownRemove, "rundown.remove", {item}, Scope::Rundown, "Remove an item.",
          {S::Rundown, S::Program, S::ProgramLines, S::ProgramImages, S::Preview, S::PreviewLines,
           S::PreviewImages}},
@@ -330,6 +389,10 @@ bool type_matches(ArgType type, const nlohmann::json& v)
         return v.is_array()
             && std::all_of(v.begin(), v.end(),
                            [](const nlohmann::json& e) { return e.is_string(); });
+    case ArgType::ObjectArray:
+        return v.is_array()
+            && std::all_of(v.begin(), v.end(),
+                           [](const nlohmann::json& e) { return e.is_object(); });
     }
     return false;
 }
@@ -342,8 +405,54 @@ std::string_view type_name(ArgType type)
     case ArgType::Bool: return "a boolean";
     case ArgType::String: return "a string";
     case ArgType::StringArray: return "an array of strings";
+    case ArgType::ObjectArray: return "an array of objects";
     }
     return "a value";
+}
+
+/// Why the object ``given`` does not satisfy ``specs``; empty when it does.
+/// ``path`` is where it is in the arguments (``authors[0].``), which a
+/// refusal names.
+std::string object_problem(const std::vector<ArgSpec>& specs, const nlohmann::json& given,
+                           const std::string& path)
+{
+    for (const ArgSpec& a : specs) {
+        const std::string named = path + std::string(a.key);
+        const auto it = given.find(std::string(a.key));
+        if (it == given.end() || it->is_null()) {
+            if (a.required) {
+                return "missing required argument '" + named + "'";
+            }
+            continue;
+        }
+        if (!type_matches(a.type, *it)) {
+            return "argument '" + named + "' must be " + std::string(type_name(a.type));
+        }
+        if (!a.values.empty()
+            && std::ranges::find(a.values, it->get_ref<const std::string&>()) == a.values.end()) {
+            std::string allowed;
+            for (const std::string_view value : a.values) {
+                allowed += (allowed.empty() ? "'" : ", '") + std::string(value) + "'";
+            }
+            return "argument '" + named + "' must be one of " + allowed;
+        }
+        if (a.type == ArgType::ObjectArray) {
+            for (std::size_t i = 0; i < it->size(); ++i) {
+                auto problem = object_problem(a.fields, (*it)[i],
+                                              named + "[" + std::to_string(i) + "].");
+                if (!problem.empty()) {
+                    return problem;
+                }
+            }
+        }
+    }
+    // Reject unknown keys so a typo fails loudly instead of being ignored.
+    for (const auto& [key, value] : given.items()) {
+        if (util::find_by(specs, std::string_view(key), &ArgSpec::key) == nullptr) {
+            return "unknown argument '" + path + key + "'";
+        }
+    }
+    return {};
 }
 
 } // namespace
@@ -354,13 +463,14 @@ std::string_view scope_name(Scope scope) noexcept
     case Scope::Read: return "read";
     case Scope::Control: return "control";
     case Scope::Rundown: return "rundown";
+    case Scope::Library: return "library";
     }
     return "";
 }
 
 std::optional<Scope> scope_named(std::string_view name) noexcept
 {
-    for (const Scope scope : {Scope::Read, Scope::Control, Scope::Rundown}) {
+    for (const Scope scope : {Scope::Read, Scope::Control, Scope::Rundown, Scope::Library}) {
         if (scope_name(scope) == name) {
             return scope;
         }
@@ -389,36 +499,7 @@ std::string validate_args(const CommandSpec& spec, const nlohmann::json& args)
     if (!args.is_object()) {
         return "arguments must be an object";
     }
-    for (const ArgSpec& a : spec.args) {
-        const std::string key(a.key);
-        const auto it = args.find(key);
-        if (it == args.end() || it->is_null()) {
-            if (a.required) {
-                return "missing required argument '" + key + "'";
-            }
-            continue;
-        }
-        if (!type_matches(a.type, *it)) {
-            return "argument '" + key + "' must be " + std::string(type_name(a.type));
-        }
-        if (!a.values.empty()
-            && std::ranges::find(a.values, it->get_ref<const std::string&>()) == a.values.end()) {
-            std::string allowed;
-            for (const std::string_view value : a.values) {
-                allowed += (allowed.empty() ? "'" : ", '") + std::string(value) + "'";
-            }
-            return "argument '" + key + "' must be one of " + allowed;
-        }
-    }
-    // Reject unknown keys so a typo fails loudly instead of being ignored.
-    for (const auto& [key, value] : args.items()) {
-        const bool known = std::any_of(spec.args.begin(), spec.args.end(),
-                                       [&key](const ArgSpec& a) { return a.key == key; });
-        if (!known) {
-            return "unknown argument '" + key + "'";
-        }
-    }
-    return {};
+    return object_problem(spec.args, args, {});
 }
 
 Dispatch dispatch(IRemoteBridge& bridge,

@@ -15,6 +15,7 @@
 #include <QAbstractItemModel>
 #include <QDateTime>
 #include <QList>
+#include <QLocale>
 #include <QLoggingCategory>
 #include <QModelIndex>
 
@@ -53,18 +54,16 @@ std::string now_text()
 /// a token's access is reading alone, or what it may do besides.
 QString access_text(const std::vector<std::string>& scopes)
 {
-    const auto has = [&scopes](std::string_view scope) {
-        return std::find(scopes.begin(), scopes.end(), scope) != scopes.end();
+    QStringList granted;
+    const auto add = [&](std::string_view scope, const QString& name) {
+        if (std::find(scopes.begin(), scopes.end(), scope) != scopes.end()) {
+            granted.push_back(name);
+        }
     };
-    const bool control = has(library::k_scope_control);
-    const bool rundown = has(library::k_scope_rundown);
-    if (control && rundown) {
-        return RemoteController::tr("Control and rundown");
-    }
-    if (control) {
-        return RemoteController::tr("Control");
-    }
-    return rundown ? RemoteController::tr("Rundown") : RemoteController::tr("Read");
+    add(library::k_scope_control, RemoteController::tr("Control"));
+    add(library::k_scope_rundown, RemoteController::tr("Rundown"));
+    add(library::k_scope_library, RemoteController::tr("Library"));
+    return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 
 /// Why there are no tokens to make or revoke: no registry was loaded.

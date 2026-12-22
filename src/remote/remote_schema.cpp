@@ -247,6 +247,7 @@ std::string_view arg_type_name(ArgType type)
     case ArgType::Bool: return "bool";
     case ArgType::String: return "string";
     case ArgType::StringArray: return "string[]";
+    case ArgType::ObjectArray: return "object[]";
     }
     return "";
 }
@@ -267,6 +268,25 @@ std::string_view field_type_name(F type)
     case F::ObjectMap: return "map of object";
     }
     return "";
+}
+
+nlohmann::json args_json(const std::vector<ArgSpec>& args)
+{
+    nlohmann::json out = nlohmann::json::array();
+    for (const ArgSpec& arg : args) {
+        nlohmann::json row{{"name", arg.key},
+                           {"type", arg_type_name(arg.type)},
+                           {"required", arg.required},
+                           {"description", arg.description}};
+        if (!arg.values.empty()) {
+            row["values"] = arg.values;
+        }
+        if (!arg.fields.empty()) {
+            row["fields"] = args_json(arg.fields);
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
 }
 
 nlohmann::json fields_json(const std::vector<FieldSpec>& fields)
@@ -303,21 +323,10 @@ nlohmann::json schema()
 {
     nlohmann::json commands = nlohmann::json::array();
     for (const CommandSpec& command : command_table()) {
-        nlohmann::json args = nlohmann::json::array();
-        for (const ArgSpec& arg : command.args) {
-            nlohmann::json row{{"name", arg.key},
-                               {"type", arg_type_name(arg.type)},
-                               {"required", arg.required},
-                               {"description", arg.description}};
-            if (!arg.values.empty()) {
-                row["values"] = arg.values;
-            }
-            args.push_back(std::move(row));
-        }
         commands.push_back({{"name", command.name},
                             {"scope", scope_name(command.scope)},
                             {"description", command.description},
-                            {"args", std::move(args)}});
+                            {"args", args_json(command.args)}});
     }
     nlohmann::json sections = nlohmann::json::array();
     for (const SectionSpec& section : section_table()) {

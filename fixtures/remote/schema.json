@@ -755,6 +755,352 @@
     {
       "args": [
         {
+          "description": "The song's id.",
+          "name": "song",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Return a song, words and all.",
+      "name": "song.get",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "Its title.",
+          "name": "title",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its words, with a header before each verse, or a blank line between them.",
+          "name": "lyrics",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The verses in the order they play: V1 C1 V2 C1.",
+          "name": "verseOrder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Who is credited, all of them.",
+          "fields": [
+            {
+              "description": "Their name.",
+              "name": "name",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "What for.",
+              "fields": [
+                {
+                  "description": "The credit.",
+                  "name": "type",
+                  "required": true,
+                  "type": "string",
+                  "values": [
+                    "words",
+                    "music",
+                    "translation",
+                    "arrangement",
+                    "other"
+                  ]
+                },
+                {
+                  "description": "A translation's language.",
+                  "name": "lang",
+                  "required": false,
+                  "type": "string"
+                }
+              ],
+              "name": "roles",
+              "required": false,
+              "type": "object[]"
+            }
+          ],
+          "name": "authors",
+          "required": false,
+          "type": "object[]"
+        },
+        {
+          "description": "The songbooks it is in, all of them.",
+          "fields": [
+            {
+              "description": "The book.",
+              "name": "name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Its number in the book, as printed.",
+              "name": "entry",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The tune the book sets it to.",
+              "name": "tune",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "name": "songbooks",
+          "required": false,
+          "type": "object[]"
+        },
+        {
+          "description": "Its copyright line.",
+          "name": "copyright",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its CCLI song number.",
+          "name": "ccliSongNumber",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Whether its copyright shows on its slides.",
+          "name": "showCopyright",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "The key its chords are written in.",
+          "name": "key",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How many semitones up its chords are played from how they are written; down when negative.",
+          "name": "transpose",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The fret of the capo, 0 to 11; 0 for none.",
+          "name": "capo",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How the key it is played in is named, when it is transposed to one with two names.",
+          "name": "playSpelling",
+          "required": false,
+          "type": "string",
+          "values": [
+            "auto",
+            "sharps",
+            "flats"
+          ]
+        },
+        {
+          "description": "Its hymn meter.",
+          "name": "meter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Words that group songs, all of them.",
+          "name": "topics",
+          "required": false,
+          "type": "string[]"
+        },
+        {
+          "description": "Notes on it, never shown on an output.",
+          "name": "comments",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Add a song to the library.",
+      "name": "song.create",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The song's id.",
+          "name": "song",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its words, with a header before each verse, or a blank line between them.",
+          "name": "lyrics",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "The verses in the order they play: V1 C1 V2 C1.",
+          "name": "verseOrder",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Who is credited, all of them.",
+          "fields": [
+            {
+              "description": "Their name.",
+              "name": "name",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "What for.",
+              "fields": [
+                {
+                  "description": "The credit.",
+                  "name": "type",
+                  "required": true,
+                  "type": "string",
+                  "values": [
+                    "words",
+                    "music",
+                    "translation",
+                    "arrangement",
+                    "other"
+                  ]
+                },
+                {
+                  "description": "A translation's language.",
+                  "name": "lang",
+                  "required": false,
+                  "type": "string"
+                }
+              ],
+              "name": "roles",
+              "required": false,
+              "type": "object[]"
+            }
+          ],
+          "name": "authors",
+          "required": false,
+          "type": "object[]"
+        },
+        {
+          "description": "The songbooks it is in, all of them.",
+          "fields": [
+            {
+              "description": "The book.",
+              "name": "name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Its number in the book, as printed.",
+              "name": "entry",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The tune the book sets it to.",
+              "name": "tune",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "name": "songbooks",
+          "required": false,
+          "type": "object[]"
+        },
+        {
+          "description": "Its copyright line.",
+          "name": "copyright",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its CCLI song number.",
+          "name": "ccliSongNumber",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Whether its copyright shows on its slides.",
+          "name": "showCopyright",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "The key its chords are written in.",
+          "name": "key",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How many semitones up its chords are played from how they are written; down when negative.",
+          "name": "transpose",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The fret of the capo, 0 to 11; 0 for none.",
+          "name": "capo",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How the key it is played in is named, when it is transposed to one with two names.",
+          "name": "playSpelling",
+          "required": false,
+          "type": "string",
+          "values": [
+            "auto",
+            "sharps",
+            "flats"
+          ]
+        },
+        {
+          "description": "Its hymn meter.",
+          "name": "meter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Words that group songs, all of them.",
+          "name": "topics",
+          "required": false,
+          "type": "string[]"
+        },
+        {
+          "description": "Notes on it, never shown on an output.",
+          "name": "comments",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Change a song of the library. What is left out stays as it is.",
+      "name": "song.update",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The song's id.",
+          "name": "song",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a song from the library.",
+      "name": "song.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
           "description": "The service's id.",
           "name": "service",
           "required": true,
@@ -1299,6 +1645,73 @@
       ],
       "description": "Change a divider. What is left out stays as it is.",
       "name": "rundown.setDivider",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Return a song item's own copy of its song.",
+      "name": "rundown.getSong",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its words, with a header before each verse, or a blank line between them.",
+          "name": "lyrics",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "The verses in the order they play: V1 C1 V2 C1.",
+          "name": "verseOrder",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How many semitones up its chords are played from how they are written; down when negative.",
+          "name": "transpose",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The fret of the capo, 0 to 11; 0 for none.",
+          "name": "capo",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How the key it is played in is named, when it is transposed to one with two names.",
+          "name": "playSpelling",
+          "required": false,
+          "type": "string",
+          "values": [
+            "auto",
+            "sharps",
+            "flats"
+          ]
+        }
+      ],
+      "description": "Change a song item's own copy of its song. What is left out stays as it is.",
+      "name": "rundown.updateSong",
       "scope": "rundown"
     },
     {

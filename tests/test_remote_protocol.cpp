@@ -81,6 +81,26 @@ TEST_CASE("Protocol: the table has one entry per command, in order", "[remote]")
     }
 }
 
+namespace {
+
+/// Each of ``args``, and of what an entry of one holds, is described and
+/// named once.
+void check_args(const std::vector<protocol::ArgSpec>& args)
+{
+    std::set<std::string_view> keys;
+    for (const auto& arg : args) {
+        INFO(arg.key);
+        CHECK(keys.insert(arg.key).second);
+        CHECK_FALSE(arg.description.empty());
+        // Only a string may be one of a few, and only an object holds more.
+        CHECK((arg.values.empty() || arg.type == protocol::ArgType::String));
+        CHECK(arg.fields.empty() == (arg.type != protocol::ArgType::ObjectArray));
+        check_args(arg.fields);
+    }
+}
+
+}  // namespace
+
 TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two names", "[remote]")
 {
     // Docs, the reference and a client's editor all list commands by what
@@ -89,14 +109,7 @@ TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two nam
         INFO(command.name);
         CHECK(std::ranges::count(command.name, '.') == 1);
         CHECK_FALSE(command.description.empty());
-        std::set<std::string_view> keys;
-        for (const auto& arg : command.args) {
-            INFO(arg.key);
-            CHECK(keys.insert(arg.key).second);
-            CHECK_FALSE(arg.description.empty());
-            // Only a string may be one of a few.
-            CHECK((arg.values.empty() || arg.type == protocol::ArgType::String));
-        }
+        check_args(command.args);
     }
     // One stack, or one output, is named by whoever clears, blanks or takes
     // it: nothing happens to another because an argument was forgotten.
@@ -118,8 +131,7 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
     // SessionFacade; none may be reachable from a phone on the LAN, by that
     // name or by one made as this API's are.
     for (const char* forbidden : {
-             "song.create", "song.update", "song.delete", "output.create", "output.delete",
-             "output.update", "stack.create", "stack.delete",
+             "output.create", "output.delete", "output.update", "stack.create", "stack.delete",
              "theme.update", "freeform.save", "webPage.goTo", "settings.update",
              "deleteLibrarySong", "updateLibrarySong", "createLibrarySong",
              "updateAppSettings", "createOutput", "deleteOutput",
@@ -203,6 +215,36 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
                                    bridge.view)
                     .result.ok);
         CHECK(bridge.calls.size() == 1);
+    }
+
+    SECTION("a list of objects is checked to its innermost, and says where it is wrong")
+    {
+        const auto song = [](nlohmann::json authors) {
+            return nlohmann::json{{"title", "Doxology"},
+                                  {"lyrics", "Praise God"},
+                                  {"verseOrder", "V1"},
+                                  {"authors", std::move(authors)}};
+        };
+        const nlohmann::json ken{{"name", "Thomas Ken"}};
+        CHECK(refused("song.create", song("Thomas Ken"))
+              == "argument 'authors' must be an array of objects");
+        CHECK(refused("song.create", song(nlohmann::json::array({ken, "Thomas Ken"})))
+              == "argument 'authors' must be an array of objects");
+        CHECK(refused("song.create", song(nlohmann::json::array({ken, {{"name", 7}}})))
+              == "argument 'authors[1].name' must be a string");
+        CHECK(refused("song.create", song(nlohmann::json::array({nlohmann::json::object()})))
+              == "missing required argument 'authors[0].name'");
+        CHECK(refused("song.create", song(nlohmann::json::array({{{"name", "Ken"}, {"role", "words"}}})))
+              == "unknown argument 'authors[0].role'");
+        const auto role = [&](const char* type) {
+            return song(nlohmann::json::array(
+                {{{"name", "Thomas Ken"},
+                  {"roles", nlohmann::json::array({{{"type", type}, {"lang", nullptr}}})}}}));
+        };
+        CHECK(refused("song.create", role("lyrics"))
+              == "argument 'authors[0].roles[0].type' must be one of 'words', 'music', "
+                 "'translation', 'arrangement', 'other'");
+        CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).result.ok);
     }
 
     SECTION("optional argument may be omitted")
@@ -557,7 +599,8 @@ TEST_CASE("Protocol: the web remote's list names only commands and arguments the
     for (const auto& [command, args] : pin_access().commands) {
         const protocol::CommandSpec& spec = protocol::command_spec(command);
         INFO(spec.name);
-        CHECK(spec.scope != protocol::Scope::Rundown);  // it plays, and changes no service
+        // It plays, and changes no service and nothing in the library.
+        CHECK((spec.scope == protocol::Scope::Read || spec.scope == protocol::Scope::Control));
         const std::set<std::string_view> once(args.begin(), args.end());
         CHECK(once.size() == args.size());
         for (const std::string_view arg : args) {
@@ -576,11 +619,12 @@ TEST_CASE("Protocol: the web remote's list names only commands and arguments the
 TEST_CASE("Protocol: a scope is named as the schema and a token name it", "[remote]")
 {
     for (const protocol::Scope scope :
-         {protocol::Scope::Read, protocol::Scope::Control, protocol::Scope::Rundown}) {
+         {protocol::Scope::Read, protocol::Scope::Control, protocol::Scope::Rundown,
+          protocol::Scope::Library}) {
         CHECK(protocol::scope_named(protocol::scope_name(scope)) == scope);
     }
     CHECK(protocol::scope_name(protocol::Scope::Control) == "control");
-    CHECK_FALSE(protocol::scope_named("library"));
+    CHECK_FALSE(protocol::scope_named("setup"));
     CHECK_FALSE(protocol::scope_named("Read"));
     CHECK_FALSE(protocol::scope_named(""));
 }

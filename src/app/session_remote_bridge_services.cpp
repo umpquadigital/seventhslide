@@ -38,27 +38,6 @@ using namespace bridge_internal;
 
 namespace {
 
-/// The local id of the open service's item whose uid is ``uid``, ``items``
-/// being the open service's; -1 when no item of it has that uid. An item of
-/// another service is not the open rundown's to change.
-std::int64_t open_item_id(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                          const nlohmann::json& uid)
-{
-    const std::int64_t id =
-        uid.is_string() ? ids.id(k_items, uid.get_ref<const std::string&>()) : -1;
-    const bool in_service = std::ranges::any_of(
-        items, [id](const model::ServiceItem& item) { return item.item_id == id; });
-    return id >= 0 && in_service ? id : -1;
-}
-
-/// ``open_item_id`` of ``args[key]``.
-std::int64_t item_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                      const nlohmann::json& args, const char* key)
-{
-    const auto it = args.find(key);
-    return it != args.end() ? open_item_id(ids, items, *it) : -1;
-}
-
 /// Add what ``named`` names, records by id or files by name, as a library tab
 /// adds it: ``kind`` and ``key`` are what RundownController::addPayload reads.
 bool library_add(RundownController& rundown, const char* kind, const char* key,
@@ -73,16 +52,6 @@ bool library_add(RundownController& rundown, const char* kind, const char* key,
 QVariantList one_item(std::int64_t item)
 {
     return QVariantList{static_cast<qint64>(item)};
-}
-
-/// The rundown row of the item ``args["item"]`` names; -1 for none.
-int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
-             const nlohmann::json& args)
-{
-    const std::int64_t id = item_arg(ids, items, args, "item");
-    const auto it = std::ranges::find_if(
-        items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
-    return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
 }
 
 /// ``open_item_id`` of each uid in ``args[key]``, an array of strings (the

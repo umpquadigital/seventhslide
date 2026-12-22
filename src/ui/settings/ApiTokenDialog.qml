@@ -21,6 +21,7 @@ AppDialog {
         nameField.text = ""
         control.checked = false
         rundown.checked = false
+        library.checked = false
         card.secret = ""
         card.problem = ""
         card.open = true
@@ -49,7 +50,8 @@ AppDialog {
     acknowledge: card.secret.length > 0
     cardWidth: Style.modalWideW
     onAccepted: {
-        const made = card.dialog.makeToken(nameField.text, control.checked, rundown.checked)
+        const made = card.dialog.makeToken(nameField.text, control.checked, rundown.checked,
+                                           library.checked)
         card.problem = made.error || ""
         card.secret = made.secret || ""
     }
@@ -99,6 +101,17 @@ AppDialog {
         ToggleSwitch {
             id: rundown
             onToggled: rundown.checked = !rundown.checked
+        }
+    }
+    FormRow {
+        Layout.fillWidth: true
+        visible: !card.secret.length
+        label: qsTr("Library")
+        hint: qsTr("Make, edit and delete songs.")
+        ToggleSwitch {
+            id: library
+            objectName: "tokenLibrary"
+            onToggled: library.checked = !library.checked
         }
     }
     Text {

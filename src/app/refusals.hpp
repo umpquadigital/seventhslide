@@ -72,6 +72,12 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That item is no longer in the service.");
 }
 
+/// An item given where only a song will do.
+[[nodiscard]] inline QString not_a_song()
+{
+    return QCoreApplication::translate("Refusal", "That item is not a song.");
+}
+
 /// An item given where only a divider, which holds a section, will do.
 [[nodiscard]] inline QString not_a_divider()
 {

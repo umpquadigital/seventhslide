@@ -19,6 +19,7 @@
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/song_import.hpp>
+#include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
 #include <QCollator>
@@ -212,6 +213,9 @@ try {
     edited.title = std::move(text.title);
     edited.lyrics = std::move(text.lyrics);
     edited.verse_order = std::move(text.verse_order);
+    if (!meta.contains(QStringLiteral("themeMap")) && edited.verse_order != song->verse_order) {
+        edited.theme_map = theme::song_theme_map_with_order(edited.theme_map, edited.verse_order);
+    }
     song_repo_->update(edited);
     song_changed(song_id);
     return {};

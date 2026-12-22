@@ -45,6 +45,7 @@ inline constexpr std::string_view k_api_tokens_filename = "api_tokens.json";
 inline constexpr std::string_view k_scope_read = "read";
 inline constexpr std::string_view k_scope_control = "control";
 inline constexpr std::string_view k_scope_rundown = "rundown";
+inline constexpr std::string_view k_scope_library = "library";
 
 /// The longest name a token may have, in characters.
 inline constexpr std::size_t k_longest_token_name = 64;
@@ -56,8 +57,8 @@ struct ApiToken {
     /// characters, every one seen where it stands (``util::is_printable``:
     /// no control characters), and no other token's, whatever its case.
     std::string name;
-    /// ``read`` first, then those given of ``control`` and ``rundown``, in
-    /// that order.
+    /// ``read`` first, then those given of ``control``, ``rundown`` and
+    /// ``library``, in that order.
     std::vector<std::string> scopes;
     /// When it was made and last used, ISO 8601 in UTC; ``last_used`` empty
     /// when never.

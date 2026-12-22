@@ -137,7 +137,7 @@ TEST_CASE("ApiTokenStore gives a token only a name it may have", "[library][api_
         CHECK_FALSE(store.make(name, {"control"}, k_made));
     }
     // A scope there is none of.
-    CHECK_FALSE(store.make("Overlay", {"library"}, k_made));
+    CHECK_FALSE(store.make("Overlay", {"setup"}, k_made));
     CHECK(store.list().size() == 1);
 }
 

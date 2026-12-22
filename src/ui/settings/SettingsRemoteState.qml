@@ -58,14 +58,17 @@ QtObject {
         state.selectedTokenId = ""
     }
 
-    /// Make a token named ``name``, which may also run the show (``control``)
-    /// and change services (``rundown``): ``{secret}`` or ``{error}``.
-    function makeToken(name, control, rundown) {
+    /// Make a token named ``name``, which may also run the show (``control``),
+    /// change services (``rundown``) and change songs (``library``):
+    /// ``{secret}`` or ``{error}``.
+    function makeToken(name, control, rundown, library) {
         const scopes = []
         if (control)
             scopes.push("control")
         if (rundown)
             scopes.push("rundown")
+        if (library)
+            scopes.push("library")
         return state.remote.makeToken(name, scopes)
     }
     function revokeSelected() {

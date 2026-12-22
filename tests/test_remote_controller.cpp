@@ -25,6 +25,7 @@
 
 #include <QByteArray>
 #include <QHostAddress>
+#include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -221,7 +222,8 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     CHECK(access_of({}) == QStringLiteral("Read"));
     CHECK(access_of({QStringLiteral("rundown")}) == QStringLiteral("Rundown"));
     CHECK(access_of({QStringLiteral("control"), QStringLiteral("rundown")})
-          == QStringLiteral("Control and rundown"));
+          == QLocale().createSeparatedList({QStringLiteral("Control"), QStringLiteral("Rundown")}));
+    CHECK(access_of({QStringLiteral("library")}) == QStringLiteral("Library"));
 
     // A name a token may not have is refused, in words, and nothing is made.
     for (const QString& name : {QString(), QStringLiteral("stream deck")}) {
@@ -230,13 +232,13 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
         CHECK_FALSE(refused.value(QStringLiteral("error")).toString().isEmpty());
         CHECK_FALSE(refused.contains(QStringLiteral("secret")));
     }
-    CHECK(remote.tokens().size() == 4);
+    CHECK(remote.tokens().size() == 5);
 
     // Revoked, it works no more, and saying so again is refused.
     changed.clear();
     CHECK(remote.revokeToken(id).isEmpty());
     CHECK(changed.size() == 1);
-    CHECK(remote.tokens().size() == 3);
+    CHECK(remote.tokens().size() == 4);
     CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 401);
     CHECK_FALSE(remote.revokeToken(id).isEmpty());
 }

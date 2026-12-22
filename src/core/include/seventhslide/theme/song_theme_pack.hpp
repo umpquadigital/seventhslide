@@ -123,6 +123,13 @@ private:
 [[nodiscard]] SongThemeMap pack_song_theme_map(const nlohmann::json& arrangements,
                                                std::string_view active);
 
+/// ``theme_map`` (as stored) with ``order`` the active arrangement's: a song
+/// whose play order changed without its theme map. The song editor would
+/// otherwise put an order that was cleared back from there. A song with no
+/// arrangements has no themes of its own, and stays so.
+[[nodiscard]] nlohmann::json song_theme_map_with_order(const nlohmann::json& theme_map,
+                                                       std::string_view order);
+
 [[nodiscard]] bool verse_order_has_theme_chips(std::string_view verse_order) noexcept;
 
 /// Split ``TH1 T1 V1 TH2 C1`` into ``[{TH1,"t1 v1"},{TH2,"c1"}]``.
