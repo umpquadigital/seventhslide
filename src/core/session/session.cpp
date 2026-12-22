@@ -747,18 +747,6 @@ const model::ServiceItem* Session::current_service_item() const
     return &service_items_[static_cast<std::size_t>(index)];
 }
 
-SessionMode Session::mode() const noexcept
-{
-    const auto& st = focused_stack().program;
-    if (st.mode() != SessionMode::Empty) {
-        return st.mode();
-    }
-    if (service_id_) {
-        return SessionMode::Service;
-    }
-    return SessionMode::Empty;
-}
-
 bool Session::has_build() const noexcept
 {
     return std::any_of(stacks_.begin(), stacks_.end(),
@@ -827,14 +815,6 @@ bool Session::jump_to_line_on(const Slot& slot, int line_index)
 {
     auto* st = runtime(slot);
     return st != nullptr && st->jump_to_line(line_index);
-}
-
-bool Session::next_service_slide()
-{
-    if (auto* stack = find_stack(service_stack_id_)) {
-        return stack->program.next_slide();
-    }
-    return focused_stack().program.next_slide();
 }
 
 bool Session::program_media_ended(std::string_view stack_id) const

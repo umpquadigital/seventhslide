@@ -50,7 +50,8 @@ TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
     facade.refresh_library();
 
     REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(freeform_id)));
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("freeform"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Freeform);
     REQUIRE(facade.library_show().live()->current_title().contains(QStringLiteral("Hello")));
 
     const auto frames = facade.library_show().session().scene_frames();
@@ -1227,7 +1228,8 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     const auto id = result.value(QStringLiteral("id")).toLongLong();
     REQUIRE(id >= 0);
     REQUIRE(facade.library_show().live()->current_title() == live_title);
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Song);
     REQUIRE_FALSE(facade.slideEdit()->active());
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->cues()->lineControl());
@@ -1422,7 +1424,8 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     const auto id = result.value(QStringLiteral("id")).toLongLong();
     REQUIRE(id >= 0);
     REQUIRE(facade.library_show().live()->current_title() == live_title);
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Song);
     REQUIRE_FALSE(facade.slideEdit()->active());
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->cues()->lineControl());

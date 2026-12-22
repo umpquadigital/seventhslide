@@ -1,0 +1,1380 @@
+# The SeventhSlide API
+
+SeventhSlide shows songs, Bible passages, slides, pictures, video and web
+pages on the screens of a church or an event. One computer runs the show.
+This API lets other software on the same network run and follow that show: a
+button box, a lighting desk, a captioning tool, a script, or a web page of
+your own. SeventhSlide's own web remote, the page a phone opens, is a client
+of the same API.
+
+With it, a program can:
+
+- read the show's state: what is live, the current line, the open service,
+  the outputs;
+- follow that state as it changes, over a WebSocket;
+- run commands: go to the next slide, play a song, blank an output, change
+  the open service;
+- search the library;
+- fetch pictures of slides and media.
+
+It works the show of the library open on that computer. It does not reach
+signage programs or signage machines. Of the library, it can change only
+services: it adds, moves and removes their items, and it can rename or delete
+a service.
+
+This document describes version 1.
+
+## Words used here
+
+| Word | Meaning |
+|---|---|
+| Output | A picture the app makes for an audience: the main screens, the stage display. |
+| Primary output | The first output that is on, which the console's own previews show, or the first output when none is on. `outputs.primary` is its id. |
+| Stack | A place to play things. An output can show several stacks at once, one over the other: lyrics over a video, for example. |
+| Live | On the outputs. |
+| Preview, cued | A stack can have a Preview, set on the console. What is sent to such a stack waits there, *cued*, and no output shows it. A *take* puts it live. |
+| Program | What is live on a stack, as opposed to its Preview. |
+| Service, item | A service is a planned list of songs, passages, media and dividers. Each is an item. One service at a time is open, and the rundown is its items. |
+| Line | A slide is made of lines, and the show steps through them. In a picture folder, each picture is a line. |
+| Console | The app's own window, which the operator uses. |
+| Tab | The stack a person or a client is looking at. The console has one, and so does each WebSocket. |
+
+## Quick start
+
+On the computer that runs the show, open Settings, then Web Remote. Turn it
+on, set a PIN, and save. The page then shows the address. The examples use
+`192.168.1.20`, the usual port 1844 and the PIN 246810.
+
+Sign in. The answer sets a cookie, which curl keeps in a file:
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"pin": "246810"}' http://192.168.1.20:1844/api/v1/sign-in
+```
+
+```json
+{"ok": true}
+```
+
+With no PIN set, skip this step: every request is let in.
+
+Read what is live:
+
+```bash
+curl -b cookies.txt http://192.168.1.20:1844/api/v1/state/program
+```
+
+Go to the next slide:
+
+```bash
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{}' http://192.168.1.20:1844/api/v1/commands/slide.next
+```
+
+Find a song, then play it by its id:
+
+```bash
+curl -b cookies.txt 'http://192.168.1.20:1844/api/v1/library/songs?q=amazing+grace'
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"song": "5f0c1d7e9a3b4c62810f2d4e6a7b8c9d"}' \
+  http://192.168.1.20:1844/api/v1/commands/song.play
+```
+
+To follow the show, open a WebSocket. This Python script signs in, goes on one
+slide, and then prints the words on the primary output each time they change.
+It needs the `websockets` package, version 14 or later.
+
+```python
+import asyncio, json, urllib.request
+import websockets
+
+HOST = "192.168.1.20:1844"
+
+def sign_in(pin):
+    request = urllib.request.Request(
+        f"http://{HOST}/api/v1/sign-in", json.dumps({"pin": pin}).encode(),
+        {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request) as answer:
+        return (answer.headers["Set-Cookie"] or "").split(";")[0]
+
+async def main():
+    cookie = sign_in("246810")
+    async with websockets.connect(f"ws://{HOST}/api/v1/ws",
+                                  additional_headers={"Cookie": cookie}) as ws:
+        await ws.send(json.dumps({"type": "cmd", "id": "1", "name": "slide.next"}))
+        shown = None
+        async for text in ws:
+            message = json.loads(text)
+            if message["type"] in ("snapshot", "patch"):
+                program = message["sections"].get("program")
+                if program and program["slideText"] != shown:
+                    shown = program["slideText"]
+                    print(shown["text"] if shown else "(no words)")
+            elif message["type"] == "ack" and not message["ok"]:
+                print("refused:", message["error"])
+
+asyncio.run(main())
+```
+
+## Network and sign-in
+
+One port serves everything: the web remote's page, the HTTP routes under
+`/api/v1/` and the WebSocket. The port is 1844 unless it was changed in
+Settings. The API is on while the web remote is.
+
+The server speaks plain HTTP. The PIN keeps other people out; it does not
+encrypt what is sent.
+
+### Who is answered
+
+- Only computers on the local network: loopback, link-local and private
+  addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and
+  IPv6's fc00::/7). A connection from any other address is closed as it
+  arrives.
+- The request's `Host` must be an IP address, `localhost`, a name that ends
+  in `.local`, or the computer's own host name. Any other gets 403.
+- A request under `/api/v1/`, or a WebSocket, that has an `Origin` header
+  must come from the server's own address and port. One that has a
+  `Sec-Fetch-Site` header must say `same-origin` or `none`. Any other gets
+  403. Programs that are not browsers send neither, and are not affected. A
+  web page served from somewhere else cannot use the API. The web remote's
+  own page and files are not checked, so a link to it opens it.
+
+Every answer carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
+`Permissions-Policy: camera=(), microphone=(), geolocation=()` and a
+`Content-Security-Policy` that keeps the page to its own scripts and this
+server, in no other site's frame. An answer under `/api/` with no cache rule
+of its own carries `Cache-Control: no-store`.
+
+### Signing in
+
+`POST /api/v1/sign-in` takes the PIN, as a string:
+
+```json
+{"pin": "246810"}
+```
+
+A right PIN is answered `{"ok": true}`, with the sign-in in a cookie named
+`ss_remote`. Send the cookie with every request, and when you open the
+WebSocket. Every signed-in client may read everything and run every command.
+
+A PIN is six digits or more. A sign-in lasts 12 hours, by the app's own
+clock: changing the computer's clock does not change it, and on Linux and
+macOS time the computer spends asleep does not count. It ends sooner when the
+PIN is changed or the app is closed. Then its WebSockets are closed and its
+requests get 401: sign in again. The server holds at most 64 sign-ins; one
+more ends the one that would end first, and its WebSockets stay open until it
+would have ended.
+
+With no PIN set, every client is let in without signing in. A sign-in is then
+answered `{"ok": true}` and sets no cookie.
+
+A wrong PIN gets 401, and its sender then has to wait: 1 second after the
+first, and twice as long after each one more, up to 15 minutes. A sender is
+one IPv4 address, or one IPv6 /64 network. It starts over when it signs in,
+or an hour after its last wrong PIN. All senders together get 20 wrong PINs a
+minute and 100 an hour; past that, everyone waits. During a wait, a sign-in
+gets 429, with the seconds left in `retryAfter`, and the PIN is not looked at.
+A body with no `pin` string in it counts as a wrong PIN.
+
+### Limits
+
+| What | Limit |
+|---|---|
+| HTTP connections open at once | 64, and 16 from one address |
+| WebSockets open at once | 32, and 8 from one address |
+| Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
+| A request's body, and a WebSocket message or frame | 64 KiB |
+| Reads of `/api/v1/state` and its sections | 5 a second from one address |
+| Rows in one library page | 200 |
+| JSON nested in JSON | 200 levels |
+
+A body over 64 KiB gets 413. A request over 256 KiB is not read to its end or
+answered, and its connection is closed when its time runs out.
+
+A connection over the limit is closed. When all 64 HTTP connections are
+taken, a client with fewer than the one with the most takes the place of that
+client's oldest. A connection left idle for 10 seconds is closed too, so be
+ready to open another.
+
+A WebSocket over the limit is closed as it opens, with close code 1008. One
+that sends a message over 64 KiB is closed with 1009.
+
+## Ids
+
+| What | Its id |
+|---|---|
+| A song, a Freeform item, a Bible, a web page, a service, a service's item, a folder | 32 lower-case hex digits. The same on every computer the library is synced to. It lasts as long as the record does: a song deleted and imported again has a new id. |
+| A media file (`filename`) | The name the library stores it under. It never changes, even when the file is renamed or moved to another folder in the app, and it is the same on every computer. |
+| A stack | A string, in the `stacks` section. The stack a library starts with is `main`. |
+| An output | A string, in the `outputs` section. |
+| A live source | A string, in the `live-sources` list. |
+
+Take ids from the state and the library lists. Do not make them up, or read
+anything into them.
+
+An argument names a thing by its own noun: `song`, `service`, `item`,
+`stack`. The same word is used in the state. A thing's own id is always `id`.
+An item's id names it only while its service is open.
+
+## Stacks, tabs and sides
+
+### `stack`
+
+The state shows one stack at a time: the sections `program`, `preview` and
+the four that go with them are of one stack. The items marked `live` and
+`cued` in `rundown` are those of that stack too. Which stack it is depends on
+how you ask:
+
+| | Without `stack` | With `stack` |
+|---|---|---|
+| WebSocket | The connection's own tab. | There is no `stack` to send for the state: `tab.select` changes the tab. |
+| `GET /api/v1/state` | The console's tab: the stack the operator is looking at. | That stack. |
+
+For commands:
+
+- `slide.*`, `playback.*`, `webPage.back` and `webPage.reload` work the
+  connection's tab on a WebSocket, and the console's tab over HTTP. With
+  `stack`, they work that stack, and no tab moves.
+- The commands that play something (`song.play`, `video.play` and so on) send
+  it to `stack`. Without it, it goes where the console would send it: to the
+  stack the operator chose in Send to, or else to the stack that kind of
+  content plays on.
+- `rundown.play` sends the item to the stack chosen for it, or else to the
+  stack its type plays on.
+- `stack.*` must name its stack.
+
+The operator can change the tab at any time. A program that must always work
+the same stack should name it.
+
+### A connection's tab
+
+A WebSocket starts on the console's tab, or on the stack in `?tab=` when it
+was opened with one. From then on its tab is its own: moving it moves nobody
+else's, and the console's does not move it.
+
+The tab moves when the connection sends `tab.select`, and when something it
+plays lands on another stack. While nothing is live or cued on the tab's
+stack, the state shows the frontmost stack that holds something. The next
+command then works that stack, and the tab moves to it. `program.stack` always
+says which stack is shown.
+
+Over HTTP there is no tab to keep. `tab.select` is refused.
+
+### `side`
+
+A stack has two sides: `program`, what is live, and `preview`, what is cued.
+Commands that take `side` work `program` without it. `preview` is refused on
+a stack without a Preview.
+
+What a play sends is cued on a stack with a Preview, and live on one without.
+`stack.take` then puts it live. Read `hasPreview` in the `stacks` section.
+
+## HTTP routes
+
+Every answer is JSON, except a picture. Every route but `hello` and `sign-in`
+needs a sign-in.
+
+| Route | What it answers |
+|---|---|
+| `GET /api/v1/hello` | The version, and whether you need to sign in. |
+| `POST /api/v1/sign-in` | Takes the PIN and sets the cookie. See [Signing in](#signing-in). |
+| `GET /api/v1/schema` | Every command and every section, as data. |
+| `GET /api/v1/state` | The whole state. |
+| `GET /api/v1/state/<section>` | One section of it. |
+| `POST /api/v1/commands/<name>` | Runs a command. |
+| `GET /api/v1/library/<kind>` | A page of a library list. See [The library](#the-library). |
+| `GET /api/v1/thumbs/...` | A picture. See [Pictures](#pictures). |
+| `GET /api/v1/ws` | The WebSocket. See [The WebSocket](#the-websocket). |
+
+A `POST` must have `Content-Type: application/json`, even when it has no
+body.
+
+### `GET /api/v1/hello`
+
+```json
+{"version": 1, "needsPin": true, "signedIn": false}
+```
+
+`needsPin` says that a PIN is set. `signedIn` says that this request may use
+the API: it carried a good cookie, or no PIN is set.
+
+### `GET /api/v1/schema`
+
+The commands with their arguments, and the sections with their fields, with
+the types and descriptions that [Commands](#commands) and
+[Sections](#sections) below have.
+
+```
+{"version": 1,
+ "commands": [{"name", "description", "scope", "args": [{"name", "type", "required", "description", "values"}]}],
+ "sections": [{"name", "description", "fields": [{"name", "type", "nullable", "description", "fields"}]}]}
+```
+
+An argument has `values` only when it must be one of a few strings. A field
+has `fields` only when its value is made of fields.
+
+### `GET /api/v1/state`
+
+```
+{"sections": {"show": {...}, "stacks": {...}, ...}}
+```
+
+`GET /api/v1/state/<section>` answers the section itself, without its name
+around it:
+
+```bash
+curl -b cookies.txt http://192.168.1.20:1844/api/v1/state/show
+```
+
+```json
+{"blank": false, "frozen": false, "takeFadeMs": 500}
+```
+
+`?stack=<id>` picks the stack, even one with nothing on it. An id that no
+stack has gets 404.
+
+Each read is work for the computer that runs the show, so one address may
+make 5 a second. After that it gets 429, with `Retry-After: 1`. To follow the
+show, use the WebSocket.
+
+### `POST /api/v1/commands/<name>`
+
+The body is an object with the command's arguments. It may be left out when
+there are none.
+
+```bash
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"stack": "main", "on": true}' \
+  http://192.168.1.20:1844/api/v1/commands/stack.blank
+```
+
+A command that ran is answered `{"ok": true}`. One that answers a question
+has its answer in `data`; see [What commands answer](#what-commands-answer).
+One that did not run is answered with the error's status and
+
+```json
+{"ok": false, "code": "refused", "error": "Nothing is live on that stack."}
+```
+
+## Errors
+
+Every error has a `code` for your program, and an `error` in words for a
+person. The words can change, and may be in the language the app runs in.
+Test the `code`.
+
+| `code` | Status | Meaning |
+|---|---|---|
+| `invalid_args` | 400 | An argument is missing, unknown, of the wrong type or not one of those allowed; the body is not a JSON object; or a `POST` has no JSON `Content-Type`. |
+| `unauthorized` | 401 | You are not signed in, or the PIN was wrong. |
+| `forbidden` | 403 | The request's address, `Host` or `Origin` is not one the server answers, or another site's page made it. |
+| `unknown_command` | 404 | No command has that name. |
+| `not_found` | 404 | No section, stack, library list or picture has that name. |
+| `refused` | 409 | The command is right, but cannot be done now. `error` says why: the song is gone, nothing is live there. |
+| `too_large` | 413 | The body is over 64 KiB. |
+| `too_many` | 429 | You asked again too soon: wrong PINs, or reads of the state. |
+| `failed` | 500 | Something went wrong in the app. |
+| `busy` | 503 | Too many pictures are waiting to be drawn. `Retry-After: 1` says when to ask again. |
+
+Over HTTP, an error's body is `{"error": "...", "code": "..."}`. A command
+that did not run also has `"ok": false`. A sign-in that must wait also has
+`retryAfter`, in seconds.
+
+On the WebSocket, the `ack` of a command that did not run has `error` and
+`code`. The statuses are HTTP's alone.
+
+A path that has no route, or a route asked with the wrong method, gets a bare
+404 with no JSON. So does a WebSocket opened at any path but `/api/v1/ws`. A
+WebSocket that is turned down, because of its sign-in, `Host` or `Origin`,
+gets a bare 403: ask `GET /api/v1/hello` whether you are signed in.
+
+## The WebSocket
+
+Connect to `ws://<address>:<port>/api/v1/ws`, with the cookie. Add
+`?tab=<stack>` to start on a stack of your choice; one that does not exist is
+ignored. Every message, both ways, is a text message that holds one JSON
+object with a `type`. Binary messages are not read.
+
+### What the server sends
+
+`hello`, once, first:
+
+```json
+{"type": "hello", "version": 1, "boot": "9c41f2ab77d0e615", "tickSec": 10.0, "caps": []}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | The API's version. |
+| `boot` | Names this run of the server: another after a restart. See [Pictures](#pictures). |
+| `tickSec` | How often a `tick` is sent, in seconds. |
+| `caps` | What this build can do that others may not. It is empty now. |
+
+`snapshot`, next, and after each `resync`: every section.
+
+```
+{"type": "snapshot", "rev": 12, "sections": {"show": {...}, "stacks": {...}, ...}}
+```
+
+`patch`, whenever something changes that this connection can see: the
+sections that changed, each whole. Put each in place of the one you had.
+
+```
+{"type": "patch", "rev": 13, "sections": {"program": {...}}}
+```
+
+Changes are gathered for up to 50 ms, so one patch can hold several. `rev`
+only goes up, and it can skip numbers.
+
+`ack`, once for each `cmd`:
+
+```json
+{"type": "ack", "id": "7", "ok": true}
+```
+
+It has the `id` of the `cmd`. It has `data` when the command answers a
+question, and `error` and `code` when `ok` is false. The patch that shows
+what a command changed can come before its `ack` or after it.
+
+`tick`, every `tickSec` seconds:
+
+```json
+{"type": "tick"}
+```
+
+`error`, when what you sent was not a message the server knows:
+
+```json
+{"type": "error", "text": "malformed message"}
+```
+
+### What a client sends
+
+`cmd` runs a command:
+
+```json
+{"type": "cmd", "id": "7", "name": "slide.next", "args": {"stack": "main"}}
+```
+
+`id` is a string of your choice, to know the `ack` by. A number is not read:
+the `ack` then has an empty `id`. `args` may be left out when there are none.
+
+`resync` asks for a `snapshot`:
+
+```json
+{"type": "resync"}
+```
+
+### Staying connected
+
+With each `tick`, the server pings the connection. One that leaves two pings
+in a row unanswered is closed. WebSocket libraries and browsers answer pings
+by themselves.
+
+When you have heard nothing for two and a half ticks, the connection is gone,
+even if your library still says it is open. Connect again, with `?tab=` to
+keep your tab, and start from the new `snapshot`. Commands that had no `ack`
+may or may not have run.
+
+## Commands
+
+Read [Stacks, tabs and sides](#stacks-tabs-and-sides) first. It says what
+`stack` and `side` mean, and what happens without them.
+
+An argument sent as `null` counts as not sent. An argument the command does
+not have is an error, so a typing mistake does not go unseen. Positions
+(`line`, `index`) count from 0.
+
+The types are `int` (a whole number from -2^31 to 2^31-1, with no fraction
+or exponent: `5`, not `5.0`), `number`, `bool`, `string` and `string[]` (a
+list of strings).
+
+A command's scope says what kind of thing it does: `read` answers a question
+or moves only your own tab, `control` runs the show, and `rundown` changes
+services and their items.
+
+### Good to know
+
+**Slides.** `slide.next` at the last slide and `slide.previous` at the first
+do nothing, and are not refused. They are answered the same where nothing is
+live. `slide.goTo` is refused for a line that is not there.
+
+**Blank and freeze.** An output's blank covers all of that output. A stack's
+blank covers that stack on every output. Freeze works the same way, and holds
+the picture. Blank wins over freeze, and media plays on under a blank. Send
+`on` to say which you want; asking for what it already is succeeds. Without
+`on`, it changes to the other. `show.blank` and `show.freeze` work every
+output that is on, except those set not to follow them. A stack with nothing
+live on it can be unblanked and unfrozen, but not blanked or frozen. What
+`stack.blank` blanks with `"side": "preview"` is still blank when it is taken
+live.
+
+**Takes.** `stack.take` puts what is cued live, at the line it was cued at.
+What was live goes back to the Preview, at the line it had reached. With
+nothing cued, the stack is emptied and what was live waits in the Preview. It
+is refused for a stack without a Preview, and for one with nothing on either
+side. `durationMs`, `direction` and `easing` need a `transition`. A stack that
+had nothing live, or that is left with nothing, cuts whatever `transition`
+says.
+
+**Video and sound.** `playback.*` works both, live or cued. Sound that is
+cued is heard only on the console's Listen output.
+
+**Numbers out of range.** `show.setTakeFade` takes 100 to 10000 ms,
+`stack.setAutoAdvance` 1 to 3600 seconds and `stack.take` 0 to 60000 ms. A
+number outside is brought to the nearest end, not refused.
+
+**Playing a file or a place in it.** `image.play`, `video.play` and
+`audio.play` do not check that the library has the `filename`: with a wrong
+one, they succeed and nothing shows. `rundown.play` and `imageFolder.play`
+start at the beginning when `line` is past the end.
+
+**Sections.** The console plays a whole section from its divider. While it
+does, `autoAdvance` has the section's time for the stack its item is on. It
+is off there while a video or sound plays to its end, and `loop` is false
+even when the section starts again at its end. Setting that stack's
+auto-advance, or playing something else on it, stops the section.
+
+**Services.** `service.open` and `service.close` clear every stack.
+`service.delete` cannot be undone. The `rundown.add...` commands need an open
+service; an `index` past the end adds at the end. `rundown.reorder` needs the
+id of every item. `rundown.link` needs two or more.
+
+### What commands answer
+
+Two commands have `data` in their answer.
+
+`bible.resolve`, for a reference it found:
+
+```json
+{
+  "found": true,
+  "bible": "0f3a5c7e9b1d2f4a6c8e0b2d4f6a8c0e",
+  "book": "John",
+  "chapter": 3,
+  "verseStart": 16,
+  "verseEnd": 16,
+  "reference": "John 3:16",
+  "verses": [{"verse": 16, "text": "For God so loved the world..."}]
+}
+```
+
+For one it did not find, the command still succeeds. `data` is
+`{"found": false, "message": "..."}`, with the reason in words. With a `bible`
+that is not in the library, it is refused.
+
+`bible.suggestBooks`, for a reference being typed, at most 12 books:
+
+```json
+{"books": [{"name": "1 Corinthians", "reference": "1 Corinthians 13:4"}]}
+```
+
+`reference` is what was typed, with the book in place of the part that stood
+for it. `books` is empty when nothing fits, or when the one book that fits is
+already typed in full.
+
+## Command reference
+
+<!-- commands: made by tools/api_docs.py -->
+
+### `slide.next`
+
+Go to the next slide, or the next build on it. At the end, nothing happens. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `slide.previous`
+
+Go back one slide or build. At the start, nothing happens. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `slide.goTo`
+
+Go to a line, or to a picture in a picture folder. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `line` | int | yes | The line, or the picture in a picture folder, counted from 0. |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `playback.play`
+
+Play the video or sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `playback.pause`
+
+Pause it. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `playback.seek`
+
+Move to a time in it. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `positionSec` | number | yes | The time to move to, in seconds. |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `playback.restart`
+
+Play it from the start. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+
+### `webPage.back`
+
+Go back to the page before. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+
+### `webPage.reload`
+
+Load the live page again. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+
+### `show.blank`
+
+Blank every output that is not exempt. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `show.freeze`
+
+Freeze every output that is not exempt. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `show.clearBlankFreeze`
+
+Lift every blank and freeze, on outputs and stacks. Scope: `control`.
+
+### `show.clear`
+
+Clear every stack. Scope: `control`.
+
+### `show.setTakeFade`
+
+Set how long this computer's Fade takes. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `durationMs` | int | yes | The length, in milliseconds. |
+
+### `output.blank`
+
+Blank one output. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `output.freeze`
+
+Freeze one output. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `stack.blank`
+
+Blank one stack, or what is cued on it. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `stack.freeze`
+
+Freeze one stack. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `stack.take`
+
+Take what is cued live. What was live goes back to the Preview. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `transition` | string | no | cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, the theme's. |
+| `durationMs` | int | no | How long transition takes, in milliseconds: 500 without it, at most 60000. |
+| `direction` | string | no | Where transition comes from: right (the default), left, up or down. |
+| `easing` | string | no | How transition moves: ease_in_out (the default) or linear. |
+
+### `stack.clear`
+
+Clear what is live on a stack, or what is cued. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `side` | `program` or `preview` or `either` | no | What is live (program, the default), what is cued (preview), or what is live and, with nothing live, what is cued (either). |
+
+### `stack.setAutoAdvance`
+
+Change a stack's auto-advance. What is left out stays as it is. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `enabled` | bool | no | Whether it runs. |
+| `intervalSec` | int | no | How long each slide stays, in seconds: 1 to 3600. |
+| `loop` | bool | no | At the end, start again. |
+
+### `tab.select`
+
+Choose the stack this connection follows. WebSocket only. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+
+### `song.play`
+
+Play a song. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `song` | string | yes | The song's id. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `bible.play`
+
+Play a Bible passage. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `bible` | string | yes | The Bible's id. |
+| `book` | string | yes | The book, as the Bible names it. |
+| `chapter` | int | yes | The chapter. |
+| `verseStart` | int | yes | The first verse. |
+| `verseEnd` | int | yes | The last verse. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `freeform.play`
+
+Play a Freeform item. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `freeform` | string | yes | The Freeform item's id. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `image.play`
+
+Show an image. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `imageFolder.play`
+
+Show a folder of images. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `line` | int | no | The picture to start at, counted from 0. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `video.play`
+
+Play a video. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `loop` | bool | no | Start again at the end. Off without it. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `audio.play`
+
+Play a sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `loop` | bool | no | Start again at the end. Off without it. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `webPage.play`
+
+Show a web page. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | string | yes | The web page's id. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `liveSource.play`
+
+Show a live source. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `source` | string | yes | The source's id, as the library lists it. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+
+### `bible.resolve`
+
+Read a typed reference and return its passage. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `bible` | string | yes | The Bible's id. |
+| `reference` | string | yes | The reference, as typed. |
+
+### `bible.suggestBooks`
+
+Return the books a reference being typed could mean. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `bible` | string | yes | The Bible's id. |
+| `reference` | string | yes | The reference, as typed so far. |
+
+### `service.open`
+
+Open a service. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+
+### `service.close`
+
+Close the open service. Scope: `control`.
+
+### `service.rename`
+
+Rename a service. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+| `name` | string | yes | Its new name. |
+
+### `service.delete`
+
+Delete a service. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+
+### `rundown.play`
+
+Play an item. A divider is refused. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+| `line` | int | no | The line to start at, counted from 0. |
+
+### `rundown.addSong`
+
+Add a song. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `song` | string | yes | The song's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addBible`
+
+Add a Bible passage. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `bible` | string | yes | The Bible's id. |
+| `book` | string | yes | The book, as the Bible names it. |
+| `chapter` | int | yes | The chapter. |
+| `verseStart` | int | yes | The first verse. |
+| `verseEnd` | int | yes | The last verse. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addFreeform`
+
+Add a Freeform item. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `freeform` | string | yes | The Freeform item's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addFreeformFolder`
+
+Add a Freeform folder. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addImage`
+
+Add an image. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addImageFolder`
+
+Add an image folder. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addVideo`
+
+Add a video. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addVideoFolder`
+
+Add a video folder. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addDivider`
+
+Add a divider. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `title` | string | no | What the divider says. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.remove`
+
+Remove an item. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+
+### `rundown.move`
+
+Move an item to a place. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+| `index` | int | yes | Its new place, counted from 0. |
+
+### `rundown.reorder`
+
+Put every item in this order. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `items` | string[] | yes | Every item's id, in the new order. |
+
+### `rundown.setStack`
+
+Choose the stack an item plays on. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+| `stack` | string | no | The stack's id. Without it, the item goes by its type. |
+
+### `rundown.link`
+
+Link items so they play together. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `items` | string[] | yes | The items' ids. |
+
+### `rundown.unlink`
+
+Take an item out of its link. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+<!-- end of commands -->
+
+## Sections
+
+The state is in sections, so that a small change is a small message.
+
+Where there is none of something, the value is `null`, never -1. A field
+whose type ends in `or null` can be `null`, as can each entry of an
+`(int or null)[]`.
+A `map of` something is an object whose keys are ids: of outputs, or of stacks
+in `autoAdvance`. In the tables, `list[].id` is the `id` of each entry of
+`list`, and `stacks.<id>.loop` the `loop` of each entry of `stacks`.
+
+Stacks are listed from the back to the front: the last is drawn over the
+others. Outputs that are switched off in Settings are left out everywhere.
+
+For a captioning tool, `program.slideText` and `program.nextSlideText` have
+the words as the primary output divides them. They stay while the output is
+blank. To hide them then, look at `blank` in `outputs` and in `stacks`.
+
+To know what each output shows, go by `slides`: outputs can divide the same
+lines into different slides. In `program`, it has the slide each output is on.
+In `programLines`, it has the slide of each line.
+
+While a video or sound plays, `program` is sent up to four times a second,
+for its `positionSec`.
+
+<!-- sections: made by tools/api_docs.py -->
+
+### `show`
+
+What is true of the whole show.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `blank` | bool | Every output that is not exempt is blank. |
+| `frozen` | bool | Every output that is not exempt is frozen. |
+| `takeFadeMs` | int | How long this computer's Fade takes. |
+
+### `stacks`
+
+Every stack, and what it holds.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `list` | object[] | The stacks, in order. |
+| `list[].id` | string | The stack's id. |
+| `list[].name` | string | Its name. |
+| `list[].icon` | string | Its icon's name. |
+| `list[].iconUrl` | string | Its icon, as an SVG data URL. |
+| `list[].iconUrlIdle` | string | Its icon, drawn for an unselected tab. |
+| `list[].iconUrlActive` | string | Its icon, drawn for the selected tab. |
+| `list[].hasPreview` | bool | What is sent to it waits in a Preview until it is taken. |
+| `list[].live` | bool | Something is live on it. |
+| `list[].cued` | bool | Something is cued in its Preview. |
+| `list[].blank` | bool | It is blank. |
+| `list[].frozen` | bool | It is frozen. |
+| `list[].previewBlank` | bool | What is cued will go live blank. |
+
+### `outputs`
+
+The outputs that are on.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `primary` | string or null | The primary output's id: the first output that is on, or the first output when none is. |
+| `list` | object[] | The outputs, in order. |
+| `list[].id` | string | The output's id. |
+| `list[].name` | string | Its name. |
+| `list[].blank` | bool | It is blank. |
+| `list[].frozen` | bool | It is frozen. |
+
+### `rundown`
+
+The open service and its items.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `service` | object or null | The open service. |
+| `service.id` | string | The service's id. |
+| `service.name` | string | Its name. |
+| `items` | object[] | The items, in order. |
+| `items[].id` | string or null | The item's id. |
+| `items[].title` | string | Its title. |
+| `items[].type` | string | What it is: song, bible, freeform, image, video, audio, web, live or divider. |
+| `items[].number` | int or null | Its number as shown, counted from 1; null for a divider. |
+| `items[].live` | bool | It is live on the tab. |
+| `items[].cued` | bool | It is cued on the tab. |
+| `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
+| `items[].alsoPlay` | string[] | The items that go live with it. |
+| `items[].filename` | string or null | An image's file. |
+
+### `autoAdvance`
+
+Each stack's auto-advance.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stacks` | map of object | The settings, by the stack's id. |
+| `stacks.<id>.enabled` | bool | It is running. |
+| `stacks.<id>.intervalSec` | int | How long each slide stays, in seconds. |
+| `stacks.<id>.loop` | bool | At the end, it starts again. |
+
+### `program`
+
+What is live on the tab.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack this is. |
+| `content` | string or null | What it holds: song, bible, freeform, image, video, audio, web or live; null for nothing. |
+| `title` | string or null | Its title. |
+| `item` | string or null | The item of the open service it came from. |
+| `gallery` | bool | A Freeform item shown as a gallery: each line is a slide. |
+| `line` | int or null | The current line, or picture of a picture folder. |
+| `lineCount` | int | How many there are. |
+| `step` | int | The slide's current build, counted from 0. |
+| `stepCount` | int | How many builds the slide has: 1 for none. |
+| `slides` | map of int | The slide each output shows, by the output's id. |
+| `slideText` | object or null | The words of the slide the primary output shows, whether or not it is blank. Null for what has no lines of words, or none on that output. |
+| `slideText.text` | string | The slide's lines, a newline between them. |
+| `slideText.label` | string or null | The first line's label, as v1, c2 or 3:16. |
+| `nextSlideText` | object or null | The same of the slide after it; null on the last. |
+| `nextSlideText.text` | string | The slide's lines, a newline between them. |
+| `nextSlideText.label` | string or null | The first line's label, as v1, c2 or 3:16. |
+| `filename` | string or null | The picture showing. |
+| `playback` | object or null | The video or sound. |
+| `playback.playing` | bool | It is playing, not paused. |
+| `playback.positionSec` | number | Where it is, in seconds. Sent at most four times a second. |
+| `playback.durationSec` | number | Its length, in seconds; 0 until it is known. |
+| `web` | object or null | The web page. |
+| `web.url` | string or null | The address it is on now. |
+| `web.loading` | bool | It is still loading. |
+| `web.problem` | string or null | Why it does not show. |
+| `web.canGoBack` | bool | There is a page before this one. |
+| `liveSource` | object or null | The live source. |
+| `liveSource.problem` | string or null | Why it does not show. |
+| `liveSource.lost` | bool | Its picture stopped coming. |
+| `pictureRevision` | int or null | Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else. |
+
+### `programLines`
+
+The lines of what is live.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack whose lines these are. |
+| `build` | int | Changes whenever the slides do. |
+| `lines` | object[] | The lines, in order. |
+| `lines[].text` | string | The line's words; empty for an empty line. |
+| `lines[].label` | string or null | Its label, as v1, c2 or 3:16. |
+| `slides` | map of int[] | For each output, by its id, the slide each line is on. |
+| `next` | (int or null)[] | For each line, the line slide.next goes to; null at the end. |
+| `previous` | (int or null)[] | For each line, the line slide.previous goes to; null at the start. |
+
+### `programImages`
+
+The picture folder that is live.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `folderName` | string or null | The folder's name; null for a single image. |
+| `filenames` | string[] | The pictures, in order. |
+| `index` | int or null | The picture showing; null when there are none. |
+
+### `preview`
+
+What is cued on the tab. Its fields are program's.
+
+Fields: those of [`program`](#program).
+
+### `previewLines`
+
+The lines of what is cued.
+
+Fields: those of [`programLines`](#programlines).
+
+### `previewImages`
+
+The picture folder that is cued.
+
+Fields: those of [`programImages`](#programimages).
+<!-- end of sections -->
+
+## The library
+
+`GET /api/v1/library/<kind>` answers one page of a list:
+
+```bash
+curl -b cookies.txt 'http://192.168.1.20:1844/api/v1/library/songs?q=grace&limit=2'
+```
+
+```json
+{
+  "total": 14,
+  "offset": 0,
+  "rows": [
+    {"type": "item", "id": "5f0c1d7e9a3b4c62810f2d4e6a7b8c9d", "title": "Amazing Grace", "authors": "John Newton", "matchedLine": null},
+    {"type": "item", "id": "a17c3e5092b84d6f8e0a1c2b3d4e5f60", "title": "Come Thou Fount", "authors": null, "matchedLine": "Streams of mercy, never ceasing, call for songs of grace"}
+  ]
+}
+```
+
+Every kind takes `offset` (0 without it) and `limit` (1 to 200, 50 without
+it). `total` counts every row that matches, not only those on the page. A
+number that cannot be read counts as not sent. In the query, `+` is a space,
+as in a web form; write a plus sign as `%2B`.
+
+`q` searches the whole list, not only the page. In a list with folders, it
+searches the folder listed and not those inside it.
+
+| Kind | Parameters | Fields of a row |
+|---|---|---|
+| `songs` | `q` | `id`, `title`, `authors`, `matchedLine` |
+| `freeform` | `folder`, `q` | `id`, `name` |
+| `bibles` | `q` | `id`, `name` |
+| `bible-books` | `bible`, `q` | `book` |
+| `bible-chapters` | `bible`, `book` | `chapter` |
+| `bible-verses` | `bible`, `book`, `chapter` | `verse`, `text` |
+| `images`, `videos`, `audio` | `folder`, `q` | `filename`, `title` |
+| `web-pages` | `folder`, `q` | `id`, `name`, `url`, `revision` |
+| `live-sources` | `q` | `id`, `kind`, `kindLabel`, `name`, `detail`, `signal`, `live`, `url`, `revision` |
+| `services` | `tag`, `q` | `id`, `name`, `serviceAt`, `createdAt`, `tags`, `open` |
+| `service-tags` | `q` | `name`, `count` |
+
+Every row also has a `type`: `item`, or `folder` for a folder, which has only
+`id` and `name`. Folders come first. `folder` names the folder to list; without
+it, the top level is listed. A folder or a Bible that is not in the library
+has an empty list. A kind that is not in the table gets 404.
+
+- **`songs`** is searched as the console searches: by title, authors,
+  songbooks, topics, key and lyrics, with the best matches first.
+  `matchedLine` is the line of the lyrics that matched, for a song found by
+  its lyrics alone. `authors` and `matchedLine` can be null.
+- **`bibles`** leaves out those switched off in Settings. A Bible's books
+  have the names that it gives them; send them back as they are.
+- **`live-sources`** lists the cameras, inputs and NDI sources found now, and
+  the saved streams. `kind` is `ndi`, `device`, `decklink` or `stream`, and
+  `kindLabel` is the same in words. `detail` says the size and rate, when they
+  are known. `signal` is `ok`, `lost`, or null when it is not known. `live`
+  says that it is on a stack. `url` is a stream's address, and null for the
+  others. The app looks for sources only while somebody wants the list, for 5
+  seconds after each read. The first read can be short: read again within that
+  time.
+- **`services`** has the newest first, by `serviceAt`, and those with no date
+  last. `serviceAt` is when the service is held, and can be null. It and
+  `createdAt` are the computer's local time, as `2026-12-20T10:00:00`. `tag`
+  keeps the services with that tag, in any case. `q` searches names and tags.
+  `open` marks the open service.
+- **`service-tags`** lists each tag in use, with how many services have it.
+
+`revision` is for the row's picture; see below.
+
+## Pictures
+
+| Route | Picture |
+|---|---|
+| `GET /api/v1/thumbs/output/<output>` | What an output shows, or a slide. PNG. |
+| `GET /api/v1/thumbs/media/images/<filename>`, `.../media/videos/<filename>` | An image, or a frame of a video. JPEG. |
+| `GET /api/v1/thumbs/freeform/<id>` | The first slide of a Freeform item. PNG. |
+| `GET /api/v1/thumbs/web-page/<id>` | A web page as it last looked. JPEG. |
+| `GET /api/v1/thumbs/live-source/<id>` | A live source, a moment ago. JPEG. |
+
+A picture that does not exist gets 404. A web page or a live source has none
+until the app has made one.
+
+Percent-encode what goes into the path. A live source's `id` must be encoded
+twice, because it can hold slashes: `stream:srt://cam:9000` is
+`stream%253Asrt%253A%252F%252Fcam%253A9000`.
+
+All take:
+
+| Parameter | Meaning |
+|---|---|
+| `width` | 160, 320 or 640 pixels. Any other width goes up to the next of these, or down to 640. 320 without it. |
+| `revision` | Any text that changes when the picture does. |
+
+`thumbs/output` also takes:
+
+| Parameter | Meaning |
+|---|---|
+| `slide` | The slide to draw, counted from 0. Without it, the picture is what the output shows now, every stack together. |
+| `stack` | The stack the slide is of. Without it, or when there is no such stack, the console's tab. |
+| `side` | `preview` for a slide of what is cued. Without `slide`, its current slide. |
+
+### `revision`
+
+The server keeps the pictures it made, and gives the same one again for the
+same URL. So **a picture that may have changed must be asked for with a new
+`revision`**. Without one, you can get an old picture. With one, the answer
+may be cached for good (`Cache-Control: private, max-age=31536000,
+immutable`).
+
+| Picture | A good `revision` |
+|---|---|
+| A slide | `build` of `programLines`, or of `previewLines` |
+| An output with a video, a web page or a live source on it | `pictureRevision` of `program` |
+| Any output, once in a while | The time |
+| A web page, a live source | `revision` of its row |
+| An image, a video, a Freeform item | None, or the time if it may have been edited |
+
+`build`, `pictureRevision` and a live source's `revision` count from the
+start again when the app restarts. If you keep pictures longer than that, put
+`boot` of the WebSocket's `hello` in front of them.
+
+For example, the third slide of what is live on `main`, when
+`programLines.build` is 41 and the output's id is `0c9d2e71`:
+
+```
+/api/v1/thumbs/output/0c9d2e71?stack=main&slide=2&width=640&revision=9c41f2ab77d0e615-41
+```
+
+Pictures of outputs and Freeform items are drawn in turn: 32 at once, then 40
+a second. A request waits for its picture. When 512 are waiting, the next gets
+503.
+
+## Versions
+
+The version is in the path, `/api/v1/`, and in both `hello`s.
+
+In version 1, things are only added. A new release of the app can add
+commands, optional arguments, fields, sections, kinds of message, library
+lists and routes, error codes, and entries in `caps`. What is in this document
+keeps its name and its meaning. Renaming or removing anything, or changing
+what it means, makes version 2.
+
+So a client must:
+
+- ignore fields, sections, kinds of message and `caps` that it does not know;
+- allow for a new value where a field names a kind of thing, such as
+  `content`, an item's `type` or an error's `code`;
+- test an error by its `code`, not its words.

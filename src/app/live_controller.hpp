@@ -51,9 +51,6 @@ public:
                    const LiveLibraryController& live_library,
                    QObject* parent = nullptr);
 
-    /// "song", "bible", "service", "freeform", "video", "audio", "image",
-    /// "web", "live" or "empty".
-    [[nodiscard]] QString mode() const;
     /// Every output not exempt is blank (frozen): what the web remote's
     /// Blank and Freeze show.
     [[nodiscard]] bool global_blank() const { return session_.global_blank(); }
@@ -69,11 +66,11 @@ public:
         return title_of_stack(session_.focused_stack().program);
     }
 
+    /// Play a rundown row, from ``line``.
     Q_INVOKABLE bool selectServiceItem(int index,
                                        bool live = false,
-                                       const QString& stack_id = QString());
-    bool next_slide_on_stack(const QString& stack_id);
-    bool jump_to_line_on_stack(const QString& stack_id, int line_index);
+                                       const QString& stack_id = QString(),
+                                       int line = 0);
     /// Rundown plan: item pin, then type default. Ignores the armed target button.
     Q_INVOKABLE QString resolvePlannedStack(const QString& item_type,
                                             const QString& item_override = QString()) const;
@@ -81,6 +78,9 @@ public:
     /// Blank or freeze every output not exempt (``Session::toggle_global_blank``).
     Q_INVOKABLE void toggleGlobalBlank();
     Q_INVOKABLE void toggleGlobalFreeze();
+    /// The same, or lift it, whatever they are now.
+    void set_global_blank(bool on);
+    void set_global_freeze(bool on);
     /// Blank or freeze the output ``output_id``.
     Q_INVOKABLE bool toggleOutputBlank(const QString& output_id);
     Q_INVOKABLE bool toggleOutputFreeze(const QString& output_id);

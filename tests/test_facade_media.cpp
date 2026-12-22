@@ -86,7 +86,8 @@ TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
     REQUIRE(facade.library_show().program()->totalLines() == 2);
     REQUIRE(facade.library_show().program()->lines()->rowCount() == 2);
     REQUIRE(facade.library_show().program()->lineCursor() == 1);
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("image"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Image);
     REQUIRE(facade.library_show().program()->jumpToLine(0));
     CHECK(facade.library_show().program()->lineCursor() == 0);
     REQUIRE(facade.library_show().program()->nextSlide());

@@ -563,13 +563,6 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-bool StackController::next_service_slide()
-{
-    return guarded_change(*this, __func__,
-                          [&] { return session_.next_service_slide(); },
-                          [this] { emit liveChanged(false); });
-}
-
 QString StackController::setAutoAdvance(const QString& stack_id,
                                         bool enabled,
                                         int interval_sec,

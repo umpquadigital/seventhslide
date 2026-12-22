@@ -28,51 +28,6 @@
 
 namespace seventhslide::session {
 
-/// Operator-facing play context. Derived from ContentKind: a rundown row
-/// reports Service. Not a second content vocabulary.
-enum class SessionMode {
-    Song,
-    Bible,
-    Service,
-    Freeform,
-    Video,
-    Audio,
-    Image,
-    Web,
-    Live,
-    Empty,
-};
-
-[[nodiscard]] constexpr SessionMode session_mode_for(model::ContentKind kind,
-                                                     bool from_service) noexcept
-{
-    if (from_service) {
-        return SessionMode::Service;
-    }
-    switch (kind) {
-    case model::ContentKind::Song:
-        return SessionMode::Song;
-    case model::ContentKind::Bible:
-        return SessionMode::Bible;
-    case model::ContentKind::Freeform:
-        return SessionMode::Freeform;
-    case model::ContentKind::Video:
-        return SessionMode::Video;
-    case model::ContentKind::Audio:
-        return SessionMode::Audio;
-    case model::ContentKind::Image:
-        return SessionMode::Image;
-    case model::ContentKind::Web:
-        return SessionMode::Web;
-    case model::ContentKind::Live:
-        return SessionMode::Live;
-    case model::ContentKind::Divider:
-    case model::ContentKind::Empty:
-        return SessionMode::Empty;
-    }
-    return SessionMode::Empty;
-}
-
 struct LiveFreeformContent {
     std::string name;
     freeform::Document document;
@@ -176,10 +131,6 @@ public:
     std::string id;
 
     [[nodiscard]] bool occupied() const noexcept;
-    [[nodiscard]] SessionMode mode() const noexcept
-    {
-        return session_mode_for(kind_, from_service_);
-    }
     [[nodiscard]] model::ContentKind content_kind() const noexcept { return kind_; }
     [[nodiscard]] bool has_build() const noexcept { return has_build_; }
     /// Changes with every build, and with ``set_scene_extras``. Unique across

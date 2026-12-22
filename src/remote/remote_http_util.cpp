@@ -31,10 +31,29 @@ QHttpServerResponse json_response(const nlohmann::json& body,
                                QByteArray::fromStdString(body.dump()), status);
 }
 
-QHttpServerResponse json_error(const std::string& message,
-                               QHttpServerResponse::StatusCode status)
+QHttpServerResponse::StatusCode status_of(ErrorCode code) noexcept
 {
-    return json_response(nlohmann::json{{"error", message}}, status);
+    using Status = QHttpServerResponse::StatusCode;
+    switch (code) {
+    case ErrorCode::UnknownCommand:
+    case ErrorCode::NotFound:
+        return Status::NotFound;
+    case ErrorCode::InvalidArgs: return Status::BadRequest;
+    case ErrorCode::Unauthorized: return Status::Unauthorized;
+    case ErrorCode::Forbidden: return Status::Forbidden;
+    case ErrorCode::Refused: return Status::Conflict;
+    case ErrorCode::TooLarge: return Status::PayloadTooLarge;
+    case ErrorCode::TooMany: return Status::TooManyRequests;
+    case ErrorCode::Busy: return Status::ServiceUnavailable;
+    case ErrorCode::Failed: return Status::InternalServerError;
+    }
+    return Status::InternalServerError;
+}
+
+QHttpServerResponse json_error(ErrorCode code, const std::string& message)
+{
+    return json_response(nlohmann::json{{"error", message}, {"code", error_name(code)}},
+                         status_of(code));
 }
 
 QString token_from(const QHttpServerRequest& request)
@@ -49,6 +68,14 @@ QString token_from(const QHttpServerRequest& request)
         }
     }
     return {};
+}
+
+bool is_json(const QHttpServerRequest& request)
+{
+    const QByteArray type =
+        request.headers().value(QHttpHeaders::WellKnownHeader::ContentType).toByteArray();
+    return type.split(';').constFirst().trimmed().compare("application/json", Qt::CaseInsensitive)
+           == 0;
 }
 
 bool same_origin(const QHttpServerRequest& request)

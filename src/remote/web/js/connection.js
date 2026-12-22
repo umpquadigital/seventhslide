@@ -11,7 +11,7 @@ let socket = null;
 // The reconnect waiting to start (dropped sets it), or 0.
 let reconnectTimer = 0;
 let backoff = 1000;
-// The server sends something at least every hello.tick seconds. A socket
+// The server sends something at least every hello.tickSec seconds. A socket
 // silent for this many ticks is gone, though the browser may not know it
 // (the computer or the phone left the network without closing it).
 const SILENT_TICKS = 2.5;
@@ -116,7 +116,7 @@ function connect() {
   const tab = focusedStackId() || sessionValue('ss_tab', '');
   if (tab) params.set('tab', tab);
   const q = params.toString() ? `?${params}` : '';
-  const ws = new WebSocket(`${proto}//${location.host}/ws${q}`);
+  const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws${q}`);
   socket = ws;
 
   ws.onopen = () => {
@@ -131,11 +131,11 @@ function connect() {
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg.type === 'hello') {
       state.boot = msg.boot || '';
-      silentAfter = (Number(msg.tick) || 0) * SILENT_TICKS * 1000;
+      silentAfter = (Number(msg.tickSec) || 0) * SILENT_TICKS * 1000;
     }
     heard();
     if (msg.type === 'snapshot' || msg.type === 'patch') {
-      Object.assign(state, msg.state || msg.sections);
+      Object.assign(state, msg.sections);
       // This device's stack tab, kept across a dropped connection and a
       // reload, so reconnecting does not move it to the console's.
       const shown = focusedStackId();
@@ -170,12 +170,12 @@ async function reconnect() {
   reconnectTimer = 0;
   let hello = null;
   try {
-    hello = await fetch('/api/hello').then((r) => r.json());
+    hello = await fetch('/api/v1/hello').then((r) => r.json());
   } catch { /* SeventhSlide is unreachable: keep trying */ }
   // Signed in again meanwhile (which connected), or asked for the PIN: this
   // answer is stale.
   if (socket || !$('gate').hidden) return;
-  if (hello && hello.needsPin && !hello.authed) {
+  if (hello && hello.needsPin && !hello.signedIn) {
     $('offline').hidden = true;
     showGate('Session expired. Enter the PIN again.');
     return;
@@ -207,12 +207,12 @@ function showApp() {
 async function boot() {
   let hello;
   try {
-    hello = await fetch('/api/hello').then((r) => r.json());
+    hello = await fetch('/api/v1/hello').then((r) => r.json());
   } catch {
     showGate('Cannot reach SeventhSlide.');
     return;
   }
-  if (!hello.needsPin || hello.authed) showApp();
+  if (!hello.needsPin || hello.signedIn) showApp();
   else showGate('');
 }
 
@@ -240,7 +240,7 @@ export function startConnection(handlers) {
     const timer = setTimeout(() => abort.abort(), SIGN_IN_TIMEOUT_MS);
     let res;
     try {
-      res = await fetch('/api/auth', {
+      res = await fetch('/api/v1/sign-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: $('gatePin').value }),

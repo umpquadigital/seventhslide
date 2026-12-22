@@ -41,10 +41,10 @@ test('a double-click puts a song live, once', async ({ remote, observer }) => {
   await expect(remote.lines.locator('.line-content')).toHaveText(GRACE);
   await expect(remote.currentWords).toHaveText(GRACE[0]);
   await expect(remote.title).toHaveText('Amazing Grace');
-  await observer.waitFor((s) => s.session.mode === 'song' && s.session.lineCursor === 0,
+  await observer.waitFor((s) => s.program.content === 'song' && s.program.line === 0,
     'the song to be live on its first line');
-  expect(remote.commands('playSong')).toEqual([
-    { name: 'playSong', args: { songId: remote.app.fixture.firstSongId } },
+  expect(remote.commands('song.play')).toEqual([
+    { name: 'song.play', args: { song: remote.app.fixture.firstSongId } },
   ]);
 });
 
@@ -55,22 +55,22 @@ test('a double-click on the selected song plays it once', async ({ remote, obser
   await remote.apart();
   // Its first click plays (the row is selected); the second does not again.
   await row.dblclick();
-  await observer.waitFor((s) => s.session.currentTitle === 'Amazing Grace', 'Amazing Grace live');
+  await observer.waitFor((s) => s.program.title === 'Amazing Grace', 'Amazing Grace live');
   await remote.letPass(300);
-  expect(remote.commands('playSong')).toHaveLength(1);
+  expect(remote.commands('song.play')).toHaveLength(1);
 });
 
 test('a click selects a song and a second click plays it', async ({ remote, observer }) => {
   const row = remote.libraryRow('Holy Holy Holy');
   await row.click();
   await expect(row).toHaveClass(/\bmarquee-selected\b/);
-  expect(remote.commands('playSong')).toEqual([]);
+  expect(remote.commands('song.play')).toEqual([]);
 
   // Apart, so it is not a double-click.
   await remote.apart();
   await row.click();
-  await observer.waitFor((s) => s.session.currentTitle === 'Holy Holy Holy', 'Holy Holy Holy live');
-  expect(remote.commands('playSong')).toHaveLength(1);
+  await observer.waitFor((s) => s.program.title === 'Holy Holy Holy', 'Holy Holy Holy live');
+  expect(remote.commands('song.play')).toHaveLength(1);
 });
 
 test('the lines of the live slide are marked, and the next slide\'s first', async ({ remote }) => {
@@ -88,31 +88,31 @@ test('Next and Previous move by slide, from the buttons and the keys', async ({ 
 
   await remote.next.click();
   await expect(remote.currentWords).toHaveText(GRACE[4]);
-  await observer.waitFor((s) => s.session.lineCursor === 4, 'line 4 live');
+  await observer.waitFor((s) => s.program.line === 4, 'line 4 live');
 
   // The last slide: Next has nowhere to go and sends nothing.
-  const sentBefore = remote.commands('nextSlide').length;
+  const sentBefore = remote.commands('slide.next').length;
   await remote.next.click();
   await expect(remote.currentWords).toHaveText(GRACE[4]);
-  expect(remote.commands('nextSlide')).toHaveLength(sentBefore);
+  expect(remote.commands('slide.next')).toHaveLength(sentBefore);
 
   // Previous goes to the line before the slide (the server says where).
   await remote.prev.click();
   await expect(remote.currentWords).toHaveText(GRACE[3]);
-  await observer.waitFor((s) => s.session.lineCursor === 3, 'line 3 live');
+  await observer.waitFor((s) => s.program.line === 3, 'line 3 live');
 
   await remote.page.keyboard.press('ArrowRight');
   await expect(remote.currentWords).toHaveText(GRACE[4]);
   await remote.page.keyboard.press('ArrowLeft');
   await expect(remote.currentWords).toHaveText(GRACE[3]);
-  await observer.waitFor((s) => s.session.lineCursor === 3, 'line 3 live again');
+  await observer.waitFor((s) => s.program.line === 3, 'line 3 live again');
 });
 
 test('clicking a line puts it live', async ({ remote, observer }) => {
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await remote.line(GRACE[6]).click();
   await expect(remote.currentWords).toHaveText(GRACE[6]);
-  await observer.waitFor((s) => s.session.lineCursor === 6, 'line 6 live');
+  await observer.waitFor((s) => s.program.line === 6, 'line 6 live');
 });
 
 test('Blank and Freeze act on every output and show it', async ({ remote, observer }) => {
@@ -121,30 +121,30 @@ test('Blank and Freeze act on every output and show it', async ({ remote, observ
 
   await remote.blank.click();
   await expect(remote.blank).toHaveClass(/\bis-blank\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => o.isBlank), 'every output blank');
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.blank), 'every output blank');
   await remote.blank.click();
   await expect(remote.blank).not.toHaveClass(/\bis-blank\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => !o.isBlank), 'no output blank');
+  await observer.waitFor((s) => s.outputs.list.every((o) => !o.blank), 'no output blank');
 
   await remote.freeze.click();
   await expect(remote.freeze).toHaveClass(/\bis-freeze\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => o.isFrozen), 'every output frozen');
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.frozen), 'every output frozen');
 
   // The keys do the same.
   await remote.page.keyboard.press('f');
   await expect(remote.freeze).not.toHaveClass(/\bis-freeze\b/);
   await remote.page.keyboard.press('b');
   await expect(remote.blank).toHaveClass(/\bis-blank\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => o.isBlank && !o.isFrozen),
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.blank && !o.frozen),
     'blank, not frozen');
 
   // Shift+Esc lifts every blank and freeze.
   await remote.page.keyboard.press('f');
-  await observer.waitFor((s) => s.outputs.list.every((o) => o.isFrozen), 'every output frozen');
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.frozen), 'every output frozen');
   await remote.page.keyboard.press('Shift+Escape');
   await expect(remote.blank).not.toHaveClass(/\bis-blank\b/);
   await expect(remote.freeze).not.toHaveClass(/\bis-freeze\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => !o.isBlank && !o.isFrozen),
+  await observer.waitFor((s) => s.outputs.list.every((o) => !o.blank && !o.frozen),
     'nothing blank or frozen');
 });
 
@@ -169,8 +169,8 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('a long line wraps rather than being cut off', async ({ app, remote, observer }) => {
-    await observer.run('playBibleRef', {
-      bibleId: app.fixture.bibleId, book: 'John', chapter: 3, verseStart: 17, verseEnd: 17,
+    await observer.run('bible.play', {
+      bible: app.fixture.bibleId, book: 'John', chapter: 3, verseStart: 17, verseEnd: 17,
     });
     const line = remote.lines.filter({ hasText: 'condemn the world' });
     await expect(line).toBeVisible();
@@ -187,10 +187,11 @@ const PIXEL = Buffer.from(
 
 test('the live picture ends on the last of two revisions close together', async ({ remotePage: remote }) => {
   const page = remote.page;
-  await page.route(/\/api\/preview\//, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
-  // Between the page and the server: the session the server sent last, and,
+  await page.route(/\/api\/v1\/thumbs\/output\//, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  // Between the page and the server: what the server last said is live, and,
   // once the server is held back, patches of the test's own.
-  let session = null;
+  let program = null;
+  let outputs = null;
   let rev = 0;
   let held = false;
   let toPage = null;
@@ -200,23 +201,25 @@ test('the live picture ends on the last of two revisions close together', async 
     server.onMessage((message) => {
       if (held) return;
       const msg = JSON.parse(String(message));
-      if (msg.type === 'snapshot') session = msg.state.session;
-      if (msg.type === 'patch' && msg.sections.session) session = msg.sections.session;
+      if (msg.sections?.program) program = msg.sections.program;
+      if (msg.sections?.outputs) outputs = msg.sections.outputs;
       if (typeof msg.rev === 'number') rev = msg.rev;
       ws.send(message);
     });
     toPage = (msg) => ws.send(JSON.stringify(msg));
   });
   await remote.signIn();
-  expect(session.primaryOutputId).toBeTruthy();
+  expect(program).toBeTruthy();
+  expect(outputs.primary).toBeTruthy();
 
   // A web page live, whose picture moves twice at once: the second inside
   // the client's 120 ms between pictures.
   held = true;
-  const picture = (previewRevision) => toPage({
+  const web = { url: 'https://example.com/', loading: false, problem: null, canGoBack: false };
+  const picture = (pictureRevision) => toPage({
     type: 'patch',
     rev: ++rev,
-    sections: { session: { ...session, webMode: true, hasBuild: true, previewRevision } },
+    sections: { program: { ...program, content: 'web', web, pictureRevision } },
   });
   picture(1);
   picture(2);

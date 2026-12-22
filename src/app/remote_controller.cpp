@@ -24,12 +24,12 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
     , server_(bridge_, this)
     , position_pushes_(std::chrono::milliseconds(250),
                        [this] {
-                           server_.mark_dirty(remote::Section::Session);
+                           server_.mark_dirty(remote::Section::Program);
                            server_.mark_dirty(remote::Section::Preview);
                        })
     , source_pushes_(std::chrono::milliseconds(250), [this] {
         bridge_.note_source_frame();
-        server_.mark_dirty(remote::Section::Session);
+        server_.mark_dirty(remote::Section::Program);
         server_.mark_dirty(remote::Section::Preview);
     })
 {
@@ -47,32 +47,29 @@ void RemoteController::wire_facade_signals()
     // let RemoteServer's per-section diff drop the ones that did not change.
     connect(&facade_.library_show(), &ShowConsole::sessionChanged, this,
             [this] { server_.mark_all_dirty(); });
-    const auto mark_stacks = [this] { server_.mark_dirty(remote::Section::Stacks); };
     StackController* stacks = facade_.library_show().stacks();
-    connect(stacks, &StackController::stacksChanged, this, mark_stacks);
-    connect(stacks, &StackController::armedSendToChanged, this, mark_stacks);
-    connect(stacks, &StackController::takeFadeMsChanged, this, mark_stacks);
+    connect(stacks, &StackController::stacksChanged, this,
+            [this] { server_.mark_dirty(remote::Section::Stacks); });
+    connect(stacks, &StackController::takeFadeMsChanged, this,
+            [this] { server_.mark_dirty(remote::Section::Show); });
     // A focus switch changes the controller's view, not the rundown or outputs.
     connect(&facade_.library_show(), &ShowConsole::focusedStackChanged, this, [this] {
-        for (const auto s : {remote::Section::Session, remote::Section::Stacks,
-                             remote::Section::Lines, remote::Section::Images,
-                             remote::Section::Preview, remote::Section::PreviewLines,
-                             remote::Section::PreviewImages}) {
+        for (const auto s : {remote::Section::Program, remote::Section::ProgramLines,
+                             remote::Section::ProgramImages, remote::Section::Preview,
+                             remote::Section::PreviewLines, remote::Section::PreviewImages}) {
             server_.mark_dirty(s);
         }
     });
-    // Playback position rides in the session section, and a Preview's in the
+    // Playback position rides in the program section, and a Preview's in the
     // preview section. Play state and length go at once; the clock, which
     // moves with every tick, goes at most four times a second (a phone's seek
     // bar and clock need no more).
     connect(&facade_.library_show(), &ShowConsole::mediaStateChanged, this, [this] {
-        server_.mark_dirty(remote::Section::Session);
+        server_.mark_dirty(remote::Section::Program);
         server_.mark_dirty(remote::Section::Preview);
     });
-    // Each side's section: the session's for the Program, the preview's for
-    // the Preview.
     for (const auto& [view, section] :
-         {std::pair{facade_.library_show().program(), remote::Section::Session},
+         {std::pair{facade_.library_show().program(), remote::Section::Program},
           std::pair{facade_.library_show().preview(), remote::Section::Preview}}) {
         connect(view, &SideView::mediaPositionChanged, this,
                 [this] { position_pushes_.poke(); });
@@ -90,18 +87,16 @@ void RemoteController::wire_facade_signals()
     if (LiveSources* live = facade_.library_show().live_sources()) {
         connect(live, &LiveSources::framesChanged, this, [this] { source_pushes_.poke(); });
     }
-    // Switched on or off, or run out at the end: the settings, and which
-    // stacks are advancing (the session section's advancingStackIds).
-    connect(stacks, &StackController::autoAdvanceChanged, this, [this] {
-        server_.mark_dirty(remote::Section::Session);
-        server_.mark_dirty(remote::Section::Advance);
-    });
+    // Switched on or off, or run out at the end.
+    connect(stacks, &StackController::autoAdvanceChanged, this,
+            [this] { server_.mark_dirty(remote::Section::AutoAdvance); });
     // Line-map updates fire *before* present_frames. Flush now so the remote
     // sees the new cursor without waiting for the output render to finish.
     using Sections = std::vector<remote::Section>;
     for (const auto& [view, sections] :
-         {std::pair{facade_.library_show().program(), Sections{remote::Section::Session, remote::Section::Lines,
-                                                remote::Section::Images}},
+         {std::pair{facade_.library_show().program(),
+                    Sections{remote::Section::Program, remote::Section::ProgramLines,
+                             remote::Section::ProgramImages}},
           std::pair{facade_.library_show().preview(),
                     Sections{remote::Section::Preview, remote::Section::PreviewLines,
                              remote::Section::PreviewImages}}}) {

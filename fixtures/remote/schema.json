@@ -1,0 +1,1880 @@
+{
+  "commands": [
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go to the next slide, or the next build on it. At the end, nothing happens.",
+      "name": "slide.next",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go back one slide or build. At the start, nothing happens.",
+      "name": "slide.previous",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The line, or the picture in a picture folder, counted from 0.",
+          "name": "line",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go to a line, or to a picture in a picture folder.",
+      "name": "slide.goTo",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Play the video or sound.",
+      "name": "playback.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Pause it.",
+      "name": "playback.pause",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The time to move to, in seconds.",
+          "name": "positionSec",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Move to a time in it.",
+      "name": "playback.seek",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Play it from the start.",
+      "name": "playback.restart",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Go back to the page before.",
+      "name": "webPage.back",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Load the live page again.",
+      "name": "webPage.reload",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Blank every output that is not exempt.",
+      "name": "show.blank",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Freeze every output that is not exempt.",
+      "name": "show.freeze",
+      "scope": "control"
+    },
+    {
+      "args": [],
+      "description": "Lift every blank and freeze, on outputs and stacks.",
+      "name": "show.clearBlankFreeze",
+      "scope": "control"
+    },
+    {
+      "args": [],
+      "description": "Clear every stack.",
+      "name": "show.clear",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The length, in milliseconds.",
+          "name": "durationMs",
+          "required": true,
+          "type": "int"
+        }
+      ],
+      "description": "Set how long this computer's Fade takes.",
+      "name": "show.setTakeFade",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Blank one output.",
+      "name": "output.blank",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Freeze one output.",
+      "name": "output.freeze",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Blank one stack, or what is cued on it.",
+      "name": "stack.blank",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Freeze one stack.",
+      "name": "stack.freeze",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, the theme's.",
+          "name": "transition",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How long transition takes, in milliseconds: 500 without it, at most 60000.",
+          "name": "durationMs",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "Where transition comes from: right (the default), left, up or down.",
+          "name": "direction",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How transition moves: ease_in_out (the default) or linear.",
+          "name": "easing",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Take what is cued live. What was live goes back to the Preview.",
+      "name": "stack.take",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default), what is cued (preview), or what is live and, with nothing live, what is cued (either).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview",
+            "either"
+          ]
+        }
+      ],
+      "description": "Clear what is live on a stack, or what is cued.",
+      "name": "stack.clear",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Whether it runs.",
+          "name": "enabled",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "How long each slide stays, in seconds: 1 to 3600.",
+          "name": "intervalSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "At the end, start again.",
+          "name": "loop",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Change a stack's auto-advance. What is left out stays as it is.",
+      "name": "stack.setAutoAdvance",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Choose the stack this connection follows. WebSocket only.",
+      "name": "tab.select",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "The song's id.",
+          "name": "song",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play a song.",
+      "name": "song.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The Bible's id.",
+          "name": "bible",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The book, as the Bible names it.",
+          "name": "book",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The chapter.",
+          "name": "chapter",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The first verse.",
+          "name": "verseStart",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The last verse.",
+          "name": "verseEnd",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play a Bible passage.",
+      "name": "bible.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The Freeform item's id.",
+          "name": "freeform",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play a Freeform item.",
+      "name": "freeform.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Show an image.",
+      "name": "image.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The picture to start at, counted from 0.",
+          "name": "line",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Show a folder of images.",
+      "name": "imageFolder.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Start again at the end. Off without it.",
+          "name": "loop",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play a video.",
+      "name": "video.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Start again at the end. Off without it.",
+          "name": "loop",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play a sound.",
+      "name": "audio.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Show a web page.",
+      "name": "webPage.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The source's id, as the library lists it.",
+          "name": "source",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Show a live source.",
+      "name": "liveSource.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The Bible's id.",
+          "name": "bible",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The reference, as typed.",
+          "name": "reference",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Read a typed reference and return its passage.",
+      "name": "bible.resolve",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "The Bible's id.",
+          "name": "bible",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The reference, as typed so far.",
+          "name": "reference",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Return the books a reference being typed could mean.",
+      "name": "bible.suggestBooks",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Open a service.",
+      "name": "service.open",
+      "scope": "control"
+    },
+    {
+      "args": [],
+      "description": "Close the open service.",
+      "name": "service.close",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new name.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Rename a service.",
+      "name": "service.rename",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a service.",
+      "name": "service.delete",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The line to start at, counted from 0.",
+          "name": "line",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Play an item. A divider is refused.",
+      "name": "rundown.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The song's id.",
+          "name": "song",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a song.",
+      "name": "rundown.addSong",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The Bible's id.",
+          "name": "bible",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The book, as the Bible names it.",
+          "name": "book",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The chapter.",
+          "name": "chapter",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The first verse.",
+          "name": "verseStart",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "The last verse.",
+          "name": "verseEnd",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a Bible passage.",
+      "name": "rundown.addBible",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The Freeform item's id.",
+          "name": "freeform",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a Freeform item.",
+      "name": "rundown.addFreeform",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a Freeform folder.",
+      "name": "rundown.addFreeformFolder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add an image.",
+      "name": "rundown.addImage",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add an image folder.",
+      "name": "rundown.addImageFolder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a video.",
+      "name": "rundown.addVideo",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a video folder.",
+      "name": "rundown.addVideoFolder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "What the divider says.",
+          "name": "title",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a divider.",
+      "name": "rundown.addDivider",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Remove an item.",
+      "name": "rundown.remove",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new place, counted from 0.",
+          "name": "index",
+          "required": true,
+          "type": "int"
+        }
+      ],
+      "description": "Move an item to a place.",
+      "name": "rundown.move",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "Every item's id, in the new order.",
+          "name": "items",
+          "required": true,
+          "type": "string[]"
+        }
+      ],
+      "description": "Put every item in this order.",
+      "name": "rundown.reorder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack's id. Without it, the item goes by its type.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Choose the stack an item plays on.",
+      "name": "rundown.setStack",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The items' ids.",
+          "name": "items",
+          "required": true,
+          "type": "string[]"
+        }
+      ],
+      "description": "Link items so they play together.",
+      "name": "rundown.link",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The item's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Take an item out of its link.",
+      "name": "rundown.unlink",
+      "scope": "rundown"
+    }
+  ],
+  "sections": [
+    {
+      "description": "What is true of the whole show.",
+      "fields": [
+        {
+          "description": "Every output that is not exempt is blank.",
+          "name": "blank",
+          "nullable": false,
+          "type": "bool"
+        },
+        {
+          "description": "Every output that is not exempt is frozen.",
+          "name": "frozen",
+          "nullable": false,
+          "type": "bool"
+        },
+        {
+          "description": "How long this computer's Fade takes.",
+          "name": "takeFadeMs",
+          "nullable": false,
+          "type": "int"
+        }
+      ],
+      "name": "show"
+    },
+    {
+      "description": "Every stack, and what it holds.",
+      "fields": [
+        {
+          "description": "The stacks, in order.",
+          "fields": [
+            {
+              "description": "The stack's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its icon's name.",
+              "name": "icon",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its icon, as an SVG data URL.",
+              "name": "iconUrl",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its icon, drawn for an unselected tab.",
+              "name": "iconUrlIdle",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its icon, drawn for the selected tab.",
+              "name": "iconUrlActive",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What is sent to it waits in a Preview until it is taken.",
+              "name": "hasPreview",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Something is live on it.",
+              "name": "live",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Something is cued in its Preview.",
+              "name": "cued",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is blank.",
+              "name": "blank",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is frozen.",
+              "name": "frozen",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "What is cued will go live blank.",
+              "name": "previewBlank",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "list",
+          "nullable": false,
+          "type": "object[]"
+        }
+      ],
+      "name": "stacks"
+    },
+    {
+      "description": "The outputs that are on.",
+      "fields": [
+        {
+          "description": "The primary output's id: the first output that is on, or the first output when none is.",
+          "name": "primary",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The outputs, in order.",
+          "fields": [
+            {
+              "description": "The output's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "It is blank.",
+              "name": "blank",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is frozen.",
+              "name": "frozen",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "list",
+          "nullable": false,
+          "type": "object[]"
+        }
+      ],
+      "name": "outputs"
+    },
+    {
+      "description": "The open service and its items.",
+      "fields": [
+        {
+          "description": "The open service.",
+          "fields": [
+            {
+              "description": "The service's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            }
+          ],
+          "name": "service",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The items, in order.",
+          "fields": [
+            {
+              "description": "The item's id.",
+              "name": "id",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "Its title.",
+              "name": "title",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What it is: song, bible, freeform, image, video, audio, web, live or divider.",
+              "name": "type",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its number as shown, counted from 1; null for a divider.",
+              "name": "number",
+              "nullable": true,
+              "type": "int"
+            },
+            {
+              "description": "It is live on the tab.",
+              "name": "live",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is cued on the tab.",
+              "name": "cued",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "The stack chosen for it; null when it goes by its type.",
+              "name": "stack",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "The items that go live with it.",
+              "name": "alsoPlay",
+              "nullable": false,
+              "type": "string[]"
+            },
+            {
+              "description": "An image's file.",
+              "name": "filename",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "items",
+          "nullable": false,
+          "type": "object[]"
+        }
+      ],
+      "name": "rundown"
+    },
+    {
+      "description": "Each stack's auto-advance.",
+      "fields": [
+        {
+          "description": "The settings, by the stack's id.",
+          "fields": [
+            {
+              "description": "It is running.",
+              "name": "enabled",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "How long each slide stays, in seconds.",
+              "name": "intervalSec",
+              "nullable": false,
+              "type": "int"
+            },
+            {
+              "description": "At the end, it starts again.",
+              "name": "loop",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "stacks",
+          "nullable": false,
+          "type": "map of object"
+        }
+      ],
+      "name": "autoAdvance"
+    },
+    {
+      "description": "What is live on the tab.",
+      "fields": [
+        {
+          "description": "The stack this is.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "What it holds: song, bible, freeform, image, video, audio, web or live; null for nothing.",
+          "name": "content",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The item of the open service it came from.",
+          "name": "item",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "A Freeform item shown as a gallery: each line is a slide.",
+          "name": "gallery",
+          "nullable": false,
+          "type": "bool"
+        },
+        {
+          "description": "The current line, or picture of a picture folder.",
+          "name": "line",
+          "nullable": true,
+          "type": "int"
+        },
+        {
+          "description": "How many there are.",
+          "name": "lineCount",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The slide's current build, counted from 0.",
+          "name": "step",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "How many builds the slide has: 1 for none.",
+          "name": "stepCount",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The slide each output shows, by the output's id.",
+          "name": "slides",
+          "nullable": false,
+          "type": "map of int"
+        },
+        {
+          "description": "The words of the slide the primary output shows, whether or not it is blank. Null for what has no lines of words, or none on that output.",
+          "fields": [
+            {
+              "description": "The slide's lines, a newline between them.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The first line's label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "slideText",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The same of the slide after it; null on the last.",
+          "fields": [
+            {
+              "description": "The slide's lines, a newline between them.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The first line's label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "nextSlideText",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The picture showing.",
+          "name": "filename",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The video or sound.",
+          "fields": [
+            {
+              "description": "It is playing, not paused.",
+              "name": "playing",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Where it is, in seconds. Sent at most four times a second.",
+              "name": "positionSec",
+              "nullable": false,
+              "type": "number"
+            },
+            {
+              "description": "Its length, in seconds; 0 until it is known.",
+              "name": "durationSec",
+              "nullable": false,
+              "type": "number"
+            }
+          ],
+          "name": "playback",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The web page.",
+          "fields": [
+            {
+              "description": "The address it is on now.",
+              "name": "url",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "It is still loading.",
+              "name": "loading",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Why it does not show.",
+              "name": "problem",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "There is a page before this one.",
+              "name": "canGoBack",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "web",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The live source.",
+          "fields": [
+            {
+              "description": "Why it does not show.",
+              "name": "problem",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "Its picture stopped coming.",
+              "name": "lost",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "liveSource",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else.",
+          "name": "pictureRevision",
+          "nullable": true,
+          "type": "int"
+        }
+      ],
+      "name": "program"
+    },
+    {
+      "description": "The lines of what is live.",
+      "fields": [
+        {
+          "description": "The stack whose lines these are.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Changes whenever the slides do.",
+          "name": "build",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The lines, in order.",
+          "fields": [
+            {
+              "description": "The line's words; empty for an empty line.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "lines",
+          "nullable": false,
+          "type": "object[]"
+        },
+        {
+          "description": "For each output, by its id, the slide each line is on.",
+          "name": "slides",
+          "nullable": false,
+          "type": "map of int[]"
+        },
+        {
+          "description": "For each line, the line slide.next goes to; null at the end.",
+          "name": "next",
+          "nullable": false,
+          "type": "(int or null)[]"
+        },
+        {
+          "description": "For each line, the line slide.previous goes to; null at the start.",
+          "name": "previous",
+          "nullable": false,
+          "type": "(int or null)[]"
+        }
+      ],
+      "name": "programLines"
+    },
+    {
+      "description": "The picture folder that is live.",
+      "fields": [
+        {
+          "description": "The folder's name; null for a single image.",
+          "name": "folderName",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The pictures, in order.",
+          "name": "filenames",
+          "nullable": false,
+          "type": "string[]"
+        },
+        {
+          "description": "The picture showing; null when there are none.",
+          "name": "index",
+          "nullable": true,
+          "type": "int"
+        }
+      ],
+      "name": "programImages"
+    },
+    {
+      "description": "What is cued on the tab. Its fields are program's.",
+      "fields": [
+        {
+          "description": "The stack this is.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "What it holds: song, bible, freeform, image, video, audio, web or live; null for nothing.",
+          "name": "content",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The item of the open service it came from.",
+          "name": "item",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "A Freeform item shown as a gallery: each line is a slide.",
+          "name": "gallery",
+          "nullable": false,
+          "type": "bool"
+        },
+        {
+          "description": "The current line, or picture of a picture folder.",
+          "name": "line",
+          "nullable": true,
+          "type": "int"
+        },
+        {
+          "description": "How many there are.",
+          "name": "lineCount",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The slide's current build, counted from 0.",
+          "name": "step",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "How many builds the slide has: 1 for none.",
+          "name": "stepCount",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The slide each output shows, by the output's id.",
+          "name": "slides",
+          "nullable": false,
+          "type": "map of int"
+        },
+        {
+          "description": "The words of the slide the primary output shows, whether or not it is blank. Null for what has no lines of words, or none on that output.",
+          "fields": [
+            {
+              "description": "The slide's lines, a newline between them.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The first line's label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "slideText",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The same of the slide after it; null on the last.",
+          "fields": [
+            {
+              "description": "The slide's lines, a newline between them.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The first line's label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "nextSlideText",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The picture showing.",
+          "name": "filename",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The video or sound.",
+          "fields": [
+            {
+              "description": "It is playing, not paused.",
+              "name": "playing",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Where it is, in seconds. Sent at most four times a second.",
+              "name": "positionSec",
+              "nullable": false,
+              "type": "number"
+            },
+            {
+              "description": "Its length, in seconds; 0 until it is known.",
+              "name": "durationSec",
+              "nullable": false,
+              "type": "number"
+            }
+          ],
+          "name": "playback",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The web page.",
+          "fields": [
+            {
+              "description": "The address it is on now.",
+              "name": "url",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "It is still loading.",
+              "name": "loading",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Why it does not show.",
+              "name": "problem",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "There is a page before this one.",
+              "name": "canGoBack",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "web",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "The live source.",
+          "fields": [
+            {
+              "description": "Why it does not show.",
+              "name": "problem",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "Its picture stopped coming.",
+              "name": "lost",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "liveSource",
+          "nullable": true,
+          "type": "object"
+        },
+        {
+          "description": "Changes with a moving picture (a video, a web page, a live source), at most four times a second; null for anything else.",
+          "name": "pictureRevision",
+          "nullable": true,
+          "type": "int"
+        }
+      ],
+      "name": "preview"
+    },
+    {
+      "description": "The lines of what is cued.",
+      "fields": [
+        {
+          "description": "The stack whose lines these are.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Changes whenever the slides do.",
+          "name": "build",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The lines, in order.",
+          "fields": [
+            {
+              "description": "The line's words; empty for an empty line.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its label, as v1, c2 or 3:16.",
+              "name": "label",
+              "nullable": true,
+              "type": "string"
+            }
+          ],
+          "name": "lines",
+          "nullable": false,
+          "type": "object[]"
+        },
+        {
+          "description": "For each output, by its id, the slide each line is on.",
+          "name": "slides",
+          "nullable": false,
+          "type": "map of int[]"
+        },
+        {
+          "description": "For each line, the line slide.next goes to; null at the end.",
+          "name": "next",
+          "nullable": false,
+          "type": "(int or null)[]"
+        },
+        {
+          "description": "For each line, the line slide.previous goes to; null at the start.",
+          "name": "previous",
+          "nullable": false,
+          "type": "(int or null)[]"
+        }
+      ],
+      "name": "previewLines"
+    },
+    {
+      "description": "The picture folder that is cued.",
+      "fields": [
+        {
+          "description": "The folder's name; null for a single image.",
+          "name": "folderName",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The pictures, in order.",
+          "name": "filenames",
+          "nullable": false,
+          "type": "string[]"
+        },
+        {
+          "description": "The picture showing; null when there are none.",
+          "name": "index",
+          "nullable": true,
+          "type": "int"
+        }
+      ],
+      "name": "previewImages"
+    }
+  ],
+  "version": 1
+}

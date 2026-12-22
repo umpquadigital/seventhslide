@@ -955,15 +955,15 @@ TEST_CASE("bench: remote", "[.bench]")
            }));
     for (const int width : {320, 640}) {
         seventhslide::remote::ThumbRequest r;
-        r.kind = "preview";
+        r.kind = "output";
         r.name = "out-Main";
         r.width = width;
         // The server runs the render on the GUI thread and the encode on a
         // worker; only the first is GUI-thread time.
-        const std::string render = "preview thumb " + std::to_string(width) + ": render (GUI)";
+        const std::string render = "output thumb " + std::to_string(width) + ": render (GUI)";
         report(render.c_str(), ms_per_call(20, [&] { REQUIRE(bridge.thumb(r).encode); }));
         const auto pending = bridge.thumb(r);
-        const std::string encode = "preview thumb " + std::to_string(width) + ": encode (worker)";
+        const std::string encode = "output thumb " + std::to_string(width) + ": encode (worker)";
         report(encode.c_str(), ms_per_call(20, [&] { REQUIRE(pending.encode().ok); }));
     }
 }

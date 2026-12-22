@@ -26,7 +26,7 @@ const bible = {
 
 export async function ensureBibles(force) {
   if (force || !bible.list.length) {
-    const body = await api('/api/library/bibles?q=&offset=0&limit=50');
+    const body = await api('/api/v1/library/bibles?q=&offset=0&limit=50');
     bible.list = (body.rows || []).filter((b) => b.id);
   }
   // A Bible the list no longer has (another library was opened) is no
@@ -49,28 +49,25 @@ export function renderBibleVerses(list) {
     return;
   }
   for (const v of bible.verses) {
-    const bibleId = bible.current.id;
-    const book = bible.current.book;
-    const chapter = bible.current.chapter;
+    const { id, book, chapter } = bible.current;
     const row = makeRow({
       cls: 'verse-item',
-      thumb: el('span', 'verse-num', String(v.verse_num)),
+      thumb: el('span', 'verse-num', String(v.verse)),
       title: v.text || '',
-      key: `verse:${bibleId}:${book}:${chapter}:${v.verse_num}`,
-      isChosen: () => bible.selected === v.verse_num,
+      key: `verse:${id}:${book}:${chapter}:${v.verse}`,
+      isChosen: () => bible.selected === v.verse,
       choose: () => {
-        bible.selected = v.verse_num;
+        bible.selected = v.verse;
         paintBibleSelection();
       },
       activate: () => {
         if (!book || !chapter) return;
-        send('playBibleRef', {
-          bibleId, book, chapter,
-          verseStart: v.verse_num, verseEnd: v.verse_num,
+        send('bible.play', {
+          bible: id, book, chapter, verseStart: v.verse, verseEnd: v.verse,
         });
       },
     });
-    row.dataset.verse = String(v.verse_num);
+    row.dataset.verse = String(v.verse);
     list.appendChild(row);
   }
 }
@@ -99,12 +96,10 @@ export async function liveBibleSearch() {
     renderLibrary();
     return;
   }
-  const ack = await send('resolveBibleRef', {
-    reference, bibleId: bible.current.id,
-  });
+  const ack = await send('bible.resolve', { bible: bible.current.id, reference });
   if (gen !== bibleSearchGen) return;
   const data = ack.data || {};
-  if (data.success) {
+  if (data.found) {
     bible.resolved = true;
     bible.current.book = data.book;
     bible.current.chapter = data.chapter;
@@ -125,7 +120,7 @@ export async function liveBibleSearch() {
 
 /** The books to offer for ``reference`` as typed; [] for none. */
 async function bibleBooksFor(reference) {
-  const ack = await send('suggestBibleBooks', { reference, bibleId: bible.current.id });
+  const ack = await send('bible.suggestBooks', { bible: bible.current.id, reference });
   return (ack.data && ack.data.books) || [];
 }
 
@@ -230,10 +225,10 @@ async function quickBibleSearch() {
   }
   if (!bible.resolved) await liveBibleSearch();
   if (!bible.resolved || !bible.verses.length) return;
-  const start = bible.verses[0].verse_num;
-  const end = bible.verses[bible.verses.length - 1].verse_num;
-  send('playBibleRef', {
-    bibleId: bible.current.id, book: bible.current.book, chapter: bible.current.chapter,
+  const start = bible.verses[0].verse;
+  const end = bible.verses[bible.verses.length - 1].verse;
+  send('bible.play', {
+    bible: bible.current.id, book: bible.current.book, chapter: bible.current.chapter,
     verseStart: start, verseEnd: end,
   });
 }

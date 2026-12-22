@@ -7,7 +7,7 @@ client and the whole path through it.
 
 ## Running them
 
-Once, here:
+They need Node 22 or later. Once, here:
 
     npm ci
     npx playwright install chromium
@@ -33,12 +33,14 @@ as `remote_web_lint`). It finds a name used but never declared or imported,
 which the browser reports only when that line runs. Before ESLint, and
 without anything installed, it checks what no browser reports at all:
 
-- `commands.mjs`: every protocol command is sent by the client or has a
-  bridge test;
+- `commands.mjs`: every command the client sends is in the API's schema
+  (`fixtures/remote/schema.json`), with arguments it has; every command in
+  the schema is sent by the client or has a bridge test; and every
+  message type the client handles is in `docs/API.md`;
 - `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
   module looks up exists;
-- `thumbs.mjs`: every picture width a module asks for (`w=`) is one
+- `thumbs.mjs`: every picture width a module asks for (`width=`) is one
   `src/remote/remote_thumbs.cpp` serves.
 
 A failed test keeps a trace, a screenshot and the app's log under
@@ -87,10 +89,11 @@ not compared by pixel and do not run with the specs:
   what a person does with it. Specs go through it, so a change to the
   client's markup is fixed there once. `remote.commands(name)` lists the
   commands the page sent.
-- `observer`: a second client speaking the protocol, to check what the server did apart from what
-  the page shows (`observer.waitFor(state => ..., 'what')`) and to set a
-  test up (`remote.openServiceFrom(observer, ...)`). It is a device of its
-  own, with its own stack tab.
+- `observer`: a second client speaking the API (`docs/API.md`), to check
+  what the server did apart from what the page shows
+  (`observer.waitFor(state => ..., 'what')`) and to set a test up
+  (`remote.openServiceFrom(observer, ...)`). It is a device of its own, with
+  its own stack tab.
 
 Assert on what someone sees, and on the server's state through the
 observer. Wait for things with Playwright's `expect` and `observer.waitFor`,

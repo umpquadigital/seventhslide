@@ -28,20 +28,18 @@ function renderAll() {
   renderAdvance();
 }
 
+/* Redraw what reads the sections a patch brought: a view that comes to read
+   another is added to its line here. */
 function renderPatched(keys) {
   const touched = new Set(keys);
-  if (touched.has('service') || touched.has('stacks')) {
-    renderService();
-  } else if (touched.has('session') || touched.has('images')) {
-    patchServiceChrome();
-  }
-  if (['session', 'lines', 'stacks', 'images', 'advance', 'preview', 'previewLines',
-    'previewImages'].some((k) => touched.has(k))) {
+  const any = (...sections) => sections.some((s) => touched.has(s));
+  if (any('rundown', 'stacks')) renderService();
+  else if (any('program')) patchServiceChrome();
+  if (any('show', 'stacks', 'outputs', 'autoAdvance', 'program', 'programLines', 'programImages',
+    'preview', 'previewLines', 'previewImages')) {
     renderLive();
   }
-  if (touched.has('advance') || touched.has('stacks') || touched.has('session')) {
-    renderAdvance();
-  }
+  if (any('autoAdvance', 'stacks', 'program')) renderAdvance();
 }
 
 wireMenus();

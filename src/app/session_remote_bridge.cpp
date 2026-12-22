@@ -33,10 +33,12 @@
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QBuffer>
@@ -74,12 +76,12 @@ namespace {
 constexpr auto k_stack_icon_idle = "#8a8a8a";
 constexpr auto k_stack_icon_active = "#ffffff";
 
-QString qs(const nlohmann::json& args, const char* key, const QString& fallback = {})
+QString qs(const nlohmann::json& args, const char* key)
 {
     const auto it = args.find(key);
     return it != args.end() && it->is_string()
-        ? QString::fromStdString(it->get<std::string>())
-        : fallback;
+        ? QString::fromStdString(it->get_ref<const std::string&>())
+        : QString();
 }
 
 std::int64_t qi(const nlohmann::json& args, const char* key, std::int64_t fallback = -1)
@@ -98,6 +100,23 @@ bool qb(const nlohmann::json& args, const char* key, bool fallback = false)
 {
     const auto it = args.find(key);
     return it != args.end() && it->is_boolean() ? it->get<bool>() : fallback;
+}
+
+/// ``text``, or null for none: the wire never says "nothing" with "".
+nlohmann::json or_null(std::string text)
+{
+    return text.empty() ? nlohmann::json() : nlohmann::json(std::move(text));
+}
+
+nlohmann::json or_null(const QString& text)
+{
+    return or_null(text.toStdString());
+}
+
+/// ``value``, or null for none, which the session says with -1.
+nlohmann::json or_null(int value)
+{
+    return value < 0 ? nlohmann::json() : nlohmann::json(value);
 }
 
 /// The table a service's items are rows of.
@@ -223,39 +242,28 @@ remote::PendingThumb pending(PreviewJob job, bool photographic)
     }};
 }
 
-// What each model row sends, under the names the web client reads. Listed,
-// not taken from roleNames(): QML-only roles (the line map's cursor flags and
-// styled text, the output list's screen fields) stay off the wire, and
-// renaming a role for QML cannot change what a phone receives.
-constexpr WireField k_service_item_fields[] = {
+// What each model row sends, under its wire names. Listed, not taken from
+// roleNames(): QML-only roles (the line map's cursor flags and styled text,
+// the output list's screen fields) stay off the wire, and renaming a role for
+// QML cannot change what a client receives.
+constexpr WireField k_rundown_fields[] = {
+    {"id", ServiceItemModel::ItemIdRole},
     {"title", ServiceItemModel::TitleRole},
-    {"itemType", ServiceItemModel::ItemTypeRole},
-    {"itemId", ServiceItemModel::ItemIdRole},
-    {"selected", ServiceItemModel::SelectedRole},
-    {"displayNumber", ServiceItemModel::DisplayNumberRole},
-    {"imageFile", ServiceItemModel::ImageFileRole},
-    {"stackId", ServiceItemModel::StackIdRole},
-    {"stackIcon", ServiceItemModel::StackIconRole},
-    {"alsoPlayIds", ServiceItemModel::AlsoPlayIdsRole},
-    {"alsoPlayWith", ServiceItemModel::AlsoPlayWithRole},
+    {"type", ServiceItemModel::ItemTypeRole},
+    {"number", ServiceItemModel::DisplayNumberRole},
+    {"live", ServiceItemModel::SelectedRole},
     {"cued", ServiceItemModel::CuedRole},
-};
-// No current / next / visible flags: the client derives them from the cursor
-// and the slide maps, and per-row flags would change this section (and re-send
-// every lyric) on each next/prev. ``text`` is plain; the styled copy is the
-// desktop list's.
-constexpr WireField k_line_fields[] = {
-    {"lineIndex", LineMapModel::LineIndexRole},
-    {"text", LineMapModel::TextRole},
-    {"label", LineMapModel::LabelRole},
+    {"stack", ServiceItemModel::StackIdRole},
+    {"alsoPlay", ServiceItemModel::AlsoPlayIdsRole},
+    {"filename", ServiceItemModel::ImageFileRole},
 };
 // Status only, of the outputs on. Screen assignment and open state are
-// operator concerns, and configuration is out of scope for the remote.
+// operator concerns, and configuration is out of scope here.
 constexpr WireField k_output_fields[] = {
     {"id", OutputListModel::IdRole},
     {"name", OutputListModel::NameRole},
-    {"isBlank", OutputListModel::IsBlankRole},
-    {"isFrozen", OutputListModel::IsFrozenRole},
+    {"blank", OutputListModel::IsBlankRole},
+    {"frozen", OutputListModel::IsFrozenRole},
 };
 
 /// The rows of one page of a list: every match is counted for the total, and
@@ -302,8 +310,8 @@ std::optional<db::MediaKind> listed_media(std::string_view kind)
 }
 
 /// The table of the folders a library list ``kind`` is browsed by, ``media``
-/// being the media it lists (``listed_media``): of the Bibles, for a Bible's
-/// books, chapters and verses; empty for a list with no folders.
+/// being the media it lists (``listed_media``); empty for a list with no
+/// folders.
 std::string_view folder_table(std::string_view kind, std::optional<db::MediaKind> media)
 {
     if (media) {
@@ -312,11 +320,8 @@ std::string_view folder_table(std::string_view kind, std::optional<db::MediaKind
     if (kind == "freeform") {
         return "freeform_folders";
     }
-    if (kind == "web") {
+    if (kind == "web-pages") {
         return "web_folders";
-    }
-    if (kind == "bible-books" || kind == "bible-chapters" || kind == "bible-verses") {
-        return "bibles";
     }
     return {};
 }
@@ -328,25 +333,45 @@ CommandResult resolve_bible_ref(db::BibleRepository& repo, std::int64_t bible_id
 {
     const auto found = db::resolve_reference(repo, bible_id, reference.toStdString());
     if (!found.ok) {
-        return CommandResult::good(nlohmann::json{
-            {"success", false}, {"message", found.message}});
+        return CommandResult::good(nlohmann::json{{"found", false}, {"message", found.message}});
     }
 
-    nlohmann::json verse_rows = nlohmann::json::array();
+    nlohmann::json verses = nlohmann::json::array();
     for (const auto& v : found.verses) {
-        verse_rows.push_back({{"verse_num", v.verse_num}, {"text", v.text}});
+        verses.push_back({{"verse", v.verse_num}, {"text", v.text}});
     }
 
     return CommandResult::good(nlohmann::json{
-        {"success", true},
-        {"bible_id", bible_uid},
+        {"found", true},
+        {"bible", bible_uid},
         {"book", found.book},
         {"chapter", found.chapter},
-        {"verse_start", found.verse_start},
-        {"verse_end", found.verse_end},
-        {"ref", found.ref},
-        {"verses", std::move(verse_rows)},
+        {"verseStart", found.verse_start},
+        {"verseEnd", found.verse_end},
+        {"reference", found.ref},
+        {"verses", std::move(verses)},
     });
+}
+
+/// What a side holds, as ``content`` says it; null for nothing.
+nlohmann::json content_name(model::ContentKind kind)
+{
+    return kind == model::ContentKind::Divider ? nlohmann::json()
+                                               : or_null(std::string(model::to_string(kind)));
+}
+
+/// Line ``line``'s label, whole (the line model cuts a long one short, for
+/// the console's narrow column); null for none.
+nlohmann::json line_label(const session::PlayerController& player, int line)
+{
+    const auto& labels = player.all_line_labels();
+    const auto at = static_cast<std::size_t>(line);
+    return at < labels.size() ? or_null(labels[at]) : nlohmann::json();
+}
+
+std::string line_text(const LineMapModel& lines, int line)
+{
+    return lines.data(lines.index(line), LineMapModel::TextRole).toString().toStdString();
 }
 
 } // namespace
@@ -385,7 +410,7 @@ std::string SessionRemoteBridge::shown_stack(const remote::View& view) const
 {
     const auto& session = facade_.library_show().session();
     const auto* stack = session.find_stack(view.stack);
-    if (stack == nullptr || stack->holds_content()) {
+    if (view.exact || stack == nullptr || stack->holds_content()) {
         return view.stack;
     }
     // The tab was left with nothing live or cued: show what the console
@@ -402,256 +427,291 @@ nlohmann::json SessionRemoteBridge::section(Section s, const remote::View& view)
 
 nlohmann::json SessionRemoteBridge::section_for(Section s) const
 {
-    const auto& stack = facade_.library_show().session().focused_stack();
+    auto& show = facade_.library_show();
+    const auto& stack = show.session().focused_stack();
     const auto* cued = stack.side(session::StackSide::Preview);
     switch (s) {
-    case Section::Session: return section_session();
+    case Section::Show: return section_show();
     case Section::Stacks: return section_stacks();
-    case Section::Service: return section_service();
-    case Section::Lines: return side_lines(*facade_.library_show().program(), &stack.program);
     case Section::Outputs: return section_outputs();
-    case Section::Images: return side_images(&stack.program);
-    case Section::Advance: return section_advance();
-    case Section::Preview: return section_preview();
-    case Section::PreviewLines: return side_lines(*facade_.library_show().preview(), cued);
+    case Section::Rundown: return section_rundown();
+    case Section::AutoAdvance: return section_auto_advance();
+    case Section::Program: return side_state(*show.program(), &stack.program);
+    case Section::ProgramLines: return side_lines(*show.program(), &stack.program);
+    case Section::ProgramImages: return side_images(&stack.program);
+    case Section::Preview: return side_state(*show.preview(), cued);
+    case Section::PreviewLines: return side_lines(*show.preview(), cued);
     case Section::PreviewImages: return side_images(cued);
     }
     return nlohmann::json::object();
 }
 
-nlohmann::json SessionRemoteBridge::side_fields(SideView& side,
-                                                const session::StackRuntime* st) const
+nlohmann::json SessionRemoteBridge::section_show() const
 {
-    // The rundown row the side shows, as on the console.
-    int row = -1;
-    if (const auto id = st != nullptr ? st->service_item_id() : std::nullopt) {
-        const auto& items = facade_.library_show().session().service_items();
-        for (std::size_t i = 0; i < items.size(); ++i) {
-            if (items[i].item_id == id) {
-                row = static_cast<int>(i);
-                break;
-            }
-        }
-    }
-    const QString title = st != nullptr ? facade_.library_show().live()->title_of_stack(*st) : QString();
-    nlohmann::json body = {
-        {"lineCursor", side.lineCursor()},
-        {"totalLines", side.totalLines()},
-        // The build step on the slide: "step 2 of 3".
-        {"stepCursor", side.currentStep()},
-        {"totalSteps", side.step_count()},
-        {"serviceItemIndex", row},
-        {"currentTitle", title.toStdString()},
-        {"imageMode", side.imageMode()},
-        {"videoMode", side.videoMode()},
-        // The transport fields cover audio as well; the wire keeps their names.
-        {"mediaTransport", side.mediaTransport()},
-        {"videoPlaying", side.mediaPlaying()},
-        {"videoPositionSec", side.mediaPositionSec()},
-        {"videoDurationSec", side.mediaDurationSec()},
-        {"currentImageFilename", side.currentImageFilename().toStdString()},
-        {"freeformGallery", side.freeformGallery()},
-        // A web page: where it is now, and why it does not show.
-        {"webMode", side.webMode()},
-        {"webUrl", side.webUrl().toStdString()},
-        {"webLoading", side.webLoading()},
-        {"webProblem", side.webProblem().toStdString()},
-        {"webCanGoBack", side.webCanGoBack()},
-        // A live source: why it does not show, and whether its picture
-        // stopped coming.
-        {"liveSourceMode", side.liveSourceMode()},
-        {"liveSourceProblem", side.liveSourceProblem().toStdString()},
-        {"liveSourceLost", side.liveSourceLost()},
+    auto& show = facade_.library_show();
+    return {
+        {"blank", show.live()->global_blank()},
+        {"frozen", show.live()->global_freeze()},
+        // As Transition's menu offers it.
+        {"takeFadeMs", show.stacks()->takeFadeMs()},
     };
-    // Preview revision only belongs on a moving picture: video, a web page,
-    // a live source. Putting it on every frame of the section would
-    // hash-change it on clock ticks and make the remote rebuild thumbs that
-    // have not actually changed.
-    if (side.videoMode()) {
-        body["previewRevision"] = facade_.library_show().preview_revision();
-    } else if (side.webMode() || side.liveSourceMode()) {
-        body["previewRevision"] = source_frames_;
-    }
-    nlohmann::json slides = nlohmann::json::array();
-    if (st != nullptr) {
-        for (const auto& oc : st->player().outputs()) {
-            slides.push_back(oc.index);
-        }
-    }
-    body["outputSlides"] = std::move(slides);
-    return body;
-}
-
-nlohmann::json SessionRemoteBridge::section_session() const
-{
-    nlohmann::json body = side_fields(*facade_.library_show().program(), &facade_.library_show().session().focused_stack().program);
-    body.update({
-        {"mode", facade_.library_show().live()->mode().toStdString()},
-        {"hasBuild", facade_.library_show().has_build()},
-        {"globalBlank", facade_.library_show().live()->global_blank()},
-        {"globalFreeze", facade_.library_show().live()->global_freeze()},
-        {"openServiceId", WireIds(facade_.open_library().database())
-                              .uid("services", facade_.library_show().rundown()->service_id())},
-        {"openServiceName", facade_.library_show().rundown()->name().toStdString()},
-        // Outputs are named by id on the wire (preview URLs, the output
-        // toggles); the name is for showing.
-        {"primaryOutputId", primary_output_id()},
-        {"primaryOutputName", facade_.library_show().primary_output_name().toStdString()},
-        {"advancingStackIds", to_json(QVariant::fromValue(facade_.library_show().stacks()->advancingStackIds()))},
-    });
-    return body;
-}
-
-nlohmann::json SessionRemoteBridge::section_preview() const
-{
-    const auto& stack = facade_.library_show().session().focused_stack();
-    const auto* cued = stack.side(session::StackSide::Preview);
-    nlohmann::json body = side_fields(*facade_.library_show().preview(), cued);
-    // Whose Preview it is: the stack a take or a Clear from it names, which
-    // may arrive before the stacks section says the tab moved.
-    body["stackId"] = stack.id();
-    // The tab's stack has a Preview, and something is cued in it.
-    body["available"] = cued != nullptr;
-    body["occupied"] = cued != nullptr && cued->occupied();
-    body["hasBuild"] = cued != nullptr && cued->has_build();
-    // Something is live on the stack: a take with nothing cued sends it back.
-    body["liveOccupied"] = stack.program.occupied();
-    // Blanked, what is cued goes live blanked.
-    body["blank"] = facade_.library_show().session().preview_is_blank(stack.id());
-    return body;
 }
 
 nlohmann::json SessionRemoteBridge::section_stacks() const
 {
-    // Stack icons are inline SVG data: URIs, so the client can render them
-    // without another round trip. The strip tints its glyph by state and a
-    // data: URI cannot be recoloured once it is in an <img>, so each tint
-    // travels as its own URL rather than as a CSS filter approximating one.
-    // The untinted iconUrl is a service row's mark of its stack.
-    const auto attach_icons = [](nlohmann::json& list) {
-        if (!list.is_array()) {
-            return;
+    const auto& session = facade_.library_show().session();
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& def : session.stack_defs()) {
+        const auto* stack = session.find_stack(def.id);
+        if (stack == nullptr) {
+            continue;
         }
-        for (auto& d : list) {
-            if (!d.is_object() || !d.contains("icon") || !d["icon"].is_string()) {
-                continue;
-            }
-            const std::string icon = d["icon"].get<std::string>();
-            const auto url = [&icon](const QString& ink) {
-                return glyphs::data_url(glyphs::svg(icon, ink, 2)).toStdString();
-            };
-            d["iconUrl"] = url(QString());
-            d["iconUrlIdle"] = url(QLatin1String(k_stack_icon_idle));
-            d["iconUrlActive"] = url(QLatin1String(k_stack_icon_active));
-        }
-    };
-
-    nlohmann::json defs = to_json(QVariant::fromValue(facade_.library_show().stacks()->stacks()));
-    attach_icons(defs);
-    // Every stack with something live or cued, as the console's strip lists
-    // them.
-    nlohmann::json occupied = to_json(QVariant::fromValue(facade_.library_show().stacks()->occupiedStacks()));
-    attach_icons(occupied);
-
-    return {
-        {"defs", std::move(defs)},
-        {"occupied", std::move(occupied)},
-        {"focusedStackId", facade_.library_show().stacks()->focusedStackId().toStdString()},
-        {"armedSendToId", facade_.library_show().stacks()->armedSendToId().toStdString()},
-        {"showStackTabs", facade_.library_show().stacks()->showStackTabs()},
-        // How long this computer's Fade takes, as Transition's menu offers it.
-        {"takeFadeMs", facade_.library_show().stacks()->takeFadeMs()},
-    };
+        // Inline SVG data: URIs, so a client can draw them without another
+        // round trip. A tab strip tints its glyph by state and a data: URI
+        // cannot be recoloured once it is in an <img>, so each tint travels
+        // as its own URL rather than as a CSS filter approximating one. The
+        // untinted one is a rundown row's mark of its stack.
+        const auto icon_url = [&def](const QString& ink) {
+            return glyphs::data_url(glyphs::svg(def.icon, ink, 2)).toStdString();
+        };
+        list.push_back({
+            {"id", def.id},
+            {"name", def.name},
+            {"icon", def.icon},
+            {"iconUrl", icon_url(QString())},
+            {"iconUrlIdle", icon_url(QLatin1String(k_stack_icon_idle))},
+            {"iconUrlActive", icon_url(QLatin1String(k_stack_icon_active))},
+            {"hasPreview", stack->preview.has_value()},
+            {"live", stack->program.occupied()},
+            {"cued", stack->preview && stack->preview->occupied()},
+            {"blank", session.stack_is_blank(def.id)},
+            {"frozen", session.stack_is_frozen(def.id)},
+            {"previewBlank", session.preview_is_blank(def.id)},
+        });
+    }
+    return {{"list", std::move(list)}};
 }
 
-nlohmann::json SessionRemoteBridge::section_service() const
+nlohmann::json SessionRemoteBridge::section_outputs() const
 {
-    nlohmann::json items =
-        model_rows(*facade_.library_show().rundown()->items(), k_service_item_fields);
-    // The model names rows by local id; the wire by uid. A row with no id
-    // (-1) is "".
+    return {{"primary", or_null(primary_output_id())},
+            {"list", model_rows(*facade_.library_show().outputsOn(), k_output_fields)}};
+}
+
+nlohmann::json SessionRemoteBridge::section_rundown() const
+{
+    auto* rundown = facade_.library_show().rundown();
+    // The model names rows by local id; the wire by uid.
     WireIds ids(facade_.open_library().database());
+    nlohmann::json service;
+    if (auto uid = ids.uid("services", rundown->service_id()); !uid.empty()) {
+        service = {{"id", std::move(uid)}, {"name", rundown->name().toStdString()}};
+    }
+    nlohmann::json items = model_rows(*rundown->items(), k_rundown_fields);
+    const auto null_if_empty = [](nlohmann::json& field) {
+        if (field == "") {
+            field = nullptr;
+        }
+    };
     for (auto& item : items) {
-        item["itemId"] = ids.uid(k_items, qi(item, "itemId"));
+        item["id"] = or_null(ids.uid(k_items, qi(item, "id")));
+        if (item["number"] == 0) {
+            item["number"] = nullptr;
+        }
+        null_if_empty(item["stack"]);
+        null_if_empty(item["filename"]);
         nlohmann::json also = nlohmann::json::array();
-        for (const auto& id : item["alsoPlayIds"]) {
+        for (const auto& id : item["alsoPlay"]) {
             const std::int64_t local = id.is_number_integer() ? id.get<std::int64_t>() : -1;
             if (auto uid = ids.uid(k_items, local); !uid.empty()) {
                 also.push_back(std::move(uid));
             }
         }
-        item["alsoPlayIds"] = std::move(also);
+        item["alsoPlay"] = std::move(also);
     }
-    return {{"items", std::move(items)}};
+    return {{"service", std::move(service)}, {"items", std::move(items)}};
 }
 
-nlohmann::json SessionRemoteBridge::side_lines(SideView& side,
-                                               const session::StackRuntime* st) const
+nlohmann::json SessionRemoteBridge::section_auto_advance() const
 {
-    nlohmann::json rows = model_rows(*side.lines(), k_line_fields);
-    nlohmann::json maps = nlohmann::json::array();
-    // Where next / prev go from each line, by the rule the session moves by.
-    // The client looks its targets up here, from a cursor the server may not
-    // have reached yet, instead of working them out a second way. Per line,
-    // so the section still does not change when the cursor moves.
-    nlohmann::json next = nlohmann::json::array();
-    nlohmann::json prev = nlohmann::json::array();
-    if (st != nullptr) {
-        const auto& player = st->player();
-        for (const auto& oc : player.outputs()) {
-            maps.push_back(oc.line_to_slide);
-        }
-        for (int line = 0; line < player.total_lines(); ++line) {
-            next.push_back(player.find_next_change_line(line, +1).value_or(-1));
-            prev.push_back(line > 0 ? player.find_next_change_line(line, -1).value_or(0) : -1);
-        }
-    }
-    // Which deck the rows are, and which build of it: slide thumbnails name
-    // both, so they change exactly when the slides do.
-    return {{"stackId", facade_.library_show().session().focused_stack_id()},
-            {"build", st != nullptr ? st->build_id() : 0},
-            {"rows", std::move(rows)},
-            {"slideMaps", std::move(maps)},
-            {"nextChange", std::move(next)},
-            {"prevChange", std::move(prev)}};
-}
-
-nlohmann::json SessionRemoteBridge::section_outputs() const
-{
-    return {{"list", model_rows(*facade_.library_show().outputsOn(), k_output_fields)}};
-}
-
-nlohmann::json SessionRemoteBridge::side_images(const session::StackRuntime* st)
-{
-    if (st == nullptr || !st->image_mode_active()) {
-        return {{"active", false}, {"images", nlohmann::json::array()}, {"index", -1}};
-    }
-    const auto& playlist = st->image_playlist();
-    nlohmann::json names = nlohmann::json::array();
-    for (const std::string& f : playlist.images) {
-        names.push_back(f);
-    }
-    return {
-        {"active", true},
-        {"folderName", playlist.folder_name},
-        {"images", std::move(names)},
-        {"index", playlist.index},
-    };
-}
-
-nlohmann::json SessionRemoteBridge::section_advance() const
-{
-    nlohmann::json byStack = nlohmann::json::object();
+    nlohmann::json stacks = nlohmann::json::object();
     const auto& session = facade_.library_show().session();
     for (const auto& def : session.stack_defs()) {
         const auto state = session.auto_advance(def.id);
-        byStack[def.id] = {
+        stacks[def.id] = {
             {"enabled", state.enabled},
             {"intervalSec", state.interval_ms / 1000},
             {"loop", state.loop},
         };
     }
-    return {{"byStack", std::move(byStack)}};
+    return {{"stacks", std::move(stacks)}};
+}
+
+nlohmann::json SessionRemoteBridge::side_state(SideView& side,
+                                               const session::StackRuntime* st) const
+{
+    auto& show = facade_.library_show();
+    nlohmann::json slides = nlohmann::json::object();
+    if (st != nullptr) {
+        for (const auto& oc : st->player().outputs()) {
+            slides[oc.output_id] = oc.index;
+        }
+    }
+    // The rundown's item it shows, as on the console: one of the service open
+    // now.
+    const auto item = st != nullptr ? st->service_item_id() : std::nullopt;
+    const bool listed = item && std::ranges::any_of(show.session().service_items(),
+                                                    [&item](const model::ServiceItem& row) {
+                                                        return row.item_id == item;
+                                                    });
+    const int lines = side.totalLines();
+    nlohmann::json body = {
+        // The stack a take or a Clear names, which may arrive before the
+        // stacks section says what it holds.
+        {"stack", show.session().focused_stack_id()},
+        {"content", st != nullptr ? content_name(st->content_kind()) : nlohmann::json()},
+        {"title", st != nullptr ? or_null(show.live()->title_of_stack(*st)) : nlohmann::json()},
+        {"item", listed ? or_null(WireIds(facade_.open_library().database()).uid(k_items, *item))
+                        : nlohmann::json()},
+        {"gallery", side.freeformGallery()},
+        {"line", lines > 0 ? or_null(side.lineCursor()) : nlohmann::json()},
+        {"lineCount", lines},
+        // The build step on the slide: "step 2 of 3".
+        {"step", side.currentStep()},
+        {"stepCount", side.step_count()},
+        {"slides", std::move(slides)},
+        {"slideText", slide_text(side, st, 0)},
+        {"nextSlideText", slide_text(side, st, 1)},
+        {"filename", or_null(side.currentImageFilename())},
+        {"playback", nullptr},
+        {"web", nullptr},
+        {"liveSource", nullptr},
+        {"pictureRevision", nullptr},
+    };
+    if (side.mediaTransport()) {
+        body["playback"] = {{"playing", side.mediaPlaying()},
+                            {"positionSec", side.mediaPositionSec()},
+                            {"durationSec", side.mediaDurationSec()}};
+    }
+    if (side.webMode()) {
+        // Where the page is now, and why it does not show.
+        body["web"] = {{"url", or_null(side.webUrl())},
+                       {"loading", side.webLoading()},
+                       {"problem", or_null(side.webProblem())},
+                       {"canGoBack", side.webCanGoBack()}};
+    }
+    if (side.liveSourceMode()) {
+        body["liveSource"] = {{"problem", or_null(side.liveSourceProblem())},
+                              {"lost", side.liveSourceLost()}};
+    }
+    // Only a moving picture has one: on every side it would change with each
+    // clock tick, and make a client fetch pictures that have not changed.
+    if (side.videoMode()) {
+        body["pictureRevision"] = show.preview_revision();
+    } else if (side.webMode() || side.liveSourceMode()) {
+        body["pictureRevision"] = source_frames_;
+    }
+    return body;
+}
+
+nlohmann::json SessionRemoteBridge::slide_text(const SideView& side,
+                                               const session::StackRuntime* st,
+                                               int ahead) const
+{
+    // A gallery's lines are its slides' numbers, and a picture folder's its
+    // files: no words.
+    if (st == nullptr || side.freeformGallery() || st->image_mode_active()) {
+        return nullptr;
+    }
+    const std::string primary = primary_output_id();
+    const auto* nav = st->player().find_output(primary);
+    const auto* built = util::find_by(st->last_build().outputs, primary,
+                                      &build::OutputRuntime::output_id);
+    if (nav == nullptr || built == nullptr) {
+        return nullptr;
+    }
+    // An output that shows none of this content (its theme hides Bible text,
+    // a Freeform item has no deck for it) has one slide with nothing on it,
+    // and every line mapped there.
+    const bool shows = !built->layout.groups.empty() || !built->compiled_slides.empty()
+                       || std::ranges::any_of(built->slide_texts,
+                                              [](const std::string& t) { return !t.empty(); });
+    if (!shows) {
+        return nullptr;
+    }
+    nlohmann::json label;
+    std::string text;
+    bool found = false;
+    for (int line = 0; std::cmp_less(line, nav->line_to_slide.size()); ++line) {
+        if (nav->line_to_slide[static_cast<std::size_t>(line)] != nav->index + ahead) {
+            continue;
+        }
+        if (found) {
+            text += '\n';
+        } else {
+            label = line_label(st->player(), line);
+        }
+        found = true;
+        text += line_text(*side.lines(), line);
+    }
+    if (!found) {
+        return nullptr;
+    }
+    return {{"text", std::move(text)}, {"label", std::move(label)}};
+}
+
+nlohmann::json SessionRemoteBridge::side_lines(const SideView& side,
+                                               const session::StackRuntime* st) const
+{
+    // No current / next / visible flags: a client derives them from the
+    // cursor and the slide maps, and per-line flags would change this section
+    // (and re-send every lyric) on each next/prev.
+    nlohmann::json lines = nlohmann::json::array();
+    nlohmann::json slides = nlohmann::json::object();
+    // Where next / prev go from each line, by the rule the session moves by.
+    // A client looks its targets up here, from a cursor the server may not
+    // have reached yet, instead of working them out a second way. Per line,
+    // so the section still does not change when the cursor moves.
+    nlohmann::json next = nlohmann::json::array();
+    nlohmann::json previous = nlohmann::json::array();
+    if (st != nullptr) {
+        const auto& player = st->player();
+        for (const auto& oc : player.outputs()) {
+            slides[oc.output_id] = oc.line_to_slide;
+        }
+        // A picture folder's pictures are in the images section.
+        const int count = st->image_mode_active() ? 0 : player.total_lines();
+        for (int line = 0; line < count; ++line) {
+            lines.push_back({{"text", line_text(*side.lines(), line)},
+                             {"label", line_label(player, line)}});
+            next.push_back(or_null(player.find_next_change_line(line, +1).value_or(-1)));
+            previous.push_back(
+                or_null(line > 0 ? player.find_next_change_line(line, -1).value_or(0) : -1));
+        }
+    }
+    // Which deck the lines are, and which build of it: slide thumbnails name
+    // both, so they change exactly when the slides do.
+    return {{"stack", facade_.library_show().session().focused_stack_id()},
+            {"build", st != nullptr ? st->build_id() : 0},
+            {"lines", std::move(lines)},
+            {"slides", std::move(slides)},
+            {"next", std::move(next)},
+            {"previous", std::move(previous)}};
+}
+
+nlohmann::json SessionRemoteBridge::side_images(const session::StackRuntime* st)
+{
+    if (st == nullptr || !st->image_mode_active()) {
+        return {{"folderName", nullptr},
+                {"filenames", nlohmann::json::array()},
+                {"index", nullptr}};
+    }
+    const auto& playlist = st->image_playlist();
+    return {
+        {"folderName", or_null(json::str_or(st->media().data, "folder_name"))},
+        {"filenames", playlist.images},
+        {"index", playlist.empty() ? nlohmann::json() : or_null(playlist.index)},
+    };
 }
 
 // ---------------------------------------------------------------- commands --
@@ -705,6 +765,16 @@ QVariantList one_item(std::int64_t item)
     return QVariantList{static_cast<qint64>(item)};
 }
 
+/// The rundown row of the item ``args["item"]`` names; -1 for none.
+int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
+             const nlohmann::json& args)
+{
+    const std::int64_t id = item_arg(ids, items, args, "item");
+    const auto it = std::ranges::find_if(
+        items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
+    return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
+}
+
 /// ``open_item_id`` of each uid in ``args[key]``, an array of strings (the
 /// protocol checked): -1 for each that names no item of the open service,
 /// which makes the controllers refuse the list.
@@ -733,26 +803,60 @@ bool sent(const nlohmann::json& args, const char* key)
     return it != args.end() && !it->is_null();
 }
 
+/// Whether blank or freeze is to change: asked for the other (``on``), or to
+/// the other of what it is (``now``).
+bool to_toggle(const nlohmann::json& args, bool now)
+{
+    return qb(args, "on", !now) != now;
+}
+
+/// Whether ``command`` works what one stack is showing: the ``stack`` it
+/// names, else the client's tab.
+bool works_a_stack(remote::Command command)
+{
+    using remote::Command;
+    switch (command) {
+    case Command::SlideNext:
+    case Command::SlidePrevious:
+    case Command::SlideGoTo:
+    case Command::PlaybackPlay:
+    case Command::PlaybackPause:
+    case Command::PlaybackSeek:
+    case Command::PlaybackRestart:
+    case Command::WebPageBack:
+    case Command::WebPageReload:
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace
 
 CommandResult SessionRemoteBridge::invoke(remote::Command command,
                                           const nlohmann::json& a,
                                           remote::View& view)
 {
-    // Picking a tab on a remote changes only that remote's tab.
-    if (command == remote::Command::SetFocusedStackId) {
-        const auto id = qs(a, "stackId").toStdString();
-        if (facade_.library_show().session().find_stack(id) == nullptr) {
-            return refused(refusal::stack_gone());
-        }
-        view.stack = id;
+    const std::string named = qs(a, "stack").toStdString();
+    if (sent(a, "stack") && facade_.library_show().session().find_stack(named) == nullptr) {
+        return refused(refusal::stack_gone());
+    }
+    // Picking a tab changes only the client's own.
+    if (command == remote::Command::TabSelect) {
+        view.stack = named;
         return CommandResult::good();
     }
-    // Everything else runs against the remote's tab and leaves the console's
-    // focus, and every other remote's tab, where it was. Content sent live to
-    // another stack takes this remote's tab with it.
-    std::string stack = shown_stack(view);
     CommandResult result = CommandResult::good();
+    // Another stack named: work that one, and leave the client's tab.
+    if (!named.empty() && works_a_stack(command)) {
+        std::string stack = named;
+        facade_.library_show().run_in_view(stack, [&] { result = invoke_command(command, a); });
+        return result;
+    }
+    // Everything else runs against the client's tab and leaves the console's
+    // focus, and every other client's tab, where it was. Content sent to
+    // another stack takes this client's tab with it.
+    std::string stack = shown_stack(view);
     facade_.library_show().run_in_view(stack, [&] { result = invoke_command(command, a); });
     view.stack = std::move(stack);
     return result;
@@ -761,97 +865,109 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
 CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const nlohmann::json& a)
 {
     using remote::Command;
-    // The remote works the library show alone: what it adds goes into the
+    // A client works the library show alone: what it adds goes into the
     // service open there, and what it plays goes live there, whatever the
     // console shows.
+    auto& show = facade_.library_show();
+    const auto& session = show.session();
     auto* library = facade_.library();
-    auto* rundown = facade_.library_show().rundown();
-    auto* live = facade_.library_show().live();
-    auto* stacks = facade_.library_show().stacks();
+    auto* rundown = show.rundown();
+    auto* live = show.live();
+    auto* stacks = show.stacks();
     WireIds ids(facade_.open_library().database());
     // The open service's items: the only ones a uid names here.
-    const auto& items = facade_.library_show().session().service_items();
-    const int at_index = arg_int(a, "atIndex");
-    // The side a transport command works: the Program, unless it names the
-    // Preview.
-    SideView* side = facade_.library_show().program();
-    if (const QString name = qs(a, "side", QStringLiteral("program"));
-        name == QLatin1String("preview")) {
-        if (!facade_.library_show().session().focused_stack().preview) {
-            return refused(tr("This stack has no Preview."));
-        }
-        side = facade_.library_show().preview();
-    } else if (name != QLatin1String("program")) {
-        return refused(tr("A side is “program” or “preview”."));
+    const auto& items = session.service_items();
+    const int at_index = arg_int(a, "index");
+    const QString stack = qs(a, "stack");
+    const std::string stack_id = stack.toStdString();
+    // The side named (the protocol checked the name): of the stack worked,
+    // for a command that moves or plays what is on it.
+    const bool cued = qs(a, "side") == QLatin1String("preview");
+    SideView* side = cued ? show.preview() : show.program();
+    if (cued && works_a_stack(command) && !session.focused_stack().preview) {
+        return refused(tr("This stack has no Preview."));
     }
 
     switch (command) {
-    // Transport
-    // Running off either end does nothing, quietly, as on the console: the
-    // remote must not toast at the end of every song. (The client predicts
-    // from the same per-line targets the server moves by, see side_lines,
-    // so it never waits on a move that did not happen.)
-    case Command::NextSlide:
+    // Moving through what is showing.
+    // Running off either end does nothing, quietly, as on the console: a
+    // client must not complain at the end of every song. (The web remote
+    // predicts from the same per-line targets the server moves by, see
+    // side_lines, so it never waits on a move that did not happen.)
+    case Command::SlideNext:
         (void)side->nextSlide();
         return CommandResult::good();
-    case Command::PrevSlide:
+    case Command::SlidePrevious:
         (void)side->prevSlide();
         return CommandResult::good();
-    case Command::JumpToLine:
-        return from_bool(side->jumpToLine(arg_int(a, "lineIndex")),
+    case Command::SlideGoTo:
+        return from_bool(side->jumpToLine(arg_int(a, "line")),
                          tr("That line is not in what is showing."));
-    case Command::NextSlideOnStack:
-        return from_bool(live->next_slide_on_stack(qs(a, "stackId")),
-                         tr("There is no next slide."));
-    case Command::JumpToLineOnStack:
-        return from_bool(live->jump_to_line_on_stack(qs(a, "stackId"), arg_int(a, "lineIndex")),
-                         tr("That line is not in what is showing."));
-    case Command::NextServiceSlide:
-        return from_bool(stacks->next_service_slide(), tr("There is nothing to go on to."));
+    case Command::PlaybackPlay:
+        return from_bool(side->mediaPlay(), tr("No video or sound is playing."));
+    case Command::PlaybackPause:
+        return from_bool(side->mediaPause(), tr("No video or sound is playing."));
+    case Command::PlaybackSeek:
+        return from_bool(side->mediaSeek(qd(a, "positionSec")),
+                         tr("No video or sound is playing."));
+    case Command::PlaybackRestart:
+        return from_bool(side->mediaRestart(), tr("No video or sound is playing."));
+    case Command::WebPageBack:
+        return from_bool(side->webGoBack(), tr("There is no page before this one."));
+    case Command::WebPageReload:
+        return from_bool(side->reloadWeb(), tr("No web page is live."));
 
-    // Blank, freeze
-    case Command::ToggleGlobalBlank:
-        live->toggleGlobalBlank();
+    // The whole show. Lifting a blank lifts it from the outputs that have
+    // it, even when not every one does.
+    case Command::ShowBlank:
+        live->set_global_blank(qb(a, "on", !live->global_blank()));
         return CommandResult::good();
-    case Command::ToggleGlobalFreeze:
-        live->toggleGlobalFreeze();
+    case Command::ShowFreeze:
+        live->set_global_freeze(qb(a, "on", !live->global_freeze()));
         return CommandResult::good();
-    case Command::ToggleOutputBlank:
-        return from_bool(live->toggleOutputBlank(qs(a, "outputId")),
-                         refusal::output_gone());
-    case Command::ToggleOutputFreeze:
-        return from_bool(live->toggleOutputFreeze(qs(a, "outputId")),
-                         refusal::output_gone());
-    case Command::ToggleStackBlank:
-        if (side == facade_.library_show().preview()) {
-            return from_bool(stacks->togglePreviewBlank(qs(a, "stackId")),
-                             tr("That stack is no longer there, or nothing is cued in its Preview."));
-        }
-        return from_bool(stacks->toggleStackBlank(qs(a, "stackId")),
-                         tr("That stack is no longer there, or nothing is live on it."));
-    case Command::ToggleStackFreeze:
-        return from_bool(stacks->toggleStackFreeze(qs(a, "stackId")),
-                         tr("That stack is no longer there, or nothing is live on it."));
-    case Command::ClearBlankFreeze:
+    case Command::ShowClearBlankFreeze:
         live->clearBlankFreeze();
         return CommandResult::good();
-
-    // Stacks
-    case Command::SetFocusedStackId:
-        return CommandResult::good();  // handled in invoke()
-    case Command::ArmSendTo:
-        stacks->armSendTo(qs(a, "stackId"));
-        return CommandResult::good();
-    case Command::ClearStack:
-        return from_error(stacks->clearStack(qs(a, "stackId")));
-    case Command::ClearTab:
-        return from_error(stacks->clearTab(qs(a, "stackId")));
-    case Command::ClearAllStacks:
+    case Command::ShowClear:
         stacks->clearAllStacks();
         return CommandResult::good();
-    case Command::Transition: {
-        const QString stack = qs(a, "stackId");
-        if (!sent(a, "type")) {
+    case Command::ShowSetTakeFade:
+        return from_error(stacks->setTakeFadeMs(arg_int(a, "durationMs")));
+
+    // One output
+    case Command::OutputBlank:
+    case Command::OutputFreeze: {
+        const QString output = qs(a, "output");
+        const std::string output_id = output.toStdString();
+        if (model::find_output_by_id(session.outputs(), output_id) == nullptr) {
+            return refused(refusal::output_gone());
+        }
+        if (command == Command::OutputBlank) {
+            return from_bool(!to_toggle(a, session.output_is_blank(output_id))
+                                 || live->toggleOutputBlank(output),
+                             refusal::output_gone());
+        }
+        return from_bool(!to_toggle(a, session.output_is_frozen(output_id))
+                             || live->toggleOutputFreeze(output),
+                         refusal::output_gone());
+    }
+
+    // One stack
+    case Command::StackBlank:
+        if (cued) {
+            return from_bool(!to_toggle(a, session.preview_is_blank(stack_id))
+                                 || stacks->togglePreviewBlank(stack),
+                             tr("Nothing is cued in that stack’s Preview."));
+        }
+        return from_bool(!to_toggle(a, session.stack_is_blank(stack_id))
+                             || stacks->toggleStackBlank(stack),
+                         tr("Nothing is live on that stack."));
+    case Command::StackFreeze:
+        return from_bool(!to_toggle(a, session.stack_is_frozen(stack_id))
+                             || stacks->toggleStackFreeze(stack),
+                         tr("Nothing is live on that stack."));
+    case Command::StackTake:
+        if (!sent(a, "transition")) {
             if (sent(a, "durationMs") || sent(a, "direction") || sent(a, "easing")) {
                 return refused(tr("A transition’s length, direction and easing go with its type."));
             }
@@ -859,156 +975,78 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         }
         // Named as core names them; one it does not know is refused.
         return from_error(stacks->transitionWith(
-            stack, qs(a, "type"), arg_int(a, "durationMs", model::k_default_transition_ms),
+            stack, qs(a, "transition"), arg_int(a, "durationMs", model::k_default_transition_ms),
             qs(a, "direction"), qs(a, "easing")));
-    }
-    case Command::ClearPreview:
-        return from_error(stacks->clearPreview(qs(a, "stackId")));
-    case Command::SetTakeFade:
-        return from_error(stacks->setTakeFadeMs(arg_int(a, "durationMs")));
-    case Command::SetServiceItemStack:
-        return from_error(rundown->setItemsStack(one_item(item_arg(ids, items, a, "itemId")),
-                                                 qs(a, "stackId")));
-    case Command::LinkServiceItems:
-        return from_error(rundown->linkItems(item_list_arg(ids, items, a, "itemIds")));
-    case Command::UnlinkServiceItem:
-        return from_error(rundown->unlinkItem(item_arg(ids, items, a, "itemId")));
-
-    // Per-stack auto-advance: what the arguments leave out stays as it is.
-    case Command::SetAutoAdvance: {
-        const QString stack = qs(a, "stackId");
-        const auto current = facade_.library_show().session().auto_advance(stack.toStdString());
+    case Command::StackClear:
+        if (cued) {
+            return from_error(stacks->clearPreview(stack));
+        }
+        return from_error(qs(a, "side") == QLatin1String("either") ? stacks->clearTab(stack)
+                                                                   : stacks->clearStack(stack));
+    // What the arguments leave out stays as it is.
+    case Command::StackSetAutoAdvance: {
+        const auto current = session.auto_advance(stack_id);
         return from_error(stacks->setAutoAdvance(
             stack, qb(a, "enabled", current.enabled),
             arg_int(a, "intervalSec", current.interval_ms / 1000), qb(a, "loop", current.loop)));
     }
 
-    // Media transport
-    case Command::ImageGoto:
-        return from_bool(side->jumpToLine(arg_int(a, "index")),
-                         tr("That picture is not in what is showing."));
-    case Command::VideoPlay:
-        return from_bool(side->mediaPlay(), tr("No video or sound is playing."));
-    case Command::VideoPause:
-        return from_bool(side->mediaPause(), tr("No video or sound is playing."));
-    case Command::VideoSeek:
-        return from_bool(side->mediaSeek(qd(a, "positionSec")),
-                         tr("No video or sound is playing."));
-    case Command::VideoRestart:
-        return from_bool(side->mediaRestart(), tr("No video or sound is playing."));
-    case Command::WebBack:
-        return from_bool(facade_.library_show().program()->webGoBack(), tr("There is no page before this one."));
-    case Command::WebReload:
-        return from_bool(facade_.library_show().program()->reloadWeb(), tr("No web page is live."));
+    case Command::TabSelect:
+        return CommandResult::good();  // handled in invoke()
 
-    // Service rundown
-    case Command::OpenService:
-        return from_bool(rundown->openService(id_arg(ids, a, "serviceId", "services")),
-                         refusal::service_gone());
-    case Command::CloseService:
-        return from_error(rundown->closeService());
-    case Command::SelectServiceItem:
-        return from_bool(live->selectServiceItem(arg_int(a, "index")),
-                         refusal::service_item_gone());
-    case Command::AddSongToService:
-        return from_bool(library_add(*rundown, "songs", "songIds",
-                                     one_item(id_arg(ids, a, "songId", "songs")), at_index),
-                         tr("The song could not be added to the service."));
-    case Command::AddFreeformToService:
-        return from_bool(
-            library_add(*rundown, "freeform", "freeformId",
-                        static_cast<qint64>(id_arg(ids, a, "freeformId", "freeform_items")),
-                        at_index),
-            tr("The item could not be added to the service."));
-    case Command::AddBibleRefToService:
-        return from_bool(rundown->add_bible_ref(id_arg(ids, a, "bibleId", "bibles"), qs(a, "book"),
-                                                arg_int(a, "chapter"), arg_int(a, "verseStart"),
-                                                arg_int(a, "verseEnd"), at_index),
-                         refusal::passage_not_found());
-    case Command::AddImageToService:
-        return from_bool(library_add(*rundown, "image", "filenames",
-                                     QVariantList{qs(a, "filename")}, at_index),
-                         tr("The picture could not be added to the service."));
-    case Command::AddVideoToService:
-        return from_bool(library_add(*rundown, "video", "filenames",
-                                     QVariantList{qs(a, "filename")}, at_index),
-                         tr("The video could not be added to the service."));
-    case Command::AddImageFolderToService:
-        return from_bool(
-            library_add(*rundown, "image_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folderId", "image_folders")), at_index),
-            tr("The folder could not be added to the service."));
-    case Command::AddVideoFolderToService:
-        return from_bool(
-            library_add(*rundown, "video_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folderId", "video_folders")), at_index),
-            tr("The folder could not be added to the service."));
-    case Command::AddFreeformFolderToService:
-        return from_bool(
-            library_add(*rundown, "freeform_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folderId", "freeform_folders")), at_index),
-            tr("The folder could not be added to the service."));
-    case Command::AddDividerToService:
-        return from_bool(rundown->addDivider(qs(a, "title"), at_index),
-                         tr("The divider could not be added to the service."));
-    case Command::RemoveServiceItem:
-        return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "itemId"))));
-    case Command::MoveServiceItemTo:
-        return from_bool(
-            rundown->moveItemTo(arg_int(a, "fromIndex"), arg_int(a, "toIndex")),
-            tr("The item could not be moved."));
-    case Command::ReorderServiceItems:
-        return from_bool(rundown->reorderItems(item_list_arg(ids, items, a, "orderedItemIds")),
-                         tr("The service could not be put in that order."));
-
-    // Service library: rename and delete only
-    case Command::RenameService:
-        return from_error(library->updateService(id_arg(ids, a, "serviceId", "services"),
-                                                 {{QStringLiteral("name"), qs(a, "name")}}));
-    case Command::DeleteService:
-        return from_error(library->deleteService(id_arg(ids, a, "serviceId", "services")));
-
-    // Library: play only, never change
-    case Command::PlaySong:
-        return from_bool(live->playSong(id_arg(ids, a, "songId", "songs")), refusal::song_gone());
-    case Command::PlayFreeform:
-        return from_bool(live->playFreeform(id_arg(ids, a, "freeformId", "freeform_items")),
-                         refusal::freeform_gone());
-    case Command::PlayImage:
-        return from_bool(live->playImage(qs(a, "filename")), refusal::media_file_gone());
-    case Command::PlayImageFolder:
-        return from_bool(live->playImageFolder(id_arg(ids, a, "folderId", "image_folders"),
-                                               arg_int(a, "startIndex", 0)),
-                         refusal::folder_gone());
-    case Command::PlayVideo:
-        return from_bool(live->playVideo(qs(a, "filename"), qb(a, "loop")),
-                         refusal::media_file_gone());
-    case Command::PlayBibleRef:
-        return from_bool(live->play_bible_ref(id_arg(ids, a, "bibleId", "bibles"), qs(a, "book"),
+    // Library: play only, never change. Each lands where the console would
+    // send it, unless it names a stack: cued, on a stack with a Preview.
+    case Command::SongPlay:
+        return from_bool(live->playSong(id_arg(ids, a, "song", "songs"), false, stack),
+                         refusal::song_gone());
+    case Command::BiblePlay:
+        return from_bool(live->play_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
                                               arg_int(a, "chapter"), arg_int(a, "verseStart"),
-                                              arg_int(a, "verseEnd")),
+                                              arg_int(a, "verseEnd"), session::Land::Cue, stack_id),
                          refusal::passage_not_found());
-    case Command::PlayAudio:
-        return from_bool(live->playAudio(qs(a, "filename"), qb(a, "loop")),
+    case Command::FreeformPlay:
+        return from_bool(
+            live->playFreeform(id_arg(ids, a, "freeform", "freeform_items"), false, stack),
+            refusal::freeform_gone());
+    case Command::ImagePlay:
+        return from_bool(live->playImage(qs(a, "filename"), false, stack),
                          refusal::media_file_gone());
-    case Command::PlayWebPage:
-        return from_bool(live->playWebPage(id_arg(ids, a, "pageId", "web_pages")),
+    case Command::ImageFolderPlay:
+        return from_bool(live->playImageFolder(id_arg(ids, a, "folder", "image_folders"),
+                                               arg_int(a, "line", 0), false, stack),
+                         refusal::folder_gone());
+    case Command::VideoPlay:
+        return from_bool(live->playVideo(qs(a, "filename"), qb(a, "loop"), false, stack),
+                         refusal::media_file_gone());
+    case Command::AudioPlay:
+        return from_bool(live->playAudio(qs(a, "filename"), qb(a, "loop"), false, stack),
+                         refusal::media_file_gone());
+    case Command::WebPagePlay:
+        return from_bool(live->playWebPage(id_arg(ids, a, "page", "web_pages"), false, stack),
                          refusal::web_page_gone());
-    case Command::PlayLiveSource:
-        return from_bool(live->playLiveSource(qs(a, "kind"), qs(a, "name")),
+    case Command::LiveSourcePlay: {
+        // Its id is its key (model::live_source_key): the kind, a colon, and
+        // the name, or a stream's address, which is what the controller
+        // knows it by.
+        const QString source = qs(a, "source");
+        const auto colon = source.indexOf(QLatin1Char(':'));
+        return from_bool(colon > 0
+                             && live->playLiveSource(source.left(colon), source.mid(colon + 1),
+                                                     false, stack),
                          tr("That live source is no longer there."));
-    case Command::ResolveBibleRef: {
-        const std::int64_t bible_id = id_arg(ids, a, "bibleId", "bibles");
+    }
+    case Command::BibleResolve: {
+        const std::int64_t bible_id = id_arg(ids, a, "bible", "bibles");
         if (bible_id < 0 || !facade_.bible_repo()) {
             return refused(refusal::no_bible_chosen());
         }
-        // Stateless: a phone resolving a passage must not move the operator's
-        // own bible browse selection on the console.
-        return resolve_bible_ref(*facade_.bible_repo(), bible_id, qs(a, "bibleId").toStdString(),
+        // Stateless: a client resolving a passage must not move the
+        // operator's own bible browse selection on the console.
+        return resolve_bible_ref(*facade_.bible_repo(), bible_id, qs(a, "bible").toStdString(),
                                  qs(a, "reference"));
     }
-    case Command::SuggestBibleBooks: {
-        const std::int64_t bible_id = id_arg(ids, a, "bibleId", "bibles");
+    case Command::BibleSuggestBooks: {
+        const std::int64_t bible_id = id_arg(ids, a, "bible", "bibles");
         if (bible_id < 0 || !facade_.bible_repo()) {
             return refused(refusal::no_bible_chosen());
         }
@@ -1023,6 +1061,92 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         }
         return CommandResult::good(nlohmann::json{{"books", std::move(books)}});
     }
+
+    // Services: create and tagging stay on the console
+    case Command::ServiceOpen:
+        return from_bool(rundown->openService(id_arg(ids, a, "service", "services")),
+                         refusal::service_gone());
+    case Command::ServiceClose:
+        return from_error(rundown->closeService());
+    case Command::ServiceRename:
+        return from_error(library->updateService(id_arg(ids, a, "service", "services"),
+                                                 {{QStringLiteral("name"), qs(a, "name")}}));
+    case Command::ServiceDelete:
+        return from_error(library->deleteService(id_arg(ids, a, "service", "services")));
+
+    // The open service's rundown
+    case Command::RundownPlay: {
+        const int row = item_row(ids, items, a);
+        // Played as an item, it would take its stack's picture away.
+        if (row >= 0
+            && items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
+            return refused(tr("A divider cannot be played."));
+        }
+        return from_bool(live->selectServiceItem(row, false, QString(), arg_int(a, "line", 0)),
+                         refusal::service_item_gone());
+    }
+    case Command::RundownAddSong:
+        return from_bool(library_add(*rundown, "songs", "songIds",
+                                     one_item(id_arg(ids, a, "song", "songs")), at_index),
+                         tr("The song could not be added to the service."));
+    case Command::RundownAddBible:
+        return from_bool(rundown->add_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
+                                                arg_int(a, "chapter"), arg_int(a, "verseStart"),
+                                                arg_int(a, "verseEnd"), at_index),
+                         refusal::passage_not_found());
+    case Command::RundownAddFreeform:
+        return from_bool(
+            library_add(*rundown, "freeform", "freeformId",
+                        static_cast<qint64>(id_arg(ids, a, "freeform", "freeform_items")),
+                        at_index),
+            tr("The item could not be added to the service."));
+    case Command::RundownAddFreeformFolder:
+        return from_bool(
+            library_add(*rundown, "freeform_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folder", "freeform_folders")), at_index),
+            tr("The folder could not be added to the service."));
+    case Command::RundownAddImage:
+        return from_bool(library_add(*rundown, "image", "filenames",
+                                     QVariantList{qs(a, "filename")}, at_index),
+                         tr("The picture could not be added to the service."));
+    case Command::RundownAddImageFolder:
+        return from_bool(
+            library_add(*rundown, "image_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folder", "image_folders")), at_index),
+            tr("The folder could not be added to the service."));
+    case Command::RundownAddVideo:
+        return from_bool(library_add(*rundown, "video", "filenames",
+                                     QVariantList{qs(a, "filename")}, at_index),
+                         tr("The video could not be added to the service."));
+    case Command::RundownAddVideoFolder:
+        return from_bool(
+            library_add(*rundown, "video_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folder", "video_folders")), at_index),
+            tr("The folder could not be added to the service."));
+    case Command::RundownAddDivider:
+        return from_bool(rundown->addDivider(qs(a, "title"), at_index),
+                         tr("The divider could not be added to the service."));
+    case Command::RundownRemove:
+        return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "item"))));
+    case Command::RundownMove: {
+        const int row = item_row(ids, items, a);
+        if (row < 0) {
+            return refused(refusal::service_item_gone());
+        }
+        // Where it is already is where it was asked to be.
+        return from_bool(row == at_index || rundown->moveItemTo(row, at_index),
+                         tr("The item could not be moved."));
+    }
+    case Command::RundownReorder:
+        return from_bool(rundown->reorderItems(item_list_arg(ids, items, a, "items")),
+                         tr("The service could not be put in that order."));
+    case Command::RundownSetStack:
+        return from_error(
+            rundown->setItemsStack(one_item(item_arg(ids, items, a, "item")), stack));
+    case Command::RundownLink:
+        return from_error(rundown->linkItems(item_list_arg(ids, items, a, "items")));
+    case Command::RundownUnlink:
+        return from_error(rundown->unlinkItem(item_arg(ids, items, a, "item")));
     }
     return refused(tr("SeventhSlide does not know that command."));
 }
@@ -1034,7 +1158,8 @@ std::string SessionRemoteBridge::glyph_sprite() const
 
 // ----------------------------------------------------------------- library --
 
-nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) const
+std::optional<nlohmann::json> SessionRemoteBridge::library_page(
+    const remote::LibraryQuery& q) const
 {
     PageRows rows(q.offset, q.limit);
     // The rule every library search here follows (db::SearchQuery).
@@ -1042,8 +1167,16 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
     WireIds ids(facade_.open_library().database());
     const auto media = listed_media(q.kind);
     const std::string_view folders = folder_table(q.kind, media);
-    // The folder listed (the Bible, for its books, chapters and verses): none
-    // for the top level. One that is not here lists nothing.
+    const auto item_row = [](nlohmann::json row) {
+        row["type"] = "item";
+        return row;
+    };
+    const auto folder_row = [&ids, folders](std::int64_t id, const std::string& name) {
+        return nlohmann::json{
+            {"type", "folder"}, {"id", ids.uid(folders, id)}, {"name", name}};
+    };
+    // The folder listed: none for the top level. One that is not here lists
+    // nothing.
     std::optional<std::int64_t> parent;
     if (!folders.empty() && !q.folder.empty()) {
         const std::int64_t id = ids.id(folders, q.folder);
@@ -1052,6 +1185,11 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         }
         parent = id;
     }
+
+    // The Bible whose books, chapters or verses are listed; one that is not
+    // here lists nothing.
+    auto* bibles = facade_.bible_repo();
+    const std::int64_t bible = bibles != nullptr ? ids.id("bibles", q.bible) : -1;
 
     if (q.kind == "songs") {
         // The console's own search: title, authors, songbooks, topics, key
@@ -1062,61 +1200,57 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
             if (!rows.take()) {
                 continue;
             }
-            nlohmann::json row{{"id", ids.uid("songs", song.id)},
+            rows.add(item_row({{"id", ids.uid("songs", song.id)},
                                {"title", song.title.toStdString()},
-                               {"authors", song.authors.toStdString()}};
-            if (!song.matched_line.isEmpty()) {
-                row["matchedLine"] = song.matched_line.toStdString();
-            }
-            rows.add(std::move(row));
+                               {"authors", or_null(song.authors)},
+                               {"matchedLine", or_null(song.matched_line)}}));
         }
     } else if (q.kind == "freeform") {
         if (auto* repo = facade_.freeform_repo()) {
             for (const auto& folder : repo->folders().children(parent)) {
                 if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add({{"folderId", ids.uid(folders, folder.id)},
-                              {"name", folder.name}});
+                    rows.add(folder_row(*folder.id, folder.name));
                 }
             }
             // The browser rows: a name needs no document.
             for (const auto& item : repo->list_browser_rows(parent)) {
                 if (search.matches(std::string_view(item.name)) && rows.take()) {
-                    rows.add({{"id", ids.uid("freeform_items", item.id)}, {"name", item.name}});
+                    rows.add(item_row(
+                        {{"id", ids.uid("freeform_items", item.id)}, {"name", item.name}}));
                 }
             }
         }
     } else if (q.kind == "bibles") {
-        if (auto* repo = facade_.bible_repo()) {
-            for (const auto& bible : repo->list_all()) {
+        if (bibles != nullptr) {
+            for (const auto& row : bibles->list_all()) {
                 // A Bible switched off in Settings is not offered anywhere.
-                if (!bible.id || !bible.enabled || !search.matches(std::string_view(bible.name))
-                    || !rows.take()) {
-                    continue;
+                if (row.id && row.enabled && search.matches(std::string_view(row.name))
+                    && rows.take()) {
+                    rows.add(item_row({{"id", ids.uid("bibles", row.id)}, {"name", row.name}}));
                 }
-                rows.add({{"id", ids.uid("bibles", bible.id)}, {"name", bible.name}});
             }
         }
     } else if (q.kind == "bible-books") {
-        if (auto* repo = facade_.bible_repo(); repo && parent) {
-            for (const auto& book : repo->list_books(*parent)) {
+        if (bible >= 0) {
+            for (const auto& book : bibles->list_books(bible)) {
                 if (search.matches(std::string_view(book)) && rows.take()) {
-                    rows.add({{"book", book}});
+                    rows.add(item_row({{"book", book}}));
                 }
             }
         }
     } else if (q.kind == "bible-chapters") {
-        if (auto* repo = facade_.bible_repo(); repo && parent) {
-            for (const int chapter : repo->list_chapters(*parent, q.query)) {
+        if (bible >= 0) {
+            for (const int chapter : bibles->list_chapters(bible, q.book)) {
                 if (rows.take()) {
-                    rows.add({{"chapter", chapter}});
+                    rows.add(item_row({{"chapter", chapter}}));
                 }
             }
         }
     } else if (q.kind == "bible-verses") {
-        if (auto* repo = facade_.bible_repo(); repo && parent && q.chapter > 0) {
-            for (const auto& verse : repo->get_chapter(*parent, q.query, q.chapter)) {
+        if (bible >= 0 && q.chapter > 0) {
+            for (const auto& verse : bibles->get_chapter(bible, q.book, q.chapter)) {
                 if (rows.take()) {
-                    rows.add({{"verse", verse.verse_num}, {"text", verse.text}});
+                    rows.add(item_row({{"verse", verse.verse_num}, {"text", verse.text}}));
                 }
             }
         }
@@ -1126,113 +1260,103 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
             const auto listing = db::list_media(*repo, *media, parent, q.query);
             for (const auto& folder : listing.folders) {
                 if (folder.id && rows.take()) {
-                    rows.add(nlohmann::json{{"folderId", ids.uid(folders, folder.id)},
-                                            {"name", folder.name}});
+                    rows.add(folder_row(*folder.id, folder.name));
                 }
             }
             for (const auto& file : listing.files) {
                 if (rows.take()) {
-                    rows.add(nlohmann::json{{"filename", file.filename}, {"title", file.title}});
+                    rows.add(item_row({{"filename", file.filename}, {"title", file.title}}));
                 }
             }
         }
-    } else if (q.kind == "web") {
+    } else if (q.kind == "web-pages") {
         auto* web = facade_.webLibrary();
         if (auto* repo = web->repo()) {
             for (const auto& folder : repo->folders().children(parent)) {
                 if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add({{"folderId", ids.uid(folders, folder.id)},
-                              {"name", folder.name}});
+                    rows.add(folder_row(*folder.id, folder.name));
                 }
             }
             for (const auto& page : repo->list_items_in_folder(parent)) {
                 if (page.id && search.matches(std::string_view(page.name)) && rows.take()) {
                     // The still is named by its look, so it is asked for again
                     // exactly when the page changes.
-                    rows.add({{"id", ids.uid("web_pages", page.id)},
-                              {"name", page.name},
-                              {"url", page.url},
-                              {"thumb", WebThumbs::key_of(page)}});
+                    rows.add(item_row({{"id", ids.uid("web_pages", page.id)},
+                                       {"name", page.name},
+                                       {"url", page.url},
+                                       {"revision", WebThumbs::key_of(page)}}));
                 }
             }
         }
-    } else if (q.kind == "live") {
+    } else if (q.kind == "live-sources") {
         auto* live = facade_.liveLibrary();
-        // Read again while the remote's Live tab shows; looked for until then.
+        // Read again while a client shows them; looked for until then.
         live->keep_searching_for(k_live_lease);
         const auto thumbs = live->thumbnails_revision();
-        for (const QVariant& source : live->sources()) {
-            const std::string name =
-                source.toMap().value(QStringLiteral("name")).toString().toStdString();
-            if (!search.matches(std::string_view(name)) || !rows.take()) {
+        for (const QVariant& entry : live->sources()) {
+            const QVariantMap source = entry.toMap();
+            const auto said = [&source](const char* key) {
+                return source.value(QLatin1String(key)).toString();
+            };
+            if (!search.matches(std::string_view(said("name").toStdString())) || !rows.take()) {
                 continue;
             }
-            nlohmann::json row = to_json(source);
-            row["thumbRev"] = thumbs;
-            rows.add(std::move(row));
+            rows.add(item_row({{"id", said("key").toStdString()},
+                               {"kind", said("kind").toStdString()},
+                               {"kindLabel", said("kindLabel").toStdString()},
+                               {"name", said("name").toStdString()},
+                               {"detail", or_null(said("detail"))},
+                               {"signal", or_null(said("signal"))},
+                               {"live", source.value(QStringLiteral("live")).toBool()},
+                               {"url", or_null(said("url"))},
+                               {"revision", thumbs}}));
+        }
+    } else if (q.kind == "services") {
+        if (auto* repo = facade_.service_repo()) {
+            const std::string tag = util::trim(q.tag);
+            const std::int64_t open_id = facade_.library_show().rundown()->serviceId();
+            for (const auto& service : repo->list_services()) {
+                const auto tagged = [&service](const auto& is) {
+                    return std::ranges::any_of(service.tags, is);
+                };
+                if (!service.id
+                    || (!tag.empty()
+                        && !tagged([&tag](const std::string& t) { return util::iequals(t, tag); }))
+                    || (!search.matches(std::string_view(service.name))
+                        && !tagged([&search](const std::string& t) {
+                               return search.matches(std::string_view(t));
+                           }))
+                    || !rows.take()) {
+                    continue;
+                }
+                rows.add(item_row({{"id", ids.uid("services", service.id)},
+                                   {"name", service.name},
+                                   {"serviceAt", or_null(service.service_at)},
+                                   {"createdAt", or_null(service.created_at)},
+                                   {"tags", service.tags},
+                                   {"open", open_id >= 0 && *service.id == open_id}}));
+            }
+        }
+    } else if (q.kind == "service-tags") {
+        if (auto* repo = facade_.service_repo()) {
+            for (const auto& tag : model::service_tag_counts(repo->list_services())) {
+                if (search.matches(std::string_view(tag.name)) && rows.take()) {
+                    rows.add(item_row({{"name", tag.name}, {"count", tag.count}}));
+                }
+            }
         }
     } else {
-        return {{"error", tr("That is not one of the library’s lists.").toStdString()},
-                {"rows", nlohmann::json::array()},
-                {"total", 0}};
+        return std::nullopt;
     }
 
     return std::move(rows).page();
-}
-
-nlohmann::json SessionRemoteBridge::service_list(std::string_view tag,
-                                                 std::string_view query) const
-{
-    // Create and tagging stay on the console. The remote may list, open,
-    // rename, and delete.
-    nlohmann::json tags = nlohmann::json::array();
-    nlohmann::json services = nlohmann::json::array();
-    const db::SearchQuery q(query);
-    const std::string t = util::trim(tag);
-    if (auto* repo = facade_.service_repo()) {
-        WireIds ids(facade_.open_library().database());
-        const auto all = repo->list_services();
-        const std::int64_t open_id = facade_.library_show().rundown()->serviceId();
-        const auto has_tag = [](const model::Service& s, const std::string& want) {
-            return std::ranges::any_of(s.tags, [&want](const std::string& x) {
-                return util::iequals(x, want);
-            });
-        };
-        const auto tag_hit = [&q](const model::Service& s) {
-            return std::ranges::any_of(s.tags,
-                                       [&q](const std::string& x) { return q.matches(std::string_view(x)); });
-        };
-        if (t.empty()) {
-            for (const auto& c : model::service_tag_counts(all)) {
-                if (q.matches(std::string_view(c.name))) {
-                    tags.push_back({{"name", c.name}, {"count", c.count}});
-                }
-            }
-        }
-        for (const auto& s : all) {
-            if (!s.id) {
-                continue;
-            }
-            const bool shown = !q.empty() ? (q.matches(std::string_view(s.name)) || tag_hit(s))
-                                          : (t.empty() || has_tag(s, t));
-            if (shown) {
-                services.push_back({{"id", ids.uid("services", s.id)},
-                                    {"name", s.name},
-                                    {"serviceAt", s.service_at},
-                                    {"createdAt", s.created_at},
-                                    {"tags", s.tags},
-                                    {"isOpen", open_id >= 0 && *s.id == open_id}});
-            }
-        }
-    }
-    return {{"tag", t}, {"tags", std::move(tags)}, {"services", std::move(services)}};
 }
 
 // -------------------------------------------------------------- thumbnails --
 
 remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) const
 {
-    if (r.kind == "preview") {
+    if (r.kind == "output") {
         const QString output_id =
             QString::fromStdString(r.name.empty() ? primary_output_id() : r.name);
         // Take the aspect from the output's own canvas rather than assuming 16:9.
@@ -1288,7 +1412,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
             /*photographic=*/false);
     }
 
-    if (r.kind == "web") {
+    if (r.kind == "web-page") {
         auto* web = facade_.webLibrary();
         auto* repo = web->repo();
         const std::int64_t id =
@@ -1307,7 +1431,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
         }};
     }
 
-    if (r.kind == "live") {
+    if (r.kind == "live-source") {
         const QImage still = facade_.liveLibrary()->thumbnail(QString::fromStdString(r.name));
         if (still.isNull()) {
             return {};

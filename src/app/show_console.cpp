@@ -364,10 +364,4 @@ void ShowConsole::follow_live_arrivals()
     }
 }
 
-QString ShowConsole::primary_output_name() const
-{
-    const auto* primary = engine_.session().primary_output();
-    return primary ? QString::fromStdString(primary->name) : QString();
-}
-
 }  // namespace seventhslide::app

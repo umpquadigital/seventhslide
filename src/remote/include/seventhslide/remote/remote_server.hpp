@@ -1,9 +1,10 @@
 #pragma once
 
-// RemoteServer - HTTP + WebSocket transport for the web remote.
+// RemoteServer - HTTP + WebSocket transport for the public API and the web
+// remote, its bundled client.
 //
-// One listening socket serves everything: the embedded web app, the thumbnail
-// and library REST routes, and the WebSocket the operator state is pushed over.
+// One listening socket serves everything: the embedded web app, the API's HTTP
+// routes, and the WebSocket the operator state is pushed over.
 // QAbstractHttpServer performs the upgrade on the same port, so the operator
 // hands out a single URL.
 //
@@ -36,7 +37,9 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -70,6 +73,10 @@ public:
         /// left the network without closing its connection.
         std::chrono::milliseconds ping_interval{10'000};
         int unanswered_pings = 2;
+        /// How often one address may read the state over HTTP: each read is
+        /// built on the GUI thread, and a client that follows the show has
+        /// the WebSocket.
+        int state_reads_per_second = 5;
     };
 
     struct Config {
@@ -189,10 +196,25 @@ private:
     /// projection system does not answer the open internet because a router
     /// happened to forward a port.
     [[nodiscard]] bool peer_allowed(const QHttpServerRequest& request) const;
-    /// True when this request may read operator data: from a network the
-    /// remote serves, not made by another site's page (``http::same_origin``),
-    /// and signed in when a PIN is set.
-    [[nodiscard]] bool authorize(const QHttpServerRequest& request);
+    /// True with no PIN set, or when the request carries a sign-in that is
+    /// still good.
+    [[nodiscard]] bool signed_in(const QHttpServerRequest& request);
+    /// Why this request may not read operator data; none when it may: from a
+    /// network the server serves, not made by another site's page
+    /// (``http::same_origin``), and signed in.
+    [[nodiscard]] std::optional<QHttpServerResponse> refused_read(
+        const QHttpServerRequest& request);
+    /// The state, or its section ``section``.
+    [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
+                                                   const std::optional<std::string>& section);
+    /// Count one read of the state by ``address``; false when it has had its
+    /// share of this second (Limits::state_reads_per_second).
+    [[nodiscard]] bool take_state_read(const QHostAddress& address);
+    /// Run command ``name`` for a client that keeps no connection.
+    [[nodiscard]] QHttpServerResponse answer_command(const QHttpServerRequest& request,
+                                                     const std::string& name);
+    /// Run a command as ``view``, and mark what it changed.
+    [[nodiscard]] CommandResult run(std::string_view name, const nlohmann::json& args, View& view);
     /// A cached thumbnail at once; otherwise its pixels are rendered here
     /// (an output's picture and a Freeform item's in turn, render_waiting)
     /// and encoded on encode_pool_, and the response follows. ``r`` says what
@@ -258,6 +280,10 @@ private:
     QTimer flush_timer_;
     QTimer beat_timer_;
     QHash<int, bool> dirty_;
+    /// Each address's reads of the state since state_reads_since_, which
+    /// starts again each second.
+    QHash<QString, int> state_reads_;
+    std::chrono::steady_clock::time_point state_reads_since_;
     quint64 revision_ = 0;
     /// Thumbnail encoders. Destroyed first (declared last), which waits for
     /// any still running; they hold only their own pixels.

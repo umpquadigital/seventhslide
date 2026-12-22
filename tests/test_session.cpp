@@ -39,7 +39,6 @@ using seventhslide::session::LiveFreeformContent;
 using seventhslide::session::LiveMediaContent;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
-using seventhslide::session::SessionMode;
 using seventhslide::devsupport::bg_override_present_flags;
 using seventhslide::devsupport::overlay_nonempty_flags;
 using seventhslide::test::element_text;
@@ -83,7 +82,7 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
         song.lyrics = oracle.at("input").at("lyrics").get<std::string>();
         song.verse_order = oracle.at("input").value("verse_order", "");
         session.play_song(song);
-        REQUIRE(session.mode() == SessionMode::Song);
+        REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Song);
         REQUIRE(session.has_build());
 
         REQUIRE(session.focused_stack().program.player().total_lines()
@@ -201,7 +200,7 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
                          seventhslide::theme::service_themes_from_json(
                              json{{"out-main", {{"song", {{"bg", "b1"}}}}}}),
                          {song_item, freeform_item});
-    REQUIRE(session.mode() == SessionMode::Service);
+    REQUIRE(session.service_id() == 10);
     REQUIRE(session.service_items().size() == 2);
     REQUIRE(session.current_service_item() == nullptr);
 
@@ -285,7 +284,7 @@ TEST_CASE("An output switched off is left out of the build; media clears slides"
     session.set_outputs_off({});
 
     session.play_media({ContentKind::Video, {{"filename", "a.mp4"}}});
-    REQUIRE(session.mode() == SessionMode::Video);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Video);
     REQUIRE(session.focused_stack().program.player().total_lines() == 0);
     REQUIRE(session.focused_stack().program.last_build().outputs[0].slide_count() == 0);
 }
@@ -304,12 +303,12 @@ TEST_CASE("Session play_bible and clear_all_stacks", "[session]")
     bible.chapter = 1;
     bible.verses = {{1, "In the beginning."}};
     session.play_bible(bible);
-    REQUIRE(session.mode() == SessionMode::Bible);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Bible);
     REQUIRE(session.focused_stack().program.player().total_lines() >= 1);
     REQUIRE(session.focused_stack().program.player().all_line_labels()[0] == "1:1");
 
     session.clear_all_stacks();
-    REQUIRE(session.mode() == SessionMode::Empty);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Empty);
     REQUIRE(session.focused_stack().program.player().total_lines() == 0);
 }
 
@@ -359,7 +358,7 @@ TEST_CASE("Session image playlist + scene extras + nav", "[session]")
         {ContentKind::Image,
          {{"folder_name", "Slides"},
           {"images", nlohmann::json::array({"a.png", "b.png", "c.png"})}}});
-    REQUIRE(session.mode() == SessionMode::Image);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Image);
     REQUIRE(session.focused_stack().program.image_mode_active());
     REQUIRE(session.focused_stack().program.image_playlist().count() == 3);
     REQUIRE(session.focused_stack().program.image_playlist().index == 0);
@@ -524,7 +523,7 @@ TEST_CASE("Session video extras + play/pause", "[session]")
     session.play_media(
         {ContentKind::Video,
          {{"filename", "clip.mp4"}, {"title", "Clip"}, {"loop", false}, {"autoplay", true}}});
-    REQUIRE(session.mode() == SessionMode::Video);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Video);
     REQUIRE(session.focused_stack().program.video_mode_active());
     REQUIRE(session.focused_stack().program.playback().filename == "clip.mp4");
     REQUIRE(session.focused_stack().program.playback().is_playing);
@@ -658,7 +657,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     live.name = "Welcome";
     live.document = seventhslide::freeform::Document::from_json(j);
     session.play_freeform(std::move(live));
-    REQUIRE(session.mode() == SessionMode::Freeform);
+    REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Freeform);
     REQUIRE(session.focused_stack().program.freeform_mode_active());
     REQUIRE(session.focused_stack().program.last_build().kind == seventhslide::build::BuildKind::Freeform);
     REQUIRE(session.focused_stack().program.player().total_lines() == 3);

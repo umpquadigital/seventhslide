@@ -1,8 +1,8 @@
 // One well of the Controller: what one side of this device's stack shows
 // (its lines, a gallery, a picture, the app's mark), kept on its current line
 // as it moves. The Program's well and the Preview's are two of these, each
-// over its side's sections (session / lines / images, or preview /
-// previewLines / previewImages, which the server sends alike).
+// over its side's sections (program / programLines / programImages, or
+// preview / previewLines / previewImages, which the server sends alike).
 
 import { el, emptyNote, glyph, retryPicture } from './dom.js';
 import { state } from './state.js';
@@ -12,11 +12,17 @@ const FOLLOW_ANCHOR = 0.37;
 // The least time between two pictures of a moving page or source.
 const PICTURE_MIN_MS = 120;
 
+/* A line's label as its narrow column has room for it: "1:16", and "119.."
+   for "119:105", cut as the console's lines are (LineMapModel's LabelRole). */
+function shortLabel(label) {
+  return label.length > 5 ? `${label.slice(0, 3)}..` : label;
+}
+
 /* A well over ``box``:
    - ``side``: 'program' or 'preview', which its commands name;
-   - ``sections()``: its side's { session, lines, images };
+   - ``sections()``: its side's { shown, lines, images };
    - ``cursor()``: the line it shows as current (the Program's may be one
-     asked for and not yet confirmed);
+     asked for and not yet confirmed), or -1;
    - ``ask(line)``: a line asked for, before the command goes (the
      Program's shows it at once);
    - ``advancing()``: whether its stack is advancing on its own, which it
@@ -29,13 +35,13 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   // for; lastCursor and lastItem are what was last followed, and deck the
   // build it was in; placed says the view has been placed since the last
   // snapshot.
-  const follow = { nav: false, lastCursor: -1, lastItem: -1, deck: '', placed: false };
+  const follow = { nav: false, lastCursor: null, lastItem: null, deck: '', placed: false };
   // Its moving picture changes at most once every PICTURE_MIN_MS (at). One
   // asked for sooner waits (img, src) and is shown when the window ends; a
   // newer one takes its place.
   const pictureSwap = { at: -Infinity, timer: 0, img: null, src: '' };
 
-  function session() { return sections().session; }
+  function shown() { return sections().shown; }
   function lines() { return sections().lines; }
   function images() { return sections().images; }
 
@@ -46,7 +52,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   function pick(line) {
     ask(line);
     render();
-    command('jumpToLine', { lineIndex: line });
+    command('slide.goTo', { line });
   }
 
   function setMode(mode) {
@@ -62,14 +68,13 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
      counts each kind's pictures apart, so the kind is in the name too. A
      Preview's is its current slide on its own deck. */
   function pictureUrl(kind) {
-    const s = session();
-    const out = state.session.primaryOutputId;
-    if (!out || !s.hasBuild) return '';
-    const rev = s.previewRevision || 0;
-    if (!cued) return `/api/preview/${encodeURIComponent(out)}?w=640&r=${state.boot}-${kind}-${rev}`;
-    const stack = lines().stackId || '';
-    return `/api/preview/${encodeURIComponent(out)}?w=640&stack=${encodeURIComponent(stack)}`
-      + `&side=preview&r=${state.boot}-cued-${kind}-${rev}`;
+    const out = state.outputs.primary;
+    if (!out) return '';
+    const path = `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=640`;
+    const rev = shown().pictureRevision ?? 0;
+    if (!cued) return `${path}&revision=${state.boot}-${kind}-${rev}`;
+    return `${path}&stack=${encodeURIComponent(lines().stack || '')}`
+      + `&side=preview&revision=${state.boot}-cued-${kind}-${rev}`;
   }
 
   function ensureMediaStage(mode, alt) {
@@ -131,17 +136,17 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
      address under it. A source whose picture stopped is rimmed in orange, as
      on the console. */
   function renderSource(kind) {
-    const s = session();
+    const { web, liveSource } = shown();
     // No alt text: the note over the frame says what a missing picture means.
     const img = ensureMediaStage(kind, '');
     swapImage(img, pictureUrl(kind));
     const stage = img.closest('.media-preview');
     const fit = img.parentElement;
-    fit.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && !!s.liveSourceLost);
+    fit.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && liveSource.lost);
 
     const text = kind === 'web'
-      ? (s.webProblem || (s.webLoading ? 'Loading…' : ''))
-      : (s.liveSourceProblem || '');
+      ? (web.problem || (web.loading ? 'Loading…' : ''))
+      : (liveSource.problem || '');
     let note = fit.querySelector('.media-note');
     if (text && !note) {
       note = el('div', 'media-note');
@@ -157,7 +162,8 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
       address = el('div', 'media-address');
       stage.appendChild(address);
     }
-    if (address && address.textContent !== (s.webUrl || '')) address.textContent = s.webUrl || '';
+    const url = (web && web.url) || '';
+    if (address && address.textContent !== url) address.textContent = url;
   }
 
   /* Nothing to show in words or pictures (nothing there, a video, audio):
@@ -170,61 +176,66 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     }
   }
 
+  /* The slide each output shows at ``line``, by output id: each divides the
+     lines its own way. */
   function slidesAtLine(line) {
-    return lines().slideMaps.map((m) => (m && m[line] !== undefined ? m[line] : 0));
+    const at = {};
+    for (const [output, slides] of Object.entries(lines().slides)) at[output] = slides[line] ?? 0;
+    return at;
   }
 
+  /* The slide each output shows now; of a line asked for, its slides before
+     the server says so. */
   function currentSlides() {
-    if (cursor() !== session().lineCursor && lines().slideMaps.length) return slidesAtLine(cursor());
-    return session().outputSlides || [];
+    return cursor() === (shown().line ?? -1) ? shown().slides : slidesAtLine(cursor());
   }
 
   /* The line next (dir > 0) or prev moves to from ``line``, or -1. The
      server sends the target of every line, so a cursor it has not reached
      yet (a quick second tap) still gets the answer it will give. */
   function changeTarget(line, dir) {
-    const l = lines();
-    const table = dir > 0 ? l.nextChange : l.prevChange;
-    return Array.isArray(table) && line >= 0 && line < table.length ? table[line] : -1;
+    const { next, previous } = lines();
+    return (dir > 0 ? next : previous)[line] ?? -1;
   }
 
-  function lineIsVisible(row, active) {
-    if (row.lineIndex === active) return false;
-    const slides = currentSlides();
-    return slidesAtLine(row.lineIndex).some((slide, k) => slide === slides[k]);
+  /* ``line`` is on the slide some output shows, and is not the current one. */
+  function lineIsVisible(line, active) {
+    if (line === active) return false;
+    const showing = currentSlides();
+    return Object.entries(slidesAtLine(line))
+      .some(([output, slide]) => slide === showing[output]);
   }
 
-  function lineClass(row, active) {
-    const nextIdx = changeTarget(active, +1);
+  function lineClass(line, active) {
     let cls = 'lyric-line';
-    if (row.lineIndex === active) cls += ' current';
-    else if (nextIdx >= 0 && row.lineIndex === nextIdx) cls += ' next-line';
-    if (lineIsVisible(row, active)) cls += ' visible';
+    if (line === active) cls += ' current';
+    else if (line === changeTarget(active, +1)) cls += ' next-line';
+    if (lineIsVisible(line, active)) cls += ' visible';
     return cls;
   }
 
-  function fillLineEl(div, row, active) {
-    div.dataset.lineIndex = String(row.lineIndex);
-    div.className = lineClass(row, active);
+  function fillLineEl(div, row, line, active) {
+    div.dataset.lineIndex = String(line);
+    div.className = lineClass(line, active);
     const label = div.querySelector('.line-label');
     const content = div.querySelector('.line-content');
-    const labelText = row.label || '';
+    const labelText = shortLabel(row.label || '');
     if (label.textContent !== labelText) label.textContent = labelText;
     const body = row.text || '(empty)';
     if (content.textContent !== body) content.textContent = body;
     content.classList.toggle('is-empty', !row.text);
-    div.onclick = () => pick(row.lineIndex);
+    div.onclick = () => pick(line);
   }
 
-  function makeLineEl(row, active) {
+  function makeLineEl(row, line, active) {
     const div = el('div');
     div.append(el('div', 'line-label'), el('div', 'line-content'));
-    fillLineEl(div, row, active);
+    fillLineEl(div, row, line, active);
     return div;
   }
 
   function renderLineMap() {
-    const { rows } = lines();
+    const rows = lines().lines;
     const active = cursor();
     if (!rows.length) {
       renderMark();
@@ -236,11 +247,11 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
       && kids.every((k) => k.classList.contains('lyric-line'));
     if (!canPatch) {
       const frag = document.createDocumentFragment();
-      for (const row of rows) frag.appendChild(makeLineEl(row, active));
+      rows.forEach((row, line) => frag.appendChild(makeLineEl(row, line, active)));
       box.replaceChildren(frag);
       return;
     }
-    rows.forEach((row, i) => fillLineEl(kids[i], row, active));
+    rows.forEach((row, line) => fillLineEl(kids[line], row, line, active));
   }
 
   function patchThumb(btn, cell) {
@@ -299,14 +310,13 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function renderImageGallery() {
-    const pl = images();
-    const files = pl.images;
+    const { filenames: files, index } = images();
     if (!files.length) {
       if (setMode('empty')) box.replaceChildren(emptyNote('No images'));
       return;
     }
     if (files.length === 1) {
-      const src = `/api/thumb/images/${encodeURIComponent(files[0])}?w=640`;
+      const src = `/api/v1/thumbs/media/images/${encodeURIComponent(files[0])}?width=640`;
       const img = ensureMediaStage('image-single', files[0]);
       if (img.getAttribute('src') !== src) img.src = src;
       return;
@@ -314,19 +324,19 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     setMode('images');
     reconcileThumbs(ensureThumbGrid(), files.map((filename, i) => ({
       key: filename,
-      src: `/api/thumb/images/${encodeURIComponent(filename)}?w=320`,
+      src: `/api/v1/thumbs/media/images/${encodeURIComponent(filename)}?width=320`,
       label: String(i + 1),
-      active: i === pl.index,
-      onClick: () => command('imageGoto', { index: i }),
+      active: i === index,
+      onClick: () => command('slide.goTo', { line: i }),
     })));
   }
 
   function renderFreeformGallery() {
-    const { rows } = lines();
+    const count = lines().lines.length;
     const active = cursor();
-    const s = session();
-    const out = state.session.primaryOutputId;
-    if (!rows.length || !out) {
+    const { step, stepCount } = shown();
+    const out = state.outputs.primary;
+    if (!count || !out) {
       renderLineMap();
       return;
     }
@@ -334,19 +344,19 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     // The deck, its side and its build name the slides, so a thumbnail
     // changes exactly when they do (the same slide index of another item is
     // another picture).
-    const stack = lines().stackId || '';
-    const rev = `${state.boot}-${lines().build || 0}`;
+    const { stack, build } = lines();
+    const rev = `${state.boot}-${build}`;
     const onSide = cued ? '&side=preview' : '';
-    reconcileThumbs(ensureThumbGrid(), rows.map((row, i) => ({
-      key: `${out}:${stack}:${side}:${rev}:${row.lineIndex}`,
-      src: `/api/preview/${encodeURIComponent(out)}?w=320&slide=${row.lineIndex}`
-        + `&stack=${encodeURIComponent(stack)}${onSide}&r=${rev}`,
+    reconcileThumbs(ensureThumbGrid(), Array.from({ length: count }, (_, i) => ({
+      key: `${out}:${stack}:${side}:${rev}:${i}`,
+      src: `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=320&slide=${i}`
+        + `&stack=${encodeURIComponent(stack)}${onSide}&revision=${rev}`,
       // The current slide says where it is in its builds: "3 · step 2 of 3".
-      label: row.lineIndex === active && (s.totalSteps || 1) > 1
-        ? `${i + 1} · step ${(s.stepCursor || 0) + 1} of ${s.totalSteps}`
+      label: i === active && stepCount > 1
+        ? `${i + 1} · step ${step + 1} of ${stepCount}`
         : String(i + 1),
-      active: row.lineIndex === active,
-      onClick: () => pick(row.lineIndex),
+      active: i === active,
+      onClick: () => pick(i),
     })));
   }
 
@@ -366,9 +376,8 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
 
   function followCurrent(animated) {
     if (!state.autoScroll) return;
-    const s = session();
-    follow.lastCursor = s.lineCursor;
-    follow.lastItem = s.serviceItemIndex;
+    follow.lastCursor = shown().line;
+    follow.lastItem = shown().item;
     const mode = box.dataset.mode;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let target = null;
@@ -382,12 +391,10 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function followAfterRender() {
-    const s = session();
-    const cur = s.lineCursor;
-    const item = s.serviceItemIndex;
+    const { line: cur, item } = shown();
     // Other rows in the box (a take, something sent, a new build of what is
     // there): placed on the current line at once, as on a snapshot.
-    const deck = `${lines().stackId || ''}:${lines().build || 0}`;
+    const deck = `${lines().stack}:${lines().build}`;
     const newDeck = deck !== follow.deck;
     follow.deck = deck;
     if (!follow.placed || newDeck) {
@@ -412,16 +419,17 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   /* Draw what the side shows. Video and audio show no picture here: the
      transport is what drives them. */
   function render() {
-    const s = session();
-    if (images().active) {
+    const s = shown();
+    // A folder whose pictures are all gone still says so.
+    if (images().filenames.length || s.content === 'image') {
       renderImageGallery();
-    } else if (s.webMode) {
+    } else if (s.web) {
       renderSource('web');
-    } else if (s.liveSourceMode) {
+    } else if (s.liveSource) {
       renderSource('live');
-    } else if (s.videoMode || s.mediaTransport) {
+    } else if (s.playback) {
       renderMark();
-    } else if (s.freeformGallery) {
+    } else if (s.gallery) {
       renderFreeformGallery();
     } else {
       renderLineMap();

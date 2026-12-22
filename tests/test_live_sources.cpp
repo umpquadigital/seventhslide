@@ -976,7 +976,8 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
 
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("STAGE (Camera 1)")));
     CHECK(facade.library_show().program()->liveSourceMode());
-    CHECK(facade.library_show().live()->mode() == QStringLiteral("live"));
+    CHECK(facade.library_show().session().focused_stack().program.content_kind()
+          == seventhslide::model::ContentKind::Live);
     CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 1)");
     CHECK(facade.library_show().program()->live_source_key() == QStringLiteral("ndi:STAGE (Camera 1)"));
     REQUIRE(receivers.running() == 1);

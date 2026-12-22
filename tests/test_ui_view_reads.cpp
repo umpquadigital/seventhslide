@@ -2548,7 +2548,7 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     REQUIRE(settings->setProperty("tab", QStringLiteral("outputs")));
 
     auto* sheet = qobject_cast<QQuickItem*>(settings);
-    const QString name = facade.library_show().primary_output_name();
+    const QString name = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(wait_until([&] { return visible_text_under(sheet, name) != nullptr; }, 5000));
     // The main window shows the output's name too; this is the page's row. A
     // click picks it; a double click opens it.
@@ -2574,7 +2574,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const QString main = facade.library_show().primary_output_name();
+    const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     const auto first = [&facade] { return QString::fromStdString(facade.library_show().session().outputs().front().name); };
     REQUIRE(first() == main);
@@ -2634,7 +2634,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const QString main = facade.library_show().primary_output_name();
+    const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
     OperatorUi ui(facade);
@@ -2689,7 +2689,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
         [&] { return switches[1]->property("checked").toBool() && cards->property("count").toInt() == 2; }, 5000));
     CHECK(switches[1]->property("checked").toBool());
     CHECK(cards->property("count").toInt() == 2);
-    CHECK(facade.library_show().primary_output_name() == main);
+    CHECK(QString::fromStdString(facade.library_show().session().primary_output()->name) == main);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

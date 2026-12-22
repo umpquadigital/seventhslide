@@ -268,7 +268,7 @@ export class RemotePage {
   /** Open service ``id`` from ``observer``, as the console would (the
    *  remote opens none), and wait until the page shows it. */
   async openServiceFrom(observer, id, name) {
-    await observer.run('openService', { serviceId: id });
+    await observer.run('service.open', { service: id });
     await this.expectService(name);
   }
 

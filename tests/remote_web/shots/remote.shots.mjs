@@ -43,9 +43,9 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await shot('01-no-service');
 
       await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
-      await observer.run('selectServiceItem', { index: 0 });
+      await observer.run('rundown.play', { item: await observer.itemId('Amazing Grace') });
       await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
-      await observer.run('nextSlide');
+      await observer.run('slide.next');
       await shot('02-song-live');
 
       await remote.openControllerMenu();
@@ -62,25 +62,25 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       if (drawer) await remote.closeDrawer();
 
       // A second stack live: the strip shows.
-      await observer.run('selectServiceItem', { index: 3 });
+      await observer.run('rundown.play', { item: await observer.itemId('John 3:16-17') });
       await expect(remote.stackTabs).toHaveCount(2);
       await shot('05-two-stacks');
 
-      await observer.run('clearAllStacks');
-      await observer.run('playFreeform', { freeformId: app.fixture.threeSlidesId });
+      await observer.run('show.clear');
+      await observer.run('freeform.play', { freeform: app.fixture.threeSlidesId });
       await expect(remote.thumbs).toHaveCount(3);
       await shot('06-freeform-gallery');
 
-      await observer.run('playVideo', { filename: 'clip.mp4' });
+      await observer.run('video.play', { filename: 'clip.mp4' });
       await expect(remote.videoControls).toBeVisible();
       // Paused once it has a picture to show.
-      await observer.waitFor((st) => st.session.videoPositionSec > 0.5, 'the clip running');
-      await observer.run('videoPause');
+      await observer.waitFor((st) => st.program.playback.positionSec > 0.5, 'the clip running');
+      await observer.run('playback.pause');
       await shot('07-video');
 
-      await observer.run('toggleGlobalBlank');
+      await observer.run('show.blank');
       await shot('08-blank');
-      await observer.run('clearBlankFreeze');
+      await observer.run('show.clearBlankFreeze');
 
       // What the other tabs play: a web page, a live source, audio.
       const playFrom = async (tab, title) => {
@@ -92,21 +92,24 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await expect(remote.webControls).toBeVisible();
       await shot('09-web-page');
       await playFrom('Live', 'Overflow room');
-      await observer.waitFor((st) => st.session.liveSourceMode, 'the source live');
+      await observer.waitFor((st) => st.program.content === 'live', 'the source live');
       await shot('10-live-source');
       await playFrom('Audio', 'Tone.wav');
       await expect(remote.liveMark).toBeVisible();
       await shot('11-audio');
 
       // A stack with a Preview: a song live on it, another cued beside it.
-      await observer.run('clearAllStacks');
-      await observer.run('armSendTo', { stackId: app.fixture.previewStack.id });
-      await playFrom('Songs', 'Amazing Grace');
+      await observer.run('show.clear');
+      const cue = async (title) => {
+        const item = await observer.itemId(title);
+        await observer.run('rundown.setStack', { item, stack: app.fixture.previewStack.id });
+        await observer.run('rundown.play', { item });
+      };
+      await cue('Amazing Grace');
       await expect(remote.previewCurrentWords).toHaveText('Amazing grace how sweet the sound');
       await remote.transition.click();
       await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
-      await remote.apart();
-      await playFrom('Songs', 'Holy Holy Holy');
+      await cue('Holy Holy Holy');
       await expect(remote.previewCurrentWords).toHaveText('Holy holy holy');
       await shot('12-preview');
     });

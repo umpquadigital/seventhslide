@@ -18,181 +18,223 @@ namespace {
 
 using C = Command;
 using S = Section;
+using A = ArgType;
 
 /// Navigation inside the current item, on either side.
-const std::vector<S> k_nav{S::Session, S::Lines, S::Images, S::Preview, S::PreviewImages};
+const std::vector<S> k_nav{S::Program, S::ProgramImages, S::Preview, S::PreviewImages};
 /// Something new went live on a stack, or was cued in its Preview: the
 /// rundown's live and cued rows may move with it.
-const std::vector<S> k_live{S::Session, S::Lines,   S::Stacks,       S::Service,
-                            S::Images,  S::Advance, S::Preview,      S::PreviewLines,
+const std::vector<S> k_live{S::Stacks,        S::Rundown, S::AutoAdvance,  S::Program,
+                            S::ProgramLines,  S::ProgramImages, S::Preview, S::PreviewLines,
                             S::PreviewImages};
 /// Media transport, on either side.
-const std::vector<S> k_media{S::Session, S::Preview};
-/// What a Preview holds: the stacks' cued flags, the cued row, the Preview,
-/// and, a tab left with nothing showing another stack, all the tab shows.
-const std::vector<S> k_cue{S::Session, S::Lines,   S::Stacks,       S::Service,
-                           S::Images,  S::Preview, S::PreviewLines, S::PreviewImages};
+const std::vector<S> k_media{S::Program, S::Preview};
 /// Blank / freeze.
-const std::vector<S> k_mask{S::Session, S::Outputs, S::Stacks};
-/// A stack's blank, of what is live or of what its Preview has cued.
-const std::vector<S> k_stack_blank{S::Session, S::Outputs, S::Stacks, S::Preview};
+const std::vector<S> k_mask{S::Show, S::Outputs, S::Stacks};
 /// The rundown changed shape.
-const std::vector<S> k_rundown{S::Service};
-/// Wholesale change - a different service, or a focus switch.
-const std::vector<S>& k_everything = all_sections();
+const std::vector<S> k_rundown{S::Rundown};
 
 std::vector<CommandSpec> build_table()
 {
-    const ArgSpec stack_id{"stackId", ArgType::String, true};
-    const ArgSpec at_index{"atIndex", ArgType::Int, false};
-    // Which side of the tab's stack a command works: "program" (the default)
-    // or "preview".
-    const ArgSpec side{"side", ArgType::String, false};
+    /// Wholesale change - a different service, or another tab.
+    const std::vector<S>& everything = all_sections();
+
+    // The stack a command works where one may be left out.
+    const ArgSpec at_stack{"stack", A::String, false,
+                           "The stack. Without it, the connection's tab, or the console's over "
+                           "HTTP."};
+    // The stack of a command that must name one.
+    const ArgSpec stack{"stack", A::String, true, "The stack's id."};
+    // The stack a play sends to.
+    const ArgSpec to_stack{"stack", A::String, false,
+                           "The stack to send to. Without it, where the console would send it."};
+    const ArgSpec side{"side", A::String, false,
+                       "What is live (program, the default) or what is cued (preview).",
+                       {"program", "preview"}};
+    const ArgSpec on{"on", A::Bool, false, "On or off. Without it, the other of what it is."};
+    const ArgSpec output{"output", A::String, true, "The output's id."};
+    const ArgSpec service{"service", A::String, true, "The service's id."};
+    const ArgSpec item{"item", A::String, true, "The item's id, in the open service."};
+    const ArgSpec index{"index", A::Int, false,
+                        "Its place, counted from 0. Without it, the end."};
+    const ArgSpec loop{"loop", A::Bool, false, "Start again at the end. Off without it."};
+    const ArgSpec bible{"bible", A::String, true, "The Bible's id."};
+    const ArgSpec book{"book", A::String, true, "The book, as the Bible names it."};
+    const ArgSpec chapter{"chapter", A::Int, true, "The chapter."};
+    const ArgSpec verse_start{"verseStart", A::Int, true, "The first verse."};
+    const ArgSpec verse_end{"verseEnd", A::Int, true, "The last verse."};
+    const ArgSpec filename{"filename", A::String, true, "The file's name in the library."};
+    const ArgSpec folder{"folder", A::String, true, "The folder's id."};
 
     return {
-        // ---- transport ----
-        {C::NextSlide, "nextSlide", {side}, k_nav},
-        {C::PrevSlide, "prevSlide", {side}, k_nav},
-        {C::JumpToLine, "jumpToLine", {{"lineIndex", ArgType::Int, true}, side}, k_nav},
-        {C::NextSlideOnStack, "nextSlideOnStack", {stack_id}, k_live},
-        {C::JumpToLineOnStack, "jumpToLineOnStack",
-         {stack_id, {"lineIndex", ArgType::Int, true}},
-         k_live},
-        {C::NextServiceSlide, "nextServiceSlide", {}, k_everything},
+        // ---- moving through what is showing ----
+        {C::SlideNext, "slide.next", {at_stack, side}, Scope::Control,
+         "Go to the next slide, or the next build on it. At the end, nothing happens.", k_nav},
+        {C::SlidePrevious, "slide.previous", {at_stack, side}, Scope::Control,
+         "Go back one slide or build. At the start, nothing happens.", k_nav},
+        {C::SlideGoTo, "slide.goTo",
+         {{"line", A::Int, true, "The line, or the picture in a picture folder, counted from 0."},
+          at_stack, side},
+         Scope::Control, "Go to a line, or to a picture in a picture folder.", k_nav},
+        {C::PlaybackPlay, "playback.play", {at_stack, side}, Scope::Control,
+         "Play the video or sound.", k_media},
+        {C::PlaybackPause, "playback.pause", {at_stack, side}, Scope::Control, "Pause it.",
+         k_media},
+        {C::PlaybackSeek, "playback.seek",
+         {{"positionSec", A::Number, true, "The time to move to, in seconds."}, at_stack, side},
+         Scope::Control, "Move to a time in it.", k_media},
+        {C::PlaybackRestart, "playback.restart", {at_stack, side}, Scope::Control,
+         "Play it from the start.", k_media},
+        {C::WebPageBack, "webPage.back", {at_stack}, Scope::Control,
+         "Go back to the page before.", {S::Program}},
+        {C::WebPageReload, "webPage.reload", {at_stack}, Scope::Control,
+         "Load the live page again.", {S::Program}},
 
-        // ---- blank / freeze ----
-        {C::ToggleGlobalBlank, "toggleGlobalBlank", {}, k_mask},
-        {C::ToggleGlobalFreeze, "toggleGlobalFreeze", {}, k_mask},
-        {C::ToggleOutputBlank, "toggleOutputBlank", {{"outputId", ArgType::String, true}}, k_mask},
-        {C::ToggleOutputFreeze, "toggleOutputFreeze", {{"outputId", ArgType::String, true}}, k_mask},
-        {C::ToggleStackBlank, "toggleStackBlank", {stack_id, side}, k_stack_blank},
-        {C::ToggleStackFreeze, "toggleStackFreeze", {stack_id}, k_mask},
-        {C::ClearBlankFreeze, "clearBlankFreeze", {}, k_mask},
-
-        // ---- stacks ----
-        {C::SetFocusedStackId, "setFocusedStackId", {stack_id}, k_everything},
-        {C::ArmSendTo, "armSendTo", {stack_id}, {S::Stacks}},
-        {C::ClearStack, "clearStack", {stack_id}, k_live},
-        // Either side, so all that clearStack and clearPreview answer.
-        {C::ClearTab, "clearTab", {stack_id}, k_live},
-        {C::ClearAllStacks, "clearAllStacks", {}, k_everything},
-        // The take: by the theme's transition, or by the one named.
-        {C::Transition, "transition",
-         {stack_id,
-          {"type", ArgType::String, false},
-          {"durationMs", ArgType::Int, false},
-          {"direction", ArgType::String, false},
-          {"easing", ArgType::String, false}},
-         k_everything},
-        {C::ClearPreview, "clearPreview", {stack_id}, k_cue},
+        // ---- the whole show ----
+        {C::ShowBlank, "show.blank", {on}, Scope::Control,
+         "Blank every output that is not exempt.", k_mask},
+        {C::ShowFreeze, "show.freeze", {on}, Scope::Control,
+         "Freeze every output that is not exempt.", k_mask},
+        {C::ShowClearBlankFreeze, "show.clearBlankFreeze", {}, Scope::Control,
+         "Lift every blank and freeze, on outputs and stacks.",
+         {S::Show, S::Outputs, S::Stacks}},
+        {C::ShowClear, "show.clear", {}, Scope::Control, "Clear every stack.", everything},
         // This computer's, as Transition's menu on the console sets it.
-        {C::SetTakeFade, "setTakeFade", {{"durationMs", ArgType::Int, true}}, {S::Stacks}},
-        {C::SetServiceItemStack, "setServiceItemStack",
-         {{"itemId", ArgType::String, true}, stack_id},
-         {S::Service, S::Stacks}},
-        {C::LinkServiceItems, "linkServiceItems",
-         {{"itemIds", ArgType::StringArray, true}},
-         {S::Service, S::Stacks}},
-        {C::UnlinkServiceItem, "unlinkServiceItem",
-         {{"itemId", ArgType::String, true}},
-         {S::Service, S::Stacks}},
+        {C::ShowSetTakeFade, "show.setTakeFade",
+         {{"durationMs", A::Int, true, "The length, in milliseconds."}},
+         Scope::Control, "Set how long this computer's Fade takes.", {S::Show}},
 
-        // ---- per-stack auto-advance ----
-        {C::SetAutoAdvance, "setAutoAdvance",
-         {stack_id,
-          {"enabled", ArgType::Bool, false},
-          {"intervalSec", ArgType::Int, false},
-          {"loop", ArgType::Bool, false}},
-         // advancingStackIds is in the session section.
-         {S::Session, S::Advance}},
+        // ---- one output ----
+        {C::OutputBlank, "output.blank", {output, on}, Scope::Control, "Blank one output.",
+         k_mask},
+        {C::OutputFreeze, "output.freeze", {output, on}, Scope::Control, "Freeze one output.",
+         k_mask},
 
-        // ---- media transport ----
-        {C::ImageGoto, "imageGoto", {{"index", ArgType::Int, true}, side},
-         {S::Session, S::Images, S::Preview, S::PreviewImages}},
-        {C::VideoPlay, "videoPlay", {side}, k_media},
-        {C::VideoPause, "videoPause", {side}, k_media},
-        {C::VideoSeek, "videoSeek", {{"positionSec", ArgType::Number, true}, side}, k_media},
-        {C::VideoRestart, "videoRestart", {side}, k_media},
-        {C::WebBack, "webBack", {}, {S::Session}},
-        {C::WebReload, "webReload", {}, {S::Session}},
+        // ---- one stack ----
+        {C::StackBlank, "stack.blank", {stack, side, on}, Scope::Control,
+         "Blank one stack, or what is cued on it.", {S::Stacks}},
+        {C::StackFreeze, "stack.freeze", {stack, on}, Scope::Control, "Freeze one stack.",
+         {S::Stacks}},
+        // The take: by the theme's transition, or by the one named.
+        {C::StackTake, "stack.take",
+         {stack,
+          {"transition", A::String, false,
+           "cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, "
+           "the theme's."},
+          {"durationMs", A::Int, false,
+           "How long transition takes, in milliseconds: 500 without it, at most 60000."},
+          {"direction", A::String, false,
+           "Where transition comes from: right (the default), left, up or down."},
+          {"easing", A::String, false,
+           "How transition moves: ease_in_out (the default) or linear."}},
+         Scope::Control,
+         "Take what is cued live. What was live goes back to the Preview.", everything},
+        {C::StackClear, "stack.clear",
+         {stack,
+          {"side", A::String, false,
+           "What is live (program, the default), what is cued (preview), or what is live and, "
+           "with nothing live, what is cued (either).",
+           {"program", "preview", "either"}}},
+         Scope::Control, "Clear what is live on a stack, or what is cued.", k_live},
+        {C::StackSetAutoAdvance, "stack.setAutoAdvance",
+         {stack,
+          {"enabled", A::Bool, false, "Whether it runs."},
+          {"intervalSec", A::Int, false, "How long each slide stays, in seconds: 1 to 3600."},
+          {"loop", A::Bool, false, "At the end, start again."}},
+         Scope::Control,
+         "Change a stack's auto-advance. What is left out stays as it is.", {S::AutoAdvance}},
 
-        // ---- service rundown ----
-        {C::OpenService, "openService", {{"serviceId", ArgType::String, true}}, k_everything},
-        {C::CloseService, "closeService", {}, k_everything},
-        // A row by its place in the service section's items, from 0, dividers
-        // counted.
-        {C::SelectServiceItem, "selectServiceItem", {{"index", ArgType::Int, true}}, k_everything},
-        {C::AddSongToService, "addSongToService",
-         {{"songId", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddFreeformToService, "addFreeformToService",
-         {{"freeformId", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddBibleRefToService, "addBibleRefToService",
-         {{"bibleId", ArgType::String, true},
-          {"book", ArgType::String, true},
-          {"chapter", ArgType::Int, true},
-          {"verseStart", ArgType::Int, true},
-          {"verseEnd", ArgType::Int, true},
-          at_index},
+        // ---- the stack a connection follows ----
+        {C::TabSelect, "tab.select", {stack}, Scope::Read,
+         "Choose the stack this connection follows. WebSocket only.", everything},
+
+        // ---- library: play only, never change ----
+        {C::SongPlay, "song.play",
+         {{"song", A::String, true, "The song's id."}, to_stack},
+         Scope::Control, "Play a song.", k_live},
+        {C::BiblePlay, "bible.play",
+         {bible, book, chapter, verse_start, verse_end, to_stack}, Scope::Control,
+         "Play a Bible passage.", k_live},
+        {C::FreeformPlay, "freeform.play",
+         {{"freeform", A::String, true, "The Freeform item's id."}, to_stack}, Scope::Control,
+         "Play a Freeform item.", k_live},
+        {C::ImagePlay, "image.play", {filename, to_stack}, Scope::Control, "Show an image.",
+         k_live},
+        {C::ImageFolderPlay, "imageFolder.play",
+         {folder, {"line", A::Int, false, "The picture to start at, counted from 0."}, to_stack},
+         Scope::Control, "Show a folder of images.", k_live},
+        {C::VideoPlay, "video.play", {filename, loop, to_stack}, Scope::Control, "Play a video.",
+         k_live},
+        {C::AudioPlay, "audio.play", {filename, loop, to_stack}, Scope::Control, "Play a sound.",
+         k_live},
+        {C::WebPagePlay, "webPage.play",
+         {{"page", A::String, true, "The web page's id."}, to_stack}, Scope::Control,
+         "Show a web page.", k_live},
+        {C::LiveSourcePlay, "liveSource.play",
+         {{"source", A::String, true, "The source's id, as the library lists it."}, to_stack},
+         Scope::Control, "Show a live source.", k_live},
+        {C::BibleResolve, "bible.resolve",
+         {bible, {"reference", A::String, true, "The reference, as typed."}}, Scope::Read,
+         "Read a typed reference and return its passage.", {}},
+        {C::BibleSuggestBooks, "bible.suggestBooks",
+         {bible, {"reference", A::String, true, "The reference, as typed so far."}}, Scope::Read,
+         "Return the books a reference being typed could mean.", {}},
+
+        // ---- services: create and tagging stay on the console ----
+        {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service.",
+         everything},
+        {C::ServiceClose, "service.close", {}, Scope::Control, "Close the open service.",
+         everything},
+        {C::ServiceRename, "service.rename",
+         {service, {"name", A::String, true, "Its new name."}}, Scope::Rundown,
+         "Rename a service.", k_rundown},
+        {C::ServiceDelete, "service.delete", {service}, Scope::Rundown, "Delete a service.",
+         everything},
+
+        // ---- the open service's rundown ----
+        {C::RundownPlay, "rundown.play",
+         {item, {"line", A::Int, false, "The line to start at, counted from 0."}},
+         Scope::Control, "Play an item. A divider is refused.", everything},
+        {C::RundownAddSong, "rundown.addSong",
+         {{"song", A::String, true, "The song's id."}, index}, Scope::Rundown, "Add a song.",
          k_rundown},
-        {C::AddImageToService, "addImageToService",
-         {{"filename", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddVideoToService, "addVideoToService",
-         {{"filename", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddImageFolderToService, "addImageFolderToService",
-         {{"folderId", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddVideoFolderToService, "addVideoFolderToService",
-         {{"folderId", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddFreeformFolderToService, "addFreeformFolderToService",
-         {{"folderId", ArgType::String, true}, at_index}, k_rundown},
-        {C::AddDividerToService, "addDividerToService",
-         {{"title", ArgType::String, false}, at_index}, k_rundown},
-        {C::RemoveServiceItem, "removeServiceItem",
-         {{"itemId", ArgType::String, true}},
-         {S::Service, S::Session, S::Lines, S::Images, S::Preview, S::PreviewLines,
+        {C::RundownAddBible, "rundown.addBible",
+         {bible, book, chapter, verse_start, verse_end, index}, Scope::Rundown,
+         "Add a Bible passage.", k_rundown},
+        {C::RundownAddFreeform, "rundown.addFreeform",
+         {{"freeform", A::String, true, "The Freeform item's id."}, index}, Scope::Rundown,
+         "Add a Freeform item.", k_rundown},
+        {C::RundownAddFreeformFolder, "rundown.addFreeformFolder", {folder, index},
+         Scope::Rundown, "Add a Freeform folder.", k_rundown},
+        {C::RundownAddImage, "rundown.addImage", {filename, index}, Scope::Rundown,
+         "Add an image.", k_rundown},
+        {C::RundownAddImageFolder, "rundown.addImageFolder", {folder, index}, Scope::Rundown,
+         "Add an image folder.", k_rundown},
+        {C::RundownAddVideo, "rundown.addVideo", {filename, index}, Scope::Rundown,
+         "Add a video.", k_rundown},
+        {C::RundownAddVideoFolder, "rundown.addVideoFolder", {folder, index}, Scope::Rundown,
+         "Add a video folder.", k_rundown},
+        {C::RundownAddDivider, "rundown.addDivider",
+         {{"title", A::String, false, "What the divider says."}, index}, Scope::Rundown,
+         "Add a divider.", k_rundown},
+        {C::RundownRemove, "rundown.remove", {item}, Scope::Rundown, "Remove an item.",
+         {S::Rundown, S::Program, S::ProgramLines, S::ProgramImages, S::Preview, S::PreviewLines,
           S::PreviewImages}},
-        {C::MoveServiceItemTo, "moveServiceItemTo",
-         {{"fromIndex", ArgType::Int, true}, {"toIndex", ArgType::Int, true}},
-         k_rundown},
-        {C::ReorderServiceItems, "reorderServiceItems",
-         {{"orderedItemIds", ArgType::StringArray, true}},
-         k_rundown},
-
-        // ---- service library: rename/delete; create stays on the console ----
-        {C::RenameService, "renameService",
-         {{"serviceId", ArgType::String, true}, {"name", ArgType::String, true}},
-         {S::Session}},
-        {C::DeleteService, "deleteService", {{"serviceId", ArgType::String, true}}, k_everything},
-
-        // ---- library: play only, never mutate ----
-        {C::PlaySong, "playSong", {{"songId", ArgType::String, true}}, k_live},
-        {C::PlayFreeform, "playFreeform", {{"freeformId", ArgType::String, true}}, k_live},
-        {C::PlayImage, "playImage", {{"filename", ArgType::String, true}}, k_live},
-        {C::PlayImageFolder, "playImageFolder",
-         {{"folderId", ArgType::String, true}, {"startIndex", ArgType::Int, false}},
-         k_live},
-        {C::PlayVideo, "playVideo",
-         {{"filename", ArgType::String, true}, {"loop", ArgType::Bool, false}},
-         k_live},
-        {C::PlayBibleRef, "playBibleRef",
-         {{"bibleId", ArgType::String, true},
-          {"book", ArgType::String, true},
-          {"chapter", ArgType::Int, true},
-          {"verseStart", ArgType::Int, true},
-          {"verseEnd", ArgType::Int, true}},
-         k_live},
-        {C::PlayAudio, "playAudio",
-         {{"filename", ArgType::String, true}, {"loop", ArgType::Bool, false}},
-         k_live},
-        {C::PlayWebPage, "playWebPage", {{"pageId", ArgType::String, true}}, k_live},
-        {C::PlayLiveSource, "playLiveSource",
-         {{"kind", ArgType::String, true}, {"name", ArgType::String, true}},
-         k_live},
-        {C::ResolveBibleRef, "resolveBibleRef",
-         {{"reference", ArgType::String, true}, {"bibleId", ArgType::String, false}},
-         {}},
-        {C::SuggestBibleBooks, "suggestBibleBooks",
-         {{"reference", ArgType::String, true}, {"bibleId", ArgType::String, false}},
-         {}},
+        {C::RundownMove, "rundown.move",
+         {item, {"index", A::Int, true, "Its new place, counted from 0."}}, Scope::Rundown,
+         "Move an item to a place.", k_rundown},
+        {C::RundownReorder, "rundown.reorder",
+         {{"items", A::StringArray, true, "Every item's id, in the new order."}}, Scope::Rundown,
+         "Put every item in this order.", k_rundown},
+        {C::RundownSetStack, "rundown.setStack",
+         {item,
+          {"stack", A::String, false, "The stack's id. Without it, the item goes by its type."}},
+         Scope::Rundown, "Choose the stack an item plays on.", k_rundown},
+        {C::RundownLink, "rundown.link",
+         {{"items", A::StringArray, true, "The items' ids."}}, Scope::Rundown,
+         "Link items so they play together.", k_rundown},
+        {C::RundownUnlink, "rundown.unlink", {item}, Scope::Rundown,
+         "Take an item out of its link.", k_rundown},
     };
 }
 
@@ -250,6 +292,11 @@ const std::vector<CommandSpec>& command_table()
     return table;
 }
 
+const CommandSpec& command_spec(Command command)
+{
+    return command_table().at(static_cast<std::size_t>(command));
+}
+
 const CommandSpec* find_command(std::string_view name)
 {
     return util::find_by(command_table(), name, &CommandSpec::name);
@@ -272,6 +319,14 @@ std::string validate_args(const CommandSpec& spec, const nlohmann::json& args)
         if (!type_matches(a.type, *it)) {
             return "argument '" + key + "' must be " + std::string(type_name(a.type));
         }
+        if (!a.values.empty()
+            && std::ranges::find(a.values, it->get_ref<const std::string&>()) == a.values.end()) {
+            std::string allowed;
+            for (const std::string_view value : a.values) {
+                allowed += (allowed.empty() ? "'" : ", '") + std::string(value) + "'";
+            }
+            return "argument '" + key + "' must be one of " + allowed;
+        }
     }
     // Reject unknown keys so a typo fails loudly instead of being ignored.
     for (const auto& [key, value] : args.items()) {
@@ -291,22 +346,24 @@ Dispatch dispatch(IRemoteBridge& bridge,
 {
     const CommandSpec* spec = find_command(name);
     if (spec == nullptr) {
-        return {CommandResult::fail("unknown command '" + std::string(name) + "'"), {}};
+        return {CommandResult::fail("unknown command '" + std::string(name) + "'",
+                                    ErrorCode::UnknownCommand),
+                {}};
     }
     const nlohmann::json effective = args.is_null() ? nlohmann::json::object() : args;
     if (const std::string problem = validate_args(*spec, effective); !problem.empty()) {
-        return {CommandResult::fail(problem), {}};
+        return {CommandResult::fail(problem, ErrorCode::InvalidArgs), {}};
     }
     CommandResult result;
     try {
         result = bridge.invoke(spec->command, effective, view);
     } catch (const std::exception& ex) {
-        // The phone is told in plain words; a database's own stay in the log.
+        // The client is told in plain words; a database's own stay in the log.
         log_failure(std::string(spec->name).c_str());
-        return {CommandResult::fail(util::message_for_people(ex)), {}};
+        return {CommandResult::fail(util::message_for_people(ex), ErrorCode::Failed), {}};
     } catch (...) {
         log_failure(std::string(spec->name).c_str());
-        return {CommandResult::fail("The command failed."), {}};
+        return {CommandResult::fail("The command failed.", ErrorCode::Failed), {}};
     }
     if (!result.ok) {
         return {std::move(result), {}};
@@ -341,32 +398,45 @@ nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick
 {
     return {
         {"type", "hello"},
-        {"protocol", k_protocol_version},
+        {"version", k_api_version},
         {"boot", std::string(boot)},
-        {"tick", static_cast<double>(tick.count()) / 1000.0},
-        {"caps", nlohmann::json::array(
-                     {"stacks", "freeform", "video", "autoAdvance", "audio", "web", "live",
-                      "previewProgram"})},
+        {"tickSec", static_cast<double>(tick.count()) / 1000.0},
+        // What only some builds can do. Nothing yet.
+        {"caps", nlohmann::json::array()},
     };
+}
+
+nlohmann::json all_section_bodies(const IRemoteBridge& bridge, const View& view)
+{
+    nlohmann::json bodies = nlohmann::json::object();
+    for (const Section s : all_sections()) {
+        bodies[std::string(section_name(s))] = bridge.section(s, view);
+    }
+    return bodies;
 }
 
 nlohmann::json snapshot_frame(const IRemoteBridge& bridge, const View& view, std::uint64_t rev)
 {
-    nlohmann::json state = nlohmann::json::object();
-    for (const Section s : all_sections()) {
-        state[std::string(section_name(s))] = bridge.section(s, view);
+    return {{"type", "snapshot"}, {"rev", rev}, {"sections", all_section_bodies(bridge, view)}};
+}
+
+nlohmann::json result_body(const CommandResult& result)
+{
+    nlohmann::json msg{{"ok", result.ok}};
+    if (!result.ok) {
+        msg["error"] = result.error;
+        msg["code"] = error_name(result.code);
+    } else if (!result.data.empty()) {
+        msg["data"] = result.data;
     }
-    return {{"type", "snapshot"}, {"rev", rev}, {"state", std::move(state)}};
+    return msg;
 }
 
 nlohmann::json ack_frame(const std::string& id, const CommandResult& result)
 {
-    nlohmann::json msg{{"type", "ack"}, {"id", id}, {"ok", result.ok}};
-    if (!result.ok) {
-        msg["error"] = result.error;
-    } else if (!result.data.empty()) {
-        msg["data"] = result.data;
-    }
+    nlohmann::json msg = result_body(result);
+    msg["type"] = "ack";
+    msg["id"] = id;
     return msg;
 }
 

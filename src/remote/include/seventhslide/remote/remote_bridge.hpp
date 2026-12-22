@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,17 +25,18 @@ namespace seventhslide::remote {
 /// library is deliberately absent - it is paged over REST instead (see
 /// IRemoteBridge::library_page).
 enum class Section {
-    Session,  ///< mode, cursor, blank/freeze, the *Mode flags, video position
-    Stacks,   ///< defs, occupied, focus, armed send-to
-    Service,  ///< the open rundown
-    Lines,    ///< the line map for the focused stack
-    Outputs,  ///< per-output blank/freeze status only, of the outputs on
-    Images,   ///< image playlist, when an image item is live
-    Advance,  ///< per-stack auto-advance settings
-    // The tab's Preview, each as its live namesake has the Program:
-    Preview,        ///< what is cued: cursor, mode flags, media and page state
-    PreviewLines,   ///< its line map
-    PreviewImages,  ///< its image playlist
+    Show,         ///< what is true of the whole show: every output's blank and freeze
+    Stacks,       ///< every stack, and what it holds
+    Outputs,      ///< the outputs that are on: their blank and freeze, and the primary
+    Rundown,      ///< the open service and its items
+    AutoAdvance,  ///< per-stack auto-advance settings
+    // The tab's Program, and its Preview, each as the other is sent:
+    Program,        ///< what is live: cursor, show text, media and page state
+    ProgramLines,   ///< its line map
+    ProgramImages,  ///< its picture folder
+    Preview,        ///< what is cued
+    PreviewLines,
+    PreviewImages,
 };
 
 /// Every section, in snapshot order.
@@ -42,87 +44,95 @@ enum class Section {
 
 [[nodiscard]] std::string_view section_name(Section s) noexcept;
 
-/// Everything a remote may ask the session to do. remote_protocol's table
+/// Everything a client may ask the session to do. remote_protocol's table
 /// gives each its wire name, its arguments and the sections it invalidates;
-/// the bridge implementation answers each one.
+/// the bridge implementation answers each one. Each is named as its wire name
+/// is, in Pascal case (slide.goTo is SlideGoTo): tests/remote_web/commands.mjs
+/// goes from one to the other.
 enum class Command {
-    // Transport
-    NextSlide,
-    PrevSlide,
-    JumpToLine,
-    NextSlideOnStack,
-    JumpToLineOnStack,
-    NextServiceSlide,
-    // Blank, freeze
-    ToggleGlobalBlank,
-    ToggleGlobalFreeze,
-    ToggleOutputBlank,
-    ToggleOutputFreeze,
-    ToggleStackBlank,
-    ToggleStackFreeze,
-    ClearBlankFreeze,
-    // Stacks
-    SetFocusedStackId,
-    ArmSendTo,
-    ClearStack,
-    // A tab's clear: what is live, and with nothing live, what is cued
-    ClearTab,
-    ClearAllStacks,
-    // A stack's Preview: the take, dropping what is cued, and how long the
-    // take's Fade takes
-    Transition,
-    ClearPreview,
-    SetTakeFade,
-    SetServiceItemStack,
-    LinkServiceItems,
-    UnlinkServiceItem,
-    // Per-stack auto-advance
-    SetAutoAdvance,
-    // Media transport
-    ImageGoto,
-    VideoPlay,
-    VideoPause,
-    VideoSeek,
-    VideoRestart,
-    // A web page live: the page before it, and loading it again
-    WebBack,
-    WebReload,
-    // Service rundown
-    OpenService,
-    CloseService,
-    SelectServiceItem,
-    AddSongToService,
-    AddFreeformToService,
-    AddBibleRefToService,
-    AddImageToService,
-    AddVideoToService,
-    AddImageFolderToService,
-    AddVideoFolderToService,
-    AddFreeformFolderToService,
-    AddDividerToService,
-    RemoveServiceItem,
-    MoveServiceItemTo,
-    ReorderServiceItems,
-    // Service library: rename and delete only
-    RenameService,
-    DeleteService,
+    // Moving through what is showing
+    SlideNext,
+    SlidePrevious,
+    SlideGoTo,
+    PlaybackPlay,
+    PlaybackPause,
+    PlaybackSeek,
+    PlaybackRestart,
+    WebPageBack,
+    WebPageReload,
+    // The whole show
+    ShowBlank,
+    ShowFreeze,
+    ShowClearBlankFreeze,
+    ShowClear,
+    ShowSetTakeFade,
+    // One output
+    OutputBlank,
+    OutputFreeze,
+    // One stack
+    StackBlank,
+    StackFreeze,
+    StackTake,
+    StackClear,
+    StackSetAutoAdvance,
+    // The stack a connection follows
+    TabSelect,
     // Library: play only, never change
-    PlaySong,
-    PlayFreeform,
-    PlayImage,
-    PlayImageFolder,
-    PlayVideo,
-    PlayBibleRef,
-    PlayAudio,
-    PlayWebPage,
-    PlayLiveSource,
-    ResolveBibleRef,
-    SuggestBibleBooks,
+    SongPlay,
+    BiblePlay,
+    FreeformPlay,
+    ImagePlay,
+    ImageFolderPlay,
+    VideoPlay,
+    AudioPlay,
+    WebPagePlay,
+    LiveSourcePlay,
+    BibleResolve,
+    BibleSuggestBooks,
+    // Services: create and tagging stay on the console
+    ServiceOpen,
+    ServiceClose,
+    ServiceRename,
+    ServiceDelete,
+    // The open service's rundown
+    RundownPlay,
+    RundownAddSong,
+    RundownAddBible,
+    RundownAddFreeform,
+    RundownAddFreeformFolder,
+    RundownAddImage,
+    RundownAddImageFolder,
+    RundownAddVideo,
+    RundownAddVideoFolder,
+    RundownAddDivider,
+    RundownRemove,
+    RundownMove,
+    RundownReorder,
+    RundownSetStack,
+    RundownLink,
+    RundownUnlink,
 };
 
 /// How many commands there are: one past the last.
 inline constexpr std::size_t k_command_count =
-    static_cast<std::size_t>(Command::SuggestBibleBooks) + 1;
+    static_cast<std::size_t>(Command::RundownUnlink) + 1;
+
+/// Why the server turned a request down. ``error_name`` is what a client is
+/// told, over HTTP and the WebSocket alike.
+enum class ErrorCode {
+    UnknownCommand,  ///< no command has that name
+    InvalidArgs,     ///< the arguments, or the request around them, are wrong
+    Unauthorized,    ///< not signed in
+    Forbidden,       ///< this address, host or origin may not ask
+    Refused,         ///< the command ran and said no, and why
+    NotFound,        ///< nothing of that name
+    TooLarge,
+    TooMany,         ///< asked again too soon
+    Busy,
+    Failed,          ///< something went wrong here
+};
+
+[[nodiscard]] std::string_view error_name(ErrorCode code) noexcept;
 
 /// Outcome of one command. ``data`` carries a result payload for the few
 /// commands that answer a question (bible reference resolution, book lookup).
@@ -130,28 +140,36 @@ struct CommandResult {
     bool ok = true;
     std::string error;
     nlohmann::json data = nlohmann::json::object();
+    /// Why it failed; not read while ``ok``.
+    ErrorCode code = ErrorCode::Refused;
 
     [[nodiscard]] static CommandResult good(nlohmann::json payload = nlohmann::json::object())
     {
-        return CommandResult{true, {}, std::move(payload)};
+        return CommandResult{.data = std::move(payload)};
     }
-    [[nodiscard]] static CommandResult fail(std::string message)
+    [[nodiscard]] static CommandResult fail(std::string message,
+                                            ErrorCode code = ErrorCode::Refused)
     {
-        return CommandResult{false, std::move(message), nlohmann::json::object()};
+        return CommandResult{.ok = false, .error = std::move(message), .code = code};
     }
 };
 
 /// A page of library rows. ``kind`` is one of songs | freeform | bibles |
 /// bible-books | bible-chapters | bible-verses | videos | images | audio |
-/// web | live. Media, freeform and web honour ``folder``; bible-verses also
-/// honour ``chapter``.
+/// web-pages | live-sources | services | service-tags.
 struct LibraryQuery {
     std::string kind;
     std::string query;
-    /// The uid of the folder to list (of the Bible, for bible-books,
-    /// bible-chapters and bible-verses); empty for the top level.
+    /// The uid of the folder to list (media, freeform, web-pages); empty for
+    /// the top level.
     std::string folder;
+    /// The uid of the Bible whose books, chapters or verses to list; of the
+    /// last two, the ``book``; and of the last, the ``chapter``.
+    std::string bible;
+    std::string book;
     int chapter = 0;
+    /// The tag whose services to list; empty for every service.
+    std::string tag;
     int offset = 0;
     int limit = 50;
 };
@@ -159,15 +177,15 @@ struct LibraryQuery {
 /// An image the remote wants to display. ``kind`` selects which of the
 /// operator UI's QQuickImageProviders this mirrors.
 struct ThumbRequest {
-    std::string kind;   ///< preview | media | freeform | web | live
+    std::string kind;   ///< output | media | freeform | web-page | live-source
     /// output id, media filename, Freeform document's or web page's uid, or
-    /// live source key
+    /// live source's id
     std::string name;
     std::string sub;    ///< media kind (images|videos)
-    /// preview of one slide: the stack whose deck it is (empty, or a stack
+    /// output, one slide: the stack whose deck it is (empty, or a stack
     /// that is gone: the console's tab).
     std::string stack;
-    /// preview of one slide: the side of that stack whose deck it is
+    /// output, one slide: the side of that stack whose deck it is
     /// ("preview", or empty for the Program's).
     std::string side;
     int slide_index = -1;
@@ -180,12 +198,15 @@ struct ThumbResult {
     std::string bytes;  ///< raw encoded image; std::string keeps this Qt-free
 };
 
-/// One remote device's own place in the session: the stack tab it shows.
-/// Every connected device has one, so two devices never move each other's
-/// tab, and neither moves the console's. The server keeps it with the
-/// device; only the bridge reads or changes what is in it.
+/// One client's own place in the session: the stack tab it shows. Every
+/// connected device has one, so two devices never move each other's tab, and
+/// neither moves the console's. The server keeps it with the device, or makes
+/// one for a single HTTP request; only the bridge changes what is in it.
 struct View {
     std::string stack;  ///< empty until settled (IRemoteBridge::settle)
+    /// Show ``stack`` whatever it holds. Otherwise a tab whose stack was left
+    /// with nothing live or cued shows the frontmost one that has something.
+    bool exact = false;
 };
 
 /// A thumbnail prepared and not yet made. What it shows is read from live
@@ -230,16 +251,10 @@ public:
                                                const nlohmann::json& args,
                                                View& view) = 0;
 
-    /// One page of library rows, plus a total for the client's paging.
-    [[nodiscard]] virtual nlohmann::json library_page(const LibraryQuery& q) const = 0;
-
-    /// The services for the selector sheet: ``{tag, tags: [{name, count}],
-    /// services: [{id, name, serviceAt, createdAt, tags, isOpen}]}``. With no
-    /// tag and no query, every tag in use and every service; with ``tag``, its
-    /// services; with ``query``, the tags and services it finds (by name or
-    /// tag) anywhere. Services come newest first, those with no date last.
-    [[nodiscard]] virtual nlohmann::json service_list(std::string_view tag,
-                                                      std::string_view query) const = 0;
+    /// One page of library rows, plus a total for the client's paging:
+    /// ``{total, offset, rows}``. None when there is no such kind.
+    [[nodiscard]] virtual std::optional<nlohmann::json> library_page(
+        const LibraryQuery& q) const = 0;
 
     /// The app's glyphs as an inline SVG sprite: one ``<symbol id="ic-NAME">``
     /// per glyph, painted in ``currentColor``. The server puts it into

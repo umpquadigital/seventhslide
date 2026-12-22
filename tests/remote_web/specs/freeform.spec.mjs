@@ -32,11 +32,11 @@ test('a deck plays as its slides, and a slide clicked goes live', async ({ remot
 
   await remote.thumbs.nth(2).click();
   await expect(remote.thumbs.nth(2)).toHaveClass(/\bactive\b/);
-  await observer.waitFor((s) => s.session.lineCursor === 2, 'the third slide live');
+  await observer.waitFor((s) => s.program.line === 2, 'the third slide live');
 
   await remote.prev.click();
   await expect(remote.thumbs.nth(1)).toHaveClass(/\bactive\b/);
-  await observer.waitFor((s) => s.session.lineCursor === 1, 'the second slide live');
+  await observer.waitFor((s) => s.program.line === 1, 'the second slide live');
 });
 
 test('each deck\'s slides are its own pictures', async ({ remote }) => {
@@ -55,11 +55,11 @@ test('each deck\'s slides are its own pictures', async ({ remote }) => {
 // The server turns a picture away (503) when too many wait to be drawn; the
 // page asks for it once more, a second later.
 const busy = { status: 503, headers: { 'Retry-After': '1' }, contentType: 'application/json',
-  body: '{"error":"busy"}' };
+  body: '{"error":"busy","code":"busy"}' };
 
 test('a slide the server was too busy to draw is asked for again', async ({ remote }) => {
   const asked = [];
-  await remote.page.route(/\/api\/preview\/.*[?&]slide=1&/, (route) => {
+  await remote.page.route(/\/api\/v1\/thumbs\/output\/.*[?&]slide=1&/, (route) => {
     asked.push(route.request().url());
     return asked.length === 1 ? route.fulfill(busy) : route.fallback();
   });

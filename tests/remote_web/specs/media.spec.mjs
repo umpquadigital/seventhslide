@@ -32,20 +32,21 @@ test.describe('pictures', () => {
 
   test('a picture plays on its own, shown whole', async ({ remote, observer }) => {
     await remote.libraryRow('city.png').dblclick();
-    await observer.waitFor((s) => s.session.mode === 'image' && s.images.images[0] === 'city.png',
-      'city.png live');
-    await expect(remote.mediaPreview).toHaveAttribute('src', '/api/thumb/images/city.png?w=640');
+    await observer.waitFor((s) => s.program.content === 'image'
+      && s.programImages.filenames[0] === 'city.png', 'city.png live');
+    await expect(remote.mediaPreview)
+      .toHaveAttribute('src', '/api/v1/thumbs/media/images/city.png?width=640');
     await expectLoaded(remote.mediaPreview);
   });
 
   test('a folder plays as a gallery', async ({ app, remote, observer }) => {
-    await observer.run('playImageFolder', { folderId: app.fixture.imageFolderId });
+    await observer.run('imageFolder.play', { folder: app.fixture.imageFolderId });
     await expect(remote.thumbs).toHaveCount(2);
     await expect(remote.thumbs.first()).toHaveClass(/\bactive\b/);
     await expectLoaded(remote.thumbs.first().locator('img'));
     await remote.thumbs.nth(1).click();
     await expect(remote.thumbs.nth(1)).toHaveClass(/\bactive\b/);
-    await observer.waitFor((s) => s.images.index === 1, 'the second picture live');
+    await observer.waitFor((s) => s.programImages.index === 1, 'the second picture live');
   });
 });
 
@@ -57,7 +58,7 @@ test.describe('video and audio', () => {
     await expect(remote.videoBar).toBeVisible();
     await expect(remote.videoDuration).toHaveText('0:20');
     await expect(remote.videoPlay).toHaveText('Pause');
-    await observer.waitFor((s) => s.session.videoPlaying, 'the video playing');
+    await observer.waitFor((s) => s.program.playback?.playing, 'the video playing');
 
     // No picture of it here: the app's mark, and the transport.
     await expect(remote.liveMark).toBeVisible();
@@ -65,25 +66,25 @@ test.describe('video and audio', () => {
 
     await remote.videoPlay.click();
     await expect(remote.videoPlay).toHaveText('Play');
-    await observer.waitFor((s) => !s.session.videoPlaying, 'the video paused');
+    await observer.waitFor((s) => s.program.playback?.playing === false, 'the video paused');
 
     // Let go of the bar halfway: the slider is in thousandths.
     await remote.videoSeek.evaluate((bar) => {
       bar.value = '500';
       bar.dispatchEvent(new Event('change'));
     });
-    await observer.waitFor((s) => Math.abs(s.session.videoPositionSec - 10) < 0.5, 'at 0:10');
+    await observer.waitFor((s) => Math.abs(s.program.playback.positionSec - 10) < 0.5, 'at 0:10');
     await expect(remote.videoPosition).toHaveText('0:10');
 
     await remote.videoRestart.click();
-    await observer.waitFor((s) => s.session.videoPlaying && s.session.videoPositionSec < 3,
+    await observer.waitFor((s) => s.program.playback.playing && s.program.playback.positionSec < 3,
       'playing from the start');
     await expect(remote.videoPlay).toHaveText('Pause');
   });
 
   test('a press on the seek bar that does not move it lets go of the bar', async ({ remote, observer }) => {
     await remote.playFromLibrary('Videos', 'clip.mp4');
-    await observer.waitFor((s) => s.session.videoPlaying, 'the video playing');
+    await observer.waitFor((s) => s.program.playback?.playing, 'the video playing');
 
     // Pressed and let go where it is: no change fires, and the bar follows
     // the clock again rather than staying where it was pressed.
@@ -112,7 +113,7 @@ test.describe('video and audio', () => {
     await expect(remote.videoControls).toBeVisible();
     await remote.videoBlank.click();
     await expect(remote.videoBlank).toHaveClass(/\bis-blank\b/);
-    await observer.waitFor((s) => s.outputs.list.every((o) => o.isBlank), 'every output blank');
+    await observer.waitFor((s) => s.outputs.list.every((o) => o.blank), 'every output blank');
   });
 
   test('audio plays with the transport and no picture', async ({ app, remote, observer }) => {
@@ -120,12 +121,12 @@ test.describe('video and audio', () => {
     await remote.serviceRow('Tone.wav').dblclick();
     await expect(remote.videoControls).toBeVisible();
     await expect(remote.videoDuration).toHaveText('0:04');
-    await observer.waitFor((s) => s.session.mediaTransport && !s.session.videoMode
-      && s.session.videoPlaying, 'the audio playing');
+    await observer.waitFor((s) => s.program.content === 'audio' && s.program.playback.playing,
+      'the audio playing');
     await expect(remote.mediaPreview).toHaveCount(0);
     await expect(remote.lines).toHaveCount(0);
 
     await remote.videoPlay.click();
-    await observer.waitFor((s) => !s.session.videoPlaying, 'the audio paused');
+    await observer.waitFor((s) => s.program.playback?.playing === false, 'the audio paused');
   });
 });

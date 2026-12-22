@@ -247,8 +247,6 @@ public:
     /// wrapper here.
     [[nodiscard]] bool next_slide_on(const Slot& slot);
     [[nodiscard]] bool jump_to_line_on(const Slot& slot, int line_index);
-    /// Auto-advance: next on the stack that last received a service item.
-    [[nodiscard]] bool next_service_slide();
     /// Stack ``stack_id``'s Program plays video or audio that has played to
     /// its end and stopped there (never while it loops): whoever drives the
     /// stack learns so that its item is done. False for no such stack, or
@@ -388,7 +386,6 @@ public:
     void clear_blank_freeze();
 
     // --- accessors ---
-    [[nodiscard]] SessionMode mode() const noexcept;
     /// The selected row: the one the stack the service last played a row on
     /// shows; -1 for none.
     [[nodiscard]] int service_item_index() const;

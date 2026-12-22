@@ -32,14 +32,14 @@ test.describe('a long list', () => {
 
 test('an answer for an older search does not replace a newer one', async ({ remote }) => {
   // The answer for "a" comes late, after the one for "amazing".
-  await remote.page.route(/\/api\/library\/songs\?q=a&/, async (route) => {
+  await remote.page.route(/\/api\/v1\/library\/songs\?q=a&/, async (route) => {
     // eslint-disable-next-line no-restricted-syntax -- the answer held back is what the test is about
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
-  const slow = remote.page.waitForResponse(/\/api\/library\/songs\?q=a&/);
+  const slow = remote.page.waitForResponse(/\/api\/v1\/library\/songs\?q=a&/);
   await remote.librarySearch.fill('a');
-  await remote.page.waitForRequest(/\/api\/library\/songs\?q=a&/);
+  await remote.page.waitForRequest(/\/api\/v1\/library\/songs\?q=a&/);
   await remote.librarySearch.fill('amazing');
   await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
   await slow;
@@ -57,10 +57,10 @@ test('from the keyboard, the arrows choose a row and Enter plays it', async ({ r
   await remote.page.keyboard.press('ArrowDown');
   await expect(remote.libraryRows.nth(1)).toHaveClass(/\bmarquee-selected\b/);
   await expect(remote.libraryRows.nth(1)).toHaveAttribute('aria-selected', 'true');
-  expect(remote.commands('playSong')).toEqual([]);
+  expect(remote.commands('song.play')).toEqual([]);
   await remote.page.keyboard.press('Enter');
-  await observer.waitFor((s) => s.session.mode === 'song', 'the song live');
-  expect(remote.commands('playSong')).toHaveLength(1);
+  await observer.waitFor((s) => s.program.content === 'song', 'the song live');
+  expect(remote.commands('song.play')).toHaveLength(1);
 });
 
 test('a search finds what the console finds: more than one word, and lyrics', async ({ remote }) => {
@@ -75,12 +75,12 @@ test('a search finds what the console finds: more than one word, and lyrics', as
 
 test('a live source shows its still, and its glyph while its picture is lost', async ({ remote }) => {
   const source = (name, signal) => ({
-    kind: 'ndi', key: `ndi:${name}`, name, url: '', kindLabel: 'NDI', detail: '720p', signal,
+    id: `ndi:${name}`, kind: 'ndi', kindLabel: 'NDI', name, detail: '720p', signal, revision: 1,
   });
-  await remote.page.route(/\/api\/library\/live\?/, (route) => route.fulfill({
+  await remote.page.route(/\/api\/v1\/library\/live-sources\?/, (route) => route.fulfill({
     json: { rows: [source('Camera 1', 'ok'), source('Camera 2', 'lost')], total: 2 },
   }));
-  await remote.page.route(/\/api\/live-thumb\//, (route) => route.fulfill({
+  await remote.page.route(/\/api\/v1\/thumbs\/live-source\//, (route) => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>',
   }));

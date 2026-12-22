@@ -2,6 +2,8 @@
 
 // Small HTTP helpers shared by the server and its route table.
 
+#include <seventhslide/remote/remote_bridge.hpp>
+
 #include <nlohmann/json.hpp>
 
 #include <QByteArray>
@@ -23,13 +25,19 @@ inline constexpr char k_cookie_name[] = "ss_remote";
     const nlohmann::json& body,
     QHttpServerResponse::StatusCode status = QHttpServerResponse::StatusCode::Ok);
 
-[[nodiscard]] QHttpServerResponse json_error(const std::string& message,
-                                             QHttpServerResponse::StatusCode status);
+/// The HTTP status that says what ``code`` does.
+[[nodiscard]] QHttpServerResponse::StatusCode status_of(ErrorCode code) noexcept;
 
-/// The token in the session cookie (k_cookie_name), the one place a token
-/// travels: HttpOnly, so no script on the page can read it, and never in a
-/// URL, where history and logs would keep it.
+/// ``{"error": message, "code": ...}``, under ``code``'s status.
+[[nodiscard]] QHttpServerResponse json_error(ErrorCode code, const std::string& message);
+
+/// The token of the device's sign-in, from its cookie: the one place it is
+/// kept, so it is in no URL and no page's script can read it.
 [[nodiscard]] QString token_from(const QHttpServerRequest& request);
+
+/// Whether the body says it is JSON. A page on another site cannot send that
+/// without asking this server first, which says no.
+[[nodiscard]] bool is_json(const QHttpServerRequest& request);
 
 /// Whether the request may come from where it says. An ``Origin``, if there is
 /// one, names the host and port it was sent to (a page this server served);

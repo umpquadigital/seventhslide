@@ -1,0 +1,274 @@
+// What each section of the state holds, and the schema made from that and the
+// command table. Names and meanings alone: the bridge builds the sections.
+
+#include <seventhslide/remote/remote_protocol.hpp>
+
+#include <string>
+
+namespace seventhslide::remote::protocol {
+
+namespace {
+
+using F = FieldType;
+using S = Section;
+
+/// One side of the tab's stack: what is live, or what is cued.
+std::vector<FieldSpec> side_fields()
+{
+    const std::vector<FieldSpec> slide_text{
+        {"text", F::String, false, "The slide's lines, a newline between them."},
+        {"label", F::String, true, "The first line's label, as v1, c2 or 3:16."},
+    };
+    return {
+        {"stack", F::String, false, "The stack this is."},
+        {"content", F::String, true,
+         "What it holds: song, bible, freeform, image, video, audio, web or live; null for "
+         "nothing."},
+        {"title", F::String, true, "Its title."},
+        {"item", F::String, true, "The item of the open service it came from."},
+        {"gallery", F::Bool, false,
+         "A Freeform item shown as a gallery: each line is a slide."},
+        {"line", F::Int, true, "The current line, or picture of a picture folder."},
+        {"lineCount", F::Int, false, "How many there are."},
+        {"step", F::Int, false, "The slide's current build, counted from 0."},
+        {"stepCount", F::Int, false, "How many builds the slide has: 1 for none."},
+        {"slides", F::IntMap, false, "The slide each output shows, by the output's id."},
+        {"slideText", F::Object, true,
+         "The words of the slide the primary output shows, whether or not it is blank. Null for "
+         "what has no lines of words, or none on that output.",
+         slide_text},
+        {"nextSlideText", F::Object, true, "The same of the slide after it; null on the last.",
+         slide_text},
+        {"filename", F::String, true, "The picture showing."},
+        {"playback", F::Object, true, "The video or sound.",
+         {
+             {"playing", F::Bool, false, "It is playing, not paused."},
+             {"positionSec", F::Number, false,
+              "Where it is, in seconds. Sent at most four times a second."},
+             {"durationSec", F::Number, false, "Its length, in seconds; 0 until it is known."},
+         }},
+        {"web", F::Object, true, "The web page.",
+         {
+             {"url", F::String, true, "The address it is on now."},
+             {"loading", F::Bool, false, "It is still loading."},
+             {"problem", F::String, true, "Why it does not show."},
+             {"canGoBack", F::Bool, false, "There is a page before this one."},
+         }},
+        {"liveSource", F::Object, true, "The live source.",
+         {
+             {"problem", F::String, true, "Why it does not show."},
+             {"lost", F::Bool, false, "Its picture stopped coming."},
+         }},
+        {"pictureRevision", F::Int, true,
+         "Changes with a moving picture (a video, a web page, a live source), at most four times "
+         "a second; null for anything else."},
+    };
+}
+
+std::vector<FieldSpec> line_fields()
+{
+    return {
+        {"stack", F::String, false, "The stack whose lines these are."},
+        {"build", F::Int, false, "Changes whenever the slides do."},
+        {"lines", F::ObjectArray, false, "The lines, in order.",
+         {
+             {"text", F::String, false, "The line's words; empty for an empty line."},
+             {"label", F::String, true, "Its label, as v1, c2 or 3:16."},
+         }},
+        {"slides", F::IntArrayMap, false,
+         "For each output, by its id, the slide each line is on."},
+        {"next", F::IntArray, false,
+         "For each line, the line slide.next goes to; null at the end."},
+        {"previous", F::IntArray, false,
+         "For each line, the line slide.previous goes to; null at the start."},
+    };
+}
+
+std::vector<FieldSpec> image_fields()
+{
+    return {
+        {"folderName", F::String, true, "The folder's name; null for a single image."},
+        {"filenames", F::StringArray, false, "The pictures, in order."},
+        {"index", F::Int, true, "The picture showing; null when there are none."},
+    };
+}
+
+std::vector<SectionSpec> build_sections()
+{
+    return {
+        {S::Show, "What is true of the whole show.",
+         {
+             {"blank", F::Bool, false, "Every output that is not exempt is blank."},
+             {"frozen", F::Bool, false, "Every output that is not exempt is frozen."},
+             {"takeFadeMs", F::Int, false, "How long this computer's Fade takes."},
+         }},
+        {S::Stacks, "Every stack, and what it holds.",
+         {
+             {"list", F::ObjectArray, false, "The stacks, in order.",
+              {
+                  {"id", F::String, false, "The stack's id."},
+                  {"name", F::String, false, "Its name."},
+                  {"icon", F::String, false, "Its icon's name."},
+                  {"iconUrl", F::String, false, "Its icon, as an SVG data URL."},
+                  {"iconUrlIdle", F::String, false, "Its icon, drawn for an unselected tab."},
+                  {"iconUrlActive", F::String, false, "Its icon, drawn for the selected tab."},
+                  {"hasPreview", F::Bool, false,
+                   "What is sent to it waits in a Preview until it is taken."},
+                  {"live", F::Bool, false, "Something is live on it."},
+                  {"cued", F::Bool, false, "Something is cued in its Preview."},
+                  {"blank", F::Bool, false, "It is blank."},
+                  {"frozen", F::Bool, false, "It is frozen."},
+                  {"previewBlank", F::Bool, false, "What is cued will go live blank."},
+              }},
+         }},
+        {S::Outputs, "The outputs that are on.",
+         {
+             {"primary", F::String, true,
+              "The primary output's id: the first output that is on, or the first output "
+              "when none is."},
+             {"list", F::ObjectArray, false, "The outputs, in order.",
+              {
+                  {"id", F::String, false, "The output's id."},
+                  {"name", F::String, false, "Its name."},
+                  {"blank", F::Bool, false, "It is blank."},
+                  {"frozen", F::Bool, false, "It is frozen."},
+              }},
+         }},
+        {S::Rundown, "The open service and its items.",
+         {
+             {"service", F::Object, true, "The open service.",
+              {
+                  {"id", F::String, false, "The service's id."},
+                  {"name", F::String, false, "Its name."},
+              }},
+             {"items", F::ObjectArray, false, "The items, in order.",
+              {
+                  {"id", F::String, true, "The item's id."},
+                  {"title", F::String, false, "Its title."},
+                  {"type", F::String, false,
+                   "What it is: song, bible, freeform, image, video, audio, web, live or "
+                   "divider."},
+                  {"number", F::Int, true,
+                   "Its number as shown, counted from 1; null for a divider."},
+                  {"live", F::Bool, false, "It is live on the tab."},
+                  {"cued", F::Bool, false, "It is cued on the tab."},
+                  {"stack", F::String, true,
+                   "The stack chosen for it; null when it goes by its type."},
+                  {"alsoPlay", F::StringArray, false, "The items that go live with it."},
+                  {"filename", F::String, true, "An image's file."},
+              }},
+         }},
+        {S::AutoAdvance, "Each stack's auto-advance.",
+         {
+             {"stacks", F::ObjectMap, false, "The settings, by the stack's id.",
+              {
+                  {"enabled", F::Bool, false, "It is running."},
+                  {"intervalSec", F::Int, false, "How long each slide stays, in seconds."},
+                  {"loop", F::Bool, false, "At the end, it starts again."},
+              }},
+         }},
+        {S::Program, "What is live on the tab.", side_fields()},
+        {S::ProgramLines, "The lines of what is live.", line_fields()},
+        {S::ProgramImages, "The picture folder that is live.", image_fields()},
+        {S::Preview, "What is cued on the tab. Its fields are program's.", side_fields()},
+        {S::PreviewLines, "The lines of what is cued.", line_fields()},
+        {S::PreviewImages, "The picture folder that is cued.", image_fields()},
+    };
+}
+
+std::string_view arg_type_name(ArgType type)
+{
+    switch (type) {
+    case ArgType::Int: return "int";
+    case ArgType::Number: return "number";
+    case ArgType::Bool: return "bool";
+    case ArgType::String: return "string";
+    case ArgType::StringArray: return "string[]";
+    }
+    return "";
+}
+
+std::string_view field_type_name(F type)
+{
+    switch (type) {
+    case F::Int: return "int";
+    case F::Number: return "number";
+    case F::Bool: return "bool";
+    case F::String: return "string";
+    case F::StringArray: return "string[]";
+    case F::IntArray: return "(int or null)[]";
+    case F::Object: return "object";
+    case F::ObjectArray: return "object[]";
+    case F::IntMap: return "map of int";
+    case F::IntArrayMap: return "map of int[]";
+    case F::ObjectMap: return "map of object";
+    }
+    return "";
+}
+
+std::string_view scope_name(Scope scope)
+{
+    switch (scope) {
+    case Scope::Read: return "read";
+    case Scope::Control: return "control";
+    case Scope::Rundown: return "rundown";
+    }
+    return "";
+}
+
+nlohmann::json fields_json(const std::vector<FieldSpec>& fields)
+{
+    nlohmann::json out = nlohmann::json::array();
+    for (const FieldSpec& field : fields) {
+        nlohmann::json row{{"name", field.name},
+                           {"type", field_type_name(field.type)},
+                           {"nullable", field.nullable},
+                           {"description", field.description}};
+        if (!field.fields.empty()) {
+            row["fields"] = fields_json(field.fields);
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
+}
+
+} // namespace
+
+const std::vector<SectionSpec>& section_table()
+{
+    static const std::vector<SectionSpec> table = build_sections();
+    return table;
+}
+
+nlohmann::json schema()
+{
+    nlohmann::json commands = nlohmann::json::array();
+    for (const CommandSpec& command : command_table()) {
+        nlohmann::json args = nlohmann::json::array();
+        for (const ArgSpec& arg : command.args) {
+            nlohmann::json row{{"name", arg.key},
+                               {"type", arg_type_name(arg.type)},
+                               {"required", arg.required},
+                               {"description", arg.description}};
+            if (!arg.values.empty()) {
+                row["values"] = arg.values;
+            }
+            args.push_back(std::move(row));
+        }
+        commands.push_back({{"name", command.name},
+                            {"scope", scope_name(command.scope)},
+                            {"description", command.description},
+                            {"args", std::move(args)}});
+    }
+    nlohmann::json sections = nlohmann::json::array();
+    for (const SectionSpec& section : section_table()) {
+        sections.push_back({{"name", section_name(section.section)},
+                            {"description", section.description},
+                            {"fields", fields_json(section.fields)}});
+    }
+    return {{"version", k_api_version},
+            {"commands", std::move(commands)},
+            {"sections", std::move(sections)}};
+}
+
+} // namespace seventhslide::remote::protocol

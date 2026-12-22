@@ -30,7 +30,10 @@ test('signing in keeps no token in the page or in the socket\'s address', async 
   // the page can read it, and sends it with the socket's upgrade.
   const urls = [];
   remote.page.on('websocket', (ws) => urls.push(ws.url()));
+  const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/v1/sign-in'));
   await remote.signIn();
+  // Nor does the answer hold it, where a script on the page could.
+  expect(await (await answer).json()).toEqual({ ok: true });
   expect(urls.length).toBeGreaterThan(0);
   for (const url of urls) expect(new URL(url).searchParams.has('token')).toBe(false);
   expect(await remote.page.evaluate(() => Object.keys(localStorage))).toEqual([]);
@@ -39,7 +42,7 @@ test('signing in keeps no token in the page or in the socket\'s address', async 
 });
 
 test('a sign-in that cannot reach the computer says so', async ({ remotePage: remote }) => {
-  await remote.page.route(/\/api\/auth$/, (route) => route.abort('connectionrefused'), { times: 1 });
+  await remote.page.route(/\/api\/v1\/sign-in$/, (route) => route.abort('connectionrefused'), { times: 1 });
   await remote.pin.fill(remote.app.fixture.pin);
   await remote.connect.click();
   await expect(remote.gateError).toHaveText('Cannot reach SeventhSlide.');
@@ -61,7 +64,7 @@ test('a wrong PIN makes the device wait before the next', async ({ remotePage: r
   const statuses = [];
   for (let attempt = 1; attempt <= 3 && !statuses.includes(429); attempt += 1) {
     await remote.pin.fill('0000');
-    const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/auth'));
+    const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/v1/sign-in'));
     await remote.connect.click();
     const res = await answer;
     statuses.push(res.status());
@@ -80,8 +83,8 @@ test('a wrong PIN makes the device wait before the next', async ({ remotePage: r
 test('signing in again after a refused request leaves one connection', async ({ remote }) => {
   await expect.poll(() => remote.openSockets()).toBe(1);
   // The token is still good, but one read is refused as though it were not.
-  await remote.page.route(/\/api\/library\//, (route) => route.fulfill({
-    status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}',
+  await remote.page.route(/\/api\/v1\/library\//, (route) => route.fulfill({
+    status: 401, contentType: 'application/json', body: '{"error":"unauthorized","code":"unauthorized"}',
   }), { times: 1 });
   await remote.librarySearch.fill('grace');
   await expect(remote.gate).toBeVisible();
@@ -125,8 +128,8 @@ const openCount = (sockets) => sockets.filter((s) => s.open).length;
 // One read refused as though the token had ended (it has not), which asks
 // for the PIN.
 async function refuseOneRead(remote) {
-  await remote.page.route(/\/api\/library\//, (route) => route.fulfill({
-    status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}',
+  await remote.page.route(/\/api\/v1\/library\//, (route) => route.fulfill({
+    status: 401, contentType: 'application/json', body: '{"error":"unauthorized","code":"unauthorized"}',
   }), { times: 1 });
   await remote.librarySearch.fill('grace');
   await expect(remote.gate).toBeVisible();
@@ -161,22 +164,22 @@ test('a reconnect answered after signing in again keeps the device signed in', a
   let answer;
   const held = new Promise((resolve) => { answer = resolve; });
   let hellos = 0;
-  await page.route(/\/api\/hello$/, async (route) => {
+  await page.route(/\/api\/v1\/hello$/, async (route) => {
     hellos += 1;
     if (hellos > 1) return route.fallback();
     await held;
     return route.fulfill({
-      contentType: 'application/json', body: '{"needsPin":true,"authed":false}',
+      contentType: 'application/json', body: '{"version":1,"needsPin":true,"signedIn":false}',
     });
   });
-  const asked = page.waitForRequest(/\/api\/hello$/);
+  const asked = page.waitForRequest(/\/api\/v1\/hello$/);
   sockets[0].drop();
   await asked;
   await refuseOneRead(remote);
   await remote.signIn();
 
   // The old answer arrives: about a token from before, so it is let go.
-  const answered = page.waitForResponse(/\/api\/hello$/);
+  const answered = page.waitForResponse(/\/api\/v1\/hello$/);
   answer();
   await answered;
   // Give the page a moment to act on it.
@@ -203,7 +206,7 @@ test('a connection that goes silent shows Reconnecting and connects again', asyn
 });
 
 test('a device asks for the PIN again when the app restarts', async ({ app, observer, remote }) => {
-  await observer.run('openService', { serviceId: app.fixture.serviceId });
+  await observer.run('service.open', { service: app.fixture.serviceId });
   await remote.expectService('Sunday Service');
 
   // Tokens do not outlive the app, so the page's is refused: it asks for the

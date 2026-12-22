@@ -19,26 +19,26 @@ test('a reference lists its verses, and a double-click plays one, once', async (
   await expect(remote.verses.locator('.row-title')).toHaveText(JOHN_3);
 
   await remote.verses.nth(1).dblclick();
-  await observer.waitFor((s) => s.session.mode === 'bible', 'the verse live');
+  await observer.waitFor((s) => s.program.content === 'bible', 'the verse live');
   await expect(remote.lines.first()).toContainText('For God did not send');
-  expect(remote.commands('playBibleRef')).toEqual([{
-    name: 'playBibleRef',
-    args: { bibleId: remote.app.fixture.bibleId, book: 'John', chapter: 3, verseStart: 17, verseEnd: 17 },
+  expect(remote.commands('bible.play')).toEqual([{
+    name: 'bible.play',
+    args: { bible: remote.app.fixture.bibleId, book: 'John', chapter: 3, verseStart: 17, verseEnd: 17 },
   }]);
 
   // The verse is selected now: its first click plays, the second not again.
   await remote.apart();
   await remote.verses.nth(1).dblclick();
   await remote.letPass(400);
-  expect(remote.commands('playBibleRef')).toHaveLength(2);
+  expect(remote.commands('bible.play')).toHaveLength(2);
 });
 
 test('Enter plays every verse the reference found', async ({ remote, observer }) => {
   await remote.bibleReference.fill('Ps 23');
   await expect(remote.verses).toHaveCount(2);
   await remote.bibleReference.press('Enter');
-  await observer.waitFor((s) => s.session.mode === 'bible', 'the passage live');
-  expect(remote.commands('playBibleRef').at(-1).args)
+  await observer.waitFor((s) => s.program.content === 'bible', 'the passage live');
+  expect(remote.commands('bible.play').at(-1).args)
     .toMatchObject({ book: 'Psalms', chapter: 23, verseStart: 1, verseEnd: 2 });
 });
 

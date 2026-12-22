@@ -5,6 +5,12 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -47,13 +53,9 @@ public:
         return succeed ? CommandResult::good() : CommandResult::fail("refused");
     }
 
-    [[nodiscard]] nlohmann::json library_page(const LibraryQuery&) const override
+    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery&) const override
     {
-        return nlohmann::json::object();
-    }
-    [[nodiscard]] nlohmann::json service_list(std::string_view, std::string_view) const override
-    {
-        return nlohmann::json::object();
+        return std::nullopt;
     }
     [[nodiscard]] std::string glyph_sprite() const override { return {}; }
     [[nodiscard]] PendingThumb thumb(const ThumbRequest&) const override { return {}; }
@@ -77,42 +79,46 @@ TEST_CASE("Protocol: the table has one entry per command, in order", "[remote]")
     }
 }
 
-TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote]")
+TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two names", "[remote]")
 {
-    REQUIRE(table_has("nextSlide"));
-    REQUIRE(table_has("prevSlide"));
-    REQUIRE(table_has("jumpToLine"));
-    REQUIRE(table_has("toggleGlobalBlank"));
-    REQUIRE(table_has("toggleStackBlank"));
-    REQUIRE(table_has("clearBlankFreeze"));
-    // Blank and Freeze have one target each; the moving one is gone.
-    REQUIRE_FALSE(table_has("toggleBlank"));
-    REQUIRE_FALSE(table_has("toggleFreeze"));
-    REQUIRE(table_has("setFocusedStackId"));
-    REQUIRE(table_has("selectServiceItem"));
-    REQUIRE(table_has("reorderServiceItems"));
-    REQUIRE(table_has("playSong"));
-    REQUIRE(table_has("playBibleRef"));
-    REQUIRE(table_has("playAudio"));
-    REQUIRE(table_has("playWebPage"));
-    REQUIRE(table_has("playLiveSource"));
-    REQUIRE(table_has("webBack"));
-    REQUIRE(table_has("webReload"));
-    REQUIRE(table_has("resolveBibleRef"));
-    REQUIRE(table_has("suggestBibleBooks"));
-    REQUIRE(table_has("setAutoAdvance"));
-    REQUIRE(table_has("setServiceItemStack"));
-    REQUIRE(table_has("linkServiceItems"));
-    REQUIRE(table_has("unlinkServiceItem"));
-    REQUIRE(table_has("renameService"));
-    REQUIRE(table_has("deleteService"));
+    // Docs, the reference and a client's editor all list commands by what
+    // they act on, which is the part before the dot.
+    for (const auto& command : protocol::command_table()) {
+        INFO(command.name);
+        CHECK(std::ranges::count(command.name, '.') == 1);
+        CHECK_FALSE(command.description.empty());
+        std::set<std::string_view> keys;
+        for (const auto& arg : command.args) {
+            INFO(arg.key);
+            CHECK(keys.insert(arg.key).second);
+            CHECK_FALSE(arg.description.empty());
+            // Only a string may be one of a few.
+            CHECK((arg.values.empty() || arg.type == protocol::ArgType::String));
+        }
+    }
+    // One stack, or one output, is named by whoever clears, blanks or takes
+    // it: nothing happens to another because an argument was forgotten.
+    for (const auto& command : protocol::command_table()) {
+        for (const std::string_view noun : {"stack", "output"}) {
+            if (command.name.starts_with(std::string(noun) + ".")) {
+                INFO(command.name);
+                REQUIRE_FALSE(command.args.empty());
+                CHECK(command.args.front().key == noun);
+                CHECK(command.args.front().required);
+            }
+        }
+    }
 }
 
 TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
 {
     // The scope boundary is the security boundary. These all exist on
-    // SessionFacade; none may be reachable from a phone on the LAN.
+    // SessionFacade; none may be reachable from a phone on the LAN, by that
+    // name or by one made as this API's are.
     for (const char* forbidden : {
+             "song.create", "song.update", "song.delete", "service.create", "service.setTags",
+             "output.create", "output.delete", "output.update", "stack.create", "stack.delete",
+             "theme.update", "freeform.save", "webPage.goTo", "settings.update",
              "deleteLibrarySong", "updateLibrarySong", "createLibrarySong",
              "updateAppSettings", "createOutput", "deleteOutput",
              "updateOutputSettings", "createTheme", "updateTheme", "deleteTheme",
@@ -139,6 +145,7 @@ TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]
     FakeBridge bridge;
     const auto out = protocol::dispatch(bridge, "deleteEverything", {}, bridge.view);
     REQUIRE_FALSE(out.result.ok);
+    CHECK(out.result.code == ErrorCode::UnknownCommand);
     REQUIRE(out.dirty.empty());
     // Crucially, the bridge was never consulted.
     REQUIRE(bridge.calls.empty());
@@ -148,72 +155,96 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
 {
     FakeBridge bridge;
 
+    /// What ``name`` is refused for, before the bridge hears of it.
+    const auto refused = [&bridge](const char* name, const nlohmann::json& args) {
+        const auto out = protocol::dispatch(bridge, name, args, bridge.view);
+        CHECK_FALSE(out.result.ok);
+        CHECK(out.result.code == ErrorCode::InvalidArgs);
+        CHECK(out.dirty.empty());
+        CHECK(bridge.calls.empty());
+        return out.result.error;
+    };
+
     SECTION("missing required argument")
     {
-        const auto out = protocol::dispatch(bridge, "jumpToLine", nlohmann::json::object(), bridge.view);
-        REQUIRE_FALSE(out.result.ok);
-        REQUIRE(bridge.calls.empty());
+        CHECK(refused("slide.goTo", nlohmann::json::object())
+              == "missing required argument 'line'");
+        // A null is an argument not sent.
+        CHECK(refused("slide.goTo", {{"line", nullptr}}) == "missing required argument 'line'");
     }
 
     SECTION("wrong type")
     {
-        const auto out =
-            protocol::dispatch(bridge, "jumpToLine", {{"lineIndex", "seven"}}, bridge.view);
-        REQUIRE_FALSE(out.result.ok);
-        REQUIRE(bridge.calls.empty());
+        CHECK(refused("slide.goTo", {{"line", "seven"}})
+              == "argument 'line' must be an integer");
+        CHECK(refused("slide.goTo", {{"line", 1.5}}) == "argument 'line' must be an integer");
+        CHECK(refused("show.blank", {{"on", 1}}) == "argument 'on' must be a boolean");
     }
 
     SECTION("unknown argument fails loudly rather than being ignored")
     {
-        const auto out = protocol::dispatch(
-            bridge, "nextSlide", {{"stackId", "main"}}, bridge.view);
-        REQUIRE_FALSE(out.result.ok);
-        REQUIRE(bridge.calls.empty());
+        CHECK(refused("slide.next", {{"stackId", "main"}}) == "unknown argument 'stackId'");
+    }
+
+    SECTION("arguments that are not an object")
+    {
+        CHECK(refused("slide.next", nlohmann::json::array()) == "arguments must be an object");
+    }
+
+    SECTION("a string that is not one it may be")
+    {
+        CHECK(refused("slide.next", {{"side", "either"}})
+              == "argument 'side' must be one of 'program', 'preview'");
+        CHECK(refused("stack.clear", {{"stack", "main"}, {"side", "both"}})
+              == "argument 'side' must be one of 'program', 'preview', 'either'");
+        REQUIRE(protocol::dispatch(bridge, "stack.clear", {{"stack", "main"}, {"side", "either"}},
+                                   bridge.view)
+                    .result.ok);
+        CHECK(bridge.calls.size() == 1);
     }
 
     SECTION("optional argument may be omitted")
     {
-        const auto out = protocol::dispatch(bridge, "addSongToService",
-                                            {{"songId", "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"}},
+        const auto out = protocol::dispatch(bridge, "rundown.addSong",
+                                            {{"song", "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"}},
                                             bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "addSongToService");
+        REQUIRE(bridge.calls[0].name == "rundown.addSong");
     }
 
-    SECTION("resolveBibleRef accepts an optional bibleId so the remote "
+    SECTION("a typed reference is read against the Bible named, so the remote "
             "does not depend on the operator's browse selection")
     {
+        CHECK(refused("bible.resolve", {{"reference", "John 3:16"}})
+              == "missing required argument 'bible'");
         const auto out = protocol::dispatch(
-            bridge, "resolveBibleRef",
-            {{"reference", "John 3:16"}, {"bibleId", "0b1e"}}, bridge.view);
+            bridge, "bible.resolve", {{"reference", "John 3:16"}, {"bible", "0b1e"}}, bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].args.at("bibleId") == "0b1e");
+        REQUIRE(bridge.calls[0].args.at("bible") == "0b1e");
     }
 
-    SECTION("suggestBibleBooks is a read-only lookup with an optional bibleId")
+    SECTION("bible.suggestBooks is a read-only lookup")
     {
         const auto out = protocol::dispatch(
-            bridge, "suggestBibleBooks",
-            {{"reference", "Reve 3"}, {"bibleId", "0b1e"}}, bridge.view);
+            bridge, "bible.suggestBooks", {{"reference", "Reve 3"}, {"bible", "0b1e"}},
+            bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "suggestBibleBooks");
+        REQUIRE(bridge.calls[0].name == "bible.suggestBooks");
         REQUIRE(out.dirty.empty());
     }
 
-    SECTION("renameService requires both serviceId and name")
+    SECTION("service.rename requires both the service and its name")
     {
-        const auto missing = protocol::dispatch(bridge, "renameService",
-                                                {{"serviceId", "5e7a"}}, bridge.view);
-        REQUIRE_FALSE(missing.result.ok);
-        REQUIRE(bridge.calls.empty());
+        CHECK(refused("service.rename", {{"service", "5e7a"}})
+              == "missing required argument 'name'");
         const auto ok = protocol::dispatch(
-            bridge, "renameService", {{"serviceId", "5e7a"}, {"name", "Sunday"}}, bridge.view);
+            bridge, "service.rename", {{"service", "5e7a"}, {"name", "Sunday"}}, bridge.view);
         REQUIRE(ok.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "renameService");
+        REQUIRE(bridge.calls[0].name == "service.rename");
     }
 }
 
@@ -230,12 +261,12 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         bool ok;
     };
     std::vector<Case> cases{
-        {"jumpToLine", {{"lineIndex", 5}}, true},
-        {"jumpToLine", {{"lineIndex", INT32_MAX}}, true},
-        {"jumpToLine", {{"lineIndex", INT32_MIN}}, true},
-        {"jumpToLine", {{"lineIndex", k_past_32_bits}}, false},
-        {"jumpToLine", {{"lineIndex", std::int64_t{INT32_MIN} - 1}}, false},
-        {"jumpToLine", {{"lineIndex", k_largest}}, false},
+        {"slide.goTo", {{"line", 5}}, true},
+        {"slide.goTo", {{"line", INT32_MAX}}, true},
+        {"slide.goTo", {{"line", INT32_MIN}}, true},
+        {"slide.goTo", {{"line", k_past_32_bits}}, false},
+        {"slide.goTo", {{"line", std::int64_t{INT32_MIN} - 1}}, false},
+        {"slide.goTo", {{"line", k_largest}}, false},
     };
     // As they arrive from a phone, parsed from the text.
     struct Sent {
@@ -244,11 +275,11 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         bool ok;
     };
     const std::vector<Sent> sent{
-        {"jumpToLine", R"({"lineIndex": 4294967297})", false},
-        {"jumpToLine", R"({"lineIndex": 2147483648})", false},
-        {"jumpToLine", R"({"lineIndex": 2147483647})", true},
-        {"jumpToLine", R"({"lineIndex": 3})", true},
-        {"jumpToLine", R"({"lineIndex": 3.0})", false},
+        {"slide.goTo", R"({"line": 4294967297})", false},
+        {"slide.goTo", R"({"line": 2147483648})", false},
+        {"slide.goTo", R"({"line": 2147483647})", true},
+        {"slide.goTo", R"({"line": 3})", true},
+        {"slide.goTo", R"({"line": 3.0})", false},
     };
     for (const Sent& c : sent) {
         cases.push_back({c.command, nlohmann::json::parse(c.args), c.ok});
@@ -268,14 +299,14 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
 TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[remote]")
 {
     FakeBridge bridge;
-    const auto out = protocol::dispatch(bridge, "jumpToLine", {{"lineIndex", 4}}, bridge.view);
+    const auto out = protocol::dispatch(bridge, "slide.goTo", {{"line", 4}}, bridge.view);
 
     REQUIRE(out.result.ok);
     REQUIRE(bridge.calls.size() == 1);
-    REQUIRE(bridge.calls[0].name == "jumpToLine");
-    REQUIRE(bridge.calls[0].args.at("lineIndex") == 4);
+    REQUIRE(bridge.calls[0].name == "slide.goTo");
+    REQUIRE(bridge.calls[0].args.at("line") == 4);
     REQUIRE_FALSE(out.dirty.empty());
-    REQUIRE(std::find(out.dirty.begin(), out.dirty.end(), Section::Lines)
+    REQUIRE(std::find(out.dirty.begin(), out.dirty.end(), Section::Program)
             != out.dirty.end());
 }
 
@@ -283,10 +314,11 @@ TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
 {
     FakeBridge bridge;
     bridge.succeed = false;
-    const auto out = protocol::dispatch(bridge, "nextSlide", {}, bridge.view);
+    const auto out = protocol::dispatch(bridge, "slide.next", {}, bridge.view);
 
     REQUIRE_FALSE(out.result.ok);
     REQUIRE(out.result.error == "refused");
+    CHECK(out.result.code == ErrorCode::Refused);
     REQUIRE(bridge.calls.size() == 1);
     // Nothing changed, so nothing should be broadcast.
     REQUIRE(out.dirty.empty());
@@ -296,24 +328,24 @@ TEST_CASE("Protocol: string arrays are type-checked element by element", "[remot
 {
     FakeBridge bridge;
 
-    const auto bad = protocol::dispatch(bridge, "reorderServiceItems",
-                                        {{"orderedItemIds", {"a1", 2, "c3"}}}, bridge.view);
+    const auto bad = protocol::dispatch(bridge, "rundown.reorder",
+                                        {{"items", {"a1", 2, "c3"}}}, bridge.view);
     REQUIRE_FALSE(bad.result.ok);
-    CHECK(bad.result.error == "argument 'orderedItemIds' must be an array of strings");
+    CHECK(bad.result.error == "argument 'items' must be an array of strings");
     REQUIRE(bridge.calls.empty());
 
-    const auto not_array = protocol::dispatch(bridge, "reorderServiceItems",
-                                              {{"orderedItemIds", "a1"}}, bridge.view);
+    const auto not_array =
+        protocol::dispatch(bridge, "rundown.reorder", {{"items", "a1"}}, bridge.view);
     REQUIRE_FALSE(not_array.result.ok);
     REQUIRE(bridge.calls.empty());
 
     // A record is named by its uid, a string, never by a number.
-    const auto by_number = protocol::dispatch(bridge, "playSong", {{"songId", 12}}, bridge.view);
+    const auto by_number = protocol::dispatch(bridge, "song.play", {{"song", 12}}, bridge.view);
     REQUIRE_FALSE(by_number.result.ok);
     REQUIRE(bridge.calls.empty());
 
-    const auto good = protocol::dispatch(bridge, "reorderServiceItems",
-                                         {{"orderedItemIds", {"c3", "a1", "b2"}}}, bridge.view);
+    const auto good = protocol::dispatch(bridge, "rundown.reorder",
+                                         {{"items", {"c3", "a1", "b2"}}}, bridge.view);
     REQUIRE(good.result.ok);
     REQUIRE(bridge.calls.size() == 1);
 }
@@ -324,9 +356,10 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
 
     const auto hello = protocol::hello_frame("1a2b", std::chrono::seconds(10));
     REQUIRE(hello.at("type") == "hello");
-    REQUIRE(hello.at("protocol") == protocol::k_protocol_version);
+    REQUIRE(hello.at("version") == 1);
     REQUIRE(hello.at("boot") == "1a2b");
-    REQUIRE(hello.at("tick") == 10);
+    REQUIRE(hello.at("tickSec") == 10);
+    REQUIRE(hello.at("caps") == nlohmann::json::array());
     REQUIRE(protocol::tick_frame() == nlohmann::json{{"type", "tick"}});
 
     const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 42);
@@ -334,16 +367,22 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
     REQUIRE(snapshot.at("rev") == 42);
     // Every section is present in a snapshot, so a fresh client is complete.
     for (const Section s : all_sections()) {
-        REQUIRE(snapshot.at("state").contains(std::string(section_name(s))));
+        REQUIRE(snapshot.at("sections").contains(std::string(section_name(s))));
     }
 
     const auto ok = protocol::ack_frame("c-1", CommandResult::good());
-    REQUIRE(ok.at("ok") == true);
-    REQUIRE(ok.at("id") == "c-1");
+    REQUIRE(ok == nlohmann::json{{"type", "ack"}, {"id", "c-1"}, {"ok", true}});
+    const auto answered =
+        protocol::ack_frame("c-2", CommandResult::good(nlohmann::json{{"found", true}}));
+    REQUIRE(answered.at("data") == nlohmann::json{{"found", true}});
 
-    const auto bad = protocol::ack_frame("c-2", CommandResult::fail("nope"));
-    REQUIRE(bad.at("ok") == false);
-    REQUIRE(bad.at("error") == "nope");
+    const auto bad = protocol::ack_frame("c-3", CommandResult::fail("nope"));
+    REQUIRE(bad
+            == nlohmann::json{{"type", "ack"},
+                              {"id", "c-3"},
+                              {"ok", false},
+                              {"error", "nope"},
+                              {"code", "refused"}});
 }
 
 TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")
@@ -352,18 +391,19 @@ TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")
     const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 1);
     // The library is paged over REST; a snapshot carrying it would grow with
     // every song in it.
-    REQUIRE_FALSE(snapshot.at("state").contains("library"));
-    REQUIRE_FALSE(snapshot.at("state").contains("songs"));
+    REQUIRE_FALSE(snapshot.at("sections").contains("library"));
+    REQUIRE_FALSE(snapshot.at("sections").contains("songs"));
 }
 
 TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]")
 {
     FakeBridge bridge;
     bridge.throws = true;
-    const auto out = protocol::dispatch(bridge, "nextSlide", {}, bridge.view);
+    const auto out = protocol::dispatch(bridge, "slide.next", {}, bridge.view);
 
     REQUIRE_FALSE(out.result.ok);
     REQUIRE(out.result.error.find("database is locked") != std::string::npos);
+    CHECK(out.result.code == ErrorCode::Failed);
     REQUIRE(out.dirty.empty());
 }
 
@@ -372,12 +412,12 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
     SECTION("a well-formed command")
     {
         const auto d = protocol::decode_client_message(
-            R"({"type":"cmd","id":"c1","name":"jumpToLine","args":{"lineIndex":2}})");
+            R"({"type":"cmd","id":"c1","name":"slide.goTo","args":{"line":2}})");
         REQUIRE(d.message);
         REQUIRE(d.message->type == "cmd");
         REQUIRE(d.message->id == "c1");
-        REQUIRE(d.message->name == "jumpToLine");
-        REQUIRE(d.message->args.at("lineIndex") == 2);
+        REQUIRE(d.message->name == "slide.goTo");
+        REQUIRE(d.message->args.at("line") == 2);
     }
     SECTION("not JSON")
     {
@@ -396,7 +436,7 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
     SECTION("fields of the wrong type read as absent")
     {
         const auto d = protocol::decode_client_message(
-            R"({"type":7,"id":5,"name":["nextSlide"],"args":null})");
+            R"({"type":7,"id":5,"name":["slide.next"],"args":null})");
         REQUIRE(d.message);
         REQUIRE(d.message->type.empty());
         REQUIRE(d.message->id.empty());
@@ -410,22 +450,76 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
         // recurses once for each level.
         const std::string deep = std::string(32 * 1024 - 64, '[') + std::string(32 * 1024 - 64, ']');
         const auto d = protocol::decode_client_message(
-            R"({"type":"cmd","id":"c1","name":"nextSlide","args":{"a":)" + deep + "}}");
+            R"({"type":"cmd","id":"c1","name":"slide.next","args":{"a":)" + deep + "}}");
         REQUIRE_FALSE(d.message);
         REQUIRE(d.error == "malformed message");
         // A message as deep as any command's arguments go is read.
         const auto ok = protocol::decode_client_message(
-            R"({"type":"cmd","name":"reorderServiceItems","args":{"orderedItemIds":[[1]]}})");
+            R"({"type":"cmd","name":"rundown.reorder","args":{"items":[[1]]}})");
         REQUIRE(ok.message);
     }
     SECTION("non-object args are kept for validate_args to refuse")
     {
         const auto d =
-            protocol::decode_client_message(R"({"type":"cmd","name":"nextSlide","args":3})");
+            protocol::decode_client_message(R"({"type":"cmd","name":"slide.next","args":3})");
         REQUIRE(d.message);
         FakeBridge bridge;
         const auto out = protocol::dispatch(bridge, d.message->name, d.message->args, bridge.view);
         REQUIRE_FALSE(out.result.ok);
         REQUIRE(bridge.calls.empty());
+    }
+}
+
+namespace {
+
+/// The reference docs/API.md's tables are made from, checked in. Rewritten
+/// from the tables when SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA is set: for a change
+/// made on purpose, whose diff is then reviewed with it.
+std::filesystem::path golden_schema_file()
+{
+    return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "remote" / "schema.json";
+}
+
+[[nodiscard]] bool update_golden_schema()
+{
+    const char* v = std::getenv("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA");
+    return v != nullptr && v[0] != '\0' && std::string(v) != "0";
+}
+
+}  // namespace
+
+TEST_CASE("Protocol: the API's schema is the one in fixtures/remote", "[remote][schema]")
+{
+    // Everything a client may rely on by name. A name that changed or went is
+    // a change that needs the API's next version; only adding one does not.
+    const std::string built = protocol::schema().dump(2) + "\n";
+    if (update_golden_schema()) {
+        std::ofstream out(golden_schema_file(), std::ios::binary);
+        out << built;
+        REQUIRE(out);
+        return;
+    }
+    std::ifstream in(golden_schema_file(), std::ios::binary);
+    REQUIRE(in);
+    std::stringstream golden;
+    golden << in.rdbuf();
+    if (golden.str() != built) {
+        // Where they part, as a JSON patch, rather than both whole.
+        const auto was = nlohmann::json::parse(golden.str(), nullptr, false);
+        INFO("A change made on purpose: run with SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1 and review "
+             "the diff.\n"
+             << nlohmann::json::diff(was, protocol::schema()).dump(2));
+        FAIL("the API's schema is not the one checked in");
+    }
+}
+
+TEST_CASE("Protocol: every section has its fields described, in snapshot order", "[remote][schema]")
+{
+    const auto& table = protocol::section_table();
+    REQUIRE(table.size() == all_sections().size());
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        INFO(section_name(all_sections()[i]));
+        CHECK(table[i].section == all_sections()[i]);
+        CHECK_FALSE(table[i].fields.empty());
     }
 }

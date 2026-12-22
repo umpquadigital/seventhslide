@@ -1,6 +1,6 @@
-// A second client of the remote, speaking the protocol directly: what the server holds, read apart from what the
-// page shows. It is a device of its own, so its sections describe its own
-// stack tab.
+// A second client of the remote, speaking the API directly (docs/API.md):
+// what the server holds, read apart from what the page shows. It is a device
+// of its own, so its sections describe its own stack tab.
 
 const WAIT_TIMEOUT_MS = 5_000;
 
@@ -17,22 +17,22 @@ export class Observer {
     socket.addEventListener('message', (event) => this.receive(JSON.parse(event.data)));
   }
 
-  /** Sign in with the library's PIN and wait for the first snapshot. */
+  /** Sign in with the library's PIN and wait for the first snapshot. The
+   *  sign-in is a cookie, which a browser sends by itself; here the socket is
+   *  given it as a header (Node's WebSocket takes ``headers``). */
   static async connect(app) {
-    const res = await fetch(`${app.url}/api/auth`, {
+    const res = await fetch(`${app.url}/api/v1/sign-in`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pin: app.fixture.pin }),
     });
     if (!res.ok) throw new Error(`Observer sign-in failed: ${res.status}`);
-    // The token comes only in the session cookie; the socket's upgrade
-    // carries it back, as a browser's does.
-    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0])
-      .find((c) => c.startsWith('ss_remote='));
-    if (!cookie) throw new Error('Observer sign-in set no session cookie');
-    const socket = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers: { Cookie: cookie } });
+    const [cookie] = res.headers.getSetCookie();
+    if (!cookie) throw new Error('Observer sign-in set no cookie');
+    const socket = new WebSocket(`ws://127.0.0.1:${app.port}/api/v1/ws`,
+      { headers: { Cookie: cookie.split(';')[0] } });
     const observer = new Observer(app, socket);
-    await observer.waitFor((s) => s.session !== undefined, 'the first snapshot');
+    await observer.waitFor((s) => s.program !== undefined, 'the first snapshot');
     return observer;
   }
 
@@ -40,7 +40,7 @@ export class Observer {
     if (msg.type === 'hello') {
       this.boot = msg.boot;
     } else if (msg.type === 'snapshot') {
-      this.state = { ...msg.state };
+      this.state = { ...msg.sections };
     } else if (msg.type === 'patch') {
       Object.assign(this.state, msg.sections);
     } else if (msg.type === 'ack') {
@@ -51,16 +51,19 @@ export class Observer {
     for (const listener of this.listeners) listener();
   }
 
-  get session() { return this.state.session || {}; }
-  get service() { return this.state.service || { items: [] }; }
-  get stacks() { return this.state.stacks || {}; }
-  get outputs() { return (this.state.outputs && this.state.outputs.list) || []; }
-  get lines() { return this.state.lines || { rows: [] }; }
-  get images() { return this.state.images || {}; }
-  get advance() { return (this.state.advance && this.state.advance.byStack) || {}; }
-  get preview() { return this.state.preview || {}; }
+  /** What is live on the observer's tab. */
+  get program() { return this.state.program; }
+  /** Every stack's auto-advance, by stack. */
+  get advance() { return this.state.autoAdvance.stacks; }
 
-  /** Send a command; answers the ack (``ok``, ``error``, ``data``). */
+  /** The id of the open service's item titled ``title``, once it has one. */
+  async itemId(title) {
+    const find = (s) => s.rundown.items.find((item) => item.title === title);
+    return find(await this.waitFor(find, `${title} in the rundown`)).id;
+  }
+
+  /** Send a command; answers the ack (``ok``, ``error``, ``code``,
+   *  ``data``). */
   send(name, args = {}) {
     const id = `obs${++this.seq}`;
     return new Promise((resolve) => {
@@ -95,8 +98,8 @@ export class Observer {
       };
       const timer = setTimeout(() => {
         done();
-        reject(new Error(`Timed out after ${timeout} ms waiting for ${what}; session: `
-          + JSON.stringify(this.state.session)));
+        reject(new Error(`Timed out after ${timeout} ms waiting for ${what}; program: `
+          + JSON.stringify(this.state.program)));
       }, timeout);
       this.listeners.add(check);
     });

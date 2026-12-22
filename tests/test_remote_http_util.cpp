@@ -24,7 +24,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::remote;
@@ -186,17 +188,37 @@ TEST_CASE("http::json_response and json_error carry body, type, and status", "[r
         http::json_response(nlohmann::json::object(), Status::Created);
     REQUIRE(created.statusCode() == Status::Created);
 
-    const QHttpServerResponse err = http::json_error("unauthorized", Status::Unauthorized);
-    REQUIRE(err.statusCode() == Status::Unauthorized);
-    const nlohmann::json err_body = nlohmann::json::parse(err.data().toStdString());
-    REQUIRE(err_body["error"] == "unauthorized");
+    // Each reason says its status, and the body says the reason by the name
+    // clients are told it under.
+    struct Reason {
+        ErrorCode code;
+        Status status;
+        const char* name;
+    };
+    for (const Reason& r : {Reason{ErrorCode::UnknownCommand, Status::NotFound, "unknown_command"},
+                            Reason{ErrorCode::InvalidArgs, Status::BadRequest, "invalid_args"},
+                            Reason{ErrorCode::Unauthorized, Status::Unauthorized, "unauthorized"},
+                            Reason{ErrorCode::Forbidden, Status::Forbidden, "forbidden"},
+                            Reason{ErrorCode::Refused, Status::Conflict, "refused"},
+                            Reason{ErrorCode::NotFound, Status::NotFound, "not_found"},
+                            Reason{ErrorCode::TooLarge, Status::PayloadTooLarge, "too_large"},
+                            Reason{ErrorCode::TooMany, Status::TooManyRequests, "too_many"},
+                            Reason{ErrorCode::Busy, Status::ServiceUnavailable, "busy"},
+                            Reason{ErrorCode::Failed, Status::InternalServerError, "failed"}}) {
+        INFO(r.name);
+        const QHttpServerResponse err = http::json_error(r.code, "Why it failed.");
+        CHECK(err.statusCode() == r.status);
+        CHECK(nlohmann::json::parse(err.data().toStdString())
+              == nlohmann::json{{"error", "Why it failed."}, {"code", r.name}});
+    }
 }
 
 // --- token_from ----------------------------------------------------------
 //
 // QHttpServerRequest has no public way to set headers or a query, so where a
-// token is read from is exercised through a real listening server. The
-// session cookie is the one place: a token in a header or a URL is not read.
+// sign-in is read from is tried through a real listening server. The cookie is
+// the one place: a token in a URL ends up in logs and history, and a header a
+// page's own script could set would need the script to know the token.
 
 namespace {
 
@@ -213,13 +235,9 @@ public:
     {
         return CommandResult::good();
     }
-    [[nodiscard]] nlohmann::json library_page(const LibraryQuery&) const override
+    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery&) const override
     {
-        return nlohmann::json::object();
-    }
-    [[nodiscard]] nlohmann::json service_list(std::string_view, std::string_view) const override
-    {
-        return nlohmann::json::object();
+        return std::nullopt;
     }
     [[nodiscard]] std::string glyph_sprite() const override { return {}; }
     [[nodiscard]] PendingThumb thumb(const ThumbRequest&) const override { return {}; }
@@ -243,27 +261,25 @@ nlohmann::json get_json(const QString& url,
     return nlohmann::json::parse(body.toStdString(), nullptr, false);
 }
 
-/// Sign in with ``pin``; the token the answer's cookie carries.
+/// The token in the cookie that signing in with ``pin`` sets; empty when it
+/// sets none.
 QByteArray mint_token(const QString& base, const QString& pin)
 {
     QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(base + QStringLiteral("/api/auth"))};
+    QNetworkRequest request{QUrl(base + QStringLiteral("/api/v1/sign-in"))};
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     const nlohmann::json body{{"pin", pin.toStdString()}};
     QNetworkReply* reply = nam.post(request, QByteArray::fromStdString(body.dump()));
     wait_until([reply] { return reply->isFinished(); });
-    const QByteArray cookie = reply->rawHeader("Set-Cookie");
+    const QByteArray cookie = reply->rawHeader("Set-Cookie").split(';').constFirst();
     reply->deleteLater();
-    const QByteArray prefix = QByteArray(http::k_cookie_name) + "=";
-    if (!cookie.startsWith(prefix)) {
-        return {};
-    }
-    return cookie.mid(prefix.size()).split(';').front();
+    const QByteArray name = QByteArray(http::k_cookie_name) + "=";
+    return cookie.startsWith(name) ? cookie.mid(name.size()) : QByteArray();
 }
 
 } // namespace
 
-TEST_CASE("http::token_from reads the session cookie and nothing else", "[remote][http]")
+TEST_CASE("http::token_from reads the sign-in's cookie, and nothing else", "[remote][http]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -278,24 +294,23 @@ TEST_CASE("http::token_from reads the session cookie and nothing else", "[remote
     const QByteArray token = mint_token(base, QStringLiteral("2468"));
     REQUIRE_FALSE(token.isEmpty());
 
-    const QString hello = base + QStringLiteral("/api/hello");
-    const QByteArray prefix = QByteArray(http::k_cookie_name) + "=";
+    const QString hello = base + QStringLiteral("/api/v1/hello");
+    const QByteArray cookie = QByteArray(http::k_cookie_name) + "=";
 
     // No credential at all.
     const nlohmann::json anon = get_json(hello);
     REQUIRE(anon["needsPin"] == true);
-    REQUIRE(anon["authed"] == false);
+    REQUIRE(anon["signedIn"] == false);
 
-    // The session cookie, alone or among others.
-    REQUIRE(get_json(hello, {{"Cookie", prefix + token}})["authed"] == true);
-    REQUIRE(get_json(hello, {{"Cookie", "theme=dark; " + prefix + token + "; tz=UTC"}})["authed"]
+    REQUIRE(get_json(hello, {{"Cookie", cookie + token}})["signedIn"] == true);
+    // The cookie is found among neighbours, not only when it stands alone.
+    REQUIRE(get_json(hello, {{"Cookie", "theme=dark; " + cookie + token + "; tz=UTC"}})["signedIn"]
             == true);
-    REQUIRE(get_json(hello, {{"Cookie", prefix + "wrong"}})["authed"] == false);
+    REQUIRE(get_json(hello, {{"Cookie", cookie + "wrong"}})["signedIn"] == false);
 
-    // The token anywhere else is not read: a header a page's script would
-    // have to hold it for, or a URL that history and logs keep.
-    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["authed"] == false);
-    REQUIRE(get_json(hello + QStringLiteral("?token=") + QString::fromLatin1(token))["authed"]
+    // The same token anywhere else signs nobody in.
+    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["signedIn"] == false);
+    REQUIRE(get_json(hello + QStringLiteral("?token=") + QString::fromLatin1(token))["signedIn"]
             == false);
 
     server.stop();
