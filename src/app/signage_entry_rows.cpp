@@ -63,21 +63,22 @@ std::optional<model::ServiceItem> SignageEntryRows::get(std::int64_t item_id)
     return entry ? std::optional(entry_row(*entry)) : std::nullopt;
 }
 
-std::string SignageEntryRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
+AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
 {
     db::Transaction tx(db_);
     const auto program = repo_.program_settings(program_id_);
     if (!program) {
-        return refusal::program_gone().toStdString();
+        return {{}, refusal::program_gone().toStdString()};
     }
     const auto outputs = repo_.load_outputs(program_id_);
     const auto library = library_outputs_ ? library_outputs_() : std::vector<model::OutputConfig>{};
+    AddedRows added;
     auto insert_at = at_index;
     for (const auto& row : rows) {
         auto copy = signage::copy_for_program(row.item_type, row.data, library, outputs);
         if (!copy.data) {
             // Nothing is kept: the transaction rolls back.
-            return copy.refusal;
+            return {{}, copy.refusal};
         }
         model::SignageEntry entry;
         entry.item_type = row.item_type;
@@ -85,13 +86,13 @@ std::string SignageEntryRows::add(const std::vector<RundownRow>& rows, std::opti
         entry.data["stack_id"] = model::resolve_stack_id(program->stacks, program->stack_type_defaults,
                                                          {}, {}, row.item_type);
         entry.speed_ms = signage::default_speed_ms(row.item_type);
-        (void)repo_.add_entry(program_id_, std::move(entry), insert_at);
+        added.ids.push_back(repo_.add_entry(program_id_, std::move(entry), insert_at).id);
         if (insert_at) {
             ++*insert_at;
         }
     }
     tx.commit();
-    return {};
+    return added;
 }
 
 bool SignageEntryRows::remove(const std::vector<std::int64_t>& item_ids)

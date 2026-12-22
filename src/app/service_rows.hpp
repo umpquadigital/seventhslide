@@ -29,8 +29,8 @@ public:
     [[nodiscard]] std::optional<RundownHeader> header() override;
     [[nodiscard]] std::vector<model::ServiceItem> list() override;
     [[nodiscard]] std::optional<model::ServiceItem> get(std::int64_t item_id) override;
-    [[nodiscard]] std::string add(const std::vector<RundownRow>& rows,
-                                  std::optional<int> at_index) override;
+    [[nodiscard]] AddedRows add(const std::vector<RundownRow>& rows,
+                                std::optional<int> at_index) override;
     [[nodiscard]] bool remove(const std::vector<std::int64_t>& item_ids) override;
     void reorder(const std::vector<std::int64_t>& item_ids) override;
     void replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows) override;

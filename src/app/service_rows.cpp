@@ -23,18 +23,19 @@ std::optional<model::ServiceItem> ServiceRows::get(std::int64_t item_id)
     return repo_.get_item(item_id);
 }
 
-std::string ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
+AddedRows ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
 {
     db::Transaction tx(db_);
+    AddedRows added;
     auto insert_at = at_index;
     for (const auto& row : rows) {
-        (void)repo_.add_item(service_id_, row.item_type, row.data, insert_at);
+        added.ids.push_back(repo_.add_item(service_id_, row.item_type, row.data, insert_at));
         if (insert_at) {
             ++*insert_at;
         }
     }
     tx.commit();
-    return {};
+    return added;
 }
 
 bool ServiceRows::remove(const std::vector<std::int64_t>& item_ids)

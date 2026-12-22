@@ -33,6 +33,14 @@ QString SectionController::play(qint64 divider_id)
     return error;
 }
 
+QString SectionController::set_playing(qint64 divider_id, bool on)
+{
+    check();
+    const auto playing = play_.playing();
+    const bool plays = std::ranges::find(playing, divider_id) != playing.end();
+    return plays == on ? QString() : play(divider_id);
+}
+
 QVariantList SectionController::playingIds() const
 {
     QVariantList out;

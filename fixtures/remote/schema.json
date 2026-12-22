@@ -460,6 +460,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play a song.",
@@ -503,6 +509,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play a Bible passage.",
@@ -522,6 +534,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play a Freeform item.",
@@ -541,6 +559,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Show an image.",
@@ -566,6 +590,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Show a folder of images.",
@@ -591,6 +621,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play a video.",
@@ -616,6 +652,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play a sound.",
@@ -635,6 +677,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Show a web page.",
@@ -654,6 +702,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Show a live source.",
@@ -720,6 +774,38 @@
     {
       "args": [
         {
+          "description": "Its name.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Make an empty service, dated now. It does not open.",
+      "name": "service.create",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The copy's name.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Copy a service with all its items. The copy is dated now, and does not open.",
+      "name": "service.duplicate",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
           "description": "The service's id.",
           "name": "service",
           "required": true,
@@ -743,11 +829,75 @@
           "name": "service",
           "required": true,
           "type": "string"
+        },
+        {
+          "description": "When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the service has no date.",
+          "name": "serviceAt",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Set when a service is held.",
+      "name": "service.setDate",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Every tag it is to have; empty for none.",
+          "name": "tags",
+          "required": true,
+          "type": "string[]"
+        }
+      ],
+      "description": "Set a service's tags.",
+      "name": "service.setTags",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The service's id.",
+          "name": "service",
+          "required": true,
+          "type": "string"
         }
       ],
       "description": "Delete a service.",
       "name": "service.delete",
       "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The divider's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Play the items under a divider, one after another. They go live at once, past a stack's Preview. A section that plays already plays on.",
+      "name": "section.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The divider's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Stop playing the items under a divider. What is live stays.",
+      "name": "section.stop",
+      "scope": "control"
     },
     {
       "args": [
@@ -762,6 +912,18 @@
           "name": "line",
           "required": false,
           "type": "int"
+        },
+        {
+          "description": "The stack to send to. Without it, where the console would send it.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play an item. A divider is refused.",
@@ -775,6 +937,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play the item after the one live on a stack: the next one in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there.",
@@ -788,6 +956,12 @@
           "name": "stack",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "Go live at once. Without it, on a stack with a Preview it is cued.",
+          "name": "live",
+          "required": false,
+          "type": "bool"
         }
       ],
       "description": "Play the item before the one live on a stack: the one before it in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there.",
@@ -973,10 +1147,117 @@
     {
       "args": [
         {
+          "description": "The file's name in the library.",
+          "name": "filename",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a sound.",
+      "name": "rundown.addAudio",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add an audio folder.",
+      "name": "rundown.addAudioFolder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a web page.",
+      "name": "rundown.addWebPage",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The folder's id.",
+          "name": "folder",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a folder of web pages.",
+      "name": "rundown.addWebPageFolder",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The source's id, as the library lists it.",
+          "name": "source",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its place, counted from 0. Without it, the end.",
+          "name": "index",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a live source.",
+      "name": "rundown.addLiveSource",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
           "description": "What the divider says.",
           "name": "title",
           "required": false,
           "type": "string"
+        },
+        {
+          "description": "How long each slide of its section stays when the section is played, in seconds: 1 to 3600.",
+          "name": "intervalSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "Its section starts again after its last item.",
+          "name": "loop",
+          "required": false,
+          "type": "bool"
         },
         {
           "description": "Its place, counted from 0. Without it, the end.",
@@ -987,6 +1268,37 @@
       ],
       "description": "Add a divider.",
       "name": "rundown.addDivider",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The divider's id, in the open service.",
+          "name": "item",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What the divider says.",
+          "name": "title",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How long each slide of its section stays when the section is played, in seconds: 1 to 3600.",
+          "name": "intervalSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "Its section starts again after its last item.",
+          "name": "loop",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Change a divider. What is left out stays as it is.",
+      "name": "rundown.setDivider",
       "scope": "rundown"
     },
     {
@@ -1567,6 +1879,32 @@
               "name": "filename",
               "nullable": true,
               "type": "string"
+            },
+            {
+              "description": "A divider's section, the items under it; null for any other item.",
+              "fields": [
+                {
+                  "description": "It is being played as a whole.",
+                  "name": "playing",
+                  "nullable": false,
+                  "type": "bool"
+                },
+                {
+                  "description": "How long each slide stays when it is, in seconds.",
+                  "name": "intervalSec",
+                  "nullable": false,
+                  "type": "int"
+                },
+                {
+                  "description": "It then starts again after its last item.",
+                  "name": "loop",
+                  "nullable": false,
+                  "type": "bool"
+                }
+              ],
+              "name": "section",
+              "nullable": true,
+              "type": "object"
             }
           ],
           "name": "items",

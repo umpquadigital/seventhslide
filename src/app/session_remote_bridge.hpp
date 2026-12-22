@@ -78,7 +78,7 @@ private:
     [[nodiscard]] nlohmann::json section_for(remote::Section s) const;
     [[nodiscard]] remote::CommandResult invoke_command(remote::Command command,
                                                        const nlohmann::json& args);
-    /// ``invoke_command`` for ``service.*`` and ``rundown.*``
+    /// ``invoke_command`` for ``service.*``, ``section.*`` and ``rundown.*``
     /// (session_remote_bridge_services.cpp).
     [[nodiscard]] remote::CommandResult invoke_service_command(remote::Command command,
                                                                const nlohmann::json& args);

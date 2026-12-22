@@ -243,6 +243,7 @@ try {
     if (!rows_) {
         return false;
     }
+    added_.clear();
     std::vector<std::vector<RundownRow>> adds;
     payload_rows(payload, adds);
     return keep_together(adds, at_index);
@@ -355,12 +356,14 @@ void RundownController::payload_rows(const QVariantMap& payload,
 
 bool RundownController::keep_rows(const std::vector<RundownRow>& rows, int at_index)
 {
-    const auto why = rows_->add(rows, optional_index(at_index));
-    if (!why.empty()) {
+    auto added = rows_->add(rows, optional_index(at_index));
+    if (!added.refusal.empty()) {
         // Core's words (signage::copy_for_program).
-        emit errorOccurred(QString::fromStdString(why));
+        emit errorOccurred(QString::fromStdString(added.refusal));
+        return false;
     }
-    return why.empty();
+    added_.insert(added_.end(), added.ids.begin(), added.ids.end());
+    return true;
 }
 
 bool RundownController::keep_together(const std::vector<std::vector<RundownRow>>& adds,
@@ -373,7 +376,8 @@ bool RundownController::keep_together(const std::vector<std::vector<RundownRow>>
     if (all.empty()) {
         return false;
     }
-    if (rows_->add(all, optional_index(at_index)).empty()) {
+    if (auto together = rows_->add(all, optional_index(at_index)); together.refusal.empty()) {
+        added_ = std::move(together.ids);
         return reload();
     }
     // One was refused, so none went in: put each add in by itself, so only
@@ -406,6 +410,7 @@ try {
     if (!rows_) {
         return false;
     }
+    added_.clear();
     const auto passage =
         bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!passage) {
@@ -422,6 +427,7 @@ try {
     if (!rows_) {
         return false;
     }
+    added_.clear();
     nlohmann::json data{{"title", divider_label(title)}};
     model::set_section(data, section_from(section));
     const auto rows = row_of(model::k_item_type_divider, std::move(data));
@@ -459,7 +465,7 @@ try {
     }
     const auto item = rows_->get(item_id);
     if (!item || item->item_type != model::k_item_type_divider) {
-        return tr("That item is not a divider.");
+        return refusal::not_a_divider();
     }
     auto data = object_of(item->data);
     data["title"] = divider_label(title);

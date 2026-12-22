@@ -4,7 +4,11 @@
 // read, how an answer is given, and the names records have on the wire.
 // Included by session_remote_bridge*.cpp alone.
 
+#include "session_facade.hpp"
+
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/media_kind.hpp>
+#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
@@ -119,6 +123,34 @@ inline bool sent(const nlohmann::json& args, const char* key)
 {
     const auto it = args.find(key);
     return it != args.end() && !it->is_null();
+}
+
+/// Whether the library has a file of ``kind`` named ``args["filename"]``. The
+/// controllers play or add any name, for the console only names files it
+/// lists.
+inline bool in_library(SessionFacade& facade, db::MediaKind kind, const nlohmann::json& args)
+{
+    auto* repo = facade.media_repo();
+    return repo != nullptr && repo->get_file(kind, qs(args, "filename").toStdString()).has_value();
+}
+
+/// A live source as the controllers know it.
+struct LiveSourceName {
+    QString kind;
+    QString name;  ///< or a stream's address
+};
+
+/// The live source ``args["source"]`` names by its key
+/// (model::live_source_key): the kind, a colon, and the name. None for what is
+/// no key.
+inline std::optional<LiveSourceName> source_arg(const nlohmann::json& args)
+{
+    const QString key = qs(args, "source");
+    const auto colon = key.indexOf(QLatin1Char(':'));
+    if (colon <= 0) {
+        return std::nullopt;
+    }
+    return LiveSourceName{key.left(colon), key.mid(colon + 1)};
 }
 
 /// A command the remote refused, and why (the phone shows it as it is).

@@ -31,6 +31,13 @@ struct RundownRow {
     nlohmann::json data;
 };
 
+/// What an add came to: the rows' ids, in order; or, with none added, why
+/// not, for people.
+struct AddedRows {
+    std::vector<std::int64_t> ids;
+    std::string refusal;
+};
+
 /// What a rundown is, beside its rows.
 struct RundownHeader {
     std::string name;
@@ -59,11 +66,10 @@ public:
     /// Row ``item_id``; nullopt when there is none.
     [[nodiscard]] virtual std::optional<model::ServiceItem> get(std::int64_t item_id) = 0;
     /// Add ``rows`` in order, the first at ``at_index`` (nullopt: after the
-    /// last row). Empty when they were; else why not, for people, and none
-    /// was (a row this rundown cannot hold). Throws when they cannot be kept,
-    /// and then none is.
-    [[nodiscard]] virtual std::string add(const std::vector<RundownRow>& rows,
-                                          std::optional<int> at_index) = 0;
+    /// last row), all or none: refused for a row this rundown cannot hold.
+    /// Throws when they cannot be kept, and then none is.
+    [[nodiscard]] virtual AddedRows add(const std::vector<RundownRow>& rows,
+                                        std::optional<int> at_index) = 0;
     /// Take rows ``item_ids`` out. False, and none taken, when one is not a
     /// row. Throws when they cannot be taken out, and then none is.
     [[nodiscard]] virtual bool remove(const std::vector<std::int64_t>& item_ids) = 0;

@@ -118,8 +118,8 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
     // SessionFacade; none may be reachable from a phone on the LAN, by that
     // name or by one made as this API's are.
     for (const char* forbidden : {
-             "song.create", "song.update", "song.delete", "service.create", "service.setTags",
-             "output.create", "output.delete", "output.update", "stack.create", "stack.delete",
+             "song.create", "song.update", "song.delete", "output.create", "output.delete",
+             "output.update", "stack.create", "stack.delete",
              "theme.update", "freeform.save", "webPage.goTo", "settings.update",
              "deleteLibrarySong", "updateLibrarySong", "createLibrarySong",
              "updateAppSettings", "createOutput", "deleteOutput",
@@ -557,6 +557,7 @@ TEST_CASE("Protocol: the web remote's list names only commands and arguments the
     for (const auto& [command, args] : pin_access().commands) {
         const protocol::CommandSpec& spec = protocol::command_spec(command);
         INFO(spec.name);
+        CHECK(spec.scope != protocol::Scope::Rundown);  // it plays, and changes no service
         const std::set<std::string_view> once(args.begin(), args.end());
         CHECK(once.size() == args.size());
         for (const std::string_view arg : args) {

@@ -33,19 +33,21 @@ public:
         const auto it = find(item_id);
         return it == rows_.end() ? std::nullopt : std::optional(*it);
     }
-    [[nodiscard]] std::string add(const std::vector<app::RundownRow>& rows,
-                                  std::optional<int> at_index) override
+    [[nodiscard]] app::AddedRows add(const std::vector<app::RundownRow>& rows,
+                                     std::optional<int> at_index) override
     {
+        app::AddedRows added;
         auto at = at_index ? std::min(static_cast<std::size_t>(*at_index), rows_.size())
                            : rows_.size();
         for (const auto& row : rows) {
             model::ServiceItem item;
             item.item_id = next_id();
+            added.ids.push_back(*item.item_id);
             item.item_type = row.item_type;
             item.data = row.data;
             rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(at++), std::move(item));
         }
-        return {};
+        return added;
     }
     [[nodiscard]] bool remove(const std::vector<std::int64_t>& item_ids) override
     {

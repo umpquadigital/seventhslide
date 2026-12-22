@@ -48,6 +48,9 @@ std::vector<CommandSpec> build_table()
     // The stack a play sends to.
     const ArgSpec to_stack{"stack", A::String, false,
                            "The stack to send to. Without it, where the console would send it."};
+    // Past the Preview, as the console's Shift+double-click.
+    const ArgSpec live{"live", A::Bool, false,
+                       "Go live at once. Without it, on a stack with a Preview it is cued."};
     const ArgSpec side{"side", A::String, false,
                        "What is live (program, the default) or what is cued (preview).",
                        {"program", "preview"}};
@@ -63,6 +66,13 @@ std::vector<CommandSpec> build_table()
     const ArgSpec chapter{"chapter", A::Int, true, "The chapter."};
     const ArgSpec verse_start{"verseStart", A::Int, true, "The first verse."};
     const ArgSpec verse_end{"verseEnd", A::Int, true, "The last verse."};
+    const ArgSpec page{"page", A::String, true, "The web page's id."};
+    const ArgSpec source{"source", A::String, true, "The source's id, as the library lists it."};
+    const ArgSpec section_interval{"intervalSec", A::Int, false,
+                                   "How long each slide of its section stays when the section is "
+                                   "played, in seconds: 1 to 3600."};
+    const ArgSpec section_loop{"loop", A::Bool, false,
+                               "Its section starts again after its last item."};
     const ArgSpec filename{"filename", A::String, true, "The file's name in the library."};
     const ArgSpec folder{"folder", A::String, true, "The folder's id."};
 
@@ -153,29 +163,28 @@ std::vector<CommandSpec> build_table()
 
         // ---- library: play only, never change ----
         {C::SongPlay, "song.play",
-         {{"song", A::String, true, "The song's id."}, to_stack},
+         {{"song", A::String, true, "The song's id."}, to_stack, live},
          Scope::Control, "Play a song.", k_live},
         {C::BiblePlay, "bible.play",
-         {bible, book, chapter, verse_start, verse_end, to_stack}, Scope::Control,
+         {bible, book, chapter, verse_start, verse_end, to_stack, live}, Scope::Control,
          "Play a Bible passage.", k_live},
         {C::FreeformPlay, "freeform.play",
-         {{"freeform", A::String, true, "The Freeform item's id."}, to_stack}, Scope::Control,
+         {{"freeform", A::String, true, "The Freeform item's id."}, to_stack, live}, Scope::Control,
          "Play a Freeform item.", k_live},
-        {C::ImagePlay, "image.play", {filename, to_stack}, Scope::Control, "Show an image.",
-         k_live},
+        {C::ImagePlay, "image.play", {filename, to_stack, live}, Scope::Control,
+         "Show an image.", k_live},
         {C::ImageFolderPlay, "imageFolder.play",
-         {folder, {"line", A::Int, false, "The picture to start at, counted from 0."}, to_stack},
+         {folder, {"line", A::Int, false, "The picture to start at, counted from 0."}, to_stack,
+          live},
          Scope::Control, "Show a folder of images.", k_live},
-        {C::VideoPlay, "video.play", {filename, loop, to_stack}, Scope::Control, "Play a video.",
-         k_live},
-        {C::AudioPlay, "audio.play", {filename, loop, to_stack}, Scope::Control, "Play a sound.",
-         k_live},
-        {C::WebPagePlay, "webPage.play",
-         {{"page", A::String, true, "The web page's id."}, to_stack}, Scope::Control,
+        {C::VideoPlay, "video.play", {filename, loop, to_stack, live}, Scope::Control,
+         "Play a video.", k_live},
+        {C::AudioPlay, "audio.play", {filename, loop, to_stack, live}, Scope::Control,
+         "Play a sound.", k_live},
+        {C::WebPagePlay, "webPage.play", {page, to_stack, live}, Scope::Control,
          "Show a web page.", k_live},
-        {C::LiveSourcePlay, "liveSource.play",
-         {{"source", A::String, true, "The source's id, as the library lists it."}, to_stack},
-         Scope::Control, "Show a live source.", k_live},
+        {C::LiveSourcePlay, "liveSource.play", {source, to_stack, live}, Scope::Control,
+         "Show a live source.", k_live},
         {C::BibleResolve, "bible.resolve",
          {bible, {"reference", A::String, true, "The reference, as typed."}}, Scope::Read,
          "Read a typed reference and return its passage.", {}},
@@ -183,26 +192,53 @@ std::vector<CommandSpec> build_table()
          {bible, {"reference", A::String, true, "The reference, as typed so far."}}, Scope::Read,
          "Return the books a reference being typed could mean.", {}},
 
-        // ---- services: create and tagging stay on the console ----
+        // ---- services ----
         {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service.",
          everything},
         {C::ServiceClose, "service.close", {}, Scope::Control, "Close the open service.",
          everything},
+        // On the console a new service opens, which clears every stack. Making
+        // one here runs no show, so it needs only the rundown scope.
+        {C::ServiceCreate, "service.create",
+         {{"name", A::String, true, "Its name."}}, Scope::Rundown,
+         "Make an empty service, dated now. It does not open.", {}},
+        {C::ServiceDuplicate, "service.duplicate",
+         {service, {"name", A::String, true, "The copy's name."}}, Scope::Rundown,
+         "Copy a service with all its items. The copy is dated now, and does not open.", {}},
         {C::ServiceRename, "service.rename",
          {service, {"name", A::String, true, "Its new name."}}, Scope::Rundown,
          "Rename a service.", k_rundown},
+        {C::ServiceSetDate, "service.setDate",
+         {service,
+          {"serviceAt", A::String, false,
+           "When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the "
+           "service has no date."}},
+         Scope::Rundown, "Set when a service is held.", {}},
+        {C::ServiceSetTags, "service.setTags",
+         {service, {"tags", A::StringArray, true, "Every tag it is to have; empty for none."}},
+         Scope::Rundown, "Set a service's tags.", {}},
         {C::ServiceDelete, "service.delete", {service}, Scope::Rundown, "Delete a service.",
          everything},
 
+        // ---- a service's section: the items under a divider ----
+        {C::SectionPlay, "section.play",
+         {{"item", A::String, true, "The divider's id, in the open service."}}, Scope::Control,
+         "Play the items under a divider, one after another. They go live at once, past a "
+         "stack's Preview. A section that plays already plays on.", everything},
+        {C::SectionStop, "section.stop",
+         {{"item", A::String, true, "The divider's id, in the open service."}}, Scope::Control,
+         "Stop playing the items under a divider. What is live stays.", everything},
+
         // ---- the open service's rundown ----
         {C::RundownPlay, "rundown.play",
-         {item, {"line", A::Int, false, "The line to start at, counted from 0."}},
+         {item, {"line", A::Int, false, "The line to start at, counted from 0."},
+          to_stack, live},
          Scope::Control, "Play an item. A divider is refused.", everything},
-        {C::RundownNext, "rundown.next", {at_stack}, Scope::Control,
+        {C::RundownNext, "rundown.next", {at_stack, live}, Scope::Control,
          "Play the item after the one live on a stack: the next one in the rundown that "
          "plays there, past dividers. Refused when there is none, or when nothing of the "
          "service is live there.", everything},
-        {C::RundownPrevious, "rundown.previous", {at_stack}, Scope::Control,
+        {C::RundownPrevious, "rundown.previous", {at_stack, live}, Scope::Control,
          "Play the item before the one live on a stack: the one before it in the rundown "
          "that plays there, past dividers. Refused when there is none, or when nothing of the "
          "service is live there.", everything},
@@ -225,9 +261,24 @@ std::vector<CommandSpec> build_table()
          "Add a video.", k_rundown},
         {C::RundownAddVideoFolder, "rundown.addVideoFolder", {folder, index}, Scope::Rundown,
          "Add a video folder.", k_rundown},
+        {C::RundownAddAudio, "rundown.addAudio", {filename, index}, Scope::Rundown,
+         "Add a sound.", k_rundown},
+        {C::RundownAddAudioFolder, "rundown.addAudioFolder", {folder, index}, Scope::Rundown,
+         "Add an audio folder.", k_rundown},
+        {C::RundownAddWebPage, "rundown.addWebPage", {page, index}, Scope::Rundown,
+         "Add a web page.", k_rundown},
+        {C::RundownAddWebPageFolder, "rundown.addWebPageFolder", {folder, index}, Scope::Rundown,
+         "Add a folder of web pages.", k_rundown},
+        {C::RundownAddLiveSource, "rundown.addLiveSource", {source, index}, Scope::Rundown,
+         "Add a live source.", k_rundown},
         {C::RundownAddDivider, "rundown.addDivider",
-         {{"title", A::String, false, "What the divider says."}, index}, Scope::Rundown,
-         "Add a divider.", k_rundown},
+         {{"title", A::String, false, "What the divider says."}, section_interval, section_loop,
+          index},
+         Scope::Rundown, "Add a divider.", k_rundown},
+        {C::RundownSetDivider, "rundown.setDivider",
+         {{"item", A::String, true, "The divider's id, in the open service."},
+          {"title", A::String, false, "What the divider says."}, section_interval, section_loop},
+         Scope::Rundown, "Change a divider. What is left out stays as it is.", k_rundown},
         {C::RundownRemove, "rundown.remove", {item}, Scope::Rundown, "Remove an item.",
          {S::Rundown, S::Program, S::ProgramLines, S::ProgramImages, S::Preview, S::PreviewLines,
           S::PreviewImages}},

@@ -271,8 +271,9 @@ public:
     {
     }
 
-    [[nodiscard]] std::string add(const std::vector<seventhslide::app::RundownRow>& rows,
-                                  std::optional<int> at_index) override
+    [[nodiscard]] seventhslide::app::AddedRows
+    add(const std::vector<seventhslide::app::RundownRow>& rows,
+        std::optional<int> at_index) override
     {
         ++adds_;
         for (const auto& row : rows) {
@@ -281,7 +282,7 @@ public:
                 throw std::runtime_error("disk full");
             }
             if (title == "refused") {
-                return "Not this one.";
+                return {{}, "Not this one."};
             }
         }
         return MemoryRundownRows::add(rows, at_index);
