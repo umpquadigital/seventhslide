@@ -4,8 +4,8 @@
 //
 // The operator console and the phone remote browse the same library and must
 // agree on the rules - which files a folder holds, that the root shows only
-// unfiled ones, that a file needs a visible registry row. Those rules live
-// here so there is one copy to change.
+// unfiled ones, and of those only the visible. Those rules live here so there
+// is one copy to change.
 //
 // Seam: MediaRepository (Qt SQL).
 

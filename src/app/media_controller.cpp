@@ -217,15 +217,28 @@ void MediaController::prune_hidden_files()
     }
     try {
         for (const auto kind : db::k_media_kinds) {
-            std::vector<std::string> names;
-            for (const auto& file : media_repo_->list_files(kind, false)) {
-                if (!file.library_visible) {
-                    names.push_back(file.filename);
+            std::vector<std::string> removed;
+            {
+                // One transaction, so a sync cannot file one of them between
+                // the look and the removal.
+                db::Transaction tx(*library_.database());
+                std::vector<std::string> names;
+                for (const auto& file : media_repo_->list_files(kind, false)) {
+                    if (!file.library_visible) {
+                        names.push_back(file.filename);
+                    }
                 }
+                const auto used = media_repo_->referenced_files(kind, names);
+                // One in a folder was filed by someone who had not seen it
+                // hidden: it is wanted.
+                const auto filed = media_repo_->list_linked_filenames(kind);
+                std::erase_if(names, [&](const std::string& name) {
+                    return used.contains(name) || filed.contains(name);
+                });
+                removed = media_repo_->unlist_files(kind, names, {});
+                tx.commit();
             }
-            const auto used = media_repo_->referenced_files(kind, names);
-            std::erase_if(names, [&](const std::string& name) { return used.contains(name); });
-            delete_unlisted_files(kind, media_repo_->unlist_files(kind, names, {}));
+            delete_unlisted_files(kind, removed);
         }
     } catch (const std::exception& ex) {
         // Housekeeping: the library opens all the same, and the next opening tries again.

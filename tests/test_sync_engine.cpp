@@ -7733,6 +7733,39 @@ TEST_CASE("A picture deleted and used on another computer comes back where it wa
     check_album(s.laptop);
 }
 
+TEST_CASE("A picture hidden while another computer files it is listed where it was filed", "[sync][whole]")
+{
+    using seventhslide::db::MediaKind;
+    const bool hide_first = GENERATE(true, false);
+    CAPTURE(hide_first);
+    Shared s;
+    add_album(s);
+    s.settle();
+    // Deleted from the library while something shows it: hidden.
+    CHECK(seventhslide::db::MediaRepository(s.church.db)
+              .unlist_files(MediaKind::Image, {"one.png"}, {"one.png"})
+              .empty());
+    seventhslide::db::MediaRepository laptop(s.laptop.db);
+    const auto kept = laptop.folders(MediaKind::Image).create("Kept");
+    laptop.move_filenames_to_folder(MediaKind::Image, {"one.png"}, kept);
+    // Moving a file the library shows writes nothing to the file itself.
+    for (const auto& marked : seventhslide::db::marked_records(s.laptop.db)) {
+        CHECK(marked.table != "image_files");
+    }
+    s.sync(hide_first ? s.church : s.laptop);
+    s.sync(hide_first ? s.laptop : s.church);
+    sync_round(s);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        seventhslide::db::MediaRepository media(c->db);
+        CHECK_FALSE(media.get_file(MediaKind::Image, "one.png")->library_visible);
+        const auto filed = media.list_folder_files(MediaKind::Image, id_of(*c, "image_folders", "Kept"));
+        REQUIRE(filed.size() == 1);
+        CHECK(filed.front().file.filename == "one.png");
+        CHECK(c->has_file("images/one.png"));
+    }
+}
+
 TEST_CASE("A picture of an album used while another deletes the album stays, unfiled, and the album goes",
           "[sync][whole]")
 {

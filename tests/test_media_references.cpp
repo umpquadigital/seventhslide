@@ -457,6 +457,14 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
     REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
+    // Not while a folder holds it: another computer filed it there before it
+    // heard that it was deleted.
+    const auto kept = media->folders(MediaKind::Video).create("Kept");
+    (void)media->add_folder_item(MediaKind::Video, kept, "used.mp4");
+    facade.media()->prune_hidden_files();
+    REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
+    REQUIRE(media->list_folder_files(MediaKind::Video, kept).size() == 1);
+    media->unlink_filename_from_folders(MediaKind::Video, "used.mp4");
     // Not from a library this computer only views.
     facade.set_read_only(true);
     facade.media()->prune_hidden_files();

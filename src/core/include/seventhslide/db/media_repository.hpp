@@ -41,7 +41,10 @@ public:
     /// By title.
     [[nodiscard]] std::vector<model::MediaFile> list_files(MediaKind kind,
                                                            bool visible_only = true);
-    /// The visible files ``folder_id`` holds, in its order.
+    /// The files ``folder_id`` holds, in its order. ``unlist_files`` takes a
+    /// file it hides out of every folder, so a hidden one was filed by someone
+    /// who had not seen it hidden (another computer, before a sync): it is
+    /// listed all the same.
     [[nodiscard]] std::vector<FiledMediaFile> list_folder_files(MediaKind kind,
                                                                 std::int64_t folder_id);
     /// The visible files no folder holds, by title.
@@ -116,7 +119,7 @@ public:
     /// Remove every link to ``filename`` from ``kind``'s folders.
     void unlink_filename_from_folders(MediaKind kind, std::string_view filename);
     /// Unlink ``filename`` from all folders, then optionally link into ``folder_id``.
-    /// ``folder_id`` nullopt = leave loose (root).
+    /// ``folder_id`` nullopt = leave loose (root). A hidden file is shown again.
     void move_filename_to_folder(MediaKind kind,
                                  std::string_view filename,
                                  std::optional<std::int64_t> folder_id);

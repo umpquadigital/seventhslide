@@ -89,9 +89,9 @@ public:
     void detach();
     [[nodiscard]] bool attached() const noexcept { return media_repo_ != nullptr; }
     /// Remove the files deleted from the library while something still used
-    /// them (``delete_media``) that nothing uses any more. For a library just
-    /// opened, when nothing is live; nothing is removed from one this computer
-    /// only views, or beside another running copy.
+    /// them (``delete_media``) that nothing uses any more, and no folder holds.
+    /// For a library just opened, when nothing is live; nothing is removed from
+    /// one this computer only views, or beside another running copy.
     void prune_hidden_files();
 
     /// ``kind``'s library tab: its folders, browser and folder calls, the

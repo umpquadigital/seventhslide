@@ -14,6 +14,7 @@
 #include <QString>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -104,7 +105,8 @@ TEST_CASE("images: the root lists only unfiled files", "[media][listing]")
     REQUIRE(inside.files.front().item_id > 0);
 }
 
-TEST_CASE("images: a hidden file stays hidden inside its folder", "[media][listing]")
+TEST_CASE("images: a file filed where it was not known to be hidden is listed in its folder",
+          "[media][listing]")
 {
     Database db = memory_library();
     MediaRepository repo(db);
@@ -114,7 +116,18 @@ TEST_CASE("images: a hidden file stays hidden inside its folder", "[media][listi
     (void)repo.add_folder_item(MediaKind::Image, folder, "gone.png");
     repo.set_file_visible(seventhslide::db::MediaKind::Image, "gone.png", false);
 
-    REQUIRE(list_media(repo, MediaKind::Image, folder, "").files.empty());
+    // Hiding takes a file out of every folder; a sync can bring in a filing made
+    // before the other computer knew of it.
+    const auto listed = [&](std::optional<std::int64_t> in) {
+        return filenames(list_media(repo, MediaKind::Image, in, ""));
+    };
+    CHECK(listed(folder) == std::vector<std::string>{"gone.png"});
+    CHECK(listed(std::nullopt).empty());
+
+    // Moved out of the folder, it is shown again rather than lost.
+    repo.move_filenames_to_folder(MediaKind::Image, {"gone.png"}, std::nullopt);
+    CHECK(listed(std::nullopt) == std::vector<std::string>{"gone.png"});
+    CHECK(repo.get_file(MediaKind::Image, "gone.png")->library_visible);
 }
 
 TEST_CASE("images: the display name is the title, and both are searched", "[media][listing]")
@@ -216,7 +229,7 @@ TEST_CASE("a folder's and the root's files are found by index, not by reading ev
         // What list_folder_files and list_unfiled_files ask.
         const auto in_folder = plan("SELECT f.filename FROM " + items + " i JOIN "
                                     + files + " f ON f.filename = i.filename "
-                                    "WHERE i.folder_id = 1 AND f.library_visible != 0 "
+                                    "WHERE i.folder_id = 1 "
                                     "ORDER BY i.sort_order, i.filename");
         const auto unfiled = plan("SELECT filename FROM " + files + " f WHERE library_visible != 0 "
                                   "AND NOT EXISTS (SELECT 1 FROM " + items

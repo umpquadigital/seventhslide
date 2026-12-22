@@ -201,7 +201,7 @@ std::vector<FiledMediaFile> MediaRepository::list_folder_files(MediaKind kind,
     auto q = exec(db_,
                   QStringLiteral("SELECT f.filename, f.display_name, f.library_visible, i.id "
                                  "FROM %1 i JOIN %2 f ON f.filename = i.filename "
-                                 "WHERE i.folder_id = ? AND f.library_visible != 0 "
+                                 "WHERE i.folder_id = ? "
                                  "ORDER BY i.sort_order ASC, i.filename ASC")
                       .arg(QLatin1String(t.items), QLatin1String(t.files)),
                   {static_cast<qint64>(folder_id)}, "list a folder's files");
@@ -489,14 +489,7 @@ void MediaRepository::move_filename_to_folder(MediaKind kind,
                                               std::string_view filename,
                                               std::optional<std::int64_t> folder_id)
 {
-    // Unlink + add is one move: a failure between them would drop the file out
-    // of every folder.
-    Transaction tx(db_);
-    unlink_filename_from_folders(kind, filename);
-    if (folder_id) {
-        (void)add_folder_item(kind, *folder_id, filename);
-    }
-    tx.commit();
+    move_filenames_to_folder(kind, {std::string{filename}}, folder_id);
 }
 
 void MediaRepository::move_filenames_to_folder(MediaKind kind,
@@ -508,6 +501,11 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     auto unlink_links = prepare(
         db_, QStringLiteral("DELETE FROM %1 WHERE filename = ?").arg(QLatin1String(t.items)),
         "unlink filename");
+    // A hidden one that is moved is wanted in the library again.
+    auto show = prepare(db_,
+                        in_files(kind, "UPDATE %1 SET library_visible = 1 "
+                                       "WHERE filename = ? AND library_visible = 0"),
+                        "set media file visible");
     // Into a folder: each at its end in turn.
     struct Adding {
         qint64 folder;
@@ -527,6 +525,7 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     }
     for (const auto& filename : filenames) {
         exec(unlink_links, {sql_text(filename)}, "unlink filename");
+        exec(show, {sql_text(filename)}, "set media file visible");
         if (adding) {
             exec(adding->add,
                  {adding->folder, sql_text(filename), static_cast<qint64>(adding->next())},
