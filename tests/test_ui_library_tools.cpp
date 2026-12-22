@@ -543,6 +543,63 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    seventhslide::model::Song song;
+    song.title = "Aaron";
+    song.authors = {seventhslide::model::Author("John Newton", {{"words", ""}})};
+    song.lyrics = "[V1]\nLine";
+    (void)facade.song_repo()->insert(song);
+    std::vector<seventhslide::model::BibleVerse> verses;
+    for (int n = 9; n <= 11; ++n) {
+        seventhslide::model::BibleVerse v;
+        v.book = "Mark";
+        v.chapter = 1;
+        v.verse_num = n;
+        v.text = n == 11 ? std::string(400, 'w').replace(200, 1, " ") : "Verse";
+        verses.push_back(v);
+    }
+    REQUIRE(facade.bibles()->selectBible(facade.bible_repo()->import_bible("Mark", "", verses)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("Mark 1"))
+                .value(QStringLiteral("success"))
+                .toBool());
+    facade.refresh_library();
+
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 0));
+    laid_out(ui.window());
+    QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
+    REQUIRE(songs != nullptr);
+    REQUIRE(visible_text_under(row_of(songs, 0), QStringLiteral("John Newton")) != nullptr);
+    CHECK(row_of(songs, 0)->height() == 44);
+    CHECK(row_of(songs, 1)->height() == 32);
+
+    REQUIRE(panel->setProperty("tabIndex", 2));
+    laid_out(ui.window());
+    QQuickItem* list =
+        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == 3);
+    CHECK(row_of(list, 0)->height() == 32);
+    CHECK(row_of(list, 1)->height() == 32);
+    CHECK(row_of(list, 2)->height() > 44);
+    // Verse 9's words start where verse 10's do.
+    const auto words_x = [&](int at) {
+        QQuickItem* words = visible_text_under(row_of(list, at), QStringLiteral("Verse"));
+        REQUIRE(words != nullptr);
+        return words->x();
+    };
+    CHECK(words_x(0) == words_x(1));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
 {
     seventhslide::test::ensure_qt_application();
@@ -2809,35 +2866,40 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(wait_until([&] { return facade.library_show().program()->liveSourceMode(); }, 5000));
     REQUIRE(facade.library_show().program()->liveSourceMode());
     CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 2)");
-    // Each row's dot says its picture came; each has its thumbnail.
+    // Each row shows its thumbnail.
+    const auto thumb_shown = [&](int at_row) {
+        QQuickItem* shown_row = nullptr;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, shown_row),
+                                  Q_ARG(int, at_row));
+        const QQuickItem* thumb = shown_row != nullptr
+                                      ? shown_row->findChild<QQuickItem*>(QStringLiteral("liveThumb"))
+                                      : nullptr;
+        return thumb != nullptr && thumb->isVisible();
+    };
     REQUIRE(wait_until(
         [&] {
-            const auto dot_shown = [&](int at_row) {
-                QQuickItem* shown_row = nullptr;
-                QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, shown_row),
-                                          Q_ARG(int, at_row));
-                QQuickItem* dot = shown_row != nullptr
-                                      ? shown_row->findChild<QQuickItem*>(QStringLiteral("signalDot"))
-                                      : nullptr;
-                return dot != nullptr && dot->isVisible();
-            };
-            return dot_shown(0) && dot_shown(1) && facade.liveLibrary()->previews() == 0
+            return thumb_shown(0) && thumb_shown(1) && facade.liveLibrary()->previews() == 0
                    && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull()
                    && !facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 2)")).isNull();
         },
         5000));
-    auto* dot1 = row_of(list, 0)->findChild<QQuickItem*>(QStringLiteral("signalDot"));
-    auto* dot2 = row_of(list, 1)->findChild<QQuickItem*>(QStringLiteral("signalDot"));
-    REQUIRE(dot1 != nullptr);
-    REQUIRE(dot2 != nullptr);
-    CHECK(dot1->isVisible());
-    CHECK(dot2->isVisible());
     REQUIRE(first_row != nullptr);
     CHECK(row_of(list, 0) == first_row.data());
     // Each a still, its preview stream closed once it gave one.
     CHECK(facade.liveLibrary()->previews() == 0);
     CHECK_FALSE(facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull());
     CHECK_FALSE(facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 2)")).isNull());
+
+    // The live one stops sending: its old still goes, until its picture is back.
+    const auto on_air = std::ranges::find_if(receivers.made, [](const auto& r) { return !r.isNull(); });
+    REQUIRE(on_air != receivers.made.end());
+    REQUIRE(receivers.running() == 1);
+    (*on_air)->lose();
+    REQUIRE(wait_until([&] { return !thumb_shown(1); }, 5000));
+    CHECK(list->property("count").toInt() == 2);
+    CHECK(thumb_shown(0));
+    (*on_air)->draw(QColor(Qt::blue));
+    REQUIRE(wait_until([&] { return thumb_shown(1); }, 5000));
 
     // + adds a stream by its address; it is listed, and edited and forgotten
     // from the toolbar (found sources are neither).
@@ -2923,6 +2985,7 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
     // Camera 2 goes: Service adds the one left.
     found->pop_back();
     facade.liveLibrary()->refresh();
+    REQUIRE(wait_until([&] { return list->property("count").toInt() == 1; }, 5000));
     REQUIRE(wait_until(
         [&] {
             return tab->property("selectedKeys").toList()

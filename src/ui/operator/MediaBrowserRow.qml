@@ -60,7 +60,7 @@ Item {
         Rectangle {
             id: listThumbBox
             anchors.left: parent.left
-            anchors.leftMargin: 8
+            anchors.leftMargin: Style.listRowInset
             anchors.verticalCenter: parent.verticalCenter
             width: rowWrap.thumbW
             height: rowWrap.thumbH
@@ -102,7 +102,7 @@ Item {
         ArrivalMark {
             id: rowArrival
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: Style.listRowInset
             anchors.verticalCenter: parent.verticalCenter
             maxWidth: parent.width / 2
             arrival: rowWrap.kind === "file" ? rowWrap.browser.arrivalOf(rowWrap.filename) : ({})
@@ -110,9 +110,9 @@ Item {
 
         Text {
             anchors.left: listThumbBox.right
-            anchors.leftMargin: 8
+            anchors.leftMargin: Style.listRowLeadGap
             anchors.right: rowArrival.visible ? rowArrival.left : parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: Style.listRowInset
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             verticalAlignment: Text.AlignVCenter

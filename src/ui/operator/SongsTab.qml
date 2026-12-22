@@ -53,10 +53,6 @@ LibraryTab {
     /// The current song's title; kept while a search hides its row.
     property string selectedSongTitle: ""
 
-    // Row rhythm.
-    readonly property int rowPadH: 10
-    readonly property int rowPadV: 18
-
     function clearSelection() {
         tab.songSelection.clear()
         tab.songSelection.endMarquee()
@@ -196,18 +192,17 @@ LibraryTab {
                                                : songDelegate.authors
             readonly property bool chosen: tab.songSelection.contains(songDelegate.songId)
             width: ListView.view.width - Style.scrollGutter(ListView.view)
-            height: songBody.implicitHeight + tab.rowPadV
+            height: songDelegate.subtitle.length ? Style.listRowTallH : Style.listRowH
             color: Style.panelRowBg(songDelegate.chosen, songHover.containsMouse)
             radius: Style.radiusSmall
 
             Column {
-                id: songBody
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: tab.rowPadH
-                anchors.rightMargin: tab.rowPadH
-                spacing: 3
+                anchors.leftMargin: Style.listRowInset
+                anchors.rightMargin: Style.listRowInset
+                spacing: 2
 
                 Text {
                     width: parent.width
