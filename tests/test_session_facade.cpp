@@ -896,59 +896,54 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     check_rows(false);
 }
 
-TEST_CASE("A read-only library's profile is not captured, and nothing is reported", "[app][library]")
+TEST_CASE("Closing a library writes nothing to its style profile, and the next switch saves it",
+          "[app][library]")
 {
     seventhslide::test::ensure_qt_application();
-
+    const seventhslide::test::TempDir tmp;
     SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    auto* repo = facade.open_library().profile_repository();
-    const auto active = facade.profiles()->activeProfileId();
-    REQUIRE(active >= 0);
-    const auto stored = repo->get(active)->data;
-    // A song with a theme of its own: the live state is not what the profile
-    // holds.
+    REQUIRE(facade.init_libraries(tmp.path));
+    const auto stored = [&](qint64 id) {
+        return facade.open_library().profile_repository()->get(id)->data;
+    };
+    const auto sunday = facade.profiles()->activeProfileId();
+    REQUIRE(sunday >= 0);
+    const auto before = stored(sunday);
+    // A song with a theme of its own, which the profile does not hold yet.
     Song song;
     song.title = "Amazing Grace";
     song.lyrics = "[V1]\nline";
     song.theme_map = {{"main", {{"song", {{"theme", "t1"}}}}}};
     const auto sid = facade.song_repo()->insert(song);
 
-    facade.set_read_only(true);
-    REQUIRE(facade.readOnly());
-    CHECK(facade.profiles()->capture_active_profile().isEmpty());
-    CHECK(repo->get(active)->data == stored);
+    // Closed, and opened again: the song keeps its theme, the profile what it
+    // held.
+    REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+    REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    CHECK(stored(sunday) == before);
+    CHECK(facade.song_repo()->get(sid)->theme_map == song.theme_map);
 
-    // Writable again, the same capture writes it.
-    facade.set_read_only(false);
-    CHECK(facade.profiles()->capture_active_profile().isEmpty());
-    CHECK(repo->get(active)->data["songs"][std::to_string(sid)]["main"]["song"]["theme"] == "t1");
-}
+    // Left for another, the profile takes the song's theme, and gives it back.
+    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
+    qint64 evening = -1;
+    for (const auto& row : facade.profiles()->styleProfiles()) {
+        const auto m = row.toMap();
+        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
+            evening = m.value(QStringLiteral("id")).toLongLong();
+        }
+    }
+    REQUIRE(evening >= 0);
+    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
+    CHECK(stored(sunday)["songs"][std::to_string(sid)]["main"]["song"]["theme"] == "t1");
+    CHECK(facade.song_repo()->get(sid)->theme_map != song.theme_map);
+    REQUIRE(facade.profiles()->activateProfile(sunday).isEmpty());
+    CHECK(facade.song_repo()->get(sid)->theme_map == song.theme_map);
 
-TEST_CASE("A profile that cannot be captured as the library closes is reported on its own",
-          "[app][library]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
-    // A song with a theme of its own, so the capture has something to write;
-    // and a library that refuses the write.
-    Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nline";
-    song.theme_map = {{"main", {{"song", {{"theme", "t1"}}}}}};
-    (void)facade.song_repo()->insert(song);
-    auto* db = facade.open_library().database();
-    REQUIRE(db != nullptr);
-    db->exec("CREATE TEMP TRIGGER refuse BEFORE UPDATE ON style_profiles "
-             "BEGIN SELECT RAISE(ABORT, 'refused'); END");
-    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
-
-    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
-    CHECK(errors.count() == 1);
-    // The library closed as asked; nothing failed to open.
-    CHECK(facade.databaseError().isEmpty());
+    // Switched to while in use, it keeps what was set since.
+    facade.song_repo()->set_theme_maps({{sid, nlohmann::json::object()}});
+    REQUIRE(facade.open_library().profile_service()->activate(sunday));
+    CHECK(facade.song_repo()->get(sid)->theme_map == nlohmann::json::object());
 }
 
 TEST_CASE("A library this computer only views opens read-only, and nothing is put right in it",

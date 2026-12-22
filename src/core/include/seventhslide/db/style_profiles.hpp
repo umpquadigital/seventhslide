@@ -68,6 +68,9 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 ///
 /// Live tables always mirror the *active* profile. Service / item snapshot
 /// theme_maps are intentionally NOT part of a profile.
+/// The active profile's stored data may be behind the live tables: it is
+/// captured when the profile is left for another or duplicated, and not when a
+/// library closes, so that a close is no edit for sync to send.
 class StyleProfileService {
 public:
     StyleProfileService(StyleProfileRepository& profiles,

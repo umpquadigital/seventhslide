@@ -209,8 +209,8 @@ void StyleProfileService::capture_active()
     if (!aid) {
         return;
     }
-    // Most often nothing has changed (this runs on every quit and every
-    // library close): the profile is then left as it is.
+    // Nothing changed since it was last captured: the profile is left as it is,
+    // so that sync has nothing to send.
     auto live = snapshot_live();
     if (const auto stored = profiles_.get(*aid); stored && stored->data != live) {
         profiles_.save_data(*aid, live);
@@ -223,6 +223,11 @@ bool StyleProfileService::activate(std::int64_t target_id)
     if (!prof) {
         return false;
     }
+    // The one in use already is what is live, and its stored data may be behind.
+    const auto current = active_profile_id();
+    if (current && *current == target_id) {
+        return true;
+    }
     // Capture, apply and persist are one switch: a failure half-way must not
     // leave the outgoing profile's overrides on the incoming profile. The
     // database rolls back on its own; the live outputs, changed first, are
@@ -230,10 +235,7 @@ bool StyleProfileService::activate(std::int64_t target_id)
     const auto outputs_before = outputs_;
     try {
         db::Transaction tx(profiles_.database());
-        const auto current = active_profile_id();
-        if (!current || *current != target_id) {
-            capture_active();
-        }
+        capture_active();
         apply_snapshot(prof->data);
         set_active_profile_id(target_id);
         persist_active_and_outputs();

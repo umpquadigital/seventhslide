@@ -833,12 +833,6 @@ void SessionFacade::close_library()
     exporter_->cancel_exports();
     freeform_import_->library_closing();
     programs_->library_closing();
-    // The active profile always mirrors the live tables, so flush it before the
-    // database it lives in goes away. A failure is reported, and the library
-    // closes all the same.
-    if (const QString error = profile_ctl_->capture_active_profile(); !error.isEmpty()) {
-        emit errorOccurred(error);
-    }
     library_console_->mixer()->close();
 
     slide_edit_->cancel();
