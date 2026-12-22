@@ -233,8 +233,9 @@ The web remote is one client of the API that other programs use.
 - A token may do what its scopes grant. Each command's scope is in the command
   table, and every read is `read`.
 - The web remote may do what its page does and no more. `pin_access()` lists
-  the commands and arguments it sends, checked in as
-  `fixtures/remote/pin_access.json`, so a command added later needs a token.
+  the commands and arguments it sends and the sections it is sent, checked in
+  as `fixtures/remote/pin_access.json`, so a command or section added later
+  needs a token.
 - A request with a token skips the checks on where it came from. They guard
   the web remote's cookie, which a browser sends by itself.
 - A token's secret is never kept or logged. `api_tokens.json` has its SHA-256.

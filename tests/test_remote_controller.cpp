@@ -376,6 +376,36 @@ TEST_CASE("A program that subscribes hears what the console does, after the stat
     CHECK(other.events().empty());
 }
 
+TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "[app][remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(tmp.path));
+    const int port = free_port();
+    turn_on(facade, port);
+    RemoteController remote(facade);
+    REQUIRE(remote.running());
+    Program program(port, remote.makeToken(QStringLiteral("Desk"), {})
+                              .value(QStringLiteral("secret")).toString());
+
+    auto& show = facade.library_show();
+    const std::string stack = show.session().stack_defs().front().id;
+    const std::string output = show.session().outputs().front().id;
+    const auto shown = [&](const char* tab, const std::string& id, double db) {
+        return program.at("patch", 0, [&](const nlohmann::json& m) {
+            const auto mixer = m.at("sections").find("mixer");
+            return mixer != m.at("sections").end() && mixer->at(tab).at(id).at("gainDb") == db;
+        }) < program.received.size();
+    };
+    REQUIRE(show.mixer()->setGainDb(QStringLiteral("stack"), QString::fromStdString(stack), -6.0)
+                .isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return shown("stacks", stack, -6.0); }));
+    REQUIRE(show.mixer()->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -9.0)
+                .isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return shown("outputs", output, -9.0); }));
+}
+
 TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then service.opened and stack.cleared",
           "[app][remote][events]")
 {

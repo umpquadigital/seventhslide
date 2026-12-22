@@ -10,12 +10,12 @@ of the same API.
 With it, a program can:
 
 - read the show's state: what is live, the current line, the open service,
-  the outputs;
+  the outputs, the Audio Mixer;
 - follow that state as it changes, over a WebSocket;
 - hear what happens as it happens: an item going live, a slide changing,
   media ending;
-- run commands: go to the next slide, play a song, blank an output, change
-  the open service;
+- run commands: go to the next slide, play a song, blank an output, mute
+  a stack, change the open service;
 - search the library, and add, change and delete its songs;
 - fetch pictures of slides and media.
 
@@ -163,7 +163,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 | Scope | In Settings | Grants |
 |---|---|---|
 | `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `rundown.getSong`). Every token has it. |
-| `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, playing anything from the library or the rundown, opening and closing a service. |
+| `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
 | `library` | Library | Making, editing and deleting the library's songs. |
 
@@ -232,8 +232,8 @@ PIN, and may do what that page does and no more:
 
 - the commands the page sends, with only the arguments it sends them with,
   and only on the WebSocket;
-- every section on the WebSocket, and no events: a `subscribe` that names
-  events rightly gets `forbidden`;
+- every section on the WebSocket but `mixer`, and no events: a `subscribe`
+  that names events rightly gets `forbidden`;
 - `hello`, `sign-in`, pictures, and the library lists the page shows, over
   HTTP: not services, nor a Bible's books, chapters and verses;
 - not `schema`, `state` or `commands` over HTTP.
@@ -618,7 +618,8 @@ object with a `type`. Binary messages are not read.
 | `caps` | What this build can do that others may not. It is empty now. |
 | `scopes` | The scopes of this connection's token ([Scopes](#scopes)). Only on a connection that has one. |
 
-`snapshot`, next, and after each `resync`: every section.
+`snapshot`, next, and after each `resync`: every section (for the web remote,
+those it is sent).
 
 ```
 {"type": "snapshot", "rev": 12, "sections": {"show": {...}, "stacks": {...}, ...}}
@@ -773,13 +774,32 @@ had nothing live, or that is left with nothing, cuts whatever `transition`
 says.
 
 **Video and sound.** `playback.*` works both, live or cued. Sound that is
-cued is heard only on the console's Listen output.
+cued is heard only on the console's Listen.
 
-**Numbers out of range.** `show.setTakeFade` takes 100 to 10000 ms,
-`stack.setAutoAdvance` and a divider's `intervalSec` 1 to 3600 seconds, and
-`stack.take` 0 to 60000 ms. A song's `capo` is 0 to 11. A number outside is
-brought to the nearest end, not refused. A song's `transpose` goes round
-instead: 12 is a whole octave, so it is 0, and 13 is 1.
+**Sound levels.** The console's Audio Mixer has a strip for each stack and
+for each output that is on, and `mixer` has them all. `stack.setGain` and
+`output.setGain` set the level, which only takes sound away: 0 dB is the
+sound as it is, and -96 dB is silence. A stack's sound goes through the
+stack's strip, and then through the strip of each output that carries it.
+Muting keeps the level. The strips stay as they are left, with the library
+on this computer, from one service to the next.
+
+`stack.listen` and `output.listen` choose what is heard on Listen, the sound
+device the operator hears the show on. It hears a strip after its level and
+its mute. With no sound device there, nothing is heard, and the command still
+succeeds. A stack with a Preview has a second strip for what is cued, named
+with `"side": "preview"`. It is heard on Listen alone.
+
+For `mute` and `listen`, send `on` to say which you want. Without `on`, they
+change to the other. An output that is switched off has no strip, and is
+refused.
+
+**Numbers out of range.** `stack.setGain` and `output.setGain` take -96 to
+0 dB, `show.setTakeFade` 100 to 10000 ms, `stack.setAutoAdvance` and a
+divider's `intervalSec` 1 to 3600 seconds, and `stack.take` 0 to 60000 ms. A
+song's `capo` is 0 to 11. A number outside is brought to the nearest end, not
+refused. A song's `transpose` goes round instead: 12 is a whole octave, so it
+is 0, and 13 is 1.
 
 **Playing a file, a source or a place in one.** A `filename` the library does
 not have is refused. A live source that is not there now is taken: it shows
@@ -1086,6 +1106,33 @@ Freeze one output. Scope: `control`.
 | `output` | string | yes | The output's id. |
 | `on` | bool | no | On or off. Without it, the other of what it is. |
 
+### `output.setGain`
+
+Set the level of an output's sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `gainDb` | number | yes | The level, in decibels: 0 is the most, and -96 is silence. |
+
+### `output.mute`
+
+Mute an output's sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `output.listen`
+
+Hear an output's sound on this computer's Listen. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
 ### `stack.blank`
 
 Blank one stack, or what is cued on it. Scope: `control`.
@@ -1136,6 +1183,36 @@ Change a stack's auto-advance. What is left out stays as it is. Scope: `control`
 | `enabled` | bool | no | Whether it runs. |
 | `intervalSec` | int | no | How long each slide stays, in seconds: 1 to 3600. |
 | `loop` | bool | no | At the end, start again. |
+
+### `stack.setGain`
+
+Set the level of a stack's sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `side` | `program` or `preview` | no | The sound of what is live (program, the default) or of what is cued (preview). |
+| `gainDb` | number | yes | The level, in decibels: 0 is the most, and -96 is silence. |
+
+### `stack.mute`
+
+Mute a stack's sound. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `side` | `program` or `preview` | no | The sound of what is live (program, the default) or of what is cued (preview). |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `stack.listen`
+
+Hear a stack's sound on this computer's Listen. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | yes | The stack's id. |
+| `side` | `program` or `preview` | no | The sound of what is live (program, the default) or of what is cued (preview). |
+| `on` | bool | no | On or off. Without it, the other of what it is. |
 
 ### `tab.select`
 
@@ -1668,8 +1745,9 @@ Where there is none of something, the value is `null`, never -1. A field
 whose type ends in `or null` can be `null`, as can each entry of an
 `(int or null)[]`.
 A `map of` something is an object whose keys are ids: of outputs, or of stacks
-in `autoAdvance`. In the tables, `list[].id` is the `id` of each entry of
-`list`, and `stacks.<id>.loop` the `loop` of each entry of `stacks`.
+in `autoAdvance` and in `mixer`'s `stacks`. In the tables, `list[].id` is the
+`id` of each entry of `list`, and `stacks.<id>.loop` the `loop` of each entry
+of `stacks`.
 
 Stacks are listed from the back to the front: the last is drawn over the
 others. Outputs that are switched off in Settings are left out everywhere.
@@ -1764,6 +1842,25 @@ Each stack's auto-advance.
 | `stacks.<id>.enabled` | bool | It is running. |
 | `stacks.<id>.intervalSec` | int | How long each slide stays, in seconds. |
 | `stacks.<id>.loop` | bool | At the end, it starts again. |
+
+### `mixer`
+
+The Audio Mixer: the sound of each stack, and of each output that is on.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stacks` | map of object | Each stack's sound, by the stack's id. |
+| `stacks.<id>.gainDb` | number | Its level, in decibels: 0 is the most, and -96 is silence. |
+| `stacks.<id>.muted` | bool | It is muted. |
+| `stacks.<id>.listen` | bool | It is heard on this computer's Listen. |
+| `stacks.<id>.preview` | object or null | The sound of what is cued in its Preview; null for a stack with no Preview. |
+| `stacks.<id>.preview.gainDb` | number | Its level, in decibels: 0 is the most, and -96 is silence. |
+| `stacks.<id>.preview.muted` | bool | It is muted. |
+| `stacks.<id>.preview.listen` | bool | It is heard on this computer's Listen. |
+| `outputs` | map of object | Each output's sound, by the output's id. |
+| `outputs.<id>.gainDb` | number | Its level, in decibels: 0 is the most, and -96 is silence. |
+| `outputs.<id>.muted` | bool | It is muted. |
+| `outputs.<id>.listen` | bool | It is heard on this computer's Listen. |
 
 ### `program`
 

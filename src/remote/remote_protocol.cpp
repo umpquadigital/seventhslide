@@ -56,6 +56,14 @@ std::vector<CommandSpec> build_table()
                        {"program", "preview"}};
     const ArgSpec on{"on", A::Bool, false, "On or off. Without it, the other of what it is."};
     const ArgSpec output{"output", A::String, true, "The output's id."};
+    const ArgSpec gain{"gainDb", A::Number, true,
+                       "The level, in decibels: 0 is the most, and -96 is silence."};
+    // Of a stack's sound: the strip under a stack with a Preview is the
+    // Preview's.
+    const ArgSpec sound_side{"side", A::String, false,
+                             "The sound of what is live (program, the default) or of what is "
+                             "cued (preview).",
+                             {"program", "preview"}};
     const ArgSpec service{"service", A::String, true, "The service's id."};
     const ArgSpec item{"item", A::String, true, "The item's id, in the open service."};
     const ArgSpec index{"index", A::Int, false,
@@ -168,6 +176,12 @@ std::vector<CommandSpec> build_table()
          k_mask},
         {C::OutputFreeze, "output.freeze", {output, on}, Scope::Control, "Freeze one output.",
          k_mask},
+        {C::OutputSetGain, "output.setGain", {output, gain}, Scope::Control,
+         "Set the level of an output's sound.", {S::Mixer}},
+        {C::OutputMute, "output.mute", {output, on}, Scope::Control, "Mute an output's sound.",
+         {S::Mixer}},
+        {C::OutputListen, "output.listen", {output, on}, Scope::Control,
+         "Hear an output's sound on this computer's Listen.", {S::Mixer}},
 
         // ---- one stack ----
         {C::StackBlank, "stack.blank", {stack, side, on}, Scope::Control,
@@ -202,6 +216,12 @@ std::vector<CommandSpec> build_table()
           {"loop", A::Bool, false, "At the end, start again."}},
          Scope::Control,
          "Change a stack's auto-advance. What is left out stays as it is.", {S::AutoAdvance}},
+        {C::StackSetGain, "stack.setGain", {stack, sound_side, gain}, Scope::Control,
+         "Set the level of a stack's sound.", {S::Mixer}},
+        {C::StackMute, "stack.mute", {stack, sound_side, on}, Scope::Control,
+         "Mute a stack's sound.", {S::Mixer}},
+        {C::StackListen, "stack.listen", {stack, sound_side, on}, Scope::Control,
+         "Hear a stack's sound on this computer's Listen.", {S::Mixer}},
 
         // ---- the stack a connection follows ----
         {C::TabSelect, "tab.select", {stack}, Scope::Read,
@@ -597,18 +617,22 @@ nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick
     };
 }
 
-nlohmann::json all_section_bodies(const IRemoteBridge& bridge, const View& view)
+nlohmann::json section_bodies(const IRemoteBridge& bridge, const View& view,
+                              const std::vector<Section>& sections)
 {
     nlohmann::json bodies = nlohmann::json::object();
-    for (const Section s : all_sections()) {
+    for (const Section s : sections) {
         bodies[std::string(section_name(s))] = bridge.section(s, view);
     }
     return bodies;
 }
 
-nlohmann::json snapshot_frame(const IRemoteBridge& bridge, const View& view, std::uint64_t rev)
+nlohmann::json snapshot_frame(const IRemoteBridge& bridge, const View& view,
+                              const std::vector<Section>& sections, std::uint64_t rev)
 {
-    return {{"type", "snapshot"}, {"rev", rev}, {"sections", all_section_bodies(bridge, view)}};
+    return {{"type", "snapshot"},
+            {"rev", rev},
+            {"sections", section_bodies(bridge, view, sections)}};
 }
 
 nlohmann::json result_body(const CommandResult& result)

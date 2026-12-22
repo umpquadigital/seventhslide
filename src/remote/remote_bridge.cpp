@@ -6,9 +6,9 @@ const std::vector<Section>& all_sections()
 {
     static const std::vector<Section> sections{
         Section::Show,          Section::Stacks,      Section::Outputs,
-        Section::Rundown,       Section::AutoAdvance, Section::Program,
-        Section::ProgramLines,  Section::ProgramImages, Section::Preview,
-        Section::PreviewLines,  Section::PreviewImages,
+        Section::Rundown,       Section::AutoAdvance, Section::Mixer,
+        Section::Program,       Section::ProgramLines, Section::ProgramImages,
+        Section::Preview,       Section::PreviewLines, Section::PreviewImages,
     };
     return sections;
 }
@@ -21,6 +21,7 @@ std::string_view section_name(Section s) noexcept
     case Section::Outputs: return "outputs";
     case Section::Rundown: return "rundown";
     case Section::AutoAdvance: return "autoAdvance";
+    case Section::Mixer: return "mixer";
     case Section::Program: return "program";
     case Section::ProgramLines: return "programLines";
     case Section::ProgramImages: return "programImages";

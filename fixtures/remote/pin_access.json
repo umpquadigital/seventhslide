@@ -104,5 +104,18 @@
     "thumbs/freeform/<arg>",
     "thumbs/web-page/<arg>",
     "thumbs/live-source/<arg>"
+  ],
+  "sections": [
+    "show",
+    "stacks",
+    "outputs",
+    "rundown",
+    "autoAdvance",
+    "program",
+    "programLines",
+    "programImages",
+    "preview",
+    "previewLines",
+    "previewImages"
   ]
 }

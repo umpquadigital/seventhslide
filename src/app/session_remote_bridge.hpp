@@ -86,11 +86,17 @@ private:
     /// and a rundown item's (session_remote_bridge_songs.cpp).
     [[nodiscard]] remote::CommandResult invoke_song_command(remote::Command command,
                                                             const nlohmann::json& args);
+    /// ``invoke`` for a strip of the Audio Mixer
+    /// (session_remote_bridge_mixer.cpp).
+    [[nodiscard]] remote::CommandResult invoke_mixer_command(remote::Command command,
+                                                             const nlohmann::json& args);
     [[nodiscard]] nlohmann::json section_show() const;
     [[nodiscard]] nlohmann::json section_stacks() const;
     [[nodiscard]] nlohmann::json section_outputs() const;
     [[nodiscard]] nlohmann::json section_rundown() const;
     [[nodiscard]] nlohmann::json section_auto_advance() const;
+    /// (session_remote_bridge_mixer.cpp)
+    [[nodiscard]] nlohmann::json section_mixer() const;
 
     // One side of the tab's stack, as the program sections have what is live
     // and the preview ones what is cued. ``st`` is the side's runtime: null

@@ -77,12 +77,6 @@ namespace {
 constexpr auto k_stack_icon_idle = "#8a8a8a";
 constexpr auto k_stack_icon_active = "#ffffff";
 
-double qd(const nlohmann::json& args, const char* key, double fallback = 0.0)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_number() ? it->get<double>() : fallback;
-}
-
 /// While alive, the session's focused stack is the remote's own tab, so
 /// everything that reads "the focused stack" describes what the remote shows.
 /// Emits nothing, and puts the console's focus back when it goes.
@@ -367,6 +361,7 @@ nlohmann::json SessionRemoteBridge::section_for(Section s) const
     case Section::Outputs: return section_outputs();
     case Section::Rundown: return section_rundown();
     case Section::AutoAdvance: return section_auto_advance();
+    case Section::Mixer: return section_mixer();
     case Section::Program: return side_state(*show.program(), &stack.program);
     case Section::ProgramLines: return side_lines(*show.program(), &stack.program);
     case Section::ProgramImages: return side_images(&stack.program);
@@ -773,6 +768,23 @@ bool works_a_stack(remote::Command command)
     }
 }
 
+/// Whether ``command`` sets a strip of the Audio Mixer.
+bool works_a_strip(remote::Command command)
+{
+    using remote::Command;
+    switch (command) {
+    case Command::OutputSetGain:
+    case Command::OutputMute:
+    case Command::OutputListen:
+    case Command::StackSetGain:
+    case Command::StackMute:
+    case Command::StackListen:
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace
 
 CommandResult SessionRemoteBridge::invoke(remote::Command command,
@@ -787,6 +799,11 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
     if (command == remote::Command::TabSelect) {
         view.stack = named;
         return CommandResult::good();
+    }
+    // A strip of the Audio Mixer is on no tab: its level moves under a finger,
+    // and working a tab refreshes the console's.
+    if (works_a_strip(command)) {
+        return invoke_mixer_command(command, a);
     }
     CommandResult result = CommandResult::good();
     // Another stack named: work that one, and leave the client's tab.
@@ -823,7 +840,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     const bool at_once = qb(a, "live");
     SideView* side = cued ? show.preview() : show.program();
     if (cued && works_a_stack(command) && !session.focused_stack().preview) {
-        return refused(tr("This stack has no Preview."));
+        return refused(refusal::no_preview());
     }
 
     switch (command) {
@@ -939,8 +956,15 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
             arg_int(a, "intervalSec", current.interval_ms / 1000), qb(a, "loop", current.loop)));
     }
 
+    // Handled in invoke().
     case Command::TabSelect:
-        return CommandResult::good();  // handled in invoke()
+    case Command::OutputSetGain:
+    case Command::OutputMute:
+    case Command::OutputListen:
+    case Command::StackSetGain:
+    case Command::StackMute:
+    case Command::StackListen:
+        break;
 
     // Library: play only, never change. Each lands where the console would
     // send it, unless it names a stack: cued, on a stack with a Preview.

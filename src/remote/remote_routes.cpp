@@ -583,7 +583,8 @@ QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request
         return http::json_error(ErrorCode::NotFound, "no such stack");
     }
     if (!section) {
-        return http::json_response({{"sections", protocol::all_section_bodies(bridge_, view)}});
+        return http::json_response(
+            {{"sections", protocol::section_bodies(bridge_, view, all_sections())}});
     }
     for (const Section s : all_sections()) {
         if (section_name(s) == *section) {

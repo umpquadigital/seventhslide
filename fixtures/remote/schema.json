@@ -297,6 +297,63 @@
     {
       "args": [
         {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The level, in decibels: 0 is the most, and -96 is silence.",
+          "name": "gainDb",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "description": "Set the level of an output's sound.",
+      "name": "output.setGain",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Mute an output's sound.",
+      "name": "output.mute",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Hear an output's sound on this computer's Listen.",
+      "name": "output.listen",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
           "description": "The stack's id.",
           "name": "stack",
           "required": true,
@@ -432,6 +489,93 @@
       ],
       "description": "Change a stack's auto-advance. What is left out stays as it is.",
       "name": "stack.setAutoAdvance",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The sound of what is live (program, the default) or of what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        },
+        {
+          "description": "The level, in decibels: 0 is the most, and -96 is silence.",
+          "name": "gainDb",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "description": "Set the level of a stack's sound.",
+      "name": "stack.setGain",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The sound of what is live (program, the default) or of what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Mute a stack's sound.",
+      "name": "stack.mute",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The sound of what is live (program, the default) or of what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        },
+        {
+          "description": "On or off. Without it, the other of what it is.",
+          "name": "on",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "description": "Hear a stack's sound on this computer's Listen.",
+      "name": "stack.listen",
       "scope": "control"
     },
     {
@@ -2358,6 +2502,90 @@
         }
       ],
       "name": "autoAdvance"
+    },
+    {
+      "description": "The Audio Mixer: the sound of each stack, and of each output that is on.",
+      "fields": [
+        {
+          "description": "Each stack's sound, by the stack's id.",
+          "fields": [
+            {
+              "description": "Its level, in decibels: 0 is the most, and -96 is silence.",
+              "name": "gainDb",
+              "nullable": false,
+              "type": "number"
+            },
+            {
+              "description": "It is muted.",
+              "name": "muted",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is heard on this computer's Listen.",
+              "name": "listen",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "The sound of what is cued in its Preview; null for a stack with no Preview.",
+              "fields": [
+                {
+                  "description": "Its level, in decibels: 0 is the most, and -96 is silence.",
+                  "name": "gainDb",
+                  "nullable": false,
+                  "type": "number"
+                },
+                {
+                  "description": "It is muted.",
+                  "name": "muted",
+                  "nullable": false,
+                  "type": "bool"
+                },
+                {
+                  "description": "It is heard on this computer's Listen.",
+                  "name": "listen",
+                  "nullable": false,
+                  "type": "bool"
+                }
+              ],
+              "name": "preview",
+              "nullable": true,
+              "type": "object"
+            }
+          ],
+          "name": "stacks",
+          "nullable": false,
+          "type": "map of object"
+        },
+        {
+          "description": "Each output's sound, by the output's id.",
+          "fields": [
+            {
+              "description": "Its level, in decibels: 0 is the most, and -96 is silence.",
+              "name": "gainDb",
+              "nullable": false,
+              "type": "number"
+            },
+            {
+              "description": "It is muted.",
+              "name": "muted",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "It is heard on this computer's Listen.",
+              "name": "listen",
+              "nullable": false,
+              "type": "bool"
+            }
+          ],
+          "name": "outputs",
+          "nullable": false,
+          "type": "map of object"
+        }
+      ],
+      "name": "mixer"
     },
     {
       "description": "What is live on the tab.",

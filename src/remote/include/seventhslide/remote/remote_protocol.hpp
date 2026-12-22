@@ -206,10 +206,15 @@ struct Subscription {
 /// Sent to every client every ``tick``, so a client that hears nothing for
 /// longer knows its connection is gone (a browser's page cannot see pings).
 [[nodiscard]] nlohmann::json tick_frame();
-/// Every section as ``view`` (settled) sees it, by name.
-[[nodiscard]] nlohmann::json all_section_bodies(const IRemoteBridge& bridge, const View& view);
+/// Each of ``sections`` as ``view`` (settled) sees it, by name.
+[[nodiscard]] nlohmann::json section_bodies(const IRemoteBridge& bridge,
+                                            const View& view,
+                                            const std::vector<Section>& sections);
+/// A client's whole state: ``sections`` are those it is sent
+/// (remote_access.hpp's sections_of).
 [[nodiscard]] nlohmann::json snapshot_frame(const IRemoteBridge& bridge,
                                             const View& view,
+                                            const std::vector<Section>& sections,
                                             std::uint64_t rev);
 /// How a command went, as HTTP answers it: ``ok``, with ``data`` or with
 /// ``error`` and ``code``.

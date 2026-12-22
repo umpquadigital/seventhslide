@@ -30,6 +30,7 @@ enum class Section {
     Outputs,      ///< the outputs that are on: their blank and freeze, and the primary
     Rundown,      ///< the open service and its items
     AutoAdvance,  ///< per-stack auto-advance settings
+    Mixer,        ///< the Audio Mixer: each stack's and output's level, mute and Listen
     // The tab's Program, and its Preview, each as the other is sent:
     Program,        ///< what is live: cursor, show text, media and page state
     ProgramLines,   ///< its line map
@@ -96,12 +97,18 @@ enum class Command {
     // One output
     OutputBlank,
     OutputFreeze,
+    OutputSetGain,
+    OutputMute,
+    OutputListen,
     // One stack
     StackBlank,
     StackFreeze,
     StackTake,
     StackClear,
     StackSetAutoAdvance,
+    StackSetGain,
+    StackMute,
+    StackListen,
     // The stack a connection follows
     TabSelect,
     // Library: play only, never change

@@ -544,7 +544,9 @@ TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote]")
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     REQUIRE(received[0].at("type") == "hello");
     REQUIRE(received[1].at("type") == "snapshot");
-    for (const Section s : all_sections()) {
+    // With no PIN set it is the web remote, and is sent what that shows.
+    CHECK(received[1].at("sections").size() == pin_access().sections.size());
+    for (const Section s : pin_access().sections) {
         REQUIRE(received[1].at("sections").contains(std::string(section_name(s))));
     }
     REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
@@ -1347,7 +1349,8 @@ TEST_CASE("RemoteServer: the state over HTTP is what a snapshot holds, of the st
     const Answer all = read(state);
     CHECK(all.status == 200);
     CHECK(all.json()
-          == nlohmann::json{{"sections", protocol::all_section_bodies(fx.bridge, console)}});
+          == nlohmann::json{
+              {"sections", protocol::section_bodies(fx.bridge, console, all_sections())}});
     for (const Section s : all_sections()) {
         const std::string name(section_name(s));
         INFO(name);
@@ -3041,6 +3044,37 @@ TEST_CASE("RemoteServer: a request with a token is the token's, whatever cookie 
     CHECK(reading.status == 403);
     CHECK(reading.json().at("code") == "forbidden");
     CHECK(fx.bridge.invoked.empty());
+}
+
+TEST_CASE("RemoteServer: a program is sent every section, and the web remote only its own",
+          "[remote][tokens]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    open_with_token(fx, program, fx.make_token({}));
+    Client phone;
+    phone.socket.open(socket_request(fx));
+    REQUIRE(program.wait_greeted());
+    REQUIRE(phone.wait_greeted());
+    CHECK(program.first("snapshot").at("sections").size() == all_sections().size());
+    CHECK_FALSE(phone.first("snapshot").at("sections").contains("mixer"));
+
+    // A change of the mixer alone, then one of everything: the phone hears of
+    // the second and nothing of the first.
+    ++fx.bridge.tick;
+    fx.server.mark_dirty(Section::Mixer);
+    fx.server.flush_now();
+    REQUIRE(wait_until([&program] { return !program.first("patch").is_null(); }));
+    CHECK(program.first("patch").at("sections")
+          == nlohmann::json{{"mixer", program.first("patch").at("sections").at("mixer")}});
+    ++fx.bridge.tick;
+    fx.server.mark_all_dirty();
+    fx.server.flush_now();
+    REQUIRE(wait_until([&phone] { return !phone.first("patch").is_null(); }));
+    CHECK(phone.first("patch").at("sections").size() == pin_access().sections.size());
+    CHECK_FALSE(phone.first("patch").at("sections").contains("mixer"));
 }
 
 TEST_CASE("RemoteServer: revoking a token closes its sockets and no others", "[remote][tokens]")
