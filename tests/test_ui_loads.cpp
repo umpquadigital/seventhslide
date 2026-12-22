@@ -15,6 +15,7 @@
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -302,6 +303,61 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     const auto order = facade.getAppSettings().value(QStringLiteral("themePriority")).toStringList();
     CHECK(order == QStringList{QStringLiteral("service"), QStringLiteral("content"),
                                QStringLiteral("global")});
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
+          "[ui][settings][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    // A device picked before, not plugged in now (no test lists devices).
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenDevice"), QStringLiteral("usb-headset")}})
+                .isEmpty());
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(dialog != nullptr);
+    const auto field = [&] {
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+        QQuickItem* found = nullptr;
+        REQUIRE(seventhslide::test::wait_until([&] {
+            found = dialog->findChild<QQuickItem*>(QStringLiteral("listenDevice"));
+            return found != nullptr && found->isVisible();
+        }));
+        return found;
+    };
+
+    // Shown as picked, said to be away.
+    QQuickItem* listen = field();
+    CHECK(listen->property("text").toString() == QStringLiteral("usb-headset (not connected)"));
+    QStringList labels;
+    for (const QVariant& option : listen->property("options").toList()) {
+        labels.append(option.toMap().value(QStringLiteral("label")).toString());
+    }
+    CHECK(labels == QStringList{QStringLiteral("System default"),
+                                QStringLiteral("usb-headset (not connected)"),
+                                QStringLiteral("Off")});
+
+    // Off, saved with the dialog: the device stays picked for when it is on.
+    REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(false))));
+    CHECK(listen->property("text").toString() == QStringLiteral("Off"));
+    CHECK_FALSE(facade.listenOff());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK(facade.listenOff());
+    CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString()
+          == QStringLiteral("usb-headset"));
+
+    // Opened again it reads Off; the system's default, saved, turns it on.
+    listen = field();
+    CHECK(listen->property("text").toString() == QStringLiteral("Off"));
+    REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(QStringLiteral("")))));
+    CHECK(listen->property("text").toString() == QStringLiteral("System default"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK_FALSE(facade.listenOff());
+    CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString().isEmpty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

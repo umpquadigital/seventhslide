@@ -13,6 +13,7 @@
 
 #include "display_list_model.hpp"
 
+#include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 
 #include <QtQml/qqmlregistration.h>
@@ -41,6 +42,8 @@ class DestinationEditor : public QObject {
     Q_PROPERTY(QList<int> frameRates READ frameRates CONSTANT)
     Q_PROPERTY(double minFrameRate READ minFrameRate CONSTANT)
     Q_PROPERTY(double maxFrameRate READ maxFrameRate CONSTANT)
+    /// The longest delay ``setSoundLayout`` takes, in ms.
+    Q_PROPERTY(int maxSoundDelayMs READ maxSoundDelayMs CONSTANT)
 
 public:
     using QObject::QObject;
@@ -53,6 +56,7 @@ public:
     }
     [[nodiscard]] static double minFrameRate() { return render::k_min_frame_rate; }
     [[nodiscard]] static double maxFrameRate() { return render::k_max_frame_rate; }
+    [[nodiscard]] static int maxSoundDelayMs() { return audio::SoundLayout::k_max_delay_ms; }
 
     /// Read the displays again.
     Q_INVOKABLE virtual void refreshDisplays() = 0;
@@ -115,10 +119,18 @@ public:
     /// drawn at, largest first ({w, h}). ``w`` 0: in its output's shape,
     /// whatever output that is.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList sizeOptions(int width, int height) const = 0;
-    /// A display's sound: the device it plays on ("" for none).
+    /// A display's sound: the device it plays on ("" for none). It takes
+    /// the device from whatever plays on it.
     Q_INVOKABLE virtual QString setAudioDevice(const QString& dest_id, const QString& device_id) = 0;
-    /// What display ``dest_id``'s sound can play on ({key, label,
-    /// suggested}), none first.
+    /// A sound device destination: the device it plays on. Switched on, it
+    /// takes the device from whatever plays on it.
+    Q_INVOKABLE virtual QString setSoundDevice(const QString& dest_id, const QString& device_id) = 0;
+    /// A sound device's, display's or window's sound: what changed of where
+    /// it lands on its device and how late, by a row's ``sound`` names.
+    Q_INVOKABLE virtual QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) = 0;
+    /// What ``dest_id``'s sound can play on ({key, label, suggested}): a
+    /// display's or window's none first; a sound device destination's only
+    /// devices.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList soundDevices(const QString& dest_id) const = 0;
     /// What sends NDI: {available, version, path, message}.
     Q_INVOKABLE [[nodiscard]] virtual QVariantMap ndiRuntimeInfo() const = 0;

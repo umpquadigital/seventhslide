@@ -8,18 +8,26 @@
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
+#include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <memory>
+#include <mutex>
+#include <optional>
 #include <string>
+#include <vector>
 
 using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
@@ -52,6 +60,20 @@ ChannelMix model_strip(const MixerChannelModel& model, const std::string& id)
     }
     FAIL("no strip " << id);
     return {};
+}
+
+/// Listen's choices as ``"key: label"``, Off's as ``"off: label"``.
+QStringList listen_rows(const SessionFacade& facade)
+{
+    QStringList rows;
+    for (const QVariant& row : facade.listenDevices()) {
+        const auto map = row.toMap();
+        const QString key = map.value(QStringLiteral("off")).toBool()
+                                ? QStringLiteral("off")
+                                : map.value(QStringLiteral("key")).toString();
+        rows.append(key + QStringLiteral(": ") + map.value(QStringLiteral("label")).toString());
+    }
+    return rows;
 }
 
 QString new_stack_id(SessionFacade& facade)
@@ -349,4 +371,53 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     REQUIRE(mixer.library_mix().stacks.contains(hall_cue.toStdString()));
     REQUIRE(facade.library_show().stacks()->removeStack(hall).isEmpty());
     CHECK_FALSE(mixer.library_mix().stacks.contains(hall_cue.toStdString()));
+}
+
+TEST_CASE("Listen's choices are the sound devices last found, the one picked kept while it is gone",
+          "[app][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    // What the watch finds, changed by the test as a device is unplugged.
+    std::mutex mu;
+    std::vector<audio::DeviceInfo> plugged{{.id = "usb-headset", .name = "USB Headset"},
+                                           {.id = "hdmi-1", .name = ""}};
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+
+    // No watch yet: the system's default device, and Off.
+    CHECK(listen_rows(facade)
+          == QStringList{QStringLiteral(": System default"), QStringLiteral("off: Off")});
+
+    QSignalSpy changed(&facade, &SessionFacade::listenDevicesChanged);
+    facade.watch_sound_devices(std::make_unique<audio::DeviceWatch>(
+        [&]() -> std::optional<std::vector<audio::DeviceInfo>> {
+            const std::scoped_lock lock(mu);
+            return plugged;
+        },
+        std::chrono::milliseconds(10)));
+    // Each device by its name, or its id when it has none; and the page
+    // told to read them again.
+    const QStringList found{QStringLiteral(": System default"),
+                            QStringLiteral("usb-headset: USB Headset"),
+                            QStringLiteral("hdmi-1: hdmi-1"), QStringLiteral("off: Off")};
+    CHECK(seventhslide::test::wait_until([&] { return listen_rows(facade) == found; }));
+    CHECK(seventhslide::test::wait_until([&] { return !changed.isEmpty(); }));
+
+    // Picked, then unplugged: still the choice, by the name it had, said to
+    // be away.
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenDevice"), QStringLiteral("usb-headset")}})
+                .isEmpty());
+    {
+        const std::scoped_lock lock(mu);
+        plugged.erase(plugged.begin());
+    }
+    const QStringList gone{QStringLiteral(": System default"), QStringLiteral("hdmi-1: hdmi-1"),
+                           QStringLiteral("usb-headset: USB Headset (not connected)"),
+                           QStringLiteral("off: Off")};
+    CHECK(seventhslide::test::wait_until([&] { return listen_rows(facade) == gone; }));
+
+    // A test never asked for a Listen device, so a change opens none.
+    CHECK(facade.audio().device_name().empty());
+    CHECK_FALSE(facade.listenPlaying());
+    CHECK(facade.listenDeviceName().isEmpty());
 }

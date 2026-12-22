@@ -92,6 +92,21 @@ TEST_CASE("Only some kinds choose their size, and only NDI sends sound alone",
     CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Display));
     CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Bmd));
     CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Vcam));
+
+    // A sound device plays the sound alone, always, on a device it picks;
+    // a display or window may play its sound on one too.
+    using seventhslide::render::destination_kind_has_picture;
+    using seventhslide::render::destination_kind_has_sound_device;
+    CHECK_FALSE(destination_kind_sizable(DestinationKind::Audio));
+    CHECK_FALSE(destination_kind_sends_sound_alone(DestinationKind::Audio));
+    CHECK_FALSE(destination_kind_has_picture(DestinationKind::Audio));
+    CHECK(destination_kind_has_picture(DestinationKind::Display));
+    CHECK(destination_kind_has_picture(DestinationKind::Ndi));
+    CHECK(destination_kind_has_sound_device(DestinationKind::Audio));
+    CHECK(destination_kind_has_sound_device(DestinationKind::Display));
+    CHECK(destination_kind_has_sound_device(DestinationKind::Window));
+    CHECK_FALSE(destination_kind_has_sound_device(DestinationKind::Ndi));
+    CHECK_FALSE(destination_kind_has_sound_device(DestinationKind::Bmd));
 }
 
 TEST_CASE("An offscreen sink draws no taller than its limit as its canvas changes",
@@ -221,6 +236,8 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
         record("d", "display", {{"video", false}, {"max_height", 720}}),
         record("b", "bmd", {{"max_height", 720}}),
         record("neg", "vcam", {{"max_height", -5}}),
+        // A sound device has no picture, and its sound is always on.
+        record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720}}),
     }));
     const auto find = [&host](const char* id) {
         const auto* d = host.registry().find(QString::fromLatin1(id));
@@ -235,6 +252,15 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
     CHECK(find("d").max_height == 720);
     CHECK(find("b").max_height == 0);
     CHECK(find("neg").max_height == 0);
+    CHECK_FALSE(find("a").video);
+    CHECK(find("a").audio);
+    CHECK(find("a").max_height == 0);
+    // Nor can it be given either.
+    CHECK_FALSE(host.set_destination_format(QStringLiteral("a"), 0, true));
+    CHECK_FALSE(host.last_error().isEmpty());
+    CHECK_FALSE(host.set_destination_audio(QStringLiteral("a"), false));
+    CHECK_FALSE(find("a").video);
+    CHECK(find("a").audio);
 }
 
 TEST_CASE("An audience window draws no taller than its limit, filling its screen",

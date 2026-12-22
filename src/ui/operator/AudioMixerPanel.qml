@@ -7,18 +7,28 @@ import SeventhSlide
 
 // The Audio Mixer panel, after OBS's vertical audio mixer: a Stacks tab with a
 // strip per stack and an Outputs tab with a strip per output, side by side
-// and scrolling sideways. Listen plays on this computer's default sound
-// device. Every change is kept on this computer for the open library as it is
-// made (see mixer_controller.hpp); there is nothing to save. The panel's
-// frame and title are DockPanel's.
+// and scrolling sideways. Listen plays on the sound device Settings' General
+// page chooses, and a line under the strips says which, or that it is off or
+// not connected. Every change is kept on this computer for the open library
+// as it is made (see mixer_controller.hpp); there is nothing to save. The
+// panel's frame and title are DockPanel's.
 Item {
     id: root
+    required property SessionFacade session
     required property ShowConsole show
     /// A change the mixer refused.
     signal failed(string message)
 
     readonly property MixerController mixer: root.show ? root.show.mixer : null
     readonly property bool outputsTab: !!root.mixer && root.mixer.shownTab === "outputs"
+    /// Where Listen plays now.
+    readonly property string listenCaption: {
+        if (root.session.listenOff)
+            return qsTr("Listen: off")
+        if (!root.session.listenPlaying)
+            return qsTr("Listen: not connected")
+        return qsTr("Listen: %1").arg(root.session.listenDeviceName)
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -68,6 +78,25 @@ Item {
                     onFailed: message => root.failed(message)
                 }
             }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Style.border
+        }
+
+        Text {
+            objectName: "listenCaption"
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            text: root.listenCaption
+            color: Style.textCaption
+            font.pixelSize: Style.fontCaption
+            elide: Text.ElideRight
         }
     }
 }

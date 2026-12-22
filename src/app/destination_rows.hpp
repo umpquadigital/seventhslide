@@ -1,10 +1,11 @@
 #pragma once
 
 // The output dialog's rows for render::OutputWindowHost: its destinations, the
-// screens, cameras and DeckLink devices they can point at, the kinds that can
-// be added, and what the NDI and Blackmagic probes found. Each row is a
-// QVariantMap with QML's field names; render answers in its own types.
+// screens, cameras, DeckLink devices and sound devices they can point at, the
+// kinds that can be added, and what the NDI and Blackmagic probes found. Each
+// row is a QVariantMap with QML's field names; render answers in its own types.
 
+#include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/destination.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
@@ -50,9 +51,10 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
                                              double frame_rate);
 
 /// Every kind, in the order the "add destination" menu lists them.
-inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds{
-    render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Ndi,
-    render::DestinationKind::Srt,     render::DestinationKind::Bmd,    render::DestinationKind::Vcam};
+inline constexpr std::array<render::DestinationKind, 7> k_destination_menu_kinds{
+    render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Audio,
+    render::DestinationKind::Ndi,     render::DestinationKind::Srt,    render::DestinationKind::Bmd,
+    render::DestinationKind::Vcam};
 
 /// How the menu and the list show ``kind``: {type, label, hint (what it is
 /// for), icon (Icons' name)}.
@@ -85,7 +87,8 @@ struct BmdKeying {
 /// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
 /// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, and of its kind
 /// modeKey with bmdKeying and premultiplied, audioDevice (a window's with
-/// keepAspect) or stream. Not how it runs (screenLabel, live, closed,
+/// keepAspect) or stream, and a sound device's, display's or window's sound
+/// (``sound_layout_row``). Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.
 [[nodiscard]] QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
                                                   const render::Destination& d, const QString& title);
@@ -118,10 +121,25 @@ struct BmdKeying {
 /// answering), or that there is no card, or is empty when it is ready.
 [[nodiscard]] QVariantMap bmd_runtime_row();
 /// What a display destination's sound can play on, for its dropdown
-/// ({key, label, suggested}): none (key and label "") first, then ``devices``, those
-/// whose names share words with ``screen_label`` (likely the screen's own
-/// HDMI audio) ahead of the rest.
+/// ({key, label, suggested}): none (key and label "") first unless
+/// ``with_none`` is false (a sound device destination, which is its device),
+/// then ``devices``, those whose names share words with ``screen_label``
+/// (likely the screen's own HDMI audio) ahead of the rest.
 [[nodiscard]] QVariantList sound_device_rows(const QString& screen_label,
-                                             const std::vector<audio::DeviceInfo>& devices);
+                                             const std::vector<audio::DeviceInfo>& devices,
+                                             bool with_none = true);
+/// Where a destination's sound lands on its device, as its row says it:
+/// {first (the first channel, from 0), channels (1 or 2), mono, delayMs}.
+[[nodiscard]] QVariantMap sound_layout_row(const audio::SoundLayout& layout);
+/// ``base`` with what ``changes`` gives (``sound_layout_row``'s names), and
+/// normalized; nullopt for a value that is not a number or a switch.
+[[nodiscard]] std::optional<audio::SoundLayout> sound_layout_from(const QVariantMap& changes,
+                                                                  audio::SoundLayout base);
+/// The channels a destination's sound can be put on, for its dropdown
+/// ({key "first:channels", first, channels, label}): each pair (1-2, 3-4,
+/// ...) then each channel alone, up to ``device_channels``, or up to 8 when
+/// it is not known (0). The first pair is always there: it opens as stereo,
+/// which the system plays on any device.
+[[nodiscard]] QVariantList sound_channel_rows(int device_channels);
 
 }  // namespace seventhslide::app

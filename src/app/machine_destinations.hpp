@@ -1,9 +1,10 @@
 #pragma once
 
 // A signage machine's destinations, in the table an output's are in
-// (DestinationEditor): its screens, the NDI® sources it sends and its
-// DeckLink devices, set up once whatever it plays, from any computer of the
-// library, against what the machine last said it has. They are kept in the
+// (DestinationEditor): its screens, its sound devices, the NDI® sources and
+// SRT streams it sends and its DeckLink devices, set up once whatever it
+// plays, from any computer of the library, against what the machine last
+// said it has. They are kept in the
 // library (``signage_destinations``), in the record shape the output host
 // reads, and sync. Nothing of them runs here: a row says what it is set to
 // do, and one on a screen or device the machine has not got is Not
@@ -12,10 +13,11 @@
 //
 // The list keeps render::DestinationRegistry's rules, as an output's does,
 // with the machine as its one output: a title for each, the order they are
-// put in, one destination on a screen or device at a time, an NDI name
-// once. A machine shows a program on screens, NDI and DeckLink devices: no
-// windows, streams or virtual cameras, and it has no Live. Its DeckLink
-// devices send in the mode they pick.
+// put in, one destination on a screen or device at a time (a sound device's
+// whatever kind plays on it), an NDI name once. A machine has no windows or
+// virtual cameras, and no Live. Its DeckLink devices send in the mode they
+// pick; what it can encode a stream with is not known here, so every codec is
+// offered.
 //
 // Seam: Qt Core + Qt Sql through db/.
 
@@ -84,8 +86,8 @@ public:
     void refreshDisplays() override;
     /// ``output_id`` is the machine.
     QVariantList list(const QString& output_id) override;
-    /// On a screen or a DeckLink device of the machine's that none uses, and
-    /// on.
+    /// On a screen, a sound output or a DeckLink device of the machine's
+    /// that none uses, and on.
     QVariantMap add(const QString& output_id, const QString& type) override;
     /// Every program's route to it goes too.
     QString remove(const QString& dest_id) override;
@@ -97,7 +99,8 @@ public:
     /// Refused: a machine has no virtual camera.
     QString setCamera(const QString& dest_id, const QString& device_path) override;
     QString setName(const QString& dest_id, const QString& name) override;
-    /// Display and NDI, and Blackmagic while it has a DeckLink device.
+    /// Display, NDI and SRT; a sound device while it has a sound output,
+    /// and Blackmagic while it has a DeckLink device.
     [[nodiscard]] QVariantList types() const override;
     /// None.
     [[nodiscard]] QVariantList virtualCameras() const override;
@@ -110,14 +113,18 @@ public:
     QString setFrameRate(const QString& dest_id, double frame_rate) override;
     /// Refused: a machine has no window on a desktop.
     QString setKeepAspect(const QString& dest_id, bool keep) override;
-    /// Refused: a machine streams nothing.
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
+    /// Every codec, with no encoder named: the machine's are not known here.
     [[nodiscard]] QVariantList streamCodecs() const override;
+    /// A picture with no width (``sizeOptions``) in a usual output's shape.
     [[nodiscard]] QVariantMap streamRates(const QString& dest_id, int width, int height) const override;
     /// Each usual height, in the shape of whichever output drives it.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
     /// One of the machine's sound outputs, or "".
     QString setAudioDevice(const QString& dest_id, const QString& device_id) override;
+    /// One of the machine's sound outputs.
+    QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
+    QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
     /// The machine's sound outputs, those named like its screen first.
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     /// The machine's own: not known here, so taken to be there.
@@ -152,6 +159,13 @@ private:
     QString change(const QString& dest_id, const std::function<QString(render::Destination&)>& apply);
     /// Switched on, ``d`` takes its screen or device from any other.
     void take_target(const render::Destination& d);
+    /// Sound output ``device_id`` is ``keep_id``'s alone: a sound device
+    /// destination on it is switched off, and a screen's sound on it set to
+    /// none.
+    void take_sound_device(const QString& device_id, const QString& keep_id);
+    /// Another destination plays on ``d``'s target: switched on there, or,
+    /// for a sound device, a screen's sound.
+    [[nodiscard]] bool target_taken(const render::Destination& d) const;
 
     OpenLibrary& library_;
     Machines machines_;

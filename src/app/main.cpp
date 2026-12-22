@@ -23,6 +23,7 @@
 #include "mac_quit.hpp"
 #endif
 
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/tls.hpp>
 #include <seventhslide/machine/run.hpp>
@@ -355,7 +356,8 @@ int main(int argc, char* argv[])
 #if defined(__APPLE__)
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif
-    // Sound to this computer's speakers, and, a minute after starting and then
+    // Sound to this computer's speakers, watching its sound devices so one
+    // plugged back in plays again, and, a minute after starting and then
     // once a day, a look for a newer SeventhSlide on GitHub, and for a newer
     // build of the app's own yt-dlp (which only asks: it installs nothing).
     // Tests never make these calls, so they run the mixer silently on its
@@ -364,6 +366,7 @@ int main(int argc, char* argv[])
     // copy, the updates are left to it: starting them clears the folder its
     // downloads go to.
     if (!check) {
+        session.watch_sound_devices(std::make_unique<seventhslide::audio::DeviceWatch>());
         session.start_listen_device();
         if (!beside_another) {
             session.updates()->start();

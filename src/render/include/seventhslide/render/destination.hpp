@@ -1,9 +1,11 @@
 #pragma once
 
 // One place an output is sent: a screen, a window on the desktop, an NDI
-// source, a DeckLink output, a virtual camera or an SRT stream. The record and what each kind is.
+// source, a DeckLink output, a virtual camera, an SRT stream or a sound
+// device. The record and what each kind is.
 // Seam: Qt Core.
 
+#include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_view.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
@@ -20,16 +22,18 @@ namespace seventhslide::render {
 
 /// What a destination sends its output to.
 /// ``Window`` is an ordinary window on the desktop, which the operator moves
-/// and resizes; ``Display`` covers a whole screen.
-enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window };
+/// and resizes; ``Display`` covers a whole screen. ``Audio`` is a sound
+/// device (a sound card, an audio interface) playing the output's mix alone.
+enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio };
 
 /// Every kind, in ``DestinationKind`` order.
-inline constexpr std::array<DestinationKind, 6> k_destination_kinds{
-    DestinationKind::Display, DestinationKind::Ndi, DestinationKind::Bmd,
-    DestinationKind::Vcam,    DestinationKind::Srt, DestinationKind::Window};
+inline constexpr std::array<DestinationKind, 7> k_destination_kinds{
+    DestinationKind::Display, DestinationKind::Ndi,    DestinationKind::Bmd,
+    DestinationKind::Vcam,    DestinationKind::Srt,    DestinationKind::Window,
+    DestinationKind::Audio};
 
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
-/// "vcam", "srt", "window".
+/// "vcam", "srt", "window", "audio".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
 /// The kind ``name`` names; nullopt for none.
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
@@ -40,6 +44,13 @@ inline constexpr std::array<DestinationKind, 6> k_destination_kinds{
 /// Drawn in a window of its own (a display's over its screen, or a desktop
 /// window), whose sound can play on a device (``audio_device``).
 [[nodiscard]] bool destination_kind_windowed(DestinationKind kind);
+/// Sends pictures: every kind but a sound device, which is its output's mix
+/// alone. One that does not is never given its output's presenter.
+[[nodiscard]] bool destination_kind_has_picture(DestinationKind kind);
+/// Its sound plays on a sound device of its own, placed and delayed as its
+/// ``sound`` says: a sound device's (``target_key``), and a display's or
+/// window's (``audio_device``).
+[[nodiscard]] bool destination_kind_has_sound_device(DestinationKind kind);
 /// This build and machine can add one. Display and Window are always live. Virtual camera
 /// is live on Linux. NDI is live wherever an NDI runtime is installed (see
 /// ndi_runtime.hpp) - SeventhSlide never ships one. Blackmagic is live
@@ -48,6 +59,7 @@ inline constexpr std::array<DestinationKind, 6> k_destination_kinds{
 /// an enabled kind whose destination reports its device missing, the same
 /// shape as a virtual camera with no loopback device. SRT is live where
 /// FFmpeg was built with it (which encoders open is asked when one starts).
+/// A sound device is always live: one not plugged in is a missing device.
 /// Probed at run time.
 [[nodiscard]] bool destination_kind_available(DestinationKind kind);
 /// This build can have a destination of this kind at all, whatever is
@@ -55,6 +67,7 @@ inline constexpr std::array<DestinationKind, 6> k_destination_kinds{
 /// to add; one that came from another computer is still listed, missing.
 [[nodiscard]] bool destination_kind_built(DestinationKind kind);
 /// A destination of this kind can send its output's sound ("Send audio").
+/// Not a sound device: the sound is all it sends.
 [[nodiscard]] bool destination_kind_carries_audio(DestinationKind kind);
 /// A destination of this kind can be drawn smaller than its output (its
 /// ``max_height``), and at a frame rate of its own (``frame_rate``). Not
@@ -93,13 +106,15 @@ struct Destination {
     bool ignore_live = false;
     /// What it sends to, by kind: a screen key for a display, a /dev/video*
     /// path for a virtual camera, the source name for NDI, a DeckLink
-    /// device id for Blackmagic, and for SRT where its stream goes or waits
-    /// (``stream::address_text`` of ``stream``).
+    /// device id for Blackmagic, for SRT where its stream goes or waits
+    /// (``stream::address_text`` of ``stream``), and for a sound device its
+    /// ``audio::playback_devices`` id.
     QString target_key;
     QString name;  // operator title (inspector Name)
     /// The target's own name when last seen, not the operator title: a
     /// screen's QScreen::name() (to find it again after an unplug), or a
-    /// camera's or DeckLink device's label. NDI keeps the source name.
+    /// camera's, DeckLink device's or sound device's label. NDI keeps the
+    /// source name.
     QString label;
     /// "x,y,w,h" logical: a display's screen when last seen, a desktop
     /// window's own place and size, as the operator left it.
@@ -116,7 +131,8 @@ struct Destination {
     bool premultiplied = true;
     /// The kinds ``destination_kind_carries_audio`` names (ndi / bmd / srt /
     /// vcam): send the output's sound from the Audio Mixer with its pictures
-    /// (a virtual camera as a microphone beside it). On unless turned off.
+    /// (a virtual camera as a microphone beside it). On unless turned off;
+    /// always on for a sound device.
     bool audio = true;
     /// The tallest it is drawn (where ``destination_kind_sizable``), in the
     /// shape it would have in full (its ``view``'s part of the output); see
@@ -127,7 +143,7 @@ struct Destination {
     /// composited no more often than the fastest of its destinations.
     double frame_rate = k_default_frame_rate;
     /// ndi: send the picture. Off sends the output's sound alone, and then
-    /// ``audio`` is on.
+    /// ``audio`` is on. Always off for a sound device, which has none.
     bool video = true;
     /// srt: how it streams, and to where.
     stream::StreamSettings stream;
@@ -135,6 +151,9 @@ struct Destination {
     /// output's mix plays on while its window is open, such as the
     /// projector's own HDMI audio. Empty for none.
     QString audio_device;
+    /// audio, display, window: where the mix lands on the sound device's
+    /// channels, and how late (``destination_kind_has_sound_device``).
+    audio::SoundLayout sound;
     /// window: its contents keep the shape of the output's canvas as the
     /// operator resizes it (OutputWindow::set_keep_aspect).
     bool keep_aspect = false;

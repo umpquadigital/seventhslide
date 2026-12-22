@@ -1,10 +1,11 @@
 #pragma once
 
 // What the enabled destinations are drawn on: one audience window per
-// display or desktop window destination, one OffscreenSink per NDI, Blackmagic or virtual
-// camera destination, and the ScenePresenter each output's surfaces share -
-// the operator's in-app preview of the output among them. Frames are
-// presented here and fan out to every surface of their output.
+// display or desktop window destination, one OffscreenSink per NDI, Blackmagic,
+// virtual camera, SRT or sound device destination, and the ScenePresenter each
+// output's surfaces share - the operator's in-app preview of the output among
+// them. Frames are presented here and fan out to every surface of their
+// output; a sound device's sink has no picture, and draws from none.
 //
 // Knows destinations only as they are opened; which ones should be open, and
 // on what, is OutputWindowHost's to decide.
@@ -62,10 +63,10 @@ public:
     /// it.
     void show_desktop_window(const Destination& dest, const QString& output_name,
                              QRect geometry);
-    /// Hand ``sink`` the output's presentation and ``dest``'s format, and
-    /// start it at ``size`` (the whole output's, before its view and its
-    /// limit). Takes ownership; on failure deletes it, sets ``error`` to the
-    /// sink's own and returns false.
+    /// Hand ``sink`` the output's presentation (where its kind has a
+    /// picture) and ``dest``'s format, and start it at ``size`` (the whole
+    /// output's, before its view and its limit). Takes ownership; on failure
+    /// deletes it, sets ``error`` to the sink's own and returns false.
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                   QString& error);
     /// Give ``dest``'s open window or sink its format (``max_height``,
@@ -93,7 +94,8 @@ public:
     [[nodiscard]] OffscreenSink* sink(const QString& dest_id) const;
     /// ``dest`` is drawing: its window is open, or its sink is live.
     [[nodiscard]] bool is_live(const Destination& dest) const;
-    /// Something draws ``output_id``: a window, or a live sink.
+    /// Something sends ``output_id``: a window, or a live sink (a sound
+    /// device's too).
     [[nodiscard]] bool is_open(const QString& output_id) const;
     /// The window of a destination of ``output_id``; null when none is open.
     [[nodiscard]] OutputWindow* window_for_output(const QString& output_id) const;
@@ -163,6 +165,8 @@ private:
     struct Sink {
         OffscreenSink* sink = nullptr;
         QString output_id;
+        /// It draws from its output's presenter (destination_kind_has_picture).
+        bool picture = true;
     };
 
     /**
@@ -178,7 +182,8 @@ private:
     /// no preview holds it.
     void release_presenter_if_unused(const QString& output_id);
     [[nodiscard]] bool has_output_window(const QString& output_id) const;
-    /// Live offscreen sinks (every type) whose destination feeds ``output_id``.
+    /// Live offscreen sinks with a picture whose destination feeds
+    /// ``output_id``.
     [[nodiscard]] QVector<OffscreenSink*> live_sinks(const QString& output_id) const;
     /// Stop ``win`` drawing and delete it once control is back in the event
     /// loop (see the definition for why never at once).

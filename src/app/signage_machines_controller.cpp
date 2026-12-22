@@ -209,11 +209,17 @@ try {
     const auto& destinations = list.all();
     const auto titles = list.titles();
     auto routes = repo.load_routes(program_id, m);
-    // Never sent there: each destination takes the output in its place, in
-    // order, until either runs out.
-    if (routes.empty()) {
-        for (qsizetype i = 0; i < destinations.size() && std::cmp_less(i, outputs.size()); ++i) {
-            routes.emplace(destinations[i].id.toStdString(), outputs[static_cast<std::size_t>(i)].id);
+    // Never sent there: each destination with a picture takes the output in
+    // its place among them, in order, until either runs out; a sound device
+    // plays the first output's sound.
+    if (routes.empty() && !outputs.empty()) {
+        std::size_t next = 0;
+        for (const auto& d : destinations) {
+            if (!render::destination_kind_has_picture(d.kind)) {
+                routes.emplace(d.id.toStdString(), outputs.front().id);
+            } else if (next < outputs.size()) {
+                routes.emplace(d.id.toStdString(), outputs[next++].id);
+            }
         }
     }
     QVariantList output_list;

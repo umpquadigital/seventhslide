@@ -224,14 +224,11 @@ ModalWindow {
 
     /// The fields that wait for Save, those that differ from what was read.
     function changedSettings() {
-        const fields = {
-            organizationName: generalState.organizationName,
-            ccliLicenceNumber: generalState.ccli,
-            themePriority: generalState.priority,
+        const fields = Object.assign(generalState.fields(), {
             remoteEnabled: remoteState.remoteOn,
             remotePin: remoteState.remotePin,
             remotePort: remoteState.remotePort
-        }
+        })
         const changed = {}
         for (const key in fields) {
             if (JSON.stringify(fields[key]) !== JSON.stringify(root.loadedSettings[key]))

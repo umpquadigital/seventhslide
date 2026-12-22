@@ -213,15 +213,18 @@ TEST_CASE("A machine's destinations are set up once, against what it last said i
         return QVariantMap{};
     };
 
-    // What it can have: screens, NDI sources, and a DeckLink device as it
-    // has one; never a window, a stream or a virtual camera, nor Live.
+    // What it can have: screens, NDI sources and streams, and a sound device
+    // and a DeckLink device as it has them; never a window or a virtual
+    // camera, nor Live.
     QStringList kinds;
     for (const auto& v : editor.types()) {
         if (v.toMap().value(QStringLiteral("available")).toBool()) {
             kinds << v.toMap().value(QStringLiteral("type")).toString();
         }
     }
-    CHECK(kinds == QStringList{QStringLiteral("display"), QStringLiteral("ndi"), QStringLiteral("bmd")});
+    CHECK(kinds
+          == QStringList{QStringLiteral("display"), QStringLiteral("audio"), QStringLiteral("ndi"),
+                         QStringLiteral("srt"), QStringLiteral("bmd")});
     CHECK(editor.add(machine, QStringLiteral("vcam")).contains(QStringLiteral("error")));
     CHECK_FALSE(editor.local());
 
@@ -393,6 +396,160 @@ TEST_CASE("A machine's destinations table is told of each edit once", "[app][sig
     CHECK(changed.size() == 4);
 }
 
+TEST_CASE("A machine's sound devices play on its sound outputs, one destination's sound on each",
+          "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& machines = *facade.signageMachines();
+    SignageRepository repo(*facade.open_library().database());
+    seventhslide::model::SignageMachine lobby;
+    lobby.machine_id = "lobby";
+    lobby.name = "Lobby screen";
+    lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
+    lobby.reported_at = "2026-11-30T09:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    const auto machine = QStringLiteral("lobby");
+    auto& editor = *machines.destinationEditor();
+    editor.setMachine(machine);
+    const auto row = [&](const QString& id) {
+        for (const auto& v : editor.list(machine)) {
+            if (v.toMap().value(QStringLiteral("id")) == id) {
+                return v.toMap();
+            }
+        }
+        return QVariantMap{};
+    };
+    const auto type_row = [&](const char* type) {
+        for (const auto& v : editor.types()) {
+            if (v.toMap().value(QStringLiteral("type")).toString() == QLatin1String(type)) {
+                return v.toMap();
+            }
+        }
+        return QVariantMap{};
+    };
+
+    // No sound output said: none to add, and why.
+    CHECK_FALSE(type_row("audio").value(QStringLiteral("available")).toBool());
+    CHECK_FALSE(type_row("audio").value(QStringLiteral("unavailable")).toString().isEmpty());
+    CHECK(editor.add(machine, QStringLiteral("audio")).contains(QStringLiteral("error")));
+
+    lobby.hardware.sound = {{"hdmi-0", "HDMI"}, {"usb-0", "USB interface"}};
+    lobby.reported_at = "2026-11-30T10:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    CHECK(type_row("audio").value(QStringLiteral("available")).toBool());
+
+    // A screen's sound on one; a sound device goes on the other, and on.
+    const auto screen = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
+    REQUIRE(editor.setAudioDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    const auto desk = editor.add(machine, QStringLiteral("audio")).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(desk.isEmpty());
+    CHECK(row(desk).value(QStringLiteral("targetKey")) == QStringLiteral("usb-0"));
+    CHECK(row(desk).value(QStringLiteral("screenLabel")) == QStringLiteral("USB interface"));
+    CHECK(row(desk).value(QStringLiteral("enabled")).toBool());
+    CHECK_FALSE(row(desk).value(QStringLiteral("missing")).toBool());
+    CHECK_FALSE(row(desk).value(QStringLiteral("video")).toBool());
+    // Its devices are the machine's, with no None: it is its device.
+    CHECK(editor.soundDevices(desk).size() == 2);
+    CHECK(editor.soundDevices(screen).size() == 3);
+    CHECK_FALSE(editor.setSoundDevice(desk, QStringLiteral("spdif")).isEmpty());
+    CHECK_FALSE(editor.setSoundDevice(screen, QStringLiteral("usb-0")).isEmpty());
+
+    // Its layout, kept with it; one a screen's sound has too.
+    CHECK(editor.setSoundLayout(desk, {{QStringLiteral("first"), 2}, {QStringLiteral("delayMs"), 80}}).isEmpty());
+    const auto layout = row(desk).value(QStringLiteral("sound")).toMap();
+    CHECK(layout.value(QStringLiteral("first")) == 2);
+    CHECK(layout.value(QStringLiteral("channels")) == 2);
+    CHECK(layout.value(QStringLiteral("delayMs")) == 80);
+    CHECK(editor.setSoundLayout(screen, {{QStringLiteral("mono"), true}}).isEmpty());
+    CHECK(row(screen).value(QStringLiteral("sound")).toMap().value(QStringLiteral("mono")).toBool());
+    CHECK_FALSE(editor.setSoundLayout(desk, {{QStringLiteral("delayMs"), QStringLiteral("soon")}}).isEmpty());
+    const auto records = repo.load_machine_destinations("lobby");
+    REQUIRE(records.size() == 2);
+    CHECK(records.at(1).value("sound", nlohmann::json::object()).value("delay_ms", 0) == 80);
+
+    // One destination's sound on a device: the sound device moved to the
+    // screen's takes it from the screen, and the screen's back takes it
+    // from the sound device.
+    CHECK(editor.setSoundDevice(desk, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK(row(screen).value(QStringLiteral("audioDevice")).toString().isEmpty());
+    CHECK(row(desk).value(QStringLiteral("enabled")).toBool());
+    CHECK(editor.setAudioDevice(screen, QStringLiteral("hdmi-0")).isEmpty());
+    CHECK_FALSE(row(desk).value(QStringLiteral("enabled")).toBool());
+    CHECK(editor.setEnabled(desk, true).isEmpty());
+    CHECK(row(screen).value(QStringLiteral("audioDevice")).toString().isEmpty());
+
+    // A sound output it no longer says it has is not connected.
+    lobby.hardware.sound = {{"usb-0", "USB interface"}};
+    lobby.reported_at = "2026-11-30T11:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    CHECK(row(desk).value(QStringLiteral("missing")).toBool());
+}
+
+TEST_CASE("A machine's SRT streams are set as this computer's are", "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& machines = *facade.signageMachines();
+    SignageRepository repo(*facade.open_library().database());
+    seventhslide::model::SignageMachine lobby;
+    lobby.machine_id = "lobby";
+    lobby.name = "Lobby screen";
+    lobby.reported_at = "2026-11-30T09:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    const auto machine = QStringLiteral("lobby");
+    auto& editor = *machines.destinationEditor();
+    editor.setMachine(machine);
+    const auto row = [&](const QString& id) {
+        for (const auto& v : editor.list(machine)) {
+            if (v.toMap().value(QStringLiteral("id")) == id) {
+                return v.toMap();
+            }
+        }
+        return QVariantMap{};
+    };
+
+    const auto first = editor.add(machine, QStringLiteral("srt")).value(QStringLiteral("id")).toString();
+    const auto second = editor.add(machine, QStringLiteral("srt")).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(first.isEmpty());
+    REQUIRE_FALSE(second.isEmpty());
+    // Each waits on a port of its own, on; an address is never missing.
+    CHECK(row(first).value(QStringLiteral("enabled")).toBool());
+    CHECK(row(second).value(QStringLiteral("enabled")).toBool());
+    CHECK(row(first).value(QStringLiteral("targetKey")) != row(second).value(QStringLiteral("targetKey")));
+    CHECK_FALSE(row(first).value(QStringLiteral("missing")).toBool());
+
+    // Sent to a receiver, as the editor sends it; what it cannot be is refused.
+    CHECK(editor.setStream(first, {{QStringLiteral("mode"), QStringLiteral("caller")},
+                                   {QStringLiteral("host"), QStringLiteral("studio.local")},
+                                   {QStringLiteral("port"), 9000}})
+              .isEmpty());
+    const auto stream = row(first).value(QStringLiteral("stream")).toMap();
+    CHECK(stream.value(QStringLiteral("mode")) == QStringLiteral("caller"));
+    CHECK(row(first).value(QStringLiteral("targetKey")) == stream.value(QStringLiteral("address")));
+    CHECK_FALSE(editor.setStream(first, {{QStringLiteral("port"), 0}}).isEmpty());
+    CHECK_FALSE(editor.setStream(first, {{QStringLiteral("codec"), QStringLiteral("mpeg2")}}).isEmpty());
+    // The machine's encoders are not known here: every codec is offered, and
+    // its rates are those of a usual output's shape.
+    CHECK(editor.streamCodecs().size() == 2);
+    CHECK(editor.streamRates(first, 0, 1080).value(QStringLiteral("auto")).toInt()
+          == editor.streamRates(first, 1920, 1080).value(QStringLiteral("auto")).toInt());
+
+    // One stream to a receiver: the second sent there too takes it.
+    CHECK(editor.setStream(second, {{QStringLiteral("mode"), QStringLiteral("caller")},
+                                    {QStringLiteral("host"), QStringLiteral("studio.local")},
+                                    {QStringLiteral("port"), 9000}})
+              .isEmpty());
+    CHECK_FALSE(row(first).value(QStringLiteral("enabled")).toBool());
+    CHECK(row(second).value(QStringLiteral("enabled")).toBool());
+}
+
 TEST_CASE("Sending a program asks which output drives each destination, and what shows each device specific "
           "live source",
           "[app][signage]")
@@ -537,6 +694,45 @@ TEST_CASE("Sending a program asks which output drives each destination, and what
     REQUIRE(machines.destinationEditor()->remove(dests.at(1)).isEmpty());
     CHECK(repo.load_routes(program, "lobby").empty());
     machines.set_network({});
+}
+
+TEST_CASE("Never sent there, a sound device plays the first output and the screens take the outputs in turn",
+          "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& machines = *facade.signageMachines();
+    SignageRepository repo(*facade.open_library().database());
+    seventhslide::model::SignageMachine lobby;
+    lobby.machine_id = "lobby";
+    lobby.name = "Lobby screen";
+    lobby.hardware.displays = {{"serial:L1", "Screen 1", 1920, 1080}, {"serial:L2", "Screen 2", 1920, 1080}};
+    lobby.hardware.sound = {{"usb-0", "USB interface"}};
+    lobby.reported_at = "2026-11-30T09:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    const auto machine = QStringLiteral("lobby");
+    REQUIRE_FALSE(add_to(machines, machine, QStringLiteral("display")).isEmpty());
+    REQUIRE_FALSE(add_to(machines, machine, QStringLiteral("audio")).isEmpty());
+    REQUIRE_FALSE(add_to(machines, machine, QStringLiteral("display")).isEmpty());
+
+    const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
+    auto outputs = repo.load_outputs(program);
+    REQUIRE(outputs.size() == 1);
+    const auto side = seventhslide::theme::new_output("Side", outputs, seventhslide::model::new_program_output_id());
+    outputs.push_back(side);
+    repo.save_outputs(program, outputs);
+
+    const auto planned = machines.sendPlan(program, machine).value(QStringLiteral("destinations")).toList();
+    REQUIRE(planned.size() == 3);
+    const auto output_of = [&planned](int i) {
+        return planned.at(i).toMap().value(QStringLiteral("output")).toString().toStdString();
+    };
+    CHECK(planned.at(1).toMap().value(QStringLiteral("type")) == QStringLiteral("audio"));
+    CHECK(output_of(0) == outputs.front().id);
+    CHECK(output_of(1) == outputs.front().id);
+    CHECK(output_of(2) == side.id);
 }
 
 TEST_CASE("An editor sends any machine of the library a program, and sees what it was sent against what it plays",

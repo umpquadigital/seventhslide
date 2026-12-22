@@ -290,6 +290,7 @@ Window {
 
                     AudioMixerPanel {
                         anchors.fill: parent
+                        session: root.session
                         show: root.show
                         onFailed: message => operationErrorDialog.ask(message)
                     }

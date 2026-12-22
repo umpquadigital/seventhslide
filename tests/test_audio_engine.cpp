@@ -2,14 +2,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_wait.hpp"
+#include "../src/audio/devices_internal.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/audio/device_sink.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/audio/pipewire_source.hpp>
+#include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/media/audio_levels.hpp>
 
 #include <QFile>
@@ -26,7 +29,9 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -1792,6 +1797,142 @@ TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
     engine.mixer().remove_source(&source);
 }
 
+TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its timer",
+          "[audio][engine][listen]")
+{
+    using Backend = audio::AudioEngine::Backend;
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    audio::AudioEngine engine(Backend::Null);
+    ConstSource source(0.1f, 0.1f);
+    engine.mixer().set_routing({{"main"}, {}});
+    engine.mixer().add_source("main", &source);
+    const auto keeps_time = [&] {
+        const int at = source.reads;
+        return wait_until([&] { return source.reads >= at + 5; });
+    };
+
+    // The system's default, with none chosen.
+    REQUIRE(engine.start());
+    CHECK(engine.listen_playing());
+    CHECK(engine.device_name() == devices.front().name);
+
+    // A device that is not there leaves Listen silent, never on the default,
+    // and the timer keeps the time.
+    CHECK_FALSE(engine.start({.key = "unplugged-headphones"}));
+    CHECK(engine.running());
+    CHECK(engine.device_name().empty());
+    CHECK_FALSE(engine.listen_playing());
+    REQUIRE(keeps_time());
+    CHECK_FALSE(engine.retry_listen_device());
+    CHECK(engine.device_name().empty());
+
+    // Off: the timer, and nothing to try again.
+    CHECK_FALSE(engine.start({.off = true, .key = devices.front().id}));
+    CHECK(engine.device_name().empty());
+    CHECK_FALSE(engine.listen_playing());
+    REQUIRE(keeps_time());
+    CHECK_FALSE(engine.retry_listen_device());
+    CHECK(engine.device_name().empty());
+
+    // A device chosen by its id.
+    REQUIRE(engine.start({.key = devices.front().id}));
+    CHECK(engine.device_name() == devices.front().name);
+    CHECK(engine.listen_playing());
+    REQUIRE(keeps_time());
+    CHECK(engine.retry_listen_device());
+
+    // Unplugged, it stops playing, and the timer keeps the time; tried again
+    // once it is back, it plays.
+    engine.stop_device_for_tests();
+    REQUIRE(wait_until([&] { return !engine.listen_playing(); }));
+    REQUIRE(keeps_time());
+    REQUIRE(engine.retry_listen_device());
+    CHECK(engine.listen_playing());
+    REQUIRE(keeps_time());
+
+    // On the timer alone Listen is off: nothing is opened.
+    engine.start_timer();
+    CHECK_FALSE(engine.retry_listen_device());
+    CHECK(engine.device_name().empty());
+    engine.stop();
+    CHECK_FALSE(engine.listen_playing());
+    engine.mixer().remove_source(&source);
+}
+
+namespace {
+
+/// Counts an output's blocks, and the longest wait between two.
+class CountingSink final : public audio::OutputAudioSink {
+public:
+    void push(const float* /*frames*/, std::size_t /*count*/) override
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (pushes > 0) {
+            const auto gap = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_);
+            longest_gap_ms = std::max<long long>(longest_gap_ms, gap.count());
+        }
+        last_ = now;
+        ++pushes;
+    }
+    std::atomic<int> pushes{0};
+    std::atomic<long long> longest_gap_ms{0};
+
+private:
+    std::chrono::steady_clock::time_point last_;
+};
+
+} // namespace
+
+TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in real time",
+          "[audio][engine][listen]")
+{
+    using Backend = audio::AudioEngine::Backend;
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    CountingSink sink;
+    audio::AudioEngine engine(Backend::Null);
+    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
+    REQUIRE(engine.mixer().add_sink("out", &sink));
+
+    // Stopped, a change waits for start to name the device.
+    engine.set_listen_device({.key = devices.front().id});
+    CHECK_FALSE(engine.running());
+    CHECK(engine.device_name().empty());
+
+    REQUIRE(engine.start());
+    REQUIRE(wait_until([&] { return sink.pushes >= 10; }));
+    // Device to timer, timer to device, device to device, and to one not
+    // there: each time the output goes on getting a block every 10 ms, from
+    // one clock at a time.
+    const std::vector<audio::ListenDevice> turns = {
+        {.off = true}, {.key = devices.front().id}, {}, {.key = "unplugged-headphones"},
+        {.key = devices.front().id}, {}};
+    const auto from = std::chrono::steady_clock::now();
+    const int first = sink.pushes;
+    for (const auto& turn : turns) {
+        engine.set_listen_device(turn);
+        CHECK(engine.running());
+        const bool plays = !turn.off && turn.key != "unplugged-headphones";
+        CHECK(engine.listen_playing() == plays);
+        CHECK(engine.device_name() == (plays ? devices.front().name : std::string()));
+        const int at = sink.pushes;
+        REQUIRE(wait_until([&] { return sink.pushes >= at + 20; }));
+    }
+    const int blocks = sink.pushes - first;
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - from)
+                                .count();
+    INFO(blocks << " blocks in " << elapsed_ms << " ms; the longest wait for one "
+                << sink.longest_gap_ms << " ms");
+    // One block in 10 ms. Both clocks mixing at once would make two: a
+    // quarter over, and a block or two each time a device starts (it fills
+    // its buffer), is all the handovers may add.
+    CHECK(blocks <= elapsed_ms / 8 + 3 * static_cast<long long>(turns.size()));
+    engine.stop();
+    engine.mixer().remove_sink(&sink);
+}
+
 // --- DeviceSink ---------------------------------------------------------------
 
 TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][device]")
@@ -1862,6 +2003,258 @@ TEST_CASE("DeviceSink stays silent on a device that is not there", "[audio][devi
     std::vector<float> listen(audio::k_block_frames * audio::k_channels);
     mixer.process(listen.data(), audio::k_block_frames);
     CHECK(sink.buffer().fill() == 0);
+}
+
+TEST_CASE("SoundLayout: stereo on time by default, and each field brought into range",
+          "[audio][device][layout]")
+{
+    CHECK(audio::SoundLayout{}.is_default());
+    CHECK(audio::SoundLayout{}.normalized().is_default());
+    CHECK_FALSE(audio::SoundLayout{.delay_ms = 20}.is_default());
+    CHECK_FALSE(audio::SoundLayout{.mono = true}.is_default());
+    CHECK_FALSE(audio::SoundLayout{.first_channel = 2}.is_default());
+
+    CHECK(audio::SoundLayout{.first_channel = -3, .channels = 7, .mono = true, .delay_ms = 5000}
+              .normalized()
+          == audio::SoundLayout{.first_channel = 0, .channels = 2, .mono = true, .delay_ms = 1000});
+    // A single channel is summed already: never mono.
+    CHECK(audio::SoundLayout{.first_channel = 5, .channels = 0, .mono = true, .delay_ms = -1}
+              .normalized()
+          == audio::SoundLayout{.first_channel = 5, .channels = 1, .mono = false, .delay_ms = 0});
+    const auto beyond =
+        audio::SoundLayout{.first_channel = std::numeric_limits<int>::max()}.normalized();
+    CHECK(beyond.first_channel + beyond.channels <= 256);
+}
+
+TEST_CASE("DeviceSink writes the mix to a pair or one channel, mono or not, silence elsewhere",
+          "[audio][device][layout]")
+{
+    // Two frames: (0.5, -0.25), (0.75, 0.25).
+    const std::vector<float> stereo = {0.5f, -0.25f, 0.75f, 0.25f};
+    const auto write = [&](int channels, const audio::SoundLayout& layout) {
+        std::vector<float> out(2 * static_cast<std::size_t>(channels), 9.0f);
+        audio::write_layout(stereo.data(), 2, out.data(), channels, layout);
+        return out;
+    };
+    // Stereo on a stereo device: as it came.
+    CHECK(write(2, {}) == stereo);
+    // Channels 3-4 of four.
+    CHECK(write(4, {.first_channel = 2})
+          == std::vector<float>{0, 0, 0.5f, -0.25f, 0, 0, 0.75f, 0.25f});
+    // Mono: both sides summed, on both of the pair.
+    CHECK(write(4, {.first_channel = 2, .mono = true})
+          == std::vector<float>{0, 0, 0.125f, 0.125f, 0, 0, 0.5f, 0.5f});
+    // Channel 4 alone carries both sides summed.
+    CHECK(write(4, {.first_channel = 3, .channels = 1})
+          == std::vector<float>{0, 0, 0, 0.125f, 0, 0, 0, 0.5f});
+    // Channels 4-5 of four are not there: silence, not a pair cut in half.
+    CHECK(write(4, {.first_channel = 3}) == std::vector<float>(8, 0.0f));
+    CHECK(write(2, {.first_channel = 2, .channels = 1}) == std::vector<float>(4, 0.0f));
+}
+
+TEST_CASE("DeviceSink's delay holds the sound back by its length, silence first",
+          "[audio][device][layout]")
+{
+    constexpr std::size_t frames = 250;
+    constexpr std::size_t held = 100;
+    std::vector<float> in(frames * audio::k_channels);
+    for (std::size_t f = 0; f < frames; ++f) {
+        in[f * 2] = static_cast<float>(f + 1);
+        in[f * 2 + 1] = -static_cast<float>(f + 1);
+    }
+    audio::DelayLine delay;
+    delay.reset(held);
+    auto out = in;
+    // In pieces as uneven as a device asks for them.
+    std::size_t at = 0;
+    for (const std::size_t piece : {7u, 93u, 1u, 149u}) {
+        delay.process(out.data() + at * audio::k_channels, piece);
+        at += piece;
+    }
+    REQUIRE(at == frames);
+    for (std::size_t f = 0; f < frames; ++f) {
+        INFO("frame " << f);
+        const float left = f < held ? 0.0f : in[(f - held) * 2];
+        REQUIRE(out[f * 2] == left);
+        REQUIRE(out[f * 2 + 1] == -left);
+    }
+
+    // None: the sound passes untouched.
+    delay.reset(0);
+    out = in;
+    delay.process(out.data(), frames);
+    CHECK(out == in);
+}
+
+TEST_CASE("DeviceSink opens a layout's channels, and says when they are not on the device",
+          "[audio][device][layout]")
+{
+    using Backend = audio::AudioEngine::Backend;
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    const auto& id = devices.front().id;
+    audio::Mixer mixer;
+    mixer.set_routing({{"main"}, {{"out", {"main"}}}});
+    audio::DeviceSink sink(Backend::Null);
+
+    // The default opens stereo; the null device has two channels of its own.
+    REQUIRE(sink.start(mixer, "out", id));
+    CHECK(sink.device_channels() == 2);
+    CHECK(sink.layout_fits());
+    REQUIRE(sink.start(mixer, "out", id, {.mono = true, .delay_ms = 250}));
+    CHECK(sink.layout_fits());
+    // Channel 2 alone, at the device's own channel count.
+    REQUIRE(sink.start(mixer, "out", id, {.first_channel = 1, .channels = 1, .delay_ms = 30}));
+    CHECK(sink.running());
+    CHECK(sink.device_channels() == 2);
+    CHECK(sink.layout_fits());
+    // Channels 3-4 are not there: it opens, and plays silence.
+    REQUIRE(sink.start(mixer, "out", id, {.first_channel = 2}));
+    CHECK(sink.running());
+    CHECK_FALSE(sink.layout_fits());
+    REQUIRE(wait_until([&] { return sink.frames_played() > 0; }));
+
+    sink.stop();
+    CHECK(sink.device_channels() == 0);
+    CHECK(sink.layout_fits());
+}
+
+TEST_CASE("DeviceSink stops running when its device stops asking, and runs once started again",
+          "[audio][device]")
+{
+    using Backend = audio::AudioEngine::Backend;
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    audio::Mixer mixer;
+    mixer.set_routing({{"main"}, {{"out", {"main"}}}});
+    audio::DeviceSink sink(Backend::Null);
+    const audio::SoundLayout layout{.first_channel = 1, .channels = 1};
+
+    REQUIRE(sink.start(mixer, "out", devices.front().id, layout));
+    REQUIRE(wait_until([&] { return sink.frames_played() > audio::k_block_frames; }));
+    CHECK(sink.running());
+
+    // Unplugged: PulseAudio says nothing, the device only stops asking.
+    sink.stop_device_for_tests();
+    REQUIRE(wait_until([&] { return !sink.running(); }));
+    CHECK(sink.device_name() == devices.front().name);
+
+    // Back, and started again.
+    REQUIRE(sink.start(mixer, "out", devices.front().id, layout));
+    REQUIRE(wait_until([&] { return sink.frames_played() > audio::k_block_frames; }));
+    CHECK(sink.running());
+    sink.stop();
+    CHECK_FALSE(sink.running());
+}
+
+TEST_CASE("A WASAPI endpoint id is read as UTF-8", "[audio][device]")
+{
+    const char16_t id[8] = {u'{', u'0', u'.', 0xD83C, 0xDFB5, 0xD800, u'}', 0};
+    CHECK(audio::utf8_of_utf16(id, std::size(id)) == "{0.\xF0\x9F\x8E\xB5\xEF\xBF\xBD}");
+    // At most what it holds, with no 0 at its end.
+    CHECK(audio::utf8_of_utf16(id, 2) == "{0");
+}
+
+// --- DeviceWatch --------------------------------------------------------------
+
+TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
+          "[audio][device][watch]")
+{
+    using Devices = std::vector<audio::DeviceInfo>;
+    std::mutex mu;
+    std::optional<Devices> found = Devices{{"hdmi", "Projector", false}, {"usb", "Desk", true}};
+    std::atomic<int> listings{0};
+    const auto find = [&](std::optional<Devices> next) {
+        std::lock_guard lock(mu);
+        found = std::move(next);
+    };
+    audio::DeviceWatch watch(
+        [&] {
+            std::lock_guard lock(mu);
+            ++listings;
+            return found;
+        },
+        5ms);
+
+    // The first listing is a change from nothing known.
+    REQUIRE(wait_until([&] { return watch.generation() == 1; }));
+    CHECK(watch.devices().size() == 2);
+    CHECK(watch.find("hdmi").has_value());
+    CHECK(watch.find("usb").has_value());
+    CHECK_FALSE(watch.find("Projector").has_value());
+
+    // Told on the watch's thread, which may read the watch.
+    std::atomic<int> told{0};
+    std::atomic<std::size_t> seen{0};
+    watch.set_on_change([&] {
+        seen = watch.devices().size();
+        ++told;
+    });
+
+    // Unplugged.
+    find(Devices{{"usb", "Desk", true}});
+    REQUIRE(wait_until([&] { return told == 1; }));
+    CHECK(seen == 1);
+    CHECK(watch.generation() == 2);
+    CHECK_FALSE(watch.find("hdmi").has_value());
+
+    // A new name is no change of devices.
+    find(Devices{{"usb", "Desk speakers", true}});
+    const int at = listings;
+    REQUIRE(wait_until([&] { return listings >= at + 2; }));
+    CHECK(watch.generation() == 2);
+    CHECK(told == 1);
+    CHECK(watch.find("usb")->name == "Desk speakers");
+
+    // A new system default is: Listen on the default plays elsewhere.
+    find(Devices{{"usb", "Desk speakers", false}});
+    REQUIRE(wait_until([&] { return told == 2; }));
+    CHECK(watch.generation() == 3);
+
+    // The sound server restarts: the listing fails, then finds them again.
+    find(std::nullopt);
+    REQUIRE(wait_until([&] { return told == 3; }));
+    CHECK(watch.generation() == 4);
+    CHECK(watch.devices().empty());
+    CHECK_FALSE(watch.find("usb").has_value());
+    find(Devices{{"usb", "Desk", true}});
+    REQUIRE(wait_until([&] { return told == 4; }));
+    CHECK(watch.generation() == 5);
+    CHECK(watch.find("usb").has_value());
+
+    // Once replaced, the call is not made again.
+    watch.set_on_change({});
+    find(Devices{});
+    REQUIRE(wait_until([&] { return watch.generation() == 6; }));
+    CHECK(told == 4);
+}
+
+TEST_CASE("DeviceWatch lists the system's devices, and stops without waiting for its next look",
+          "[audio][device][watch]")
+{
+    using Backend = audio::AudioEngine::Backend;
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    {
+        audio::DeviceWatch watch(Backend::Null);
+        REQUIRE(wait_until([&] { return watch.generation() == 1; }));
+        CHECK(watch.find(devices.front().id).has_value());
+        CHECK(watch.devices().front().name == devices.front().name);
+    }
+
+    std::atomic<int> listings{0};
+    const auto made = std::chrono::steady_clock::now();
+    {
+        audio::DeviceWatch watch(
+            [&] {
+                ++listings;
+                return std::optional<std::vector<audio::DeviceInfo>>{std::in_place};
+            },
+            std::chrono::hours(1));
+        REQUIRE(wait_until([&] { return watch.generation() == 1; }));
+    }
+    CHECK(listings == 1);
+    CHECK(std::chrono::steady_clock::now() - made < 30s);
 }
 
 // --- PipeWireSource -----------------------------------------------------------

@@ -12,6 +12,7 @@
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 
@@ -312,6 +313,32 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     CHECK_FALSE(mixer.meters_running());
     ui.dock_layout()->setShown(QStringLiteral("mixer"), true);
     REQUIRE(QTest::qWaitFor([&] { return mixer.meters_running(); }, 2000));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("The Audio Mixer says where Listen plays", "[ui][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    forget_tab();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    QQuickItem* panel = dock_panel(ui, QStringLiteral("mixer"));
+    const auto says = [&](const char* caption) {
+        return seventhslide::test::wait_until([&] {
+            return seventhslide::test::visible_text_under(panel, QString::fromUtf8(caption))
+                   != nullptr;
+        });
+    };
+
+    // A test's mixer keeps to its timer: no device plays Listen.
+    CHECK(says("Listen: not connected"));
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenOff"), true}}).isEmpty());
+    CHECK(says("Listen: off"));
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenOff"), false}}).isEmpty());
+    CHECK(says("Listen: not connected"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

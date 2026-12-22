@@ -369,6 +369,8 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
     CHECK(label("ndi") == QStringLiteral("NDI"));
     CHECK(label("bmd") == QStringLiteral("Blackmagic"));
     CHECK(label("vcam") == QStringLiteral("Virtual camera"));
+    CHECK(label("audio") == QStringLiteral("Sound device"));
+    CHECK(icon("audio") == QStringLiteral("audio"));
     CHECK(icon("display") == QStringLiteral("display"));
     CHECK(icon("ndi") == QStringLiteral("ndi"));
     CHECK(icon("bmd") == QStringLiteral("bmd"));

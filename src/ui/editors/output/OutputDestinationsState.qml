@@ -2,7 +2,7 @@ import QtQuick
 import SeventhSlide
 
 // The destinations table (DestinationsTable): where an output is sent
-// (screens, desktop windows, NDI, SRT streams, Blackmagic, virtual cameras),
+// (screens, windows, sound devices, NDI, SRT, Blackmagic, virtual cameras),
 // adding and removing them, and the targets a destination's menu picks from,
 // for the Output window's Destinations page (a show's, ``show.destinations``)
 // and a signage machine's (MachineDestinations). Every change persists at
@@ -53,9 +53,9 @@ QtObject {
     property var bmdDevices: []
     property var bmdModes: []
     property var cameras: []
-    /// What the selected display's or window's sound can play on ({key,
-    /// label, suggested}), none first. Asked for when one is selected or its
-    /// menu opens: listing the devices asks the sound system.
+    /// What the selected display's, window's or sound device's sound can
+    /// play on ({key, label, suggested}), a display's or window's none first.
+    /// Read again when one is selected or its menu opens.
     property var soundDevices: []
     onOutputIdChanged: state.soundDevices = []
     onSelectedDestIdChanged: {
@@ -135,35 +135,45 @@ QtObject {
         state.loadSoundDevices()
     }
 
-    /// The selected destination's sound devices, when it is a display or a
-    /// window.
+    /// The selected destination's sound devices, when it has a device.
     function loadSoundDevices() {
         const dest = state.selectedDestination()
         state.soundDevices = state.editor && state.destHasSoundDevice(dest)
                              ? (state.editor.soundDevices(dest.id) || []) : []
     }
 
-    /// ``dest`` has a window whose sound plays on a device of its own (a
-    /// display or a window), rather than sent with its picture.
+    /// ``dest``'s sound plays on a device of its own (a display's or
+    /// window's, or a sound device's), rather than sent with its picture.
     function destHasSoundDevice(dest) {
-        return !!dest && (dest.type === "display" || dest.type === "window")
-    }
-
-    /// The sound device a display or window plays on, as its field shows it.
-    function destSoundLabel(dest) {
-        if (!dest || !dest.audioDevice)
-            return qsTr("None")
-        for (let i = 0; i < state.soundDevices.length; ++i) {
-            if (state.soundDevices[i].key === dest.audioDevice)
-                return state.soundDevices[i].label
-        }
-        return qsTr("Not connected")
+        return !!dest && (dest.type === "display" || dest.type === "window" || dest.type === "audio")
     }
 
     function setDestinationAudioDevice(id, key) {
         if (!state.editor || !id)
             return false
         return state.applyDestPick(state.edit(() => state.editor.setAudioDevice(id, key)))
+    }
+
+    function setDestinationSoundDevice(id, key) {
+        if (!state.editor || !id)
+            return false
+        return state.applyDestPick(state.editor.setSoundDevice(id, key))
+    }
+
+    /// A device picked from the sound menu, for any destination with one.
+    function pickSoundDevice(id, key) {
+        const dest = state.destinationById(id)
+        return dest && dest.type === "audio" ? state.setDestinationSoundDevice(id, key)
+                                             : state.setDestinationAudioDevice(id, key)
+    }
+
+    /// Change ``id``'s channels, mono or delay (its row's ``sound`` names).
+    function setDestinationSoundLayout(id, changes) {
+        if (!state.editor || !id)
+            return
+        const err = state.editor.setSoundLayout(id, changes)
+        state.reported(err)
+        state.reloadList()
     }
 
     function selectedDestination() {
@@ -555,8 +565,9 @@ QtObject {
         state.reloadList()
     }
 
-    /// The Video dropdown: each codec this computer can encode, with the
-    /// kind of encoder it would use.
+    /// The Video dropdown: each codec the editor's computer can encode,
+    /// with the kind of encoder it would use where that is known (not a
+    /// machine's).
     function streamCodecOptions() {
         const names = { h265: qsTr("H.265"), h264: qsTr("H.264") }
         const out = []
@@ -564,7 +575,7 @@ QtObject {
             const c = state.streamCodecs[i]
             if (c.available)
                 out.push({ value: c.key, label: names[c.key] || c.key,
-                           note: c.hardware ? qsTr("Hardware") : qsTr("Software") })
+                           note: !c.encoder ? "" : c.hardware ? qsTr("Hardware") : qsTr("Software") })
         }
         return out
     }

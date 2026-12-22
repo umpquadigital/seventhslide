@@ -18,6 +18,7 @@
 #endif
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
@@ -35,6 +36,7 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QThread>
@@ -278,7 +280,18 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
     // What plays its programs on its screens and sound outputs.
     app::PreviewResources previews;
     audio::AudioEngine audio;
+    // The sound devices plugged in, watched for the run. Before the host and
+    // the player, so it outlives what plays on them.
+    audio::DeviceWatch sound_devices;
     render::OutputWindowHost host(render::OutputWindowHost::Kind::Unattended);
+    // Its sound-device destinations are found by what the watch lists, and
+    // play again when a device comes back. Told on the watch's thread, so
+    // passed to this one; the watch stops telling before the host goes.
+    host.set_device_watch(&sound_devices);
+    sound_devices.set_on_change([&host] {
+        QMetaObject::invokeMethod(&host, [&host] { host.retry_sounds(); }, Qt::QueuedConnection);
+    });
+    const auto unwatch = qScopeGuard([&sound_devices] { sound_devices.set_on_change({}); });
     Player::Factories factories;
     factories.live = app::live_receiver_factory();
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
@@ -286,6 +299,11 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
     factories.web = app::webengine_renderer_factory(QString::fromStdString((signage_data_folder(cl) / "web").string()));
 #endif
     Player player(previews, audio, host, std::move(factories));
+    // The mixer's clock, on its timer: no one listens at a signage machine,
+    // so Listen is off, and the outputs' sound and the videos with sound
+    // keep time by it. It stops before the player it reads goes.
+    audio.start_timer();
+    const auto clock = qScopeGuard([&audio] { audio.stop(); });
     MachineOptions options;
     options.player = &player;
     options.data = signage_data_folder(cl);

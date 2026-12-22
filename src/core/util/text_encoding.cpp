@@ -12,25 +12,14 @@ constexpr char32_t k_replacement = 0xFFFD;
 
 [[nodiscard]] std::string from_utf16(std::string_view bytes, bool big_endian)
 {
-    std::string out;
-    out.reserve(bytes.size());
-    const auto unit = [&](std::size_t i) -> char16_t {
+    std::u16string units;
+    units.reserve(bytes.size() / 2);
+    for (std::size_t i = 0; i + 1 < bytes.size(); i += 2) {
         const auto a = static_cast<unsigned char>(bytes[i]);
         const auto b = static_cast<unsigned char>(bytes[i + 1]);
-        return static_cast<char16_t>(big_endian ? (a << 8) | b : (b << 8) | a);
-    };
-    for (std::size_t i = 0; i + 1 < bytes.size(); i += 2) {
-        const char16_t u = unit(i);
-        if (u >= 0xD800 && u <= 0xDBFF && i + 3 < bytes.size()) {
-            const char16_t low = unit(i + 2);
-            if (low >= 0xDC00 && low <= 0xDFFF) {
-                append_utf8(out, 0x10000 + ((char32_t(u) - 0xD800) << 10) + (char32_t(low) - 0xDC00));
-                i += 2;
-                continue;
-            }
-        }
-        append_utf8(out, (u >= 0xD800 && u <= 0xDFFF) ? k_replacement : char32_t(u));
+        units.push_back(static_cast<char16_t>(big_endian ? (a << 8) | b : (b << 8) | a));
     }
+    auto out = utf8_of_utf16(units);
     if (bytes.size() % 2 != 0) {
         append_utf8(out, k_replacement);
     }
@@ -197,6 +186,25 @@ std::string decode_text(std::string_view bytes)
         return from_utf16(bytes.substr(2), true);
     }
     return is_valid_utf8(bytes) ? std::string(bytes) : from_cp1252(bytes);
+}
+
+std::string utf8_of_utf16(std::u16string_view units)
+{
+    std::string out;
+    out.reserve(units.size());
+    for (std::size_t i = 0; i < units.size(); ++i) {
+        const char16_t u = units[i];
+        if (u >= 0xD800 && u <= 0xDBFF && i + 1 < units.size()) {
+            const char16_t low = units[i + 1];
+            if (low >= 0xDC00 && low <= 0xDFFF) {
+                append_utf8(out, 0x10000 + ((char32_t(u) - 0xD800) << 10) + (char32_t(low) - 0xDC00));
+                ++i;
+                continue;
+            }
+        }
+        append_utf8(out, (u >= 0xD800 && u <= 0xDFFF) ? k_replacement : char32_t(u));
+    }
+    return out;
 }
 
 }  // namespace seventhslide::util

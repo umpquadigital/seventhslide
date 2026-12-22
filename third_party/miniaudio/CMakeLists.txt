@@ -1,7 +1,7 @@
-# miniaudio, vendored unmodified (README.md): the Listen device and, later,
-# the sound devices outputs play on. Built without the project's warning
-# flags, and included as SYSTEM so its header raises none in ours. Only device
-# I/O is compiled; SeventhSlide decodes with FFmpeg and mixes itself.
+# miniaudio, vendored unmodified (README.md): the Listen device and the sound
+# devices outputs play on. Built without the project's warning flags, and
+# included as SYSTEM so its header raises none in ours. Only device I/O is
+# compiled; SeventhSlide decodes with FFmpeg and mixes itself.
 add_library(seventhslide_miniaudio STATIC miniaudio.cpp)
 target_include_directories(seventhslide_miniaudio SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(seventhslide_miniaudio PUBLIC

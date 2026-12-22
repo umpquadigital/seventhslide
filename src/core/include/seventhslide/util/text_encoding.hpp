@@ -23,6 +23,9 @@ namespace seventhslide::util {
 /// are written. Never fails: what cannot be decoded becomes U+FFFD.
 [[nodiscard]] std::string decode_text(std::string_view bytes);
 
+/// ``units`` of UTF-16 as UTF-8; a surrogate without its pair becomes U+FFFD.
+[[nodiscard]] std::string utf8_of_utf16(std::u16string_view units);
+
 /// ``text``, which another computer or program chose, as it may be shown in a
 /// line of a log or a window: its first ``most`` characters, without control
 /// characters (a line break among them), characters that turn the text

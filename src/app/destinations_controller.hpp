@@ -1,7 +1,8 @@
 #pragma once
 
 // The destinations each output paints to (display, NDI, virtual camera,
-// Blackmagic) and the runtimes behind them, for the output dialog.
+// Blackmagic, SRT, sound device) and the runtimes behind them, for the output
+// dialog.
 //
 // render::OutputWindowHost owns the sinks; this is its QML adapter. Every
 // change bumps ``changed`` so an open dialog reloads, and asks the application
@@ -88,7 +89,10 @@ public:
     /// shape.
     [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
     QString setAudioDevice(const QString& dest_id, const QString& device_id) override;
-    /// The likeliest devices for its screen after None.
+    QString setSoundDevice(const QString& dest_id, const QString& device_id) override;
+    QString setSoundLayout(const QString& dest_id, const QVariantMap& changes) override;
+    /// The likeliest devices for its screen after None; a sound device
+    /// destination's in the system's order.
     [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
     /// The separately-installed NDI runtime.
     [[nodiscard]] QVariantMap ndiRuntimeInfo() const override;

@@ -2,7 +2,8 @@
 
 // Shared base for offscreen audience sinks (destinations that render into a
 // transport instead of onto a QScreen): v4l2loopback virtual cameras, NDI
-// senders, Blackmagic DeckLink cards and SRT streams.
+// senders, Blackmagic DeckLink cards and SRT streams; and sound devices, which
+// play their output's mix and draw nothing.
 // Seam: Qt Gui only. Transport specifics live in the subclass.
 
 #include "seventhslide/geom/canvas.hpp"

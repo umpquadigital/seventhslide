@@ -644,6 +644,56 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     CHECK(restarted.remotePort() == 9000);
 }
 
+TEST_CASE("Where Listen plays is kept on this computer, and a save in a test opens no device",
+          "[app][audio][libraries]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto listen_device = QStringLiteral("listenDevice");
+    const auto listen_off = QStringLiteral("listenOff");
+    {
+        SessionFacade facade;
+        REQUIRE(facade.init_libraries(tmp.path));
+        // The system's default device until picked.
+        auto cur = facade.getAppSettings();
+        CHECK(cur.value(listen_device).toString().isEmpty());
+        CHECK_FALSE(cur.value(listen_off).toBool());
+        CHECK_FALSE(facade.listenOff());
+
+        QSignalSpy devices(&facade, &SessionFacade::listenDevicesChanged);
+        QSignalSpy settings(&facade, &SessionFacade::appSettingsChanged);
+        REQUIRE(facade.updateAppSettings({{listen_device, QStringLiteral("usb-headset")},
+                                          {listen_off, true}})
+                    .isEmpty());
+        CHECK(facade.listenOff());
+        CHECK(settings.size() == 1);
+        // The device's row may change: the choices are read again.
+        CHECK(devices.size() == 1);
+        // Turned back on, the device is still the one picked; the device
+        // Listen is on (listenDeviceKey) is told again.
+        REQUIRE(facade.updateAppSettings({{listen_off, false}}).isEmpty());
+        CHECK_FALSE(facade.listenOff());
+        CHECK(devices.size() == 2);
+        cur = facade.getAppSettings();
+        CHECK(cur.value(listen_device).toString() == QStringLiteral("usb-headset"));
+
+        // No test asks for a Listen device: the mixer stays on its timer.
+        CHECK(facade.audio().running());
+        CHECK(facade.audio().device_name().empty());
+        CHECK_FALSE(facade.listenPlaying());
+        CHECK(facade.listenDeviceName().isEmpty());
+    }
+    // This computer's, not the library's, and there at the next start.
+    const auto library = library_settings(tmp.path / "libraries" / "default");
+    CHECK_FALSE(library.contains(seventhslide::model::k_setting_listen_device));
+    CHECK_FALSE(library.contains(seventhslide::model::k_setting_listen_off));
+    SessionFacade restarted;
+    REQUIRE(restarted.init_libraries(tmp.path));
+    const auto kept = restarted.getAppSettings();
+    CHECK(kept.value(listen_device).toString() == QStringLiteral("usb-headset"));
+    CHECK_FALSE(kept.value(listen_off).toBool());
+}
+
 // Destinations used to be one machine-wide list keyed by output name,
 // and every library open deleted the entries its outputs did not name. Two
 // libraries whose outputs share a name ("Main") also shared one setup.
