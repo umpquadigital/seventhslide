@@ -59,9 +59,9 @@ QtObject {
     }
 
     /// Make a token named ``name``, which may also run the show (``control``),
-    /// change services (``rundown``) and change songs (``library``):
-    /// ``{secret}`` or ``{error}``.
-    function makeToken(name, control, rundown, library) {
+    /// change services (``rundown``), change songs (``library``) and turn
+    /// outputs on and off (``setup``): ``{secret}`` or ``{error}``.
+    function makeToken(name, control, rundown, library, setup) {
         const scopes = []
         if (control)
             scopes.push("control")
@@ -69,6 +69,8 @@ QtObject {
             scopes.push("rundown")
         if (library)
             scopes.push("library")
+        if (setup)
+            scopes.push("setup")
         return state.remote.makeToken(name, scopes)
     }
     function revokeSelected() {

@@ -91,6 +91,10 @@ TEST_CASE("ApiTokenStore makes a token, finds it by its secret, and revokes it",
     CHECK_FALSE(store.revoke(deck->token.id));
     CHECK(store.list().size() == 1);
     CHECK_FALSE(ApiTokenStore(tmp.path).find(deck->secret));
+
+    const auto rack = store.make("Rack", {"setup", "library"}, k_made);
+    REQUIRE(rack);
+    CHECK(rack->token.scopes == Scopes{"read", "library", "setup"});
 }
 
 TEST_CASE("ApiTokenStore keeps a token's digest and never its secret", "[library][api_tokens]")
@@ -137,7 +141,7 @@ TEST_CASE("ApiTokenStore gives a token only a name it may have", "[library][api_
         CHECK_FALSE(store.make(name, {"control"}, k_made));
     }
     // A scope there is none of.
-    CHECK_FALSE(store.make("Overlay", {"setup"}, k_made));
+    CHECK_FALSE(store.make("Overlay", {"admin"}, k_made));
     CHECK(store.list().size() == 1);
 }
 

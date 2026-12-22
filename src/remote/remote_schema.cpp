@@ -151,6 +151,37 @@ std::vector<SectionSpec> build_sections()
                   {"frozen", F::Bool, false, "It is frozen."},
               }},
          }},
+        {S::Destinations,
+         "Where each output of this computer goes: its destinations, those of the outputs that "
+         "are off too.",
+         {
+             {"live", F::Bool, false,
+              "The console's Live button is on: destinations that are on send."},
+             {"outputs", F::ObjectArray, false, "Every output, in order.",
+              {
+                  {"id", F::String, false, "The output's id."},
+                  {"name", F::String, false, "Its name."},
+                  {"on", F::Bool, false, "It is switched on, on this computer."},
+                  {"destinations", F::ObjectArray, false, "Its destinations, in order.",
+                   {
+                       {"id", F::String, false, "The destination's id."},
+                       {"name", F::String, false, "Its name."},
+                       {"type", F::String, false,
+                        "What it is: display (a full screen), window, audio (a sound device), "
+                        "ndi, srt, bmd (Blackmagic) or vcam (a virtual camera)."},
+                       {"target", F::String, true,
+                        "The screen, device, NDI name or SRT address it sends to; null for a "
+                        "window, and where none is chosen."},
+                       {"on", F::Bool, false, "It is switched on."},
+                       {"ignoreLive", F::Bool, false, "It sends whether Live is on or off."},
+                       {"state", F::String, false,
+                        "How it is doing: off, closed, missing, held, waiting, connecting, "
+                        "sending, retrying, failed or stopped."},
+                       {"problem", F::String, true,
+                        "What is wrong, in words, where the stream or the card says."},
+                   }},
+              }},
+         }},
         {S::Rundown, "The open service and its items.",
          {
              {"service", F::Object, true, "The open service.",

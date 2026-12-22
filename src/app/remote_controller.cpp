@@ -1,5 +1,6 @@
 #include "remote_controller.hpp"
 
+#include "destinations_controller.hpp"
 #include "entry_error.hpp"
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
@@ -65,6 +66,7 @@ QString access_text(const std::vector<std::string>& scopes)
     add(library::k_scope_control, RemoteController::tr("Control"));
     add(library::k_scope_rundown, RemoteController::tr("Rundown"));
     add(library::k_scope_library, RemoteController::tr("Library"));
+    add(library::k_scope_setup, RemoteController::tr("Setup"));
     return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 
@@ -193,6 +195,14 @@ void RemoteController::wire_facade_signals()
         connect(strips, &QAbstractItemModel::dataChanged, this,
                 [this] { server_.mark_dirty(remote::Section::Mixer); });
     }
+    // Destinations switched, opened, closed or lost, here or there, and what
+    // a stream or a card says of itself. (Outputs switched come with
+    // sessionChanged.)
+    DestinationsController* destinations = facade_.library_show().destinations();
+    const auto push_destinations = [this] { server_.mark_dirty(remote::Section::Destinations); };
+    connect(destinations, &DestinationsController::changed, this, push_destinations);
+    connect(destinations, &DestinationsController::statusChanged, this, push_destinations);
+    connect(destinations, &DestinationsController::liveOnChanged, this, push_destinations);
     // Line-map updates fire *before* present_frames. Flush now so the remote
     // sees the new cursor without waiting for the output render to finish.
     using Sections = std::vector<remote::Section>;

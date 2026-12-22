@@ -359,6 +359,7 @@ nlohmann::json SessionRemoteBridge::section_for(Section s) const
     case Section::Show: return section_show();
     case Section::Stacks: return section_stacks();
     case Section::Outputs: return section_outputs();
+    case Section::Destinations: return section_destinations();
     case Section::Rundown: return section_rundown();
     case Section::AutoAdvance: return section_auto_advance();
     case Section::Mixer: return section_mixer();
@@ -785,6 +786,14 @@ bool works_a_strip(remote::Command command)
     }
 }
 
+/// Whether ``command`` turns an output, a destination or Live on or off.
+bool sets_up_outputs(remote::Command command)
+{
+    using remote::Command;
+    return command == Command::ShowSetLive || command == Command::OutputSetOn
+           || command == Command::DestinationSetOn;
+}
+
 } // namespace
 
 CommandResult SessionRemoteBridge::invoke(remote::Command command,
@@ -804,6 +813,10 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
     // and working a tab refreshes the console's.
     if (works_a_strip(command)) {
         return invoke_mixer_command(command, a);
+    }
+    // Nor are the outputs and where they go.
+    if (sets_up_outputs(command)) {
+        return invoke_setup_command(command, a);
     }
     CommandResult result = CommandResult::good();
     // Another stack named: work that one, and leave the client's tab.
@@ -964,6 +977,9 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::StackSetGain:
     case Command::StackMute:
     case Command::StackListen:
+    case Command::ShowSetLive:
+    case Command::OutputSetOn:
+    case Command::DestinationSetOn:
         break;
 
     // Library: play only, never change. Each lands where the console would

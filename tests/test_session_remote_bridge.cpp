@@ -16,6 +16,7 @@
 #include "facade_all.hpp"
 #include "memory_rundown_rows.hpp"
 #include "memory_show_setup.hpp"
+#include "output_host_test_helpers.hpp"
 #include "fake_live_receiver.hpp"
 #include "fake_web_renderer.hpp"
 #include "freeform_thumb_cache.hpp"
@@ -29,6 +30,7 @@
 #include "line_map_model.hpp"
 #include "session_remote_bridge.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "web_library_controller.hpp"
 
 #include <seventhslide/db/record_uids.hpp>
@@ -42,7 +44,11 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
+#include <seventhslide/render/output_window.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/stream/encoder_catalog.hpp>
+#include <seventhslide/stream/stream_settings.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <nlohmann/json.hpp>
@@ -827,6 +833,184 @@ TEST_CASE("Bridge: a strip set by a client on another tab leaves the console alo
     CHECK(fx.bridge.section(Section::Mixer)["stacks"][main]["gainDb"] == -3.0);
     CHECK(changed.isEmpty());
     CHECK(focused.isEmpty());
+}
+
+namespace {
+
+/// Two outputs, on a host that opens what they go to, as the app runs.
+struct OutputsFixture {
+    seventhslide::test::QtBootstrap qt_;
+    SessionFacade facade;
+    Remote bridge{facade};
+    seventhslide::render::OutputWindowHost host;
+
+    OutputsFixture()
+    {
+        facade.set_outputs({make_output("Main"), make_output("Lobby")});
+        facade.set_output_host(&host);
+        facade.set_audience_outputs_enabled(true);
+    }
+
+    /// The destinations section's entry of output ``id``.
+    [[nodiscard]] nlohmann::json output(const std::string& id)
+    {
+        const auto body = bridge.section(Section::Destinations);
+        for (const auto& row : body["outputs"]) {
+            if (row["id"] == id) {
+                return row;
+            }
+        }
+        FAIL("no output " << id);
+        return {};
+    }
+    /// What it says of destination ``id``.
+    [[nodiscard]] nlohmann::json destination(const std::string& id)
+    {
+        const auto body = bridge.section(Section::Destinations);
+        for (const auto& row : body["outputs"]) {
+            for (const auto& dest : row["destinations"]) {
+                if (dest["id"] == id) {
+                    return dest;
+                }
+            }
+        }
+        FAIL("no destination " << id);
+        return {};
+    }
+    [[nodiscard]] std::string state(const std::string& id) { return destination(id)["state"]; }
+    /// ``command`` is run, and taken.
+    void run(Command command, const nlohmann::json& args)
+    {
+        const auto result = bridge.invoke(command, args);
+        INFO(result.error);
+        REQUIRE(result.ok);
+    }
+    /// Why ``command`` is refused.
+    [[nodiscard]] QString why(Command command, const nlohmann::json& args)
+    {
+        const auto result = bridge.invoke(command, args);
+        CHECK_FALSE(result.ok);
+        return QString::fromStdString(result.error);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("Bridge: destinations are switched, held by Live and closed as on the console",
+          "[app][remote][bridge][destinations]")
+{
+    OutputsFixture fx;
+    const QString out = QStringLiteral("out-Main");
+    const std::string id = seventhslide::test::open_on_first_display(fx.host, out).toStdString();
+    const auto shown = fx.destination(id);
+    CHECK(shown["type"] == "display");
+    CHECK(shown["on"] == true);
+    CHECK(shown["ignoreLive"] == false);
+    CHECK(shown["target"].is_string());
+    CHECK(shown["state"] == "sending");
+    CHECK(shown["problem"] == nullptr);
+    CHECK(fx.bridge.section(Section::Destinations)["live"] == true);
+
+    // On already, it is let be: started anew, a stream or a card would break.
+    {
+        const QSignalSpy edited(&fx.host,
+                                &seventhslide::render::OutputWindowHost::destinationsEdited);
+        fx.run(Command::DestinationSetOn, {{"destination", id}, {"on", true}});
+        CHECK(edited.isEmpty());
+    }
+
+    // Live off holds it, and on opens it.
+    fx.run(Command::ShowSetLive, {{"on", false}});
+    CHECK(fx.bridge.section(Section::Destinations)["live"] == false);
+    CHECK(fx.state(id) == "held");
+    CHECK_FALSE(fx.host.is_open(out));
+    fx.run(Command::ShowSetLive, {{"on", true}});
+    CHECK(fx.state(id) == "sending");
+    CHECK(fx.host.is_open(out));
+
+    // Closed at the computer, on opens it again.
+    QTest::keyClick(fx.host.window(out), Qt::Key_Escape);
+    CHECK(fx.state(id) == "closed");
+    fx.run(Command::DestinationSetOn, {{"destination", id}, {"on", true}});
+    CHECK(fx.state(id) == "sending");
+
+    fx.run(Command::DestinationSetOn, {{"destination", id}, {"on", false}});
+    CHECK(fx.state(id) == "off");
+    CHECK_FALSE(fx.host.is_open(out));
+}
+
+TEST_CASE("Bridge: an output switched off stays in destinations, and holds its own",
+          "[app][remote][bridge][destinations]")
+{
+    OutputsFixture fx;
+    const std::string id =
+        fx.host.add_destination(QStringLiteral("out-Lobby"), QStringLiteral("window")).toStdString();
+    fx.run(Command::DestinationSetOn, {{"destination", id}, {"on", true}});
+    CHECK(fx.state(id) == "sending");
+    // A window on the desktop is sent nowhere else.
+    CHECK(fx.destination(id)["target"] == nullptr);
+
+    fx.run(Command::OutputSetOn, {{"output", "out-Lobby"}, {"on", false}});
+    CHECK(fx.output("out-Lobby")["on"] == false);
+    CHECK(fx.output("out-Lobby")["destinations"].size() == 1);
+    CHECK(fx.state(id) == "held");
+    CHECK(fx.bridge.section(Section::Outputs)["list"].size() == 1);
+
+    CHECK_FALSE(fx.why(Command::OutputSetOn, {{"output", "out-Main"}, {"on", false}}).isEmpty());
+    CHECK(fx.output("out-Main")["on"] == true);
+
+    fx.run(Command::OutputSetOn, {{"output", "out-Lobby"}, {"on", true}});
+    CHECK(fx.state(id) == "sending");
+    CHECK(fx.bridge.section(Section::Outputs)["list"].size() == 2);
+}
+
+TEST_CASE("Bridge: a destination whose screen is away is missing, and one that did not start is stopped",
+          "[app][remote][bridge][destinations]")
+{
+    OutputsFixture fx;
+    // As loaded from the last run: on, and not opened yet.
+    fx.host.replace_destinations(nlohmann::json::array(
+        {{{"id", "away"}, {"output", "out-Main"}, {"type", "display"}, {"key", "serial:nope"},
+          {"label", "HDMI-1"}, {"bounds", "0,0,1920,1080"}, {"enabled", true}},
+         {{"id", "desk"}, {"output", "out-Lobby"}, {"type", "window"},
+          {"bounds", "100,120,640,360"}, {"enabled", true}}}));
+    CHECK(fx.state("away") == "missing");
+    CHECK(fx.state("desk") == "stopped");
+    // Missing says more than held: it will not send when Live is on either.
+    fx.run(Command::ShowSetLive, {{"on", false}});
+    CHECK(fx.state("away") == "missing");
+    CHECK(fx.state("desk") == "held");
+    fx.host.set_live(true);
+
+    // It is on already, and is not sent to another screen for being asked.
+    fx.run(Command::DestinationSetOn, {{"destination", "away"}, {"on", true}});
+    CHECK(fx.state("away") == "missing");
+    CHECK_FALSE(fx.host.is_open(QStringLiteral("out-Main")));
+    fx.run(Command::DestinationSetOn, {{"destination", "desk"}, {"on", true}});
+    CHECK(fx.state("desk") == "sending");
+}
+
+TEST_CASE("Bridge: an output or a destination that is not there is refused",
+          "[app][remote][bridge][destinations]")
+{
+    namespace refusal = seventhslide::app::refusal;
+    OutputsFixture fx;
+    CHECK(fx.why(Command::OutputSetOn, {{"output", "gone"}, {"on", true}}) == refusal::output_gone());
+    CHECK(fx.why(Command::DestinationSetOn, {{"destination", "gone"}, {"on", true}})
+          == refusal::destination_gone());
+    // One that cannot start says why, and is off. (No sound device is chosen.)
+    const std::string sound =
+        fx.host.add_destination(QStringLiteral("out-Main"), QStringLiteral("audio")).toStdString();
+    CHECK(fx.why(Command::DestinationSetOn, {{"destination", sound}, {"on", true}})
+          == QStringLiteral("Choose the sound device it plays on first."));
+    CHECK(fx.state(sound) == "off");
+    CHECK(fx.destination(sound)["target"] == nullptr);
+
+    fx.facade.set_output_host(nullptr);
+    CHECK(fx.why(Command::DestinationSetOn, {{"destination", "gone"}, {"on", true}})
+          == refusal::outputs_not_running());
+    CHECK(fx.why(Command::ShowSetLive, {{"on", true}}) == refusal::outputs_not_running());
+    CHECK(fx.bridge.section(Section::Destinations)["live"] == false);
 }
 
 TEST_CASE("Bridge: a refused command answers with a message", "[app][remote][bridge]")
@@ -3760,6 +3944,30 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
         return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)", ""}};
     });
 
+    // A stream that cannot run, for the problem it says: no encoder works.
+    seventhslide::render::OutputWindowHost host;
+    fx.facade.set_output_host(&host);
+    seventhslide::stream::set_encoder_trial_for_tests([](const std::string&) { return false; });
+    struct PutBack {
+        ~PutBack() { seventhslide::stream::set_encoder_trial_for_tests({}); }
+    } put_back;
+    const std::string passphrase = "correct horse battery";
+    host.replace_destinations(nlohmann::json::array(
+        {{{"id", "stream"}, {"output", "out-Main"}, {"type", "srt"}, {"enabled", false}}}));
+    seventhslide::stream::StreamSettings settings;
+    settings.passphrase = passphrase;
+    REQUIRE(host.set_destination_stream(QStringLiteral("stream"), settings));
+    const bool streams = seventhslide::stream::srt_supported();
+    if (streams) {
+        REQUIRE(fx.run(Command::DestinationSetOn, {{"destination", "stream"}, {"on", true}}));
+        const auto stream = [&fx] {
+            return fx.bridge.section(Section::Destinations)["outputs"][0]["destinations"][0];
+        };
+        REQUIRE(seventhslide::test::wait_until([&] { return stream()["state"] == "failed"; }));
+        CHECK(stream()["target"] == "srt://:" + std::to_string(settings.port));
+    }
+    CHECK(fx.bridge.section(Section::Destinations).dump().find(passphrase) == std::string::npos);
+
     std::set<std::string> seen;
     const auto check_all = [&] {
         for (const auto& spec : protocol::section_table()) {
@@ -3838,6 +4046,9 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     std::set<std::string> all;
     for (const auto& spec : protocol::section_table()) {
         add_paths(spec.fields, std::string(seventhslide::remote::section_name(spec.section)), all);
+    }
+    if (!streams) {
+        all.erase("destinations.outputs.destinations.problem");
     }
     CHECK(seen == all);
 

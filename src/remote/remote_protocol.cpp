@@ -55,6 +55,7 @@ std::vector<CommandSpec> build_table()
                        "What is live (program, the default) or what is cued (preview).",
                        {"program", "preview"}};
     const ArgSpec on{"on", A::Bool, false, "On or off. Without it, the other of what it is."};
+    const ArgSpec switched{"on", A::Bool, true, "On or off."};
     const ArgSpec output{"output", A::String, true, "The output's id."};
     const ArgSpec gain{"gainDb", A::Number, true,
                        "The level, in decibels: 0 is the most, and -96 is silence."};
@@ -170,6 +171,9 @@ std::vector<CommandSpec> build_table()
         {C::ShowSetTakeFade, "show.setTakeFade",
          {{"durationMs", A::Int, true, "The length, in milliseconds."}},
          Scope::Control, "Set how long this computer's Fade takes.", {S::Show}},
+        {C::ShowSetLive, "show.setLive", {switched}, Scope::Setup,
+         "Turn the console's Live button on or off. Off, no destination sends but those that "
+         "ignore it.", {S::Destinations}},
 
         // ---- one output ----
         {C::OutputBlank, "output.blank", {output, on}, Scope::Control, "Blank one output.",
@@ -182,6 +186,14 @@ std::vector<CommandSpec> build_table()
          {S::Mixer}},
         {C::OutputListen, "output.listen", {output, on}, Scope::Control,
          "Hear an output's sound on this computer's Listen.", {S::Mixer}},
+        {C::OutputSetOn, "output.setOn", {output, switched}, Scope::Setup,
+         "Switch an output on or off on this computer. One output is always on.", everything},
+
+        // ---- one destination: where an output goes ----
+        {C::DestinationSetOn, "destination.setOn",
+         {{"destination", A::String, true, "The destination's id."}, switched}, Scope::Setup,
+         "Switch a destination on or off. On, it takes its screen or device from any other "
+         "destination.", {S::Destinations}},
 
         // ---- one stack ----
         {C::StackBlank, "stack.blank", {stack, side, on}, Scope::Control,
@@ -484,13 +496,15 @@ std::string_view scope_name(Scope scope) noexcept
     case Scope::Control: return "control";
     case Scope::Rundown: return "rundown";
     case Scope::Library: return "library";
+    case Scope::Setup: return "setup";
     }
     return "";
 }
 
 std::optional<Scope> scope_named(std::string_view name) noexcept
 {
-    for (const Scope scope : {Scope::Read, Scope::Control, Scope::Rundown, Scope::Library}) {
+    for (const Scope scope :
+         {Scope::Read, Scope::Control, Scope::Rundown, Scope::Library, Scope::Setup}) {
         if (scope_name(scope) == name) {
             return scope;
         }

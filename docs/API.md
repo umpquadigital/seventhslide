@@ -34,7 +34,8 @@ This document describes version 1.
 | Output | A picture the app makes for an audience: the main screens, the stage display. |
 | Primary output | The first output that is on, which the console's own previews show, or the first output when none is on. `outputs.primary` is its id. |
 | Stack | A place to play things. An output can show several stacks at once, one over the other: lyrics over a video, for example. |
-| Live | On the outputs. |
+| Live | On the outputs. The console's Live button is another thing: whether the destinations send. The API calls that `live` only in `destinations` and `show.setLive`. |
+| Destination | Where an output goes: a screen, a window, a sound device, an NDI source, an SRT stream, a Blackmagic card or a virtual camera. An output can have several. |
 | Preview, cued | A stack can have a Preview, set on the console. What is sent to such a stack waits there, *cued*, and no output shows it. A *take* puts it live. |
 | Program | What is live on a stack, as opposed to its Preview. |
 | Service, item | A service is a planned list of songs, passages, media and dividers. Each is an item. One service at a time is open, and the rundown is its items. |
@@ -166,6 +167,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 | `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
 | `library` | Library | Making, editing and deleting the library's songs. |
+| `setup` | Setup | Turning outputs, their destinations and the console's Live button on and off. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
 `error` names the scope it needs ("This needs a token with the control
@@ -232,7 +234,7 @@ PIN, and may do what that page does and no more:
 
 - the commands the page sends, with only the arguments it sends them with,
   and only on the WebSocket;
-- every section on the WebSocket but `mixer`, and no events: a `subscribe`
+- every section on the WebSocket but `destinations` and `mixer`, and no events: a `subscribe`
   that names events rightly gets `forbidden`;
 - `hello`, `sign-in`, pictures, and the library lists the page shows, over
   HTTP: not services, nor a Bible's books, chapters and verses;
@@ -381,7 +383,8 @@ that would wait for its token, over the limit of those, is turned down
 | A song, a Freeform item, a Bible, a web page, a service, a service's item, a folder | 32 lower-case hex digits. The same on every computer the library is synced to. It lasts as long as the record does: a song deleted and imported again has a new id. |
 | A media file (`filename`) | The name the library stores it under. It never changes, even when the file is renamed or moved to another folder in the app, and it is the same on every computer. |
 | A stack | A string, in the `stacks` section. The stack a library starts with is `main`. |
-| An output | A string, in the `outputs` section. |
+| An output | A string, in the `outputs` section, and with those that are off in `destinations`. |
+| A destination | A string, in the `destinations` section. It is this computer's own, as the destination is. |
 | A live source | A string, in the `live-sources` list. |
 
 Take ids from the state and the library lists. Do not make them up, or read
@@ -794,6 +797,52 @@ For `mute` and `listen`, send `on` to say which you want. Without `on`, they
 change to the other. An output that is switched off has no strip, and is
 refused.
 
+**Outputs and destinations.** `destinations` has every output, those switched
+off too, and the destinations of each. The destinations are this computer's
+own, and so is which outputs are on. A destination is made and set up on the
+console; `destination.setOn` switches it on and off.
+
+`state` says how a destination is doing:
+
+| `state` | Meaning |
+|---|---|
+| `off` | It is switched off. |
+| `closed` | Its window was closed on this computer. |
+| `missing` | Its screen or device is not there, none is chosen, or what it needs (NDI, the Blackmagic driver) is not installed. |
+| `held` | It is on, and sends once its output and Live are on. |
+| `waiting` | An SRT stream waits for a receiver. |
+| `connecting` | An SRT stream is reaching its receiver. |
+| `sending` | It sends. |
+| `retrying` | An SRT stream was lost, or found no receiver, and tries again by itself. |
+| `failed` | An SRT stream cannot run, and does not try again. |
+| `stopped` | It should send and does not. |
+
+Read `problem` as well: a Blackmagic card that is `sending` can have one.
+Later versions can add states.
+
+`show.setLive` is the console's Live button. Off, every destination stops
+but those with `ignoreLive`. The console asks the operator first; a program
+is not asked. On, those that are on start again. It succeeds even where one
+of them cannot start, so read their states.
+
+`output.setOn` switches a whole output on or off, on this computer. Off, it
+is left out of the other sections, and its destinations that are on are
+`held`. Switching off the last output that is on is refused.
+
+`destination.setOn` with `"on": true` takes the screen or device from any
+other destination that has it, which is switched off. It is refused, with the
+reason, when the destination cannot start, and the destination is then off.
+One that is on already stays as it is, unless it is `closed`, `stopped` or
+`failed`: then it is started again. A display that was off, and whose screen
+is not connected, is put on another screen if it can open now, as on the
+console. A stream or a sound device can be switched on and still not run, so
+read its state after.
+
+A Blackmagic card or a virtual camera plugged in or out, or a sound device
+that stops while it is plugged in, can take until the next change of the show
+to be seen. Every token can read what `target` says, a stream's address among
+them, but never a stream's passphrase.
+
 **Numbers out of range.** `stack.setGain` and `output.setGain` take -96 to
 0 dB, `show.setTakeFade` 100 to 10000 ms, `stack.setAutoAdvance` and a
 divider's `intervalSec` 1 to 3600 seconds, and `stack.take` 0 to 60000 ms. A
@@ -1088,6 +1137,14 @@ Set how long this computer's Fade takes. Scope: `control`.
 | --- | --- | --- | --- |
 | `durationMs` | int | yes | The length, in milliseconds. |
 
+### `show.setLive`
+
+Turn the console's Live button on or off. Off, no destination sends but those that ignore it. Scope: `setup`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `on` | bool | yes | On or off. |
+
 ### `output.blank`
 
 Blank one output. Scope: `control`.
@@ -1132,6 +1189,24 @@ Hear an output's sound on this computer's Listen. Scope: `control`.
 | --- | --- | --- | --- |
 | `output` | string | yes | The output's id. |
 | `on` | bool | no | On or off. Without it, the other of what it is. |
+
+### `output.setOn`
+
+Switch an output on or off on this computer. One output is always on. Scope: `setup`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `output` | string | yes | The output's id. |
+| `on` | bool | yes | On or off. |
+
+### `destination.setOn`
+
+Switch a destination on or off. On, it takes its screen or device from any other destination. Scope: `setup`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `destination` | string | yes | The destination's id. |
+| `on` | bool | yes | On or off. |
 
 ### `stack.blank`
 
@@ -1750,7 +1825,8 @@ in `autoAdvance` and in `mixer`'s `stacks`. In the tables, `list[].id` is the
 of `stacks`.
 
 Stacks are listed from the back to the front: the last is drawn over the
-others. Outputs that are switched off in Settings are left out everywhere.
+others. Outputs that are switched off are left out everywhere but in
+`destinations`.
 
 For a captioning tool, `program.slideText` and `program.nextSlideText` have
 the words as the primary output divides them. They stay while the output is
@@ -1807,6 +1883,27 @@ The outputs that are on.
 | `list[].name` | string | Its name. |
 | `list[].blank` | bool | It is blank. |
 | `list[].frozen` | bool | It is frozen. |
+
+### `destinations`
+
+Where each output of this computer goes: its destinations, those of the outputs that are off too.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `live` | bool | The console's Live button is on: destinations that are on send. |
+| `outputs` | object[] | Every output, in order. |
+| `outputs[].id` | string | The output's id. |
+| `outputs[].name` | string | Its name. |
+| `outputs[].on` | bool | It is switched on, on this computer. |
+| `outputs[].destinations` | object[] | Its destinations, in order. |
+| `outputs[].destinations[].id` | string | The destination's id. |
+| `outputs[].destinations[].name` | string | Its name. |
+| `outputs[].destinations[].type` | string | What it is: display (a full screen), window, audio (a sound device), ndi, srt, bmd (Blackmagic) or vcam (a virtual camera). |
+| `outputs[].destinations[].target` | string or null | The screen, device, NDI name or SRT address it sends to; null for a window, and where none is chosen. |
+| `outputs[].destinations[].on` | bool | It is switched on. |
+| `outputs[].destinations[].ignoreLive` | bool | It sends whether Live is on or off. |
+| `outputs[].destinations[].state` | string | How it is doing: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped. |
+| `outputs[].destinations[].problem` | string or null | What is wrong, in words, where the stream or the card says. |
 
 ### `rundown`
 

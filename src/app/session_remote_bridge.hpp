@@ -90,9 +90,15 @@ private:
     /// (session_remote_bridge_mixer.cpp).
     [[nodiscard]] remote::CommandResult invoke_mixer_command(remote::Command command,
                                                              const nlohmann::json& args);
+    /// ``invoke`` for turning an output, a destination or Live on and off
+    /// (session_remote_bridge_outputs.cpp).
+    [[nodiscard]] remote::CommandResult invoke_setup_command(remote::Command command,
+                                                             const nlohmann::json& args);
     [[nodiscard]] nlohmann::json section_show() const;
     [[nodiscard]] nlohmann::json section_stacks() const;
     [[nodiscard]] nlohmann::json section_outputs() const;
+    /// (session_remote_bridge_outputs.cpp)
+    [[nodiscard]] nlohmann::json section_destinations() const;
     [[nodiscard]] nlohmann::json section_rundown() const;
     [[nodiscard]] nlohmann::json section_auto_advance() const;
     /// (session_remote_bridge_mixer.cpp)
