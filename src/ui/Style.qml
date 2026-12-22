@@ -311,8 +311,6 @@ QtObject {
     /// Status.
     /// Warnings and notices.
     readonly property color textWarning: "#c9a227"
-    /// Folder glyphs.
-    readonly property color folderInk: "#c9a227"
     /// Errors and destructive options.
     readonly property color textDanger: "#c07070"
     /// Something working as it should.
