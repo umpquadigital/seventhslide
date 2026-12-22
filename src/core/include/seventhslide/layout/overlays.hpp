@@ -97,6 +97,8 @@ struct OverlayRow {
     std::string align;
     double width = 0.0;
     double height = 0.0;
+    /// How far its type reaches below it, in a font taller than its line height.
+    double overhang = 0.0;
     std::vector<OverlayRun> runs;
     /// Chords over the runs (a box that shows chords, a line that has them).
     std::vector<OverlayChord> chords;

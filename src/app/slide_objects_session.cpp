@@ -285,7 +285,6 @@ QString SlideObjectsSession::selectedType() const
 QVariantMap SlideObjectsSession::supports() const
 {
     theme::ObjectControls can;
-    // A linked box fills with upcoming cues at its own size.
     bool fills = false;
     if (owner_.text_theme_mode()) {
         if (const auto* el = owner_.theme_editor_.selected_item()) {
@@ -293,7 +292,7 @@ QVariantMap SlideObjectsSession::supports() const
         }
     } else if (const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr) {
         can = theme::object_controls(obj->type, theme::ElementBinding::Static);
-        fills = obj->cue_linked && obj->show_upcoming && owner_.freeform_.document().line_control;
+        fills = freeform::fills_with_upcoming(owner_.freeform_.document(), *obj);
     }
     return {
         {QStringLiteral("runs"), can.runs},

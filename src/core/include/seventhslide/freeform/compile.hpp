@@ -96,6 +96,10 @@ struct CompiledPlayback {
                                                      const std::map<std::string, std::string>& values,
                                                      layout::ITextMeasurer& measurer);
 
+/// Whether ``obj`` fills the room its slide's cues leave with the cues after
+/// them, at its own type size.
+[[nodiscard]] bool fills_with_upcoming(const Document& doc, const Object& obj) noexcept;
+
 /// What editing a cue-linked box shows, and what of it may change.
 struct LinkedEdit {
     /// The slide's cues as the box styles them, then the follow cues it shows
