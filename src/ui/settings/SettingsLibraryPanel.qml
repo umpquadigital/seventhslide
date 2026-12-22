@@ -90,8 +90,11 @@ Item {
                     focused: !panel.onLibraries
                     model: panel.dialog.showsProfiles ? panel.dialog.profileRows : []
                     emptyText: !panel.library ? ""
+                               : panel.dialog.showsProfiles && !panel.library.missing
+                               ? qsTr("No profiles yet") : qsTr("No profiles to show")
+                    emptyHint: !panel.library ? ""
                                : panel.library.missing ? qsTr("This library’s folder is missing.")
-                               : panel.dialog.showsProfiles ? qsTr("No profiles yet.")
+                               : panel.dialog.showsProfiles ? ""
                                : qsTr("Open this library to see its profiles.")
                     delegate: PickRow {
                         required property var modelData
@@ -227,6 +230,8 @@ Item {
         property var model: []
         property Component delegate: null
         property string emptyText: ""
+        /// What to do about it, under ``emptyText``; "" for nothing.
+        property string emptyHint: ""
 
         titleInk: column.focused ? Style.textSoft : Style.textCaption
 
@@ -235,17 +240,14 @@ Item {
             model: column.model
             delegate: column.delegate
 
-            Text {
+            EmptyListNote {
                 visible: list.count === 0 && column.emptyText.length > 0
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: 14
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                text: column.emptyText
-                color: Style.textCaption
-                font.pixelSize: Style.fontBody
+                title: column.emptyText
+                hint: column.emptyHint
             }
         }
     }

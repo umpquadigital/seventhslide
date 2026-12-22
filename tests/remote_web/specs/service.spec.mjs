@@ -10,7 +10,7 @@ const SUNDAY = [
 
 test('the panel shows the service the console has open, and offers no edits', async ({ app, remote, observer }) => {
   await remote.expectService('');
-  // No service open: the well is empty, as the console's.
+  // No service open: the well is empty.
   await expect(remote.serviceList).toBeEmpty();
 
   await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');

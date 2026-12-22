@@ -1413,8 +1413,8 @@ std::vector<Scene> main_window_scenes()
     return s;
 }
 
-/// What is live: each kind of item, blank and freeze; and a new, empty
-/// service.
+/// What is live: each kind of item, blank and freeze; a library just made;
+/// and a new, empty service.
 std::vector<Scene> live_scenes()
 {
     using F = SessionFacade;
@@ -1441,7 +1441,7 @@ std::vector<Scene> live_scenes()
     s.push_back({"live_freeze", [](F& facade, OperatorUi&, const L&) {
                      facade.library_show().live()->toggleGlobalFreeze();
                  }});
-    // A library just made: nothing in any list.
+    // A library just made: no service open, and no songs.
     s.push_back({"new_library", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.init_libraries(fixture_dir() / "libraries"));
                      REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Youth")).isEmpty());

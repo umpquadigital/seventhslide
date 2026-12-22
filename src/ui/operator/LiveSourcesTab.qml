@@ -207,10 +207,9 @@ LibraryTab {
         libraryTab: root
         selection: root.selection
         model: root.session ? root.session.liveLibrary.rows : null
-        // Why the list is empty.
-        emptyText: root.unavailable.length ? root.unavailable
-                 : root.search.trim().length > 0 ? qsTr("Nothing matches your search.")
-                 : qsTr("No live sources found")
+        emptyText: root.search.trim().length > 0 ? qsTr("Nothing matches your search.")
+                                                 : qsTr("No live sources found")
+        emptyHint: root.search.trim().length > 0 ? "" : root.unavailable
         ListInsertGuard {
             view: list
         }
