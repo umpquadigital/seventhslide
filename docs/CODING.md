@@ -221,6 +221,20 @@ The web remote is one client of the API that other programs use.
   `python3 tools/api_docs.py --write` for the reference made from it. The rest
   of `docs/API.md` is written by hand.
 
+### Access
+
+- Who a request or a socket is, its `Access` (`remote_access.hpp`), is decided
+  in one place: a token's, the web remote's, or no one's yet. A route doesn't
+  test for itself.
+- A token may do what its scopes grant. Each command's scope is in the command
+  table, and every read is `read`.
+- The web remote may do what its page does and no more. `pin_access()` lists
+  the commands and arguments it sends, checked in as
+  `fixtures/remote/pin_access.json`, so a command added later needs a token.
+- A request with a token skips the checks on where it came from. They guard
+  the web remote's cookie, which a browser sends by itself.
+- A token's secret is never kept or logged. `api_tokens.json` has its SHA-256.
+
 ## Sync
 
 `src/link` carries sync between computers. `SyncNode` is shared by the app
@@ -240,6 +254,8 @@ To trace sync, set `QT_LOGGING_RULES` with these categories:
 | `seventhslide.discovery` | finding other computers |
 | `seventhslide.reach`     | connecting to members   |
 | `seventhslide.sync`      | each library's sync     |
+
+`seventhslide.api` traces each command a token runs, by the token's name.
 
 ## Naming
 

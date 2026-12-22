@@ -206,16 +206,6 @@ std::string_view field_type_name(F type)
     return "";
 }
 
-std::string_view scope_name(Scope scope)
-{
-    switch (scope) {
-    case Scope::Read: return "read";
-    case Scope::Control: return "control";
-    case Scope::Rundown: return "rundown";
-    }
-    return "";
-}
-
 nlohmann::json fields_json(const std::vector<FieldSpec>& fields)
 {
     nlohmann::json out = nlohmann::json::array();

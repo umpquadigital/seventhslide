@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/remote/remote_access.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 
 #include <algorithm>
@@ -472,18 +473,52 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
 
 namespace {
 
-/// The reference docs/API.md's tables are made from, checked in. Rewritten
+/// ``built`` is what fixtures/remote/``name`` holds, checked in. Rewritten
 /// from the tables when SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA is set: for a change
 /// made on purpose, whose diff is then reviewed with it.
-std::filesystem::path golden_schema_file()
+void check_golden(const char* name, const nlohmann::json& built)
 {
-    return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "remote" / "schema.json";
+    const auto file = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "remote" / name;
+    const std::string text = built.dump(2) + "\n";
+    const char* update = std::getenv("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA");
+    if (update != nullptr && update[0] != '\0' && std::string(update) != "0") {
+        std::ofstream out(file, std::ios::binary);
+        out << text;
+        REQUIRE(out);
+        return;
+    }
+    std::ifstream in(file, std::ios::binary);
+    REQUIRE(in);
+    std::stringstream golden;
+    golden << in.rdbuf();
+    if (golden.str() != text) {
+        // Where they part, as a JSON patch, rather than both whole.
+        const auto was = nlohmann::json::parse(golden.str(), nullptr, false);
+        INFO("A change made on purpose: run with SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1 and review "
+             "the diff.\n"
+             << nlohmann::json::diff(was, built).dump(2));
+        FAIL(std::string("fixtures/remote/") + name + " is not what the code makes");
+    }
 }
 
-[[nodiscard]] bool update_golden_schema()
+/// What the web remote may do, as fixtures/remote/pin_access.json holds it
+/// (and tests/remote_web/commands.mjs reads it): each command by name, with
+/// its arguments, and the routes it may GET.
+nlohmann::json pin_access_json()
 {
-    const char* v = std::getenv("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA");
-    return v != nullptr && v[0] != '\0' && std::string(v) != "0";
+    nlohmann::json commands = nlohmann::json::object();
+    for (const auto& [command, args] : pin_access().commands) {
+        nlohmann::json names = nlohmann::json::array();
+        for (const std::string_view arg : args) {
+            names.push_back(std::string(arg));
+        }
+        commands[std::string(protocol::command_spec(command).name)] = std::move(names);
+    }
+    nlohmann::json reads = nlohmann::json::array();
+    for (const std::string_view route : pin_access().reads) {
+        reads.push_back(std::string(route));
+    }
+    return {{"commands", std::move(commands)}, {"reads", std::move(reads)}};
 }
 
 }  // namespace
@@ -492,25 +527,75 @@ TEST_CASE("Protocol: the API's schema is the one in fixtures/remote", "[remote][
 {
     // Everything a client may rely on by name. A name that changed or went is
     // a change that needs the API's next version; only adding one does not.
-    const std::string built = protocol::schema().dump(2) + "\n";
-    if (update_golden_schema()) {
-        std::ofstream out(golden_schema_file(), std::ios::binary);
-        out << built;
-        REQUIRE(out);
-        return;
+    check_golden("schema.json", protocol::schema());
+}
+
+TEST_CASE("Protocol: what the web remote may do is the list in fixtures/remote", "[remote][schema]")
+{
+    // A change to what the PIN grants shows in review.
+    check_golden("pin_access.json", pin_access_json());
+}
+
+TEST_CASE("Protocol: the web remote's list names only commands and arguments there are",
+          "[remote]")
+{
+    REQUIRE_FALSE(pin_access().commands.empty());
+    REQUIRE_FALSE(pin_access().reads.empty());
+    for (const auto& [command, args] : pin_access().commands) {
+        const protocol::CommandSpec& spec = protocol::command_spec(command);
+        INFO(spec.name);
+        const std::set<std::string_view> once(args.begin(), args.end());
+        CHECK(once.size() == args.size());
+        for (const std::string_view arg : args) {
+            INFO(arg);
+            CHECK(std::ranges::any_of(spec.args, [arg](const protocol::ArgSpec& a) { return a.key == arg; }));
+        }
+        // What it must be sent with, it is let send.
+        for (const protocol::ArgSpec& a : spec.args) {
+            if (a.required) {
+                CHECK(once.contains(a.key));
+            }
+        }
     }
-    std::ifstream in(golden_schema_file(), std::ios::binary);
-    REQUIRE(in);
-    std::stringstream golden;
-    golden << in.rdbuf();
-    if (golden.str() != built) {
-        // Where they part, as a JSON patch, rather than both whole.
-        const auto was = nlohmann::json::parse(golden.str(), nullptr, false);
-        INFO("A change made on purpose: run with SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1 and review "
-             "the diff.\n"
-             << nlohmann::json::diff(was, protocol::schema()).dump(2));
-        FAIL("the API's schema is not the one checked in");
+}
+
+TEST_CASE("Protocol: a scope is named as the schema and a token name it", "[remote]")
+{
+    for (const protocol::Scope scope :
+         {protocol::Scope::Read, protocol::Scope::Control, protocol::Scope::Rundown}) {
+        CHECK(protocol::scope_named(protocol::scope_name(scope)) == scope);
     }
+    CHECK(protocol::scope_name(protocol::Scope::Control) == "control");
+    CHECK_FALSE(protocol::scope_named("library"));
+    CHECK_FALSE(protocol::scope_named("Read"));
+    CHECK_FALSE(protocol::scope_named(""));
+}
+
+TEST_CASE("Access: nobody may do anything, and a token only what its scopes grant", "[remote]")
+{
+    const auto& take = protocol::command_spec(Command::StackTake);
+    const nlohmann::json args{{"stack", "main"}};
+    CHECK_FALSE(command_refusal(Access{}, take, args).empty());
+    CHECK_FALSE(route_refusal(Access{}, "library/songs").empty());
+
+    const auto token = [](std::vector<protocol::Scope> scopes) {
+        return Access{Access::Kind::Token, TokenGrant{"id", "Deck", std::move(scopes)}};
+    };
+    CHECK(command_refusal(token({protocol::Scope::Read, protocol::Scope::Control}), take, args).empty());
+    CHECK(command_refusal(token({protocol::Scope::Read, protocol::Scope::Rundown}), take, args)
+          == "This needs a token with the control scope.");
+    CHECK(route_refusal(token({protocol::Scope::Read}), "schema").empty());
+    CHECK(route_refusal(token({protocol::Scope::Read}), "state/<arg>").empty());
+    // A grant without read is none the app makes, and reads nothing.
+    CHECK_FALSE(route_refusal(token({protocol::Scope::Control}), "schema").empty());
+
+    const Access remote{Access::Kind::Remote, std::nullopt};
+    CHECK(command_refusal(remote, take, args).empty());
+    CHECK(route_refusal(remote, "library/songs").empty());
+    CHECK_FALSE(route_refusal(remote, "library/bible-verses").empty());
+    CHECK_FALSE(route_refusal(remote, "schema").empty());
+    CHECK_FALSE(route_refusal(remote, "state").empty());
+    CHECK_FALSE(route_refusal(remote, "commands/<arg>").empty());
 }
 
 TEST_CASE("Protocol: every section has its fields described, in snapshot order", "[remote][schema]")

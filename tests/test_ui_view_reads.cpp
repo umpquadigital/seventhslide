@@ -2903,7 +2903,8 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("Settings > Web Remote shows the address and its QR code once running", "[ui][settings]")
+TEST_CASE("Settings > Remote & API shows the web remote's address and its QR code once running",
+          "[ui][settings]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -2940,6 +2941,73 @@ TEST_CASE("Settings > Web Remote shows the address and its QR code once running"
         }
     }
     CHECK(drawn);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes and revokes tokens",
+          "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    // With this computer's data folder, which keeps the tokens.
+    REQUIRE(facade.init_libraries(dir.path));
+    OperatorUi ui(facade);
+
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QObject* state = qml_object(settings, "SettingsRemoteState");
+    REQUIRE(state != nullptr);
+    auto* sheet = qobject_cast<QQuickItem*>(settings);
+    REQUIRE(wait_until([&] { return visible_text_under(sheet, QStringLiteral("API tokens")) != nullptr; },
+                       5000));
+    CHECK(visible_text_under(sheet, QStringLiteral("Remote & API")) != nullptr);
+    // The table's note is laid out a frame after its heading.
+    CHECK(wait_until([&] { return visible_text_under(sheet, QStringLiteral("No tokens")) != nullptr; }, 5000));
+
+    // While the API is off, the web remote shows off and cannot be turned
+    // on; its own value waits for the API.
+    auto* web_remote = settings->findChild<QQuickItem*>(QStringLiteral("webRemoteSwitch"));
+    REQUIRE(web_remote != nullptr);
+    CHECK_FALSE(web_remote->isEnabled());
+    CHECK_FALSE(web_remote->property("checked").toBool());
+    CHECK(state->property("webRemoteOn").toBool());
+    REQUIRE(state->setProperty("remoteOn", true));
+    CHECK(web_remote->isEnabled());
+    CHECK(web_remote->property("checked").toBool());
+
+    // A token made is a row at once, with what it may do and no use yet.
+    const QVariantMap made = call(state, "makeToken", QStringLiteral("Lobby captions"), true, false).toMap();
+    CHECK(made.value(QStringLiteral("secret")).toString().startsWith(QStringLiteral("ss_")));
+    CHECK_FALSE(made.contains(QStringLiteral("error")));
+    REQUIRE(wait_until(
+        [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) != nullptr; }, 5000));
+    CHECK(visible_text_under(sheet, QStringLiteral("Control")) != nullptr);
+    CHECK(visible_text_under(sheet, QStringLiteral("Never")) != nullptr);
+    CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) == nullptr);
+    // A second of the same name is refused, in words.
+    const QVariantMap again = call(state, "makeToken", QStringLiteral("lobby captions"), false, false).toMap();
+    CHECK_FALSE(again.value(QStringLiteral("error")).toString().isEmpty());
+    CHECK_FALSE(again.contains(QStringLiteral("secret")));
+
+    // Picked, and revoked once the confirm is accepted.
+    const auto* store = facade.open_library().api_token_store();
+    REQUIRE(store->list().size() == 1);
+    REQUIRE(state->setProperty("selectedTokenId", QString::fromStdString(store->list().front().id)));
+    call(state, "revokeSelected");
+    QObject* confirm = settings->findChild<QObject*>(QStringLiteral("revokeTokenConfirm"));
+    REQUIRE(confirm != nullptr);
+    CHECK(confirm->property("open").toBool());
+    CHECK(confirm->property("blurb").toString().contains(QStringLiteral("Lobby captions")));
+    CHECK(store->list().size() == 1);
+    REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
+    REQUIRE(wait_until(
+        [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) == nullptr; }, 5000));
+    CHECK(store->list().empty());
+    CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) != nullptr);
+    CHECK(settings->property("errorText").toString().isEmpty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

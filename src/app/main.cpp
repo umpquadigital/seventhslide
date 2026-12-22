@@ -291,9 +291,14 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
                      [] { seventhslide::app::g_gui_calls_closed = true; });
 
-    // Web remote. Owns its own lifecycle from app settings; when
-    // the remote is disabled this binds nothing and listens on no port.
+    // The API, and the web remote it serves. Owns its own lifecycle from app
+    // settings; when the API is off this binds nothing and listens on no
+    // port.
     seventhslide::app::RemoteController remote_controller(session);
+    // When each token was last used is kept in memory as it is used, and
+    // written once, here.
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &remote_controller,
+                     [&remote_controller] { remote_controller.save_last_used(); });
 
     QQmlApplicationEngine engine;
     seventhslide::app::add_image_providers(engine, session);

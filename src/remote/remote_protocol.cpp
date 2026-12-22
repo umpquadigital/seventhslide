@@ -286,6 +286,26 @@ std::string_view type_name(ArgType type)
 
 } // namespace
 
+std::string_view scope_name(Scope scope) noexcept
+{
+    switch (scope) {
+    case Scope::Read: return "read";
+    case Scope::Control: return "control";
+    case Scope::Rundown: return "rundown";
+    }
+    return "";
+}
+
+std::optional<Scope> scope_named(std::string_view name) noexcept
+{
+    for (const Scope scope : {Scope::Read, Scope::Control, Scope::Rundown}) {
+        if (scope_name(scope) == name) {
+            return scope;
+        }
+    }
+    return std::nullopt;
+}
+
 const std::vector<CommandSpec>& command_table()
 {
     static const std::vector<CommandSpec> table = build_table();
@@ -387,6 +407,7 @@ DecodedMessage decode_client_message(std::string_view text)
     msg.type = json::str_or(doc, "type");
     msg.id = json::str_or(doc, "id");
     msg.name = json::str_or(doc, "name");
+    msg.token = json::str_or(doc, "token");
     // Kept as sent: validate_args reports a non-object with a proper reason.
     if (const auto* args = json::find(doc, "args"); args != nullptr && !args->is_null()) {
         msg.args = *args;

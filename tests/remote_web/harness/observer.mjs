@@ -1,6 +1,8 @@
-// A second client of the remote, speaking the API directly (docs/API.md):
-// what the server holds, read apart from what the page shows. It is a device
-// of its own, so its sections describe its own stack tab.
+// A second client of the remote, speaking the API directly (docs/API.md) as
+// a program with a token does: what the server holds, read apart from what
+// the page shows, and what the page may not do (open a service, change the
+// rundown). It is a device of its own, so its sections describe its own
+// stack tab.
 
 const WAIT_TIMEOUT_MS = 5_000;
 
@@ -17,20 +19,13 @@ export class Observer {
     socket.addEventListener('message', (event) => this.receive(JSON.parse(event.data)));
   }
 
-  /** Sign in with the library's PIN and wait for the first snapshot. The
-   *  sign-in is a cookie, which a browser sends by itself; here the socket is
-   *  given it as a header (Node's WebSocket takes ``headers``). */
+  /** Connect as a program does, with the token the fixture made (it may do
+   *  everything the API does), and wait for the first snapshot. The token
+   *  goes on the upgrade: Node's WebSocket takes ``headers``, which a
+   *  browser's does not. */
   static async connect(app) {
-    const res = await fetch(`${app.url}/api/v1/sign-in`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: app.fixture.pin }),
-    });
-    if (!res.ok) throw new Error(`Observer sign-in failed: ${res.status}`);
-    const [cookie] = res.headers.getSetCookie();
-    if (!cookie) throw new Error('Observer sign-in set no cookie');
     const socket = new WebSocket(`ws://127.0.0.1:${app.port}/api/v1/ws`,
-      { headers: { Cookie: cookie.split(';')[0] } });
+      { headers: { Authorization: `Bearer ${app.fixture.observerToken}` } });
     const observer = new Observer(app, socket);
     await observer.waitFor((s) => s.program !== undefined, 'the first snapshot');
     return observer;

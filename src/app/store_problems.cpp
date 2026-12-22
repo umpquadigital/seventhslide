@@ -106,6 +106,23 @@ std::optional<QString> store_problem_to_tell(const library::MachineStore& store)
                                          "only until SeventhSlide is closed.");
 }
 
+std::optional<QString> store_problem_to_tell(const library::ApiTokenStore& store)
+{
+    // Read as no tokens, so every program that uses one is refused: the
+    // operator should know why. Its tokens are read first: a file that is
+    // JSON can still be damaged as a list of tokens (a newer build's).
+    (void)store.list();
+    return tell(store.store_file(),
+                QT_TRANSLATE_NOOP("StoreProblem",
+                                  "The file that keeps this computer's API tokens, %1, is damaged. It "
+                                  "is left as it is, and until the file is put right or moved aside "
+                                  "no token works, and none can be made or revoked."),
+                QT_TRANSLATE_NOOP("StoreProblem",
+                                  "The file that keeps this computer's API tokens, %1, cannot be read. "
+                                  "It is left as it is, and until the file can be read or is moved "
+                                  "aside no token works, and none can be made or revoked."));
+}
+
 std::optional<QString> store_problem_to_tell(const link::Reach& reach)
 {
     return tell(reach.store_file(),

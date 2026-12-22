@@ -70,6 +70,21 @@ QString token_from(const QHttpServerRequest& request)
     return {};
 }
 
+std::optional<std::string> bearer_token(const QHttpServerRequest& request)
+{
+    const QHttpHeaders headers = request.headers();
+    if (!headers.contains(QHttpHeaders::WellKnownHeader::Authorization)) {
+        return std::nullopt;
+    }
+    const QByteArray value =
+        headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray().trimmed();
+    const qsizetype space = value.indexOf(' ');
+    if (space < 0 || value.left(space).compare("Bearer", Qt::CaseInsensitive) != 0) {
+        return std::string();
+    }
+    return value.mid(space + 1).trimmed().toStdString();
+}
+
 bool is_json(const QHttpServerRequest& request)
 {
     const QByteArray type =

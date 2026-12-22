@@ -9,6 +9,8 @@ namespace {
 constexpr char k_hex[] = "0123456789abcdef";
 constexpr std::string_view k_base64 =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+constexpr std::string_view k_base64url =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 constexpr std::string_view k_base32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 int base64_value(char c)
@@ -129,6 +131,11 @@ std::optional<std::string> from_base64(std::string_view text)
         ++padding;
     }
     return unpack(text, 6, base64_value, [](char) { return false; });
+}
+
+std::string to_base64url(std::string_view bytes)
+{
+    return pack(bytes, 6, k_base64url);
 }
 
 std::string to_base32(std::string_view bytes)

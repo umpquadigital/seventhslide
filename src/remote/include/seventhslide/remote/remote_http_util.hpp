@@ -10,6 +10,9 @@
 #include <QHttpServerResponse>
 #include <QString>
 
+#include <optional>
+#include <string>
+
 QT_BEGIN_NAMESPACE
 class QHostAddress;
 class QHttpServerRequest;
@@ -34,6 +37,12 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 /// The token of the device's sign-in, from its cookie: the one place it is
 /// kept, so it is in no URL and no page's script can read it.
 [[nodiscard]] QString token_from(const QHttpServerRequest& request);
+
+/// The API token ``request`` carries: what its ``Authorization: Bearer``
+/// header holds. None when it has no ``Authorization`` header; empty when the
+/// header holds anything else. A request with the header is a program's,
+/// whatever it holds, and is answered as one.
+[[nodiscard]] std::optional<std::string> bearer_token(const QHttpServerRequest& request);
 
 /// Whether the body says it is JSON. A page on another site cannot send that
 /// without asking this server first, which says no.

@@ -1,0 +1,108 @@
+{
+  "commands": {
+    "audio.play": [
+      "filename"
+    ],
+    "bible.play": [
+      "bible",
+      "book",
+      "chapter",
+      "verseStart",
+      "verseEnd"
+    ],
+    "bible.resolve": [
+      "bible",
+      "reference"
+    ],
+    "bible.suggestBooks": [
+      "bible",
+      "reference"
+    ],
+    "freeform.play": [
+      "freeform"
+    ],
+    "image.play": [
+      "filename"
+    ],
+    "liveSource.play": [
+      "source"
+    ],
+    "playback.pause": [
+      "side"
+    ],
+    "playback.play": [
+      "side"
+    ],
+    "playback.restart": [],
+    "playback.seek": [
+      "positionSec"
+    ],
+    "rundown.play": [
+      "item"
+    ],
+    "show.blank": [],
+    "show.clear": [],
+    "show.clearBlankFreeze": [],
+    "show.freeze": [],
+    "show.setTakeFade": [
+      "durationMs"
+    ],
+    "slide.goTo": [
+      "line",
+      "side"
+    ],
+    "slide.next": [],
+    "slide.previous": [],
+    "song.play": [
+      "song"
+    ],
+    "stack.blank": [
+      "stack",
+      "side"
+    ],
+    "stack.clear": [
+      "stack",
+      "side"
+    ],
+    "stack.freeze": [
+      "stack"
+    ],
+    "stack.setAutoAdvance": [
+      "stack",
+      "enabled",
+      "intervalSec",
+      "loop"
+    ],
+    "stack.take": [
+      "stack",
+      "transition",
+      "durationMs"
+    ],
+    "tab.select": [
+      "stack"
+    ],
+    "video.play": [
+      "filename"
+    ],
+    "webPage.back": [],
+    "webPage.play": [
+      "page"
+    ],
+    "webPage.reload": []
+  },
+  "reads": [
+    "library/songs",
+    "library/freeform",
+    "library/bibles",
+    "library/videos",
+    "library/images",
+    "library/audio",
+    "library/web-pages",
+    "library/live-sources",
+    "thumbs/output/<arg>",
+    "thumbs/media/<arg>/<arg>",
+    "thumbs/freeform/<arg>",
+    "thumbs/web-page/<arg>",
+    "thumbs/live-source/<arg>"
+  ]
+}

@@ -10,6 +10,7 @@
 #include <QHttpServer>
 #include <QHttpServerRequest>
 #include <QHttpServerWebSocketUpgradeResponse>
+#include <QLoggingCategory>
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QTcpServer>
@@ -26,6 +27,14 @@
 namespace seventhslide::remote {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lc_api, "seventhslide.api", QtInfoMsg)
+
+/// How often a wrong token from one address is logged, at most: a program
+/// left with a revoked token may ask every second.
+constexpr std::chrono::minutes k_wrong_token_log_interval{1};
+/// How long an upgrade that was let in may take to become its socket.
+constexpr std::chrono::seconds k_admission_life{10};
 
 /// A connection's address and port, which its upgrade request and the
 /// socket made from it share.
@@ -78,6 +87,11 @@ bool RemoteServer::start(const Config& cfg)
     cfg_ = cfg;
     last_error_.clear();
     auth_.set_pin(cfg.pin);
+    // Started with the web remote off, as set_web_remote(false) leaves it:
+    // the phones' sign-ins end, and do not come back with it.
+    if (!cfg.web_remote) {
+        auth_.forget_tokens();
+    }
     auth_.set_token_ttl(cfg.token_ttl);
     cfg_.render_burst = std::max(cfg_.render_burst, 1);
     cfg_.render_interval = std::max(cfg_.render_interval, std::chrono::milliseconds{1});
@@ -93,19 +107,24 @@ bool RemoteServer::start(const Config& cfg)
             if (request.url().path() != QLatin1String("/api/v1/ws")) {
                 return QHttpServerWebSocketUpgradeResponse::passToNext();
             }
-            if (!peer_allowed(request) || !http::same_origin(request)) {
+            // The upgrade is the authentication step: an accepted socket is
+            // already who it is, until its sign-in ends or its token is
+            // revoked; or it is let in only to send its token.
+            // A socket arrives just after its upgrade is let in; one that has
+            // not by now never will (its handshake failed), and is forgotten,
+            // so no one can fill this with upgrades that go nowhere.
+            const auto now = std::chrono::steady_clock::now();
+            admitted_.removeIf([now](QHash<QString, Admitted>::iterator it) {
+                return now - it->at > k_admission_life;
+            });
+            std::optional<Admitted> admitted = admit_upgrade(request);
+            if (!admitted) {
                 return QHttpServerWebSocketUpgradeResponse::deny();
             }
-            // The upgrade is the authentication step: an accepted socket is
-            // already authorised, until its token expires.
-            if (!auth_.open_access()) {
-                const QString token = http::token_from(request);
-                if (!auth_.valid_token(token)) {
-                    return QHttpServerWebSocketUpgradeResponse::deny();
-                }
-                admitted_tokens_.insert(
-                    peer_key(request.remoteAddress(), request.remotePort()), token);
-            }
+            admitted->address = http::address_key(request.remoteAddress());
+            admitted->at = now;
+            admitted_.insert(peer_key(request.remoteAddress(), request.remotePort()),
+                             std::move(*admitted));
             if (tcp_ != nullptr) {
                 tcp_->hand_over(request.remoteAddress(), request.remotePort());
             }
@@ -115,8 +134,8 @@ bool RemoteServer::start(const Config& cfg)
     connect(http_.get(), &QHttpServer::newWebSocketConnection, this,
             &RemoteServer::on_new_web_socket_connection);
 
-    // Every route checks the peer again (peer_allowed); this closes a
-    // connection from elsewhere before QHttpServer reads any of it.
+    // Every route checks the address again; this closes a connection from
+    // elsewhere before QHttpServer reads any of it.
     auto tcp = std::make_unique<Listener>(cfg_.limits.http, &http::is_private_address);
     if (!tcp->listen(QHostAddress::Any, cfg.port)) {
         last_error_ = tr("Could not listen on port %1: %2")
@@ -159,7 +178,13 @@ void RemoteServer::stop()
         c.socket->deleteLater();
     }
     clients_.clear();
-    admitted_tokens_.clear();
+    for (QWebSocket* socket : awaiting_token_) {
+        socket->disconnect(this);
+        socket->close();
+        socket->deleteLater();
+    }
+    awaiting_token_.clear();
+    admitted_.clear();
     thumbs_.clear();
     waiting_.clear();  // their connections are gone with http_
     render_queue_.clear();
@@ -185,23 +210,102 @@ void RemoteServer::set_pin(const QString& pin)
     if (!auth_.set_pin(pin)) {
         return;
     }
-    admitted_tokens_.clear();
-    // Tokens are gone; drop anyone the new PIN no longer admits. Closing a
-    // socket may drop its client at once, so not while walking clients_.
+    // Sign-ins are gone; drop every web remote the new PIN no longer admits.
     if (!auth_.open_access()) {
-        close_all(QWebSocketProtocol::CloseCodeNormal);
+        admitted_.removeIf([](QHash<QString, Admitted>::iterator it) {
+            return it.value().access.kind == Access::Kind::Remote;
+        });
+        close_remote(QWebSocketProtocol::CloseCodeNormal, {});
     }
 }
 
-void RemoteServer::close_all(QWebSocketProtocol::CloseCode code)
+void RemoteServer::set_web_remote(bool on)
 {
+    cfg_.web_remote = on;
+    if (on) {
+        return;
+    }
+    auth_.forget_tokens();
+    admitted_.removeIf([](QHash<QString, Admitted>::iterator it) {
+        return it.value().access.kind == Access::Kind::Remote;
+    });
+    close_remote(QWebSocketProtocol::CloseCodePolicyViolated, QStringLiteral("The web remote is off"));
+}
+
+void RemoteServer::set_tokens(Tokens tokens)
+{
+    tokens_ = std::move(tokens);
+}
+
+void RemoteServer::tokens_changed()
+{
+    admitted_.removeIf([this](QHash<QString, Admitted>::iterator it) {
+        const Access& access = it.value().access;
+        return access.token && !token_live(access.token->id);
+    });
+    // Closing a socket may drop its client at once, so not while walking
+    // clients_.
+    std::vector<QPointer<QWebSocket>> revoked;
+    for (const Client& c : clients_) {
+        if (c.access.token && !token_live(c.access.token->id)) {
+            revoked.emplace_back(c.socket);
+        }
+    }
+    for (const QPointer<QWebSocket>& socket : revoked) {
+        if (socket != nullptr) {
+            socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                          QStringLiteral("Token revoked"));
+        }
+    }
+}
+
+bool RemoteServer::token_live(std::string_view id) const
+{
+    return tokens_.live && tokens_.live(id);
+}
+
+std::optional<TokenGrant> RemoteServer::grant_for(std::string_view secret, const QHostAddress& from)
+{
+    std::optional<TokenGrant> grant;
+    if (!secret.empty() && tokens_.find) {
+        grant = tokens_.find(secret);
+    }
+    if (grant) {
+        if (tokens_.used) {
+            tokens_.used(grant->id);
+        }
+        return grant;
+    }
+    // Not counted against the PIN: a program left with a revoked token must
+    // not lock the phones out. Logged, but not every time it asks.
+    const auto now = std::chrono::steady_clock::now();
+    wrong_token_logged_.removeIf(
+        [now](QHash<QString, std::chrono::steady_clock::time_point>::iterator it) {
+            return now - it.value() >= k_wrong_token_log_interval;
+        });
+    // By sender: an IPv6 host has a /64 of addresses to ask from.
+    const QString address = http::sender_key(from);
+    if (!wrong_token_logged_.contains(address)) {
+        wrong_token_logged_.insert(address, now);
+        qCWarning(lc_api).noquote() << "Refused a token this computer did not give, or revoked, from"
+                                    << address;
+    }
+    return std::nullopt;
+}
+
+void RemoteServer::close_remote(QWebSocketProtocol::CloseCode code, const QString& reason)
+{
+    // Closing a socket may drop its client at once, so not while walking
+    // clients_.
     std::vector<QPointer<QWebSocket>> sockets;
     for (const Client& c : clients_) {
-        sockets.emplace_back(c.socket);
+        if (c.access.kind == Access::Kind::Remote) {
+            sockets.emplace_back(c.socket);
+        }
     }
     for (const QPointer<QWebSocket>& socket : sockets) {
         if (socket != nullptr) {
-            socket->close(code);
+            socket->close(code, reason);
         }
     }
 }
@@ -292,51 +396,97 @@ void RemoteServer::broadcast_dirty()
     }
 }
 
+std::optional<RemoteServer::Admitted> RemoteServer::admit_upgrade(const QHttpServerRequest& request)
+{
+    if (!http::is_private_address(request.remoteAddress())) {
+        return std::nullopt;
+    }
+    // A program that sends its token on the upgrade (a browser cannot):
+    // from any page, by any name of this computer's.
+    if (const auto secret = http::bearer_token(request)) {
+        std::optional<TokenGrant> grant = grant_for(*secret, request.remoteAddress());
+        if (!grant) {
+            return std::nullopt;
+        }
+        return Admitted{Access{Access::Kind::Token, std::move(grant)}, {}};
+    }
+    if (cfg_.web_remote && peer_allowed(request) && http::same_origin(request)) {
+        const QString sign_in = http::token_from(request);
+        if (auth_.open_access() || auth_.valid_token(sign_in)) {
+            return Admitted{Access{Access::Kind::Remote, std::nullopt}, sign_in};
+        }
+    }
+    // Anyone else on the network may send a token as its first message:
+    // a page on another site that holds one, or a program on a computer
+    // whose web remote has a PIN or is off. Nothing is sent it until then.
+    if (!room_to_wait(http::address_key(request.remoteAddress()))) {
+        return std::nullopt;
+    }
+    return Admitted{};
+}
+
 void RemoteServer::on_new_web_socket_connection()
 {
     while (http_ && http_->hasPendingWebSocketConnections()) {
         QWebSocket* socket = http_->nextPendingWebSocketConnection().release();
         socket->setParent(this);
-        const QString token =
-            admitted_tokens_.take(peer_key(socket->peerAddress(), socket->peerPort()));
-        // Counted here, where each socket arrives: the handshake finishes
-        // after the upgrade was let in, so several may be on their way.
-        if (!room_for_socket(socket->peerAddress())) {
-            socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
-                          QStringLiteral("Too many connections"));
-            socket->deleteLater();
-            continue;
-        }
         // A frame or message over this closes the socket
         // (CloseCodeTooMuchData) unread; Qt's own limit is 2 GiB.
         socket->setMaxAllowedIncomingMessageSize(protocol::k_max_client_message);
         socket->setMaxAllowedIncomingFrameSize(protocol::k_max_client_message);
-
-        connect(socket, &QWebSocket::textMessageReceived, this,
-                [this, socket](const QString& text) { on_text_message(socket, text); });
-        connect(socket, &QWebSocket::disconnected, this,
-                [this, socket]() { drop_client(socket); });
-        connect(socket, &QWebSocket::pong, this,
-                [this, socket](quint64, const QByteArray&) { heard(socket); });
-
-        // A device that reconnects names the tab it had (the client keeps it
-        // across a dropped connection or a reload); a new one starts on the
-        // console's.
-        Client client{socket, /*greeted=*/false};
-        client.view.stack =
-            QUrlQuery(socket->requestUrl()).queryItemValue(QStringLiteral("tab")).toStdString();
-        clients_.push_back(std::move(client));
-
-        // A signed-in device's socket lasts as long as its token: when that
-        // expires, the socket closes and the device asks for the PIN again,
-        // as its next request would. One let in before a PIN was set or
-        // changed has none that is good now, and closes at once.
-        close_when_expired(socket, token);
-        Client* c = find(socket);
-        if (c != nullptr && socket->state() == QAbstractSocket::ConnectedState) {
-            send_json(socket, protocol::hello_frame(boot_, cfg_.limits.ping_interval));
-            send_snapshot(*c);
+        const auto admitted = admitted_.find(peer_key(socket->peerAddress(), socket->peerPort()));
+        if (admitted == admitted_.end()) {
+            // Its admission went meanwhile: its sign-in or its token ended.
+            socket->close(QWebSocketProtocol::CloseCodePolicyViolated);
+            socket->deleteLater();
+            continue;
         }
+        const Admitted who = *admitted;
+        admitted_.erase(admitted);
+        if (who.access.kind == Access::Kind::None) {
+            wait_for_token(socket);
+        } else {
+            add_client(socket, who.access, who.sign_in);
+        }
+    }
+}
+
+void RemoteServer::add_client(QWebSocket* socket, Access access, const QString& sign_in)
+{
+    // Counted here, where each socket arrives: the handshake finishes after
+    // the upgrade was let in, so several may be on their way.
+    if (!room_for_socket(socket->peerAddress())) {
+        socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                      QStringLiteral("Too many connections"));
+        socket->deleteLater();
+        return;
+    }
+    connect(socket, &QWebSocket::textMessageReceived, this,
+            [this, socket](const QString& text) { on_text_message(socket, text); });
+    connect(socket, &QWebSocket::disconnected, this, [this, socket]() { drop_client(socket); });
+    connect(socket, &QWebSocket::pong, this,
+            [this, socket](quint64, const QByteArray&) { heard(socket); });
+
+    // A device that reconnects names the tab it had (the client keeps it
+    // across a dropped connection or a reload); a new one starts on the
+    // console's.
+    Client client{socket, std::move(access)};
+    client.may_auth = client.access.kind != Access::Kind::Token;
+    client.view.stack =
+        QUrlQuery(socket->requestUrl()).queryItemValue(QStringLiteral("tab")).toStdString();
+    const bool remote = client.access.kind == Access::Kind::Remote;
+    clients_.push_back(std::move(client));
+
+    // A signed-in device's socket lasts as long as its sign-in: when that
+    // expires, the socket closes and the device asks for the PIN again,
+    // as its next request would. One let in before a PIN was set or
+    // changed has none that is good now, and closes at once.
+    if (remote) {
+        close_when_expired(socket, sign_in);
+    }
+    Client* c = find(socket);
+    if (c != nullptr && socket->state() == QAbstractSocket::ConnectedState) {
+        greet(*c);
     }
 }
 
@@ -350,13 +500,79 @@ bool RemoteServer::room_for_socket(const QHostAddress& address) const
            && from_there < cfg_.limits.sockets_per_address;
 }
 
-void RemoteServer::close_when_expired(QWebSocket* socket, const QString& token)
+void RemoteServer::wait_for_token(QWebSocket* socket)
 {
-    // With no PIN now, every device may stay.
-    if (auth_.open_access()) {
+    // Counted again here, as clients are: several may be on their way.
+    if (!room_to_wait(http::address_key(socket->peerAddress()))) {
+        socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                      QStringLiteral("Too many connections"));
+        socket->deleteLater();
         return;
     }
-    const auto left = auth_.token_remaining(token);
+    awaiting_token_.push_back(socket);
+    connect(socket, &QWebSocket::textMessageReceived, this,
+            [this, socket](const QString& text) { on_token_message(socket, text); });
+    connect(socket, &QWebSocket::disconnected, this, [this, socket]() { drop_waiting(socket); });
+    QTimer::singleShot(cfg_.limits.auth_wait, socket, [this, socket] {
+        if (std::ranges::find(awaiting_token_, socket) != awaiting_token_.end()) {
+            socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                          QStringLiteral("No token in time"));
+        }
+    });
+}
+
+bool RemoteServer::room_to_wait(const QString& address) const
+{
+    // Those let in to wait whose sockets have not arrived yet count too.
+    qsizetype all = awaiting_token_.size();
+    qsizetype from_there = std::ranges::count_if(awaiting_token_, [&](const QWebSocket* socket) {
+        return http::address_key(socket->peerAddress()) == address;
+    });
+    for (const Admitted& pending : std::as_const(admitted_)) {
+        if (pending.access.kind == Access::Kind::None) {
+            ++all;
+            from_there += pending.address == address ? 1 : 0;
+        }
+    }
+    return all < cfg_.limits.waiting_sockets
+           && from_there < cfg_.limits.waiting_sockets_per_address;
+}
+
+void RemoteServer::on_token_message(QWebSocket* socket, const QString& text)
+{
+    if (std::erase(awaiting_token_, socket) == 0) {
+        return;
+    }
+    socket->disconnect(this);
+    const protocol::DecodedMessage decoded = protocol::decode_client_message(text.toStdString());
+    std::optional<TokenGrant> grant;
+    if (decoded.message && decoded.message->type == "auth") {
+        grant = grant_for(decoded.message->token, socket->peerAddress());
+    }
+    if (!grant) {
+        socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                      QStringLiteral("A token is needed first"));
+        socket->deleteLater();
+        return;
+    }
+    add_client(socket, Access{Access::Kind::Token, std::move(grant)}, {});
+}
+
+void RemoteServer::drop_waiting(QWebSocket* socket)
+{
+    if (std::erase(awaiting_token_, socket) != 0) {
+        socket->deleteLater();
+    }
+}
+
+void RemoteServer::close_when_expired(QWebSocket* socket, const QString& sign_in)
+{
+    // With no PIN now, every device may stay; and a token is not the PIN's.
+    const Client* c = find(socket);
+    if (auth_.open_access() || (c != nullptr && c->access.kind == Access::Kind::Token)) {
+        return;
+    }
+    const auto left = auth_.token_remaining(sign_in);
     if (!left) {
         socket->close();
         return;
@@ -366,7 +582,7 @@ void RemoteServer::close_when_expired(QWebSocket* socket, const QString& token)
     QTimer::singleShot(std::chrono::ceil<std::chrono::milliseconds>(*left)
                            + std::chrono::milliseconds(1),
                        Qt::PreciseTimer, socket,
-                       [this, socket, token] { close_when_expired(socket, token); });
+                       [this, socket, sign_in] { close_when_expired(socket, sign_in); });
 }
 
 void RemoteServer::beat()
@@ -414,6 +630,16 @@ void RemoteServer::drop_client(QWebSocket* socket)
     socket->deleteLater();
 }
 
+void RemoteServer::greet(Client& c)
+{
+    nlohmann::json hello = protocol::hello_frame(boot_, cfg_.limits.ping_interval);
+    if (c.access.token) {
+        hello["scopes"] = scope_names(*c.access.token);
+    }
+    send_json(c.socket, hello);
+    send_snapshot(c);
+}
+
 void RemoteServer::send_snapshot(Client& c)
 {
     c.greeted = true;
@@ -445,6 +671,8 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
         return;
     }
     client->unanswered = 0;
+    // Only the first message may be a token.
+    const bool may_auth = std::exchange(client->may_auth, false);
 
     const protocol::DecodedMessage decoded = protocol::decode_client_message(text.toStdString());
     if (!decoded.message) {
@@ -452,6 +680,10 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
         return;
     }
     const protocol::ClientMessage& msg = *decoded.message;
+    if (msg.type == "auth") {
+        on_auth(*client, msg, may_auth);
+        return;
+    }
     if (msg.type == "resync") {
         send_snapshot(*client);
         return;
@@ -461,20 +693,61 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
         return;
     }
 
-    // On a copy of the view: the command runs the session, and the client
-    // list may change before it returns.
+    // On copies: the command runs the session, and the client list may
+    // change before it returns.
+    const Access access = client->access;
+    if (access.token && tokens_.used) {
+        tokens_.used(access.token->id);
+    }
     bridge_.settle(client->view);
     View view = client->view;
-    const CommandResult result = run(msg.name, msg.args, view);
+    const CommandResult result = run(access, msg.name, msg.args, view);
     if (Client* still = find(socket)) {
         still->view = std::move(view);
     }
     send_json(socket, protocol::ack_frame(msg.id, result));
 }
 
-CommandResult RemoteServer::run(std::string_view name, const nlohmann::json& args, View& view)
+void RemoteServer::on_auth(Client& client, const protocol::ClientMessage& msg, bool may_auth)
 {
-    protocol::Dispatch outcome = protocol::dispatch(bridge_, name, args, view);
+    // A token replaces the web remote's access, on a socket that has done
+    // nothing with it yet; it is never added to it, nor changed.
+    if (!may_auth) {
+        send_json(client.socket,
+                  protocol::error_frame("auth is the first message, on a connection with no token"));
+        return;
+    }
+    std::optional<TokenGrant> grant = grant_for(msg.token, client.socket->peerAddress());
+    if (!grant) {
+        client.socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                             QStringLiteral("Wrong token"));
+        return;
+    }
+    client.access = Access{Access::Kind::Token, std::move(grant)};
+    greet(client);
+}
+
+CommandResult RemoteServer::run(const Access& access,
+                                std::string_view name,
+                                const nlohmann::json& args,
+                                View& view)
+{
+    // Only a command the table has, with arguments it takes, is asked
+    // about; dispatch answers the rest. No arguments are an empty object
+    // here as in dispatch, so the two never judge different ones.
+    const nlohmann::json asked = args.is_null() ? nlohmann::json::object() : args;
+    if (const protocol::CommandSpec* spec = protocol::find_command(name);
+        spec != nullptr && protocol::validate_args(*spec, asked).empty()) {
+        if (std::string why = command_refusal(access, *spec, asked); !why.empty()) {
+            return CommandResult::fail(std::move(why), ErrorCode::Forbidden);
+        }
+        if (access.token) {
+            qCInfo(lc_api).noquote() << QStringLiteral("Token \"%1\" ran %2")
+                                            .arg(QString::fromStdString(access.token->name),
+                                                 QString::fromUtf8(spec->name));
+        }
+    }
+    protocol::Dispatch outcome = protocol::dispatch(bridge_, name, asked, view);
     for (const Section s : outcome.dirty) {
         mark_dirty(s);
     }

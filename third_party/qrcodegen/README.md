@@ -2,7 +2,7 @@
 
 Project Nayuki's QR Code generator, C++ edition: `qrcodegen.hpp` and
 `qrcodegen.cpp`, unmodified. SeventhSlide uses it for one thing, the code on
-Settings > Web Remote that a phone's camera opens the remote with
+Settings > Remote & API that a phone's camera opens the remote with
 (`src/app/qr_code.cpp`).
 
 ## Licence

@@ -2559,6 +2559,38 @@ std::vector<Scene> settings_scenes()
                      add_timers(facade, lib);
                      call(component(ui, "AppSettingsDialog"), "openPage", QStringLiteral("timers"));
                  }});
+    // The API's tokens: one used, one not, the second picked. They are kept
+    // in a data folder, which a library opened alone has none of. Made and
+    // used at fixed times, so the shot is the same each day.
+    s.push_back({"settings_remote_tokens", [](F& facade, OperatorUi& ui, const L&) {
+                     facade.load_libraries(fixture_dir() / "data");
+                     auto* store = facade.open_library().api_token_store();
+                     REQUIRE(store != nullptr);
+                     REQUIRE(store->make("Stream Deck", {"control"}, "2026-12-03T15:20:00Z"));
+                     store->note_used(store->list().front().id, "2026-12-17T10:31:00Z");
+                     REQUIRE(store->make("Captions PC", {}, "2026-11-09T19:02:00Z"));
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("remote"));
+                     set(state_of(ui, "AppSettingsDialog", "SettingsRemoteState"), "selectedTokenId",
+                         QString::fromStdString(store->list().back().id));
+                     // Scrolled to its foot, where the table is.
+                     Shooter::settle(*ui.window());
+                     QObject* page = seventhslide::test::qml_object(dialog, "SettingsRemotePanel");
+                     REQUIRE(page != nullptr);
+                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
+                                                             - page->property("height").toReal()));
+                 }});
+    // A token just made, shown the once. The token is a fixed one, so the
+    // shot is the same each run.
+    s.push_back({"settings_remote_token_made", [](F&, OperatorUi& ui, const L&) {
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("remote"));
+                     QObject* card = component(ui, "ApiTokenDialog");
+                     call(card, "ask");
+                     set(card, "secret", QStringLiteral("ss_Q2hvb3NlIGEgbmFtZSBmb3IgZWFjaCBwcm9ncmFt2Xk"));
+                 }});
     // Rows opened in place: a stack with what it receives and a Preview, and
     // a Bible.
     s.push_back({"settings_stacks_open", [](F& facade, OperatorUi& ui, const L&) {

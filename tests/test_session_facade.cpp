@@ -395,12 +395,16 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     const auto mixer_file = tmp.path / "audio_mixer.json";
     const auto destinations_file = tmp.path / "destinations.json";
     const auto console_file = tmp.path / "console.json";
+    const auto tokens_file = tmp.path / "api_tokens.json";
     const std::string mixer_bytes = R"({"version": 1, "libraries": {"default": )";
     const std::string destinations_bytes = "{";
     const std::string console_bytes = "[]";
+    // JSON, but a newer build's: damaged only as a list of tokens.
+    const std::string tokens_bytes = R"({"version": 2, "tokens": []})";
     seventhslide::test::write_file_bytes(mixer_file, mixer_bytes);
     seventhslide::test::write_file_bytes(destinations_file, destinations_bytes);
     seventhslide::test::write_file_bytes(console_file, console_bytes);
+    seventhslide::test::write_file_bytes(tokens_file, tokens_bytes);
 
     SessionFacade facade;
     QSignalSpy told(&facade, &SessionFacade::errorOccurred);
@@ -414,6 +418,7 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(message.contains(QStringLiteral("audio_mixer.json")));
     CHECK(message.contains(QStringLiteral("destinations.json")));
     CHECK(message.contains(QStringLiteral("console.json")));
+    CHECK(message.contains(QStringLiteral("api_tokens.json")));
 
     // A change is kept for this run but not written, and not told again.
     REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -12.0).isEmpty());
@@ -425,6 +430,7 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(seventhslide::test::file_bytes(mixer_file) == mixer_bytes);
     CHECK(seventhslide::test::file_bytes(destinations_file) == destinations_bytes);
     CHECK(seventhslide::test::file_bytes(console_file) == console_bytes);
+    CHECK(seventhslide::test::file_bytes(tokens_file) == tokens_bytes);
 }
 
 TEST_CASE("An output switched off stays off after a restart, in its library only", "[app][library][outputs]")
@@ -594,6 +600,7 @@ nlohmann::json library_settings(const std::filesystem::path& root)
 bool holds_remote_settings(const nlohmann::json& settings)
 {
     return settings.contains(seventhslide::model::k_setting_remote_enabled)
+           || settings.contains(seventhslide::model::k_setting_web_remote_enabled)
            || settings.contains(seventhslide::model::k_setting_remote_pin)
            || settings.contains(seventhslide::model::k_setting_remote_port);
 }
@@ -692,6 +699,31 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
     const auto kept = restarted.getAppSettings();
     CHECK(kept.value(listen_device).toString() == QStringLiteral("usb-headset"));
     CHECK_FALSE(kept.value(listen_off).toBool());
+}
+
+TEST_CASE("The web remote's switch is kept apart from the API's, and while it is off", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    {
+        SessionFacade facade;
+        REQUIRE(facade.init_libraries(tmp.path));
+        // On until it is turned off.
+        CHECK(facade.webRemoteEnabled());
+        CHECK(facade.getAppSettings().value(QStringLiteral("webRemoteEnabled")).toBool());
+        // Turned off while the API is off, and the API turned on: the web
+        // remote stays off.
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("webRemoteEnabled"), false}}).isEmpty());
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true}}).isEmpty());
+        CHECK(facade.remoteEnabled());
+        CHECK_FALSE(facade.webRemoteEnabled());
+        CHECK_FALSE(holds_remote_settings(library_settings(tmp.path / "libraries" / "default")));
+    }
+    SessionFacade restarted;
+    REQUIRE(restarted.init_libraries(tmp.path));
+    CHECK(restarted.remoteEnabled());
+    CHECK_FALSE(restarted.webRemoteEnabled());
+    CHECK_FALSE(restarted.getAppSettings().value(QStringLiteral("webRemoteEnabled")).toBool());
 }
 
 // Destinations used to be one machine-wide list keyed by output name,

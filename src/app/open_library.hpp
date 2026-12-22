@@ -6,8 +6,8 @@
 // repositories the application keeps beside the controllers' own (settings,
 // style profiles), the media folder, and the settings read from it. The
 // registry of libraries, the destination store, the Audio Mixer's store, the
-// console store, the store of how the timers run and this computer's own
-// settings (the machine store) outlive any one library.
+// console store, the store of how the timers run, this computer's own settings
+// (the machine store) and the API's tokens outlive any one library.
 //
 // SessionFacade owns it and opens and closes it; controllers borrow it for
 // the facts they read (where media lives, the settings, the profile service).
@@ -19,6 +19,7 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/db/style_profiles.hpp>
+#include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
 #include <seventhslide/library/destination_store.hpp>
@@ -52,10 +53,10 @@ public:
 
     // --- the registry (for the whole run) ---------------------------------
     /// Load the registry, the destination store, the Audio Mixer's store, the
-    /// console store, the timers' store and the machine store rooted at
-    /// ``data_dir``, with a default library when there is none.
-    /// ``beside_another`` is why this run leaves the library list and this
-    /// computer's ids to another that has the data folder
+    /// console store, the timers' store, the machine store and the API's
+    /// tokens rooted at ``data_dir``, with a default library when there is
+    /// none. ``beside_another`` is why this run leaves the library list and
+    /// this computer's ids to another that has the data folder
     /// (already_running.hpp); empty when it has the folder itself.
     void load_registry(const std::filesystem::path& data_dir, const std::string& beside_another = {});
     /// Whether another running copy has the data folder: no file is taken for
@@ -86,6 +87,13 @@ public:
     [[nodiscard]] const library::TimerRunStore* timer_run_store() const noexcept
     {
         return timer_run_store_.get();
+    }
+    /// The tokens this computer has given programs that use the API. Null
+    /// until ``load_registry``.
+    [[nodiscard]] library::ApiTokenStore* api_token_store() noexcept { return api_token_store_.get(); }
+    [[nodiscard]] const library::ApiTokenStore* api_token_store() const noexcept
+    {
+        return api_token_store_.get();
     }
 
     // --- the database ------------------------------------------------------
@@ -176,6 +184,7 @@ private:
     std::unique_ptr<library::ConsoleStore> console_store_;
     std::unique_ptr<library::TimerRunStore> timer_run_store_;
     std::unique_ptr<library::MachineStore> machine_store_;
+    std::unique_ptr<library::ApiTokenStore> api_token_store_;
     std::unique_ptr<library::LibraryRegistry> registry_;
 
     std::optional<db::Database> db_;

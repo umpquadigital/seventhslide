@@ -39,6 +39,7 @@ nlohmann::json MachineSettings::to_json() const
 {
     nlohmann::json j = nlohmann::json::object();
     j[std::string(k_setting_remote_enabled)] = remote_enabled;
+    j[std::string(k_setting_web_remote_enabled)] = web_remote_enabled;
     j[std::string(k_setting_remote_pin)] = remote_pin;
     j[std::string(k_setting_remote_port)] = remote_port;
     j[std::string(k_setting_sync_pause_live)] = sync_pause_live;
@@ -55,6 +56,7 @@ MachineSettings MachineSettings::from_json(const nlohmann::json& j)
     MachineSettings s;
     // The constants name string literals, so ``data()`` is NUL-terminated.
     s.remote_enabled = json::bool_or(j, k_setting_remote_enabled.data(), false);
+    s.web_remote_enabled = json::bool_or(j, k_setting_web_remote_enabled.data(), true);
     s.remote_pin = util::trim(json::str_or(j, k_setting_remote_pin.data()));
     s.remote_port = normalize_remote_port(
         json::int_or(j, k_setting_remote_port.data(), k_default_remote_port));

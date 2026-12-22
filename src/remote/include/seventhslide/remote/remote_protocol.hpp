@@ -44,6 +44,11 @@ enum class Scope {
     Rundown,  ///< changes services and their rundowns
 };
 
+/// A scope's name in the schema and in a token (``read``).
+[[nodiscard]] std::string_view scope_name(Scope scope) noexcept;
+/// The scope named ``name``; none for a name that is none.
+[[nodiscard]] std::optional<Scope> scope_named(std::string_view name) noexcept;
+
 struct ArgSpec {
     std::string_view key;
     ArgType type;
@@ -135,6 +140,8 @@ struct ClientMessage {
     std::string id;
     std::string name;
     nlohmann::json args = nlohmann::json::object();
+    /// An ``auth`` message's.
+    std::string token;
 };
 
 struct DecodedMessage {

@@ -53,7 +53,7 @@ NAMES = sorted([
     "Configure Programs", "Configure Signage",
     "Edit Computer", "Edit Invite",
     "Item Settings", "Program Settings", "Service Settings",
-    "Libraries & Profiles", "Updates & Tools", "Web Remote",
+    "Libraries & Profiles", "Updates & Tools",
     "Key & Capo", "Service List", "Signage Programs", "Topics & Comments",
     "Background Theme", "Bible Theme", "Media Theme", "Song Theme",
     "SeventhSlide Signage Status", "SeventhSlide Signage",

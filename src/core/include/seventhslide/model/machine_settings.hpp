@@ -4,9 +4,9 @@
 //
 // library::MachineStore keeps them in the app data dir, never in a library,
 // so they stay with the computer when a library is copied or synced to
-// another. The web remote's are here because the remote is this computer's
-// server: its port is one this computer's network allows, and it serves
-// whichever library is open.
+// another. The API's and the web remote's are here because the API is this
+// computer's server: its port is one this computer's network allows, and it
+// serves whichever library is open.
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
@@ -18,8 +18,12 @@
 
 namespace seventhslide::model {
 
-/// Whether the web remote listens (default off).
+/// Whether the API listens (default off): the web remote and every program
+/// with a token. The key is from when the web remote was all it served.
 inline constexpr std::string_view k_setting_remote_enabled = "remote_enabled";
+/// Whether the API serves the web remote too (default on): its page, PIN
+/// sign-in, and a device with no token. Tokens work either way.
+inline constexpr std::string_view k_setting_web_remote_enabled = "web_remote_enabled";
 /// Optional PIN (``remote_pin_allowed``); empty means the remote needs none.
 inline constexpr std::string_view k_setting_remote_pin = "remote_pin";
 /// TCP port the remote listens on when enabled.
@@ -96,6 +100,7 @@ enum class NdiTransport {
 
 struct MachineSettings {
     bool remote_enabled = false;
+    bool web_remote_enabled = true;
     std::string remote_pin;
     int remote_port = k_default_remote_port;
     bool sync_pause_live = true;
