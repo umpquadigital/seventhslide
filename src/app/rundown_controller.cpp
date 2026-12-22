@@ -396,6 +396,27 @@ bool RundownController::keep_together(const std::vector<std::vector<RundownRow>>
     return kept && reload();
 }
 
+bool RundownController::add_bible_ref(qint64 bible_id,
+                                      const QString& book_name,
+                                      int chapter,
+                                      int verse_start,
+                                      int verse_end,
+                                      int at_index)
+try {
+    if (!rows_) {
+        return false;
+    }
+    const auto passage =
+        bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+    if (!passage) {
+        return false;
+    }
+    return keep_rows(row_of(model::k_item_type_bible, passage->to_json()), at_index) && reload();
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return false;
+}
+
 bool RundownController::addDivider(const QString& title, int at_index, const QVariantMap& section)
 try {
     if (!rows_) {
