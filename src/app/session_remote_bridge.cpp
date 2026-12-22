@@ -1,5 +1,7 @@
 #include "session_remote_bridge.hpp"
 
+#include "session_remote_bridge_internal.hpp"
+
 #include "bible_reference.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
@@ -30,7 +32,6 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/json/read.hpp>
@@ -48,9 +49,7 @@
 #include <QString>
 #include <QStringList>
 #include <QUrl>
-#include <QVariant>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <cstddef>
@@ -67,6 +66,7 @@ namespace seventhslide::app {
 
 using remote::CommandResult;
 using remote::Section;
+using namespace bridge_internal;
 
 namespace {
 
@@ -76,88 +76,11 @@ namespace {
 constexpr auto k_stack_icon_idle = "#8a8a8a";
 constexpr auto k_stack_icon_active = "#ffffff";
 
-QString qs(const nlohmann::json& args, const char* key)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_string()
-        ? QString::fromStdString(it->get_ref<const std::string&>())
-        : QString();
-}
-
-std::int64_t qi(const nlohmann::json& args, const char* key, std::int64_t fallback = -1)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_number_integer() ? it->get<std::int64_t>() : fallback;
-}
-
 double qd(const nlohmann::json& args, const char* key, double fallback = 0.0)
 {
     const auto it = args.find(key);
     return it != args.end() && it->is_number() ? it->get<double>() : fallback;
 }
-
-bool qb(const nlohmann::json& args, const char* key, bool fallback = false)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_boolean() ? it->get<bool>() : fallback;
-}
-
-/// ``text``, or null for none: the wire never says "nothing" with "".
-nlohmann::json or_null(std::string text)
-{
-    return text.empty() ? nlohmann::json() : nlohmann::json(std::move(text));
-}
-
-nlohmann::json or_null(const QString& text)
-{
-    return or_null(text.toStdString());
-}
-
-/// ``value``, or null for none, which the session says with -1.
-nlohmann::json or_null(int value)
-{
-    return value < 0 ? nlohmann::json() : nlohmann::json(value);
-}
-
-/// The table a service's items are rows of.
-constexpr std::string_view k_items = "service_items";
-
-/// Records as the wire names them, by uid, and as the controllers take them,
-/// by local id. Made for one call from the library open then, and never
-/// kept: its statements belong to that library's database.
-class WireIds {
-public:
-    explicit WireIds(db::Database* database)
-    {
-        if (database != nullptr) {
-            uids_.emplace(*database);
-        }
-    }
-
-    /// The local id of the ``table`` record whose uid is ``wire``; -1, which
-    /// the controllers refuse as a record that is gone, when there is none.
-    std::int64_t id(std::string_view table, std::string_view wire)
-    {
-        const auto found = uids_ && !wire.empty() ? uids_->id_of(table, wire) : std::nullopt;
-        return found.value_or(-1);
-    }
-
-    /// The uid of ``table``'s record ``local``; empty when there is none.
-    std::string uid(std::string_view table, std::int64_t local)
-    {
-        auto found = uids_ && local >= 0 ? uids_->uid_of(table, local) : std::nullopt;
-        return found ? std::move(*found) : std::string();
-    }
-
-    /// ``uid`` for a record that may be absent.
-    std::string uid(std::string_view table, std::optional<std::int64_t> local)
-    {
-        return local ? uid(table, *local) : std::string();
-    }
-
-private:
-    std::optional<db::RecordUids> uids_;
-};
 
 /// While alive, the session's focused stack is the remote's own tab, so
 /// everything that reads "the focused stack" describes what the remote shows.
@@ -187,25 +110,6 @@ private:
     std::string console_;
     bool active_;
 };
-
-/// A command the remote refused, and why (the phone shows it as it is).
-CommandResult refused(const QString& why)
-{
-    return CommandResult::fail(why.toStdString());
-}
-
-/// Facade calls that answer bool: false means "the session refused", for
-/// ``why``.
-CommandResult from_bool(bool ok, const QString& why)
-{
-    return ok ? CommandResult::good() : refused(why);
-}
-
-/// Facade calls that answer an error string, empty on success.
-CommandResult from_error(const QString& error)
-{
-    return error.isEmpty() ? CommandResult::good() : refused(error);
-}
 
 /// Encode for the wire. Photographic content goes out as JPEG; rendered slides
 /// keep PNG so text edges stay crisp on a phone screen. Reads only ``image``,
@@ -827,91 +731,6 @@ nlohmann::json SessionRemoteBridge::event_data(const ShowEvent& event) const
 
 namespace {
 
-/// The local id of the ``table`` record whose uid is ``args[key]``; -1 when
-/// it is not sent or no record has it.
-std::int64_t id_arg(WireIds& ids, const nlohmann::json& args, const char* key,
-                    std::string_view table)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_string() ? ids.id(table, it->get_ref<const std::string&>())
-                                               : -1;
-}
-
-/// The local id of the open service's item whose uid is ``uid``, ``items``
-/// being the open service's; -1 when no item of it has that uid. An item of
-/// another service is not the open rundown's to change.
-std::int64_t open_item_id(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                          const nlohmann::json& uid)
-{
-    const std::int64_t id =
-        uid.is_string() ? ids.id(k_items, uid.get_ref<const std::string&>()) : -1;
-    const bool in_service = std::ranges::any_of(
-        items, [id](const model::ServiceItem& item) { return item.item_id == id; });
-    return id >= 0 && in_service ? id : -1;
-}
-
-/// ``open_item_id`` of ``args[key]``.
-std::int64_t item_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                      const nlohmann::json& args, const char* key)
-{
-    const auto it = args.find(key);
-    return it != args.end() ? open_item_id(ids, items, *it) : -1;
-}
-
-/// Add what ``named`` names, records by id or files by name, as a library tab
-/// adds it: ``kind`` and ``key`` are what RundownController::addPayload reads.
-bool library_add(RundownController& rundown, const char* kind, const char* key,
-                 const QVariant& named, int at_index)
-{
-    return rundown.addPayload({{QStringLiteral("kind"), QString::fromLatin1(kind)},
-                               {QString::fromLatin1(key), named}},
-                              at_index);
-}
-
-/// ``item`` alone, as the list the console's row edits take.
-QVariantList one_item(std::int64_t item)
-{
-    return QVariantList{static_cast<qint64>(item)};
-}
-
-/// The rundown row of the item ``args["item"]`` names; -1 for none.
-int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
-             const nlohmann::json& args)
-{
-    const std::int64_t id = item_arg(ids, items, args, "item");
-    const auto it = std::ranges::find_if(
-        items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
-    return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
-}
-
-/// ``open_item_id`` of each uid in ``args[key]``, an array of strings (the
-/// protocol checked): -1 for each that names no item of the open service,
-/// which makes the controllers refuse the list.
-QVariantList item_list_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                           const nlohmann::json& args, const char* key)
-{
-    QVariantList out;
-    const auto it = args.find(key);
-    if (it != args.end() && it->is_array()) {
-        for (const auto& e : *it) {
-            out.push_back(static_cast<qint64>(open_item_id(ids, items, e)));
-        }
-    }
-    return out;
-}
-
-int arg_int(const nlohmann::json& args, const char* key, int fallback = -1)
-{
-    return static_cast<int>(qi(args, key, fallback));
-}
-
-/// ``key`` was sent (the protocol reads a null as not sent).
-bool sent(const nlohmann::json& args, const char* key)
-{
-    const auto it = args.find(key);
-    return it != args.end() && !it->is_null();
-}
-
 /// Whether blank or freeze is to change: asked for the other (``on``), or to
 /// the other of what it is (``now``).
 bool to_toggle(const nlohmann::json& args, bool now)
@@ -976,19 +795,13 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
 CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const nlohmann::json& a)
 {
     using remote::Command;
-    // A client works the library show alone: what it adds goes into the
-    // service open there, and what it plays goes live there, whatever the
-    // console shows.
+    // A client works the library show alone: what it plays goes live there,
+    // whatever the console shows.
     auto& show = facade_.library_show();
     const auto& session = show.session();
-    auto* library = facade_.library();
-    auto* rundown = show.rundown();
     auto* live = show.live();
     auto* stacks = show.stacks();
     WireIds ids(facade_.open_library().database());
-    // The open service's items: the only ones a uid names here.
-    const auto& items = session.service_items();
-    const int at_index = arg_int(a, "index");
     const QString stack = qs(a, "stack");
     const std::string stack_id = stack.toStdString();
     // The side named (the protocol checked the name): of the stack worked,
@@ -1183,110 +996,30 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return CommandResult::good(nlohmann::json{{"books", std::move(books)}});
     }
 
-    // Services: create and tagging stay on the console
+    // Services and the rundown (session_remote_bridge_services.cpp).
     case Command::ServiceOpen:
-        return from_bool(rundown->openService(id_arg(ids, a, "service", "services")),
-                         refusal::service_gone());
     case Command::ServiceClose:
-        return from_error(rundown->closeService());
     case Command::ServiceRename:
-        return from_error(library->updateService(id_arg(ids, a, "service", "services"),
-                                                 {{QStringLiteral("name"), qs(a, "name")}}));
     case Command::ServiceDelete:
-        return from_error(library->deleteService(id_arg(ids, a, "service", "services")));
-
-    // The open service's rundown
-    case Command::RundownPlay: {
-        const int row = item_row(ids, items, a);
-        // Played as an item, it would take its stack's picture away.
-        if (row >= 0
-            && items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
-            return refused(tr("A divider cannot be played."));
-        }
-        return from_bool(live->selectServiceItem(row, false, QString(), arg_int(a, "line", 0)),
-                         refusal::service_item_gone());
-    }
-    // On from the row the stack shows, played as a double-click plays it.
+    case Command::RundownPlay:
     case Command::RundownNext:
-    case Command::RundownPrevious: {
-        if (!rundown->is_open()) {
-            return refused(refusal::no_service_open());
-        }
-        const std::string worked = session.focused_stack_id();
-        const int from = session.service_item_index_on(worked);
-        if (from < 0) {
-            return refused(tr("Nothing of the service is live on that stack."));
-        }
-        const bool next = command == Command::RundownNext;
-        const auto row = session.next_service_row_on(worked, from, next);
-        if (!row) {
-            return refused(next ? tr("There is no item after this one for that stack.")
-                                : tr("There is no item before this one for that stack."));
-        }
-        return from_bool(live->selectServiceItem(*row), refusal::service_item_gone());
-    }
+    case Command::RundownPrevious:
     case Command::RundownAddSong:
-        return from_bool(library_add(*rundown, "songs", "songIds",
-                                     one_item(id_arg(ids, a, "song", "songs")), at_index),
-                         tr("The song could not be added to the service."));
     case Command::RundownAddBible:
-        return from_bool(rundown->add_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
-                                                arg_int(a, "chapter"), arg_int(a, "verseStart"),
-                                                arg_int(a, "verseEnd"), at_index),
-                         refusal::passage_not_found());
     case Command::RundownAddFreeform:
-        return from_bool(
-            library_add(*rundown, "freeform", "freeformId",
-                        static_cast<qint64>(id_arg(ids, a, "freeform", "freeform_items")),
-                        at_index),
-            tr("The item could not be added to the service."));
     case Command::RundownAddFreeformFolder:
-        return from_bool(
-            library_add(*rundown, "freeform_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folder", "freeform_folders")), at_index),
-            tr("The folder could not be added to the service."));
     case Command::RundownAddImage:
-        return from_bool(library_add(*rundown, "image", "filenames",
-                                     QVariantList{qs(a, "filename")}, at_index),
-                         tr("The picture could not be added to the service."));
     case Command::RundownAddImageFolder:
-        return from_bool(
-            library_add(*rundown, "image_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folder", "image_folders")), at_index),
-            tr("The folder could not be added to the service."));
     case Command::RundownAddVideo:
-        return from_bool(library_add(*rundown, "video", "filenames",
-                                     QVariantList{qs(a, "filename")}, at_index),
-                         tr("The video could not be added to the service."));
     case Command::RundownAddVideoFolder:
-        return from_bool(
-            library_add(*rundown, "video_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folder", "video_folders")), at_index),
-            tr("The folder could not be added to the service."));
     case Command::RundownAddDivider:
-        return from_bool(rundown->addDivider(qs(a, "title"), at_index),
-                         tr("The divider could not be added to the service."));
     case Command::RundownRemove:
-        return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "item"))));
-    case Command::RundownMove: {
-        const int row = item_row(ids, items, a);
-        if (row < 0) {
-            return refused(refusal::service_item_gone());
-        }
-        // Where it is already is where it was asked to be.
-        return from_bool(row == at_index || rundown->moveItemTo(row, at_index),
-                         tr("The item could not be moved."));
-    }
+    case Command::RundownMove:
     case Command::RundownReorder:
-        return from_bool(rundown->reorderItems(item_list_arg(ids, items, a, "items")),
-                         tr("The service could not be put in that order."));
     case Command::RundownSetStack:
-        return from_error(
-            rundown->setItemsStack(one_item(item_arg(ids, items, a, "item")), stack));
     case Command::RundownLink:
-        return from_error(rundown->linkItems(item_list_arg(ids, items, a, "items")));
     case Command::RundownUnlink:
-        return from_error(rundown->unlinkItem(item_arg(ids, items, a, "item")));
+        return invoke_service_command(command, a);
     }
     return refused(tr("SeventhSlide does not know that command."));
 }
