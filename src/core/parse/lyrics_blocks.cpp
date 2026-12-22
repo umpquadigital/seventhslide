@@ -84,22 +84,14 @@ namespace {
         start = sep + 2;
     }
 
-    if (verse_order.empty()) {
-        out.verses = std::move(body_verses);
-        out.verse_codes.assign(out.verses.size(), "");
-        return out;
-    }
-
+    // Lyrics without headers have no codes to pick: any verse token plays
+    // them all, once.
     bool emitted_body = false;
-    bool saw_theme = false;
-    bool saw_other = false;
     for (auto token_sv : util::split_ws(verse_order)) {
         const auto token = util::to_lower(token_sv);
         if (is_theme_code(token)) {
-            saw_theme = true;
             continue;
         }
-        saw_other = true;
         if (is_title_code(token)) {
             if (suppress_titles) {
                 out.verses.emplace_back();
@@ -112,10 +104,6 @@ namespace {
             }
             emitted_body = true;
         }
-    }
-    if (out.verses.empty() && !(saw_theme && !saw_other)) {
-        out.verses = std::move(body_verses);
-        out.verse_codes.assign(out.verses.size(), "");
     }
     return out;
 }
@@ -233,25 +221,13 @@ void join_section(std::string& body, std::string_view next)
                                               std::string_view verse_order,
                                               bool suppress_titles)
 {
-    std::vector<Block> blocks = verse_blocks(raw_parts, suppress_titles);
+    const std::vector<Block> blocks = verse_blocks(raw_parts, suppress_titles);
 
     LyricsBlocks out;
-    if (verse_order.empty()) {
-        for (auto& b : blocks) {
-            out.verse_codes.push_back(b.code);
-            out.verses.push_back(std::move(b.content));
-        }
-        return out;
-    }
-
-    bool saw_theme = false;
-    bool saw_content = false;
     for (const auto& token : normalize_order_tokens(verse_order)) {
         if (is_theme_code(token)) {
-            saw_theme = true;
             continue;
         }
-        saw_content = true;
         if (suppress_titles && is_title_code(token)) {
             out.verses.emplace_back();
             out.verse_codes.emplace_back("t1");
@@ -278,17 +254,6 @@ void join_section(std::string& body, std::string_view next)
             out.verses.push_back(std::move(section));
             out.verse_codes.push_back(first->code);
         }
-    }
-    if (!out.verses.empty()) {
-        return out;
-    }
-    if (saw_theme && !saw_content) {
-        return out;
-    }
-    // Fallback: appearance order.
-    for (auto& b : blocks) {
-        out.verse_codes.push_back(b.code);
-        out.verses.push_back(std::move(b.content));
     }
     return out;
 }
@@ -574,6 +539,13 @@ std::string join_labelled_verses(const std::vector<LabelledVerse>& verses)
         out.push_back('\n');
     }
     return out;
+}
+
+bool has_verse_order(std::string_view verse_order)
+{
+    return std::ranges::any_of(util::split_ws(verse_order), [](std::string_view token) {
+        return !is_theme_code(util::to_lower(token));
+    });
 }
 
 std::optional<std::string> validate_verse_order(std::string_view verse_order,

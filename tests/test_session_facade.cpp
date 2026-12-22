@@ -803,7 +803,8 @@ TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]"
 
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
     REQUIRE(facade.profiles()->activeProfileId() == evening);
-    REQUIRE(facade.song_repo()->get(sid)->verse_order.empty());
+    // The new profile has no order for the song, which keeps its own.
+    REQUIRE(facade.song_repo()->get(sid)->verse_order == "V1 C1");
 
     facade.song_repo()->set_verse_orders({{sid, "V1 V1 C1"}});
     REQUIRE(facade.profiles()->activateProfile(sunday).isEmpty());
@@ -1467,7 +1468,7 @@ TEST_CASE("A library that fails to open leaves nothing of itself attached", "[ap
             SessionFacade maker;
             REQUIRE(maker.open_database(path));
             REQUIRE(maker.library()->createSong(QStringLiteral("Amazing Grace"),
-                                                QStringLiteral("[V1]\nline"), {})
+                                                QStringLiteral("[V1]\nline"), QStringLiteral("v1"))
                         .contains(QStringLiteral("songId")));
             REQUIRE(maker.library()->createService(QStringLiteral("Easter")) > 0);
         }

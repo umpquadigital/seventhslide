@@ -7,6 +7,8 @@
 #include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
+#include <iterator>
+#include <set>
 #include <utility>
 
 namespace seventhslide::parse {
@@ -207,15 +209,20 @@ void SongBuilder::end()
         order_.push_back(code_of(*same));
         return;
     }
-    const auto taken = [&](int number) {
-        return std::any_of(sections_.begin(), sections_.end(),
-                           [&](const Section& s) { return same_type(s) && s.number == number; });
+    const auto numbered = [&](int number) {
+        return std::find_if(sections_.begin(), sections_.end(),
+                            [&](const Section& s) { return same_type(s) && s.number == number; });
     };
-    if (section.number == 0 || taken(section.number)) {
+    if (section.number == 0 || numbered(section.number) != sections_.end()) {
         section.number = k_min_verse_number;
-        while (section.number < k_max_verse_number && taken(section.number)) {
+        while (section.number < k_max_verse_number && numbered(section.number) != sections_.end()) {
             ++section.number;
         }
+    }
+    if (const auto last = numbered(section.number); last != sections_.end()) {
+        last->lines.emplace_back(model::k_forced_split);
+        std::ranges::move(section.lines, std::back_inserter(last->lines));
+        return;
     }
     order_.push_back(code_of(section));
     sections_.push_back(std::move(section));
@@ -235,7 +242,6 @@ SongBuilder::Result SongBuilder::finish()
 {
     end();
     Result out;
-    std::vector<std::string> natural;
     for (const auto& section : sections_) {
         if (!out.lyrics.empty()) {
             out.lyrics += "\n\n";
@@ -244,12 +250,9 @@ SongBuilder::Result SongBuilder::finish()
         for (const auto& line : section.lines) {
             out.lyrics += "\n" + line;
         }
-        natural.push_back(code_of(section));
     }
-    if (order_ != natural) {
-        for (const auto& code : order_) {
-            out.verse_order += (out.verse_order.empty() ? "" : " ") + code;
-        }
+    for (const auto& code : order_) {
+        out.verse_order += (out.verse_order.empty() ? "" : " ") + code;
     }
     return out;
 }
@@ -257,6 +260,44 @@ SongBuilder::Result SongBuilder::finish()
 std::string SongBuilder::code_of(const Section& section) const
 {
     return verse_code_from_label(section.type, section.number);
+}
+
+void fill_verse_order(std::string& lyrics, std::string& verse_order)
+{
+    if (has_verse_order(verse_order)) {
+        return;
+    }
+    const auto verses = labelled_verses(lyrics);
+    std::set<std::string> codes;
+    std::string order;
+    for (const auto& verse : verses) {
+        const auto code = label_to_code(verse.label);
+        codes.insert(code);
+        order += code + " ";
+    }
+    if (codes.size() < verses.size() || verses.size() > k_max_verse_number) {
+        SongBuilder builder;
+        for (const auto& verse : verses) {
+            const auto label = verse_label_from_code(label_to_code(verse.label));
+            if (label.type.empty()) {
+                builder.begin("Other");
+            } else {
+                builder.begin(label.type, label.number);
+            }
+            for (const auto line : split_lines(verse.content)) {
+                builder.line(std::string(line));
+            }
+        }
+        auto built = builder.finish();
+        lyrics = std::move(built.lyrics);
+        order = std::move(built.verse_order);
+    }
+    verse_order = util::trim(verse_order);
+    for (const auto code : util::split_ws(order)) {
+        if (!is_title_code(code)) {
+            verse_order += (verse_order.empty() ? "" : " ") + std::string(code);
+        }
+    }
 }
 
 bool is_chord_line(std::string_view line)

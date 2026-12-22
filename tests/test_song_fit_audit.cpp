@@ -478,6 +478,7 @@ void audit_song_conversion(const std::vector<Look>& audited,
             in.selection.kind = seventhslide::model::ContentKind::Song;
             in.song.title = "Song";
             in.song.lyrics = k_songs[s];
+            in.song.verse_order = "t1 v1 c1";
             seventhslide::model::OutputConfig output;
             output.id = "out";
             output.name = "Out";

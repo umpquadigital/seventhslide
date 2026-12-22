@@ -625,7 +625,7 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
     Song song;
     song.title = "Hi";
     song.lyrics = "---[Verse:1]---\nOne\n";
-    song.verse_order = "";  // the song asks for a title slide
+    song.verse_order = "t1 v1";
     song.show_copyright = true;
     session.play_song(std::move(song));
 

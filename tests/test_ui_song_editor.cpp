@@ -1034,6 +1034,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     seventhslide::model::Song song;
     song.title = "Credits";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     song.authors = {seventhslide::model::Author("John Newton", {{"words", ""}}),
                     seventhslide::model::Author("Anon")};
     const auto id = facade.song_repo()->insert(song);
@@ -1127,6 +1128,7 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
     seventhslide::model::Song song;
     song.title = "Wells";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     song.authors = {seventhslide::model::Author("Ada")};
     const auto id = facade.song_repo()->insert(song);
 
@@ -1205,6 +1207,7 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     seventhslide::model::Song song;
     song.title = "Hymnals";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     song.songbooks = {{"Hymnal", "45", "Slane"}};
     const auto id = facade.song_repo()->insert(song);
 
@@ -1276,6 +1279,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     song.key = "G";
     // As the editor writes lyrics, so a save with no change keeps them.
     song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1432,6 +1436,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     song.title = "Two names";
     song.key = "E";
     song.lyrics = "---[Verse:1]---\n[E]Amazing [A]grace\n";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1507,6 +1512,7 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     seventhslide::model::Song song;
     song.title = "No key";
     song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1548,6 +1554,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     song.key = "G";
     song.transpose = 2;
     song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
+    song.verse_order = "v1";
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
@@ -1739,6 +1746,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
         seventhslide::model::Song song;
         song.title = "Rename";
         song.lyrics = "---[Verse:1]---\nOne";
+        song.verse_order = "v1";
         const auto id = facade.song_repo()->insert(song);
         OperatorUi ui(facade);
         QObject* dialog = ui.find_component("SongEditDialog");
@@ -1788,6 +1796,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
     seventhslide::model::Song song;
     song.title = "Unchanged";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1834,6 +1843,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     seventhslide::model::Song song;
     song.title = "Keys";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -1928,6 +1938,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     seventhslide::model::Song song;
     song.title = "O Come";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     song.topics = {"Christmas"};
     const auto id = facade.song_repo()->insert(song);
 
@@ -1980,6 +1991,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
     seventhslide::model::Song song;
     song.title = "Typing";
     song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
     const auto type_text = [](QWindow* window, const std::string& text) {
         for (const char c : text) {

@@ -231,13 +231,6 @@ void take_leading_key_marker(ImportedSong& imported)
     return bytes.substr(0, 8192).find('\0') != std::string_view::npos;
 }
 
-[[nodiscard]] bool has_lyrics(const std::vector<ImportedSong>& songs)
-{
-    return std::any_of(songs.begin(), songs.end(), [](const ImportedSong& s) {
-        return !util::trim_view(s.song.lyrics).empty();
-    });
-}
-
 }  // namespace
 
 std::string_view song_format_name(SongFormat format) noexcept
@@ -358,17 +351,20 @@ SongFile read_song_bytes(std::string_view name, std::string_view bytes)
             take_leading_key_marker(song);
         }
     }
-    if (!has_lyrics(out.songs)) {
-        out.songs.clear();
+    for (auto& imported : out.songs) {
+        fill_verse_order(imported.song.lyrics, imported.song.verse_order);
+    }
+    // A file of several songs may hold an empty one (a stray {new_song}).
+    std::erase_if(out.songs, [](const ImportedSong& s) {
+        return util::trim_view(s.song.lyrics).empty() || !has_verse_order(s.song.verse_order);
+    });
+    if (out.songs.empty()) {
         // XML that is no kind of song, or a song without words.
         const auto t = util::trim_view(text);
         out.error = t.starts_with('<') && t.find("<song") == std::string_view::npos
                         ? k_not_recognized
                         : "No lyrics found";
-        return out;
     }
-    // A file of several songs may hold an empty one (a stray {new_song}).
-    std::erase_if(out.songs, [](const ImportedSong& s) { return util::trim_view(s.song.lyrics).empty(); });
     return out;
 }
 

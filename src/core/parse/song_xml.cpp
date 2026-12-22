@@ -655,7 +655,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         warnings.push_back("Dropped instrumentals from order");
     }
     // An order naming verses the lyrics do not have would play nothing for
-    // them; the song plays in lyric order instead.
+    // them; the song plays in lyric order instead (read_song_bytes).
     if (validate_verse_order(song.verse_order, song.lyrics)) {
         song.verse_order.clear();
         warnings.push_back("Dropped invalid verse order");

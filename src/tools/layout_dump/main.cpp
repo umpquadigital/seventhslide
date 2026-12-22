@@ -37,7 +37,7 @@ void usage(const char* argv0)
         << "Usage:\n"
         << "  " << argv0 << " <oracle-fixture.json> [-o out.json]\n"
         << "  " << argv0
-        << " --lyrics-file FILE [--verse-order ORDER] [--title TITLE] [-o out.json]\n";
+        << " --lyrics-file FILE --verse-order ORDER [--title TITLE] [-o out.json]\n";
 }
 
 std::string read_file(const std::string& path)
@@ -114,7 +114,7 @@ int main(int argc, char** argv)
         ApproxTextMeasurer measurer;
         json doc;
 
-        if (!lyrics_file.empty()) {
+        if (!lyrics_file.empty() && !verse_order.empty()) {
             SceneDumpInput in;
             in.title = title;
             in.lyrics = read_file(lyrics_file);

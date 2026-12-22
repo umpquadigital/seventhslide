@@ -327,7 +327,7 @@ TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities
     Song song;
     song.title = "Rock & Roll";
     song.lyrics = "---[Verse:1]---\n<b>I</b> <3 you\nsay &lt;b> & a < b";
-    song.verse_order = "";  // title slide first
+    song.verse_order = "t1 v1";
     facade.library_show().live()->play_song(song);
 
     auto* map = facade.library_show().program()->lines();

@@ -166,6 +166,7 @@ Song long_song(int tag = 0)
         }
     }
     song.lyrics = lyrics;
+    song.verse_order = "v1 v2 v3 v4 v5 v6 v7 v8";
     return song;
 }
 
@@ -1168,7 +1169,8 @@ TEST_CASE("bench: window thread load", "[.bench]")
         int edit = 0;
         const auto save = [&] {
             REQUIRE(facade.library()
-                        ->updateSong(first, QStringLiteral("Edited %1").arg(edit++), lyrics, {}, {})
+                        ->updateSong(first, QStringLiteral("Edited %1").arg(edit++), lyrics,
+                                     QString::fromStdString(long_song().verse_order), {})
                         .isEmpty());
         };
         std::printf("  (3000 songs)\n");

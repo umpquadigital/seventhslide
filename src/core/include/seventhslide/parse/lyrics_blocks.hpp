@@ -13,10 +13,9 @@
 
 namespace seventhslide::parse {
 
-/// Ordered verse bodies + parallel codes: one entry per section played. With a
-/// verse order each token that names something is one entry, every block it
-/// names joined, so a verse ordered twice running is two. Without one, or when
-/// the order names nothing in the lyrics, each block is one, as written.
+/// Ordered verse bodies + parallel codes: one entry per section played. Each
+/// token of the verse order that names something is one entry, every block it
+/// names joined, so a verse ordered twice running is two.
 struct LyricsBlocks {
     std::vector<std::string> verses;
     std::vector<std::string> verse_codes;
@@ -29,12 +28,13 @@ struct LyricsBlocks {
 /// ``---[Verse:1]---``, as ``parse_verses`` reads one.
 [[nodiscard]] bool is_verse_header(std::string_view line) noexcept;
 
-/// Parse ``---[Label]---`` lyrics (or plain blank-line verses) into ordered blocks.
+/// The verses ``verse_order`` plays from ``---[Label]---`` lyrics (or plain
+/// blank-line verses), in its order: none when it names nothing they have.
 /// ``suppress_titles`` drops baked Title sections and turns ``t1`` order tokens into
 /// virtual empty verses (theme overlays replace them).
 [[nodiscard]] LyricsBlocks parse_verses(
     std::string_view lyrics,
-    std::string_view verse_order = {},
+    std::string_view verse_order,
     bool suppress_titles = false);
 
 /// One verse as the song editor shows it.
@@ -116,6 +116,10 @@ struct VerseLabel {
 
 /// True when both are lettered sections of the same verse (``v1a``/``v1b``).
 [[nodiscard]] bool same_verse_sections(std::string_view a, std::string_view b);
+
+/// Whether ``verse_order`` names something to play (a verse or a title), not
+/// only theme changes. A song needs one to be saved.
+[[nodiscard]] bool has_verse_order(std::string_view verse_order);
 
 /// Error message if ``verse_order`` references codes absent from lyrics; else nullopt.
 /// Title codes (``t1``) and theme chips (``th1``) are always allowed.

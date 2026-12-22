@@ -1885,6 +1885,7 @@ std::vector<Scene> song_editor_scenes()
                          seventhslide::model::Song song;
                          song.title = "Amazing Grace";
                          song.lyrics = "---[Verse:1]---\nAmazing grace, how sweet the sound";
+                         song.verse_order = "v1";
                          song.authors = {Author("John Newton", {{"words", ""}}),
                                          Author("John P. Rees", {{"words", ""}}),
                                          Author("Traditional American melody", {{"music", ""}}),
@@ -1983,6 +1984,7 @@ std::vector<Scene> song_editor_scenes()
                          song.transpose = m.transpose;
                          song.capo = m.capo;
                          song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+                         song.verse_order = "v1";
                          const auto id = facade.song_repo()->insert(song);
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
@@ -2001,6 +2003,7 @@ std::vector<Scene> song_editor_scenes()
                      song.key = "G";
                      song.transpose = 2;
                      song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+                     song.verse_order = "v1";
                      const auto id = facade.song_repo()->insert(song);
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
@@ -2018,6 +2021,7 @@ std::vector<Scene> song_editor_scenes()
                      song.transpose = 2;
                      song.lyrics = "---[Verse:1]---\nAmazing [C]grace, how [G]sweet the [D7]sound\n"
                                    "That [G]saved a wretch like [D]me\n";
+                     song.verse_order = "v1";
                      const auto id = facade.song_repo()->insert(song);
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));

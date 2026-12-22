@@ -283,7 +283,7 @@ TEST_CASE("compute_song_layout applies even wrap when enabled", "[layout][even]"
         {"balance_wrapped_strength", 100},
     });
 
-    const std::string lyrics = "---[V1]---\naaaaa bbbbb ccccc ddddd eeeee fffff\n";
+    const std::string lyrics = "---[Verse:1]---\naaaaa bbbbb ccccc ddddd eeeee fffff\n";
     auto result = compute_song_layout(theme, measurer, lyrics, "v1");
     REQUIRE_FALSE(result.lines.empty());
     bool any_baked = false;

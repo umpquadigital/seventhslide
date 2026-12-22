@@ -280,7 +280,7 @@ TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
     in.selection.kind = ContentKind::Song;
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-    in.song.verse_order = "";  // empty -> implicit title slide
+    in.song.verse_order = "t1 v1";
     in.outputs = {oc};
 
     ApproxTextMeasurer measurer;
@@ -314,7 +314,7 @@ TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[s
     in.selection.kind = ContentKind::Song;
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n---[Verse:2]---\nLine three\n";
-    in.song.verse_order = "";
+    in.song.verse_order = "t1 v1 v2";
     in.outputs = {oc};
 
     ApproxTextMeasurer measurer;
@@ -355,7 +355,7 @@ TEST_CASE("a theme with its title design switched off paints no title overlay", 
     in.selection.kind = ContentKind::Song;
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-    in.song.verse_order = "";  // the song asks for a title slide
+    in.song.verse_order = "t1 v1";
 
     ApproxTextMeasurer measurer;
 
@@ -409,7 +409,7 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
     in.selection.kind = ContentKind::Song;
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-    in.song.verse_order = "";
+    in.song.verse_order = "t1 v1";
     in.outputs = {main_oc, stage_oc};
 
     ApproxTextMeasurer measurer;
@@ -864,6 +864,7 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
     in.selection.kind = ContentKind::Song;
     in.song.title = "Hope";
     in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.song.verse_order = "t1 v1";
     in.outputs = {oc};
     const auto built = build_slides(in, measurer);
     seventhslide::scene::SceneFrameRequest req{built.outputs.front(), SceneMode::Song, 1920, 1080, 0, {}};
@@ -1066,8 +1067,7 @@ TEST_CASE("A song output shows the slides of the output it takes its breaks from
     in.kind = BuildKind::Song;
     in.selection.kind = ContentKind::Song;
     in.song.title = "T";
-    // An empty order opens with a title slide.
-    in.song.verse_order = GENERATE(std::string("v1 c1"), std::string());
+    in.song.verse_order = GENERATE(std::string("v1 c1"), std::string("t1 v1 c1"));
     in.song.lyrics = "---[Verse:1]---\nLine one\nThis is a very long line of lyrics that will "
                      "certainly not fit in the small lower third box at all, it keeps going "
                      "and going and going.\nLine three\n---[Chorus:1]---\nLine four\nLine five";

@@ -9,6 +9,7 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <utility>
 
 namespace seventhslide::app {
@@ -90,6 +91,13 @@ std::optional<QString> read_song_words(const QString& title,
     }
     if (const auto err = parse::validate_no_blank_lines_in_verse(out.lyrics)) {
         return QString::fromStdString(*err);
+    }
+    if (std::ranges::all_of(parse::labelled_verses(out.lyrics),
+                            [](const auto& verse) { return verse.content.empty(); })) {
+        return QCoreApplication::translate("SongEditor", "Type the lyrics.");
+    }
+    if (!parse::has_verse_order(out.verse_order)) {
+        return QCoreApplication::translate("SongEditor", "Give the song a verse order.");
     }
     if (const auto err = parse::validate_verse_order(out.verse_order, out.lyrics)) {
         return QString::fromStdString(*err);

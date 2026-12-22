@@ -32,9 +32,9 @@ struct SectionHeading {
 ///
 /// A section met again with the same words (a chorus sung after every
 /// verse, written out each time) is a verse order entry, not a second copy;
-/// with other words it is numbered on. A heading with no words after it
-/// repeats the section it names. The verse order is kept only when it
-/// differs from the lyrics' own order.
+/// with other words it is numbered on, and past ``k_max_verse_number`` it is
+/// more slides of the last one. A heading with no words after it repeats the
+/// section it names. The verse order lists the sections as they were met.
 class SongBuilder {
 public:
     /// Start a section, ending the one before. ``number`` 0 takes the
@@ -80,6 +80,13 @@ private:
     std::optional<Section> open_;
     bool open_explicit_number_ = false;
 };
+
+/// Give a song that has no verse order (``has_verse_order``) the one it is
+/// written in: its sections in turn, without titles, after any theme changes
+/// it has. Sections sharing a code would play as one, so they are numbered
+/// apart in ``lyrics``; so is a song of more than ``k_max_verse_number``
+/// sections, which keeps its order short.
+void fill_verse_order(std::string& lyrics, std::string& verse_order);
 
 /// True when every word of ``line`` is a chord ("G", "C#m7/G#", "Ebmaj7",
 /// "N.C.") or a bar line, and there is at least one chord.

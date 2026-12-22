@@ -16,6 +16,7 @@
 
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
+#include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
@@ -524,7 +525,9 @@ try {
     if (!item || item->item_type != model::k_item_type_song) {
         return {};
     }
-    auto out = song_to_qml(item->song());
+    auto song = item->song();
+    parse::fill_verse_order(song.lyrics, song.verse_order);
+    auto out = song_to_qml(song);
     out.insert(QStringLiteral("itemId"), item_id);
     return out;
 } catch (const std::exception& ex) {

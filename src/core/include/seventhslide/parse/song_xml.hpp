@@ -22,7 +22,7 @@ public:
  * ``song`` as an OpenLyrics 0.8 document (UTF-8, one song), which
  * ``read_song_bytes`` (song_import.hpp) reads back as the same song but for
  * what only this library knows (its id, its themes, whether it shows its
- * copyright).
+ * copyright). A song with no verse order comes back with one.
  *
  * Verses are written in the order the lyrics hold them; a verse split by
  * forced breaks is written as lettered parts (``v1a``, ``v1b``), which the

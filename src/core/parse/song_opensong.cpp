@@ -296,11 +296,15 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
             }
         }
     }
-    song.lyrics = builder.finish().lyrics;
+    auto built = builder.finish();
+    song.lyrics = std::move(built.lyrics);
     song.verse_order = presentation_order(child_text(root, "presentation"));
     if (validate_verse_order(song.verse_order, song.lyrics)) {
         song.verse_order.clear();
         imported.warnings.emplace_back("Dropped invalid verse order");
+    }
+    if (song.verse_order.empty()) {
+        song.verse_order = std::move(built.verse_order);
     }
     return imported;
 }
