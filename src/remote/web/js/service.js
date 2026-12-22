@@ -3,7 +3,7 @@
 // stay on the console.
 
 import { $, el, glyph, paintSelected, picture } from './dom.js';
-import { state } from './state.js';
+import { stackEntry, stackTabsShown, state } from './state.js';
 import { send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
 
@@ -26,42 +26,45 @@ const TYPE_GLYPH = {
 /* The rundown is named for the service, which the page does not show in
    words: a screen reader says it. */
 function nameRundown() {
-  const s = state.session;
-  const name = s.openServiceId && s.openServiceName;
-  $('serviceItems').setAttribute('aria-label', name || 'Service');
+  $('serviceItems').setAttribute('aria-label', state.rundown.service?.name || 'Service');
 }
 
+/* Mark the item that is live, without drawing the rows again. */
 export function patchServiceChrome() {
-  const s = state.session;
-  nameRundown();
-  const liveIndex = s.serviceItemIndex;
-  for (const row of $('serviceItems').querySelectorAll('[data-idx]')) {
-    row.classList.toggle('playing', Number(row.dataset.idx) === liveIndex);
+  const { item } = state.program;
+  for (const row of $('serviceItems').querySelectorAll('[data-item-id]')) {
+    row.classList.toggle('playing', !!item && row.dataset.itemId === item);
   }
+}
+
+/* The items another one brings with it: the other end of a link shows it
+   too, as on the console. */
+function broughtAlong(items) {
+  return new Set(items.flatMap((item) => item.alsoPlay.filter((uid) => uid !== item.id)));
 }
 
 export function renderService() {
   nameRundown();
   const list = $('serviceItems');
-  const { items } = state.service;
-  const liveIndex = state.session.serviceItemIndex;
+  const { items } = state.rundown;
   list.textContent = '';
 
   // No service open, or an empty one: the well stays empty, as the
   // console's does.
   if (!items.length) return;
 
+  const brought = broughtAlong(items);
   let selectedStill = false;
-  items.forEach((item, index) => {
-    const divider = item.itemType === 'divider';
-    const isLive = item.selected || index === liveIndex;
-    const selected = !!item.itemId && rundown.selected === item.itemId;
+  items.forEach((item) => {
+    const uid = item.id || '';
+    const divider = item.type === 'divider';
+    const isLive = item.live || (!!uid && uid === state.program.item);
+    const selected = !!uid && rundown.selected === uid;
     if (selected) selectedStill = true;
 
     if (divider) {
       const row = el('div', 'service-divider');
-      row.dataset.itemId = item.itemId;
-      row.dataset.idx = String(index);
+      row.dataset.itemId = uid;
       row.appendChild(el('span', 'divider-label', item.title || 'Section'));
       list.appendChild(row);
       return;
@@ -69,23 +72,21 @@ export function renderService() {
 
     const row = el('div', 'list-item' + (isLive ? ' playing' : '')
       + (selected ? ' marquee-selected' : ''));
-    row.dataset.itemId = item.itemId;
-    row.dataset.idx = String(index);
+    row.dataset.itemId = uid;
     row.setAttribute('role', 'option');
     row.setAttribute('aria-selected', String(selected));
 
-    const glyphName = TYPE_GLYPH[item.itemType] || '';
-    const linked = (Array.isArray(item.alsoPlayIds) && item.alsoPlayIds.length)
-      || (Array.isArray(item.alsoPlayWith) && item.alsoPlayWith.length);
-    if (item.displayNumber) row.appendChild(el('span', 'row-num', `${item.displayNumber}.`));
+    const glyphName = TYPE_GLYPH[item.type] || '';
+    const linked = item.alsoPlay.length > 0 || brought.has(uid);
+    if (item.number) row.appendChild(el('span', 'row-num', `${item.number}.`));
     if (glyphName) row.appendChild(glyph(glyphName, 'row-ic'));
-    row.appendChild(el('span', 'row-title', item.title || item.itemType));
+    row.appendChild(el('span', 'row-title', item.title || item.type));
     if (linked) row.appendChild(glyph('chain', 'svc-mark'));
-    if (item.stackId && state.stacks.showStackTabs) {
+    if (item.stack && stackTabsShown()) {
       const badge = stackBadge(item);
       if (badge) row.appendChild(badge);
     }
-    bindServiceRow(row, item, index);
+    bindServiceRow(row, uid);
     list.appendChild(row);
   });
 
@@ -93,22 +94,19 @@ export function renderService() {
 }
 
 function stackBadge(item) {
-  const def = state.stacks.defs.find((d) => d.id === item.stackId);
-  const url = def && def.iconUrl;
-  if (!url) return null;
-  return picture(url, 'svc-mark-img');
+  const url = stackEntry(item.stack)?.iconUrl;
+  return url ? picture(url, 'svc-mark-img') : null;
 }
 
-function bindServiceRow(row, item, index) {
+function bindServiceRow(row, uid) {
   row.onclick = (e) => {
-    const key = item.itemId;
-    selectOrActivate(e, `svc:${key}`,
-      () => rundown.selected === key,
+    selectOrActivate(e, `svc:${uid}`,
+      () => rundown.selected === uid,
       () => {
-        rundown.selected = key;
+        rundown.selected = uid;
         paintRundownSelection();
       },
-      () => send('selectServiceItem', { index }));
+      () => send('rundown.play', { item: uid }));
   };
 }
 

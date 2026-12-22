@@ -9,7 +9,6 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
-#include <seventhslide/session/stack_runtime.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -295,9 +294,7 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     using seventhslide::scene::SceneMode;
     using seventhslide::scene::scene_mode_for;
     using seventhslide::build::BuildKind;
-    using seventhslide::session::SessionMode;
     using seventhslide::build::build_kind_for;
-    using seventhslide::session::session_mode_for;
 
     for (const auto kind : {ContentKind::Song, ContentKind::Bible, ContentKind::Freeform,
                             ContentKind::Image, ContentKind::Video,
@@ -315,11 +312,6 @@ TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")
     REQUIRE(build_kind_for(ContentKind::Freeform) == BuildKind::Freeform);
     REQUIRE(build_kind_for(ContentKind::Image) == BuildKind::Empty);
     REQUIRE(build_kind_for(ContentKind::Video) == BuildKind::Empty);
-
-    REQUIRE(session_mode_for(ContentKind::Song, false) == SessionMode::Song);
-    REQUIRE(session_mode_for(ContentKind::Image, false) == SessionMode::Image);
-    REQUIRE(session_mode_for(ContentKind::Divider, false) == SessionMode::Empty);
-    REQUIRE(session_mode_for(ContentKind::Bible, true) == SessionMode::Service);
 
     ServiceItem item;
     item.item_type = "image";

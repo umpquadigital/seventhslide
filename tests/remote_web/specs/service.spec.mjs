@@ -23,7 +23,7 @@ test('the panel shows the service the console has open, and offers no edits', as
   await expect(remote.serviceList.locator('[draggable="true"]')).toHaveCount(0);
 
   // The console opens another; the panel follows.
-  await observer.run('openService', { serviceId: app.fixture.otherServiceId });
+  await observer.run('service.open', { service: app.fixture.otherServiceId });
   await remote.expectService('Good Friday');
   await expect(remote.serviceList).toBeEmpty();
 });
@@ -54,12 +54,14 @@ test.describe('the rundown', () => {
   });
 
   test('a double-click puts an item live, once', async ({ remote, observer }) => {
+    const holy = await observer.itemId('Holy Holy Holy');
+    const grace = await observer.itemId('Amazing Grace');
     await remote.serviceRow('Holy Holy Holy').dblclick();
-    await observer.waitFor((s) => s.session.serviceItemIndex === 1, 'item 2 live');
+    await observer.waitFor((s) => s.program.item === holy, 'item 2 live');
     await expect(remote.serviceRow('Holy Holy Holy')).toHaveClass(/\bplaying\b/);
     await expect(remote.currentWords).toHaveText('Holy holy holy');
-    expect(remote.commands('selectServiceItem')).toEqual([
-      { name: 'selectServiceItem', args: { index: 1 } },
+    expect(remote.commands('rundown.play')).toEqual([
+      { name: 'rundown.play', args: { item: holy } },
     ]);
 
     // Selected already: the first click plays, the second does not again.
@@ -67,9 +69,9 @@ test.describe('the rundown', () => {
     await remote.serviceRow('Amazing Grace').click();
     await remote.apart();
     await remote.serviceRow('Amazing Grace').dblclick();
-    await observer.waitFor((s) => s.session.serviceItemIndex === 0, 'item 1 live');
+    await observer.waitFor((s) => s.program.item === grace, 'item 1 live');
     await remote.letPass(300);
-    expect(remote.commands('selectServiceItem')).toHaveLength(2);
+    expect(remote.commands('rundown.play')).toHaveLength(2);
   });
 
   test('one row is selected at a time', async ({ remote }) => {
@@ -80,5 +82,25 @@ test.describe('the rundown', () => {
     await expect(remote.serviceRow('sunrise.png')).toHaveAttribute('aria-selected', 'true');
     await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'false');
     await expect(remote.serviceList.locator('.marquee-selected')).toHaveCount(1);
+  });
+
+  test('an item that plays another along and the one it brings are both marked', async ({ remote, observer }) => {
+    const marked = remote.serviceRows.filter({ has: remote.page.locator('.svc-mark') })
+      .locator('.row-title');
+    await expect(remote.serviceRow('Amazing Grace')).toBeVisible();
+    await expect(marked).toHaveCount(0);
+
+    // Linked, the topmost holds the list: the song brings the reading,
+    // which brings nothing.
+    const reading = await observer.itemId('John 3:16-17');
+    const grace = await observer.itemId('Amazing Grace');
+    await observer.run('rundown.link', { items: [grace, reading] });
+    const along = (s, id) => s.rundown.items.find((i) => i.id === id).alsoPlay;
+    await observer.waitFor((s) => along(s, grace).length === 1 && along(s, reading).length === 0,
+      'the song bringing the reading, and not the other way');
+    await expect(marked).toHaveText(['Amazing Grace', 'John 3:16-17']);
+
+    await observer.run('rundown.unlink', { item: grace });
+    await expect(marked).toHaveCount(0);
   });
 });

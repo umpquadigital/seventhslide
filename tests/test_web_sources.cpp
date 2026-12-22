@@ -60,7 +60,8 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
 
     REQUIRE(facade.library_show().live()->playWebPage(id));
     CHECK(facade.library_show().program()->webMode());
-    CHECK(facade.library_show().live()->mode() == QStringLiteral("web"));
+    CHECK(facade.library_show().session().focused_stack().program.content_kind()
+          == seventhslide::model::ContentKind::Web);
     REQUIRE(renderers.running() == 1);
     const auto* page = renderers.last();
     CHECK(page->url_ == QUrl(QStringLiteral("https://example.com/clock")));

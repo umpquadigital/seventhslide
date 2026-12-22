@@ -21,7 +21,9 @@ let seekHeld = false;
 const program = makeWell({
   box: $('u_lines'),
   side: 'program',
-  sections: () => ({ session: state.session, lines: state.lines, images: state.images }),
+  sections: () => ({
+    shown: state.program, lines: state.programLines, images: state.programImages,
+  }),
   cursor,
   // Shown at once; the server's answer confirms it, or a refusal drops it.
   ask: (line) => { state.pendingCursor = line; },
@@ -29,11 +31,11 @@ const program = makeWell({
 });
 
 function toggleBlank() {
-  send('toggleGlobalBlank');
+  send('show.blank');
 }
 
 function toggleFreeze() {
-  send('toggleGlobalFreeze');
+  send('show.freeze');
 }
 
 /* Shift+B / Shift+F: this device's stack, on every output. Whether anything
@@ -41,9 +43,14 @@ function toggleFreeze() {
    nothing is): the page hears of a take a moment after its words, even on a
    stack that held nothing before, and a key pressed just after one is meant
    for what was taken. */
-function toggleStack(command) {
-  const id = focusedStackId();
-  if (id) send(command, { stackId: id });
+function toggleStackBlank() {
+  const stack = focusedStackId();
+  if (stack) send('stack.blank', { stack });
+}
+
+function toggleStackFreeze() {
+  const stack = focusedStackId();
+  if (stack) send('stack.freeze', { stack });
 }
 
 /* A snapshot redraws everything: place the views again, without animating. */
@@ -53,8 +60,8 @@ export function resetFollow() {
 }
 
 export function renderLive() {
-  const s = state.session;
-  $('mobileNavTitle').textContent = s.currentTitle || 'Controller';
+  const { title, playback, web: page } = state.program;
+  $('mobileNavTitle').textContent = title || 'Controller';
 
   const blank = globalBlank();
   const freeze = globalFreeze();
@@ -66,13 +73,13 @@ export function renderLive() {
 
   // Video and audio share the transport; only video has a picture. A web
   // page has its own: the page before, and Reload.
-  const transport = !!s.mediaTransport;
-  const web = !transport && !!s.webMode;
+  const transport = !!playback;
+  const web = !transport && !!page;
   $('slideControls').hidden = transport || web;
   $('videoControls').hidden = !transport;
   $('webControls').hidden = !web;
-  $('btnWebBack').disabled = !s.webCanGoBack;
-  setPlayButton($('btnVideoPlay'), !!s.videoPlaying);
+  $('btnWebBack').disabled = !page?.canGoBack;
+  setPlayButton($('btnVideoPlay'), !!playback?.playing);
 
   program.render();
   renderPreview();
@@ -83,15 +90,15 @@ const BLANK_BUTTONS = ['btnBlank', 'btnBlankVideo', 'btnBlankWeb'];
 const FREEZE_BUTTONS = ['btnFreeze', 'btnFreezeVideo', 'btnFreezeWeb'];
 
 function renderVideoBar() {
-  const s = state.session;
-  $('videoBar').hidden = !s.mediaTransport;
-  if (!s.mediaTransport) return;
-  $('videoPos').textContent = clock(s.videoPositionSec);
-  $('videoDur').textContent = clock(s.videoDurationSec);
+  const { playback } = state.program;
+  $('videoBar').hidden = !playback;
+  if (!playback) return;
+  const { positionSec, durationSec } = playback;
+  $('videoPos').textContent = clock(positionSec);
+  $('videoDur').textContent = clock(durationSec);
   if (!seekHeld) {
-    const dur = Number(s.videoDurationSec) || 0;
-    $('videoSeek').value = dur > 0
-      ? String(Math.round((Number(s.videoPositionSec) / dur) * 1000)) : '0';
+    $('videoSeek').value = durationSec > 0
+      ? String(Math.round((positionSec / durationSec) * 1000)) : '0';
   }
 }
 
@@ -111,29 +118,27 @@ export function renderAdvance() {
 /* Only the setting the operator changed: the server keeps every one left
    out, so a change made meanwhile on the console is not written back. */
 function patchAdvance(fields) {
-  const id = focusedStackId();
-  if (!advanceFor(id)) return;
-  send('setAutoAdvance', Object.assign({ stackId: id }, fields));
+  const stack = focusedStackId();
+  if (advanceFor(stack)) send('stack.setAutoAdvance', { stack, ...fields });
 }
 
 /* Next or previous (``dir``) through what is live. On lines, the line it
    goes to shows at once: the server sends where each line goes. */
 function step(dir) {
-  const s = state.session;
+  const { step: at, stepCount } = state.program;
   // A build step on the slide: the line stays, so there is nothing to guess.
-  const stepping = dir > 0 ? (s.stepCursor || 0) + 1 < (s.totalSteps || 1)
-    : (s.stepCursor || 0) > 0;
+  const stepping = dir > 0 ? at + 1 < stepCount : at > 0;
   if (program.mode() === 'lines' && !stepping) {
     const to = program.target(dir);
     if (to < 0) return;
     state.pendingCursor = to;
     program.navigated();
-    send(dir > 0 ? 'nextSlide' : 'prevSlide');
+    send(dir > 0 ? 'slide.next' : 'slide.previous');
     program.render();
     return;
   }
   program.navigated();
-  send(dir > 0 ? 'nextSlide' : 'prevSlide');
+  send(dir > 0 ? 'slide.next' : 'slide.previous');
 }
 
 /* The controller's keys: next and previous (what is live), Blank and Freeze
@@ -152,13 +157,13 @@ export function controllerKeydown(e) {
     if (!$('webControls').hidden) $('btnWebBack').click();
     else $('btnPrev').click();
   } else if (key === 'b') {
-    if (e.shiftKey) toggleStack('toggleStackBlank');
+    if (e.shiftKey) toggleStackBlank();
     else toggleBlank();
   } else if (key === 'f') {
-    if (e.shiftKey) toggleStack('toggleStackFreeze');
+    if (e.shiftKey) toggleStackFreeze();
     else toggleFreeze();
   } else if (e.key === 'Escape' && e.shiftKey) {
-    send('clearBlankFreeze');
+    send('show.clearBlankFreeze');
   }
 }
 
@@ -167,11 +172,11 @@ export function wireController() {
   $('btnPrev').onclick = () => step(-1);
   for (const id of BLANK_BUTTONS) $(id).onclick = toggleBlank;
   for (const id of FREEZE_BUTTONS) $(id).onclick = toggleFreeze;
-  $('btnWebBack').onclick = () => send('webBack');
-  $('btnWebReload').onclick = () => send('webReload');
+  $('btnWebBack').onclick = () => send('webPage.back');
+  $('btnWebReload').onclick = () => send('webPage.reload');
   $('btnVideoPlay').onclick = () =>
-    send(state.session.videoPlaying ? 'videoPause' : 'videoPlay');
-  $('btnVideoRestart').onclick = () => send('videoRestart');
+    send(state.program.playback?.playing ? 'playback.pause' : 'playback.play');
+  $('btnVideoRestart').onclick = () => send('playback.restart');
   $('videoSeek').addEventListener('pointerdown', () => { seekHeld = true; });
   // A press let go of without moving the bar fires no change, which would
   // leave it held and still. Let go of it here, once the change a move does
@@ -188,8 +193,8 @@ export function wireController() {
   document.addEventListener('pointercancel', releaseSeek);
   $('videoSeek').addEventListener('change', () => {
     seekHeld = false;
-    const dur = Number(state.session.videoDurationSec) || 0;
-    send('videoSeek', { positionSec: (Number($('videoSeek').value) / 1000) * dur });
+    const dur = state.program.playback?.durationSec ?? 0;
+    send('playback.seek', { positionSec: (Number($('videoSeek').value) / 1000) * dur });
   });
 
   $('btnAutoAdvance').onclick = () => {
@@ -224,7 +229,7 @@ export function wireController() {
   // Clear stack clears what is live on this device's stack.
   $('menuClearStack').onclick = () => {
     const stack = focusedEntry();
-    if (stack && stack.live) send('clearStack', { stackId: stack.id });
+    if (stack && stack.live) send('stack.clear', { stack: stack.id });
   };
-  $('menuClearAllStacks').onclick = () => send('clearAllStacks');
+  $('menuClearAllStacks').onclick = () => send('show.clear');
 }

@@ -284,7 +284,7 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
             == QStringLiteral("Section"));
 
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("service"));
+    REQUIRE(facade.library_show().session().focused_stack().program.service_item_id().has_value());
     REQUIRE(facade.library_show().rundown()->items()
                 ->data(facade.library_show().rundown()->items()->index(1),
                        seventhslide::app::ServiceItemModel::SelectedRole)

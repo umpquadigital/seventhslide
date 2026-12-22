@@ -9,6 +9,9 @@ import { expect, test } from '../harness/test.mjs';
 
 const GRACE_FIRST = 'Amazing grace how sweet the sound';
 
+/** The stacks with something live or cued: those with a tab. */
+const held = (s) => s.stacks.list.filter((stack) => stack.live || stack.cued);
+
 /** The song on Main and the reading on Lower thirds, from the page. */
 async function playBoth(remote) {
   await remote.serviceRow('Amazing Grace').dblclick();
@@ -57,7 +60,7 @@ test('each device has its own tab', async ({ app, browser, remote }) => {
       // What the others did moved neither the page nor the bystander.
       await remote.letPass(300);
       await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
-      expect(bystander.stacks.focusedStackId).toBe('main');
+      expect(bystander.program.stack).toBe('main');
     } finally {
       await other.close();
     }
@@ -78,13 +81,13 @@ test('Blank acts on every output whichever tab shows; Shift+B on the device\'s s
   await playBoth(remote);
   await remote.blank.click();
   await expect(remote.blank).toHaveClass(/\bis-blank\b/);
-  await observer.waitFor((s) => s.outputs.list.every((o) => o.isBlank), 'every output blank');
+  await observer.waitFor((s) => s.outputs.list.every((o) => o.blank), 'every output blank');
   await expect(remote.stackTab('Lower thirds')).not.toHaveClass(/\bis-blank\b/);
   // On Main the button still shows the outputs' state.
   await remote.stackTab('Main').click();
   await expect(remote.blank).toHaveClass(/\bis-blank\b/);
   await remote.blank.click();
-  await observer.waitFor((s) => s.outputs.list.every((o) => !o.isBlank), 'no output blank');
+  await observer.waitFor((s) => s.outputs.list.every((o) => !o.blank), 'no output blank');
 
   // Shift+B and Shift+F: this device's stack (Lower thirds), on every output.
   // The keys act on the tab the server says is this device's: wait for it.
@@ -97,12 +100,12 @@ test('Blank acts on every output whichever tab shows; Shift+B on the device\'s s
   await expect(remote.stackTab('Main')).not.toHaveClass(/\bis-blank\b/);
   await expect(remote.blank).not.toHaveClass(/\bis-blank\b/);
   const second = app.fixture.secondStack.id;
-  await observer.waitFor((s) => s.stacks.occupied.find((st) => st.id === second)?.blank
-    && !s.stacks.occupied.find((st) => st.id === 'main').blank, 'only Lower thirds blank');
+  await observer.waitFor((s) => held(s).find((st) => st.id === second)?.blank
+    && !held(s).find((st) => st.id === 'main').blank, 'only Lower thirds blank');
 
   // Shift+Esc lifts them all.
   await remote.page.keyboard.press('Shift+Escape');
-  await observer.waitFor((s) => s.stacks.occupied.every((st) => !st.blank && !st.frozen),
+  await observer.waitFor((s) => held(s).every((st) => !st.blank && !st.frozen),
     'no stack blank or frozen');
 });
 
@@ -112,8 +115,7 @@ test('Clear stack clears the device\'s stack; Clear all clears every one', async
   await remote.clearStack.click();
   // Only Main is left, so it is the only tab.
   await expect(remote.stackTabs).toHaveText(['Main']);
-  await observer.waitFor((s) => s.stacks.occupied.length === 1
-    && s.stacks.occupied[0].id === 'main', 'only Main live');
+  await observer.waitFor((s) => held(s).length === 1 && held(s)[0].id === 'main', 'only Main live');
 
   await remote.openControllerMenu();
   await expect(remote.clearAllStacks).toBeHidden();  // only offered while the tabs show
@@ -125,7 +127,7 @@ test('Clear stack clears the device\'s stack; Clear all clears every one', async
   await expect(remote.stackTabs).toHaveCount(2);
   await remote.openControllerMenu();
   await remote.clearAllStacks.click();
-  await observer.waitFor((s) => s.stacks.occupied.length === 0, 'nothing live');
+  await observer.waitFor((s) => held(s).length === 0, 'nothing live');
   await expect(remote.stackTabs).toHaveCount(0);
   await expect(remote.liveMark).toBeVisible();
 });

@@ -38,13 +38,6 @@ QString peer_key(const QHostAddress& address, quint16 port)
 /// sessionChanged several times; this turns that into a single broadcast.
 constexpr int k_flush_interval_ms = 50;
 
-/// The largest message, and frame, a client may send. The bundled client's
-/// largest is a few hundred bytes; the largest command any client may send
-/// is an array of uids, 35 bytes for each row of a service. A frame or
-/// message over this closes the socket (CloseCodeTooMuchData) unread; Qt's
-/// own limit is 2 GiB.
-constexpr quint64 k_max_client_message = 64 * 1024;
-
 /// Run a slot body that reads the bridge. Slots are called from the event
 /// loop, where an escaping exception terminates the process, so a failure is
 /// logged and that one delivery is skipped instead.
@@ -97,7 +90,7 @@ bool RemoteServer::start(const Config& cfg)
 
     http_->addWebSocketUpgradeVerifier(
         http_.get(), [this](const QHttpServerRequest& request) {
-            if (request.url().path() != QLatin1String("/ws")) {
+            if (request.url().path() != QLatin1String("/api/v1/ws")) {
                 return QHttpServerWebSocketUpgradeResponse::passToNext();
             }
             if (!peer_allowed(request) || !http::same_origin(request)) {
@@ -314,8 +307,10 @@ void RemoteServer::on_new_web_socket_connection()
             socket->deleteLater();
             continue;
         }
-        socket->setMaxAllowedIncomingMessageSize(k_max_client_message);
-        socket->setMaxAllowedIncomingFrameSize(k_max_client_message);
+        // A frame or message over this closes the socket
+        // (CloseCodeTooMuchData) unread; Qt's own limit is 2 GiB.
+        socket->setMaxAllowedIncomingMessageSize(protocol::k_max_client_message);
+        socket->setMaxAllowedIncomingFrameSize(protocol::k_max_client_message);
 
         connect(socket, &QWebSocket::textMessageReceived, this,
                 [this, socket](const QString& text) { on_text_message(socket, text); });
@@ -428,11 +423,11 @@ void RemoteServer::send_snapshot(Client& c)
         // Re-baseline this client's diff table: everything in a snapshot is
         // now known-sent to it.
         c.last_hash.clear();
-        const nlohmann::json& state = frame.at("state");
+        const nlohmann::json& sections = frame.at("sections");
         for (const Section s : all_sections()) {
             c.last_hash.insert(static_cast<int>(s),
                                std::hash<std::string>{}(
-                                   state.at(std::string(section_name(s))).dump()));
+                                   sections.at(std::string(section_name(s))).dump()));
         }
         send_json(c.socket, frame);
     });
@@ -470,14 +465,20 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
     // list may change before it returns.
     bridge_.settle(client->view);
     View view = client->view;
-    const protocol::Dispatch outcome = protocol::dispatch(bridge_, msg.name, msg.args, view);
+    const CommandResult result = run(msg.name, msg.args, view);
     if (Client* still = find(socket)) {
         still->view = std::move(view);
     }
-    send_json(socket, protocol::ack_frame(msg.id, outcome.result));
+    send_json(socket, protocol::ack_frame(msg.id, result));
+}
+
+CommandResult RemoteServer::run(std::string_view name, const nlohmann::json& args, View& view)
+{
+    protocol::Dispatch outcome = protocol::dispatch(bridge_, name, args, view);
     for (const Section s : outcome.dirty) {
         mark_dirty(s);
     }
+    return std::move(outcome.result);
 }
 
 } // namespace seventhslide::remote

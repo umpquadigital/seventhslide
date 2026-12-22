@@ -1,22 +1,28 @@
-// What the page knows of the server: its sections as last sent (session,
-// stacks, service, lines, outputs, images, advance, and the tab's Preview:
-// preview, previewLines, previewImages), the line this device has asked for
-// and not yet seen, and the reads of them more than one view makes. What only
-// one view keeps (a selection, a search) is in its module.
+// What the page knows of the server: its sections as last sent (docs/API.md),
+// the line this device has asked for and not yet seen, and the reads of them
+// more than one view makes. What only one view keeps (a selection, a search)
+// is in its module.
+//
+// A patch brings any of the sections without the others, so nothing here
+// takes two of them to agree.
 
 export const state = {
   // This run of the server (the hello frame): thumbnail URLs carry it.
   boot: '',
-  session: { advancingStackIds: [] },
-  stacks: { defs: [], occupied: [], focusedStackId: '', showStackTabs: false },
-  service: { items: [] },
-  lines: { rows: [], slideMaps: [] },
-  outputs: { list: [] },
-  images: { active: false, images: [], index: -1 },
-  advance: { byStack: {} },
-  preview: { available: false, occupied: false },
-  previewLines: { rows: [], slideMaps: [] },
-  previewImages: { active: false, images: [], index: -1 },
+  // Each side of this device's stack: what is live (program) and what is
+  // cued (preview), and each one's lines and pictures.
+  program: { stack: '', slides: {} },
+  programLines: { lines: [], slides: {}, next: [], previous: [] },
+  programImages: { filenames: [], index: null },
+  preview: { stack: '', slides: {} },
+  previewLines: { lines: [], slides: {}, next: [], previous: [] },
+  previewImages: { filenames: [], index: null },
+  // The whole show.
+  show: { blank: false, frozen: false },
+  stacks: { list: [] },
+  outputs: { primary: null, list: [] },
+  rundown: { service: null, items: [] },
+  autoAdvance: { stacks: {} },
   // The line asked for on each side and not yet confirmed: its well shows
   // it at once.
   pendingCursor: null,
@@ -25,56 +31,68 @@ export const state = {
   autoScroll: true,
 };
 
+/* This device's stack: the one what is live on its tab is on. */
 export function focusedStackId() {
-  return state.stacks.focusedStackId;
+  return state.program.stack || '';
 }
 
-/* This device's stack as ``stacks.occupied`` lists it (its blank, freeze,
-   and whether something is live or cued on it); null while it holds
-   nothing. */
+/* Stack ``id``, whatever it holds; null for one not in the list (yet). */
+export function stackEntry(id) {
+  return state.stacks.list.find((s) => s.id === id) || null;
+}
+
+/* The stacks with something live or cued, in order: the ones with a tab. */
+export function heldStacks() {
+  return state.stacks.list.filter((s) => s.live || s.cued);
+}
+
+/* This device's stack (its blank, its freeze, and whether something is live
+   or cued on it); null while it holds nothing. */
 export function focusedEntry() {
-  const fid = focusedStackId();
-  return state.stacks.occupied.find((s) => s.id === fid) || null;
+  return heldStacks().find((s) => s.id === focusedStackId()) || null;
 }
 
+/* More than one stack is up, so which is which matters. */
 export function stackTabsShown() {
-  return state.stacks.showStackTabs;
+  return heldStacks().length > 1;
 }
 
 // Blank and Freeze act on every output not exempt from them.
 export function globalBlank() {
-  return !!state.session.globalBlank;
+  return state.show.blank;
 }
 
 export function globalFreeze() {
-  return !!state.session.globalFreeze;
+  return state.show.frozen;
 }
 
 /* A stack's auto-advance settings, every field (the server sends each
    stack's), or null for no stack or before the server has said. */
 export function advanceFor(stackId) {
-  return state.advance.byStack[stackId] || null;
+  return state.autoAdvance.stacks[stackId] || null;
 }
 
 export function isAdvancing(stackId) {
-  return state.session.advancingStackIds.includes(stackId);
+  return !!advanceFor(stackId)?.enabled;
 }
 
+/* The line the Program's well shows as current: one asked for, or the
+   server's; -1 for none. */
 export function cursor() {
-  if (state.pendingCursor !== null) return state.pendingCursor;
-  return state.session.lineCursor;
+  return state.pendingCursor ?? state.program.line ?? -1;
 }
 
-export function syncPendingCursor() {
-  if (state.session.lineCursor === state.pendingCursor) state.pendingCursor = null;
-  if (state.preview.lineCursor === state.previewPendingCursor) state.previewPendingCursor = null;
-}
-
-/* The line the Preview's well shows as current: one asked for, or the
-   server's. */
+/* The same of the Preview's well. */
 export function previewCursor() {
-  if (state.previewPendingCursor !== null) return state.previewPendingCursor;
-  return state.preview.lineCursor;
+  return state.previewPendingCursor ?? state.preview.line ?? -1;
+}
+
+/* A line asked for is no longer pending once its side is on it. A side with
+   no lines (null) counts as its first, so the first line of what was cleared
+   does not wait to show on what plays next. */
+export function syncPendingCursor() {
+  if ((state.program.line ?? 0) === state.pendingCursor) state.pendingCursor = null;
+  if ((state.preview.line ?? 0) === state.previewPendingCursor) state.previewPendingCursor = null;
 }
 
 /* Lines asked for that will not come: each well shows the server's again.

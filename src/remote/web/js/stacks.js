@@ -1,29 +1,29 @@
 // The stack tabs above the controller, and "+N more" when they do not fit.
 
 import { $, el, glyph, picture } from './dom.js';
-import { isAdvancing, state } from './state.js';
+import { focusedStackId, heldStacks, isAdvancing } from './state.js';
 import { send } from './connection.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 export function renderStackTabs() {
   const nav = $('stackTabs');
-  const { occupied } = state.stacks;
+  const held = heldStacks();
   // A tab for each stack with something live or cued, from the first, as the
   // console's strip.
-  if (!occupied.length) {
+  if (!held.length) {
     nav.hidden = true;
     nav.replaceChildren();
     layoutStackTabs();
     return;
   }
   nav.hidden = false;
-  const focused = state.stacks.focusedStackId;
-  const wanted = new Set(occupied.map((s) => s.id));
+  const focused = focusedStackId();
+  const wanted = new Set(held.map((s) => s.id));
   const existing = new Map(
     [...nav.querySelectorAll('.stack-tab')].map((el) => [el.dataset.stackId, el]),
   );
   const next = [];
-  for (const stack of occupied) {
+  for (const stack of held) {
     let btn = existing.get(stack.id);
     if (!btn) {
       btn = el('button');
@@ -130,12 +130,8 @@ function layoutStackTabs() {
     return;
   }
 
-  const { occupied } = state.stacks;
-  const focusedId = state.stacks.focusedStackId;
-  const focused = stackOverflowIds.includes(focusedId)
-    ? occupied.find((s) => s.id === focusedId) : null;
   const btn = $('stackMoreBtn');
-  btn.classList.toggle('is-lit', !!focused);
+  btn.classList.toggle('is-lit', stackOverflowIds.includes(focusedStackId()));
   $('stackMoreLabel').textContent = `+${stackOverflowIds.length} more`;
 
   // What the stacks behind it say on their tabs: advancing.
@@ -146,10 +142,10 @@ function layoutStackTabs() {
 function fillStackMoreMenu() {
   const menu = $('stackMoreMenu');
   menu.textContent = '';
-  const { occupied } = state.stacks;
-  const focusedId = state.stacks.focusedStackId;
+  const held = heldStacks();
+  const focusedId = focusedStackId();
   for (const id of stackOverflowIds) {
-    const stack = occupied.find((s) => s.id === id);
+    const stack = held.find((s) => s.id === id);
     if (!stack) continue;
     const chosen = id === focusedId;
     const item = el('button', 'menu-item' + (chosen ? ' is-chosen' : ''));
@@ -162,7 +158,7 @@ function fillStackMoreMenu() {
     if (stack.cued) item.appendChild(el('span', 'menu-tag', 'Cued'));
     if (stack.blank) item.appendChild(el('span', 'menu-tag is-blank', 'Blank'));
     if (stack.frozen) item.appendChild(el('span', 'menu-tag is-frozen', 'Frozen'));
-    item.onclick = () => send('setFocusedStackId', { stackId: id });
+    item.onclick = () => send('tab.select', { stack: id });
     menu.appendChild(item);
   }
 }
@@ -172,8 +168,8 @@ function closeStackMoreMenu() {
 }
 
 /// A 26px tab is too small to hold two targets, so it does one thing and the
-/// whole tab is that target. Shift or middle clears it (clearTab: what is
-/// live, then what is cued), everything else focuses; the strip looks
+/// whole tab is that target. Shift or middle clears it (what is live, or with
+/// nothing live what is cued), everything else focuses; the strip looks
 /// identical either way, so an incidental modifier press changes nothing on
 /// screen while the room is watching. Touch has no modifier, so there the
 /// menu's Clear stack and the Preview's Clear are the only routes - which is
@@ -181,13 +177,13 @@ function closeStackMoreMenu() {
 function bindStackTab(btn) {
   const id = btn.dataset.stackId;
   btn.onclick = (e) => {
-    if (e.shiftKey) send('clearTab', { stackId: id });
-    else send('setFocusedStackId', { stackId: id });
+    if (e.shiftKey) send('stack.clear', { stack: id, side: 'either' });
+    else send('tab.select', { stack: id });
   };
   btn.onauxclick = (e) => {
     if (e.button !== 1) return;
     e.preventDefault();
-    send('clearTab', { stackId: id });
+    send('stack.clear', { stack: id, side: 'either' });
   };
 }
 

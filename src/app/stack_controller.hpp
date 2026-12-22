@@ -125,8 +125,6 @@ public:
     /// fallback stack. Refused on the fallback stack itself. Persists at once.
     Q_INVOKABLE [[nodiscard]] QString releaseStackTypeDefault(const QString& type_key,
                                                               const QString& stack_id);
-    /// Advance the service-driven stack one slide (the web remote's "next").
-    [[nodiscard]] bool next_service_slide();
 
     // --- a Preview's take ---
     /// Take stack ``stack_id``'s Preview live by the theme's transition

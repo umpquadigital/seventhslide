@@ -245,7 +245,7 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
     OperatorUi ui(facade);
     QTest::qWait(50);
     auto* content = ui.window()->contentItem();
-    const auto name = facade.library_show().primary_output_name();
+    const auto name = QString::fromStdString(facade.library_show().session().primary_output()->name);
     const auto shown_by = [](QObject* editor) { return editor->property("show").value<seventhslide::app::ShowConsole*>(); };
 
     // What the Fonts page names is the library's, whatever show is shown.

@@ -16,7 +16,7 @@ src/
   audio/       the audio mixer: FFmpeg decoding, mixing, sound devices
   stream/      SRT streaming
   link/        sync connections between computers, over TLS
-  remote/      the web remote: HTTP and WebSocket server, and the browser client
+  remote/      the API: HTTP and WebSocket server, and its own client, the web remote
   server/      seventhslide --server
   signage/     seventhslide --signage
   app/         the Qt application: SessionFacade, controllers, list models
@@ -190,15 +190,36 @@ after sets one at a time, with no other test run going.
 
 - `src/remote` never links `src/app`. It works through `IRemoteBridge`, which
   `SessionRemoteBridge` implements.
-- Commands are listed in the protocol table (`remote_protocol.cpp`). The
-  bridge's `invoke` switches over `remote::Command`, so the compiler requires a
-  handler for each one.
+- Commands are listed in the command table (`remote_protocol.cpp`), and the
+  state's sections in `remote_schema.cpp`. The bridge's `invoke_command`
+  switches over `remote::Command`, so the compiler requires a handler for each
+  command (`slide.goTo` is `SlideGoTo`).
+- A record is named by its uid on the wire and by its row id in the
+  controllers. Only the bridge turns one into the other (`WireIds`).
 - The web client in `src/remote/web` is plain ES modules with no build step.
   Add new files to the resources in `src/remote/CMakeLists.txt`. Build DOM
   with `el()` from `dom.js`, never with markup strings. Colors come from
   `css/tokens.css`, which mirrors `Style.qml` (`tools/remote_tokens.py`).
 - Keep `tests/remote_web` passing, and add a spec there for new client
   features.
+
+### The API
+
+The web remote is one client of the API that other programs use.
+`docs/API.md` is its reference.
+
+- Version 1 is a promise to programs we don't see. Commands, arguments, fields,
+  routes and error codes may be added. Renaming or removing one, or changing
+  what it means, makes version 2.
+- A command is `noun.verb` (`stack.take`). An argument that names something is
+  that thing's noun and takes its id (`song`, `stack`), and a thing's own id is
+  `id`. A number with a unit says it (`durationMs`), positions count from 0,
+  and what isn't there is `null`, never `-1` or `""`.
+- A change to a command or a section also changes
+  `fixtures/remote/schema.json`. Regenerate it by running the remote protocol
+  tests with `SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1`, then run
+  `python3 tools/api_docs.py --write` for the reference made from it. The rest
+  of `docs/API.md` is written by hand.
 
 ## Sync
 

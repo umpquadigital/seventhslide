@@ -19,37 +19,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-QString mode_string(session::SessionMode mode)
-{
-    switch (mode) {
-    case session::SessionMode::Song:
-        return QStringLiteral("song");
-    case session::SessionMode::Bible:
-        return QStringLiteral("bible");
-    case session::SessionMode::Service:
-        return QStringLiteral("service");
-    case session::SessionMode::Freeform:
-        return QStringLiteral("freeform");
-    case session::SessionMode::Video:
-        return QStringLiteral("video");
-    case session::SessionMode::Audio:
-        return QStringLiteral("audio");
-    case session::SessionMode::Image:
-        return QStringLiteral("image");
-    case session::SessionMode::Web:
-        return QStringLiteral("web");
-    case session::SessionMode::Live:
-        return QStringLiteral("live");
-    case session::SessionMode::Empty:
-        return QStringLiteral("empty");
-    }
-    return QStringLiteral("empty");
-}
-
-}  // namespace
-
 LiveController::LiveController(session::Session& session,
                                const LibraryController& library,
                                const BibleLibraryController& bibles,
@@ -79,12 +48,7 @@ namespace {
 
 }  // namespace
 
-QString LiveController::mode() const
-{
-    return mode_string(session_.mode());
-}
-
-bool LiveController::selectServiceItem(int index, bool live, const QString& stack_id)
+bool LiveController::selectServiceItem(int index, bool live, const QString& stack_id, int line)
 {
     const auto stack = send_target(session_, stack_id);
     if (!stack) {
@@ -96,26 +60,13 @@ bool LiveController::selectServiceItem(int index, bool live, const QString& stac
                                   stack->empty()
                                       ? session_.select_service_item(index, true, land_of(live))
                                       : session_.send_service_item_to(index, *stack, land_of(live));
+                              // On the side it landed on, cued or live.
+                              if (landed && line > 0) {
+                                  (void)session_.runtime(*landed)->jump_to_line(line);
+                              }
                               return landed.has_value();
                           },
                           [this] { changed(true); });
-}
-
-bool LiveController::next_slide_on_stack(const QString& stack_id)
-{
-    return guarded_change(*this, __func__,
-                          [&] { return session_.next_slide_on({stack_id.trimmed().toStdString()}); },
-                          [this] { changed(false); });
-}
-
-bool LiveController::jump_to_line_on_stack(const QString& stack_id, int line_index)
-{
-    return guarded_change(*this, __func__,
-                          [&] {
-                              return session_.jump_to_line_on({stack_id.trimmed().toStdString()},
-                                                              line_index);
-                          },
-                          [this] { changed(false); });
 }
 
 QString LiveController::resolvePlannedStack(const QString& item_type,
@@ -134,9 +85,25 @@ try {
     emit errorOccurred(report_entry_error(__func__, ex));
 }
 
+void LiveController::set_global_blank(bool on)
+try {
+    session_.set_global_blank(on);
+    changed(false);
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+}
+
 void LiveController::toggleGlobalFreeze()
 try {
     session_.toggle_global_freeze();
+    changed(false);
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+}
+
+void LiveController::set_global_freeze(bool on)
+try {
+    session_.set_global_freeze(on);
     changed(false);
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));

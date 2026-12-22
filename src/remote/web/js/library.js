@@ -15,7 +15,8 @@ import {
   syncBibleToolbar,
 } from './bible.js';
 
-/* Each tab, as the console's LibraryTab: what it is called, what its
+/* Each tab, as the console's LibraryTab: its ``kind`` (the server's list, and
+   what this browser tab keeps of it), what it is called, what its
    search field and its empty list say, whether it has folders, and how one of its
    rows is drawn and played (``row`` answers the row's element). Bibles is
    bible.js's. The first STRIP_TABS are on the strip; the rest are behind
@@ -29,22 +30,24 @@ const TABS = [
   { kind: 'bibles', label: 'Bibles' },
   {
     kind: 'videos', label: 'Videos', search: 'Search videos…', empty: 'No videos',
-    emptyFolder: 'No media in this folder', folders: true, row: (r) => mediaRow(r, 'videos', 'playVideo'),
+    emptyFolder: 'No media in this folder', folders: true,
+    row: (r) => mediaRow(r, 'videos', 'video.play'),
   },
   {
     kind: 'images', label: 'Images', search: 'Search images…', empty: 'No images',
-    emptyFolder: 'No media in this folder', folders: true, row: (r) => mediaRow(r, 'images', 'playImage'),
+    emptyFolder: 'No media in this folder', folders: true,
+    row: (r) => mediaRow(r, 'images', 'image.play'),
   },
   {
     kind: 'audio', label: 'Audio', search: 'Search audio…', empty: 'No audio',
     emptyFolder: 'No media in this folder', folders: true, row: audioRow,
   },
   {
-    kind: 'web', label: 'Browser', search: 'Search browser…', empty: 'No web pages',
+    kind: 'web-pages', label: 'Browser', search: 'Search browser…', empty: 'No web pages',
     emptyFolder: 'No web pages in this folder', folders: true, row: webRow,
   },
   {
-    kind: 'live', label: 'Live', search: 'Search Live…', empty: 'No live sources found',
+    kind: 'live-sources', label: 'Live', search: 'Search Live…', empty: 'No live sources found',
     row: liveRow, live: true,
   },
 ];
@@ -179,7 +182,7 @@ function listParams(offset, limit) {
     offset: String(offset),
     limit: String(limit),
   });
-  if (lib.folder) params.set('folderId', lib.folder);
+  if (lib.folder) params.set('folder', lib.folder);
   return params;
 }
 
@@ -216,7 +219,7 @@ async function loadLibrary(reset) {
   const params = listParams(lib.rows.length, PAGE_ROWS);
 
   try {
-    const body = await api(`/api/library/${lib.kind}?${params.toString()}`);
+    const body = await api(`/api/v1/library/${lib.kind}?${params.toString()}`);
     if (gen !== reading.gen) return;
     const rows = body.rows || [];
     lib.total = body.total || 0;
@@ -262,13 +265,13 @@ async function refreshLive() {
   if (!tab().live || reading.busy || $('app').hidden) return;
   const gen = reading.gen;
   try {
-    const body = await api(`/api/library/${lib.kind}?${listParams(0, 200).toString()}`);
+    const body = await api(`/api/v1/library/${lib.kind}?${listParams(0, 200).toString()}`);
     if (gen !== reading.gen || !tab().live) return;
     const rows = body.rows || [];
     if (JSON.stringify(rows) === JSON.stringify(lib.rows)) return;
     lib.rows = rows;
     lib.total = body.total || 0;
-    if (!rows.some((row) => `live:${row.key}` === lib.sel)) lib.sel = '';
+    if (!rows.some((row) => `live:${row.id}` === lib.sel)) lib.sel = '';
     renderLibrary();
   } catch { /* the next one tries again */ }
 }
@@ -416,7 +419,7 @@ function thumbBox(name, src, cls) {
 }
 
 function entryRow(row) {
-  if (row.folderId !== undefined && row.id === undefined) return folderRow(row);
+  if (row.type === 'folder') return folderRow(row);
   return tab().row(row);
 }
 
@@ -425,8 +428,8 @@ function folderRow(row) {
     cls: 'lib-media',
     thumb: thumbBox('folder', '', 'ic-folder-fill'),
     title: row.name,
-    key: `folder:${row.folderId}`,
-    activate: () => enterFolder(row.folderId, row.name),
+    key: `folder:${row.id}`,
+    activate: () => enterFolder(row.id, row.name),
   });
 }
 
@@ -447,17 +450,17 @@ function songRow(row) {
     sub: row.matchedLine || row.authors || '',
     subCls: row.matchedLine ? 'is-lyric' : '',
     key: `song:${row.id}`,
-    activate: () => send('playSong', { songId: row.id }),
+    activate: () => send('song.play', { song: row.id }),
   });
 }
 
 function freeformRow(row) {
   return makeRow({
     cls: 'lib-media',
-    thumb: thumbBox('freeform', `/api/freeform-thumb/${row.id}?w=160`),
+    thumb: thumbBox('freeform', `/api/v1/thumbs/freeform/${row.id}?width=160`),
     title: row.name,
     key: `freeform:${row.id}`,
-    activate: () => send('playFreeform', { freeformId: row.id }),
+    activate: () => send('freeform.play', { freeform: row.id }),
   });
 }
 
@@ -467,7 +470,8 @@ const MEDIA_GLYPHS = { videos: 'video', images: 'image' };
 function mediaRow(row, kind, command) {
   return makeRow({
     cls: 'lib-media',
-    thumb: thumbBox(MEDIA_GLYPHS[kind], `/api/thumb/${kind}/${encodeURIComponent(row.filename)}?w=160`),
+    thumb: thumbBox(MEDIA_GLYPHS[kind],
+      `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`),
     title: row.title || row.filename,
     key: `${kind}:${row.filename}`,
     activate: () => send(command, { filename: row.filename }),
@@ -480,17 +484,18 @@ function audioRow(row) {
     thumb: thumbBox('audio', ''),
     title: row.title || row.filename,
     key: `audio:${row.filename}`,
-    activate: () => send('playAudio', { filename: row.filename }),
+    activate: () => send('audio.play', { filename: row.filename }),
   });
 }
 
 function webRow(row) {
   return makeRow({
     cls: 'lib-media',
-    thumb: thumbBox('globe', `/api/web-thumb/${row.id}?w=160&r=${encodeURIComponent(row.thumb || '')}`),
+    thumb: thumbBox('globe',
+      `/api/v1/thumbs/web-page/${row.id}?width=160&revision=${encodeURIComponent(row.revision)}`),
     title: row.name,
     key: `web:${row.id}`,
-    activate: () => send('playWebPage', { pageId: row.id }),
+    activate: () => send('webPage.play', { page: row.id }),
   });
 }
 
@@ -498,17 +503,17 @@ function webRow(row) {
 const LIVE_GLYPHS = { ndi: 'ndi', device: 'video', decklink: 'bmd', stream: 'cast' };
 
 /* A live source: its still (its glyph while its picture is lost), its
-   kind and its detail. A stream is called by its address, the rest by name. */
+   kind and its detail. */
 function liveRow(row) {
-  const name = row.kind === 'stream' ? row.url : row.name;
   return makeRow({
     cls: 'lib-media lib-live',
-    thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast', row.signal === 'lost' ? '' :
-      `/api/live-thumb/${encodeURIComponent(row.key)}?w=160&r=${state.boot}-${row.thumbRev || 0}`),
+    thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast', row.signal === 'lost' ? ''
+      : `/api/v1/thumbs/live-source/${encodeURIComponent(row.id)}?width=160`
+        + `&revision=${state.boot}-${row.revision}`),
     title: row.name,
     sub: [row.kindLabel, row.detail].filter(Boolean).join(', '),
-    key: `live:${row.key}`,
-    activate: () => send('playLiveSource', { kind: row.kind, name }),
+    key: `live:${row.id}`,
+    activate: () => send('liveSource.play', { source: row.id }),
   });
 }
 

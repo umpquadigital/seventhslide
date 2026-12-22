@@ -1,7 +1,7 @@
 #pragma once
 
-// Wire protocol - snapshot and patch builders, and the command
-// whitelist.
+// Wire protocol - the command whitelist, what each section holds, and the
+// message builders.
 //
 // The table below is the security boundary as well as the scope boundary. The
 // facade exposes roughly 380 Q_INVOKABLEs; a remote may reach the few listed
@@ -13,8 +13,9 @@
 
 #include <seventhslide/remote/remote_bridge.hpp>
 
-#include <cstdint>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,17 +23,35 @@
 
 namespace seventhslide::remote::protocol {
 
-/// Wire format version. Bumped when a client would misread an older server.
-inline constexpr int k_protocol_version = 9;
+/// The public API's version, the one in /api/v1/. docs/API.md is its
+/// reference. Within it names are only added; renaming or removing one, or
+/// changing what it means, makes the next version.
+inline constexpr int k_api_version = 1;
+
+/// The largest message, frame or request body a client may send. The bundled
+/// client's largest is a few hundred bytes; the largest command any client
+/// may send is an array of uids, 35 bytes for each row of a service.
+inline constexpr std::size_t k_max_client_message = std::size_t{64} * 1024;
 
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
 /// duration). A record is named by its uid, a ``String``.
 enum class ArgType { Int, Number, Bool, String, StringArray };
 
+/// What a command may do, which says what a client needs to be let run it.
+enum class Scope {
+    Read,     ///< answers a question, or moves only the client's own tab
+    Control,  ///< runs the show
+    Rundown,  ///< changes services and their rundowns
+};
+
 struct ArgSpec {
     std::string_view key;
     ArgType type;
     bool required;
+    /// For the reference (docs/API.md).
+    std::string_view description;
+    /// The strings it may be; empty for any.
+    std::vector<std::string_view> values{};
 };
 
 struct CommandSpec {
@@ -40,12 +59,16 @@ struct CommandSpec {
     /// What a client sends.
     std::string_view name;
     std::vector<ArgSpec> args;
+    Scope scope;
+    /// For the reference (docs/API.md).
+    std::string_view description;
     /// Sections a successful call invalidates.
     std::vector<Section> dirty;
 };
 
 /// The whitelist: one entry per Command, in Command order.
 [[nodiscard]] const std::vector<CommandSpec>& command_table();
+[[nodiscard]] const CommandSpec& command_spec(Command command);
 /// Null when ``name`` is not whitelisted.
 [[nodiscard]] const CommandSpec* find_command(std::string_view name);
 
@@ -57,6 +80,44 @@ struct Dispatch {
     /// Sections to mark dirty; empty when the command failed.
     std::vector<Section> dirty;
 };
+
+/// What a field of a section holds. A nullable one may also be null.
+enum class FieldType {
+    Int,
+    Number,
+    Bool,
+    String,
+    StringArray,
+    IntArray,  ///< each entry an int or null
+    Object,       ///< with ``fields``
+    ObjectArray,  ///< each with ``fields``
+    // Objects keyed by a stack's or an output's id:
+    IntMap,
+    IntArrayMap,
+    ObjectMap,  ///< each with ``fields``
+};
+
+struct FieldSpec {
+    std::string_view name;
+    FieldType type;
+    bool nullable;
+    std::string_view description;
+    std::vector<FieldSpec> fields{};
+};
+
+struct SectionSpec {
+    Section section;
+    std::string_view description;
+    std::vector<FieldSpec> fields;
+};
+
+/// What each section holds, in all_sections' order. The bridge's sections are
+/// held to it by a test.
+[[nodiscard]] const std::vector<SectionSpec>& section_table();
+
+/// The machine-readable reference, made from the two tables: what
+/// /api/v1/schema answers and docs/API.md's tables are generated from.
+[[nodiscard]] nlohmann::json schema();
 
 /// Look up, validate, and run one command. Rejects unknown names. Never
 /// throws: a bridge that throws is reported as a failed command.
@@ -96,10 +157,15 @@ struct DecodedMessage {
 /// Sent to every client every ``tick``, so a client that hears nothing for
 /// longer knows its connection is gone (a browser's page cannot see pings).
 [[nodiscard]] nlohmann::json tick_frame();
-/// Every section as ``view`` (settled) sees it.
+/// Every section as ``view`` (settled) sees it, by name.
+[[nodiscard]] nlohmann::json all_section_bodies(const IRemoteBridge& bridge, const View& view);
 [[nodiscard]] nlohmann::json snapshot_frame(const IRemoteBridge& bridge,
                                             const View& view,
                                             std::uint64_t rev);
+/// How a command went, as HTTP answers it: ``ok``, with ``data`` or with
+/// ``error`` and ``code``.
+[[nodiscard]] nlohmann::json result_body(const CommandResult& result);
+/// The same, as the answer to the cmd message ``id``.
 [[nodiscard]] nlohmann::json ack_frame(const std::string& id, const CommandResult& result);
 [[nodiscard]] nlohmann::json error_frame(std::string_view text);
 

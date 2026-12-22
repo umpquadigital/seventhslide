@@ -6,7 +6,7 @@
 // is worked from the console only.
 
 import { $, clock, setPlayButton } from './dom.js';
-import { focusedEntry, focusedStackId, previewCursor, state } from './state.js';
+import { focusedEntry, focusedStackId, previewCursor, stackEntry, state } from './state.js';
 import { send } from './connection.js';
 import { makeWell } from './well.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
@@ -16,7 +16,7 @@ const preview = makeWell({
   box: $('p_lines'),
   side: 'preview',
   sections: () => ({
-    session: state.preview, lines: state.previewLines, images: state.previewImages,
+    shown: state.preview, lines: state.previewLines, images: state.previewImages,
   }),
   cursor: previewCursor,
   // Shown at once; the server's answer confirms it, or a refusal drops it.
@@ -35,7 +35,7 @@ let fadeAsked = null;
 
 /* How long this computer's Fade takes, in ms. */
 function fadeMs() {
-  const kept = Number(state.stacks.takeFadeMs) || 500;
+  const kept = state.show.takeFadeMs || 500;
   if (fadeAsked !== null && fadeAsked !== kept) return fadeAsked;
   fadeAsked = null;
   return kept;
@@ -51,7 +51,7 @@ function setFade(ms) {
   const next = Math.min(FADE_MAX_MS, Math.max(FADE_MIN_MS, Math.round(ms)));
   if (next !== fadeMs()) {
     fadeAsked = next;
-    send('setTakeFade', { durationMs: next });
+    send('show.setTakeFade', { durationMs: next });
   }
   renderFade(next);
 }
@@ -63,17 +63,22 @@ function renderFade(ms) {
   if (document.activeElement !== field) field.value = seconds(ms);
 }
 
-/* A take on this device's stack would move something: what is cued goes
-   live, or what is live goes back to an empty Preview. */
-function canTake() {
-  const p = state.preview;
-  return !!p.available && (!!p.occupied || !!p.liveOccupied);
+/* The stack whose Preview this is: its own section says, which may come
+   without the program section that moves this device's tab. */
+function previewStackId() {
+  return state.preview.stack || focusedStackId();
 }
 
-/* The stack whose Preview this is: the section says, as it may come before
-   the stacks section that moves this device's tab. */
-function previewStackId() {
-  return state.preview.stackId || focusedStackId();
+/* The stack has a Preview. */
+function hasPreview() {
+  return !!stackEntry(previewStackId())?.hasPreview;
+}
+
+/* A take on this device's stack would move something: what is cued goes
+   live, or what is live goes back to an empty Preview. What each side holds
+   is read from its own section, which comes with its words. */
+function canTake() {
+  return hasPreview() && !!(state.preview.content || state.program.content);
 }
 
 /* Trade the sides, what is cued going live and what was live going back: by
@@ -81,26 +86,26 @@ function previewStackId() {
    length). */
 function take(type) {
   if (!canTake()) return;
-  const stackId = previewStackId();
-  if (!type) send('transition', { stackId });
-  else if (type === 'cut') send('transition', { stackId, type, durationMs: 0 });
-  else send('transition', { stackId, type, durationMs: fadeMs() });
+  const stack = previewStackId();
+  if (!type) send('stack.take', { stack });
+  else if (type === 'cut') send('stack.take', { stack, transition: type, durationMs: 0 });
+  else send('stack.take', { stack, transition: type, durationMs: fadeMs() });
 }
 
 /* Show the Preview and the take while this device's stack has a Preview. */
 export function renderPreview() {
-  const p = state.preview;
-  const on = !!p.available;
+  const on = hasPreview();
   $('wells').classList.toggle('has-preview', on);
   $('previewCol').hidden = !on;
   $('takeCol').hidden = !on;
   if (!on) return;
 
-  const occupied = !!p.occupied;
-  $('btnPreviewClear').disabled = !occupied;
+  const { content, playback } = state.preview;
+  const blank = stackEntry(previewStackId()).previewBlank;
+  $('btnPreviewClear').disabled = !content;
   // Turning it off always works.
-  $('btnPreviewBlank').disabled = !occupied && !p.blank;
-  $('btnPreviewBlank').classList.toggle('is-blank', !!p.blank);
+  $('btnPreviewBlank').disabled = !content && !blank;
+  $('btnPreviewBlank').classList.toggle('is-blank', blank);
   // Nothing on either side, nothing to take: the menu is for a take.
   $('btnTransition').disabled = !canTake();
   $('btnTakeMenu').disabled = !canTake();
@@ -113,10 +118,11 @@ export function renderPreview() {
   const note = $('takeHeld');
   note.hidden = !held;
   if (note.textContent !== held) note.textContent = held;
-  $('previewMedia').hidden = !p.mediaTransport;
-  if (p.mediaTransport) {
-    setPlayButton($('btnPreviewPlay'), !!p.videoPlaying);
-    $('previewClock').textContent = `${clock(p.videoPositionSec)} / ${clock(p.videoDurationSec)}`;
+  $('previewMedia').hidden = !playback;
+  if (playback) {
+    setPlayButton($('btnPreviewPlay'), playback.playing);
+    $('previewClock').textContent =
+      `${clock(playback.positionSec)} / ${clock(playback.durationSec)}`;
   }
   preview.render();
 }
@@ -154,9 +160,10 @@ export function wirePreview() {
     if (Number.isFinite(sec) && sec > 0) setFade(sec * 1000);
     else renderFade(fadeMs());
   };
-  $('btnPreviewClear').onclick = () => send('clearPreview', { stackId: previewStackId() });
+  $('btnPreviewClear').onclick = () =>
+    send('stack.clear', { stack: previewStackId(), side: 'preview' });
   $('btnPreviewBlank').onclick = () =>
-    send('toggleStackBlank', { stackId: previewStackId(), side: 'preview' });
+    send('stack.blank', { stack: previewStackId(), side: 'preview' });
   $('btnPreviewPlay').onclick = () =>
-    preview.command(state.preview.videoPlaying ? 'videoPause' : 'videoPlay');
+    preview.command(state.preview.playback?.playing ? 'playback.pause' : 'playback.play');
 }

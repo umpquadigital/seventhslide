@@ -171,9 +171,6 @@ public:
     [[nodiscard]] LiveSources* live_sources() noexcept { return &engine_.live_sources(); }
     [[nodiscard]] QVariantList liveArrivals() const { return live_arrivals_; }
     [[nodiscard]] int preview_revision() const noexcept { return preview_revision_; }
-    [[nodiscard]] bool has_build() const noexcept { return session().has_build(); }
-    /// First output on's name (controller / default preview target).
-    [[nodiscard]] QString primary_output_name() const;
 
     /// The show is program ``program_id``'s: make its schedule, which plays
     /// what is live here and follows what happens in the show. Once, before

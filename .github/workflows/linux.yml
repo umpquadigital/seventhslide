@@ -82,11 +82,13 @@ jobs:
         run: python3 tools/package_lists.py
 
       # Comments and docs that say how things are now: no path kept for an
-      # earlier build, every server command in docs/SERVER.md.
+      # earlier build, every server command in docs/SERVER.md, and the API's
+      # commands and sections in docs/API.md as the server's schema has them.
       - name: Comments and docs
         run: |
           python3 tools/legacy_markers.py
           python3 tools/server_commands.py
+          python3 tools/api_docs.py
 
       # This computer's own files written by library::StoreFile, which never
       # writes over one it found damaged or could not read.

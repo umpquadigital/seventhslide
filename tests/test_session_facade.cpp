@@ -718,7 +718,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     SessionFacade facade;
     facade.set_output_host(&host);
     REQUIRE(facade.init_libraries(data_dir));
-    const QString main = facade.library_show().primary_output_name();
+    const QString main = QString::fromStdString(facade.library_show().session().primary_output()->name);
     REQUIRE_FALSE(main.isEmpty());
     const QString sunday_main = QString::fromStdString(facade.library_show().session().primary_output()->id);
     const QString sunday = host.add_destination(sunday_main, QStringLiteral("display"));
@@ -728,7 +728,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
     // Same output name, different library: nothing carried over.
-    REQUIRE(facade.library_show().primary_output_name() == main);
+    REQUIRE(QString::fromStdString(facade.library_show().session().primary_output()->name) == main);
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
     const QString kids_main = QString::fromStdString(facade.library_show().session().primary_output()->id);
     REQUIRE(kids_main != sunday_main);
@@ -754,7 +754,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
         REQUIRE(restarted.init_libraries(data_dir));
         REQUIRE(restarted.libraries()->activeLibraryId() == QStringLiteral("kids"));
         REQUIRE(titles(host2) == QStringList{kids_main + QStringLiteral("/Kids Room")});
-        REQUIRE(restarted.library_show().primary_output_name() == QStringLiteral("Front"));
+        REQUIRE(restarted.library_show().session().primary_output()->name == "Front");
     }
 
     // Deleting the output forgets its destinations for good. (A library keeps

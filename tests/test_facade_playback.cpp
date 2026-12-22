@@ -75,8 +75,9 @@ TEST_CASE("SessionFacade play_song populates output model", "[app]")
             == QStringLiteral("Main"));
 
     facade.library_show().live()->play_song(demo_song());
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
-    REQUIRE(facade.library_show().has_build());
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Song);
+    REQUIRE(facade.library_show().session().has_build());
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Test Song"));
     REQUIRE(facade.library_show().program()->totalLines() > 0);
     REQUIRE(facade.library_show().program()->lineCursor() == 0);
@@ -430,7 +431,8 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
     REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
     REQUIRE(facade.library_show().live()->playBible(16, 17));
     REQUIRE(facade.library_show().session().focused_stack().program.bible_mode_active());
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("bible"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Bible);
     REQUIRE(facade.library_show().live()->current_title().contains(QStringLiteral("John")));
     REQUIRE(facade.library_show().program()->totalLines() >= 1);
 
@@ -718,7 +720,7 @@ TEST_CASE("A host that goes before the session is let go everywhere", "[app][pre
     CHECK(facade.library_show().destinations()->displays()->rowCount() == 0);
     facade.library_show().live()->play_song(demo_song());
     QCoreApplication::processEvents();
-    CHECK(facade.library_show().has_build());
+    CHECK(facade.library_show().session().has_build());
     REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Stage")).isEmpty());
 }
 
@@ -744,9 +746,10 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
             == QStringLiteral("Ada Habershon"));
 
     REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(song_id)));
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Song);
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Live From Library"));
-    REQUIRE(facade.library_show().has_build());
+    REQUIRE(facade.library_show().session().has_build());
     REQUIRE(facade.library_show().program()->totalLines() > 0);
     REQUIRE(facade.library_show().rundown()->serviceId() < 0);
 }
@@ -759,7 +762,8 @@ TEST_CASE("SessionFacade playImage standalone", "[app]")
 
     REQUIRE(facade.library_show().live()->playImage(QStringLiteral("welcome.png")));
     REQUIRE(facade.library_show().program()->imageMode());
-    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("image"));
+    REQUIRE(facade.library_show().session().focused_stack().program.content_kind()
+            == seventhslide::model::ContentKind::Image);
 }
 
 // A live clock repaints the outputs every second. The preview revision only
@@ -1266,13 +1270,13 @@ TEST_CASE("Deleting the live stack clears what the outputs show", "[app][stacks]
     QCoreApplication::processEvents();
     REQUIRE(presenter->current_frame() != nullptr);
     REQUIRE(presenter->current_frame()->mode == seventhslide::scene::SceneMode::Song);
-    REQUIRE(facade.library_show().has_build());
+    REQUIRE(facade.library_show().session().has_build());
 
     // The only stack with anything on it goes: the outputs show nothing, as
     // if it had been cleared, rather than keeping its last slide.
     REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
     QCoreApplication::processEvents();
-    REQUIRE_FALSE(facade.library_show().has_build());
+    REQUIRE_FALSE(facade.library_show().session().has_build());
     REQUIRE(presenter->current_frame() != nullptr);
     CHECK(presenter->current_frame()->mode == seventhslide::scene::SceneMode::Empty);
     CHECK_FALSE(presenter->current_frame()->text.has_value());

@@ -1,4 +1,4 @@
-// Every picture width the client asks for (`w=` in a module's URLs) is one the
+// Every picture width the client asks for (`width=` in a module's URLs) is one the
 // server serves (`k_widths` in src/remote/remote_thumbs.cpp): it sends the
 // nearest width it has, so a page asking for another gets what it did not ask
 // for, and no browser says so. lint.mjs runs it.
@@ -22,16 +22,19 @@ export function checkThumbs() {
   const widths = serverWidths();
   if (!widths.size) return ['no widths found in src/remote/remote_thumbs.cpp'];
   const problems = [];
+  let asked = 0;
   const dir = path.join(top, 'src', 'remote', 'web', 'js');
   for (const file of fs.readdirSync(dir)) {
     const js = fs.readFileSync(path.join(dir, file), 'utf8');
-    for (const m of js.matchAll(/[?&]w=(\d+)/g)) {
+    for (const m of js.matchAll(/[?&]width=(\d+)/g)) {
+      asked += 1;
       if (!widths.has(Number(m[1]))) {
-        problems.push(`${file}: asks for w=${m[1]}, which the server does not serve `
+        problems.push(`${file}: asks for width=${m[1]}, which the server does not serve `
           + `(src/remote/remote_thumbs.cpp: ${[...widths].join(', ')})`);
       }
     }
   }
+  if (!asked) problems.push('no picture widths found in the client (width=)');
   return problems;
 }
 

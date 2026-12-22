@@ -27,9 +27,9 @@ test('Audio lists its folders and files, and a double-click plays one', async ({
     .toHaveText(['Preludes', 'Gathering pad.wav', 'Postlude.flac', 'Tone.wav']);
 
   await remote.libraryRow('Tone.wav').dblclick();
-  await observer.waitFor((s) => s.session.mode === 'audio', 'the audio live');
-  expect(remote.commands('playAudio')).toEqual([
-    { name: 'playAudio', args: { filename: 'Tone.wav' } },
+  await observer.waitFor((s) => s.program.content === 'audio', 'the audio live');
+  expect(remote.commands('audio.play')).toEqual([
+    { name: 'audio.play', args: { filename: 'Tone.wav' } },
   ]);
   // No picture and no words: the app's mark, and the transport.
   await expect(remote.liveMark).toBeVisible();
@@ -46,15 +46,15 @@ test('Browser lists the pages, and one plays with Previous and Reload', async ({
     .toHaveText(['Announcements', 'Countdown', 'Welcome slides']);
 
   await remote.libraryRow('Countdown').dblclick();
-  await observer.waitFor((s) => s.session.webMode, 'the page live');
-  expect(remote.commands('playWebPage')).toHaveLength(1);
+  await observer.waitFor((s) => s.program.content === 'web', 'the page live');
+  expect(remote.commands('webPage.play')).toHaveLength(1);
   await expect(remote.webControls).toBeVisible();
   await expect(remote.slideControls).toBeHidden();
   await expect(remote.webAddress).toHaveText('https://example.com/countdown');
   // No page before this one yet.
   await expect(remote.webBack).toBeDisabled();
   await remote.webReload.click();
-  await expect.poll(() => remote.commands('webReload').length).toBe(1);
+  await expect.poll(() => remote.commands('webPage.reload').length).toBe(1);
 });
 
 test('Live lists the sources, and one plays', async ({ remote, observer }) => {
@@ -66,9 +66,9 @@ test('Live lists the sources, and one plays', async ({ remote, observer }) => {
   await expect(stream.locator('.row-sub')).toHaveText('Stream');
 
   await stream.dblclick();
-  await observer.waitFor((s) => s.session.liveSourceMode, 'the source live');
-  expect(remote.commands('playLiveSource')).toEqual([
-    { name: 'playLiveSource', args: { kind: 'stream', name: 'srt://127.0.0.1:9' } },
+  await observer.waitFor((s) => s.program.content === 'live', 'the source live');
+  expect(remote.commands('liveSource.play')).toEqual([
+    { name: 'liveSource.play', args: { source: 'stream:srt://127.0.0.1:9' } },
   ]);
   await expect(remote.live.locator('.media-preview')).toBeVisible();
 });

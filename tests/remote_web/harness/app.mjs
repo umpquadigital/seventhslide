@@ -118,10 +118,10 @@ export class App {
         throw new Error(`The app exited while starting (${this.unexpectedExit}):\n${this.logTail()}`);
       }
       try {
-        const res = await fetch(`${this.url}/api/hello`);
+        const res = await fetch(`${this.url}/api/v1/hello`);
         if (res.ok) return;
       } catch { /* not listening yet */ }
-      // eslint-disable-next-line no-restricted-syntax -- a poll, between two asks of /api/hello
+      // eslint-disable-next-line no-restricted-syntax -- a poll, between two asks of /api/v1/hello
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     await this.stop();

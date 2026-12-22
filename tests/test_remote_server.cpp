@@ -37,9 +37,11 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::remote;
@@ -50,19 +52,21 @@ class FakeBridge final : public IRemoteBridge {
 public:
     std::vector<std::string> invoked;
 
-    /// A view starts on the "console" tab; setFocusedStackId moves it, and
-    /// the Stacks section says which tab a client sees.
+    /// Two stacks, "console" and "lobby". A view starts on the console's;
+    /// tab.select moves it, and the program section says which one a client
+    /// sees.
     void settle(View& view) const override
     {
-        if (view.stack.empty()) {
+        if (view.stack != "lobby") {
             view.stack = "console";
         }
     }
     [[nodiscard]] nlohmann::json section(Section s, const View& view) const override
     {
         nlohmann::json body{{"name", std::string(section_name(s))}, {"tick", tick}};
-        if (s == Section::Stacks) {
-            body["focusedStackId"] = view.stack;
+        if (s == Section::Program) {
+            body["stack"] = view.stack;
+            body["exact"] = view.exact;
         }
         return body;
     }
@@ -70,29 +74,43 @@ public:
                                        const nlohmann::json& args,
                                        View& view) override
     {
-        const auto& table = seventhslide::remote::protocol::command_table();
-        invoked.emplace_back(table.at(static_cast<std::size_t>(command)).name);
-        if (command == seventhslide::remote::Command::SetFocusedStackId) {
-            view.stack = args.at("stackId").get<std::string>();
+        invoked.emplace_back(seventhslide::remote::protocol::command_spec(command).name);
+        last_args = args;
+        last_view = view;
+        if (throws) {
+            throw std::runtime_error("database is locked");
+        }
+        if (refuses) {
+            return CommandResult::fail("That song is no longer there.");
+        }
+        if (command == seventhslide::remote::Command::TabSelect) {
+            view.stack = args.at("stack").get<std::string>();
             return CommandResult::good();
+        }
+        if (command == seventhslide::remote::Command::BibleResolve) {
+            return CommandResult::good(nlohmann::json{{"found", true}});
         }
         ++tick;
         return CommandResult::good();
     }
-    [[nodiscard]] nlohmann::json library_page(const LibraryQuery& q) const override
+    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery& q) const override
     {
-        if (library_throws) {
+        if (throws) {
             throw std::runtime_error("database is locked");
         }
-        return {{"total", 1}, {"offset", q.offset},
-                {"rows", nlohmann::json::array(
-                             {{{"kind", q.kind}, {"query", q.query}, {"folder", q.folder}}})}};
-    }
-    [[nodiscard]] nlohmann::json service_list(std::string_view tag,
-                                              std::string_view) const override
-    {
-        return {{"tag", tag}, {"tags", nlohmann::json::array()},
-                {"services", nlohmann::json::array()}};
+        if (q.kind == "no-such-list") {
+            return std::nullopt;
+        }
+        return nlohmann::json{{"total", 1},
+                              {"offset", q.offset},
+                              {"rows", nlohmann::json::array({{{"kind", q.kind},
+                                                               {"query", q.query},
+                                                               {"folder", q.folder},
+                                                               {"bible", q.bible},
+                                                               {"book", q.book},
+                                                               {"chapter", q.chapter},
+                                                               {"tag", q.tag},
+                                                               {"limit", q.limit}}})}};
     }
     [[nodiscard]] std::string glyph_sprite() const override
     {
@@ -107,7 +125,13 @@ public:
     int tick = 0;
     std::function<PendingThumb(const ThumbRequest&)> thumbs;
     mutable int thumb_renders = 0;
-    bool library_throws = false;
+    /// The library and every command fail, as with a database locked.
+    bool throws = false;
+    /// Every command is answered no.
+    bool refuses = false;
+    /// What the last command was sent with, and the view it ran for.
+    nlohmann::json last_args;
+    View last_view;
 };
 
 using seventhslide::test::run_events_for;
@@ -139,67 +163,99 @@ struct Fixture {
     }
 };
 
-/// The Cookie header that carries ``token``, as a browser sends it.
-QByteArray session_cookie(const QByteArray& token)
-{
-    return QByteArray(seventhslide::remote::http::k_cookie_name) + "=" + token;
-}
+using Headers = std::vector<std::pair<QByteArray, QByteArray>>;
 
-QByteArray http_get(const QString& url, int* status = nullptr,
-                    const QByteArray& token = {})
-{
-    QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(url)};
-    if (!token.isEmpty()) {
-        request.setRawHeader("Cookie", session_cookie(token));
-    }
-    QNetworkReply* reply = nam.get(request);
-    wait_until([reply] { return reply->isFinished(); });
-    if (status != nullptr) {
-        *status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    }
-    const QByteArray body = reply->readAll();
-    reply->deleteLater();
-    return body;
-}
+/// What a request was answered.
+struct Answer {
+    int status = 0;
+    QHash<QByteArray, QByteArray> headers;  ///< by their names in lower case
+    QByteArray body;
 
-QByteArray http_post_json(const QString& url, const QByteArray& body, int* status,
-                          QByteArray* set_cookie = nullptr)
-{
-    QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(url)};
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    QNetworkReply* reply = nam.post(request, body);
-    wait_until([reply] { return reply->isFinished(); });
-    *status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (set_cookie != nullptr) {
-        *set_cookie = reply->rawHeader("Set-Cookie");
+    [[nodiscard]] nlohmann::json json() const
+    {
+        return nlohmann::json::parse(body.toStdString(), nullptr, false);
     }
-    const QByteArray out = reply->readAll();
+};
+
+Answer answer_of(QNetworkReply* reply)
+{
+    wait_until([reply] { return reply->isFinished(); });
+    Answer out;
+    out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    for (const auto& [name, value] : reply->rawHeaderPairs()) {
+        out.headers.insert(name.toLower(), value);
+    }
+    out.body = reply->readAll();
     reply->deleteLater();
     return out;
 }
 
-/// Sign in at ``base`` with ``pin``; the token the answer's cookie carries.
-QByteArray sign_in(const QString& base, const QString& pin)
+/// GET ``url``, sending ``headers``.
+Answer get(const QString& url, const Headers& headers = {})
 {
-    int status = 0;
-    QByteArray set_cookie;
-    http_post_json(base + "/api/auth", QByteArray(R"({"pin":")") + pin.toUtf8() + R"("})",
-                   &status, &set_cookie);
-    REQUIRE(status == 200);
-    const QByteArray prefix = QByteArray(seventhslide::remote::http::k_cookie_name) + "=";
-    REQUIRE(set_cookie.startsWith(prefix));
-    return set_cookie.mid(prefix.size()).split(';').front();
+    QNetworkAccessManager nam;
+    QNetworkRequest request{QUrl(url)};
+    for (const auto& [name, value] : headers) {
+        request.setRawHeader(name, value);
+    }
+    return answer_of(nam.get(request));
 }
 
-/// Open ``client``'s socket to ``port`` as the remote's page does, signed in
-/// with ``token``.
-void open_socket(QWebSocket& client, quint16 port, const QByteArray& token)
+/// POST ``body`` to ``url``, as JSON unless ``headers`` say otherwise.
+Answer post(const QString& url, const QByteArray& body, const Headers& headers = {})
 {
-    QNetworkRequest request{QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(port))};
-    request.setRawHeader("Cookie", session_cookie(token));
-    client.open(request);
+    QNetworkAccessManager nam;
+    QNetworkRequest request{QUrl(url)};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    for (const auto& [name, value] : headers) {
+        request.setRawHeader(name, value);
+    }
+    return answer_of(nam.post(request, body));
+}
+
+/// The body GET ``url`` answers a device signed in by ``cookie`` (none: not
+/// signed in).
+QByteArray http_get(const QString& url, int* status = nullptr, const QByteArray& cookie = {})
+{
+    const Answer answer = get(url, cookie.isEmpty() ? Headers{} : Headers{{"Cookie", cookie}});
+    if (status != nullptr) {
+        *status = answer.status;
+    }
+    return answer.body;
+}
+
+QByteArray http_post_json(const QString& url, const QByteArray& body, int* status)
+{
+    const Answer answer = post(url, body);
+    *status = answer.status;
+    return answer.body;
+}
+
+/// Sign a device in with ``pin``: its cookie, as it sends it back.
+QByteArray sign_in(Fixture& fx, const QString& pin)
+{
+    const Answer answer =
+        post(fx.base() + "/api/v1/sign-in", R"({"pin":")" + pin.toUtf8() + R"("})");
+    REQUIRE(answer.status == 200);
+    // The cookie is the one place the token is: no page's script sees it.
+    CHECK(answer.json() == nlohmann::json{{"ok", true}});
+    const QByteArray set = answer.headers.value("set-cookie");
+    REQUIRE(set.startsWith("ss_remote="));
+    CHECK(set.contains("; HttpOnly"));
+    CHECK(set.contains("; SameSite=Strict"));
+    return set.split(';').constFirst();
+}
+
+/// What opens ``fx``'s WebSocket for a device signed in by ``cookie`` (none:
+/// not signed in).
+QNetworkRequest socket_request(Fixture& fx, const QByteArray& cookie = {})
+{
+    QNetworkRequest request{
+        QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port()))};
+    if (!cookie.isEmpty()) {
+        request.setRawHeader("Cookie", cookie);
+    }
+    return request;
 }
 
 } // namespace
@@ -354,13 +410,13 @@ TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote]")
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
 
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     REQUIRE(received[0].at("type") == "hello");
     REQUIRE(received[1].at("type") == "snapshot");
     for (const Section s : all_sections()) {
-        REQUIRE(received[1].at("state").contains(std::string(section_name(s))));
+        REQUIRE(received[1].at("sections").contains(std::string(section_name(s))));
     }
     REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
 }
@@ -370,7 +426,7 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen());
-    const QUrl ws(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port()));
+    const QUrl ws(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port()));
 
     // A browser names the page that opens a socket; with no PIN, a page from
     // anywhere could otherwise drive the console.
@@ -430,7 +486,7 @@ TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[re
     REQUIRE(fx.listen());
     const auto status_for = [&fx](const QByteArray& host) {
         QNetworkAccessManager nam;
-        QNetworkRequest request{QUrl(fx.base() + QStringLiteral("/api/hello"))};
+        QNetworkRequest request{QUrl(fx.base() + QStringLiteral("/api/v1/hello"))};
         request.setRawHeader("Host", host);
         QNetworkReply* reply = nam.get(request);
         wait_until([reply] { return reply->isFinished(); });
@@ -458,12 +514,12 @@ TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     received.clear();
 
     client.sendTextMessage(QStringLiteral(
-        R"({"type":"cmd","id":"c1","name":"nextSlide","args":{}})"));
+        R"({"type":"cmd","id":"c1","name":"slide.next","args":{}})"));
 
     REQUIRE(wait_until([&received] {
         return std::any_of(received.begin(), received.end(), [](const nlohmann::json& m) {
@@ -471,7 +527,7 @@ TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "
         });
     }));
     REQUIRE(fx.bridge.invoked.size() == 1);
-    REQUIRE(fx.bridge.invoked[0] == "nextSlide");
+    REQUIRE(fx.bridge.invoked[0] == "slide.next");
 
     // The coalescing timer then produces exactly one patch for the change.
     REQUIRE(wait_until([&received] {
@@ -492,7 +548,7 @@ TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's
                          [&received](const QString& text) {
                              received.push_back(nlohmann::json::parse(text.toStdString()));
                          });
-        socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+        socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
         return wait_until([&received] { return received.size() >= 2; });
     };
     QWebSocket first;
@@ -506,14 +562,14 @@ TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's
     // A desktop-side change, then the second client resyncs before the
     // coalescing timer would have flushed it.
     ++fx.bridge.tick;
-    fx.server.mark_dirty(Section::Lines);
+    fx.server.mark_dirty(Section::ProgramLines);
     second.sendTextMessage(QStringLiteral(R"({"type":"resync"})"));
 
     REQUIRE(wait_until([&first_received] {
         return std::any_of(first_received.begin(), first_received.end(),
                            [](const nlohmann::json& m) {
                                return m.at("type") == "patch"
-                                   && m.at("sections").contains("lines");
+                                   && m.at("sections").contains("programLines");
                            });
     }));
 }
@@ -529,15 +585,16 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
     struct Device {
         QWebSocket socket;
         std::vector<nlohmann::json> received;
-        /// The tab the newest snapshot or patch carrying Stacks says.
+        /// The tab the newest snapshot or patch with the program says.
         [[nodiscard]] std::string tab() const
         {
             std::string seen;
             for (const auto& m : received) {
-                if (m.at("type") == "snapshot") {
-                    seen = m.at("state").at("stacks").at("focusedStackId");
-                } else if (m.at("type") == "patch" && m.at("sections").contains("stacks")) {
-                    seen = m.at("sections").at("stacks").at("focusedStackId");
+                if (m.at("type") != "snapshot" && m.at("type") != "patch") {
+                    continue;
+                }
+                if (m.at("sections").contains("program")) {
+                    seen = m.at("sections").at("program").at("stack");
                 }
             }
             return seen;
@@ -548,7 +605,7 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
                          [&d](const QString& text) {
                              d.received.push_back(nlohmann::json::parse(text.toStdString()));
                          });
-        d.socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws%2").arg(fx.server.port()).arg(query)));
+        d.socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws%2").arg(fx.server.port()).arg(query)));
         return wait_until([&d] { return d.received.size() >= 2; });
     };
     Device phone;
@@ -559,7 +616,7 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
     CHECK(tablet.tab() == "console");
 
     phone.socket.sendTextMessage(QStringLiteral(
-        R"({"type":"cmd","id":"c1","name":"setFocusedStackId","args":{"stackId":"lobby"}})"));
+        R"({"type":"cmd","id":"c1","name":"tab.select","args":{"stack":"lobby"}})"));
     REQUIRE(wait_until([&phone] { return phone.tab() == "lobby"; }));
     // Let any patch for the tablet arrive: it must not move the tablet.
     run_events_for(300);
@@ -583,16 +640,17 @@ TEST_CASE("RemoteServer: an unknown command is refused without reaching the brid
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     received.clear();
 
     client.sendTextMessage(QStringLiteral(
-        R"({"type":"cmd","id":"c9","name":"deleteLibrarySong","args":{"songId":1}})"));
+        R"({"type":"cmd","id":"c9","name":"song.delete","args":{"song":"1"}})"));
 
     REQUIRE(wait_until([&received] { return !received.empty(); }));
     REQUIRE(received[0].at("type") == "ack");
     REQUIRE(received[0].at("ok") == false);
+    REQUIRE(received[0].at("code") == "unknown_command");
     REQUIRE(fx.bridge.invoked.empty());
 }
 
@@ -608,38 +666,41 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     REQUIRE(status == 200);
 
     // Operator data does not.
-    http_get(fx.base() + "/api/library/songs", &status);
+    http_get(fx.base() + "/api/v1/library/songs", &status);
     REQUIRE(status == 401);
 
-    // The token comes only in the cookie, where no script on the page can
-    // read it.
-    QByteArray set_cookie;
-    const QByteArray body =
-        http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status, &set_cookie);
-    REQUIRE(status == 200);
-    CHECK(nlohmann::json::parse(body.toStdString()) == nlohmann::json{{"open", false}});
-    CHECK(set_cookie.contains("; HttpOnly"));
-    const QByteArray prefix = QByteArray(seventhslide::remote::http::k_cookie_name) + "=";
-    REQUIRE(set_cookie.startsWith(prefix));
-    const QByteArray token = set_cookie.mid(prefix.size()).split(';').front();
-    REQUIRE_FALSE(token.isEmpty());
-
-    http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
-    REQUIRE(status == 401);
-
-    http_get(fx.base() + "/api/library/songs", &status, token);
-    REQUIRE(status == 200);
-
-    // The socket is let in by the cookie its upgrade carries, and not by the
-    // token in its address.
-    QWebSocket refused;
+    QWebSocket stranger;
+    bool greeted = false;
     bool ended = false;
-    QObject::connect(&refused, &QWebSocket::disconnected, [&ended] { ended = true; });
-    QObject::connect(&refused, &QWebSocket::errorOccurred, [&ended] { ended = true; });
-    refused.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
-                          .arg(fx.server.port())
-                          .arg(QString::fromLatin1(token))));
+    QObject::connect(&stranger, &QWebSocket::textMessageReceived,
+                     [&greeted](const QString&) { greeted = true; });
+    QObject::connect(&stranger, &QWebSocket::errorOccurred, [&ended] { ended = true; });
+    QObject::connect(&stranger, &QWebSocket::disconnected, [&ended] { ended = true; });
+    stranger.open(socket_request(fx));
     REQUIRE(wait_until([&ended] { return ended; }));
+    CHECK_FALSE(greeted);
+
+    const QByteArray cookie = sign_in(fx, QStringLiteral("4321"));
+
+    http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"0000"})", &status);
+    REQUIRE(status == 401);
+
+    http_get(fx.base() + "/api/v1/library/songs", &status, cookie);
+    REQUIRE(status == 200);
+
+    // The socket is let in by the cookie its upgrade carries, as any
+    // request is, and not by the token in its address.
+    QWebSocket by_address;
+    bool address_ended = false;
+    QObject::connect(&by_address, &QWebSocket::disconnected,
+                     [&address_ended] { address_ended = true; });
+    QObject::connect(&by_address, &QWebSocket::errorOccurred,
+                     [&address_ended] { address_ended = true; });
+    const QByteArray token = cookie.mid(cookie.indexOf('=') + 1);
+    by_address.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws?token=%2")
+                             .arg(fx.server.port())
+                             .arg(QString::fromLatin1(token))));
+    REQUIRE(wait_until([&address_ended] { return address_ended; }));
     CHECK(fx.server.client_count() == 0);
 
     QWebSocket client;
@@ -648,13 +709,13 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    open_socket(client, fx.server.port(), token);
+    client.open(socket_request(fx, cookie));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     REQUIRE(received[0].at("type") == "hello");
     REQUIRE(received[1].at("type") == "snapshot");
 }
 
-TEST_CASE("RemoteServer: every API route but the gate refuses a request with no token",
+TEST_CASE("RemoteServer: every API route but the gate refuses a device not signed in",
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
@@ -664,36 +725,59 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a request with no 
     struct Route {
         const char* pattern;  // as the server registers it
         const char* url;      // nullptr: not asked here
-        int status;           // with no token
+        int status;           // for a device not signed in
+        bool post = false;
     };
-    // A route answers 401 only from its own check of the token; a URL that
+    // A route answers 401 only from its own check of the sign-in; a URL that
     // matched no route would answer 404, so a 401 also proves the row's URL
     // reached its route.
     const std::vector<Route> routes = {
-        {"/api/hello", "/api/hello", 200},
-        {"/api/auth", nullptr, 0},  // POST, the PIN itself; its 401 is a wrong PIN
-        {"/api/library/<arg>", "/api/library/songs", 401},
-        {"/api/services", "/api/services", 401},
-        {"/api/preview/<arg>", "/api/preview/main?slide=0", 401},
-        {"/api/thumb/<arg>/<arg>", "/api/thumb/images/a.png", 401},
-        {"/api/freeform-thumb/<arg>", "/api/freeform-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
-        {"/api/web-thumb/<arg>", "/api/web-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
-        {"/api/live-thumb/<arg>", "/api/live-thumb/cam", 401},
+        {"/api/v1/hello", "/api/v1/hello", 200},
+        {"/api/v1/sign-in", nullptr, 0, true},  // the PIN itself; its 401 is a wrong PIN
+        {"/api/v1/ws", nullptr, 0},             // a WebSocket's: "a PIN gates the API and the socket"
+        {"/api/v1/schema", "/api/v1/schema", 401},
+        {"/api/v1/state", "/api/v1/state", 401},
+        {"/api/v1/state/<arg>", "/api/v1/state/show", 401},
+        {"/api/v1/commands/<arg>", "/api/v1/commands/slide.next", 401, true},
+        {"/api/v1/library/<arg>", "/api/v1/library/songs", 401},
+        {"/api/v1/thumbs/output/<arg>", "/api/v1/thumbs/output/main?slide=0", 401},
+        {"/api/v1/thumbs/media/<arg>/<arg>", "/api/v1/thumbs/media/images/a.png", 401},
+        {"/api/v1/thumbs/freeform/<arg>",
+         "/api/v1/thumbs/freeform/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
+        {"/api/v1/thumbs/web-page/<arg>",
+         "/api/v1/thumbs/web-page/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
+        {"/api/v1/thumbs/live-source/<arg>", "/api/v1/thumbs/live-source/cam", 401},
     };
     for (const Route& route : routes) {
         if (route.url == nullptr) {
             continue;
         }
         INFO(route.url);
-        int status = 0;
-        const QByteArray body = http_get(fx.base() + QString::fromLatin1(route.url), &status);
-        CHECK(status == route.status);
+        const QString url = fx.base() + QString::fromLatin1(route.url);
+        const auto ask = [&](const Headers& headers) {
+            return route.post ? post(url, "{}", headers) : get(url, headers);
+        };
+        const Answer answer = ask({});
+        CHECK(answer.status == route.status);
         if (route.status == 200) {
-            const auto hello = nlohmann::json::parse(body.toStdString());
-            CHECK(hello.at("needsPin") == true);
-            CHECK(hello.at("authed") == false);
+            CHECK(answer.json().at("needsPin") == true);
+            CHECK(answer.json().at("signedIn") == false);
+        } else {
+            CHECK(answer.json().at("code") == "unauthorized");
+        }
+        // One sent by another site's name is turned away before it is asked
+        // to sign in.
+        // So is one another site's page made: its browser names that page,
+        // or says it is another site's.
+        for (const Headers& headers :
+             {Headers{{"Host", "evil.example"}}, Headers{{"Origin", "http://evil.example"}},
+              Headers{{"Sec-Fetch-Site", "cross-site"}}}) {
+            const Answer foreign = ask(headers);
+            CHECK(foreign.status == 403);
+            CHECK(foreign.json().at("code") == "forbidden");
         }
     }
+    CHECK(fx.bridge.invoked.empty());
 
     // Every route the server's sources register is in the table, once for
     // each time it is registered (a second method on a path is a route of
@@ -726,14 +810,14 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
 
-    const QByteArray token = sign_in(fx.base(), QStringLiteral("4321"));
+    const QByteArray cookie = sign_in(fx, QStringLiteral("4321"));
 
     QWebSocket client;
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    open_socket(client, fx.server.port(), token);
+    client.open(socket_request(fx, cookie));
     REQUIRE(wait_until([&greeted] { return greeted; }));
     CHECK(client.state() == QAbstractSocket::ConnectedState);
 
@@ -742,7 +826,7 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
     // And the token is refused from here on, as the client finds when it
     // tries to reconnect.
     int status = 0;
-    http_get(fx.base() + "/api/library/songs", &status, token);
+    http_get(fx.base() + "/api/v1/library/songs", &status, cookie);
     CHECK(status == 401);
 }
 
@@ -755,14 +839,14 @@ TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the P
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
 
-    const QByteArray token = sign_in(fx.base(), QStringLiteral("4321"));
+    const QByteArray cookie = sign_in(fx, QStringLiteral("4321"));
 
     QWebSocket client;
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    open_socket(client, fx.server.port(), token);
+    client.open(socket_request(fx, cookie));
     REQUIRE(wait_until([&greeted] { return greeted; }));
 
     fx.server.set_pin({});
@@ -773,17 +857,18 @@ TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the P
 
 namespace {
 
-/// A socket signed in with ``pin`` on ``fx``, greeted; its token in
-/// ``token``.
-void open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin, QByteArray& token)
+/// Open ``client``, signed in with ``pin`` on ``fx``, and wait until it is
+/// greeted; the cookie it signed in by.
+QByteArray open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin)
 {
-    token = sign_in(fx.base(), pin);
+    const QByteArray cookie = sign_in(fx, pin);
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    open_socket(client, fx.server.port(), token);
+    client.open(socket_request(fx, cookie));
     REQUIRE(wait_until([&greeted] { return greeted; }));
+    return cookie;
 }
 
 } // namespace
@@ -795,8 +880,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321")));
     QWebSocket client;
-    QByteArray token;
-    open_signed_in(fx, client, QStringLiteral("4321"), token);
+    const QByteArray cookie = open_signed_in(fx, client, QStringLiteral("4321"));
 
     // As each save of the settings does, with or without the spaces the
     // field trims.
@@ -807,7 +891,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
     CHECK(client.state() == QAbstractSocket::ConnectedState);
     CHECK(fx.server.client_count() == 1);
     int status = 0;
-    http_get(fx.base() + "/api/library/songs", &status, token);
+    http_get(fx.base() + "/api/v1/library/songs", &status, cookie);
     CHECK(status == 200);
 }
 
@@ -818,9 +902,8 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
     REQUIRE(fx.listen(QStringLiteral("4321")));
     QWebSocket first;
     QWebSocket second;
-    QByteArray token;
-    open_signed_in(fx, first, QStringLiteral("4321"), token);
-    open_signed_in(fx, second, QStringLiteral("4321"), token);
+    (void)open_signed_in(fx, first, QStringLiteral("4321"));
+    const QByteArray cookie = open_signed_in(fx, second, QStringLiteral("4321"));
     REQUIRE(fx.server.client_count() == 2);
 
     fx.server.set_pin(QStringLiteral("8765"));
@@ -830,30 +913,9 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
     }));
     CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
     int status = 0;
-    http_get(fx.base() + "/api/library/songs", &status, token);
+    http_get(fx.base() + "/api/v1/library/songs", &status, cookie);
     CHECK(status == 401);
 }
-
-namespace {
-
-/// The headers of the answer to a GET of ``url``.
-QHash<QByteArray, QByteArray> headers_of(const QString& url, int* status = nullptr)
-{
-    QNetworkAccessManager nam;
-    QNetworkReply* reply = nam.get(QNetworkRequest{QUrl(url)});
-    wait_until([reply] { return reply->isFinished(); });
-    if (status != nullptr) {
-        *status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    }
-    QHash<QByteArray, QByteArray> out;
-    for (const auto& [name, value] : reply->rawHeaderPairs()) {
-        out.insert(name.toLower(), value);
-    }
-    reply->deleteLater();
-    return out;
-}
-
-} // namespace
 
 TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]")
 {
@@ -877,14 +939,15 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
     };
     for (const Expect& e : {Expect{"/", 200, "no-cache"},
                             Expect{"/js/main.js", 200, "no-cache"},
-                            Expect{"/api/hello", 200, "no-store"},
-                            Expect{"/api/library/songs", 200, "no-store"},
-                            Expect{"/api/thumb/images/a.png?w=160&r=1", 200,
+                            Expect{"/api/v1/hello", 200, "no-store"},
+                            Expect{"/api/v1/library/songs", 200, "no-store"},
+                            Expect{"/api/v1/state", 200, "no-store"},
+                            Expect{"/api/v1/library/no-such-list", 404, "no-store"},
+                            Expect{"/api/v1/thumbs/media/images/a.png?width=160&revision=1", 200,
                                    "private, max-age=31536000, immutable"},
                             Expect{"/nothing/here", 404, nullptr}}) {
         INFO(e.path);
-        int status = 0;
-        const auto headers = headers_of(fx.base() + QString::fromLatin1(e.path), &status);
+        const auto [status, headers, body] = get(fx.base() + QString::fromLatin1(e.path));
         CHECK(status == e.status);
         CHECK(headers.value("x-content-type-options") == "nosniff");
         CHECK(headers.value("referrer-policy") == "no-referrer");
@@ -901,33 +964,190 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
     }
 }
 
-TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and costs no wait",
+TEST_CASE("RemoteServer: a page on another site can send neither a sign-in nor a command",
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("2468")));
+    const QByteArray cookie = sign_in(fx, QStringLiteral("2468"));
+    const QString sign_in_url = fx.base() + "/api/v1/sign-in";
+    const QString command_url = fx.base() + "/api/v1/commands/show.clear";
 
+    // A browser says which page it sends for, and sends this device's cookie
+    // with it whatever page that is.
     for (const char* origin : {"http://evil.example", "null"}) {
         INFO(origin);
-        QNetworkAccessManager nam;
-        QNetworkRequest request{QUrl(fx.base() + "/api/auth")};
-        request.setHeader(QNetworkRequest::ContentTypeHeader, "text/plain");
-        request.setRawHeader("Origin", origin);
-        QNetworkReply* reply = nam.post(request, QByteArray(R"({"pin":"0000"})"));
-        REQUIRE(wait_until([reply] { return reply->isFinished(); }));
-        CHECK(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403);
-        reply->deleteLater();
+        CHECK(post(sign_in_url, R"({"pin":"0000"})", {{"Origin", origin}}).status == 403);
+        const Answer answer = post(command_url, "{}", {{"Origin", origin}, {"Cookie", cookie}});
+        CHECK(answer.status == 403);
+        CHECK(answer.json().at("code") == "forbidden");
     }
-    // Its own page may, and nothing was counted against this device.
-    QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(fx.base() + "/api/auth")};
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    request.setRawHeader("Origin", fx.base().toLatin1());
-    QNetworkReply* reply = nam.post(request, QByteArray(R"({"pin":"2468"})"));
-    REQUIRE(wait_until([reply] { return reply->isFinished(); }));
-    CHECK(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200);
-    reply->deleteLater();
+    // Or leaves that out, and sends a form: the types a page may send another
+    // site without asking it first.
+    for (const char* type : {"text/plain", "application/x-www-form-urlencoded"}) {
+        INFO(type);
+        CHECK(post(sign_in_url, R"({"pin":"0000"})", {{"Content-Type", type}}).status == 400);
+        const Answer answer = post(command_url, "{}", {{"Content-Type", type}, {"Cookie", cookie}});
+        CHECK(answer.status == 400);
+        CHECK(answer.json().at("code") == "invalid_args");
+    }
+    // Nor does following a link, or showing a picture, run one.
+    CHECK(get(command_url, {{"Cookie", cookie}}).status == 404);
+    CHECK(fx.bridge.invoked.empty());
+
+    // The server's own page may, and none of those PINs was counted against
+    // this device. The type is told by its name, whatever follows it.
+    const Headers own{{"Origin", fx.base().toLatin1()},
+                      {"Content-Type", "Application/JSON; charset=utf-8"},
+                      {"Cookie", cookie}};
+    CHECK(post(sign_in_url, R"({"pin":"2468"})", own).status == 200);
+    CHECK(post(command_url, "{}", own).status == 200);
+    CHECK(fx.bridge.invoked == std::vector<std::string>{"show.clear"});
+}
+
+TEST_CASE("RemoteServer: a request that fails says why, under its status and its code", "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("4321")));
+    const Headers signed_in{{"Cookie", sign_in(fx, QStringLiteral("4321"))}};
+    const auto api = [&fx](const char* path) -> QString {
+        return fx.base() + "/api/v1/" + path;
+    };
+    const auto says = [](const Answer& answer, int status, const char* code) {
+        INFO(answer.body.toStdString());
+        CHECK(answer.status == status);
+        const auto body = answer.json();
+        REQUIRE(body.is_object());
+        CHECK(body.at("code") == code);
+        CHECK_FALSE(body.at("error").get<std::string>().empty());
+        return body;
+    };
+    /// A command that came to nothing also says it is not ok, as its answer
+    /// on the WebSocket does.
+    const auto command_says = [&](const char* name, const QByteArray& args, int status,
+                                  const char* code) {
+        INFO(name << " " << args.toStdString());
+        const auto body =
+            says(post(api("commands/") + QString::fromLatin1(name), args, signed_in), status, code);
+        CHECK(body.at("ok") == false);
+        return body;
+    };
+
+    command_says("song.delete", "{}", 404, "unknown_command");
+    command_says("slide.goTo", "{}", 400, "invalid_args");
+    command_says("slide.goTo", "{nope", 400, "invalid_args");
+    command_says("slide.goTo", "[1]", 400, "invalid_args");
+    command_says("show.clear", "null", 400, "invalid_args");
+    // It has no connection whose tab it could move.
+    command_says("tab.select", R"({"stack":"lobby"})", 409, "refused");
+    CHECK(fx.bridge.invoked.empty());
+
+    fx.bridge.refuses = true;
+    CHECK(command_says("song.play", R"({"song":"0b1e"})", 409, "refused").at("error")
+          == "That song is no longer there.");
+    fx.bridge.refuses = false;
+    fx.bridge.throws = true;
+    command_says("slide.next", "", 500, "failed");
+    says(get(api("library/songs"), signed_in), 500, "failed");
+    fx.bridge.throws = false;
+
+    says(post(api("commands/slide.next"), R"({"pad":")" + QByteArray(64 * 1024, 'x') + R"("})",
+              signed_in),
+         413, "too_large");
+    says(get(api("library/no-such-list"), signed_in), 404, "not_found");
+    says(get(api("state/library"), signed_in), 404, "not_found");
+    says(get(api("state?stack=no-such-stack"), signed_in), 404, "not_found");
+    says(get(api("thumbs/output/Main"), signed_in), 404, "not_found");
+
+    says(post(api("sign-in"), R"({"pin":"0000"})"), 401, "unauthorized");
+    // Straight after a wrong PIN. (A read of the state and a thumbnail asked
+    // too often have tests of their own.)
+    says(post(api("sign-in"), R"({"pin":"4321"})"), 429, "too_many");
+}
+
+TEST_CASE("RemoteServer: a command over HTTP runs on the console's tab and moves no one's",
+          "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+
+    // A device on another tab, which hears of what the command changed.
+    QWebSocket phone;
+    std::vector<nlohmann::json> received;
+    QObject::connect(&phone, &QWebSocket::textMessageReceived, [&received](const QString& text) {
+        received.push_back(nlohmann::json::parse(text.toStdString()));
+    });
+    phone.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws?tab=lobby").arg(fx.server.port())));
+    REQUIRE(wait_until([&received] { return received.size() >= 2; }));
+    CHECK(received[1].at("sections").at("program").at("stack") == "lobby");
+    received.clear();
+
+    const QString commands = fx.base() + "/api/v1/commands/";
+    const Answer moved = post(commands + "slide.goTo", R"({"line":2})");
+    CHECK(moved.status == 200);
+    CHECK(moved.json() == nlohmann::json{{"ok", true}});
+    CHECK(fx.bridge.invoked == std::vector<std::string>{"slide.goTo"});
+    CHECK(fx.bridge.last_args == nlohmann::json{{"line", 2}});
+    CHECK(fx.bridge.last_view.stack == "console");
+    REQUIRE(wait_until([&received] { return !received.empty(); }));
+    CHECK(received[0].at("type") == "patch");
+    CHECK(received[0].at("sections").at("program").at("stack") == "lobby");
+
+    // No body is no arguments, and a stack named is the bridge's to work.
+    CHECK(post(commands + "slide.next", "").status == 200);
+    CHECK(fx.bridge.last_args == nlohmann::json::object());
+    CHECK(post(commands + "slide.next", R"({"stack":"lobby"})").status == 200);
+    CHECK(fx.bridge.last_args == nlohmann::json{{"stack", "lobby"}});
+    CHECK(fx.bridge.last_view.stack == "console");
+
+    // A command that answers a question answers it here.
+    CHECK(post(commands + "bible.resolve", R"({"bible":"0b1e","reference":"John 3:16"})").json()
+          == nlohmann::json{{"ok", true}, {"data", {{"found", true}}}});
+}
+
+TEST_CASE("RemoteServer: the state over HTTP is what a snapshot holds, of the stack asked for",
+          "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    RemoteServer::Config cfg;
+    cfg.limits.state_reads_per_second = 100;
+    REQUIRE(fx.start(cfg));
+    const QString state = fx.base() + "/api/v1/state";
+
+    View console;
+    fx.bridge.settle(console);
+    const Answer all = get(state);
+    CHECK(all.status == 200);
+    CHECK(all.json()
+          == nlohmann::json{{"sections", protocol::all_section_bodies(fx.bridge, console)}});
+    for (const Section s : all_sections()) {
+        const std::string name(section_name(s));
+        INFO(name);
+        CHECK(get(state + "/" + QString::fromStdString(name)).json()
+              == fx.bridge.section(s, console));
+    }
+
+    // Asked for by name, a stack is shown whatever it holds; the console's
+    // tab, not named, as a device on it sees it.
+    const auto program = get(state + "/program?stack=lobby").json();
+    CHECK(program.at("stack") == "lobby");
+    CHECK(program.at("exact") == true);
+    CHECK(get(state + "?stack=lobby").json().at("sections").at("program") == program);
+    CHECK(get(state + "/program").json().at("exact") == false);
+}
+
+TEST_CASE("RemoteServer: the schema is served as the tables make it", "[remote][schema]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    const Answer answer = get(fx.base() + "/api/v1/schema");
+    CHECK(answer.status == 200);
+    CHECK(answer.json() == protocol::schema());
 }
 
 TEST_CASE("RemoteServer: a request another site's page made reads nothing and draws nothing",
@@ -969,31 +1189,34 @@ TEST_CASE("RemoteServer: a request another site's page made reads nothing and dr
     // A new revision each time, so no answer comes from the cache.
     int revision = 0;
     const auto fresh = [&revision](const char* path) {
-        return QString::fromLatin1(path) + QStringLiteral("&r=%1").arg(++revision);
+        return QString::fromLatin1(path) + QStringLiteral("&revision=%1").arg(++revision);
     };
 
     // Another site's page, or another port's on this computer (the same
-    // site, another origin).
+    // site, another origin), is refused before it is asked to sign in.
     for (const QByteArray& site : {QByteArray("cross-site"), QByteArray("same-site")}) {
         INFO(site.toStdString());
-        CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), site) == 401);
-        CHECK(status_for(fresh("/api/preview/main?slide=0"), site) == 401);
-        CHECK(status_for(QStringLiteral("/api/library/songs"), site) == 401);
-        CHECK(status_for(QStringLiteral("/api/hello"), site) == 403);
+        CHECK(status_for(fresh("/api/v1/thumbs/media/images/a.png?width=160"), site) == 403);
+        CHECK(status_for(fresh("/api/v1/thumbs/output/main?slide=0"), site) == 403);
+        CHECK(status_for(QStringLiteral("/api/v1/library/songs"), site) == 403);
+        CHECK(status_for(QStringLiteral("/api/v1/state"), site) == 403);
+        CHECK(status_for(QStringLiteral("/api/v1/hello"), site) == 403);
     }
     // A browser that names another site's page as the Origin.
-    CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), {}, "http://evil.example") == 401);
-    CHECK(status_for(QStringLiteral("/api/library/songs"), {}, "http://evil.example") == 401);
-    CHECK(status_for(QStringLiteral("/api/hello"), {}, "http://evil.example") == 403);
+    CHECK(status_for(fresh("/api/v1/thumbs/media/images/a.png?width=160"), {},
+                     "http://evil.example")
+          == 403);
+    CHECK(status_for(QStringLiteral("/api/v1/library/songs"), {}, "http://evil.example") == 403);
+    CHECK(status_for(QStringLiteral("/api/v1/hello"), {}, "http://evil.example") == 403);
     CHECK(fx.bridge.thumb_renders == 0);
 
     // The remote's own page, the user's own address or icon, and a client
     // that says nothing.
     for (const QByteArray& site : {QByteArray("same-origin"), QByteArray("none"), QByteArray()}) {
         INFO(site.toStdString());
-        CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), site) == 200);
-        CHECK(status_for(QStringLiteral("/api/library/songs"), site) == 200);
-        CHECK(status_for(QStringLiteral("/api/hello"), site) == 200);
+        CHECK(status_for(fresh("/api/v1/thumbs/media/images/a.png?width=160"), site) == 200);
+        CHECK(status_for(QStringLiteral("/api/v1/library/songs"), site) == 200);
+        CHECK(status_for(QStringLiteral("/api/v1/hello"), site) == 200);
     }
     CHECK(fx.bridge.thumb_renders == 3);
 
@@ -1009,7 +1232,7 @@ TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote]")
     REQUIRE(fx.listen());
 
     int status = 0;
-    const QByteArray body = http_get(fx.base() + "/api/library/songs?q=abc&limit=5", &status);
+    const QByteArray body = http_get(fx.base() + "/api/v1/library/songs?q=abc&limit=5", &status);
     REQUIRE(status == 200);
     const auto parsed = nlohmann::json::parse(body.toStdString());
     REQUIRE(parsed.at("rows").is_array());
@@ -1027,7 +1250,7 @@ TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]
     const auto query_of = [&fx](const char* encoded) {
         int status = 0;
         const QByteArray body =
-            http_get(fx.base() + "/api/library/songs?q=" + encoded + "&limit=5", &status);
+            http_get(fx.base() + "/api/v1/library/songs?q=" + encoded + "&limit=5", &status);
         REQUIRE(status == 200);
         return nlohmann::json::parse(body.toStdString()).at("rows")[0].at("query").get<std::string>();
     };
@@ -1045,16 +1268,33 @@ TEST_CASE("RemoteServer: a folder reaches the bridge by its uid, as sent", "[rem
 
     const auto folder_of = [&fx](const QString& query) {
         int status = 0;
-        const QByteArray body = http_get(fx.base() + "/api/library/images" + query, &status);
+        const QByteArray body = http_get(fx.base() + "/api/v1/library/images" + query, &status);
         REQUIRE(status == 200);
         const auto rows = nlohmann::json::parse(body.toStdString()).at("rows");
         return rows[0].at("folder").get<std::string>();
     };
-    CHECK(folder_of("?folderId=6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a")
+    CHECK(folder_of("?folder=6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a")
           == "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a");
     // Absent or empty: the top level.
     CHECK(folder_of("") == "");
-    CHECK(folder_of("?folderId=") == "");
+    CHECK(folder_of("?folder=") == "");
+}
+
+TEST_CASE("RemoteServer: a library list's own parameters reach the bridge", "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+
+    const auto row_of = [&fx](const char* asked) {
+        return get(fx.base() + "/api/v1/library/" + asked).json().at("rows")[0];
+    };
+    const auto verses = row_of("bible-verses?bible=0b1e&book=1+John&chapter=3&limit=999");
+    CHECK(verses.at("bible") == "0b1e");
+    CHECK(verses.at("book") == "1 John");
+    CHECK(verses.at("chapter") == 3);
+    CHECK(verses.at("limit") == 200);  // as many as one page holds
+    CHECK(row_of("services?tag=Holy+Week&q=east").at("tag") == "Holy Week");
 }
 
 TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by uid",
@@ -1070,15 +1310,15 @@ TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by ui
     REQUIRE(fx.listen());
 
     int status = 0;
-    (void)http_get(fx.base() + "/api/freeform-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a?w=160",
+    (void)http_get(fx.base() + "/api/v1/thumbs/freeform/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a?width=160",
                    &status);
     CHECK(status == 404);  // the fake bridge has no such picture
-    (void)http_get(fx.base() + "/api/web-thumb/0b1e?w=160", &status);
+    (void)http_get(fx.base() + "/api/v1/thumbs/web-page/0b1e?width=160", &status);
     CHECK(status == 404);
     REQUIRE(asked.size() == 2);
     CHECK(asked[0] == std::pair<std::string, std::string>{"freeform",
                                                            "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"});
-    CHECK(asked[1] == std::pair<std::string, std::string>{"web", "0b1e"});
+    CHECK(asked[1] == std::pair<std::string, std::string>{"web-page", "0b1e"});
 }
 
 TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote]")
@@ -1093,21 +1333,21 @@ TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     received.clear();
 
     // Each of these used to throw nlohmann::json::type_error out of the slot.
-    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":5,"name":"nextSlide"})"));
+    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":5,"name":"slide.next"})"));
     client.sendTextMessage(QStringLiteral(R"({"type":7})"));
-    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"c2","name":["nextSlide"]})"));
+    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"c2","name":["slide.next"]})"));
     client.sendTextMessage(QStringLiteral("[1,2,3]"));
     REQUIRE(wait_until([&received] { return received.size() >= 4; }));
 
     // The server is still serving: a well-formed command goes through.
     received.clear();
     client.sendTextMessage(
-        QStringLiteral(R"({"type":"cmd","id":"ok","name":"nextSlide","args":{}})"));
+        QStringLiteral(R"({"type":"cmd","id":"ok","name":"slide.next","args":{}})"));
     REQUIRE(wait_until([&received] {
         return std::any_of(received.begin(), received.end(), [](const nlohmann::json& m) {
             return m.at("type") == "ack" && m.at("id") == "ok" && m.at("ok") == true;
@@ -1125,7 +1365,7 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
 
     // A sign-in body: refused as a wrong PIN.
     int status = 0;
-    http_post_json(fx.base() + "/api/auth", R"({"pin":"2468","a":)" + deep + "}", &status);
+    http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468","a":)" + deep + "}", &status);
     CHECK(status == 401);
 
     // A message on the socket: refused, and the socket still serves.
@@ -1136,12 +1376,12 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&received](const QString& text) {
         received.push_back(nlohmann::json::parse(text.toStdString()));
     });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(no_pin.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(no_pin.server.port())));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     received.clear();
     client.sendTextMessage(QString::fromLatin1(
-        R"({"type":"cmd","id":"deep","name":"nextSlide","args":{"a":)" + deep + "}}"));
-    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"ok","name":"nextSlide"})"));
+        R"({"type":"cmd","id":"deep","name":"slide.next","args":{"a":)" + deep + "}}"));
+    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"ok","name":"slide.next"})"));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     CHECK(received[0].at("type") == "error");
     CHECK(received[1].at("type") == "ack");
@@ -1159,16 +1399,16 @@ TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal"
         Fixture fx;
         REQUIRE(fx.listen(QStringLiteral("0123")));
         INFO(body.toStdString());
-        http_post_json(fx.base() + "/api/auth", body, &status);
+        http_post_json(fx.base() + "/api/v1/sign-in", body, &status);
         REQUIRE(status == 401);
         // Still up.
-        http_get(fx.base() + "/api/hello", &status);
+        http_get(fx.base() + "/api/v1/hello", &status);
         REQUIRE(status == 200);
     }
     // The real PIN, leading zero intact, works.
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("0123")));
-    http_post_json(fx.base() + "/api/auth", R"({"pin":"0123"})", &status);
+    http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"0123"})", &status);
     REQUIRE(status == 200);
 }
 
@@ -1180,15 +1420,15 @@ TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and 
     REQUIRE(fx.listen(QStringLiteral("2468")));
 
     int status = 0;
-    http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
+    http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"0000"})", &status);
     REQUIRE(status == 401);
     // Even the right PIN, straight after.
-    const QByteArray body = http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
+    const QByteArray body = http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", &status);
     REQUIRE(status == 429);
     CHECK(nlohmann::json::parse(body.toStdString()).at("retryAfter") == 1);
     // Once the second has passed, it signs in.
     REQUIRE(wait_until([&] {
-        http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
+        http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", &status);
         return status != 429;
     }, 4000));
     CHECK(status == 200);
@@ -1209,7 +1449,7 @@ TEST_CASE("RemoteServer: a message or frame over 64 KiB closes the socket", "[re
     });
     SECTION("in one frame") { client.setOutgoingFrameSize(2 * 1024 * 1024); }
     SECTION("in frames under the cap") { client.setOutgoingFrameSize(16 * 1024); }
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&snapshots] { return snapshots == 1; }));
     REQUIRE(fx.server.client_count() == 1);
 
@@ -1312,7 +1552,7 @@ void open_raw(QTcpSocket& raw, QByteArray& in, Fixture& fx)
     raw.connectToHost(QHostAddress::LocalHost, fx.server.port());
     REQUIRE(raw.waitForConnected(4000));
     const QByteArray host = "127.0.0.1:" + QByteArray::number(fx.server.port());
-    raw.write("GET /ws HTTP/1.1\r\nHost: " + host + "\r\nOrigin: http://" + host
+    raw.write("GET /api/v1/ws HTTP/1.1\r\nHost: " + host + "\r\nOrigin: http://" + host
               + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
                 "Sec-WebSocket-Version: 13\r\n\r\n");
@@ -1425,12 +1665,12 @@ TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick eac
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&](const QString& text) {
         const auto msg = nlohmann::json::parse(text.toStdString());
         if (msg.at("type") == "hello") {
-            tick = msg.at("tick").get<double>();
+            tick = msg.at("tickSec").get<double>();
         }
         ticks += msg.at("type") == "tick" ? 1 : 0;
     });
     // A QWebSocket answers pings by itself, as a browser does.
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&ticks] { return ticks >= 5; }));
     CHECK(tick == 0.3);
     CHECK(client.state() == QAbstractSocket::ConnectedState);
@@ -1446,10 +1686,10 @@ TEST_CASE("RemoteServer: a sign-in body over 64 KiB is answered 413", "[remote][
     int status = 0;
     // Within what a connection may send (a larger one is cut off unread).
     const QByteArray big = R"({"pin":"2468","pad":")" + QByteArray(128 * 1024, 'x') + R"("})";
-    http_post_json(fx.base() + "/api/auth", big, &status);
+    http_post_json(fx.base() + "/api/v1/sign-in", big, &status);
     CHECK(status == 413);
     // Not a wrong PIN, and the server still signs a device in.
-    http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
+    http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", &status);
     CHECK(status == 200);
 }
 
@@ -1533,11 +1773,11 @@ TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it
     for (int i = 0; i < 3; ++i) {
         held.push_back(std::make_unique<QTcpSocket>());
         REQUIRE(connect_raw(*held.back(), fx.server.port()));
-        CHECK(get_raw(*held.back(), "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(get_raw(*held.back(), "/api/v1/hello").startsWith("HTTP/1.1 200"));
     }
     QTcpSocket one_more;
     REQUIRE(connect_raw(one_more, fx.server.port()));
-    CHECK(get_raw(one_more, "/api/hello").isEmpty());
+    CHECK(get_raw(one_more, "/api/v1/hello").isEmpty());
     CHECK(wait_until([&one_more] { return closed(one_more); }));
 
     // One of them closing makes room again.
@@ -1545,7 +1785,7 @@ TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it
     REQUIRE(wait_until([&fx] {
         QTcpSocket again;
         return connect_raw(again, fx.server.port())
-               && get_raw(again, "/api/hello").startsWith("HTTP/1.1 200");
+               && get_raw(again, "/api/v1/hello").startsWith("HTTP/1.1 200");
     }));
     CHECK_FALSE(closed(*held[1]));
     CHECK_FALSE(closed(*held[2]));
@@ -1567,16 +1807,16 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
         QTcpSocket third;
         REQUIRE(connect_raw(first, fx.server.port()));
         REQUIRE(connect_raw(second, fx.server.port()));
-        CHECK(get_raw(second, "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(get_raw(second, "/api/v1/hello").startsWith("HTTP/1.1 200"));
         REQUIRE(connect_raw(third, fx.server.port()));
-        CHECK(get_raw(third, "/api/hello").isEmpty());
+        CHECK(get_raw(third, "/api/v1/hello").isEmpty());
 
         // Another address still gets in.
         QTcpSocket other;
         if (!connect_raw(other, fx.server.port(), QHostAddress::LocalHostIPv6)) {
             SKIP("This computer has no IPv6 loopback");
         }
-        CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(get_raw(other, "/api/v1/hello").startsWith("HTTP/1.1 200"));
     }
     {
         // When all are taken, the address holding the most gives up its
@@ -1590,11 +1830,11 @@ TEST_CASE("RemoteServer: one address holds only its share of the connections", "
         for (int i = 0; i < 3; ++i) {
             held.push_back(std::make_unique<QTcpSocket>());
             REQUIRE(connect_raw(*held.back(), fx.server.port()));
-            CHECK(get_raw(*held.back(), "/api/hello").startsWith("HTTP/1.1 200"));
+            CHECK(get_raw(*held.back(), "/api/v1/hello").startsWith("HTTP/1.1 200"));
         }
         QTcpSocket other;
         REQUIRE(connect_raw(other, fx.server.port(), QHostAddress::LocalHostIPv6));
-        CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(get_raw(other, "/api/v1/hello").startsWith("HTTP/1.1 200"));
         CHECK(wait_until([&held] { return closed(*held[0]); }));
         CHECK_FALSE(closed(*held[1]));
         CHECK_FALSE(closed(*held[2]));
@@ -1621,7 +1861,7 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
     // its buffers at both ends hold, a few MiB, and what the server reads.
     constexpr qint64 announced = 256LL * 1024 * 1024;
     constexpr qint64 piece = 1024 * 1024;
-    raw.write("POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: "
+    raw.write("POST /api/v1/sign-in HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: "
               + QByteArray::number(announced) + "\r\n\r\n");
     qint64 given = 0;
     const auto feed = [&] {
@@ -1644,8 +1884,44 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
     CHECK(in.isEmpty());
 
     int status = 0;
-    http_get(fx.base() + "/api/hello", &status);
+    http_get(fx.base() + "/api/v1/hello", &status);
     CHECK(status == 200);
+}
+
+TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) { l.state_reads_per_second = 2; })));
+    const QString url = fx.base() + "/api/v1/state/show";
+
+    // Four at once, so that they fall in one second.
+    QNetworkAccessManager nam;
+    std::vector<QNetworkReply*> replies;
+    for (int i = 0; i < 4; ++i) {
+        replies.push_back(nam.get(QNetworkRequest{QUrl(url)}));
+    }
+    int served = 0;
+    for (QNetworkReply* reply : replies) {
+        const Answer answer = answer_of(reply);
+        if (answer.status == 200) {
+            ++served;
+            continue;
+        }
+        CHECK(answer.status == 429);
+        CHECK(answer.json().at("code") == "too_many");
+        CHECK(answer.headers.value("retry-after") == "1");
+    }
+    CHECK(served == 2);
+
+    // Another address has its own share, where this computer has another.
+    QTcpSocket other;
+    if (connect_raw(other, fx.server.port(), QHostAddress::LocalHostIPv6)) {
+        CHECK(get_raw(other, "/api/v1/state/show").startsWith("HTTP/1.1 200"));
+    }
+    // Nothing else is held back, and the state is there again a second on.
+    CHECK(get(fx.base() + "/api/v1/library/songs").status == 200);
+    CHECK(wait_until([&url] { return get(url).status == 200; }, 5000));
 }
 
 TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][limits]")
@@ -1678,11 +1954,11 @@ TEST_CASE("RemoteServer: a connection answered in time is kept for its next requ
     QElapsedTimer clock;
     clock.start();
     for (int i = 0; i < 4; ++i) {
-        CHECK(get_raw(raw, "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(get_raw(raw, "/api/v1/hello").startsWith("HTTP/1.1 200"));
         const qint64 next = (i + 1) * 800;
         wait_until([&] { return clock.elapsed() >= next; });
     }
-    CHECK(get_raw(raw, "/api/hello").startsWith("HTTP/1.1 200"));
+    CHECK(get_raw(raw, "/api/v1/hello").startsWith("HTTP/1.1 200"));
     // Then left idle, it is closed.
     CHECK(wait_until([&raw] { return closed(raw); }, 8000));
 }
@@ -1699,7 +1975,7 @@ TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[re
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&snapshots](const QString& text) {
         snapshots += nlohmann::json::parse(text.toStdString()).at("type") == "snapshot" ? 1 : 0;
     });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port())));
     REQUIRE(wait_until([&snapshots] { return snapshots == 1; }));
     // Several times the time an HTTP connection has.
     run_events_for(2000);
@@ -1721,7 +1997,7 @@ TEST_CASE("RemoteServer: past the sockets it takes, one more is closed as it ope
         l.sockets_per_address = per_address;
     })));
 
-    const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port()));
+    const QUrl url(QStringLiteral("ws://127.0.0.1:%1/api/v1/ws").arg(fx.server.port()));
     std::vector<std::unique_ptr<QWebSocket>> sockets;
     for (int i = 0; i < 3; ++i) {
         sockets.push_back(std::make_unique<QWebSocket>());
@@ -1743,14 +2019,14 @@ TEST_CASE("RemoteServer: a failing route answers 500 and keeps serving", "[remot
     Fixture fx;
     REQUIRE(fx.listen());
 
-    fx.bridge.library_throws = true;
+    fx.bridge.throws = true;
     int status = 0;
-    const QByteArray body = http_get(fx.base() + "/api/library/songs", &status);
+    const QByteArray body = http_get(fx.base() + "/api/v1/library/songs", &status);
     REQUIRE(status == 500);
     REQUIRE(nlohmann::json::parse(body.toStdString()).at("error") == "internal error");
 
-    fx.bridge.library_throws = false;
-    http_get(fx.base() + "/api/library/songs", &status);
+    fx.bridge.throws = false;
+    http_get(fx.base() + "/api/v1/library/songs", &status);
     REQUIRE(status == 200);
 }
 
@@ -1801,12 +2077,12 @@ TEST_CASE("RemoteServer encodes a thumbnail off the GUI thread and keeps serving
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
     REQUIRE(fx.listen());
 
-    PendingGet thumb(fx.base() + "/api/preview/Main?w=320&r=7");
+    PendingGet thumb(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=7");
     REQUIRE(wait_until([&] { return held.runs == 1; }));
 
     // The encode is still held, and the server answers other requests.
     int status = 0;
-    (void)http_get(fx.base() + "/api/hello", &status);
+    (void)http_get(fx.base() + "/api/v1/hello", &status);
     CHECK(status == 200);
     CHECK(!thumb.reply->isFinished());
 
@@ -1828,7 +2104,7 @@ TEST_CASE("RemoteServer shares one encode between requests for the same thumbnai
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
     REQUIRE(fx.listen());
 
-    const QString url = fx.base() + "/api/preview/Main?w=640&r=3";
+    const QString url = fx.base() + "/api/v1/thumbs/output/Main?width=640&revision=3";
     PendingGet first(url);
     REQUIRE(wait_until([&] { return held.runs == 1; }));
     PendingGet second(url);
@@ -1859,11 +2135,11 @@ TEST_CASE("RemoteServer answers a failed thumbnail encode with 404", "[remote][t
     };
     REQUIRE(fx.listen());
     int status = 0;
-    (void)http_get(fx.base() + "/api/preview/Main?w=320&r=1", &status);
+    (void)http_get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=1", &status);
     CHECK(status == 404);
     // No thumbnail at all is a 404 too.
     fx.bridge.thumbs = nullptr;
-    (void)http_get(fx.base() + "/api/preview/Main?w=320&r=2", &status);
+    (void)http_get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=2", &status);
     CHECK(status == 404);
 }
 
@@ -1887,7 +2163,7 @@ TEST_CASE("RemoteServer recovers when rendering a thumbnail throws", "[remote][t
         }};
     };
     REQUIRE(fx.listen());
-    const QString url = fx.base() + "/api/preview/Main?w=320&r=5";
+    const QString url = fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=5";
     int status = 0;
     (void)http_get(url, &status);
     CHECK(status == 500);
@@ -1909,7 +2185,7 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
     fx.bridge.thumbs = [&](const ThumbRequest&) { return held.pending(); };
     REQUIRE(fx.listen());
     {
-        PendingGet thumb(fx.base() + "/api/preview/Main?w=320&r=9");
+        PendingGet thumb(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=9");
         REQUIRE(wait_until([&] { return held.runs == 1; }));
         fx.server.stop();
         held.release.set_value();
@@ -1919,7 +2195,7 @@ TEST_CASE("RemoteServer stops cleanly with a thumbnail encode in flight", "[remo
 
     REQUIRE(fx.listen());
     int status = 0;
-    CHECK(http_get(fx.base() + "/api/preview/Main?w=320&r=9", &status) == "encoded-pixels");
+    CHECK(http_get(fx.base() + "/api/v1/thumbs/output/Main?width=320&revision=9", &status) == "encoded-pixels");
     CHECK(status == 200);
     CHECK(held.runs == 2);
 }
@@ -1955,7 +2231,7 @@ TEST_CASE("RemoteServer draws a burst of new thumbnails at once and the rest in 
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int r = 0; r < 5; ++r) {
         gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/preview/Main?w=320&r=%1").arg(r)));
+            fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&revision=%1").arg(r)));
     }
     for (const auto& get : gets) {
         REQUIRE(get->finish());
@@ -1980,7 +2256,7 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
     REQUIRE(fx.start(cfg));
 
     const auto url = [&fx](int r) {
-        return fx.base() + QStringLiteral("/api/freeform-thumb/a7?w=320&r=%1").arg(r);
+        return fx.base() + QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1").arg(r);
     };
     int status = 0;
     CHECK(http_get(url(0), &status) == "pixels");
@@ -2003,6 +2279,7 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
         if (get->reply->isFinished()) {
             CHECK(get->status() == 503);
             CHECK(get->reply->rawHeader("Retry-After") == "1");
+            CHECK(nlohmann::json::parse(get->reply->readAll().toStdString()).at("code") == "busy");
         }
     }
     CHECK(fx.bridge.thumb_renders == 1);
@@ -2037,7 +2314,7 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
 
     const auto slide = [&fx](int i) {
         return std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/preview/Main?w=320&slide=%1&r=%1").arg(i));
+            fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=%1").arg(i));
     };
     std::vector<std::unique_ptr<PendingGet>> gets;
     gets.push_back(slide(0));
@@ -2082,7 +2359,7 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int i = 0; i < 120; ++i) {
         gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/preview/Main?w=320&slide=%1&r=1").arg(i)));
+            fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1").arg(i)));
     }
     int served = 0;
     for (const auto& get : gets) {
@@ -2117,7 +2394,7 @@ TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
     REQUIRE(fx.start(cfg));
 
     const auto url = [&fx](int i) {
-        return fx.base() + QStringLiteral("/api/preview/Main?w=320&slide=%1&r=1").arg(i);
+        return fx.base() + QStringLiteral("/api/v1/thumbs/output/Main?width=320&slide=%1&revision=1").arg(i);
     };
     int status = 0;
     CHECK(http_get(url(0), &status) == "pixels");
@@ -2151,7 +2428,7 @@ TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int r = 0; r < 3; ++r) {
         gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/freeform-thumb/a7?w=320&r=%1").arg(r)));
+            fx.base() + QStringLiteral("/api/v1/thumbs/freeform/a7?width=320&revision=%1").arg(r)));
     }
     for (const auto& get : gets) {
         REQUIRE(get->finish());
@@ -2170,7 +2447,7 @@ TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is st
         l.http.answer_within = std::chrono::seconds(1);
     })));
 
-    PendingGet get(fx.base() + "/api/preview/main?w=160&r=held");
+    PendingGet get(fx.base() + "/api/v1/thumbs/output/main?width=160&revision=held");
     REQUIRE(wait_until([&held] { return held.runs == 1; }));
     // Twice the time a connection has to send, waiting for the server.
     QElapsedTimer clock;

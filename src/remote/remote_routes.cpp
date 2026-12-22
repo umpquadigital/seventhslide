@@ -1,8 +1,9 @@
-// HTTP route table for the web remote.
+// The HTTP routes: the web remote's page, and the public API under /api/v1/
+// (docs/API.md).
 //
-// The WebSocket carries everything stateful. HTTP serves only the embedded web
-// app, authentication, paged library reads, the list of services, and
-// thumbnails - the things a socket is a poor fit for.
+// A client that follows the show does so on the WebSocket. Over HTTP it signs
+// in, pages through the library and fetches thumbnails, and one that cannot
+// keep a socket runs single commands and reads the state now and then.
 
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
@@ -98,7 +99,7 @@ QHttpServerResponse asset(const QString& resource_path)
 {
     const QByteArray bytes = read_asset(resource_path);
     if (bytes.isEmpty()) {
-        return http::json_error("not found", Status::NotFound);
+        return http::json_error(ErrorCode::NotFound, "not found");
     }
     return asset_response(resource_path, bytes);
 }
@@ -113,28 +114,41 @@ QUrlQuery form_query(const QHttpServerRequest& request)
     return QUrlQuery(raw);
 }
 
-/// The largest /api/auth body parsed; a bigger one is answered 413. The client
-/// sends {"pin": ...}, and this holds any PIN the Settings field takes (32767
-/// digits at most). It spares the parse and nothing else:
-/// QHttpServer has read the whole body into memory before any handler sees
-/// it, and Qt 6.8 has no limit of its own on a body's size.
-constexpr qsizetype k_max_auth_body = 64 * 1024;
-
 /// Where index.html takes the glyph sprite.
 constexpr std::string_view k_glyphs_marker = "<!-- glyphs -->";
 
-/// The request body as JSON, nested no deeper than any request needs;
-/// null when it is not. Callers read it with the tolerant ``json::``
-/// readers, which treat anything that is not an object as empty.
-nlohmann::json parse_body(const QHttpServerRequest& request)
+/// Why a request that changes something may not, whoever sends it; none when
+/// it may. A page on another site can send one here through a browser (a form
+/// needs no leave), with this device's cookie or, with no PIN set, needing
+/// none. So it must come from no other page, as JSON, which a browser sends
+/// to another site only after asking it.
+std::optional<QHttpServerResponse> refused_write(const QHttpServerRequest& request)
 {
-    return json::parse_limited(request.body().toStdString(), json::k_max_depth)
-        .value_or(nlohmann::json());
+    if (!http::same_origin(request)) {
+        return http::json_error(ErrorCode::Forbidden, "forbidden");
+    }
+    if (!http::is_json(request)) {
+        return http::json_error(ErrorCode::InvalidArgs, "Content-Type must be application/json");
+    }
+    // This spares the parse and nothing else: QHttpServer has read the whole
+    // body into memory before any handler sees it, and Qt 6.8 has no limit of
+    // its own on a body's size (Listener bounds what it reads).
+    if (std::cmp_greater(request.body().size(), protocol::k_max_client_message)) {
+        return http::json_error(ErrorCode::TooLarge, "request too large");
+    }
+    return std::nullopt;
+}
+
+/// The request body as JSON, nested no deeper than any request needs; none
+/// when it is not.
+std::optional<nlohmann::json> parse_body(const QHttpServerRequest& request)
+{
+    return json::parse_limited(request.body().toStdString(), json::k_max_depth);
 }
 
 QHttpServerResponse internal_error()
 {
-    return http::json_error("internal error", Status::InternalServerError);
+    return http::json_error(ErrorCode::Failed, "internal error");
 }
 
 /// Register an API route. ``handler`` answers at once, or later through a
@@ -146,8 +160,8 @@ QHttpServerResponse internal_error()
 template <typename... Args, typename Handler>
 void add_api_route(QHttpServer& server,
                    const char* path,
-                   Handler handler,
-                   QHttpServerRequest::Method method = QHttpServerRequest::Method::AnyKnown)
+                   QHttpServerRequest::Method method,
+                   Handler handler)
 {
     using Answer = std::invoke_result_t<const Handler&, Args...>;
     server.route(QString::fromLatin1(path), method,
@@ -179,7 +193,7 @@ QFuture<QHttpServerResponse> add_waiter(
 QHttpServerResponse thumb_response(const ThumbResult& thumb, const std::string& revision)
 {
     if (!thumb.ok) {
-        return http::json_error("not found", Status::NotFound);
+        return http::json_error(ErrorCode::NotFound, "not found");
     }
     QHttpServerResponse response(QByteArray::fromStdString(thumb.mime),
                                  QByteArray::fromStdString(thumb.bytes));
@@ -194,11 +208,32 @@ QHttpServerResponse thumb_response(const ThumbResult& thumb, const std::string& 
     return response;
 }
 
+void retry_in_a_second(QHttpServerResponse& response)
+{
+    QHttpHeaders headers = response.headers();
+    headers.append(QHttpHeaders::WellKnownHeader::RetryAfter, "1");
+    response.setHeaders(std::move(headers));
+}
+
 int int_param(const QUrlQuery& query, const QString& key, int fallback)
 {
     bool ok = false;
     const int value = query.queryItemValue(key).toInt(&ok);
     return ok ? value : fallback;
+}
+
+std::string text_param(const QUrlQuery& query, const QString& key)
+{
+    return query.queryItemValue(key, QUrl::FullyDecoded).toStdString();
+}
+
+/// The thumbnail of ``name``, as its route's path has it.
+ThumbRequest thumb_request(const char* kind, const QString& name)
+{
+    ThumbRequest r;
+    r.kind = kind;
+    r.name = QUrl::fromPercentEncoding(name.toUtf8()).toStdString();
+    return r;
 }
 
 } // namespace
@@ -244,7 +279,7 @@ void RemoteServer::register_asset_routes()
     const auto serve = [this](const QString& path, const QString& file) {
         http_->route(path, [this, file](const QHttpServerRequest& request) {
             if (!peer_allowed(request)) {
-                return http::json_error("forbidden", Status::Forbidden);
+                return http::json_error(ErrorCode::Forbidden, "forbidden");
             }
             return asset(file);
         });
@@ -255,7 +290,7 @@ void RemoteServer::register_asset_routes()
     for (const char* path : {"/", "/index.html"}) {
         http_->route(QString::fromLatin1(path), [this](const QHttpServerRequest& request) {
             if (!peer_allowed(request)) {
-                return http::json_error("forbidden", Status::Forbidden);
+                return http::json_error(ErrorCode::Forbidden, "forbidden");
             }
             return index_page();
         });
@@ -284,7 +319,7 @@ QHttpServerResponse RemoteServer::index_page()
         index_html_ = std::move(page);
     }
     if (index_html_.isEmpty()) {
-        return http::json_error("not found", Status::NotFound);
+        return http::json_error(ErrorCode::NotFound, "not found");
     }
     return asset_response(QStringLiteral("index.html"), index_html_);
 }
@@ -292,135 +327,223 @@ QHttpServerResponse RemoteServer::index_page()
 void RemoteServer::register_api_routes()
 {
     using Request = const QHttpServerRequest&;
+    using Method = QHttpServerRequest::Method;
+
+    // Each path is written whole: a test reads them here, and asks every one
+    // with no token.
 
     // --- gate ---------------------------------------------------------------
-    add_api_route<Request>(*http_, "/api/hello", [this](Request request) {
+    add_api_route<Request>(*http_, "/api/v1/hello", Method::Get, [this](Request request) {
         if (!peer_allowed(request) || !http::same_origin(request)) {
-            return http::json_error("forbidden", Status::Forbidden);
+            return http::json_error(ErrorCode::Forbidden, "forbidden");
         }
         return http::json_response(nlohmann::json{
-            {"protocol", protocol::k_protocol_version},
+            {"version", protocol::k_api_version},
             {"needsPin", !auth_.open_access()},
-            {"authed", auth_.open_access() || auth_.valid_token(http::token_from(request))},
+            {"signedIn", signed_in(request)},
         });
     });
 
-    add_api_route<Request>(
-        *http_, "/api/auth",
-        [this](Request request) {
-            const QHostAddress peer = request.remoteAddress();
-            // A page on another site may post here (a form needs no leave),
-            // and each wrong PIN would make this device wait.
-            if (!peer_allowed(request) || !http::same_origin(request)) {
-                return http::json_error("forbidden", Status::Forbidden);
-            }
-            if (auth_.open_access()) {
-                return http::json_response(nlohmann::json{{"open", true}});
-            }
-            if (request.body().size() > k_max_auth_body) {
-                return http::json_error("request too large", Status::PayloadTooLarge);
-            }
-            if (!auth_.allow_attempt(peer)) {
-                nlohmann::json body{{"error", "too many attempts"},
-                                    {"retryAfter", auth_.lockout_remaining(peer)}};
-                return http::json_response(body, Status::TooManyRequests);
-            }
-            // A PIN is a string: a number would silently drop leading zeros.
-            const QString pin =
-                QString::fromStdString(json::str_or(parse_body(request), "pin"));
-            if (!auth_.check_pin(pin)) {
-                auth_.note_failure(peer);
-                return http::json_error("incorrect PIN", Status::Unauthorized);
-            }
-            auth_.note_success(peer);
-            const QString token = auth_.mint_token();
+    add_api_route<Request>(*http_, "/api/v1/sign-in", Method::Post, [this](Request request) {
+        if (!peer_allowed(request)) {
+            return http::json_error(ErrorCode::Forbidden, "forbidden");
+        }
+        // Each wrong PIN makes this device wait, so one from a page on
+        // another site is not looked at.
+        if (auto refused = refused_write(request)) {
+            return std::move(*refused);
+        }
+        if (auth_.open_access()) {
+            return http::json_response(nlohmann::json{{"ok", true}});
+        }
+        const QHostAddress peer = request.remoteAddress();
+        if (!auth_.allow_attempt(peer)) {
+            return http::json_response(
+                nlohmann::json{{"error", "too many attempts"},
+                               {"code", error_name(ErrorCode::TooMany)},
+                               {"retryAfter", auth_.lockout_remaining(peer)}},
+                http::status_of(ErrorCode::TooMany));
+        }
+        // A PIN is a string: a number would silently drop leading zeros.
+        const QString pin = QString::fromStdString(
+            json::str_or(parse_body(request).value_or(nlohmann::json()), "pin"));
+        if (!auth_.check_pin(pin)) {
+            auth_.note_failure(peer);
+            return http::json_error(ErrorCode::Unauthorized, "incorrect PIN");
+        }
+        auth_.note_success(peer);
 
-            // The token goes only into the cookie, where no script can read it.
-            QHttpServerResponse response = http::json_response(nlohmann::json{{"open", false}});
-            QHttpHeaders headers = response.headers();
-            headers.append(QHttpHeaders::WellKnownHeader::SetCookie,
-                           QString::fromLatin1(http::k_cookie_name) + "=" + token
-                               + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
-                               + QString::number(cfg_.token_ttl.count()));
-            response.setHeaders(std::move(headers));
-            return response;
-        },
-        QHttpServerRequest::Method::Post);
+        QHttpServerResponse response = http::json_response(nlohmann::json{{"ok", true}});
+        QHttpHeaders headers = response.headers();
+        headers.append(QHttpHeaders::WellKnownHeader::SetCookie,
+                       QString::fromLatin1(http::k_cookie_name) + "=" + auth_.mint_token()
+                           + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
+                           + QString::number(cfg_.token_ttl.count()));
+        response.setHeaders(std::move(headers));
+        return response;
+    });
+
+    // --- reference, state, commands -------------------------------------------
+    add_api_route<Request>(*http_, "/api/v1/schema", Method::Get, [this](Request request) {
+        if (auto refused = refused_read(request)) {
+            return std::move(*refused);
+        }
+        return http::json_response(protocol::schema());
+    });
+
+    add_api_route<Request>(*http_, "/api/v1/state", Method::Get, [this](Request request) {
+        return answer_state(request, std::nullopt);
+    });
+
+    add_api_route<const QString&, Request>(
+        *http_, "/api/v1/state/<arg>", Method::Get,
+        [this](const QString& name, Request request) {
+            return answer_state(request, name.toStdString());
+        });
+
+    add_api_route<const QString&, Request>(
+        *http_, "/api/v1/commands/<arg>", Method::Post,
+        [this](const QString& name, Request request) {
+            return answer_command(request, name.toStdString());
+        });
 
     // --- library ------------------------------------------------------------
     add_api_route<const QString&, Request>(
-        *http_, "/api/library/<arg>", [this](const QString& kind, Request request) {
-            if (!authorize(request)) {
-                return http::json_error("unauthorized", Status::Unauthorized);
+        *http_, "/api/v1/library/<arg>", Method::Get,
+        [this](const QString& kind, Request request) {
+            if (auto refused = refused_read(request)) {
+                return std::move(*refused);
             }
             const QUrlQuery query = form_query(request);
             LibraryQuery q;
             q.kind = kind.toStdString();
-            q.query = query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).toStdString();
-            q.folder =
-                query.queryItemValue(QStringLiteral("folderId"), QUrl::FullyDecoded).toStdString();
+            q.query = text_param(query, QStringLiteral("q"));
+            q.folder = text_param(query, QStringLiteral("folder"));
+            q.bible = text_param(query, QStringLiteral("bible"));
+            q.book = text_param(query, QStringLiteral("book"));
             q.chapter = int_param(query, QStringLiteral("chapter"), 0);
+            q.tag = text_param(query, QStringLiteral("tag"));
             q.offset = std::max(0, int_param(query, QStringLiteral("offset"), 0));
             q.limit = std::clamp(int_param(query, QStringLiteral("limit"), 50), 1, 200);
-            return http::json_response(bridge_.library_page(q));
+            const auto page = bridge_.library_page(q);
+            return page ? http::json_response(*page)
+                        : http::json_error(ErrorCode::NotFound, "no such library list");
         });
-
-    add_api_route<Request>(*http_, "/api/services", [this](Request request) {
-        if (!authorize(request)) {
-            return http::json_error("unauthorized", Status::Unauthorized);
-        }
-        const QUrlQuery query = form_query(request);
-        return http::json_response(bridge_.service_list(
-            query.queryItemValue(QStringLiteral("tag"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).toStdString()));
-    });
 
     // --- thumbnails ---------------------------------------------------------
     add_api_route<const QString&, Request>(
-        *http_, "/api/preview/<arg>", [this](const QString& output_id, Request request) {
+        *http_, "/api/v1/thumbs/output/<arg>", Method::Get,
+        [this](const QString& output, Request request) {
             const QUrlQuery query(request.query());
-            ThumbRequest r;
-            r.kind = "preview";
-            r.name = QUrl::fromPercentEncoding(output_id.toUtf8()).toStdString();
+            ThumbRequest r = thumb_request("output", output);
             r.slide_index = int_param(query, QStringLiteral("slide"), -1);
-            r.stack = query.queryItemValue(QStringLiteral("stack")).toStdString();
-            r.side = query.queryItemValue(QStringLiteral("side")).toStdString();
+            r.stack = text_param(query, QStringLiteral("stack"));
+            r.side = text_param(query, QStringLiteral("side"));
             return serve_thumb(request, std::move(r));
         });
 
     add_api_route<const QString&, const QString&, Request>(
-        *http_, "/api/thumb/<arg>/<arg>",
+        *http_, "/api/v1/thumbs/media/<arg>/<arg>", Method::Get,
         [this](const QString& kind, const QString& filename, Request request) {
-            ThumbRequest r;
-            r.kind = "media";
+            ThumbRequest r = thumb_request("media", filename);
             r.sub = kind.toStdString();
-            r.name = QUrl::fromPercentEncoding(filename.toUtf8()).toStdString();
             return serve_thumb(request, std::move(r));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/freeform-thumb/<arg>", [this](const QString& uid, Request request) {
-            ThumbRequest r;
-            r.kind = "freeform";
-            r.name = QUrl::fromPercentEncoding(uid.toUtf8()).toStdString();
-            return serve_thumb(request, std::move(r));
+        *http_, "/api/v1/thumbs/freeform/<arg>", Method::Get,
+        [this](const QString& uid, Request request) {
+            return serve_thumb(request, thumb_request("freeform", uid));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/web-thumb/<arg>", [this](const QString& uid, Request request) {
-            ThumbRequest r;
-            r.kind = "web";
-            r.name = QUrl::fromPercentEncoding(uid.toUtf8()).toStdString();
-            return serve_thumb(request, std::move(r));
+        *http_, "/api/v1/thumbs/web-page/<arg>", Method::Get,
+        [this](const QString& uid, Request request) {
+            return serve_thumb(request, thumb_request("web-page", uid));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/live-thumb/<arg>", [this](const QString& key, Request request) {
-            ThumbRequest r;
-            r.kind = "live";
-            r.name = QUrl::fromPercentEncoding(key.toUtf8()).toStdString();
-            return serve_thumb(request, std::move(r));
+        *http_, "/api/v1/thumbs/live-source/<arg>", Method::Get,
+        [this](const QString& id, Request request) {
+            return serve_thumb(request, thumb_request("live-source", id));
         });
+}
+
+QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request,
+                                               const std::optional<std::string>& section)
+{
+    if (auto refused = refused_read(request)) {
+        return std::move(*refused);
+    }
+    if (!take_state_read(request.remoteAddress())) {
+        QHttpServerResponse wait =
+            http::json_error(ErrorCode::TooMany, "too many state reads: use the WebSocket");
+        retry_in_a_second(wait);
+        return wait;
+    }
+    View view;
+    view.stack = text_param(QUrlQuery(request.query()), QStringLiteral("stack"));
+    view.exact = !view.stack.empty();
+    const std::string named = view.stack;
+    bridge_.settle(view);
+    if (view.exact && view.stack != named) {
+        return http::json_error(ErrorCode::NotFound, "no such stack");
+    }
+    if (!section) {
+        return http::json_response({{"sections", protocol::all_section_bodies(bridge_, view)}});
+    }
+    for (const Section s : all_sections()) {
+        if (section_name(s) == *section) {
+            return http::json_response(bridge_.section(s, view));
+        }
+    }
+    return http::json_error(ErrorCode::NotFound, "no such section");
+}
+
+bool RemoteServer::take_state_read(const QHostAddress& address)
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (now - state_reads_since_ >= std::chrono::seconds{1}) {
+        state_reads_since_ = now;
+        state_reads_.clear();
+    }
+    return state_reads_[http::address_key(address)]++ < cfg_.limits.state_reads_per_second;
+}
+
+QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& request,
+                                                 const std::string& name)
+{
+    if (auto refused = refused_read(request)) {
+        return std::move(*refused);
+    }
+    if (auto refused = refused_write(request)) {
+        return std::move(*refused);
+    }
+    const auto answer = [](const CommandResult& result) {
+        return http::json_response(protocol::result_body(result),
+                                   result.ok ? Status::Ok : http::status_of(result.code));
+    };
+    // No body is no arguments.
+    nlohmann::json args = nlohmann::json::object();
+    if (!request.body().trimmed().isEmpty()) {
+        auto body = parse_body(request);
+        if (!body) {
+            return answer(CommandResult::fail("the body is not JSON", ErrorCode::InvalidArgs));
+        }
+        // A body of ``null`` is not no arguments: it is refused, as an array is.
+        if (!body->is_object()) {
+            return answer(
+                CommandResult::fail("the body must be a JSON object", ErrorCode::InvalidArgs));
+        }
+        args = std::move(*body);
+    }
+    if (name == protocol::command_spec(Command::TabSelect).name) {
+        return answer(CommandResult::fail("only a WebSocket connection has a tab"));
+    }
+    // The console's tab, for this one command.
+    View view;
+    bridge_.settle(view);
+    return answer(run(name, args, view));
 }
 
 bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
@@ -429,22 +552,31 @@ bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
            && http::is_private_address(request.remoteAddress());
 }
 
-bool RemoteServer::authorize(const QHttpServerRequest& request)
+bool RemoteServer::signed_in(const QHttpServerRequest& request)
 {
-    return peer_allowed(request) && http::same_origin(request)
-        && (auth_.open_access() || auth_.valid_token(http::token_from(request)));
+    return auth_.open_access() || auth_.valid_token(http::token_from(request));
+}
+
+std::optional<QHttpServerResponse> RemoteServer::refused_read(const QHttpServerRequest& request)
+{
+    if (!peer_allowed(request) || !http::same_origin(request)) {
+        return http::json_error(ErrorCode::Forbidden, "forbidden");
+    }
+    if (!signed_in(request)) {
+        return http::json_error(ErrorCode::Unauthorized, "unauthorized");
+    }
+    return std::nullopt;
 }
 
 QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest& request,
                                                       ThumbRequest r)
 {
-    if (!authorize(request)) {
-        return QtFuture::makeReadyValueFuture(
-            http::json_error("unauthorized", Status::Unauthorized));
+    if (auto refused = refused_read(request)) {
+        return QtFuture::makeReadyValueFuture(std::move(*refused));
     }
     const QUrlQuery query(request.query());
-    r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-    const std::string revision = query.queryItemValue(QStringLiteral("r")).toStdString();
+    r.width = clamp_width(int_param(query, QStringLiteral("width"), 320));
+    const std::string revision = query.queryItemValue(QStringLiteral("revision")).toStdString();
     const std::string key = ThumbCache::key_for(r, revision);
     if (std::optional<ThumbResult> hit = thumbs_.get(key)) {
         return QtFuture::makeReadyValueFuture(thumb_response(*hit, revision));
@@ -460,12 +592,10 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     }
     // The bridge draws these here, on the GUI thread, so every miss queues
     // for the budget and is drawn in turn (render_waiting).
-    const bool budgeted = r.kind == "preview" || r.kind == "freeform";
+    const bool budgeted = r.kind == "output" || r.kind == "freeform";
     if (budgeted && render_queue_.size() >= cfg_.max_waiting_renders) {
-        QHttpServerResponse busy = http::json_error("busy", Status::ServiceUnavailable);
-        QHttpHeaders headers = busy.headers();
-        headers.append(QHttpHeaders::WellKnownHeader::RetryAfter, "1");
-        busy.setHeaders(std::move(headers));
+        QHttpServerResponse busy = http::json_error(ErrorCode::Busy, "busy");
+        retry_in_a_second(busy);
         return QtFuture::makeReadyValueFuture(std::move(busy));
     }
     QFuture<QHttpServerResponse> answer = add_waiter(waiting_[key]);

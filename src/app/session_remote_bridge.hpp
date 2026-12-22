@@ -14,8 +14,8 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
-#include <string_view>
 
 namespace seventhslide::session {
 class StackRuntime;
@@ -43,14 +43,13 @@ public:
     [[nodiscard]] remote::CommandResult invoke(remote::Command command,
                                                const nlohmann::json& args,
                                                remote::View& view) override;
-    [[nodiscard]] nlohmann::json library_page(const remote::LibraryQuery& q) const override;
-    [[nodiscard]] nlohmann::json service_list(std::string_view tag,
-                                              std::string_view query) const override;
+    [[nodiscard]] std::optional<nlohmann::json> library_page(
+        const remote::LibraryQuery& q) const override;
     [[nodiscard]] std::string glyph_sprite() const override;
     [[nodiscard]] remote::PendingThumb thumb(const remote::ThumbRequest& r) const override;
 
-    /// A web page or a live source has drawn a new picture: the session
-    /// section's previewRevision moves while one is live on a tab
+    /// A web page or a live source has drawn a new picture: a side's
+    /// pictureRevision moves while one is on it
     /// (RemoteController calls this at most four times a second).
     void note_source_frame() noexcept { ++source_frames_; }
 
@@ -59,30 +58,35 @@ public:
     static constexpr std::chrono::milliseconds k_live_lease{5000};
 
 private:
-    /// The stack ``view`` shows: its tab, or, when that tab was left with
-    /// nothing live or cued, the frontmost stack that has something
-    /// (``Session::frontmost_holding``), as the console moves after a clear.
+    /// The stack ``view`` shows: its tab. When that was left with nothing
+    /// live or cued, and the view is not ``exact``, the frontmost stack that
+    /// has something (``Session::frontmost_holding``), as the console moves
+    /// after a clear.
     [[nodiscard]] std::string shown_stack(const remote::View& view) const;
     /// The primary output's id; empty with no outputs.
     [[nodiscard]] std::string primary_output_id() const;
     [[nodiscard]] nlohmann::json section_for(remote::Section s) const;
     [[nodiscard]] remote::CommandResult invoke_command(remote::Command command,
                                                        const nlohmann::json& args);
-    [[nodiscard]] nlohmann::json section_session() const;
+    [[nodiscard]] nlohmann::json section_show() const;
     [[nodiscard]] nlohmann::json section_stacks() const;
-    [[nodiscard]] nlohmann::json section_service() const;
     [[nodiscard]] nlohmann::json section_outputs() const;
-    [[nodiscard]] nlohmann::json section_advance() const;
-    [[nodiscard]] nlohmann::json section_preview() const;
+    [[nodiscard]] nlohmann::json section_rundown() const;
+    [[nodiscard]] nlohmann::json section_auto_advance() const;
 
-    // One side of the tab's stack, as the session, lines and images sections
-    // have the Program and their preview namesakes the Preview. ``st`` is the
-    // side's runtime: null for a Preview the stack does not have.
-    /// What a well shows of the side: cursor, mode flags, media, page, source.
-    [[nodiscard]] nlohmann::json side_fields(SideView& side,
-                                             const session::StackRuntime* st) const;
+    // One side of the tab's stack, as the program sections have what is live
+    // and the preview ones what is cued. ``st`` is the side's runtime: null
+    // for a Preview the stack does not have.
+    /// What it holds and where it is: cursor, show text, media, page, source.
+    [[nodiscard]] nlohmann::json side_state(SideView& side,
+                                            const session::StackRuntime* st) const;
+    /// The words of the slide ``ahead`` after the one the primary output
+    /// shows, and its label; null for none.
+    [[nodiscard]] nlohmann::json slide_text(const SideView& side,
+                                            const session::StackRuntime* st,
+                                            int ahead) const;
     /// Its line map.
-    [[nodiscard]] nlohmann::json side_lines(SideView& side,
+    [[nodiscard]] nlohmann::json side_lines(const SideView& side,
                                             const session::StackRuntime* st) const;
     /// Its image playlist.
     [[nodiscard]] static nlohmann::json side_images(const session::StackRuntime* st);
