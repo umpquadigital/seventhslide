@@ -120,13 +120,16 @@ void LiveLibraryController::set_live_sources(LiveSources* sources)
     }
     live_sources_ = sources;
     if (live_sources_ != nullptr) {
-        // A source going live (or off) changes its mark and, once it has a
+        // A source going live (or off) changes its signal and, once it has a
         // picture, the size it says; live, its still is of its picture.
         connect(live_sources_, &LiveSources::stateChanged, this, [this] {
             // Kept for when it is off again.
             for (const auto& key : live_sources_->keys()) {
                 if (const auto said = signal_of(key); !said.isEmpty()) {
                     signal_[key] = said == QStringLiteral("ok");
+                    if (!signal_[key]) {
+                        stilled_.erase(key);  // looked at again once it is off
+                    }
                 }
                 if (const auto* r = live_sources_->receiver(key); r && !r->stats().size.isEmpty()) {
                     sizes_[key] = r->stats().size;
@@ -278,7 +281,7 @@ void LiveLibraryController::take_stills()
         }
         // Live: its picture, rather than opening it twice.
         if (const auto* live = live_sources_ != nullptr ? live_sources_->receiver(key) : nullptr) {
-            if (const QImage picture = live->frame(); !picture.isNull()) {
+            if (const QImage picture = live->frame(); !picture.isNull() && !live->lost()) {
                 thumbnails_[key] = still_of(picture);
                 stilled_.insert(key);
                 moved = true;
