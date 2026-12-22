@@ -1738,6 +1738,57 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     CHECK(ui.warnings().empty());
 }
 
+// A slot left on Output Default shows its own screen's default, for each kind
+// of theme, under the same words on every screen.
+TEST_CASE("Service Settings shows each output's own themes in the slots left on Output Default",
+          "[ui][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    const QString stage = QStringLiteral("Stage");
+    REQUIRE(facade.library_show().outputSettings()->createOutput(stage)
+                .value(QStringLiteral("error")).toString().isEmpty());
+    auto* themes = facade.library_show().themes();
+    const QString dawn = themes->create(stage, QStringLiteral("song"), QStringLiteral("Dawn"))
+                             .value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(dawn.isEmpty());
+    REQUIRE(themes->setDefault(stage, QStringLiteral("song"), QStringLiteral("theme"), dawn).isEmpty());
+
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(settings != nullptr);
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    const auto slots_shown = [&] {
+        return seventhslide::test::visible_qml_items_of(qobject_cast<QQuickItem*>(settings), "ThemeSlot");
+    };
+    const auto outputs = static_cast<qsizetype>(facade.library_show().session().outputs().size());
+    REQUIRE(outputs >= 2);
+    // Text and background for songs and for Bible, and text for media.
+    REQUIRE(wait_until([&] { return slots_shown().size() == outputs * 5; }, 5000));
+
+    bool stage_song = false;
+    for (const QQuickItem* slot : slots_shown()) {
+        const QString output = slot->property("outputName").toString();
+        const QVariantMap pick = slot->property("pick").toMap();
+        const QString category = pick.value(QStringLiteral("category")).toString();
+        const QString field = pick.value(QStringLiteral("field")).toString();
+        INFO(output.toStdString() << " " << category.toStdString() << " " << field.toStdString());
+        const QString own = themes->categoryDefaults(output).value(category).toMap().value(field).toString();
+        CHECK_FALSE(own.isEmpty());
+        CHECK(slot->property("shownId").toString() == own);
+        CHECK(slot->property("labelText").toString() == pick.value(QStringLiteral("label")).toString());
+        CHECK(slot->property("nameText").toString() == QStringLiteral("Output Default"));
+        stage_song = stage_song || (output == stage && own == dawn);
+    }
+    CHECK(stage_song);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and empties to the "
           "default",
           "[ui][services][audio]")

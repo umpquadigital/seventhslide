@@ -23,11 +23,12 @@ QtObject {
     /// The map being edited. The owner loads it and reads it back to save.
     property var themeMap: ({})
     /// What a slot can take in place of a theme of its own, first the one an
-    /// unset slot means: each ``{id, slotName, caption, label, icon, previous}``,
-    /// with the id stored for it, what a slot shows ("Previous", "Output
+    /// unset slot means: each ``{id, slotName, caption, label, icon, previous,
+    /// outputDefault}``, with the id stored for it, what a slot shows ("Previous", "Output
     /// Default"), the picker tile's name, the words in its frame or the glyph
     /// drawn there in their place (an ``Icons`` name), and whether it takes
-    /// ``previousMap``'s theme or, ``outputDefault``, the output's own.
+    /// ``previousMap``'s theme (``previous``) or the output's own
+    /// (``outputDefault``).
     property var inheritChoices: [{ id: "", slotName: "", caption: "", label: "", previous: false }]
     /// What a slot that takes the previous theme takes, a map of this shape
     /// (the song editor's change before the selected one).
