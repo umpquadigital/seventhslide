@@ -521,8 +521,8 @@ TEST_CASE("Three outputs built together lay out as the snapshot holds", "[layout
     // Slide breaks naming an output that is not built, or one that shows no
     // passage, leave an output making its own.
     auto songs = outputs();
-    songs[2].slide_breaks_from = "out-gone";
+    seventhslide::test::set_look(songs[2], {{"slide_breaks_from", "out-gone"}});
     auto passage = outputs();
-    passage[1].slide_breaks_from = "out-lower";
+    seventhslide::test::set_look(passage[1], {{"slide_breaks_from", "out-lower"}});
     CHECK(first_difference(was, snapshot(songs, passage), "") == std::string{});
 }

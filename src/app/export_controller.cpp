@@ -57,6 +57,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -178,8 +179,8 @@ struct StillEntry {
 
 /// Everything an image export reads, copied off the session and library.
 struct StillsJob {
-    /// The outputs laid out, in order: those exported, after the ``lead_only``
-    /// laid out first only for the slide breaks one of them shows.
+    /// The outputs laid out, in order: those exported, after ``lead_only``
+    /// others laid out because an exported one may show their slides.
     std::vector<model::OutputConfig> outputs;
     std::size_t lead_only = 0;
     std::vector<std::string> theme_priority;
@@ -345,6 +346,17 @@ struct LaidOut {
     return file;
 }
 
+/// Whether a theme of ``oc`` shows another output's slides
+/// (``ThemeBehavior::slide_breaks_from``).
+[[nodiscard]] bool shows_others_slides(const model::OutputConfig& oc)
+{
+    const auto names_one = [](const model::ThemeEntry& entry) {
+        return !theme::read_theme_behavior(entry.style).slide_breaks_from.empty();
+    };
+    return std::ranges::any_of(oc.song_themes, names_one)
+        || std::ranges::any_of(oc.bible_themes, names_one);
+}
+
 /// The outputs, themes and target of an image export: what every one shares.
 /// Empty, or why it cannot start.
 [[nodiscard]] QString prepare_stills(StillsJob& job,
@@ -355,15 +367,13 @@ struct LaidOut {
     if (output_id.isEmpty()) {
         job.outputs = session.outputs();
     } else if (const auto* oc = model::find_output_by_id(session.outputs(), output_id.toStdString())) {
-        job.outputs = {*oc};
-        // One showing another's slide breaks is laid out beside it, as it plays.
-        const auto* lead = oc->slide_breaks_from.empty()
-                               ? nullptr
-                               : model::find_output_by_id(session.outputs(), oc->slide_breaks_from);
-        if (lead != nullptr && lead->slide_breaks_from.empty()) {
-            job.outputs.insert(job.outputs.begin(), *lead);
-            job.lead_only = 1;
+        // One showing another's slides is laid out beside the others, as it plays.
+        if (shows_others_slides(*oc)) {
+            std::ranges::copy_if(session.outputs(), std::back_inserter(job.outputs),
+                                 [oc](const auto& other) { return &other != oc; });
         }
+        job.lead_only = job.outputs.size();
+        job.outputs.push_back(*oc);
     } else {
         return refusal::output_gone();
     }

@@ -101,8 +101,8 @@ class SlideObjectsSession final : public QObject {
     Q_PROPERTY(QString selectedType READ selectedType NOTIFY selectionChanged)
     /// Which controls change how the selected object paints, by
     /// theme::ObjectControls' names (runs, weight, font, color, align, fit,
-    /// shape, clock, indicator, effects, fill), and for its fit_type, shrink
-    /// and grow; all off with nothing selected.
+    /// shape, clock, indicator, effects, fill), with shrink and grow for
+    /// fit_type; all off with nothing selected.
     Q_PROPERTY(QVariantMap supports READ supports NOTIFY selectionChanged)
     /// The span each number property of the selection is held to, by its
     /// name in ``selection``: {min, max}, in the units ``selection`` reads
@@ -555,6 +555,10 @@ public:
 
     Q_INVOKABLE void setTags(const QStringList& tags);
     Q_INVOKABLE void setSetting(const QString& key, const QVariant& value);
+    /// How the lyrics or the passage break into slides: fit | fixed | output,
+    /// ``output_id`` the one followed (theme::set_slide_breaks). What it is now
+    /// is ``slide_breaks`` in ``settings``.
+    Q_INVOKABLE void setSlideBreaks(const QString& breaks, const QString& output_id = {});
     /// The context being edited's transition (``type``: cut | fade |
     /// fade_through_black | push | wipe | split | zoom | cover | reveal; its
     /// length; ``direction`` as setSlideTransition's): each content type's is

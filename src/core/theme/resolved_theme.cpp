@@ -107,8 +107,8 @@ void project_boxes(ResolvedTheme& theme)
             project_song(theme.song, el);
         }
     }
-    // With the active lines alone, those a title slide shows ahead are set in
-    // the active line's type too.
+    // With ``active_lines_only``, the lines a title slide shows ahead use the
+    // active line's type.
     if (theme.behavior.active_lines_only) {
         theme.song.other_lines = theme.song.active_line;
     }
@@ -193,6 +193,37 @@ LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept
     return key == to_string(LiveSignalLoss::Clear) ? LiveSignalLoss::Clear : LiveSignalLoss::Hold;
 }
 
+std::string_view to_string(SlideBreaks breaks) noexcept
+{
+    switch (breaks) {
+    case SlideBreaks::Fixed:
+        return "fixed";
+    case SlideBreaks::Output:
+        return "output";
+    case SlideBreaks::Fit:
+        break;
+    }
+    return "fit";
+}
+
+SlideBreaks slide_breaks_from_string(std::string_view key) noexcept
+{
+    for (const auto breaks : {SlideBreaks::Fixed, SlideBreaks::Output}) {
+        if (key == to_string(breaks)) {
+            return breaks;
+        }
+    }
+    return SlideBreaks::Fit;
+}
+
+SlideBreaks ThemeBehavior::slide_breaks() const noexcept
+{
+    if (!slide_breaks_from.empty()) {
+        return SlideBreaks::Output;
+    }
+    return follow_lines > 0 ? SlideBreaks::Fixed : SlideBreaks::Fit;
+}
+
 ThemeBehavior read_theme_behavior(const nlohmann::json& style)
 {
     ThemeBehavior behavior;
@@ -222,6 +253,10 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
         json::bool_or(style, "prevent_mixed_active", behavior.prevent_mixed_active);
     behavior.show_title_slides =
         json::bool_or(style, "show_title_slides", behavior.show_title_slides);
+    behavior.slide_breaks_from = json::str_or(style, "slide_breaks_from");
+    if (!behavior.slide_breaks_from.empty()) {
+        behavior.follow_lines = 0;
+    }
     behavior.title_slide_show_lines =
         json::bool_or(style, "title_slide_show_lines", behavior.title_slide_show_lines);
     behavior.verse_gap =
@@ -250,6 +285,23 @@ void set_context_transition(nlohmann::json& style,
         all[std::string(to_string(c))] = behavior.transition(c);
     }
     style[std::string(k_transitions_key)] = std::move(all);
+}
+
+void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id)
+{
+    if (!style.is_object()) {
+        style = nlohmann::json::object();
+    }
+    if (breaks == SlideBreaks::Output) {
+        style["slide_breaks_from"] = output_id;
+        return;
+    }
+    style.erase("slide_breaks_from");
+    if (breaks == SlideBreaks::Fit) {
+        style.erase("follow_lines");
+    } else if (read_theme_behavior(style).follow_lines == 0) {
+        style["follow_lines"] = k_default_follow_lines;
+    }
 }
 
 layout::BackgroundFill ThemeBackground::fill() const

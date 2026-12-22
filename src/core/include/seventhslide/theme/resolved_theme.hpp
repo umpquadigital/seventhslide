@@ -101,6 +101,21 @@ enum class LiveSignalLoss {
 /// What ``key`` names; anything else reads as Hold.
 [[nodiscard]] LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept;
 
+/// How a theme's lyrics or passage break into slides.
+enum class SlideBreaks {
+    /// As many lines as fit the box.
+    Fit,
+    /// ``ThemeBehavior::follow_lines`` lines a slide.
+    Fixed,
+    /// As on the output ``ThemeBehavior::slide_breaks_from`` names.
+    Output,
+};
+
+/// ``"fit"`` / ``"fixed"`` / ``"output"``.
+[[nodiscard]] std::string_view to_string(SlideBreaks breaks) noexcept;
+/// What ``key`` names; anything else reads as Fit.
+[[nodiscard]] SlideBreaks slide_breaks_from_string(std::string_view key) noexcept;
+
 /// What is stored on the text theme, not on any one element: layout policy,
 /// what a lost live source shows, and the transition of each content type.
 struct ThemeBehavior {
@@ -114,12 +129,19 @@ struct ThemeBehavior {
     /// its items comes in, in ``k_content_contexts`` order.
     std::array<model::Transition, std::size(k_content_contexts)> transitions{};
     bool fluid_slides = false;
+    /// The lines active on each slide; 0 when no fixed number is, as when the
+    /// slides are another output's.
     int follow_lines = 0;
     LiveSignalLoss live_signal_loss = LiveSignalLoss::Hold;
     bool prevent_mixed_active = false;
     bool show_title_slides = true;
+    /// The ``id`` of the output whose slides the lyrics or the passage show,
+    /// broken as they are there; empty for none.
+    std::string slide_breaks_from;
     bool title_slide_show_lines = true;
     int verse_gap = 0;
+
+    [[nodiscard]] SlideBreaks slide_breaks() const noexcept;
 
     /// ``ctx``'s transition (``settings_context``: Titles is the Song's).
     [[nodiscard]] const model::Transition& transition(ElementContext ctx) const noexcept;
@@ -180,6 +202,7 @@ struct ResolvedTheme {
 
 /// The spans read_theme_behavior holds its numbers to.
 inline constexpr canvas::Range k_follow_lines_range{0, 20};
+inline constexpr int k_default_follow_lines = 2;
 /// In canvas pixels, which a theme fitted to a larger canvas scales.
 inline constexpr canvas::Range k_verse_gap_range{0, geom::k_max_canvas.height};
 inline constexpr canvas::Range k_balance_strength_range{0, 100};
@@ -198,6 +221,11 @@ inline constexpr canvas::Range k_balance_strength_range{0, 100};
 void set_context_transition(nlohmann::json& style,
                             ElementContext ctx,
                             const model::Transition& spec);
+
+/// Have ``style`` break slides as ``breaks`` says: ``output_id``'s for Output,
+/// and for Fixed the number of lines it last had, else
+/// ``k_default_follow_lines``.
+void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id = {});
 
 /// The same for a background theme's fill and fade.
 [[nodiscard]] ThemeBackground read_theme_background(const nlohmann::json& style);

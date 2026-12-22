@@ -958,6 +958,37 @@ namespace {
     return oc;
 }
 
+/// Have ``oc``'s song and Bible themes show the slides of output ``id``.
+void show_slides_of(OutputConfig& oc, const std::string& id)
+{
+    seventhslide::test::set_look(oc, {{"slide_breaks_from", id}});
+}
+
+/// Output "stage", a line a slide, with a song theme "own" that breaks its own
+/// slides and one "led" that shows output "main"'s.
+[[nodiscard]] OutputConfig stage_with_own_and_led()
+{
+    auto stage = song_box("stage", 1800, 1);
+    auto led = stage;
+    show_slides_of(led, "main");
+    stage.song_themes.front().id = "own";
+    stage.song_themes.push_back(led.song_themes.front());
+    stage.song_themes.back().id = "led";
+    return stage;
+}
+
+/// A song's theme map whose chips TH1, TH2, ... in ``order`` pick ``themes``
+/// on output "stage".
+[[nodiscard]] json stage_theme_chips(const std::string& order, const std::vector<std::string>& themes)
+{
+    json chips = json::object();
+    for (std::size_t i = 0; i < themes.size(); ++i) {
+        chips["TH" + std::to_string(i + 1)] = {{"stage", {{"song", {{"theme", themes[i]}}}}}};
+    }
+    json arrangement = {{"id", "a1"}, {"name", "Default"}, {"order", order}, {"chips", chips}};
+    return {{"active", "a1"}, {"arrangements", json::array({std::move(arrangement)})}};
+}
+
 }  // namespace
 
 // One cursor drives every output, so every output must walk the same
@@ -1047,22 +1078,22 @@ TEST_CASE("A song output shows the slides of the output it takes its breaks from
     const auto alone = build_slides(in, measurer);
     in.outputs = {main, stage};
     const auto own = build_slides(in, measurer);
-    stage.slide_breaks_from = "main";
+    show_slides_of(stage, "main");
     in.outputs = {stage, main};
     const auto led = build_slides(in, measurer);
 
     // Breaking its own, the narrow stage cuts the long line into parts that
     // the main screen walks too.
     REQUIRE(own.player.total_lines > alone.player.total_lines);
-    CHECK_FALSE(own.outputs[1].follows_breaks);
+    CHECK_FALSE(own.outputs[1].follows_breaks(0));
 
     const auto& stage_rt = led.outputs[0];
     const auto& main_rt = led.outputs[1];
     CHECK(led.player.all_lines == alone.player.all_lines);
     CHECK(main_rt.layout.groups == alone.outputs[0].layout.groups);
     CHECK(main_rt.line_to_slide == alone.outputs[0].line_to_slide);
-    CHECK_FALSE(main_rt.follows_breaks);
-    CHECK(stage_rt.follows_breaks);
+    CHECK_FALSE(main_rt.follows_breaks(0));
+    CHECK(stage_rt.follows_breaks(0));
     CHECK(stage_rt.line_to_slide == main_rt.line_to_slide);
     CHECK(slide_lines(stage_rt) == slide_lines(main_rt));
     REQUIRE(stage_rt.layout.groups.size() == main_rt.layout.groups.size());
@@ -1071,20 +1102,107 @@ TEST_CASE("A song output shows the slides of the output it takes its breaks from
     }
 
     // One that takes its breaks from an output not built (off here), from
-    // one that takes another's, or from one that shows no lyrics, breaks its
+    // one that follows it back, or from one that shows no lyrics, breaks its
     // own.
     in.outputs = {stage};
-    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks);
+    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks(0));
     auto other = main;
-    other.slide_breaks_from = "stage";
+    show_slides_of(other, "stage");
     in.outputs = {stage, other};
-    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks);
+    CHECK_FALSE(build_slides(in, measurer).outputs[0].follows_breaks(0));
     auto hidden = main;
     seventhslide::test::set_look(hidden, {{"show_lyrics", false}});
     in.outputs = {stage, hidden};
     const auto unled = build_slides(in, measurer);
-    CHECK_FALSE(unled.outputs[0].follows_breaks);
+    CHECK_FALSE(unled.outputs[0].follows_breaks(0));
     CHECK(unled.outputs[0].line_to_slide != unled.outputs[1].line_to_slide);
+}
+
+TEST_CASE("An output shows the slides at the end of a chain of outputs", "[slides][song][slide_breaks]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.verse_order = "v1";
+    in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four";
+    auto band = song_box("band", 1800, 1);
+    auto stage = song_box("stage", 1800, 4);
+    auto main = song_box("main", 1800, 2);
+    show_slides_of(band, "stage");
+    show_slides_of(stage, "main");
+    // A theme copied from another output may name its own.
+    show_slides_of(main, "main");
+    in.outputs = {band, stage, main};
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs[2].slide_count() == 2);
+    CHECK_FALSE(built.outputs[2].follows_breaks(0));
+    CHECK(slide_lines(built.outputs[0]) == slide_lines(built.outputs[2]));
+    CHECK(slide_lines(built.outputs[1]) == slide_lines(built.outputs[2]));
+
+    // Main shows no lyrics: Stage breaks its own, and Band shows those.
+    seventhslide::test::set_look(in.outputs[2], {{"show_lyrics", false}});
+    const auto two = build_slides(in, measurer);
+    CHECK_FALSE(two.outputs[1].follows_breaks(0));
+    CHECK(two.outputs[0].follows_breaks(0));
+    CHECK(two.outputs[0].slide_count() == 1);
+    CHECK(slide_lines(two.outputs[0]) == slide_lines(two.outputs[1]));
+
+    // A loop: each breaks its own.
+    in.outputs = {band, stage, main};
+    show_slides_of(in.outputs[2], "stage");
+    for (const auto& rt : build_slides(in, measurer).outputs) {
+        CHECK_FALSE(rt.follows_breaks(0));
+    }
+}
+
+TEST_CASE("A song output stays on another's empty slide until it has a line of its own",
+          "[slides][song][slide_breaks][theme_chips][chords]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.lyrics = "---[Verse:1]---\nFirst line\n[G] [D] [Em]\n"
+                     "---[Verse:2]---\n[G] [D] [Em]\nSecond line";
+    in.song.verse_order = "TH1 v1 TH2 v2";
+    in.song.theme_map = stage_theme_chips(in.song.verse_order, {"led", "own"});
+    auto main = song_box("main", 1800, 1);
+    seventhslide::test::set_look(main, {{"show_chords", true}});
+    in.outputs = {stage_with_own_and_led(), main};
+    const auto built = build_slides(in, measurer);
+    CHECK(slide_lines(built.outputs[0])
+          == std::vector<std::vector<std::string>>{{"First line"}, {}, {"Second line"}});
+    CHECK(built.outputs[0].line_to_slide == std::vector<int>{0, 1, 1, 2});
+}
+
+TEST_CASE("A song output shows another's slides while its theme says so",
+          "[slides][song][slide_breaks][theme_chips]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "T";
+    in.song.lyrics = "---[Verse:1]---\nA one\nA two\nA three\nA four\n"
+                     "---[Verse:2]---\nB one\nB two\nB three\nB four\n"
+                     "---[Verse:3]---\nC one\nC two\nC three\nC four";
+    in.song.verse_order = "TH1 v1 TH2 v2 TH3 v3";
+    in.song.theme_map = stage_theme_chips(in.song.verse_order, {"own", "led", "own"});
+    in.outputs = {stage_with_own_and_led(), song_box("main", 1800, 4)};
+    const auto built = build_slides(in, measurer);
+    const auto& stage_rt = built.outputs[0];
+    CHECK(slide_lines(stage_rt)
+          == std::vector<std::vector<std::string>>{{"A one"}, {"A two"}, {"A three"}, {"A four"},
+                                                   {"B one", "B two", "B three", "B four"},
+                                                   {"C one"}, {"C two"}, {"C three"}, {"C four"}});
+    CHECK(stage_rt.line_to_slide == std::vector<int>{0, 1, 2, 3, 4, 4, 4, 4, 5, 6, 7, 8});
+    CHECK(built.outputs[1].line_to_slide == std::vector<int>{0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2});
+    CHECK_FALSE(stage_rt.follows_breaks(3));
+    CHECK(stage_rt.follows_breaks(4));
+    CHECK_FALSE(stage_rt.follows_breaks(5));
 }
 
 TEST_CASE("A song output showing another's slides splits a line where that one does",
@@ -1100,7 +1218,7 @@ TEST_CASE("A song output showing another's slides splits a line where that one d
                      "certainly not fit in the small lower third box at all, it keeps going "
                      "and going and going.\nLine three\nLine four\nLine five";
     auto stage = song_box("stage", 1800, 4);
-    stage.slide_breaks_from = "main";
+    show_slides_of(stage, "main");
 
     SECTION("the one it shows splits it: it shows the parts, on that one's slides")
     {
@@ -1126,35 +1244,6 @@ TEST_CASE("A song output showing another's slides splits a line where that one d
     }
 }
 
-TEST_CASE("A song output showing another's slides fills its room with what follows",
-          "[slides][song][slide_breaks][follow]")
-{
-    ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "T";
-    in.song.verse_order = "v1";
-    in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four";
-    auto stage = song_box("stage", 1800, 4);
-    seventhslide::test::set_look(stage, {{"follow_lines", 1}});
-    stage.slide_breaks_from = "main";
-    in.outputs = {song_box("main", 1800, 1), stage};
-    const auto built = build_slides(in, measurer);
-    const auto& stage_rt = built.outputs[1];
-    REQUIRE(stage_rt.layout.groups.size() == built.outputs[0].layout.groups.size());
-    // The main screen's one line, then the lines after it, following.
-    const auto& first = stage_rt.layout.groups.at(0);
-    CHECK(first.active_count == 1);
-    CHECK(first.indices.size() > 1);
-    CHECK(stage_rt.line_to_slide == built.outputs[0].line_to_slide);
-
-    // A theme showing its active lines only adds none.
-    seventhslide::test::set_look(in.outputs[1], {{"follow_lines", 1}, {"active_lines_only", true}});
-    const auto alone = build_slides(in, measurer);
-    CHECK(alone.outputs[1].layout.groups.at(0).indices == std::vector<int>{0});
-}
-
 TEST_CASE("A song output showing another's slides shows its own chords on them",
           "[slides][song][slide_breaks][chords]")
 {
@@ -1167,7 +1256,7 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
     in.song.lyrics = "---[Verse:1]---\n[G]First line\n[G] [D] [Em]\nSecond line";
     auto band = song_box("band", 1800, 1);
     seventhslide::test::set_look(band, {{"show_chords", true}});
-    band.slide_breaks_from = "main";
+    show_slides_of(band, "main");
     in.outputs = {song_box("main", 1800, 1), band};
     const auto built = build_slides(in, measurer);
     const auto& main_rt = built.outputs[0];
@@ -1214,7 +1303,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     const auto alone = build_slides(in, measurer);
     in.outputs = {main, stage};
     const auto own = build_slides(in, measurer);
-    stage.slide_breaks_from = "main";
+    show_slides_of(stage, "main");
     in.outputs = {stage, main};
     const auto led = build_slides(in, measurer);
 
@@ -1225,7 +1314,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     CHECK(led.player.all_lines == alone.player.all_lines);
     CHECK(main_rt.slide_texts == alone.outputs[0].slide_texts);
     CHECK(main_rt.line_to_slide == alone.outputs[0].line_to_slide);
-    CHECK(stage_rt.follows_breaks);
+    CHECK(stage_rt.follows_breaks(0));
     CHECK(stage_rt.slide_texts == main_rt.slide_texts);
     CHECK(stage_rt.line_to_slide == main_rt.line_to_slide);
 
@@ -1234,7 +1323,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     seventhslide::test::set_look(stage, {{"show_bible_text", false}});
     in.outputs = {stage, main};
     const auto hidden = build_slides(in, measurer);
-    CHECK(hidden.outputs[0].follows_breaks);
+    CHECK(hidden.outputs[0].follows_breaks(0));
     CHECK(hidden.outputs[0].slide_count() == main_rt.slide_count());
     CHECK(hidden.outputs[0].line_to_slide == main_rt.line_to_slide);
     CHECK_FALSE(hidden.outputs[0].bible_plan.verses.empty());
@@ -1245,7 +1334,7 @@ TEST_CASE("A Bible output shows the slides of the output it takes its breaks fro
     seventhslide::test::set_look(blank_main, {{"show_bible_text", false}});
     in.outputs = {stage, blank_main};
     const auto unled = build_slides(in, measurer);
-    CHECK_FALSE(unled.outputs[0].follows_breaks);
+    CHECK_FALSE(unled.outputs[0].follows_breaks(0));
     CHECK(unled.outputs[0].slide_count() > main_rt.slide_count());
 }
 
@@ -1260,7 +1349,7 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     in.song.verse_order = "v1";
     in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four";
     auto stage = song_box("stage", 1800, 2);
-    stage.slide_breaks_from = "main";
+    show_slides_of(stage, "main");
     in.outputs = {song_box("main", 1800, 4), stage};
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[1].layout.groups.at(0).indices.size() == 4);
@@ -1288,7 +1377,7 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
 
     // A slide that fits keeps its type.
     auto roomy = song_box("stage", 1800, 4);
-    roomy.slide_breaks_from = "main";
+    show_slides_of(roomy, "main");
     in.outputs = {song_box("main", 1800, 4), roomy};
     const auto fits = build_slides(in, measurer);
     const auto roomy_frame = frame_of(fits.outputs[1]);
@@ -1313,7 +1402,7 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     passage.bible.verses = {{16, "For God so loved the world that He gave His only begotten "
                                  "Son, that whoever believes in Him should not perish."}};
     auto small = bible_box("stage", 600, 60);
-    small.slide_breaks_from = "main";
+    show_slides_of(small, "main");
     passage.outputs = {bible_box("main", 1600, 240), small};
     const auto verses = build_slides(passage, measurer);
     seventhslide::scene::SceneFrameRequest req{verses.outputs[1], SceneMode::Bible, 1920, 1080, 0, {}};

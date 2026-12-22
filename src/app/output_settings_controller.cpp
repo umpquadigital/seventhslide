@@ -64,14 +64,6 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
     m.insert(QStringLiteral("exemptFromGlobalBlank"), oc->exempt_from_global_blank);
     m.insert(QStringLiteral("exemptFromGlobalFreeze"), oc->exempt_from_global_freeze);
     m.insert(QStringLiteral("icon"), QString::fromStdString(oc->icon));
-    m.insert(QStringLiteral("slideBreaksFrom"), QString::fromStdString(oc->slide_breaks_from));
-    QStringList shown_by;
-    for (const auto& other : session_.outputs()) {
-        if (!oc->id.empty() && other.slide_breaks_from == oc->id) {
-            shown_by.push_back(QString::fromStdString(other.name));
-        }
-    }
-    m.insert(QStringLiteral("slideBreaksShownBy"), shown_by);
     m.insert(QStringLiteral("audioFades"),
              QVariantMap{{QStringLiteral("fade_in_ms"), oc->audio_fades.fade_in_ms},
                          {QStringLiteral("fade_out_ms"), oc->audio_fades.fade_out_ms},
@@ -120,9 +112,6 @@ try {
     }
     if (fields.contains(QStringLiteral("icon"))) {
         general.icon = field("icon").toString().toStdString();
-    }
-    if (fields.contains(QStringLiteral("slideBreaksFrom"))) {
-        general.slide_breaks_from = field("slideBreaksFrom").toString().toStdString();
     }
     if (fields.contains(QStringLiteral("audioFades"))) {
         // Each field it sets over the output's own; each clamped.
@@ -206,23 +195,6 @@ QStringList OutputSettingsController::iconIds() const
     QStringList out;
     for (const auto icon : model::k_output_icons) {
         out.push_back(QString::fromUtf8(icon));
-    }
-    return out;
-}
-
-QVariantList OutputSettingsController::slideBreakSources(const QString& output_name) const
-{
-    const auto& outputs = session_.outputs();
-    const auto index = model::find_output_index(outputs, output_name.toStdString());
-    QVariantList out;
-    if (!index) {
-        return out;
-    }
-    for (std::size_t i = 0; i < outputs.size(); ++i) {
-        if (i != *index && model::slide_break_problem(outputs, *index, outputs[i].id).empty()) {
-            out.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(outputs[i].id)},
-                                      {QStringLiteral("name"), QString::fromStdString(outputs[i].name)}});
-        }
     }
     return out;
 }

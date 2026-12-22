@@ -44,6 +44,7 @@ inline constexpr std::string_view k_song_theme_keys[] = {
     "follow_lines",
     "prevent_mixed_active",
     "show_title_slides",
+    "slide_breaks_from",
     "title_slide_show_lines",
     "transitions",
     "verse_gap",
@@ -52,6 +53,7 @@ inline constexpr std::string_view k_song_theme_keys[] = {
 inline constexpr std::string_view k_bible_theme_keys[] = {
     "bible_fluid_verses",
     "elements",
+    "slide_breaks_from",
     "transitions",
 };
 

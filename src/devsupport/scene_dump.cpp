@@ -39,6 +39,7 @@ nlohmann::json serialize_resolved_style(const theme::ResolvedTheme& theme)
         {"live_signal_loss", theme::to_string(b.live_signal_loss)},
         {"prevent_mixed_active", b.prevent_mixed_active},
         {"show_title_slides", b.show_title_slides},
+        {"slide_breaks_from", b.slide_breaks_from},
         {"title_slide_show_lines", b.title_slide_show_lines},
         {"verse_gap", b.verse_gap},
         {"background_type", layout::to_string(bg.type)},

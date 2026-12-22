@@ -171,31 +171,7 @@ OutputGeneral output_general(const OutputConfig& oc)
             .exempt_from_global_blank = oc.exempt_from_global_blank,
             .exempt_from_global_freeze = oc.exempt_from_global_freeze,
             .icon = oc.icon,
-            .audio_fades = oc.audio_fades,
-            .slide_breaks_from = oc.slide_breaks_from};
-}
-
-std::string slide_break_problem(const std::vector<OutputConfig>& outputs,
-                                std::size_t index,
-                                std::string_view id)
-{
-    if (id.empty() || index >= outputs.size()) {
-        return {};
-    }
-    const auto* source = find_output_by_id(outputs, id);
-    if (source == nullptr || source == &outputs[index]) {
-        return "There is no such output to take slide breaks from.";
-    }
-    if (!source->slide_breaks_from.empty()) {
-        return source->name + " takes its slide breaks from another output.";
-    }
-    const auto& self = outputs[index].id;
-    for (const auto& oc : outputs) {
-        if (!self.empty() && oc.slide_breaks_from == self) {
-            return oc.name + " takes its slide breaks from this output.";
-        }
-    }
-    return {};
+            .audio_fades = oc.audio_fades};
 }
 
 OutputMutationResult update_output_settings(OutputConfig& oc,
@@ -205,9 +181,6 @@ OutputMutationResult update_output_settings(OutputConfig& oc,
 {
     OutputMutationResult r;
     r.message = geom::canvas_size_problem({general.canvas_width, general.canvas_height});
-    if (r.message.empty() && general.slide_breaks_from != oc.slide_breaks_from) {
-        r.message = slide_break_problem(all, index, general.slide_breaks_from);
-    }
     if (!r.message.empty()) {
         return r;
     }
@@ -220,7 +193,6 @@ OutputMutationResult update_output_settings(OutputConfig& oc,
     oc.exempt_from_global_freeze = general.exempt_from_global_freeze;
     oc.icon = normalize_output_icon(general.icon);
     oc.audio_fades = AudioFades::from_json(general.audio_fades.to_json());
-    oc.slide_breaks_from = std::move(general.slide_breaks_from);
     r.ok = true;
     r.name = oc.name;
     r.id = oc.id;
@@ -237,11 +209,6 @@ OutputMutationResult remove_output(std::vector<OutputConfig>& outputs, std::size
     r.name = outputs[index].name;
     r.id = outputs[index].id;
     outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
-    for (auto& oc : outputs) {
-        if (oc.slide_breaks_from == r.id) {
-            oc.slide_breaks_from.clear();
-        }
-    }
     r.ok = true;
     return r;
 }

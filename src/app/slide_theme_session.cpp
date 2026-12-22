@@ -120,6 +120,17 @@ void SlideThemeSession::setSetting(const QString& key, const QVariant& value)
     commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
+void SlideThemeSession::setSlideBreaks(const QString& breaks, const QString& output_id)
+{
+    if (!owner_.text_theme_mode()) {
+        return;
+    }
+    auto style = owner_.theme_editor_.design().style;
+    theme::set_slide_breaks(style, theme::slide_breaks_from_string(breaks.toStdString()),
+                            output_id.toStdString());
+    commit(owner_.theme_editor_.set_style(std::move(style)));
+}
+
 void SlideThemeSession::setContextTransition(const QString& type, int duration_ms,
                                              const QString& direction)
 {

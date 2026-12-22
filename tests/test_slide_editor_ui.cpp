@@ -941,6 +941,93 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
 
 }
 
+TEST_CASE("A lyrics or passage box's slides break to fit, by count or as another output's",
+          "[ui][slide-editor][slide_breaks]")
+{
+    EditorWindow w;
+    const auto offered = [&w](const char* name) {
+        return qobject_cast<QQuickItem*>(w.control(name))->isVisible();
+    };
+    const auto choices = [&w](const char* name) {
+        QStringList out;
+        for (const auto& option : w.control(name)->property("options").toList()) {
+            out.push_back(option.toMap().value(QStringLiteral("value")).toString());
+        }
+        return out;
+    };
+    const auto setting = [&w](const char* key) {
+        return w.edit()->theme()->settings().value(QString::fromLatin1(key));
+    };
+    const QString fit = QStringLiteral("fit");
+    const QString fixed = QStringLiteral("fixed");
+    const QString output = QStringLiteral("output");
+    w.open_theme("song");
+    w.objects()->selectObject(QStringLiteral("te_lyrics"));
+    CHECK(w.shown("sideSongBreaks").toString() == fit);
+    CHECK(offered("sideFluid"));
+    CHECK_FALSE(offered("sideFollowLines"));
+    CHECK_FALSE(offered("sideSongBreaksOutput"));
+    CHECK(choices("sideSongBreaks") == QStringList{fit, fixed});  // no other output
+
+    auto* outputs = w.facade.library_show().outputSettings();
+    QStringList ids;
+    for (const auto& name : {QStringLiteral("Stage"), QStringLiteral("Band")}) {
+        REQUIRE(outputs->createOutput(name).contains(QStringLiteral("name")));
+        ids.push_back(outputs->getOutputSettings(name).value(QStringLiteral("id")).toString());
+    }
+    CHECK(choices("sideSongBreaks") == QStringList{fit, fixed, output});
+
+    w.pick("sideSongBreaks", fixed);
+    CHECK(offered("sideFollowLines"));
+    CHECK(offered("sideActiveLinesOnly"));
+    CHECK(offered("sideNoMixedTops"));
+    CHECK(setting("follow_lines").toInt() == 2);
+    // Picked again, it keeps its count.
+    w.commit("sideFollowLines", 3);
+    w.pick("sideSongBreaks", fixed);
+    CHECK(setting("follow_lines").toInt() == 3);
+
+    w.pick("sideSongBreaks", output);
+    CHECK(offered("sideSongBreaksOutput"));
+    CHECK_FALSE(offered("sideFollowLines"));
+    CHECK_FALSE(offered("sideNoMixedTops"));
+    CHECK(offered("sideFluid"));  // the gap between verses needs it
+    CHECK(choices("sideSongBreaksOutput") == ids);
+    CHECK(setting("slide_breaks_from").toString() == ids[0]);
+    CHECK(setting("follow_lines").toInt() == 0);
+    // One step to undo.
+    REQUIRE(w.edit()->undo().isEmpty());
+    CHECK(w.shown("sideSongBreaks").toString() == fixed);
+    CHECK(setting("follow_lines").toInt() == 3);
+    REQUIRE(w.edit()->redo().isEmpty());
+
+    w.pick("sideSongBreaksOutput", ids[1]);
+    REQUIRE(w.edit()->save().isEmpty());
+    const auto& main = w.facade.library_show().session().outputs().front();
+    CHECK(main.song_themes.front().style.value("slide_breaks_from", "") == ids[1].toStdString());
+
+    // An output that is gone is still shown as followed, to pick another.
+    w.open_theme("song");
+    w.objects()->selectObject(QStringLiteral("te_lyrics"));
+    CHECK(w.shown("sideSongBreaksOutput").toString() == ids[1]);
+    w.edit()->theme()->setSetting(QStringLiteral("slide_breaks_from"), QStringLiteral("out-gone"));
+    CHECK(w.shown("sideSongBreaks").toString() == output);
+    CHECK(choices("sideSongBreaksOutput") == QStringList{QStringLiteral("out-gone")} + ids);
+    w.pick("sideSongBreaks", fit);
+    CHECK(setting("slide_breaks_from").toString().isEmpty());
+    CHECK(choices("sideSongBreaksOutput") == ids);
+
+    // Each theme's own; a passage has no lines to count.
+    w.open_theme("bible");
+    w.objects()->selectObject(QStringLiteral("te_bible_text"));
+    REQUIRE(w.state->property("selBinding").toString() == QStringLiteral("bible_text"));
+    CHECK(w.shown("sideBibleBreaks").toString() == fit);
+    CHECK(choices("sideBibleBreaks") == QStringList{fit, output});
+    w.pick("sideBibleBreaks", output);
+    CHECK(offered("sideBibleBreaksOutput"));
+    CHECK(w.shown("sideBibleBreaksOutput").toString() == ids[0]);
+}
+
 TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[ui][slide-editor][upcoming]")
 {
     EditorWindow w;
