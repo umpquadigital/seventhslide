@@ -55,6 +55,12 @@
           "type": "int"
         },
         {
+          "description": "The build on the line, counted from 0, gone to at once.",
+          "name": "step",
+          "required": false,
+          "type": "int"
+        },
+        {
           "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
           "name": "stack",
           "required": false,
@@ -71,7 +77,7 @@
           ]
         }
       ],
-      "description": "Go to a line, or to a picture in a picture folder.",
+      "description": "Go to a line, or to a picture in a picture folder, or to a build on a line.",
       "name": "slide.goTo",
       "scope": "control"
     },
@@ -760,6 +766,32 @@
       ],
       "description": "Play an item. A divider is refused.",
       "name": "rundown.play",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play the item after the one live on a stack: the next one in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there.",
+      "name": "rundown.next",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Play the item before the one live on a stack: the one before it in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there.",
+      "name": "rundown.previous",
       "scope": "control"
     },
     {

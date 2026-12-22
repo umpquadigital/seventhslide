@@ -123,6 +123,8 @@ enum class Command {
     ServiceDelete,
     // The open service's rundown
     RundownPlay,
+    RundownNext,
+    RundownPrevious,
     RundownAddSong,
     RundownAddBible,
     RundownAddFreeform,

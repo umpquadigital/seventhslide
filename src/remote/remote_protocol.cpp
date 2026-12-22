@@ -74,8 +74,11 @@ std::vector<CommandSpec> build_table()
          "Go back one slide or build. At the start, nothing happens.", k_nav},
         {C::SlideGoTo, "slide.goTo",
          {{"line", A::Int, true, "The line, or the picture in a picture folder, counted from 0."},
+          {"step", A::Int, false,
+           "The build on the line, counted from 0, gone to at once."},
           at_stack, side},
-         Scope::Control, "Go to a line, or to a picture in a picture folder.", k_nav},
+         Scope::Control,
+         "Go to a line, or to a picture in a picture folder, or to a build on a line.", k_nav},
         {C::PlaybackPlay, "playback.play", {at_stack, side}, Scope::Control,
          "Play the video or sound.", k_media},
         {C::PlaybackPause, "playback.pause", {at_stack, side}, Scope::Control, "Pause it.",
@@ -195,6 +198,14 @@ std::vector<CommandSpec> build_table()
         {C::RundownPlay, "rundown.play",
          {item, {"line", A::Int, false, "The line to start at, counted from 0."}},
          Scope::Control, "Play an item. A divider is refused.", everything},
+        {C::RundownNext, "rundown.next", {at_stack}, Scope::Control,
+         "Play the item after the one live on a stack: the next one in the rundown that "
+         "plays there, past dividers. Refused when there is none, or when nothing of the "
+         "service is live there.", everything},
+        {C::RundownPrevious, "rundown.previous", {at_stack}, Scope::Control,
+         "Play the item before the one live on a stack: the one before it in the rundown "
+         "that plays there, past dividers. Refused when there is none, or when nothing of the "
+         "service is live there.", everything},
         {C::RundownAddSong, "rundown.addSong",
          {{"song", A::String, true, "The song's id."}, index}, Scope::Rundown, "Add a song.",
          k_rundown},

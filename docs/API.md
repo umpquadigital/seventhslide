@@ -405,9 +405,10 @@ how you ask:
 
 For commands:
 
-- `slide.*`, `playback.*`, `webPage.back` and `webPage.reload` work the
-  connection's tab on a WebSocket, and the console's tab over HTTP. With
-  `stack`, they work that stack, and no tab moves.
+- `slide.*`, `playback.*`, `webPage.back`, `webPage.reload`,
+  `rundown.next` and `rundown.previous` work the connection's tab on a
+  WebSocket, and the console's tab over HTTP. With `stack`, they work that
+  stack, and no tab moves.
 - The commands that play something (`song.play`, `video.play` and so on) send
   it to `stack`. Without it, it goes where the console would send it: to the
   stack the operator chose in Send to, or else to the stack that kind of
@@ -730,7 +731,20 @@ services and their items. A token runs the commands its scopes allow
 
 **Slides.** `slide.next` at the last slide and `slide.previous` at the first
 do nothing, and are not refused. They are answered the same where nothing is
-live. `slide.goTo` is refused for a line that is not there.
+live. `slide.goTo` is refused for a line that is not there. `slide.goTo`
+with `step` goes to that build of the line, at once, as a click on the
+console's build marks does. It is refused for a build the line does not have.
+A picture has no builds, but takes a `step` of 0, as the state gives it.
+
+**Next and previous item.** `rundown.next` plays the item after the one live
+on the stack: the next item of the open service that plays on that stack.
+Dividers, and items that play on other stacks, are passed over. It plays the
+item as `rundown.play` would, so on a stack with a Preview it is cued, and
+until `stack.take` puts it live, sending `rundown.next` again cues the same
+item. `rundown.previous` plays the one before. Both are refused when nothing
+of the service is live on the stack, when there is no such item, and when no
+service is open. Start a service with `rundown.play`. Neither moves between
+slides: that is `slide.next`.
 
 **Blank and freeze.** An output's blank covers all of that output. A stack's
 blank covers that stack on every output. Freeze works the same way, and holds
@@ -830,11 +844,12 @@ Go back one slide or build. At the start, nothing happens. Scope: `control`.
 
 ### `slide.goTo`
 
-Go to a line, or to a picture in a picture folder. Scope: `control`.
+Go to a line, or to a picture in a picture folder, or to a build on a line. Scope: `control`.
 
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `line` | int | yes | The line, or the picture in a picture folder, counted from 0. |
+| `step` | int | no | The build on the line, counted from 0, gone to at once. |
 | `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
 | `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
 
@@ -1143,6 +1158,22 @@ Play an item. A divider is refused. Scope: `control`.
 | --- | --- | --- | --- |
 | `item` | string | yes | The item's id, in the open service. |
 | `line` | int | no | The line to start at, counted from 0. |
+
+### `rundown.next`
+
+Play the item after the one live on a stack: the next one in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+
+### `rundown.previous`
+
+Play the item before the one live on a stack: the one before it in the rundown that plays there, past dividers. Refused when there is none, or when nothing of the service is live there. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
 
 ### `rundown.addSong`
 
@@ -1513,6 +1544,7 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | Anything sent to a stack without a Preview, or sent again | `item.live` |
 | The same, sent to a stack with a Preview | `item.cued` |
 | `rundown.play` | `item.live`, or `item.cued` on a stack with a Preview, with its `item`. Each item that plays with it is `item.live` on its stack, even one showing there already. |
+| `rundown.next`, `rundown.previous` | As `rundown.play`. On a stack with a Preview, the items that play with it go live at the take. |
 | `stack.take` | `item.live` for what was cued, and for each item that plays with it and was not showing already; `item.cued` for what went back to the Preview; `stack.blanked` when the two sides' blanks differ |
 | `stack.take` with nothing cued | `stack.cleared` of the program, then `item.cued` |
 | `stack.clear` | `stack.cleared` of that side; of the program, also `stack.blanked` and `stack.frozen` if they were on |

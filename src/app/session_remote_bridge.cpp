@@ -934,6 +934,8 @@ bool works_a_stack(remote::Command command)
     case Command::PlaybackRestart:
     case Command::WebPageBack:
     case Command::WebPageReload:
+    case Command::RundownNext:
+    case Command::RundownPrevious:
         return true;
     default:
         return false;
@@ -1010,6 +1012,16 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         (void)side->prevSlide();
         return CommandResult::good();
     case Command::SlideGoTo:
+        // Straight to a build, as the console's build marks go to one. A
+        // picture has no builds, but its build 0 is the picture itself.
+        if (sent(a, "step")) {
+            const int step = arg_int(a, "step");
+            if (side->jumpToStep(arg_int(a, "line"), step)
+                || (step == 0 && side->jumpToLine(arg_int(a, "line")))) {
+                return CommandResult::good();
+            }
+            return refused(tr("That line or build is not in what is showing."));
+        }
         return from_bool(side->jumpToLine(arg_int(a, "line")),
                          tr("That line is not in what is showing."));
     case Command::PlaybackPlay:
@@ -1193,6 +1205,25 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         }
         return from_bool(live->selectServiceItem(row, false, QString(), arg_int(a, "line", 0)),
                          refusal::service_item_gone());
+    }
+    // On from the row the stack shows, played as a double-click plays it.
+    case Command::RundownNext:
+    case Command::RundownPrevious: {
+        if (!rundown->is_open()) {
+            return refused(refusal::no_service_open());
+        }
+        const std::string worked = session.focused_stack_id();
+        const int from = session.service_item_index_on(worked);
+        if (from < 0) {
+            return refused(tr("Nothing of the service is live on that stack."));
+        }
+        const bool next = command == Command::RundownNext;
+        const auto row = session.next_service_row_on(worked, from, next);
+        if (!row) {
+            return refused(next ? tr("There is no item after this one for that stack.")
+                                : tr("There is no item before this one for that stack."));
+        }
+        return from_bool(live->selectServiceItem(*row), refusal::service_item_gone());
     }
     case Command::RundownAddSong:
         return from_bool(library_add(*rundown, "songs", "songIds",
