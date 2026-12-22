@@ -4,25 +4,32 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Web Remote page of Settings: on or off, how a phone connects (status,
-// address, QR code) and who may (PIN, port). Its state lives on
-// SettingsRemoteState; the switch, PIN and port are saved with the dialog.
+// Remote & API page of Settings: the API on or off, its status and port; the
+// web remote, which the API serves, on or off, how a phone connects (address,
+// QR code) and its PIN; and the tokens programs use the API with. Its state
+// lives on SettingsRemoteState; the switches, PIN and port are saved with the
+// dialog, and a token is made or revoked at once.
 ScrollPage {
     id: panel
 
     required property SettingsRemoteState dialog
     readonly property RemoteController remote: panel.dialog.remote
     readonly property bool running: panel.dialog.remoteAvailable && panel.remote.running
+    /// The tokens table's Access, Made and Last used columns.
+    readonly property int accessW: 130
+    readonly property int madeW: 90
+    readonly property int usedW: 140
 
     PageHeader {
         width: panel.columnWidth
-        title: qsTr("Web Remote")
-        text: qsTr("The web remote lets you run the slides from a phone or tablet. The phone or "
-                   + "tablet needs to be on the same Wi-Fi as this computer.")
+        title: qsTr("Remote & API")
+        text: qsTr("The API lets other programs on your network run the show, each with a token "
+                   + "you make here. The web remote runs the slides from a phone or tablet on the "
+                   + "same Wi-Fi as this computer.")
     }
 
     GroupHeading {
-        text: qsTr("Connection")
+        text: qsTr("API")
     }
     GroupList {
         width: panel.columnWidth
@@ -69,7 +76,49 @@ ScrollPage {
         }
 
         SettingRow {
-            visible: panel.running
+            label: qsTr("Port")
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                text: String(panel.dialog.remotePort)
+                onEdited: function (v) {
+                    // Out of range (or not a number) is the default, as saving makes it.
+                    panel.dialog.remotePort = panel.dialog.session.normalizeRemotePort(parseInt(v, 10) || 0)
+                }
+            }
+        }
+    }
+    Text {
+        width: panel.columnWidth
+        topPadding: 12
+        wrapMode: Text.WordWrap
+        text: qsTr("The API is served over plain HTTP on your local network. A program uses it with "
+                   + "a token, and the web remote with the PIN, if one is set. Neither encrypts "
+                   + "anything.")
+        color: Style.noteInk
+        font.pixelSize: Style.fontSmall
+    }
+
+    GroupHeading {
+        text: qsTr("Web remote")
+    }
+    GroupList {
+        width: panel.columnWidth
+
+        // Off and still while the API is off, which serves it; its own
+        // value is kept for when the API is on again.
+        SettingRow {
+            label: qsTr("Enabled")
+            hint: panel.dialog.remoteOn ? "" : qsTr("Turn the API on to use the web remote.")
+            ToggleSwitch {
+                objectName: "webRemoteSwitch"
+                enabled: panel.dialog.remoteOn
+                checked: panel.dialog.remoteOn && panel.dialog.webRemoteOn
+                onToggled: panel.dialog.webRemoteOn = !panel.dialog.webRemoteOn
+            }
+        }
+
+        SettingRow {
+            visible: panel.dialog.address.length > 0
             label: qsTr("Address")
             Row {
                 spacing: 6
@@ -115,7 +164,7 @@ ScrollPage {
         }
 
         GroupRow {
-            visible: panel.running && panel.dialog.address.length > 0
+            visible: panel.dialog.address.length > 0
             Text {
                 Layout.fillWidth: true
                 text: qsTr("QR code")
@@ -134,25 +183,18 @@ ScrollPage {
         }
 
         GroupRow {
-            visible: !panel.running
+            visible: panel.dialog.address.length === 0
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Style.textCaption
                 font.pixelSize: Style.fontBody
-                text: panel.dialog.remoteAvailable && panel.dialog.remoteOn
+                text: panel.dialog.remoteAvailable && panel.dialog.remoteOn && panel.dialog.webRemoteOn
                       && !panel.remote.lastError.length
-                      ? qsTr("The address and QR code show here once the remote is running.")
-                      : qsTr("Turn the remote on and save to get an address for your phone.")
+                      ? qsTr("The address and QR code show here once you save and the web remote is running.")
+                      : qsTr("Turn the API and the web remote on and save to get an address for your phone.")
             }
         }
-    }
-
-    GroupHeading {
-        text: qsTr("Access")
-    }
-    GroupList {
-        width: panel.columnWidth
 
         SettingRow {
             label: qsTr("PIN")
@@ -165,26 +207,141 @@ ScrollPage {
                 onEdited: function (v) { panel.dialog.remotePin = v }
             }
         }
-        SettingRow {
-            label: qsTr("Port")
-            DialogField {
-                implicitWidth: Style.fieldShortW
-                text: String(panel.dialog.remotePort)
-                onEdited: function (v) {
-                    // Out of range (or not a number) is the default, as saving makes it.
-                    panel.dialog.remotePort = panel.dialog.session.normalizeRemotePort(parseInt(v, 10) || 0)
+    }
+
+    // The tokens, in a well as the lists on the other pages are: each one's
+    // name, what it may do, and when it was made and last used. Over it:
+    // revoking the one picked, and making another.
+    GroupHeading {
+        text: qsTr("API tokens")
+        tools: [
+            AppButton {
+                visible: panel.dialog.remoteAvailable
+                hint: qsTr("Revoke")
+                size: "control"
+                iconSource: Icons.url("trash", ink)
+                enabled: panel.dialog.canRevokeSelected
+                onClicked: panel.dialog.revokeSelected()
+            },
+            AppButton {
+                visible: panel.dialog.remoteAvailable
+                size: "control"
+                primary: true
+                label: qsTr("New token")
+                iconSource: Icons.url("plus", ink)
+                enabled: !panel.dialog.tokensHeld.length
+                onClicked: panel.dialog.newTokenAsked()
+            }
+        ]
+    }
+    ListWell {
+        visible: panel.dialog.remoteAvailable
+        width: panel.columnWidth
+        height: tokensPane.implicitHeight + 2
+
+        WellPane {
+            id: tokensPane
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            showHeader: false
+
+            TableHeaderBar {
+                TableColumnHead {
+                    Layout.fillWidth: true
+                    label: qsTr("Name")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: panel.accessW
+                    label: qsTr("Access")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: panel.madeW
+                    label: qsTr("Made")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: panel.usedW + 6
+                    label: qsTr("Last used")
+                }
+            }
+
+            // Inset and apart, as a well's list rows are.
+            Column {
+                id: tokenRows
+                Layout.fillWidth: true
+                padding: 6
+                spacing: 3
+
+                Repeater {
+                    model: panel.dialog.tokens
+                    delegate: TableRow {
+                        id: tokenRow
+                        required property var modelData
+                        width: tokenRows.width - tokenRows.leftPadding - tokenRows.rightPadding
+                        implicitHeight: Style.groupRowH
+                        selected: panel.dialog.selectedTokenId === tokenRow.modelData.id
+                        onClicked: panel.dialog.selectedTokenId = tokenRow.modelData.id
+
+                        TableTextCell {
+                            Layout.fillWidth: true
+                            text: tokenRow.modelData.name
+                            ink: Style.textBright
+                            bold: true
+                        }
+                        TableGroove {}
+                        TableTextCell {
+                            Layout.preferredWidth: panel.accessW
+                            text: tokenRow.modelData.access
+                            ink: Style.textSoft
+                        }
+                        TableGroove {}
+                        TableTextCell {
+                            Layout.preferredWidth: panel.madeW
+                            text: DateText.dayText(tokenRow.modelData.made)
+                            ink: Style.textSoft
+                        }
+                        TableGroove {}
+                        TableTextCell {
+                            Layout.preferredWidth: panel.usedW
+                            text: tokenRow.modelData.lastUsed ? DateText.momentText(tokenRow.modelData.lastUsed)
+                                                              : qsTr("Never")
+                            ink: tokenRow.modelData.lastUsed ? Style.textSoft : Style.textCaption
+                        }
+                    }
+                }
+
+                EmptyListNote {
+                    visible: panel.dialog.tokens.length === 0
+                    width: tokenRows.width - tokenRows.leftPadding - tokenRows.rightPadding
+                    topPadding: 14
+                    bottomPadding: 14
+                    title: qsTr("No tokens")
+                    hint: qsTr("Use New token to make one for each program that will use the API.")
                 }
             }
         }
     }
-
     Text {
         width: panel.columnWidth
         topPadding: 12
         wrapMode: Text.WordWrap
-        text: qsTr("The remote is served over plain HTTP on your local network. The PIN "
-                   + "controls who may connect; it does not encrypt anything.")
+        text: !panel.dialog.remoteAvailable
+              ? qsTr("This build of SeventhSlide has no API, so it has no tokens.")
+              : qsTr("Tokens work while the API is on. Making or revoking one takes effect at once, "
+                     + "not when you save.")
         color: Style.noteInk
+        font.pixelSize: Style.fontSmall
+    }
+    // Why none can be made or revoked now.
+    Text {
+        visible: panel.dialog.tokensHeld.length > 0
+        width: panel.columnWidth
+        topPadding: 6
+        wrapMode: Text.WordWrap
+        text: panel.dialog.tokensHeld
+        color: Style.textWarning
         font.pixelSize: Style.fontSmall
     }
 }

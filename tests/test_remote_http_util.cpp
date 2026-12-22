@@ -308,8 +308,9 @@ TEST_CASE("http::token_from reads the sign-in's cookie, and nothing else", "[rem
             == true);
     REQUIRE(get_json(hello, {{"Cookie", cookie + "wrong"}})["signedIn"] == false);
 
-    // The same token anywhere else signs nobody in.
-    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["signedIn"] == false);
+    // The same token anywhere else signs nobody in. As a program's, it is
+    // no token this computer gave.
+    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["code"] == "unauthorized");
     REQUIRE(get_json(hello + QStringLiteral("?token=") + QString::fromLatin1(token))["signedIn"]
             == false);
 

@@ -1610,8 +1610,8 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     CHECK(ui.warnings().empty());
 }
 
-// A secret typed in a field is dots, even while it is typed: the Web
-// Remote's PIN as the admin password.
+// A secret typed in a field is dots, even while it is typed: the web
+// remote's PIN on Remote & API as the admin password.
 TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
 {
     seventhslide::test::ensure_qt_application();

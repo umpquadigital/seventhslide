@@ -9,6 +9,7 @@ add_library(seventhslide_remote STATIC
     remote_bridge.cpp
     remote_protocol.cpp
     remote_schema.cpp
+    remote_pin_access.cpp
     remote_auth.cpp
     remote_thumbs.cpp
     remote_http_util.cpp

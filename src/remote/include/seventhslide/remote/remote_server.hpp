@@ -15,6 +15,7 @@
 // encode_pool_, and the request is answered when it finishes.
 
 #include <seventhslide/model/machine_settings.hpp>
+#include <seventhslide/remote/remote_access.hpp>
 #include <seventhslide/remote/remote_auth.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/remote/remote_listener.hpp>
@@ -77,11 +78,21 @@ public:
         /// built on the GUI thread, and a client that follows the show has
         /// the WebSocket.
         int state_reads_per_second = 5;
+        /// How long a socket that is no one yet (no PIN sign-in, no token on
+        /// its upgrade) may take to send its token in an ``auth`` message,
+        /// and how many such may wait at once, from one address and from
+        /// all. They hold no client's place, and one over is refused.
+        std::chrono::milliseconds auth_wait{5'000};
+        int waiting_sockets = 8;
+        int waiting_sockets_per_address = 2;
     };
 
     struct Config {
         quint16 port = static_cast<quint16>(model::k_default_remote_port);
         QString pin;
+        /// Whether the web remote is served: its page, PIN sign-in, and
+        /// what a device with no token may do. Off, only tokens get in.
+        bool web_remote = true;
         /// How long a device stays signed in after entering the PIN. When
         /// its token expires its socket closes too, and the PIN is asked
         /// for again.
@@ -112,10 +123,21 @@ public:
     [[nodiscard]] quint16 port() const noexcept { return cfg_.port; }
     [[nodiscard]] QString last_error() const { return last_error_; }
 
-    /// Update the PIN without restarting. Clearing it opens access; changing it
-    /// invalidates every existing token and closes every socket. The same PIN
-    /// again changes nothing.
+    /// Update the PIN without restarting. Clearing it opens the web remote to
+    /// every device; changing it ends every sign-in and closes the web
+    /// remote's sockets. The same PIN again changes nothing. A program's
+    /// token is not the PIN's, and stays.
     void set_pin(const QString& pin);
+    /// Turn the web remote on or off without restarting (Config::web_remote).
+    /// Off closes the web remote's sockets and forgets its sign-ins; tokens
+    /// keep working.
+    void set_web_remote(bool on);
+
+    /// The app's tokens. Until this is called no token is known.
+    void set_tokens(Tokens tokens);
+    /// A token was made or revoked: every socket a revoked token opened is
+    /// closed.
+    void tokens_changed();
 
     /// Note that a section changed. Patches are coalesced and flushed on a
     /// short timer, so callers may mark freely; a single service open marking
@@ -136,6 +158,11 @@ Q_SIGNALS:
 private:
     struct Client {
         QWebSocket* socket = nullptr;  ///< never null in clients_
+        /// Who it is: the web remote, or a program and its token.
+        Access access;
+        /// Whether it may still send its token (``auth``): it holds none,
+        /// and has sent nothing else yet.
+        bool may_auth = true;
         /// Has had its first snapshot; only greeted clients get patches.
         bool greeted = false;
         /// Pings sent since it was last heard from.
@@ -151,6 +178,26 @@ private:
         QHash<int, std::size_t> last_hash;
     };
 
+    /// Who an upgrade let in is, until its socket arrives. ``Kind::None``: it
+    /// waits for its token.
+    struct Admitted {
+        Access access;
+        /// The web remote's sign-in that let it in (its cookie's), which
+        /// closes the socket when it ends; empty with no PIN.
+        QString sign_in;
+        /// Where it came from (http::address_key), and when it was let in:
+        /// an upgrade whose handshake then fails never arrives, and is
+        /// forgotten (k_admission_life).
+        QString address;
+        std::chrono::steady_clock::time_point at;
+    };
+
+    /// Who an HTTP request is, or the answer that turns it away.
+    struct Caller {
+        Access access;
+        std::optional<QHttpServerResponse> refusal;
+    };
+
     /// A thumbnail missing from the cache; its requests wait in waiting_
     /// under ``key``.
     struct ThumbDraw {
@@ -159,18 +206,46 @@ private:
         ThumbRequest request;
     };
 
+    /// Who an upgrade to the WebSocket is: a program with the token its
+    /// ``Authorization`` carries, the web remote, or one to wait for its
+    /// token. None when it is refused.
+    [[nodiscard]] std::optional<Admitted> admit_upgrade(const QHttpServerRequest& request);
     void on_new_web_socket_connection();
+    /// Serve ``socket`` as a client who is ``access``: greet it, send it
+    /// the state, and hear its commands.
+    void add_client(QWebSocket* socket, Access access, const QString& sign_in);
     /// Whether one more socket from ``address`` is within Limits.
     [[nodiscard]] bool room_for_socket(const QHostAddress& address) const;
+    /// Hold ``socket`` until its first message, which must be its token
+    /// (Limits::auth_wait).
+    void wait_for_token(QWebSocket* socket);
+    /// Whether one more socket from ``address`` (http::address_key) may wait
+    /// for its token.
+    [[nodiscard]] bool room_to_wait(const QString& address) const;
+    /// The first message of a socket waiting for its token.
+    void on_token_message(QWebSocket* socket, const QString& text);
+    void drop_waiting(QWebSocket* socket);
     void on_text_message(QWebSocket* socket, const QString& text);
+    /// An ``auth`` message from ``client``; ``may_auth``, as the client's
+    /// was before it.
+    void on_auth(Client& client, const protocol::ClientMessage& msg, bool may_auth);
     void drop_client(QWebSocket* socket);
-    /// Close every client's socket with ``code``.
-    void close_all(QWebSocketProtocol::CloseCode code);
-    /// Close ``socket`` once ``token``, which admitted it, is no longer
+    /// Close every web remote's socket with ``code``; a program's stays.
+    void close_remote(QWebSocketProtocol::CloseCode code, const QString& reason);
+    /// Close ``socket`` once ``sign_in``, which admitted it, is no longer
     /// valid: at once if it already is not, else when it would end. One
-    /// dropped meanwhile to make room for newer tokens closes then too. Not
-    /// while no PIN is set: then every device may stay.
-    void close_when_expired(QWebSocket* socket, const QString& token);
+    /// dropped meanwhile to make room for newer sign-ins closes then too. Not
+    /// while no PIN is set: then every device may stay; nor once it holds a
+    /// token.
+    void close_when_expired(QWebSocket* socket, const QString& sign_in);
+
+    /// The token whose secret ``secret`` is, sent from ``from``: its use
+    /// noted; or none, and a wrong one logged (at most once a minute from
+    /// each address).
+    [[nodiscard]] std::optional<TokenGrant> grant_for(std::string_view secret,
+                                                      const QHostAddress& from);
+    /// Whether token ``id`` is still one.
+    [[nodiscard]] bool token_live(std::string_view id) const;
 
     /// Ping and tick every client; close those that answer no more.
     void beat();
@@ -179,6 +254,8 @@ private:
 
     void flush_dirty();
     void broadcast_dirty();
+    /// Send ``c`` the hello frame, with its token's scopes, and a snapshot.
+    void greet(Client& c);
     void send_snapshot(Client& c);
     void send_json(QWebSocket* socket, const nlohmann::json& msg);
 
@@ -190,20 +267,26 @@ private:
     /// index.html with the bridge's glyph sprite where its marker is; made
     /// once, on the first request.
     [[nodiscard]] QHttpServerResponse index_page();
-    /// True when the request comes from a network the remote serves
+    /// True when the request comes from a network the server serves
     /// (``http::is_private_address``), sent to this computer by a name of
-    /// its own (``http::host_is_local``). Every route checks it: a church's
-    /// projection system does not answer the open internet because a router
-    /// happened to forward a port.
+    /// its own (``http::host_is_local``). Every route but a program's checks
+    /// it.
     [[nodiscard]] bool peer_allowed(const QHttpServerRequest& request) const;
     /// True with no PIN set, or when the request carries a sign-in that is
     /// still good.
     [[nodiscard]] bool signed_in(const QHttpServerRequest& request);
-    /// Why this request may not read operator data; none when it may: from a
-    /// network the server serves, not made by another site's page
-    /// (``http::same_origin``), and signed in.
+    /// Who ``request`` is. A program, by the token it carries, from a network
+    /// the server serves; else the web remote: from a network it serves, not
+    /// made by another site's page (``http::same_origin``), sent by a name of
+    /// this computer's, while the web remote is on, and signed in.
+    [[nodiscard]] Caller caller_of(const QHttpServerRequest& request);
+    /// Why this request may not GET ``route`` (as registered, without
+    /// ``/api/v1/``; a library list by its name); none when it may.
     [[nodiscard]] std::optional<QHttpServerResponse> refused_read(
-        const QHttpServerRequest& request);
+        const QHttpServerRequest& request, std::string_view route);
+    /// A browser's question before it sends a program's request from
+    /// another page: answered to anyone on a network the server serves.
+    [[nodiscard]] QHttpServerResponse answer_preflight(const QHttpServerRequest& request) const;
     /// The state, or its section ``section``.
     [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
                                                    const std::optional<std::string>& section);
@@ -213,13 +296,21 @@ private:
     /// Run command ``name`` for a client that keeps no connection.
     [[nodiscard]] QHttpServerResponse answer_command(const QHttpServerRequest& request,
                                                      const std::string& name);
-    /// Run a command as ``view``, and mark what it changed.
-    [[nodiscard]] CommandResult run(std::string_view name, const nlohmann::json& args, View& view);
+    /// Run a command for ``access`` as ``view``, and mark what it changed.
+    /// Every client is answered in one order: a name the API does not have
+    /// (``unknown_command``), arguments the command does not take
+    /// (``invalid_args``), then what this client may not do (``forbidden``).
+    [[nodiscard]] CommandResult run(const Access& access,
+                                    std::string_view name,
+                                    const nlohmann::json& args,
+                                    View& view);
     /// A cached thumbnail at once; otherwise its pixels are rendered here
     /// (an output's picture and a Freeform item's in turn, render_waiting)
-    /// and encoded on encode_pool_, and the response follows. ``r`` says what
-    /// is shown; its width is the request's own (?w=).
+    /// and encoded on encode_pool_, and the response follows. ``route`` is
+    /// the thumbnail's, as refused_read takes it; ``r`` says what is shown,
+    /// and its width is the request's own (?width=).
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
+                                                          std::string_view route,
                                                           ThumbRequest r);
     /// Encode ``pending`` on encode_pool_; finish_encode gets the result.
     void start_encode(const std::string& key, const std::string& revision, PendingThumb pending);
@@ -253,12 +344,19 @@ private:
     Listener* tcp_ = nullptr;  ///< owned by http_ once bound
 
     std::vector<Client> clients_;
+    /// Sockets waiting for their token: no client yet, so not counted,
+    /// pinged, ticked or sent anything (Limits::waiting_sockets).
+    std::vector<QWebSocket*> awaiting_token_;
     Auth auth_;
-    /// The token each admitted upgrade carried, by the peer's address and
-    /// port, until its socket arrives (on_new_web_socket_connection) and is
-    /// set to close when the token expires. Emptied when the PIN changes, which
-    /// ends the tokens it holds, and when the server stops.
-    QHash<QString, QString> admitted_tokens_;
+    Tokens tokens_;
+    /// Who each upgrade let in is, by the peer's address and port, until its
+    /// socket arrives (on_new_web_socket_connection). The web remote's are
+    /// dropped when the PIN changes or the web remote is turned off, a
+    /// token's when it is revoked, and all when the server stops.
+    QHash<QString, Admitted> admitted_;
+    /// When a wrong token from each address (http::address_key) was last
+    /// logged.
+    QHash<QString, std::chrono::steady_clock::time_point> wrong_token_logged_;
     ThumbCache thumbs_;
     /// index_page's answer, once made.
     QByteArray index_html_;

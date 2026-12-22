@@ -4,6 +4,13 @@
 // A client that follows the show does so on the WebSocket. Over HTTP it signs
 // in, pages through the library and fetches thumbnails, and one that cannot
 // keep a socket runs single commands and reads the state now and then.
+//
+// A program's request carries its token (``Authorization: Bearer``) and may
+// come from any page by any name of this computer's: a page elsewhere cannot
+// send a token it does not have. Every other request is the web remote's,
+// which only this server's own page may make (the Host, Origin and
+// Sec-Fetch-Site checks), as a page elsewhere could make it with the cookie
+// a browser sends by itself, or with none when no PIN is set.
 
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
@@ -35,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -117,17 +125,17 @@ QUrlQuery form_query(const QHttpServerRequest& request)
 /// Where index.html takes the glyph sprite.
 constexpr std::string_view k_glyphs_marker = "<!-- glyphs -->";
 
-/// Why a request that changes something may not, whoever sends it; none when
-/// it may. A page on another site can send one here through a browser (a form
-/// needs no leave), with this device's cookie or, with no PIN set, needing
-/// none. So it must come from no other page, as JSON, which a browser sends
-/// to another site only after asking it.
-std::optional<QHttpServerResponse> refused_write(const QHttpServerRequest& request)
+/// Why a request that changes something may not; none when it may. A page on
+/// another site can send one here through a browser (a form needs no leave),
+/// with this device's cookie or, with no PIN set, needing none. So one that
+/// carries no token (``program``) must come from no other page, as JSON,
+/// which a browser sends to another site only after asking it.
+std::optional<QHttpServerResponse> refused_write(const QHttpServerRequest& request, bool program)
 {
-    if (!http::same_origin(request)) {
+    if (!program && !http::same_origin(request)) {
         return http::json_error(ErrorCode::Forbidden, "forbidden");
     }
-    if (!http::is_json(request)) {
+    if (!program && !http::is_json(request)) {
         return http::json_error(ErrorCode::InvalidArgs, "Content-Type must be application/json");
     }
     // This spares the parse and nothing else: QHttpServer has read the whole
@@ -151,17 +159,17 @@ QHttpServerResponse internal_error()
     return http::json_error(ErrorCode::Failed, "internal error");
 }
 
-/// Register an API route. ``handler`` answers at once, or later through a
+/// Register a route. ``handler`` answers at once, or later through a
 /// QFuture. QHttpServer calls handlers straight from the event loop, where an
 /// escaping exception terminates the process, so a failure becomes a 500 for
 /// that one request; the work of a future it returned is the handler's to
 /// keep from throwing. ``Args`` spells out the handler's signature because
 /// QHttpServer deduces route arguments from it.
 template <typename... Args, typename Handler>
-void add_api_route(QHttpServer& server,
-                   const char* path,
-                   QHttpServerRequest::Method method,
-                   Handler handler)
+void add_route(QHttpServer& server,
+               const char* path,
+               QHttpServerRequest::Method method,
+               Handler handler)
 {
     using Answer = std::invoke_result_t<const Handler&, Args...>;
     server.route(QString::fromLatin1(path), method,
@@ -177,6 +185,25 @@ void add_api_route(QHttpServer& server,
                          return QtFuture::makeReadyValueFuture(internal_error());
                      }
                  });
+}
+
+/// The answer to a browser's question before it sends a request from
+/// another page.
+using Preflight = std::function<QHttpServerResponse(const QHttpServerRequest&)>;
+
+/// Register an API route, and ``preflight`` for its path. ``handler`` takes
+/// ``Args``: the request is the last of them.
+template <typename... Args, typename Handler>
+void add_api_route(QHttpServer& server,
+                   const char* path,
+                   QHttpServerRequest::Method method,
+                   const Preflight& preflight,
+                   Handler handler)
+{
+    add_route<Args...>(server, path, method, std::move(handler));
+    add_route<Args...>(server, path, QHttpServerRequest::Method::Options, [preflight](Args... args) {
+        return preflight(std::get<sizeof...(Args) - 1>(std::forward_as_tuple(args...)));
+    });
 }
 
 /// A response that finish_encode will give; it joins ``waiters``.
@@ -207,6 +234,25 @@ QHttpServerResponse thumb_response(const ThumbResult& thumb, const std::string& 
     response.setHeaders(std::move(headers));
     return response;
 }
+
+/// Let a page on any site read the answer to a program's request: it holds
+/// the program's token, which only the operator gave out. Never with
+/// credentials, so a browser does not send the web remote's cookie with it.
+void allow_any_origin(QHttpServerResponse& response)
+{
+    QHttpHeaders headers = response.headers();
+    headers.append("Access-Control-Allow-Origin", "*");
+    headers.append("Access-Control-Expose-Headers", "Retry-After");
+    response.setHeaders(std::move(headers));
+}
+
+/// A refusal of what ``access`` may not do, ``why``.
+QHttpServerResponse forbidden(const std::string& why)
+{
+    return http::json_error(ErrorCode::Forbidden, why);
+}
+
+constexpr const char* k_web_remote_off = "The web remote is off.";
 
 void retry_in_a_second(QHttpServerResponse& response)
 {
@@ -247,6 +293,9 @@ void RemoteServer::register_routes()
     http_->addAfterRequestHandler(
         this, [this](const QHttpServerRequest& request, QHttpServerResponse& response) {
             add_security_headers(request, response);
+            if (http::bearer_token(request)) {
+                allow_any_origin(response);
+            }
             if (tcp_ != nullptr) {
                 tcp_->answering(request.remoteAddress(), request.remotePort());
             }
@@ -276,10 +325,14 @@ void RemoteServer::register_asset_routes()
         {"/icons/icon-192.png", "icons/icon-192.png"},
         {"/icons/icon-512.png", "icons/icon-512.png"},
     };
+    // Off, the web remote's page is not there.
     const auto serve = [this](const QString& path, const QString& file) {
         http_->route(path, [this, file](const QHttpServerRequest& request) {
             if (!peer_allowed(request)) {
                 return http::json_error(ErrorCode::Forbidden, "forbidden");
+            }
+            if (!cfg_.web_remote) {
+                return http::json_error(ErrorCode::NotFound, "not found");
             }
             return asset(file);
         });
@@ -291,6 +344,9 @@ void RemoteServer::register_asset_routes()
         http_->route(QString::fromLatin1(path), [this](const QHttpServerRequest& request) {
             if (!peer_allowed(request)) {
                 return http::json_error(ErrorCode::Forbidden, "forbidden");
+            }
+            if (!cfg_.web_remote) {
+                return http::json_error(ErrorCode::NotFound, "not found");
             }
             return index_page();
         });
@@ -328,30 +384,56 @@ void RemoteServer::register_api_routes()
 {
     using Request = const QHttpServerRequest&;
     using Method = QHttpServerRequest::Method;
+    const Preflight preflight = [this](Request request) { return answer_preflight(request); };
 
     // Each path is written whole: a test reads them here, and asks every one
-    // with no token.
+    // with no token. What a route is called in refused_read is its path
+    // without /api/v1/, which the web remote's list (remote_pin_access.cpp)
+    // names too. A library list goes by its own name, as the web remote
+    // shows only some of them.
 
     // --- gate ---------------------------------------------------------------
-    add_api_route<Request>(*http_, "/api/v1/hello", Method::Get, [this](Request request) {
+    add_api_route<Request>(*http_, "/api/v1/hello", Method::Get, preflight, [this](Request request) {
+        // While the web remote is off, a phone is told to sign in, so its
+        // page asks for the PIN and shows why sign-in is refused.
+        nlohmann::json body{
+            {"version", protocol::k_api_version},
+            {"webRemote", cfg_.web_remote},
+            {"needsPin", !cfg_.web_remote || !auth_.open_access()},
+            {"signedIn", false},
+        };
+        // A program sees what its token may do; a wrong token is told so.
+        if (http::bearer_token(request)) {
+            Caller caller = caller_of(request);
+            if (caller.refusal) {
+                return std::move(*caller.refusal);
+            }
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): a caller with no refusal that carries a token is the token's
+            body["scopes"] = scope_names(*caller.access.token);
+            body["signedIn"] = true;
+            return http::json_response(body);
+        }
         if (!peer_allowed(request) || !http::same_origin(request)) {
             return http::json_error(ErrorCode::Forbidden, "forbidden");
         }
-        return http::json_response(nlohmann::json{
-            {"version", protocol::k_api_version},
-            {"needsPin", !auth_.open_access()},
-            {"signedIn", signed_in(request)},
-        });
+        body["signedIn"] = cfg_.web_remote && signed_in(request);
+        return http::json_response(body);
     });
 
-    add_api_route<Request>(*http_, "/api/v1/sign-in", Method::Post, [this](Request request) {
+    add_api_route<Request>(*http_, "/api/v1/sign-in", Method::Post, preflight, [this](Request request) {
         if (!peer_allowed(request)) {
             return http::json_error(ErrorCode::Forbidden, "forbidden");
         }
+        if (http::bearer_token(request)) {
+            return forbidden("The PIN is the web remote's: a token needs no sign-in.");
+        }
         // Each wrong PIN makes this device wait, so one from a page on
         // another site is not looked at.
-        if (auto refused = refused_write(request)) {
+        if (auto refused = refused_write(request, false)) {
             return std::move(*refused);
+        }
+        if (!cfg_.web_remote) {
+            return forbidden(k_web_remote_off);
         }
         if (auth_.open_access()) {
             return http::json_response(nlohmann::json{{"ok", true}});
@@ -384,34 +466,34 @@ void RemoteServer::register_api_routes()
     });
 
     // --- reference, state, commands -------------------------------------------
-    add_api_route<Request>(*http_, "/api/v1/schema", Method::Get, [this](Request request) {
-        if (auto refused = refused_read(request)) {
+    add_api_route<Request>(*http_, "/api/v1/schema", Method::Get, preflight, [this](Request request) {
+        if (auto refused = refused_read(request, "schema")) {
             return std::move(*refused);
         }
         return http::json_response(protocol::schema());
     });
 
-    add_api_route<Request>(*http_, "/api/v1/state", Method::Get, [this](Request request) {
+    add_api_route<Request>(*http_, "/api/v1/state", Method::Get, preflight, [this](Request request) {
         return answer_state(request, std::nullopt);
     });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/state/<arg>", Method::Get,
+        *http_, "/api/v1/state/<arg>", Method::Get, preflight,
         [this](const QString& name, Request request) {
             return answer_state(request, name.toStdString());
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/commands/<arg>", Method::Post,
+        *http_, "/api/v1/commands/<arg>", Method::Post, preflight,
         [this](const QString& name, Request request) {
             return answer_command(request, name.toStdString());
         });
 
     // --- library ------------------------------------------------------------
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/library/<arg>", Method::Get,
+        *http_, "/api/v1/library/<arg>", Method::Get, preflight,
         [this](const QString& kind, Request request) {
-            if (auto refused = refused_read(request)) {
+            if (auto refused = refused_read(request, "library/" + kind.toStdString())) {
                 return std::move(*refused);
             }
             const QUrlQuery query = form_query(request);
@@ -432,47 +514,47 @@ void RemoteServer::register_api_routes()
 
     // --- thumbnails ---------------------------------------------------------
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/output/<arg>", Method::Get,
+        *http_, "/api/v1/thumbs/output/<arg>", Method::Get, preflight,
         [this](const QString& output, Request request) {
             const QUrlQuery query(request.query());
             ThumbRequest r = thumb_request("output", output);
             r.slide_index = int_param(query, QStringLiteral("slide"), -1);
             r.stack = text_param(query, QStringLiteral("stack"));
             r.side = text_param(query, QStringLiteral("side"));
-            return serve_thumb(request, std::move(r));
+            return serve_thumb(request, "thumbs/output/<arg>", std::move(r));
         });
 
     add_api_route<const QString&, const QString&, Request>(
-        *http_, "/api/v1/thumbs/media/<arg>/<arg>", Method::Get,
+        *http_, "/api/v1/thumbs/media/<arg>/<arg>", Method::Get, preflight,
         [this](const QString& kind, const QString& filename, Request request) {
             ThumbRequest r = thumb_request("media", filename);
             r.sub = kind.toStdString();
-            return serve_thumb(request, std::move(r));
+            return serve_thumb(request, "thumbs/media/<arg>/<arg>", std::move(r));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/freeform/<arg>", Method::Get,
+        *http_, "/api/v1/thumbs/freeform/<arg>", Method::Get, preflight,
         [this](const QString& uid, Request request) {
-            return serve_thumb(request, thumb_request("freeform", uid));
+            return serve_thumb(request, "thumbs/freeform/<arg>", thumb_request("freeform", uid));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/web-page/<arg>", Method::Get,
+        *http_, "/api/v1/thumbs/web-page/<arg>", Method::Get, preflight,
         [this](const QString& uid, Request request) {
-            return serve_thumb(request, thumb_request("web-page", uid));
+            return serve_thumb(request, "thumbs/web-page/<arg>", thumb_request("web-page", uid));
         });
 
     add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/live-source/<arg>", Method::Get,
+        *http_, "/api/v1/thumbs/live-source/<arg>", Method::Get, preflight,
         [this](const QString& id, Request request) {
-            return serve_thumb(request, thumb_request("live-source", id));
+            return serve_thumb(request, "thumbs/live-source/<arg>", thumb_request("live-source", id));
         });
 }
 
 QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request,
                                                const std::optional<std::string>& section)
 {
-    if (auto refused = refused_read(request)) {
+    if (auto refused = refused_read(request, section ? "state/<arg>" : "state")) {
         return std::move(*refused);
     }
     if (!take_state_read(request.remoteAddress())) {
@@ -513,10 +595,14 @@ bool RemoteServer::take_state_read(const QHostAddress& address)
 QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& request,
                                                  const std::string& name)
 {
-    if (auto refused = refused_read(request)) {
-        return std::move(*refused);
+    Caller caller = caller_of(request);
+    if (caller.refusal) {
+        return std::move(*caller.refusal);
     }
-    if (auto refused = refused_write(request)) {
+    if (std::string why = route_refusal(caller.access, "commands/<arg>"); !why.empty()) {
+        return forbidden(why);
+    }
+    if (auto refused = refused_write(request, caller.access.kind == Access::Kind::Token)) {
         return std::move(*refused);
     }
     const auto answer = [](const CommandResult& result) {
@@ -543,13 +629,12 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
     // The console's tab, for this one command.
     View view;
     bridge_.settle(view);
-    return answer(run(name, args, view));
+    return answer(run(caller.access, name, args, view));
 }
 
 bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
 {
-    return http::host_is_local(request)
-           && http::is_private_address(request.remoteAddress());
+    return http::host_is_local(request) && http::is_private_address(request.remoteAddress());
 }
 
 bool RemoteServer::signed_in(const QHttpServerRequest& request)
@@ -557,21 +642,68 @@ bool RemoteServer::signed_in(const QHttpServerRequest& request)
     return auth_.open_access() || auth_.valid_token(http::token_from(request));
 }
 
-std::optional<QHttpServerResponse> RemoteServer::refused_read(const QHttpServerRequest& request)
+RemoteServer::Caller RemoteServer::caller_of(const QHttpServerRequest& request)
 {
-    if (!peer_allowed(request) || !http::same_origin(request)) {
-        return http::json_error(ErrorCode::Forbidden, "forbidden");
+    const auto refuse = [](ErrorCode code, const std::string& why) {
+        return Caller{{}, http::json_error(code, why)};
+    };
+    if (!http::is_private_address(request.remoteAddress())) {
+        return refuse(ErrorCode::Forbidden, "forbidden");
+    }
+    if (const auto secret = http::bearer_token(request)) {
+        std::optional<TokenGrant> grant = grant_for(*secret, request.remoteAddress());
+        if (!grant) {
+            return refuse(ErrorCode::Unauthorized, "unauthorized");
+        }
+        return Caller{Access{Access::Kind::Token, std::move(grant)}, std::nullopt};
+    }
+    if (!http::host_is_local(request) || !http::same_origin(request)) {
+        return refuse(ErrorCode::Forbidden, "forbidden");
+    }
+    if (!cfg_.web_remote) {
+        return refuse(ErrorCode::Forbidden, k_web_remote_off);
     }
     if (!signed_in(request)) {
-        return http::json_error(ErrorCode::Unauthorized, "unauthorized");
+        return refuse(ErrorCode::Unauthorized, "unauthorized");
+    }
+    return Caller{Access{Access::Kind::Remote, std::nullopt}, std::nullopt};
+}
+
+std::optional<QHttpServerResponse> RemoteServer::refused_read(const QHttpServerRequest& request,
+                                                              std::string_view route)
+{
+    Caller caller = caller_of(request);
+    if (caller.refusal) {
+        return std::move(caller.refusal);
+    }
+    if (std::string why = route_refusal(caller.access, route); !why.empty()) {
+        return forbidden(why);
     }
     return std::nullopt;
 }
 
+QHttpServerResponse RemoteServer::answer_preflight(const QHttpServerRequest& request) const
+{
+    if (!http::is_private_address(request.remoteAddress())) {
+        return http::json_error(ErrorCode::Forbidden, "forbidden");
+    }
+    // No Private Network Access header: a page on the internet is not meant
+    // to reach this computer.
+    QHttpServerResponse response(QHttpServerResponse::StatusCode::NoContent);
+    QHttpHeaders headers = response.headers();
+    headers.append("Access-Control-Allow-Origin", "*");
+    headers.append("Access-Control-Allow-Methods", "GET, POST");
+    headers.append("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.append("Access-Control-Max-Age", "600");
+    response.setHeaders(std::move(headers));
+    return response;
+}
+
 QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest& request,
+                                                      std::string_view route,
                                                       ThumbRequest r)
 {
-    if (auto refused = refused_read(request)) {
+    if (auto refused = refused_read(request, route)) {
         return QtFuture::makeReadyValueFuture(std::move(*refused));
     }
     const QUrlQuery query(request.query());

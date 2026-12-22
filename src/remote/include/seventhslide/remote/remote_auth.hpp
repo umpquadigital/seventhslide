@@ -63,6 +63,8 @@ public:
     void set_token_ttl(std::chrono::seconds ttl) noexcept { ttl_ = ttl; }
 
     [[nodiscard]] QString mint_token();
+    /// End every token issued: the web remote was turned off.
+    void forget_tokens() { tokens_.clear(); }
     /// True when the token is known and unexpired. Sweeps expired entries.
     [[nodiscard]] bool valid_token(const QString& token);
     /// How long ``token`` stays valid; nullopt for one that is not valid
@@ -85,7 +87,7 @@ private:
     };
 
     /// Drop the tokens that have ended.
-    void forget_tokens(Clock::time_point now);
+    void drop_ended_tokens(Clock::time_point now);
     /// When every address may try again; ``now`` or earlier when it may now.
     [[nodiscard]] Clock::time_point all_wait_until(Clock::time_point now) const;
     /// Drop what is older than the rate limit looks back.

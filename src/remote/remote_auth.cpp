@@ -75,7 +75,7 @@ QString Auth::mint_token()
                                           raw.size() / sizeof(quint32));
     const QString token = QString::fromLatin1(raw.toHex());
     const Clock::time_point now = now_();
-    forget_tokens(now);
+    drop_ended_tokens(now);
     if (tokens_.size() >= k_max_tokens) {
         tokens_.erase(std::min_element(tokens_.begin(), tokens_.end()));
     }
@@ -95,11 +95,11 @@ std::optional<Auth::Clock::duration> Auth::token_remaining(const QString& token)
 
 bool Auth::valid_token(const QString& token)
 {
-    forget_tokens(now_());
+    drop_ended_tokens(now_());
     return !token.isEmpty() && tokens_.contains(token);
 }
 
-void Auth::forget_tokens(Clock::time_point now)
+void Auth::drop_ended_tokens(Clock::time_point now)
 {
     tokens_.removeIf(
         [now](QHash<QString, Clock::time_point>::iterator it) { return it.value() <= now; });

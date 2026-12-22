@@ -11,6 +11,8 @@
 // out/data is a data directory for the app (SEVENTHSLIDE_DATA_DIR): its
 // default library holds the sample library (sample_library.hpp) plus what
 // only the remote needs, and serves the remote on the port with PIN 246810.
+// The tests' observer (remote_web/harness/observer.mjs) is a program with a
+// token of its own, which may do everything.
 // The app opens no service when it starts, so a test opens the one it wants.
 // out/fixture.json says what the library holds, for the test to read. The
 // library registry names libraries by absolute path, so out/data cannot be
@@ -34,8 +36,10 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <QDateTime>
 #include <QString>
 #include <QVariantMap>
 
@@ -175,12 +179,20 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     remote.insert(QStringLiteral("remotePort"), port);
     REQUIRE(facade.updateAppSettings(remote).isEmpty());
 
+    // The observer's token, as Settings makes one.
+    seventhslide::library::ApiTokenStore tokens(data_dir);
+    const auto observer = tokens.make(
+        "Observer", {"control", "rundown"},
+        QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString());
+    REQUIRE(observer);
+
     const auto& outputs = facade.library_show().session().outputs();
     REQUIRE_FALSE(outputs.empty());
     // Records are named by uid on the wire.
     using seventhslide::test::record_uid;
     return {
         {"pin", k_pin},
+        {"observerToken", observer->secret},
         {"secondStack", {{"id", second_stack}, {"name", k_second_stack}}},
         {"previewStack", {{"id", preview_stack}, {"name", k_preview_stack}}},
         {"primaryOutputId", outputs.front().id},

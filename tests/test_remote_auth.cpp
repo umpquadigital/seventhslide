@@ -115,6 +115,21 @@ TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote]")
     REQUIRE_FALSE(auth.valid_token(second));
 }
 
+TEST_CASE("Auth: forgetting every sign-in ends every token, and keeps the PIN", "[remote]")
+{
+    // The web remote was turned off: no phone stays signed in for when it
+    // is turned on again.
+    Auth auth;
+    auth.set_pin(QStringLiteral("1111"));
+    const QString first = auth.mint_token();
+    const QString second = auth.mint_token();
+    auth.forget_tokens();
+    CHECK_FALSE(auth.valid_token(first));
+    CHECK_FALSE(auth.valid_token(second));
+    CHECK(auth.check_pin(QStringLiteral("1111")));
+    CHECK(auth.valid_token(auth.mint_token()));
+}
+
 TEST_CASE("Auth: setting the same PIN again changes nothing", "[remote]")
 {
     Auth auth;

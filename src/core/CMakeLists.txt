@@ -71,6 +71,7 @@ add_library(seventhslide_core STATIC
     fonts/font_file.cpp
     fonts/font_registry.cpp
 
+    library/api_token_store.cpp
     library/audio_mix_store.cpp
     library/cloud_folder.cpp
     library/computer_key.cpp

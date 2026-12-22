@@ -19,7 +19,7 @@ using namespace seventhslide::crypto;
 // included (libc++ includes it here) that template is the better match.
 namespace crypto = seventhslide::crypto;
 
-TEST_CASE("Bytes go to hex, and to base64 and base32 and back", "[crypto]")
+TEST_CASE("Bytes go to hex and base64url, and to base64 and base32 and back", "[crypto]")
 {
     const std::string bytes{"\x00\x01\xfe\xff hello", 10};
     CHECK(to_hex(bytes) == "0001feff2068656c6c6f");
@@ -36,6 +36,15 @@ TEST_CASE("Bytes go to hex, and to base64 and base32 and back", "[crypto]")
     CHECK_FALSE(from_base64("Zh==").has_value());   // stray bits
     CHECK_FALSE(from_base64("Zm9v\n").has_value());  // a line break
     CHECK_FALSE(from_base64("Zm9v!A==").has_value());
+
+    // The two characters base64 sends that a URL or a header would not
+    // carry as they are, and no padding.
+    CHECK(to_base64url("") == "");
+    CHECK(to_base64url("f") == "Zg");
+    CHECK(to_base64url("foobar") == "Zm9vYmFy");
+    CHECK(to_base64("\xfb\xff\xbf") == "+/+/");
+    CHECK(to_base64url("\xfb\xff\xbf") == "-_-_");
+    CHECK(to_base64url(std::string(32, '\0')).size() == 43);
 
     CHECK(to_base32("") == "");
     CHECK(to_base32("f") == "MY");

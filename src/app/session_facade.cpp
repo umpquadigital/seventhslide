@@ -877,6 +877,7 @@ void SessionFacade::tell_store_problems()
     add(open_library_.audio_mix_store());
     add(open_library_.timer_run_store());
     add(open_library_.machine_store());
+    add(open_library_.api_token_store());
 }
 
 void SessionFacade::tell_at_start(const QString& problem)
@@ -1224,6 +1225,7 @@ constexpr QmlField k_app_setting_fields[] = {
 /// This computer's settings the dialog edits, by QML name.
 constexpr QmlField k_machine_setting_fields[] = {
     {"remoteEnabled", model::k_setting_remote_enabled},
+    {"webRemoteEnabled", model::k_setting_web_remote_enabled},
     {"remotePin", model::k_setting_remote_pin},
     {"remotePort", model::k_setting_remote_port},
     {"listenDevice", model::k_setting_listen_device},

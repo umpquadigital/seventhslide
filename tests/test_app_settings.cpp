@@ -69,12 +69,18 @@ TEST_CASE("MachineSettings round-trip and normalize a stored remote port", "[mod
 {
     MachineSettings s;
     s.remote_enabled = true;
+    s.web_remote_enabled = false;
     s.remote_pin = "4321";
     s.remote_port = 9100;
     const auto j = s.to_json();
     REQUIRE(j["remote_enabled"] == true);
+    REQUIRE(j["web_remote_enabled"] == false);
     REQUIRE(j["remote_pin"] == "4321");
     REQUIRE(MachineSettings::from_json(j) == s);
+    // The web remote is on until it is turned off: a computer whose remote
+    // was on before it had a switch of its own keeps it.
+    REQUIRE(MachineSettings{}.web_remote_enabled);
+    REQUIRE(MachineSettings::from_json(nlohmann::json{{"remote_enabled", true}}).web_remote_enabled);
 
     // The clamp has to run on load, not only in the settings UI - a hand-edited
     // or migrated value is exactly the case it exists for.
@@ -170,6 +176,7 @@ TEST_CASE("Library and machine settings keep to their own keys", "[model]")
     library.organization_name = "Grace Church";
     const auto library_json = library.to_json();
     for (const auto key : {seventhslide::model::k_setting_remote_enabled,
+                           seventhslide::model::k_setting_web_remote_enabled,
                            seventhslide::model::k_setting_remote_pin,
                            seventhslide::model::k_setting_remote_port}) {
         INFO(key);

@@ -38,69 +38,58 @@ This document describes version 1.
 | Line | A slide is made of lines, and the show steps through them. In a picture folder, each picture is a line. |
 | Console | The app's own window, which the operator uses. |
 | Tab | The stack a person or a client is looking at. The console has one, and so does each WebSocket. |
+| Token | A secret that lets a program use the API, made in Settings on the Remote & API page. See [API tokens](#api-tokens). |
 
 ## Quick start
 
-On the computer that runs the show, open Settings, then Web Remote. Turn it
-on, set a PIN, and save. The page then shows the address. The examples use
-`192.168.1.20`, the usual port 1844 and the PIN 246810.
-
-Sign in. The answer sets a cookie, which curl keeps in a file:
-
-```bash
-curl -c cookies.txt -H 'Content-Type: application/json' \
-  -d '{"pin": "246810"}' http://192.168.1.20:1844/api/v1/sign-in
-```
-
-```json
-{"ok": true}
-```
-
-With no PIN set, skip this step: every request is let in.
-
-Read what is live:
+On the computer that runs the show, open Settings, then Remote & API. Turn
+on API, and save. The page then shows the address. Under API tokens, choose
+New token, name it for your program, tick Control, and choose Make. Copy the
+token: it is shown only this once. The examples use `192.168.1.20`, the usual
+port 1844, and this token:
 
 ```bash
-curl -b cookies.txt http://192.168.1.20:1844/api/v1/state/program
+TOKEN=ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI
+```
+
+Send it with every request, in the `Authorization` header. Read what is live:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.20:1844/api/v1/state/program
 ```
 
 Go to the next slide:
 
 ```bash
-curl -b cookies.txt -H 'Content-Type: application/json' \
-  -d '{}' http://192.168.1.20:1844/api/v1/commands/slide.next
+curl -H "Authorization: Bearer $TOKEN" -d '{}' \
+  http://192.168.1.20:1844/api/v1/commands/slide.next
 ```
 
 Find a song, then play it by its id:
 
 ```bash
-curl -b cookies.txt 'http://192.168.1.20:1844/api/v1/library/songs?q=amazing+grace'
-curl -b cookies.txt -H 'Content-Type: application/json' \
+curl -H "Authorization: Bearer $TOKEN" \
+  'http://192.168.1.20:1844/api/v1/library/songs?q=amazing+grace'
+curl -H "Authorization: Bearer $TOKEN" \
   -d '{"song": "5f0c1d7e9a3b4c62810f2d4e6a7b8c9d"}' \
   http://192.168.1.20:1844/api/v1/commands/song.play
 ```
 
-To follow the show, open a WebSocket. This Python script signs in, goes on one
-slide, and then prints the words on the primary output each time they change.
-It needs the `websockets` package, version 14 or later.
+To follow the show, open a WebSocket. This Python script goes on one slide,
+and then prints the words on the primary output each time they change. It
+needs the `websockets` package, version 14 or later.
 
 ```python
-import asyncio, json, urllib.request
+import asyncio, json
 import websockets
 
 HOST = "192.168.1.20:1844"
-
-def sign_in(pin):
-    request = urllib.request.Request(
-        f"http://{HOST}/api/v1/sign-in", json.dumps({"pin": pin}).encode(),
-        {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request) as answer:
-        return (answer.headers["Set-Cookie"] or "").split(";")[0]
+TOKEN = "ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI"
 
 async def main():
-    cookie = sign_in("246810")
-    async with websockets.connect(f"ws://{HOST}/api/v1/ws",
-                                  additional_headers={"Cookie": cookie}) as ws:
+    async with websockets.connect(
+            f"ws://{HOST}/api/v1/ws",
+            additional_headers={"Authorization": f"Bearer {TOKEN}"}) as ws:
         await ws.send(json.dumps({"type": "cmd", "id": "1", "name": "slide.next"}))
         shown = None
         async for text in ws:
@@ -116,38 +105,138 @@ async def main():
 asyncio.run(main())
 ```
 
-## Network and sign-in
+A library that cannot set a header on a WebSocket, such as a browser's, sends
+the token in its first message instead:
+[A token on the WebSocket](#a-token-on-the-websocket).
+
+## Network and access
 
 One port serves everything: the web remote's page, the HTTP routes under
 `/api/v1/` and the WebSocket. The port is 1844 unless it was changed in
-Settings. The API is on while the web remote is.
+Settings. The API is on while its switch, API, is on in Settings, on the
+Remote & API page.
 
-The server speaks plain HTTP. The PIN keeps other people out; it does not
-encrypt what is sent.
+The server speaks plain HTTP. A token and the PIN keep other people out;
+they do not encrypt what is sent.
 
-### Who is answered
+There are two ways in:
 
-- Only computers on the local network: loopback, link-local and private
-  addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and
-  IPv6's fc00::/7). A connection from any other address is closed as it
-  arrives.
-- The request's `Host` must be an IP address, `localhost`, a name that ends
-  in `.local`, or the computer's own host name. Any other gets 403.
-- A request under `/api/v1/`, or a WebSocket, that has an `Origin` header
-  must come from the server's own address and port. One that has a
-  `Sec-Fetch-Site` header must say `same-origin` or `none`. Any other gets
-  403. Programs that are not browsers send neither, and are not affected. A
-  web page served from somewhere else cannot use the API. The web remote's
-  own page and files are not checked, so a link to it opens it.
+- **An API token**, for a program. The operator makes one for each program,
+  and chooses what it may do. This document is about programs, and they use a
+  token.
+- **The web remote's PIN**, for a phone. A phone that opens the web remote's
+  page signs in with the PIN, or needs nothing when no PIN is set. It may do
+  what that page does, and no more.
 
-Every answer carries `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
-`Permissions-Policy: camera=(), microphone=(), geolocation=()` and a
-`Content-Security-Policy` that keeps the page to its own scripts and this
-server, in no other site's frame. An answer under `/api/` with no cache rule
-of its own carries `Cache-Control: no-store`.
+### API tokens
 
-### Signing in
+The operator makes a token in Settings, on the Remote & API page, under API
+tokens: New token, a name, what it may do, then Make. The token is shown
+once, with Copy; the computer keeps only a digest of it, and cannot show it
+again. A token looks like `ss_` and 43 letters, digits, `-` and `_`.
+
+A token does not run out. Revoking it, on the same page, ends it at once: its
+next request gets 401, and its WebSockets are closed with close code 1008.
+Making and revoking a token take effect without Save. A token's scopes cannot
+be changed: revoke it and make another. Tokens are this computer's own, and
+are not synced to the library's other computers.
+
+Send the token in the `Authorization` header:
+
+```
+Authorization: Bearer ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI
+```
+
+A token is read from there, or from a WebSocket's `auth` message, and from
+nowhere else: not from a cookie or the URL. A request with a token that is
+wrong or revoked gets 401 `unauthorized`, however good its cookie. A wrong
+token never makes anyone wait, as a wrong PIN does.
+
+### Scopes
+
+A token holds scopes, chosen when it is made. Each command has one, which
+[Command reference](#command-reference) and the schema give.
+
+| Scope | In Settings | Grants |
+|---|---|---|
+| `read` | Read | The schema, the state and the WebSocket's sections, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`). Every token has it. |
+| `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, playing anything from the library or the rundown, opening and closing a service. |
+| `rundown` | Rundown | Changing services: adding, moving, linking and removing their items, and renaming and deleting a service. |
+
+A request the token's scopes do not allow gets 403 `forbidden`, and its
+`error` names the scope it needs ("This needs a token with the control
+scope."). Later versions can add scopes.
+
+`GET /api/v1/hello` with a token, and the WebSocket's `hello` on a
+connection that has one, list its scopes:
+
+```json
+{"version": 1, "webRemote": true, "needsPin": true, "signedIn": true, "scopes": ["read", "control"]}
+```
+
+With a token, `signedIn` is true. `needsPin` and `webRemote` are about the
+web remote: whether a phone needs the PIN, and whether it is served at all.
+
+The computer logs each command a token runs, by the token's name, and a wrong
+token once a minute for each address. The operator can see which program did
+what.
+
+### A token on the WebSocket
+
+A program that can set headers on the upgrade sends `Authorization: Bearer
+...` there, as the Python script in [Quick start](#quick-start) does. With a
+good token, the connection is the token's from the start, and is sent
+`hello` and the `snapshot`. With a wrong one, it is turned down
+([Errors](#errors)).
+
+A browser cannot set headers on a WebSocket. A page sends the token as its
+first message instead:
+
+```json
+{"type": "auth", "token": "ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI"}
+```
+
+```js
+const ws = new WebSocket("ws://192.168.1.20:1844/api/v1/ws");
+ws.onopen = () => ws.send(JSON.stringify({type: "auth", token: TOKEN}));
+```
+
+A connection with no token on its upgrade, which the web remote would not let
+in (from another site's page, with a PIN set and no sign-in, or with the web
+remote off), waits for its token. It is sent nothing until then.
+
+- An `auth` with a good token within 5 seconds: the connection is sent
+  `hello`, with `scopes`, and the `snapshot`, and goes on as any other.
+- A wrong token, any other message first, or nothing in 5 seconds: it is
+  closed with close code 1008.
+
+A connection the web remote lets in, such as one with no PIN set, starts at
+once, with what the web remote may do. An `auth` as its first message makes
+it the token's: it is sent `hello` again, now with `scopes`, and a new
+`snapshot`. So a page can always send `auth` first, and start from the
+`hello` that has `scopes`. A wrong token in that first `auth` closes it with
+1008, as for a connection waiting for its token. An `auth` after any other
+message is answered with an `error` message, and changes nothing.
+
+A second `auth`, or one on a connection that already has a token, is
+answered with an `error` message, and changes nothing.
+
+### The web remote's PIN
+
+The web remote, the page a phone opens, is for people. It signs in with the
+PIN, and may do what that page does and no more:
+
+- the commands the page sends, with only the arguments it sends them with,
+  and only on the WebSocket;
+- every section on the WebSocket;
+- `hello`, `sign-in`, pictures, and the library lists the page shows, over
+  HTTP: not services, nor a Bible's books, chapters and verses;
+- not `schema`, `state` or `commands` over HTTP.
+
+Anything else gets 403 `forbidden`. The list is
+`fixtures/remote/pin_access.json` in SeventhSlide's source. It follows the
+page, and can change with it from one release to the next, so a program uses
+a token.
 
 `POST /api/v1/sign-in` takes the PIN, as a string:
 
@@ -156,8 +245,9 @@ of its own carries `Cache-Control: no-store`.
 ```
 
 A right PIN is answered `{"ok": true}`, with the sign-in in a cookie named
-`ss_remote`. Send the cookie with every request, and when you open the
-WebSocket. Every signed-in client may read everything and run every command.
+`ss_remote`. The page sends the cookie with every request, and when it opens
+the WebSocket. A sign-in with a token in its `Authorization` header gets 403:
+the PIN is the web remote's.
 
 A PIN is six digits or more. A sign-in lasts 12 hours, by the app's own
 clock: changing the computer's clock does not change it, and on Linux and
@@ -167,8 +257,9 @@ requests get 401: sign in again. The server holds at most 64 sign-ins; one
 more ends the one that would end first, and its WebSockets stay open until it
 would have ended.
 
-With no PIN set, every client is let in without signing in. A sign-in is then
-answered `{"ok": true}` and sets no cookie.
+With no PIN set, every device on the network may do what the web remote may,
+without signing in. A sign-in is then answered `{"ok": true}` and sets no
+cookie. Everything else still needs a token.
 
 A wrong PIN gets 401, and its sender then has to wait: 1 second after the
 first, and twice as long after each one more, up to 15 minutes. A sender is
@@ -178,12 +269,82 @@ minute and 100 an hour; past that, everyone waits. During a wait, a sign-in
 gets 429, with the seconds left in `retryAfter`, and the PIN is not looked at.
 A body with no `pin` string in it counts as a wrong PIN.
 
+### The switches
+
+The Remote & API page has two switches. They take effect when Settings is
+saved.
+
+- **API** runs the server. Off, nothing is answered: no API, no web remote.
+- **Web remote** can be on only while API is. Off, the phone page and its
+  files are not served (404), a sign-in gets 403 `forbidden` with "The web
+  remote is off.", and every other request without a token but `hello` gets
+  403. The web remote's WebSockets are closed with close code 1008, and its
+  sign-ins end. `hello` without a token answers
+  `"webRemote": false, "needsPin": true, "signedIn": false`, so the page
+  asks for the PIN and shows why sign-in is refused. Tokens keep working.
+
+### Who is answered
+
+- Only computers on the local network: loopback, link-local and private
+  addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and
+  IPv6's fc00::/7). A connection from any other address is closed as it
+  arrives. This holds for tokens too.
+- A request without a token must have a `Host` that is an IP address,
+  `localhost`, a name that ends in `.local`, or the computer's own host name.
+  Any other gets 403.
+- A request without a token under `/api/v1/`, or a WebSocket, that has an
+  `Origin` header must come from the server's own address and port. One that
+  has a `Sec-Fetch-Site` header must say `same-origin` or `none`. Any other
+  gets 403, and such a WebSocket waits for its token
+  ([A token on the WebSocket](#a-token-on-the-websocket)). A `POST` without a
+  token must have `Content-Type: application/json`, even when it has no body.
+  So a web page served from somewhere else cannot use the web remote's sign-in, or the open
+  access of a computer with no PIN. The web remote's own page and files are
+  not checked, so a link to it opens it.
+- A request with a token is not checked for `Host`, `Origin`,
+  `Sec-Fetch-Site` or its `Content-Type`: a page cannot send a token it does
+  not have. So a program may use any name or address for the computer, and a
+  web page on another site, such as an overlay in OBS or a dashboard of your
+  own, may use the API when it holds a token. Its body is read as JSON all
+  the same, whatever `Content-Type` it is sent with.
+
+The answer to a request with an `Authorization` header, even a 401, carries
+`Access-Control-Allow-Origin: *` and
+`Access-Control-Expose-Headers: Retry-After`. No answer carries
+`Access-Control-Allow-Credentials`, so a page on another site cannot use the
+web remote's cookie.
+
+A browser asks first, with `OPTIONS`, before it sends a request with a token
+to another site. Each route under `/api/v1/`, pictures included, answers
+`OPTIONS` with 204, to anyone on the local network, without a token or a
+`Host` check, and with the web remote on or off:
+
+```
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST
+Access-Control-Allow-Headers: Authorization, Content-Type
+Access-Control-Max-Age: 600
+```
+
+A picture needs the token too, so a page on another site cannot show one with
+`<img src>`. Fetch it with the header, and show it through
+`URL.createObjectURL`.
+
+Every answer carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
+`Permissions-Policy: camera=(), microphone=(), geolocation=()` and a
+`Content-Security-Policy` that keeps the page to its own scripts and this
+server, in no other site's frame. An answer under `/api/` with no cache rule
+of its own carries `Cache-Control: no-store`.
+
 ### Limits
 
 | What | Limit |
 |---|---|
 | HTTP connections open at once | 64, and 16 from one address |
 | WebSockets open at once | 32, and 8 from one address |
+| WebSockets waiting for their token, besides those | 8, and 2 from one address |
+| Time to send the token in `auth` | 5 seconds |
 | Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
 | A request's body, and a WebSocket message or frame | 64 KiB |
 | Reads of `/api/v1/state` and its sections | 5 a second from one address |
@@ -199,7 +360,8 @@ client's oldest. A connection left idle for 10 seconds is closed too, so be
 ready to open another.
 
 A WebSocket over the limit is closed as it opens, with close code 1008. One
-that sends a message over 64 KiB is closed with 1009.
+that would wait for its token, over the limit of those, is turned down
+([Errors](#errors)). One that sends a message over 64 KiB is closed with 1009.
 
 ## Ids
 
@@ -274,12 +436,13 @@ What a play sends is cued on a stack with a Preview, and live on one without.
 ## HTTP routes
 
 Every answer is JSON, except a picture. Every route but `hello` and `sign-in`
-needs a sign-in.
+needs a token, or the web remote's sign-in for the routes it uses
+([Network and access](#network-and-access)).
 
 | Route | What it answers |
 |---|---|
-| `GET /api/v1/hello` | The version, and whether you need to sign in. |
-| `POST /api/v1/sign-in` | Takes the PIN and sets the cookie. See [Signing in](#signing-in). |
+| `GET /api/v1/hello` | The version, the web remote's sign-in, and your token's scopes. |
+| `POST /api/v1/sign-in` | The web remote's: takes the PIN and sets the cookie. See [The web remote's PIN](#the-web-remotes-pin). |
 | `GET /api/v1/schema` | Every command and every section, as data. |
 | `GET /api/v1/state` | The whole state. |
 | `GET /api/v1/state/<section>` | One section of it. |
@@ -288,17 +451,28 @@ needs a sign-in.
 | `GET /api/v1/thumbs/...` | A picture. See [Pictures](#pictures). |
 | `GET /api/v1/ws` | The WebSocket. See [The WebSocket](#the-websocket). |
 
-A `POST` must have `Content-Type: application/json`, even when it has no
-body.
+A `POST` without a token must have `Content-Type: application/json`, even
+when it has no body. With a token it need not, and its body is read as JSON
+all the same.
+
+Each route also answers `OPTIONS`, for a browser that asks first
+([Who is answered](#who-is-answered)).
 
 ### `GET /api/v1/hello`
 
 ```json
-{"version": 1, "needsPin": true, "signedIn": false}
+{"version": 1, "webRemote": true, "needsPin": true, "signedIn": false}
 ```
 
-`needsPin` says that a PIN is set. `signedIn` says that this request may use
-the API: it carried a good cookie, or no PIN is set.
+`hello` answers anyone on the local network. `webRemote` says whether the
+web remote is on. `needsPin` says that a phone needs the PIN, and `signedIn`
+that this request may do what the web remote may: it carried a good cookie,
+or no PIN is set. With the web remote off, a request without a token is
+answered `"needsPin": true, "signedIn": false`, so a phone's page asks for
+the PIN and shows why sign-in is refused.
+
+With a good token, `signedIn` is true and the answer also has `scopes`, the
+token's scopes ([Scopes](#scopes)). With a wrong one, it is 401.
 
 ### `GET /api/v1/schema`
 
@@ -325,7 +499,7 @@ has `fields` only when its value is made of fields.
 around it:
 
 ```bash
-curl -b cookies.txt http://192.168.1.20:1844/api/v1/state/show
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.20:1844/api/v1/state/show
 ```
 
 ```json
@@ -345,7 +519,7 @@ The body is an object with the command's arguments. It may be left out when
 there are none.
 
 ```bash
-curl -b cookies.txt -H 'Content-Type: application/json' \
+curl -H "Authorization: Bearer $TOKEN" \
   -d '{"stack": "main", "on": true}' \
   http://192.168.1.20:1844/api/v1/commands/stack.blank
 ```
@@ -366,9 +540,9 @@ Test the `code`.
 
 | `code` | Status | Meaning |
 |---|---|---|
-| `invalid_args` | 400 | An argument is missing, unknown, of the wrong type or not one of those allowed; the body is not a JSON object; or a `POST` has no JSON `Content-Type`. |
-| `unauthorized` | 401 | You are not signed in, or the PIN was wrong. |
-| `forbidden` | 403 | The request's address, `Host` or `Origin` is not one the server answers, or another site's page made it. |
+| `invalid_args` | 400 | An argument is missing, unknown, of the wrong type or not one of those allowed; the body is not a JSON object; or a `POST` without a token has no JSON `Content-Type`. |
+| `unauthorized` | 401 | The token is wrong or revoked; there is no token and no sign-in; or the PIN was wrong. |
+| `forbidden` | 403 | The token's scopes, or the web remote's list, do not allow it; the web remote is off; or a request without a token came from an address, `Host` or `Origin` the server does not answer, or from another site's page. |
 | `unknown_command` | 404 | No command has that name. |
 | `not_found` | 404 | No section, stack, library list or picture has that name. |
 | `refused` | 409 | The command is right, but cannot be done now. `error` says why: the song is gone, nothing is live there. |
@@ -384,21 +558,28 @@ that did not run also has `"ok": false`. A sign-in that must wait also has
 On the WebSocket, the `ack` of a command that did not run has `error` and
 `code`. The statuses are HTTP's alone.
 
+A command is checked in one order, over HTTP and on the WebSocket: who sent
+it (401), its name (404 `unknown_command`), its arguments (400
+`invalid_args`), and then whether it may run it (403 `forbidden`).
+
 A path that has no route, or a route asked with the wrong method, gets a bare
 404 with no JSON. So does a WebSocket opened at any path but `/api/v1/ws`. A
-WebSocket that is turned down, because of its sign-in, `Host` or `Origin`,
-gets a bare 403: ask `GET /api/v1/hello` whether you are signed in.
+WebSocket that is turned down, because of a wrong token on its upgrade, or
+because too many wait for their tokens, gets a bare 403. One with no token
+that the web remote would not let in is not turned down: it waits for its
+token ([A token on the WebSocket](#a-token-on-the-websocket)).
 
 ## The WebSocket
 
-Connect to `ws://<address>:<port>/api/v1/ws`, with the cookie. Add
+Connect to `ws://<address>:<port>/api/v1/ws`, with your token
+([A token on the WebSocket](#a-token-on-the-websocket)). Add
 `?tab=<stack>` to start on a stack of your choice; one that does not exist is
 ignored. Every message, both ways, is a text message that holds one JSON
 object with a `type`. Binary messages are not read.
 
 ### What the server sends
 
-`hello`, once, first:
+`hello`, first, and again when an `auth` gives the connection its token:
 
 ```json
 {"type": "hello", "version": 1, "boot": "9c41f2ab77d0e615", "tickSec": 10.0, "caps": []}
@@ -410,6 +591,7 @@ object with a `type`. Binary messages are not read.
 | `boot` | Names this run of the server: another after a restart. See [Pictures](#pictures). |
 | `tickSec` | How often a `tick` is sent, in seconds. |
 | `caps` | What this build can do that others may not. It is empty now. |
+| `scopes` | The scopes of this connection's token ([Scopes](#scopes)). Only on a connection that has one. |
 
 `snapshot`, next, and after each `resync`: every section.
 
@@ -466,6 +648,13 @@ the `ack` then has an empty `id`. `args` may be left out when there are none.
 {"type": "resync"}
 ```
 
+`auth` gives the connection its token, as its first message
+([A token on the WebSocket](#a-token-on-the-websocket)):
+
+```json
+{"type": "auth", "token": "ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI"}
+```
+
 ### Staying connected
 
 With each `tick`, the server pings the connection. One that leaves two pings
@@ -473,8 +662,8 @@ in a row unanswered is closed. WebSocket libraries and browsers answer pings
 by themselves.
 
 When you have heard nothing for two and a half ticks, the connection is gone,
-even if your library still says it is open. Connect again, with `?tab=` to
-keep your tab, and start from the new `snapshot`. Commands that had no `ack`
+even if your library still says it is open. Connect again, with your token
+and with `?tab=` to keep your tab, and start from the new `snapshot`. Commands that had no `ack`
 may or may not have run.
 
 ## Commands
@@ -492,7 +681,8 @@ list of strings).
 
 A command's scope says what kind of thing it does: `read` answers a question
 or moves only your own tab, `control` runs the show, and `rundown` changes
-services and their items.
+services and their items. A token runs the commands its scopes allow
+([Scopes](#scopes)).
 
 ### Good to know
 
@@ -1235,7 +1425,8 @@ Fields: those of [`programImages`](#programimages).
 `GET /api/v1/library/<kind>` answers one page of a list:
 
 ```bash
-curl -b cookies.txt 'http://192.168.1.20:1844/api/v1/library/songs?q=grace&limit=2'
+curl -H "Authorization: Bearer $TOKEN" \
+  'http://192.168.1.20:1844/api/v1/library/songs?q=grace&limit=2'
 ```
 
 ```json

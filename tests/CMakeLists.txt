@@ -153,6 +153,7 @@ endfunction()
 # and signage.
 seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_advance_clock.cpp
+        test_api_token_store.cpp
         test_app_settings.cpp
         test_atomic_file.cpp
         test_audio_levels.cpp
@@ -428,10 +429,11 @@ seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURC
 target_compile_definitions(seventhslide_tests_remote
     PRIVATE SEVENTHSLIDE_REMOTE_SRC_DIR="${CMAKE_SOURCE_DIR}/src/remote")
 
-# The app's side of the remote (its bridge), and the library the browser
-# tests run against (remote_web_fixture.cpp).
+# The app's side of the remote (its bridge, its controller), and the library
+# the browser tests run against (remote_web_fixture.cpp).
 seventhslide_add_tests(remote_app APP LIBS SeventhSlide::devsupport SOURCES
         remote_web_fixture.cpp
+        test_remote_controller.cpp
         test_session_remote_bridge.cpp
 )
 

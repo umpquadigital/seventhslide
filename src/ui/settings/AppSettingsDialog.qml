@@ -6,12 +6,12 @@ import QtQuick.Dialogs
 import SeventhSlide
 
 // App-wide settings: CCLI, theme priority, Library tabs, libraries and
-// profiles, sync, signage machines, stacks, timers, the web remote, Bibles,
-// fonts and the media tools, as pages in a WindowShell.
+// profiles, sync, signage machines, stacks, timers, the API and the web remote,
+// Bibles, fonts and the media tools, as pages in a WindowShell.
 //
 // Each tab's state and actions are its view-model (Settings*State); this file
 // is the sheet around them: the tabs, Save / Cancel for the fields that wait
-// for Save (General, Web Remote), and the pieces a view-model asks for that
+// for Save (General, Remote & API), and the pieces a view-model asks for that
 // draw above it - confirms, file choosers, drag ghosts.
 ModalWindow {
     id: root
@@ -21,8 +21,8 @@ ModalWindow {
     required property SessionFacade session
     /// The show whose outputs and stacks the Outputs and Stacks pages edit.
     required property ShowConsole show
-    /// The web remote's live state (running, port, devices). Null when the
-    /// dialog is shown without one.
+    /// The API's live state (running, port, tokens). Null when the dialog is
+    /// shown without one.
     property RemoteController remote: null
     /// This computer's sync. Null when it is off.
     property SyncController sync: null
@@ -127,6 +127,9 @@ ModalWindow {
         id: remoteState
         session: root.session
         remote: root.remote
+        onReported: function (error) { root.errorText = error }
+        onNewTokenAsked: (apiTokenLoader.load() as ApiTokenDialog).ask()
+        onRevokeAsked: function (message) { revokeTokenConfirm.ask(message) }
     }
 
     SettingsBiblesState {
@@ -234,6 +237,7 @@ ModalWindow {
     function changedSettings() {
         const fields = Object.assign(generalState.fields(), {
             remoteEnabled: remoteState.remoteOn,
+            webRemoteEnabled: remoteState.webRemoteOn,
             remotePin: remoteState.remotePin,
             remotePort: remoteState.remotePort
         })
@@ -285,7 +289,7 @@ ModalWindow {
             { id: "outputs", label: qsTr("Outputs"), icon: "display" },
             { id: "stacks", label: qsTr("Stacks"), icon: "layers" },
             { id: "timers", label: qsTr("Timers"), icon: "timer" },
-            { id: "remote", label: qsTr("Web Remote"), icon: "phone" },
+            { id: "remote", label: qsTr("Remote & API"), icon: "api" },
             { id: "bibles", label: qsTr("Bibles"), icon: "bible" },
             { id: "fonts", label: qsTr("Fonts"), icon: "textBox" },
             { id: "tools", label: qsTr("Updates & Tools"), icon: "hammer" }
@@ -538,6 +542,23 @@ ModalWindow {
         title: qsTr("Folder synced to the cloud")
         acceptLabel: qsTr("Add anyway")
         onAccepted: libraryState.performAttachLibrary(libraryState.pendingFolder)
+    }
+
+    AppDialog {
+        id: revokeTokenConfirm
+        objectName: "revokeTokenConfirm"
+        title: qsTr("Revoke token")
+        acceptLabel: qsTr("Revoke")
+        danger: true
+        onAccepted: remoteState.performRevoke()
+    }
+
+    LazyLoader {
+        id: apiTokenLoader
+        objectName: "ApiTokenDialog"
+        sourceComponent: ApiTokenDialog {
+            dialog: remoteState
+        }
     }
 
     AppDialog {

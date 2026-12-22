@@ -160,7 +160,11 @@ class SessionFacade : public QObject,
     /// Why sync is off, for the Sync page; empty while it is
     /// not (and in tests without sync).
     Q_PROPERTY(QString syncOff READ syncOff NOTIFY syncOffChanged)
+    /// Whether the API is on: the server runs.
     Q_PROPERTY(bool remoteEnabled READ remoteEnabled NOTIFY appSettingsChanged)
+    /// Whether the API serves the web remote too, as saved; kept while the
+    /// API is off.
+    Q_PROPERTY(bool webRemoteEnabled READ webRemoteEnabled NOTIFY appSettingsChanged)
     Q_PROPERTY(int remotePort READ remotePort NOTIFY appSettingsChanged)
     /// The port the remote uses unless told otherwise.
     Q_PROPERTY(int defaultRemotePort READ defaultRemotePort CONSTANT)
@@ -357,6 +361,10 @@ public:
     {
         return open_library_.machine_settings().remote_enabled;
     }
+    [[nodiscard]] bool webRemoteEnabled() const noexcept
+    {
+        return open_library_.machine_settings().web_remote_enabled;
+    }
     [[nodiscard]] int remotePort() const noexcept
     {
         return open_library_.machine_settings().remote_port;
@@ -460,8 +468,9 @@ public:
 
     // --- App settings ---
     /// The organization's name, the CCLI licence number and the theme
-    /// priority, with this computer's remote settings (enabled, PIN, port)
-    /// and where Listen plays (``listenDevice``, ``listenOff``).
+    /// priority, with this computer's API and web remote settings (each on or
+    /// off, the PIN, the port) and where Listen plays (``listenDevice``,
+    /// ``listenOff``).
     Q_INVOKABLE QVariantMap getAppSettings();
     /// Persist settings map. Empty return = ok. Where Listen plays changes
     /// at once.
