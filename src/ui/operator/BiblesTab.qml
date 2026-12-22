@@ -299,9 +299,12 @@ LibraryTab {
         // the search field.
         emptyText: !tab.session || tab.session.bibles.enabledBibles.count === 0
                    ? (tab.session && tab.session.bibles.bibles.count > 0
-                      ? qsTr("Every Bible is switched off in Settings")
+                      ? qsTr("Every Bible is switched off")
                       : qsTr("No Bibles imported"))
                    : ""
+        emptyHint: tab.session && tab.session.bibles.bibles.count > 0
+                   ? qsTr("Turn one on in Settings › Bibles.")
+                   : qsTr("Import one in Settings › Bibles.")
         model: tab.session ? tab.session.bibles.bibleVerses : null
         delegate: Rectangle {
             id: verseRow

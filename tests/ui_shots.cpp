@@ -1441,6 +1441,12 @@ std::vector<Scene> live_scenes()
     s.push_back({"live_freeze", [](F& facade, OperatorUi&, const L&) {
                      facade.library_show().live()->toggleGlobalFreeze();
                  }});
+    // A library just made: nothing in any list.
+    s.push_back({"new_library", [](F& facade, OperatorUi&, const L&) {
+                     REQUIRE(facade.init_libraries(fixture_dir() / "libraries"));
+                     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Youth")).isEmpty());
+                     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("youth")).isEmpty());
+                 }});
     s.push_back({"empty_rundown", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library()->createService(QStringLiteral("New")) > 0);
                  }});
