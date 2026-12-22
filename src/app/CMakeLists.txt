@@ -167,6 +167,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     qr_code.cpp
     qvariant_json.cpp
     session_remote_bridge.cpp
+    session_remote_bridge_services.cpp
     show_events.cpp
     remote_controller.cpp
     sync_controller.cpp
