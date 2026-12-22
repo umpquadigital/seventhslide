@@ -247,7 +247,8 @@ ModalWindow {
         picker: themePicker
         scope: "service"
         inheritChoices: [{ id: "", slotName: qsTr("Output Default"),
-                           caption: qsTr("Output Default"), label: "", previous: false }]
+                           caption: qsTr("Output Default"), label: "", previous: false,
+                           outputDefault: true }]
     }
 
     // How an export ended, over the main window if this one has closed.

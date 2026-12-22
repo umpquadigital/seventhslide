@@ -23,8 +23,9 @@ Rectangle {
     readonly property bool isInherit: slot.inheritChoice !== null
     /// The theme the slot shows: its own, or the one it inherits ("" for none known).
     readonly property string shownId: slot.isInherit
-                                      ? slot.map.inheritedId(slot.outputId, slot.pick.category,
-                                                             slot.pick.field, slot.selectedId)
+                                      ? slot.map.inheritedId(slot.outputId, slot.outputName,
+                                                             slot.pick.category, slot.pick.field,
+                                                             slot.selectedId)
                                       : slot.selectedId
     readonly property string displayName: slot.map.displayName(slot.outputName, slot.kind,
                                                                slot.shownId)
@@ -35,19 +36,22 @@ Rectangle {
     /// The inherit choice's name ("Previous"), or "" for a theme of its own.
     readonly property string choiceName: slot.isInherit
                                          ? String(slot.inheritChoice.slotName || "") : ""
+    /// The output's own theme: shown in the thumbnail, but called what the
+    /// choice is ("Output Default"), not by its name.
+    readonly property bool isOutputDefault: slot.isInherit && !!slot.inheritChoice.outputDefault
     /// The first line: what the slot is, and for an inherited theme it
     /// knows, where it comes from ("Text · Previous"), so the name below has
     /// the line to itself.
     readonly property string labelText: {
         const label = String(slot.pick.label || "")
-        if (!slot.isInherit || !slot.shownId.length || !slot.choiceName.length)
+        if (!slot.isInherit || slot.isOutputDefault || !slot.shownId.length || !slot.choiceName.length)
             return label
         return label.length ? qsTr("%1 · %2").arg(label).arg(slot.choiceName) : slot.choiceName
     }
     /// The second line: the theme's name, or the inherit choice's when it
-    /// knows no theme.
-    readonly property string nameText: slot.isInherit && !slot.shownId.length ? slot.choiceName
-                                                                             : slot.displayName
+    /// knows no theme or is the output's own.
+    readonly property string nameText: slot.isInherit && (slot.isOutputDefault || !slot.shownId.length)
+                                       ? slot.choiceName : slot.displayName
     readonly property int thumbW: 68
     readonly property int thumbH: 38
 

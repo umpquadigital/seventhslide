@@ -289,6 +289,53 @@ TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][them
     CHECK(w.theme_id("out-1", "song", "theme").isEmpty());
 }
 
+// A slot left on the output's own shows that theme's picture under the same
+// words, whichever theme it is, and follows a new default.
+TEST_CASE("Theme map editor shows the output's own theme in a slot left on it", "[ui][theme-map]")
+{
+    // Made first, so the library outlives the window.
+    const seventhslide::test::TempDir dir;
+    EditorWindow w;
+    REQUIRE(w.facade.open_database(dir.path / "library.db"));
+    auto* themes = w.facade.library_show().themes();
+    w.editor->setProperty(
+        "inheritChoices",
+        QVariantList{QVariantMap{{QStringLiteral("id"), QString()},
+                                 {QStringLiteral("slotName"), QStringLiteral("Output Default")},
+                                 {QStringLiteral("previous"), false},
+                                 {QStringLiteral("outputDefault"), true}}});
+    QObject* slot = w.window->property("slot").value<QObject*>();
+    REQUIRE(slot != nullptr);
+    const auto own = [&] {
+        return themes->categoryDefaults(QStringLiteral("Main")).value(QStringLiteral("song"))
+            .toMap().value(QStringLiteral("theme")).toString();
+    };
+    const auto shows_own = [&] {
+        CHECK(slot->property("isInherit").toBool());
+        CHECK(slot->property("shownId").toString() == own());
+        CHECK_FALSE(slot->property("thumbUrl").toString().isEmpty());
+        CHECK(slot->property("labelText").toString() == QStringLiteral("Text"));
+        CHECK(slot->property("nameText").toString() == QStringLiteral("Output Default"));
+        CHECK(w.theme_id("out-1", "song", "theme").isEmpty());
+    };
+    const QString first = own();
+    REQUIRE_FALSE(first.isEmpty());
+    shows_own();
+
+    const QString id = themes->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Dawn"))
+                           .value(QStringLiteral("id")).toString();
+    REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("theme"), id)
+                .isEmpty());
+    REQUIRE(own() == id);
+    REQUIRE(id != first);
+    shows_own();
+
+    // One picked for the slot goes by its own name.
+    w.choose("out-1", "song", "theme", first.toUtf8().constData());
+    CHECK_FALSE(slot->property("isInherit").toBool());
+    CHECK(slot->property("nameText").toString() != QStringLiteral("Output Default"));
+}
+
 // A slot names its theme as the library has it now: a rename shows at once.
 TEST_CASE("Theme map editor names a slot's theme after a rename", "[ui][theme-map]")
 {

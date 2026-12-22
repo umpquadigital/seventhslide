@@ -52,6 +52,14 @@ Column {
                 radius: 2
                 color: Style.thumbWellDark
                 border.color: Style.controlEdge
+
+                Image {
+                    anchors.centerIn: parent
+                    width: 16
+                    height: 16
+                    source: Icons.url("audio", audioSlot.adjusted ? Style.textSoft : Style.textCaption, 2)
+                    sourceSize: Qt.size(16, 16)
+                }
             }
             Column {
                 Layout.fillWidth: true
