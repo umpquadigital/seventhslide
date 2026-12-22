@@ -1106,6 +1106,21 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
     return timing;
 }
 
+theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int slide_index)
+{
+    const auto& groups = rt.layout.groups;
+    const bool title_slide = slide_index >= 0 && slide_index < static_cast<int>(groups.size())
+                             && groups[static_cast<std::size_t>(slide_index)].is_title;
+    // Whether this output paints that design is its theme's own call. With
+    // ``show_title_slides`` off the slide is still there - the cue belongs to
+    // the song and every output walks one line cursor - so this output simply
+    // stays in its song design: the same chrome as any other slide, with an
+    // empty lyrics box (or the opening lines, under follow-lines).
+    return title_slide && rt.theme_for_slide(slide_index).behavior.show_title_slides
+               ? theme::ElementContext::Titles
+               : theme::ElementContext::Song;
+}
+
 SceneFrame build_scene_frame(const SceneFrameRequest& req)
 {
     const auto& rt = req.runtime;
@@ -1143,17 +1158,9 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
 
     // A title slide is designed in its own element context; the flag below picks
     // it, and the elements themselves carry placement, font and format.
-    const bool title_slide =
+    const bool title_design =
         req.mode == SceneMode::Song
-        && slide_index >= 0
-        && slide_index < static_cast<int>(rt.layout.groups.size())
-        && rt.layout.groups[static_cast<std::size_t>(slide_index)].is_title;
-    // Whether this output paints that design is its theme's own call. With
-    // ``show_title_slides`` off the slide is still there - the cue belongs to
-    // the song and every output walks one line cursor - so this output simply
-    // stays in its song design: the same chrome as any other slide, with an
-    // empty lyrics box (or the opening lines, under follow-lines).
-    const bool title_design = title_slide && theme.behavior.show_title_slides;
+        && song_slide_context(rt, slide_index) == theme::ElementContext::Titles;
 
     frame.image = req.extras.image;
     frame.video = req.extras.video;
@@ -1170,7 +1177,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     switch (req.mode) {
     case SceneMode::Song: {
         // A title slide with a theme overlay shows the overlay alone.
-        const bool title_with_overlay = title_slide && !frame.overlay.empty();
+        const bool title_with_overlay = title_design && !frame.overlay.empty();
         if (!title_with_overlay) {
             // A follow-lines active line may be larger than the box's type.
             const int largest = std::max({theme.song.font_size, theme.song.active_line.size,
@@ -1186,9 +1193,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         // else in that list paints here.
         element_ctx = title_design ? theme::ElementContext::Titles
                                    : theme::ElementContext::Song;
-        if (frame.overlay.empty()) {
-            indicator_items = build_indicator_items(rt, frame.slide_index);
-        }
+        indicator_items = build_indicator_items(rt, frame.slide_index);
         break;
     }
     case SceneMode::Bible:

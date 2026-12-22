@@ -523,6 +523,9 @@ TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
     REQUIRE_FALSE(binding_is_exclusive(ElementBinding::Indicator));
     REQUIRE(binding_fits_context(ElementContext::Song, ElementBinding::Lyrics));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Bible, ElementBinding::Lyrics));
+    REQUIRE(binding_fits_context(ElementContext::Song, ElementBinding::Indicator));
+    REQUIRE(binding_fits_context(ElementContext::Titles, ElementBinding::Indicator));
+    REQUIRE_FALSE(binding_fits_context(ElementContext::Bible, ElementBinding::Indicator));
     REQUIRE(binding_fits_context(ElementContext::Video, ElementBinding::Countdown));
     REQUIRE_FALSE(binding_fits_context(ElementContext::Image, ElementBinding::Countdown));
     REQUIRE(binding_fits_context(ElementContext::Live, ElementBinding::VideoArea));

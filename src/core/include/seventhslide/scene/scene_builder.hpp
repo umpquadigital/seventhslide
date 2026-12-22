@@ -187,6 +187,11 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
                                                      layout::ITextMeasurer* measurer,
                                                      bool rewrap = false);
 
+/// The design ``rt``'s song slide ``slide_index`` paints: Titles on a title
+/// slide, unless its theme has ``show_title_slides`` off, else Song.
+[[nodiscard]] theme::ElementContext song_slide_context(const build::OutputRuntime& rt,
+                                                       int slide_index);
+
 /// Build one paint frame (song / bible / freeform / empty / blank).
 [[nodiscard]] SceneFrame build_scene_frame(const SceneFrameRequest& req);
 

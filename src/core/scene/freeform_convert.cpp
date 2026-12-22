@@ -520,9 +520,6 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
     // repeat; a change of label parts them by itself.
 
     const auto mode = scene_mode_from_build_kind(built.kind);
-    const auto element_ctx = built.kind == build::BuildKind::Bible
-                                 ? theme::ElementContext::Bible
-                                 : theme::ElementContext::Song;
 
     for (const auto& rt : built.outputs) {
         freeform::Deck deck;
@@ -559,6 +556,9 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             req.extras.bible_ref_vars = opts.bible_ref_vars;
             const auto frame = build_scene_frame(req);
             const auto& theme = rt.theme_for_slide(s);
+            const auto element_ctx = built.kind == build::BuildKind::Bible
+                                         ? theme::ElementContext::Bible
+                                         : song_slide_context(rt, s);
             const auto gaps = indicator_gaps_of(theme.elements.at(element_ctx));
             // In the order the frame paints them, so each keeps its place in
             // the stack whatever z its theme element had.

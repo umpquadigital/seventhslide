@@ -320,7 +320,7 @@ QVariantList SlideThemeSession::insertKinds() const
     }
     out.push_back(insert_kind("image", tr("Picture"), "image", "image", "static"));
     out.push_back(insert_kind("shape", tr("Shape"), "shape", "shape", "static", "shape"));
-    if (ctx == theme::ElementContext::Song) {
+    if (theme::binding_fits_context(ctx, theme::ElementBinding::Indicator)) {
         out.push_back(insert_kind("indicator", tr("Indicator"), "indicator", "indicator", "indicator"));
     }
     out.push_back(insert_kind("clock", tr("Clock"), "clock", "clock", "static"));

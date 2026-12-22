@@ -1197,9 +1197,15 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
     ApproxTextMeasurer measurer;
     auto in = song_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
-    in.song.verse_order = "v1 c1";
+    in.song.verse_order = "t1 v1 c1";
     auto design = th::design_of(in.outputs[0]);
     th::add_element(design.song, th::indicator_element());
+    // The title design's own, beside its text.
+    auto title = th::title_text_element();
+    title.object.id = "te_title";
+    auto title_indicator = th::indicator_element();
+    title_indicator.object.id = "te_title_indicator";
+    design.titles = {title, title_indicator};
     th::use_design(in.outputs[0], design);
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
