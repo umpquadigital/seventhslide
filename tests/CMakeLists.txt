@@ -301,6 +301,7 @@ seventhslide_add_tests(media
         test_stream.cpp
         test_stream_source.cpp
         test_text_painter.cpp
+        test_video_layer.cpp
         test_video_painter.cpp
         test_video_player.cpp
         test_virtual_camera.cpp

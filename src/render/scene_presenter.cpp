@@ -70,6 +70,7 @@ struct ScenePresenter::LayerSnap {
 
 struct ScenePresenter::Snapshot {
     std::uint64_t revision = 0;
+    std::uint64_t still_revision = 0;
     /// Back to front; the last is the top stack.
     std::vector<LayerSnap> layers;
     QImage background_video_frame;
@@ -90,7 +91,13 @@ namespace {
 struct Surface {
     QSize size;
     QRgb letterbox = 0;
+    /// The revision painted: with a hole for a video, the still one.
     std::uint64_t revision = 0;
+    /// The size of the video ``image`` has a hole for, and the hole
+    /// (``VideoLayer``); empty when it is all in one.
+    QSize video_size;
+    QRectF target;
+    QRectF source;
     bool valid = false;
     QImage image;
     /// Painted into instead of ``image`` while a destination still holds that
@@ -340,7 +347,21 @@ public:
     QImage composite(const Snapshot& snap, QSize size, QRgb letterbox)
     {
         forget_unused_cuts(snap, nullptr);
-        return paint(snap, size, letterbox).image;
+        return paint(snap, surface_for(snap, size, letterbox)).image;
+    }
+
+    /// The same with its video apart, if it can be. Worker only.
+    PresentedLayers layers(const Snapshot& snap, QSize size, QRgb letterbox)
+    {
+        forget_unused_cuts(snap, nullptr);
+        Surface& surface = surface_for(snap, size, letterbox);
+        const QImage* video = video_layer_of(presentation(snap, surface), size.width(),
+                                             size.height(), resources(snap));
+        paint(snap, surface, video);
+        if (video == nullptr || surface.target.isEmpty()) {
+            return {.image = surface.image};
+        }
+        return {surface.image, *video, surface.target, surface.source};
     }
 
     /// The picture ``snap`` shows for the part ``part``. Worker only.
@@ -365,8 +386,9 @@ public:
         if (it->valid && it->revision == snap.revision) {
             return it->image;  // another destination already cut this one
         }
-        Surface& composite = paint(
-            snap, QSize(part.fit.composite_width, part.fit.composite_height), part.letterbox);
+        const Surface& composite = paint(
+            snap, surface_for(snap, QSize(part.fit.composite_width, part.fit.composite_height),
+                              part.letterbox));
         free_to_paint(it->image, it->spare);
         const QSize size(part.fit.dest_width, part.fit.dest_height);
         if (it->image.size() != size) {
@@ -421,10 +443,9 @@ public:
     }
 
 private:
-    /// The shape's composite of ``snap``, painted unless it already is, with
-    /// the shapes no seated destination asks for given back. The reference
-    /// lasts until the next paint.
-    Surface& paint(const Snapshot& snap, QSize size, QRgb letterbox)
+    /// The shape's buffers, with the shapes no seated destination asks for
+    /// given back. The reference lasts until the next call.
+    Surface& surface_for(const Snapshot& snap, QSize size, QRgb letterbox)
     {
         if (snap.in_use) {
             forget_unused(*snap.in_use, size, letterbox);
@@ -448,28 +469,49 @@ private:
             it->size = size;
             it->letterbox = letterbox;
         }
-        if (it->valid && it->revision == snap.revision) {
-            return *it;  // another destination already composited this one
-        }
-        drop_stale(*it, snap);
-        free_to_paint(it->image, it->spare);
+        return *it;
+    }
 
-        const SceneResources res = resources(snap);
+    /// ``surface`` as ``snap`` shows, painted unless it already is; with a
+    /// hole for ``video``, one of ``snap``'s, when there is one.
+    const Surface& paint(const Snapshot& snap, Surface& surface, const QImage* video = nullptr)
+    {
+        const std::uint64_t revision = video != nullptr ? snap.still_revision : snap.revision;
+        const QSize video_size = video != nullptr ? video->size() : QSize();
+        if (surface.valid && surface.revision == revision && surface.video_size == video_size) {
+            return surface;  // painted for another destination, or another picture of the video
+        }
+        drop_stale(surface, snap);
+        free_to_paint(surface.image, surface.spare);
+
+        VideoLayer hole{.picture = video};
+        SceneResources res = resources(snap);
+        res.video_layer = &hole;
+        render_scene_presentation_into(surface.image, presentation(snap, surface),
+                                       surface.size.width(), surface.size.height(),
+                                       QColor::fromRgba(surface.letterbox), res);
+        composites_painted_.fetch_add(1, std::memory_order_relaxed);
+        surface.revision = revision;
+        surface.video_size = video_size;
+        surface.target = hole.target;
+        surface.source = hole.source;
+        surface.valid = true;
+        return surface;
+    }
+
+    /// ``snap`` as the compositor paints it at ``surface``.
+    [[nodiscard]] static ScenePresentation presentation(const Snapshot& snap, Surface& surface)
+    {
         ScenePresentation pres;
         for (std::size_t i = 0; i < snap.layers.size(); ++i) {
-            const LayerPresentation one = layer_of(snap.layers[i], *it);
+            const LayerPresentation one = layer_of(snap.layers[i], surface);
             if (i + 1 == snap.layers.size()) {
                 static_cast<LayerPresentation&>(pres) = one;
             } else {
                 pres.below.push_back(one);
             }
         }
-        render_scene_presentation_into(it->image, pres, size.width(), size.height(),
-                                       QColor::fromRgba(letterbox), res);
-        composites_painted_.fetch_add(1, std::memory_order_relaxed);
-        it->revision = snap.revision;
-        it->valid = true;
-        return *it;
+        return pres;
     }
 
     [[nodiscard]] SceneResources resources(const Snapshot& snap)
@@ -603,6 +645,7 @@ std::shared_ptr<const ScenePresenter::Snapshot> ScenePresenter::snapshot() const
 {
     auto snap = std::make_shared<Snapshot>();
     snap->revision = revision_;
+    snap->still_revision = still_revision_;
     snap->layers.reserve(layers_.size());
     for (const Layer& layer : layers_) {
         snap->layers.push_back(snap_layer(layer));
@@ -704,9 +747,12 @@ std::shared_ptr<void> ScenePresenter::watch(std::function<void()> changed)
     return handle;
 }
 
-void ScenePresenter::bump()
+void ScenePresenter::bump(Moved moved)
 {
     ++revision_;
+    if (moved == Moved::Anything) {
+        still_revision_ = revision_;
+    }
     std::erase_if(watchers_, [](const auto& watcher) { return watcher.expired(); });
     // By place, and each held while it is called: one may watch or let go.
     for (std::size_t i = 0; i < watchers_.size(); ++i) {
@@ -934,6 +980,14 @@ void ScenePresenter::request(PresenterSeat& seat, QSize size, const QColor& lett
                              const OutputView& view, QObject* context,
                              std::function<void(QImage)> done)
 {
+    request_layers(seat, size, letterbox, view, false, context,
+                   [done = std::move(done)](PresentedLayers shown) { done(std::move(shown.image)); });
+}
+
+void ScenePresenter::request_layers(PresenterSeat& seat, QSize size, const QColor& letterbox,
+                                    const OutputView& view, bool draws_video, QObject* context,
+                                    std::function<void(PresentedLayers)> done)
+{
     Q_ASSERT(seat.owner_ == this);
     const QRgb key = letterbox.rgba();
     auto cut = cut_for(size, key, view);
@@ -942,11 +996,20 @@ void ScenePresenter::request(PresenterSeat& seat, QSize size, const QColor& lett
     seat.shape_ = std::pair{
         cut ? QSize(cut->fit.composite_width, cut->fit.composite_height) : size, key};
     seat.cut_ = cut;
+    seat.draws_video_ = draws_video && !cut;
+    // One composite for all who ask for the shape, never one of each kind.
+    const bool layers = std::none_of(seats_.begin(), seats_.end(), [&seat](const auto& weak) {
+        const auto other = weak.lock();
+        return other && other->shape_ == seat.shape_ && !other->draws_video_;
+    });
     auto snap = snapshot();
     QPointer<QObject> guard(context);
-    compositor_->post([compositor = compositor_.get(), snap, size, key, cut = std::move(cut), guard,
-                       done = std::move(done)]() mutable {
-        QImage picture = cut ? compositor->cut(*snap, *cut) : compositor->composite(*snap, size, key);
+    compositor_->post([compositor = compositor_.get(), snap, size, key, cut = std::move(cut),
+                       layers, guard, done = std::move(done)]() mutable {
+        PresentedLayers picture =
+            layers ? compositor->layers(*snap, size, key)
+                   : PresentedLayers{.image = cut ? compositor->cut(*snap, *cut)
+                                                  : compositor->composite(*snap, size, key)};
         // Back on the application's thread, which ``context`` lives on, and
         // asked there whether it has gone. Posted to ``context`` from here,
         // it could go between the asking and the posting.
@@ -986,7 +1049,7 @@ void ScenePresenter::set_background_video_frame(QImage frame)
     // As for the clip: every output is handed the one background.
     const auto* current = current_frame();
     if (current == nullptr || current->background.type == layout::BackgroundType::Video) {
-        bump();
+        bump(Moved::Picture);
     }
 }
 
@@ -997,7 +1060,7 @@ void ScenePresenter::set_source_frames(const SourceFrames& frames)
     // nothing new to show it by.
     latest_source_frames_ = frames;
     if (take_source_frames()) {
-        bump();
+        bump(Moved::Picture);
     }
 }
 

@@ -19,6 +19,11 @@
 // again within a picture's time, it waits for its beat, so sources faster than
 // it do not have it composite each of their pictures.
 //
+// In an output window a GPU draws, it draws a video itself
+// (``set_draws_video``): a texture of its own, which the GPU scales, under the
+// composite, which has a hole for it and is neither painted nor uploaded again
+// when only the video's picture is new.
+//
 // Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
 // waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
 // never compositing on the window's thread or the render thread.
@@ -76,6 +81,10 @@ public:
     /// ``destination_send_size``.
     void set_max_height(int max_height);
 
+    /// Draw a video itself where it can (``ScenePresenter::request_layers``).
+    /// Off until told.
+    void set_draws_video(bool draws);
+
     /// Size in device pixels the view composites at.
     [[nodiscard]] QSize pixel_size() const;
 
@@ -94,7 +103,7 @@ private:
     /// the beat if it looked less than a picture's time ago.
     void wake();
     /// The worker's picture, asked for under ``view``, arrived.
-    void take_picture(QImage picture, const OutputView& view);
+    void take_picture(PresentedLayers picture, const OutputView& view);
     /// What it showed is gone from its window: ask for the picture again.
     void show_again();
 
@@ -102,6 +111,7 @@ private:
     QColor letterbox_{Qt::black};
     OutputView view_;
     int max_height_ = 0;
+    bool draws_video_ = false;
     PresenterSeat::Role role_;
     BeatTimer* timer_ = nullptr;
     /// When it last looked at the presenter.
@@ -126,7 +136,7 @@ private:
     bool in_flight_ = false;
     bool again_ = false;
     /// The worker's picture, uploaded and released in updatePaintNode.
-    QImage pending_;
+    PresentedLayers pending_;
     /// The presenter had something to show when last asked.
     bool has_picture_ = false;
 };

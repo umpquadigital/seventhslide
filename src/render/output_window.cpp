@@ -19,10 +19,35 @@
 #include <QResizeEvent>
 #include <QScreen>
 
+#if SEVENTHSLIDE_RENDER_RHI
+#include <QSGRendererInterface>
+#include <rhi/qrhi.h>
+#endif
+
 #include <algorithm>
 #include <numeric>
 
 namespace seventhslide::render {
+namespace {
+
+/// Whether a GPU draws ``window``, not the CPU: Qt's software renderer, or
+/// Direct3D, Vulkan or OpenGL in software. OpenGL alone does not say so by
+/// type, only by the name of its driver, Mesa's here. Render thread.
+[[nodiscard]] bool drawn_by_gpu([[maybe_unused]] QQuickWindow& window)
+{
+#if SEVENTHSLIDE_RENDER_RHI
+    // Not ``window.rhi()``: after a lost device it is still the destroyed one
+    // when ``sceneGraphInitialized`` comes.
+    if (const auto* rhi = static_cast<const QRhi*>(
+            window.rendererInterface()->getResource(&window, QSGRendererInterface::RhiResource))) {
+        const QRhiDriverInfo info = rhi->driverInfo();
+        return info.deviceType != QRhiDriverInfo::CpuDevice && !info.deviceName.contains("llvmpipe");
+    }
+#endif
+    return false;
+}
+
+}  // namespace
 
 OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* screen,
                            QString destination_id)
@@ -36,7 +61,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
     setColor(Qt::black);
     setPersistentSceneGraph(true);
 
-    view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
+    make_view();
 
     if (!screen) {
         screen = QGuiApplication::primaryScreen();
@@ -66,7 +91,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     setPersistentSceneGraph(true);
     setMinimumSize(QSize(160, 90));
 
-    view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
+    make_view();
     setGeometry(geometry);
 
     // Where the operator leaves it is kept with its destination.
@@ -95,6 +120,17 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
 }
 
 OutputWindow::~OutputWindow() = default;
+
+void OutputWindow::make_view()
+{
+    view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
+    // On the render thread, where the graphics are.
+    connect(this, &QQuickWindow::sceneGraphInitialized, this, [this] {
+        QMetaObject::invokeMethod(
+            view_, [view = view_, gpu = drawn_by_gpu(*this)] { view->set_draws_video(gpu); },
+            Qt::QueuedConnection);
+    }, Qt::DirectConnection);
+}
 
 QScreen* OutputWindow::target_screen() const
 {

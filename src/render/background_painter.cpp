@@ -3,6 +3,7 @@
 #include <seventhslide/render/cover_fit.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
+#include <seventhslide/render/video_painter.hpp>
 
 #include <QImageReader>
 #include <QString>
@@ -285,7 +286,8 @@ void paint_background(QPainter& painter,
         if (c.src_w <= 0 || c.src_h <= 0) {
             return;
         }
-        p.drawImage(dest, img, QRectF(c.src_x, c.src_y, c.src_w, c.src_h));
+        paint_video_picture(p, dest, img, QRectF(c.src_x, c.src_y, c.src_w, c.src_h),
+                            ctx.video_layer);
     };
 
     switch (bg.type) {

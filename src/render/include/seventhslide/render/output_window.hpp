@@ -132,6 +132,8 @@ protected:
 #endif
 
 private:
+    /// Its view, which draws a video itself where a GPU draws the window.
+    void make_view();
     /// The frame the presenter is showing, if any.
     [[nodiscard]] const scene::SceneFrame* current_frame() const noexcept;
     void update_title();

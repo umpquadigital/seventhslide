@@ -11,6 +11,7 @@
 #include <QSGSimpleRectNode>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
+#include <QTransform>
 
 #include <algorithm>
 #include <utility>
@@ -18,7 +19,7 @@
 namespace seventhslide::render {
 namespace {
 
-/// The picture node. Owns exactly the texture it shows, replacing and
+/// A picture's node. Owns exactly the texture it shows, replacing and
 /// deleting it explicitly (on the render thread, where nodes live).
 class SurfaceNode final : public QSGSimpleTextureNode {
 public:
@@ -31,11 +32,15 @@ public:
     SurfaceNode(const SurfaceNode&) = delete;
     SurfaceNode& operator=(const SurfaceNode&) = delete;
 
-    /// Show ``picture`` in ``window``: on a graphics API, in the texture
-    /// shown now while it fits; on the software renderer, which draws only
-    /// its own textures, in a new one.
+    /// Show ``picture`` in ``window``, if it does not already: on a graphics
+    /// API, in the texture shown now while it fits; on the software renderer,
+    /// which draws only its own textures, in a new one.
     void show(QImage picture, QQuickWindow& window)
     {
+        if (picture.cacheKey() == shown_) {
+            return;
+        }
+        shown_ = picture.cacheKey();
 #if SEVENTHSLIDE_RENDER_RHI
         if (window.rhi() != nullptr) {
             if (auto* kept = dynamic_cast<PictureTexture*>(texture_);
@@ -60,6 +65,63 @@ private:
     }
 
     QSGTexture* texture_ = nullptr;
+    /// The picture's ``QImage::cacheKey``.
+    qint64 shown_ = 0;
+};
+
+/// The composite, over the video it has a hole for, if any.
+class LayersNode final : public QSGNode {
+public:
+    LayersNode() { appendChildNode(composite_); }
+
+    void show(PresentedLayers layers, QQuickWindow& window)
+    {
+        size_ = layers.image.size();
+        target_ = layers.target;
+        source_ = layers.source;
+        composite_->show(std::move(layers.image), window);
+        if (layers.video.isNull()) {
+            delete video_;  // which takes it out of this node
+            video_ = nullptr;
+        } else if (video_ != nullptr) {
+            video_->show(std::move(layers.video), window);
+        } else {
+            // Added with its texture: the software renderer reads it then.
+            video_ = new SurfaceNode();
+            video_->show(std::move(layers.video), window);
+            prependChildNode(video_);
+        }
+    }
+
+    /// Over ``item``, the video past its hole by a pixel or two of the
+    /// composite on each side: the composite is opaque there, and the hole's
+    /// edges may fall between pixels, in it or on the screen.
+    void place(const QRectF& item)
+    {
+        composite_->setRect(item);
+        if (video_ == nullptr) {
+            return;
+        }
+        const QRectF whole(QPointF(0, 0), QSizeF(size_));
+        const QRectF drawn = QRectF(target_.toAlignedRect().adjusted(-1, -1, 1, 1)) & whole;
+        video_->setRect(QTransform::fromTranslate(item.x(), item.y())
+                            .scale(item.width() / whole.width(), item.height() / whole.height())
+                            .mapRect(drawn));
+        video_->setSourceRect(QTransform::fromTranslate(source_.x(), source_.y())
+                                  .scale(source_.width() / target_.width(),
+                                         source_.height() / target_.height())
+                                  .translate(-target_.x(), -target_.y())
+                                  .mapRect(drawn));
+    }
+
+private:
+    SurfaceNode* const composite_ = new SurfaceNode();
+    SurfaceNode* video_ = nullptr;
+    /// The composite's size, and the hole and what fills it as in
+    /// ``PresentedLayers``.
+    QSize size_;
+    QRectF target_;
+    QRectF source_;
 };
 
 }  // namespace
@@ -127,6 +189,15 @@ void PresenterView::set_frame_rate(double rate)
     if (seat_) {
         seat_->set_period(period());
     }
+}
+
+void PresenterView::set_draws_video(bool draws)
+{
+    if (draws == draws_video_) {
+        return;
+    }
+    draws_video_ = draws;
+    show_again();
 }
 
 QSize PresenterView::pixel_size() const
@@ -199,19 +270,19 @@ bool PresenterView::look()
     shown_view_ = view_;
     if (presenter_ == nullptr || !presenter_->has_content()) {
         has_picture_ = false;
-        pending_ = QImage();
+        pending_ = {};
         update();
         return true;
     }
     in_flight_ = true;
-    presenter_->request(*seat_, size, letterbox_, view_, this,
-                        [this, view = view_](QImage picture) {
-                            take_picture(std::move(picture), view);
-                        });
+    presenter_->request_layers(*seat_, size, letterbox_, view_, draws_video_, this,
+                               [this, view = view_](PresentedLayers picture) {
+                                   take_picture(std::move(picture), view);
+                               });
     return true;
 }
 
-void PresenterView::take_picture(QImage picture, const OutputView& view)
+void PresenterView::take_picture(PresentedLayers picture, const OutputView& view)
 {
     in_flight_ = false;
     if (view != view_) {
@@ -224,7 +295,7 @@ void PresenterView::take_picture(QImage picture, const OutputView& view)
     // Shared with every other destination on this output asking for the same
     // shape; released once uploaded.
     pending_ = std::move(picture);
-    has_picture_ = !pending_.isNull();
+    has_picture_ = !pending_.image.isNull();
     update();
     if (again_) {
         again_ = false;
@@ -272,21 +343,20 @@ void PresenterView::show_again()
 QSGNode* PresenterView::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/)
 {
     const QRectF rect = boundingRect();
-    auto* picture = dynamic_cast<SurfaceNode*>(old);
-    if (!pending_.isNull()) {
+    auto* picture = dynamic_cast<LayersNode*>(old);
+    if (!pending_.image.isNull()) {
         if (picture == nullptr) {
             delete old;
-            picture = new SurfaceNode();
+            picture = new LayersNode();
         }
-        picture->show(std::move(pending_), *window());
-        picture->setRect(rect);
-        pending_ = QImage();
+        picture->show(std::exchange(pending_, {}), *window());
+        picture->place(rect);
         return picture;
     }
     if (has_picture_ && picture != nullptr) {
         // Asked to repaint with nothing new (the scene graph re-synced): keep
         // what is on screen.
-        picture->setRect(rect);
+        picture->place(rect);
         return picture;
     }
     // Nothing presented yet: the letterbox colour.
