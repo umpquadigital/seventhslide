@@ -26,23 +26,26 @@ void ScenePresenter::FadeClock::start(int ms)
 {
     duration_ms = ms;
     running = ms > 0;
-    timer.start();
+    reached = 0.0;
+    started = std::chrono::steady_clock::now();
 }
 
-double ScenePresenter::FadeClock::fraction() const
+double ScenePresenter::FadeClock::fraction(std::chrono::nanoseconds grid)
 {
     if (!running || duration_ms <= 0) {
         return 1.0;
     }
-    // Quantise to the fade grid. Two destinations ticking a few milliseconds
-    // apart land on the same step and so agree on progress, which is what lets
-    // them share one composited surface.
-    const qint64 elapsed = timer.elapsed();
-    if (elapsed >= duration_ms) {
+    const auto now = std::chrono::steady_clock::now();
+    const std::chrono::duration<double, std::milli> duration(duration_ms);
+    if (now - started >= duration) {
         return 1.0;  // land exactly on time rather than a step late
     }
-    const qint64 stepped = (elapsed / k_fade_step_ms) * k_fade_step_ms;
-    return static_cast<double>(stepped) / static_cast<double>(duration_ms);
+    // Where it was on the beat. Two destinations ticking a few milliseconds
+    // after one beat agree on progress, which is what lets them share one
+    // composited surface.
+    const auto beat = now - now.time_since_epoch() % grid;
+    reached = std::max(reached, (beat - started) / duration);
+    return reached;
 }
 
 // ---- what the worker paints from -------------------------------------------
@@ -646,12 +649,36 @@ std::vector<std::pair<std::string, scene::SharedSceneFrame>> ScenePresenter::spl
     return out;
 }
 
-std::shared_ptr<PresenterSeat> ScenePresenter::seat()
+std::shared_ptr<PresenterSeat> ScenePresenter::seat(std::chrono::nanoseconds period,
+                                                    PresenterSeat::Role role)
 {
     std::erase_if(seats_, [](const auto& seat) { return seat.expired(); });
-    auto handle = std::make_shared<PresenterSeat>(this);
+    auto handle = std::make_shared<PresenterSeat>(this, period, role);
     seats_.push_back(handle);
     return handle;
+}
+
+std::chrono::nanoseconds ScenePresenter::grid() const
+{
+    std::optional<std::chrono::nanoseconds> destinations;
+    std::optional<std::chrono::nanoseconds> previews;
+    for (const auto& weak : seats_) {
+        if (const auto seat = weak.lock()) {
+            auto& fastest =
+                seat->role_ == PresenterSeat::Role::Destination ? destinations : previews;
+            fastest = fastest ? std::min(*fastest, seat->period_) : seat->period_;
+        }
+    }
+    if (!destinations) {
+        return previews.value_or(frame_period(k_default_frame_rate));
+    }
+    // Halved for a preview, a slow destination's beat is still in it.
+    constexpr std::chrono::milliseconds k_choppy{45};
+    auto step = *destinations;
+    while (previews && step > *previews && step > k_choppy) {
+        step /= 2;
+    }
+    return step;
 }
 
 std::optional<std::vector<std::pair<QSize, QRgb>>> ScenePresenter::shapes_in_use() const
@@ -786,12 +813,16 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
 
 bool ScenePresenter::advance()
 {
+    if (!is_fading()) {
+        return false;
+    }
     bool moved = false;
+    const auto step = grid();
     for (Layer& layer : layers_) {
         if (layer.content_clock.running && layer.content.is_fading()) {
             // The change's clock: its transition over the first part, the
             // builds to its end.
-            const double fraction = layer.content_clock.fraction();
+            const double fraction = layer.content_clock.fraction(step);
             const double elapsed = fraction * layer.total_ms;
             if (fraction >= 1.0) {
                 layer.content.finish();
@@ -813,7 +844,7 @@ bool ScenePresenter::advance()
         }
         if (layer.background_clock.running && layer.background.is_fading()) {
             const double next = model::eased(layer.background.last_spec().easing,
-                                             layer.background_clock.fraction());
+                                             layer.background_clock.fraction(step));
             if (next != layer.background.progress()) {
                 layer.background.set_progress(next);
                 moved = true;

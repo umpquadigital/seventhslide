@@ -86,13 +86,6 @@ TEST_CASE("NDI default source name is derived from the output", "[render][ndi]")
     REQUIRE(ndi_default_source_name(QStringLiteral("  ")) == QStringLiteral("SeventhSlide"));
 }
 
-TEST_CASE("NDI receivers are told the keepalive's frame rate", "[render][ndi]")
-{
-    using seventhslide::render::OffscreenSink;
-    CHECK(seventhslide::render::k_ndi_frame_rate_d == 1);
-    CHECK(seventhslide::render::k_ndi_frame_rate_n == 1000 / OffscreenSink::k_keepalive_ms);
-}
-
 TEST_CASE("NdiSink refuses to start without a source name", "[render][ndi]")
 {
     seventhslide::test::ensure_qt_application();
@@ -367,6 +360,7 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     CHECK(seen.video_frames > 0);
     CHECK(seen.width == 640);
     CHECK(seen.height == 360);
+    CHECK(seen.frame_rate == 30);
     CHECK(seen.audio_frames > 0);
 
     // The limit lifted, the same sender sends the canvas's size.
@@ -374,6 +368,15 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     seen = settled();
     CHECK(seen.width == 1280);
     CHECK(seen.height == 720);
+
+    // Receivers are told another frame rate as it is given.
+    sink.set_frame_rate(60);
+    seen = settled();
+    CHECK(seen.video_frames > 0);
+    CHECK(seen.frame_rate == 60);
+    sink.set_frame_rate(29.97);
+    seen = settled();
+    CHECK(seen.frame_rate == 30000.0 / 1001.0);
 
     // Sound alone: no pictures, the sound carries on, and the receiver is
     // still counted.

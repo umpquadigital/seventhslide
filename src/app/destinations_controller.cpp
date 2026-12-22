@@ -320,6 +320,14 @@ QString DestinationsController::setFormat(const QString& dest_id, int max_height
         tr("The destination could not be changed."), Refresh::Sync);
 }
 
+QString DestinationsController::setFrameRate(const QString& dest_id, double frame_rate)
+{
+    // What draws it follows by itself; the output is as it was.
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_frame_rate(dest_id, frame_rate); },
+        tr("The destination could not be changed."), Refresh::None);
+}
+
 QString DestinationsController::setKeepAspect(const QString& dest_id, bool keep)
 {
     // The window resizes itself; the output is as it was.
@@ -355,7 +363,8 @@ QVariantMap DestinationsController::streamRates(const QString& dest_id, int widt
                                                 int height) const
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
-    return d != nullptr ? stream_bitrate_row(d->stream, QSize(width, height)) : QVariantMap{};
+    return d != nullptr ? stream_bitrate_row(d->stream, QSize(width, height), d->frame_rate)
+                        : QVariantMap{};
 }
 
 QVariantList DestinationsController::sizeOptions(int width, int height) const

@@ -20,6 +20,7 @@
 #include <QRect>
 #include <QString>
 
+#include <chrono>
 
 class QScreen;
 
@@ -87,6 +88,11 @@ public:
     /// Draw no taller than ``max_height`` device pixels (0: the screen's
     /// own), and stretch that to fill the screen.
     void set_max_height(int max_height);
+
+    /// Show at most ``rate`` pictures a second (``is_frame_rate``).
+    void set_frame_rate(double rate);
+    /// How long a picture lasts at its frame rate.
+    [[nodiscard]] std::chrono::nanoseconds period() const;
 
     /// Show ``view``'s part of the output (all of it by default), kept in its
     /// shape inside the window.

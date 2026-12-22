@@ -135,10 +135,10 @@ QVariantList stream_codec_rows()
     return out;
 }
 
-QVariantMap stream_bitrate_row(const stream::StreamSettings& s, QSize size)
+QVariantMap stream_bitrate_row(const stream::StreamSettings& s, QSize size, double frame_rate)
 {
     return {{QStringLiteral("auto"),
-             stream::auto_bitrate_kbps(s.codec, s.preset, size.width(), size.height())},
+             stream::auto_bitrate_kbps(s.codec, s.preset, size.width(), size.height(), frame_rate)},
             {QStringLiteral("latencyMs"), stream::latency_ms(s.preset)}};
 }
 
@@ -263,6 +263,7 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
     m.insert(QStringLiteral("sizable"), render::destination_kind_sizable(d.kind));
     m.insert(QStringLiteral("soundAloneCapable"), render::destination_kind_sends_sound_alone(d.kind));
     m.insert(QStringLiteral("maxHeight"), d.max_height);
+    m.insert(QStringLiteral("frameRate"), d.frame_rate);
     m.insert(QStringLiteral("video"), d.video);
     switch (d.kind) {
     case render::DestinationKind::Bmd:

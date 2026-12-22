@@ -313,21 +313,21 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
     }
 }
 
-TEST_CASE("An output's window steps a transition for each frame of a 60 Hz screen",
-          "[render][window][view][fade]")
+TEST_CASE("An output's window at 60 steps a transition for each frame of a 60 Hz screen",
+          "[render][window][view][fade][frame-rate]")
 {
     seventhslide::test::ensure_qt_application();
-    STATIC_CHECK(seventhslide::render::k_fade_step_ms * 60 <= 1000);
-    const seventhslide::render::OutputWindow window(
+    using seventhslide::render::frame_period;
+    ScenePresenter presenter;
+    seventhslide::render::OutputWindow window(
         QStringLiteral("out-main"), QStringLiteral("Main"), QRect(0, 0, k_view_w, k_view_h),
         QStringLiteral("window"));
-    const auto* view = window.contentItem()->findChild<PresenterView*>();
-    REQUIRE(view != nullptr);
-    const auto* timer = view->findChild<QTimer*>();
-    REQUIRE(timer != nullptr);
-    CHECK(timer->interval() == seventhslide::render::k_fade_step_ms);
-    // A coarse one drifts off the grid.
-    CHECK(timer->timerType() == Qt::PreciseTimer);
+    window.set_presenter(&presenter);
+    CHECK(presenter.grid() == frame_period(30));
+    window.set_frame_rate(60);
+    CHECK(window.period() == frame_period(60));
+    CHECK(presenter.grid() == frame_period(60));
+    window.set_presenter(nullptr);
 }
 
 TEST_CASE("An output view plays a slide's builds", "[render][window][view][builds]")

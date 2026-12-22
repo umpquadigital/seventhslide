@@ -35,7 +35,9 @@ of the current song and three outputs](docs/images/main-window.png)
   image folder of their own.
 - **Outputs:** Each output can be shown on as many destinations as you like:
   full-screen displays, desktop windows, virtual cameras, NDI, Blackmagic
-  DeckLink and SRT streams.
+  DeckLink and SRT streams. Each has its own size and frame rate, 30 pictures a
+  second unless you pick or type another, 5 to 120; a DeckLink card has its video
+  mode's.
 - **Web remote:** Run a presentation from a phone on the same network.
 - **Sync:** Keep libraries in sync across computers, either directly or
   through a server (`seventhslide --server`; see

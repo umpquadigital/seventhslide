@@ -1105,7 +1105,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     };
     // The fields every row has, plus ``extra``, sorted as ``keys`` sorts.
     const auto fields = [](const char* extra) {
-        auto list = QStringLiteral("alpha,audio,audioCapable,closed,conflictOutput,enabled,id,ignoreLive,live,maxHeight,"
+        auto list = QStringLiteral("alpha,audio,audioCapable,closed,conflictOutput,enabled,frameRate,id,ignoreLive,live,maxHeight,"
                                    "missing,name,output,screenKey,screenLabel,sizable,"
                                    "soundAloneCapable,targetKey,type,video")
                         .split(QLatin1Char(','));

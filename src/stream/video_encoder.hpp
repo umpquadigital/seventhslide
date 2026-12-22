@@ -15,6 +15,8 @@
 // Private to the stream module.
 // Seam: FFmpeg.
 
+#include <seventhslide/util/frame_ratio.hpp>
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -35,7 +37,7 @@ public:
     struct Config {
         int width = 0;
         int height = 0;
-        int frame_rate = 0;
+        util::FrameRatio frame_rate;
         int bitrate_kbps = 0;
         /// Pictures from one keyframe to the next.
         int keyframe_interval = 0;

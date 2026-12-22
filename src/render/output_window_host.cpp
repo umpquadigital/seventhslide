@@ -48,6 +48,8 @@ OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
             &OutputWindowHost::on_window_place_changed);
     connect(&surfaces_, &OutputSurfaces::sinkStatusChanged, this,
             &OutputWindowHost::sinkStatusChanged);
+    connect(&surfaces_, &OutputSurfaces::sourcePeriodChanged, this,
+            &OutputWindowHost::sourcePeriodChanged);
     // Dragging a window moves it many times a second; it is saved once.
     place_save_.setSingleShot(true);
     place_save_.setInterval(500);
@@ -422,6 +424,33 @@ bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_he
     if (audio_on) {
         apply_audio(*dest);
     }
+    return commit(*dest, false);
+}
+
+bool OutputWindowHost::set_destination_frame_rate(const QString& dest_id, double frame_rate)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    if (!destination_kind_sizable(dest->kind)) {
+        last_error_ = QStringLiteral("This destination's frame rate is its video mode's.");
+        return false;
+    }
+    if (!is_frame_rate(frame_rate)) {
+        last_error_ = QStringLiteral("A frame rate is from %1 to %2.")
+                          .arg(k_min_frame_rate)
+                          .arg(k_max_frame_rate);
+        return false;
+    }
+    frame_rate = kept_frame_rate(frame_rate);
+    if (dest->frame_rate == frame_rate) {
+        return true;
+    }
+    dest->frame_rate = frame_rate;
+    surfaces_.apply_format(*dest);
     return commit(*dest, false);
 }
 

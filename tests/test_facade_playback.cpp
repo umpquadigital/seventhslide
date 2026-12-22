@@ -11,6 +11,7 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -469,10 +470,8 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
         const auto* view = card.findChild<seventhslide::render::PresenterView*>();
         REQUIRE(view != nullptr);
         REQUIRE(view->presenter() == main_presenter);
-        const auto* timer = view->findChild<QTimer*>();
-        REQUIRE(timer != nullptr);
-        CHECK(timer->interval() == seventhslide::render::PresenterView::k_preview_step_ms);
-        CHECK(timer->timerType() == Qt::CoarseTimer);
+        // Each picture draws the operator's whole window again.
+        CHECK(view->period() == seventhslide::render::frame_period(30));
 
         card.setOutputId(stage_id);
         REQUIRE(view->presenter() == stage_presenter);

@@ -191,6 +191,12 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     CHECK_FALSE(sending.value(QStringLiteral("encoder")).toString().isEmpty());
     CHECK(sending.value(QStringLiteral("bitrateKbps")).toInt() > 0);
 
+    // Another frame rate starts the stream again, at that.
+    REQUIRE(host.set_destination_frame_rate(id, 60));
+    seventhslide::test::SrtTestReceiver again;
+    REQUIRE(again.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
+    CHECK(again.info().frame_rate == 60);
+
     // Another SRT destination waiting on the same port takes it.
     const QString other = host.add_destination(QStringLiteral("out-main"), QStringLiteral("srt"));
     REQUIRE(host.set_destination_stream(other, s));

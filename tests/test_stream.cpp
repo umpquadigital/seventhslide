@@ -2,7 +2,9 @@
 // end - waiting for a receiver, or calling one, with the receiver reading
 // what arrives the way OBS or a decoder does.
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "srt_test_receiver.hpp"
 #include "test_wait.hpp"
@@ -10,6 +12,7 @@
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/srt_streamer.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
+#include <seventhslide/util/frame_ratio.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -157,8 +160,15 @@ TEST_CASE("A stream's preset trades delay for reliability and bandwidth", "[stre
     CHECK(auto_bitrate_kbps(VideoCodec::H264, StreamPreset::Reliable, 160, 90) >= 500);
     CHECK(auto_bitrate_kbps(VideoCodec::H264, StreamPreset::LowDelay, 7680, 4320) <= 50'000);
 
+    // Twice the pictures want half as much again.
+    CHECK(auto_bitrate_kbps(VideoCodec::H265, StreamPreset::LowDelay, 1920, 1080, 60)
+          == low_265 * 3 / 2);
+    CHECK(auto_bitrate_kbps(VideoCodec::H265, StreamPreset::LowDelay, 1920, 1080, 15)
+          == low_265 * 3 / 4);
+
     StreamSettings s;
     CHECK(bitrate_kbps(s, 1920, 1080) == low_265);
+    CHECK(bitrate_kbps(s, 1920, 1080, 60) > low_265);
     s.bitrate_kbps = 7000;
     CHECK(bitrate_kbps(s, 1920, 1080) == 7000);
 }
@@ -273,6 +283,26 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
     if (streamed == 0) {
         SKIP("no H.264/H.265 encoder opens here");
     }
+}
+
+TEST_CASE("A stream is sent at its destination's frame rate", "[stream][live]")
+{
+    auto settings = streamable(SrtMode::Listener);
+    if (!settings) {
+        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
+    }
+    const double rate = GENERATE(5.0, 29.97, 60.0, 120.0);
+    INFO(rate << " a second");
+    SrtStreamer streamer;
+    std::string error;
+    REQUIRE(streamer.start(*settings, 320, 180, error, rate));
+    SrtTestReceiver receiver;
+    REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings->port),
+                          {{"mode", "caller"}}, 15s));
+    // 29.97 as NTSC has it, to the last place.
+    CHECK(receiver.info().frame_rate
+          == Catch::Approx(seventhslide::util::frame_ratio(rate).rate()).epsilon(1e-5));
+    CHECK(streamer.status().bitrate_kbps == bitrate_kbps(*settings, 320, 180, rate));
 }
 
 TEST_CASE("A stream calls its receiver, and tries again until it answers",

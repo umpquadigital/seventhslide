@@ -6,6 +6,7 @@
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_output.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
+#include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/pixel_pack.hpp>
 
 #include <seventhslide/audio/audio_format.hpp>
@@ -89,12 +90,13 @@ double BmdDisplayModeInfo::fps() const noexcept
 
 std::chrono::nanoseconds BmdDisplayModeInfo::tick_interval() const noexcept
 {
-    using namespace std::chrono_literals;
     const double f = fps();
     if (f <= 0.0) {
-        return 33ms;  // The base class default; better than dividing by zero.
+        // A sink's own default; better than dividing by zero.
+        return frame_period(k_default_frame_rate);
     }
-    return std::chrono::nanoseconds(std::llround(std::clamp(1e9 / f, 4e6, 1e9)));
+    // As any destination of its rate, so they tick together.
+    return frame_period(std::clamp(f, 1.0, 250.0));
 }
 
 QImage bmd_uyvy_to_image(const std::uint8_t* data, int width, int height, int row_bytes)

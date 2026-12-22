@@ -51,6 +51,7 @@ add_library(seventhslide_render STATIC
     effects_painter.cpp
     element_raster_cache.cpp
     fade.cpp
+    frame_rate.cpp
     image_painter.cpp
     mpv_media_player.cpp
     ndi_output.cpp
@@ -92,6 +93,7 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/effects_painter.hpp
     include/seventhslide/render/element_raster_cache.hpp
     include/seventhslide/render/fade.hpp
+    include/seventhslide/render/frame_rate.hpp
     include/seventhslide/render/latest_frame.hpp
     include/seventhslide/render/image_painter.hpp
     include/seventhslide/render/mpv_media_player.hpp

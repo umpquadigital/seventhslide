@@ -44,9 +44,10 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// this computer's encoders have been tried (stream::known_encoders): it
 /// never waits for that.
 [[nodiscard]] QVariantList stream_codec_rows();
-/// What ``settings`` streams at for a picture ``size``: {auto (the bitrate
-/// Automatic picks, kb/s), latencyMs}.
-[[nodiscard]] QVariantMap stream_bitrate_row(const stream::StreamSettings& settings, QSize size);
+/// What ``settings`` streams at for a picture ``size``, ``frame_rate`` times a
+/// second: {auto (the bitrate Automatic picks, kb/s), latencyMs}.
+[[nodiscard]] QVariantMap stream_bitrate_row(const stream::StreamSettings& settings, QSize size,
+                                             double frame_rate);
 
 /// Every kind, in the order the "add destination" menu lists them.
 inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds{
@@ -82,7 +83,7 @@ struct BmdKeying {
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
 /// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,
 /// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
-/// soundAloneCapable, maxHeight, video, conflictOutput}, and of its kind
+/// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, and of its kind
 /// modeKey with bmdKeying and premultiplied, audioDevice (a window's with
 /// keepAspect) or stream. Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.

@@ -11,7 +11,6 @@
 #include <QSGSimpleRectNode>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
-#include <QTimer>
 
 #include <algorithm>
 #include <utility>
@@ -65,14 +64,15 @@ private:
 
 }  // namespace
 
-PresenterView::PresenterView(QQuickItem* parent)
+PresenterView::PresenterView(QQuickItem* parent, PresenterSeat::Role role)
     : QQuickItem(parent)
+    , role_(role)
+    , timer_(new BeatTimer(this))
 {
     setFlag(ItemHasContents, true);
+    // The beat every destination of its rate keeps (see OffscreenSink).
     // Started by ``tick`` when something moves.
-    timer_ = new QTimer(this);
-    timer_->setInterval(k_preview_step_ms);
-    connect(timer_, &QTimer::timeout, this, &PresenterView::tick);
+    connect(timer_, &BeatTimer::tick, this, &PresenterView::tick);
 }
 
 void PresenterView::set_presenter(ScenePresenter* presenter)
@@ -84,7 +84,7 @@ void PresenterView::set_presenter(ScenePresenter* presenter)
     // The old presenter may have gone already: dropping its handle asks
     // nothing of it.
     watch_ = presenter_ != nullptr ? presenter_->watch([this] { wake(); }) : nullptr;
-    seat_ = presenter_ != nullptr ? presenter_->seat() : nullptr;
+    seat_ = presenter_ != nullptr ? presenter_->seat(period(), role_) : nullptr;
     shown_revision_ = k_unasked;
     refresh();
 }
@@ -118,12 +118,15 @@ void PresenterView::set_max_height(int max_height)
     refresh();
 }
 
-void PresenterView::set_step_ms(int ms)
+void PresenterView::set_frame_rate(double rate)
 {
-    // A coarse timer may come a few ms either way, a frame late on a 60 Hz
-    // screen.
-    timer_->setTimerType(Qt::PreciseTimer);
-    timer_->setInterval(ms);
+    if (!is_frame_rate(rate)) {
+        return;
+    }
+    timer_->set_period(frame_period(rate));
+    if (seat_) {
+        seat_->set_period(period());
+    }
 }
 
 QSize PresenterView::pixel_size() const
@@ -140,11 +143,15 @@ void PresenterView::refresh()
 
 void PresenterView::wake()
 {
-    // Ticking, the next tick finds it, at the view's step. Asleep, a look as
+    // Ticking, the next tick finds it, on the view's beat. Asleep, a look as
     // soon as the window's thread is free: queued, so the presenter is not
     // looked at in the middle of its change, and a few changes in one pass
     // make one look.
-    if (timer_->isActive() || wake_queued_) {
+    if (timer_->is_active() || wake_queued_) {
+        return;
+    }
+    if (std::chrono::steady_clock::now() - looked_ < period()) {
+        timer_->start();
         return;
     }
     wake_queued_ = true;
@@ -159,6 +166,7 @@ void PresenterView::wake()
 
 void PresenterView::tick()
 {
+    looked_ = std::chrono::steady_clock::now();
     if (presenter_ != nullptr) {
         presenter_->advance();
     }
@@ -167,9 +175,7 @@ void PresenterView::tick()
     // until the presenter wakes it.
     const bool moved = look();
     if (moved || (presenter_ != nullptr && presenter_->is_fading())) {
-        if (!timer_->isActive()) {
-            timer_->start();
-        }
+        timer_->start();
     } else {
         timer_->stop();
     }

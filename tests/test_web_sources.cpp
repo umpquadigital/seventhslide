@@ -6,13 +6,17 @@
 #include "session_facade_fixture.hpp"
 
 #include "fake_web_renderer.hpp"
+#include "output_host_test_helpers.hpp"
 #include "output_preview_controller.hpp"
+#include "test_wait.hpp"
 #include "web_library_controller.hpp"
 #include "web_sources.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/web_page.hpp>
+#include <seventhslide/render/frame_rate.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 
 #include <QTest>
 
@@ -460,4 +464,51 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
     sources.sync();
     CHECK(renderers.running() == 0);
     CHECK(sources.sound_strip(source).empty());
+}
+
+TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app][web][frame-rate]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::render::frame_period;
+    seventhslide::render::OutputWindowHost host;
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    facade.set_output_host(&host);
+    FakeWebRenderers renderers;
+    facade.set_web_renderer_factory(renderers.factory());
+    const auto id = save_page(facade, QStringLiteral("example.com/clock"), 640, 360);
+    const auto out_id =
+        QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const QString dest = seventhslide::test::open_on_first_display(host, out_id);
+    REQUIRE(host.set_destination_frame_rate(dest, 60));
+
+    // A page that starts now, and one drawing already.
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    REQUIRE(renderers.running() == 1);
+    CHECK(renderers.last()->period_ == frame_period(60));
+
+    // The operator's previews are told no more often than they were: at most
+    // the first of a burst at once, and the last once their interval is over.
+    QSignalSpy pictures(&facade.library_show(), &ShowConsole::webFrameChanged);
+    for (const auto colour : {Qt::blue, Qt::yellow, Qt::green}) {
+        renderers.last()->draw(QColor(colour));
+    }
+    const auto at_once = pictures.count();
+    CHECK(at_once <= 1);
+    REQUIRE(seventhslide::test::wait_until([&] { return pictures.count() > at_once; }));
+
+    REQUIRE(host.set_destination_frame_rate(dest, 30));
+    CHECK(renderers.last()->period_ == frame_period(30));
+    pictures.clear();
+    for (const auto colour : {Qt::blue, Qt::yellow, Qt::green}) {
+        renderers.last()->draw(QColor(colour));
+    }
+    CHECK(pictures.count() == 3);
+    REQUIRE(host.set_destination_frame_rate(dest, 25));
+    CHECK(renderers.last()->period_ == frame_period(50));
+
+    // With no host, as with no destination.
+    facade.set_output_host(nullptr);
+    CHECK(renderers.last()->period_ == frame_period(30));
+    host.shutdown();
 }

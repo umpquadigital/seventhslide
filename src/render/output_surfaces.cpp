@@ -13,6 +13,8 @@
 #include <QScreen>
 #include <QThreadPool>
 
+#include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::render {
@@ -24,6 +26,8 @@ OutputSurfaces::OutputSurfaces(QObject* parent)
 
 OutputSurfaces::~OutputSurfaces()
 {
+    // Whoever listens may be going too.
+    blockSignals(true);
     close_all();
     // Held ones too: a preview still holding one hears of it from its host's
     // destroyed().
@@ -42,6 +46,7 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
         existing->set_max_height(dest.max_height);
+        existing->set_frame_rate(dest.frame_rate);
         existing->set_view(dest.view);
         existing->move_to_screen(screen);
         return;
@@ -49,6 +54,7 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
     auto* win = new OutputWindow(dest.output_id, output_name, screen, dest.id);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    win->set_frame_rate(dest.frame_rate);
     win->set_view(dest.view);
     if (pointer_hidden_) {
         win->setCursor(Qt::BlankCursor);
@@ -67,6 +73,7 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
         existing->set_max_height(dest.max_height);
+        existing->set_frame_rate(dest.frame_rate);
         existing->set_view(dest.view);
         existing->set_keep_aspect(dest.keep_aspect);
         return;
@@ -76,6 +83,7 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    win->set_frame_rate(dest.frame_rate);
     win->set_view(dest.view);
     win->set_keep_aspect(dest.keep_aspect);
     if (pointer_hidden_) {
@@ -100,6 +108,7 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
     sink->set_max_height(dest.max_height);
     sink->set_view(dest.view);
     sink->set_video_enabled(dest.video);
+    sink->set_frame_rate(dest.frame_rate);
     if (!sink->start(dest.target_key, size)) {
         error = sink->last_error();
         delete sink;
@@ -117,6 +126,7 @@ void OutputSurfaces::apply_format(const Destination& dest)
 {
     if (OutputWindow* win = windows_.value(dest.id, nullptr)) {
         win->set_max_height(dest.max_height);
+        win->set_frame_rate(dest.frame_rate);
         win->set_view(dest.view);
         win->set_keep_aspect(dest.keep_aspect);
     }
@@ -124,7 +134,9 @@ void OutputSurfaces::apply_format(const Destination& dest)
         s->set_max_height(dest.max_height);
         s->set_view(dest.view);
         s->set_video_enabled(dest.video);
+        s->set_frame_rate(dest.frame_rate);
     }
+    update_presenting();
 }
 
 bool OutputSurfaces::close_window(const QString& dest_id)
@@ -176,7 +188,7 @@ void OutputSurfaces::close_all()
     }
 }
 
-void OutputSurfaces::update_presenting() const
+void OutputSurfaces::update_presenting()
 {
 #if defined(Q_OS_MACOS)
     // An audience is watching while any window or sink is open: a projector
@@ -184,6 +196,23 @@ void OutputSurfaces::update_presenting() const
     // when the app is in the background, would be wrong.
     set_presenting(!windows_.isEmpty() || !sinks_.isEmpty());
 #endif
+    std::optional<std::chrono::nanoseconds> fastest;
+    const auto count = [&fastest](std::chrono::nanoseconds period) {
+        fastest = fastest ? std::min(*fastest, period) : period;
+    };
+    for (const OutputWindow* win : std::as_const(windows_)) {
+        count(win->period());
+    }
+    for (const Sink& entry : std::as_const(sinks_)) {
+        // Sound alone shows no picture.
+        if (entry.sink->sending_pictures()) {
+            count(entry.sink->period());
+        }
+    }
+    const auto wanted = source_period_for(fastest.value_or(frame_period(k_default_frame_rate)));
+    if (std::exchange(source_period_, wanted) != wanted) {
+        emit sourcePeriodChanged();
+    }
 }
 
 void OutputSurfaces::retire_window(OutputWindow* win)

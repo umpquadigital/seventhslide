@@ -523,6 +523,26 @@ QtObject {
             state.setDestinationFormat(id, height, dest.video !== false)
     }
 
+    /// The Frame rate dropdown: the usual ones, and Custom (-1).
+    function destFrameRateOptions() {
+        const rates = state.editor ? state.editor.frameRates : []
+        return [...rates.map(rate => ({ value: rate, label: qsTr("%1 fps").arg(rate) })),
+                { value: -1, label: qsTr("Custom…") }]
+    }
+
+    /// ``dest`` has a frame rate of its own, not one the dropdown lists.
+    function destFrameRateTyped(dest) {
+        return !!dest && !!state.editor && !state.editor.frameRates.includes(dest.frameRate)
+    }
+
+    /// Draw ``id`` ``rate`` times a second.
+    function setDestinationFrameRate(id, rate) {
+        if (!state.editor || !id)
+            return
+        state.reported(state.edit(() => state.editor.setFrameRate(id, rate)))
+        state.reloadList()
+    }
+
     // --- An SRT stream ---
 
     /// Change how SRT destination ``id`` streams: ``changes`` by its row's

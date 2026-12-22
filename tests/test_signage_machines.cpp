@@ -291,6 +291,15 @@ TEST_CASE("A machine's destinations are set up once, against what it last said i
     CHECK_FALSE(row(ndi).value(QStringLiteral("video")).toBool());
     CHECK(repo.load_machine_destinations("lobby").at(1).value("max_height", 0) == 720);
 
+    CHECK(editor.setFrameRate(ndi, 25).isEmpty());
+    CHECK(row(ndi).value(QStringLiteral("frameRate")) == 25);
+    CHECK(repo.load_machine_destinations("lobby").at(1).value("frame_rate", 0) == 25);
+    CHECK(editor.setFrameRate(ndi, 29.97).isEmpty());
+    CHECK(row(ndi).value(QStringLiteral("frameRate")) == 29.97);
+    CHECK(repo.load_machine_destinations("lobby").at(1).value("frame_rate", 0.0) == 29.97);
+    CHECK_FALSE(editor.setFrameRate(ndi, 121).isEmpty());
+    CHECK_FALSE(editor.setFrameRate(deck, 25).isEmpty());
+
     // A screen it no longer says it has is not connected.
     lobby.hardware.displays = {{"serial:L9", "Other TV", 1920, 1080}};
     lobby.reported_at = "2026-11-30T10:00:00Z";

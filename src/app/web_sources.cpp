@@ -2,6 +2,7 @@
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 
 #include <utility>
 
@@ -11,8 +12,9 @@ WebSources::WebSources(const session::Session& session, audio::Mixer* mixer, QOb
     : QObject(parent)
     , session_(session)
     , routing_(session, mixer, "web", std::string(model::k_item_type_web))
+    , previews_(std::chrono::milliseconds(0), [this] { emit framesChanged(); })
 {
-    connect(&routing_, &SourceRouting::framesChanged, this, &WebSources::framesChanged);
+    connect(&routing_, &SourceRouting::framesChanged, this, [this] { previews_.poke(); });
 }
 
 WebSources::~WebSources() = default;
@@ -25,6 +27,22 @@ void WebSources::set_factory(WebRendererFactory factory)
 void WebSources::set_output_host(render::OutputWindowHost* host)
 {
     routing_.set_output_host(host);
+    disconnect(period_watch_);
+    if (host != nullptr) {
+        period_watch_ = connect(host, &render::OutputWindowHost::sourcePeriodChanged, this,
+                                [this, host] { set_frame_period(host->source_period()); });
+    }
+    set_frame_period(host != nullptr ? host->source_period()
+                                     : render::frame_period(render::k_default_frame_rate));
+}
+
+void WebSources::set_frame_period(std::chrono::nanoseconds period)
+{
+    frame_period_ = period;
+    previews_.set_interval(preview_interval(period));
+    for (const auto& [source, renderer] : renderers_) {
+        renderer->set_frame_period(period);
+    }
 }
 
 WebRenderer* WebSources::renderer(std::string_view source) const
@@ -74,6 +92,7 @@ void WebSources::sync()
             if (!renderer) {
                 return nullptr;
             }
+            renderer->set_frame_period(frame_period_);
             auto* r = renderer.get();
             connect(r, &WebRenderer::frameChanged, this, [this, source] { take_frame(source); });
             connect(r, &WebRenderer::problemChanged, this, &WebSources::stateChanged);

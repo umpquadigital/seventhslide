@@ -22,14 +22,17 @@
 // side of that change paints them (SourceRouting).
 
 #include "source_routing.hpp"
+#include "throttle.hpp"
 #include "web_renderer.hpp"
 
+#include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QObject>
 #include <QString>
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <string>
@@ -85,7 +88,8 @@ public:
     }
 
 signals:
-    /// A page drew a new picture, or a page started or stopped.
+    /// A page drew a new picture, or a page started or stopped. At most about
+    /// 30 a second, however often outputs are given one.
     void framesChanged();
     /// A page started, stopped, drew its first picture, followed a link (or
     /// went back), or its ``problem()`` changed.
@@ -93,6 +97,8 @@ signals:
 
 private:
     void take_frame(const std::string& source);
+    /// Have pages drawn every ``period``.
+    void set_frame_period(std::chrono::nanoseconds period);
 
     const session::Session& session_;
     WebRendererFactory factory_;
@@ -100,6 +106,11 @@ private:
     /// After the renderers, so it takes their sounds off the mixer before
     /// they go.
     SourceRouting routing_;
+    std::chrono::nanoseconds frame_period_ = render::frame_period(render::k_default_frame_rate);
+    /// The host's ``sourcePeriodChanged``.
+    QMetaObject::Connection period_watch_;
+    /// Tells the previews (``framesChanged``).
+    Throttle previews_;
 };
 
 } // namespace seventhslide::app

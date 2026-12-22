@@ -48,9 +48,9 @@ struct BmdDisplayModeInfo {
 
     /// Frames per second, 0 when the driver reported no usable rate.
     [[nodiscard]] double fps() const noexcept;
-    /// How long one frame lasts, to the nanosecond and clamped to something
-    /// sane: the cadence an output in this mode is fed at. 33 ms when the
-    /// driver reported no usable rate.
+    /// How long one frame lasts (``frame_period``), clamped to something
+    /// sane: the cadence an output in this mode is fed at. As 30 a second
+    /// when the driver reported no usable rate.
     [[nodiscard]] std::chrono::nanoseconds tick_interval() const noexcept;
 };
 

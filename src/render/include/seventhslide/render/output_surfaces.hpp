@@ -12,6 +12,7 @@
 
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/destination.hpp"
+#include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"
 #include "seventhslide/render/source_frames.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
@@ -26,6 +27,7 @@
 #include <QStringList>
 #include <QVector>
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -67,7 +69,8 @@ public:
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                   QString& error);
     /// Give ``dest``'s open window or sink its format (``max_height``,
-    /// ``view``, ``video``, ``keep_aspect``) now, without reopening it.
+    /// ``view``, ``video``, ``frame_rate``, ``keep_aspect``) now, without
+    /// reopening it.
     void apply_format(const Destination& dest);
     /// Close ``dest_id``'s window. False when it had none.
     bool close_window(const QString& dest_id);
@@ -76,6 +79,14 @@ public:
     /// Close every window and sink, and drop every presentation no preview
     /// holds.
     void close_all();
+
+    /// How often web pages' pictures are wanted: ``source_period_for`` the
+    /// fastest destination running, or 30 a second with none. One for every
+    /// output, as one page may show on several.
+    [[nodiscard]] std::chrono::nanoseconds source_period() const noexcept
+    {
+        return source_period_;
+    }
 
     [[nodiscard]] bool has_window(const QString& dest_id) const;
     [[nodiscard]] bool has_sink(const QString& dest_id) const;
@@ -145,6 +156,8 @@ signals:
     void windowPlaceChanged(const QString& destination_id, QRect geometry);
     /// What ``destination_id``'s sink reports changed on its own.
     void sinkStatusChanged(const QString& destination_id);
+    /// ``source_period`` changed.
+    void sourcePeriodChanged();
 
 private:
     struct Sink {
@@ -171,10 +184,12 @@ private:
     /// loop (see the definition for why never at once).
     void retire_window(OutputWindow* win);
     /// Keep the computer awake while anything presents (macOS; elsewhere
-    /// nothing yet). Call after a window or sink opens or closes.
-    void update_presenting() const;
+    /// nothing yet), and have web pages keep up with the fastest that does.
+    /// Call after a window or sink opens, closes or changes its frame rate.
+    void update_presenting();
 
     QHash<QString, OutputWindow*> windows_;  // dest id -> window
+    std::chrono::nanoseconds source_period_ = frame_period(k_default_frame_rate);
     bool pointer_hidden_ = false;
     /// Windows handed to deleteLater; the destructor deletes any still pending.
     QVector<QPointer<OutputWindow>> retiring_;

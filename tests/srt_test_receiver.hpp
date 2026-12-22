@@ -18,6 +18,7 @@ extern "C" {
 #include <QUdpSocket>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -42,6 +43,8 @@ public:
         std::string video_codec;  // "h264", "hevc"
         int width = 0;
         int height = 0;
+        /// Pictures a second, as the stream's timing says.
+        double frame_rate = 0.0;
         std::string audio_codec;  // "aac"
         int sample_rate = 0;
         int channels = 0;
@@ -84,6 +87,7 @@ public:
                 info_.video_codec = avcodec_get_name(p->codec_id);
                 info_.width = p->width;
                 info_.height = p->height;
+                info_.frame_rate = av_q2d(ctx_->streams[i]->r_frame_rate);
             } else if (p->codec_type == AVMEDIA_TYPE_AUDIO) {
                 audio_ = static_cast<int>(i);
                 info_.audio_codec = avcodec_get_name(p->codec_id);

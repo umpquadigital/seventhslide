@@ -57,9 +57,7 @@ void SrtSink::push(const float* frames, std::size_t count)
 
 bool SrtSink::on_start(QSize size)
 {
-    std::string error;
-    if (!streamer_.start(settings_, size.width(), size.height(), error)) {
-        set_last_error(QString::fromStdString(error));
+    if (!stream_at(size)) {
         return false;
     }
     if (!copier_.joinable()) {
@@ -114,17 +112,33 @@ void SrtSink::copy_loop()
     }
 }
 
+bool SrtSink::stream_at(QSize size)
+{
+    std::string error;
+    if (!streamer_.start(settings_, size.width(), size.height(), error, frame_rate())) {
+        set_last_error(QString::fromStdString(error));
+        return false;
+    }
+    return true;
+}
+
 bool SrtSink::on_resize(QSize size)
 {
     // The encoder and the stream's header are fixed at a size: start again.
-    std::string error;
-    if (!streamer_.start(settings_, size.width(), size.height(), error)) {
-        set_last_error(QString::fromStdString(error));
+    if (!stream_at(size)) {
         return false;
     }
     set_output_size(size);
     mark_dirty();
     return true;
+}
+
+void SrtSink::on_frame_rate()
+{
+    // And at a frame rate.
+    if (stream_at(output_size())) {
+        mark_dirty();
+    }
 }
 
 void SrtSink::deliver(const QImage& image, bool changed)

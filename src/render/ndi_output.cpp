@@ -6,6 +6,7 @@
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
+#include <seventhslide/util/frame_ratio.hpp>
 
 #include <QColor>
 #include <QTimer>
@@ -210,8 +211,9 @@ struct NdiSink::VideoPath {
             frame.xres = buf.width();
             frame.yres = buf.height();
             frame.FourCC = alphas[index] ? ndi::k_fourcc_bgra : ndi::k_fourcc_bgrx;
-            frame.frame_rate_N = k_ndi_frame_rate_n;
-            frame.frame_rate_D = k_ndi_frame_rate_d;
+            const util::FrameRatio rate = frame_rate.load();
+            frame.frame_rate_N = rate.num;
+            frame.frame_rate_D = rate.den;
             frame.picture_aspect_ratio = 0.0F;  // 0 => square pixels, from xres/yres
             frame.frame_format_type = ndi::k_format_progressive;
             frame.timecode = ndi::k_timecode_synthesize;
@@ -225,9 +227,11 @@ struct NdiSink::VideoPath {
 
     const ndi::Api& api;
     ndi::send_instance_t sender;
-    /// What the window's thread hands over, and whether to send it keyed.
+    /// What the window's thread hands over, whether to send it keyed, and the
+    /// frame rate receivers are told.
     LatestFrame frames;
     std::atomic<bool> alpha{false};
+    std::atomic<util::FrameRatio> frame_rate{util::FrameRatio{}};
     /// The sending thread's: ping-pong for the in-flight async send. Neither
     /// is shared, so writing one never copies it.
     QImage buffers[2];
@@ -358,7 +362,7 @@ bool NdiSink::on_start(QSize size)
     ndi::send_create_t create;
     create.p_ndi_name = name_utf8_.constData();
     create.p_groups = nullptr;
-    // The sink's own ~30 fps timer paces the pictures; NDI's clock would pace
+    // The sink's own timer paces the pictures; NDI's clock would pace
     // them a second time, by blocking each send.
     create.clock_video = false;
     create.clock_audio = false;
@@ -403,6 +407,7 @@ void NdiSink::deliver(const QImage& image, bool changed)
 {
     if (pictures_ && !image.isNull()) {
         pictures_->alpha = alpha_;
+        pictures_->frame_rate = util::frame_ratio(frame_rate());
         pictures_->frames.put(changed ? image : QImage());
     }
 }

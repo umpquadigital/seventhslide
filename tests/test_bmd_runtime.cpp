@@ -3,6 +3,7 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/render/bmd_runtime.hpp>
+#include <seventhslide/render/frame_rate.hpp>
 
 #include <QSet>
 #include <QString>
@@ -170,7 +171,7 @@ TEST_CASE("a Blackmagic output is fed at its mode's own frame rate", "[render][b
     p30.time_scale = 30000;
     REQUIRE(p30.fps() > 29.9);
     REQUIRE(p30.fps() < 30.0);
-    REQUIRE(p30.tick_interval() == 33366667ns);
+    REQUIRE(p30.tick_interval() == seventhslide::render::frame_period(29.97));
 
     BmdDisplayModeInfo p25;
     p25.frame_duration = 1;
@@ -182,15 +183,16 @@ TEST_CASE("a Blackmagic output is fed at its mode's own frame rate", "[render][b
     BmdDisplayModeInfo p60;
     p60.frame_duration = 1000;
     p60.time_scale = 60000;
-    REQUIRE(p60.tick_interval() == 16666667ns);
+    REQUIRE(p60.tick_interval() == seventhslide::render::frame_period(60));
 
     BmdDisplayModeInfo p5994;
     p5994.frame_duration = 1001;
     p5994.time_scale = 60000;
-    REQUIRE(p5994.tick_interval() == 16683333ns);
+    REQUIRE(p5994.tick_interval() == seventhslide::render::frame_period(59.94));
 
     // A driver that reports nothing usable must not divide by zero.
     BmdDisplayModeInfo unknown;
     REQUIRE(unknown.fps() == 0.0);
-    REQUIRE(unknown.tick_interval() == 33ms);
+    REQUIRE(unknown.tick_interval()
+            == seventhslide::render::frame_period(seventhslide::render::k_default_frame_rate));
 }
