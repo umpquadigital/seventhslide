@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
 
-// The row chosen (an item id, as a string).
+// The row chosen (an item's uid).
 const rundown = { selected: '' };
 
 // Each item type's glyph, as the console's rundown draws it.
@@ -27,7 +27,7 @@ const TYPE_GLYPH = {
    words: a screen reader says it. */
 function nameRundown() {
   const s = state.session;
-  const name = s.openServiceId > 0 && s.openServiceName;
+  const name = s.openServiceId && s.openServiceName;
   $('serviceItems').setAttribute('aria-label', name || 'Service');
 }
 
@@ -55,7 +55,7 @@ export function renderService() {
   items.forEach((item, index) => {
     const divider = item.itemType === 'divider';
     const isLive = item.selected || index === liveIndex;
-    const selected = rundown.selected === String(item.itemId);
+    const selected = !!item.itemId && rundown.selected === item.itemId;
     if (selected) selectedStill = true;
 
     if (divider) {
@@ -101,7 +101,7 @@ function stackBadge(item) {
 
 function bindServiceRow(row, item, index) {
   row.onclick = (e) => {
-    const key = String(item.itemId);
+    const key = item.itemId;
     selectOrActivate(e, `svc:${key}`,
       () => rundown.selected === key,
       () => {
@@ -114,5 +114,5 @@ function bindServiceRow(row, item, index) {
 
 function paintRundownSelection() {
   paintSelected($('serviceItems').querySelectorAll('.list-item[data-item-id]'),
-    (row) => row.dataset.itemId === rundown.selected);
+    (row) => !!rundown.selected && row.dataset.itemId === rundown.selected);
 }

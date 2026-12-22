@@ -174,7 +174,8 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
     SECTION("optional argument may be omitted")
     {
         const auto out = protocol::dispatch(bridge, "addSongToService",
-                                            {{"songId", 12}}, bridge.view);
+                                            {{"songId", "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"}},
+                                            bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
         REQUIRE(bridge.calls[0].name == "addSongToService");
@@ -185,17 +186,17 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
     {
         const auto out = protocol::dispatch(
             bridge, "resolveBibleRef",
-            {{"reference", "John 3:16"}, {"bibleId", 2}}, bridge.view);
+            {{"reference", "John 3:16"}, {"bibleId", "0b1e"}}, bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].args.at("bibleId") == 2);
+        REQUIRE(bridge.calls[0].args.at("bibleId") == "0b1e");
     }
 
     SECTION("suggestBibleBooks is a read-only lookup with an optional bibleId")
     {
         const auto out = protocol::dispatch(
             bridge, "suggestBibleBooks",
-            {{"reference", "Reve 3"}, {"bibleId", 2}}, bridge.view);
+            {{"reference", "Reve 3"}, {"bibleId", "0b1e"}}, bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
         REQUIRE(bridge.calls[0].name == "suggestBibleBooks");
@@ -205,11 +206,11 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
     SECTION("renameService requires both serviceId and name")
     {
         const auto missing = protocol::dispatch(bridge, "renameService",
-                                                {{"serviceId", 1}}, bridge.view);
+                                                {{"serviceId", "5e7a"}}, bridge.view);
         REQUIRE_FALSE(missing.result.ok);
         REQUIRE(bridge.calls.empty());
         const auto ok = protocol::dispatch(
-            bridge, "renameService", {{"serviceId", 1}, {"name", "Sunday"}}, bridge.view);
+            bridge, "renameService", {{"serviceId", "5e7a"}, {"name", "Sunday"}}, bridge.view);
         REQUIRE(ok.result.ok);
         REQUIRE(bridge.calls.size() == 1);
         REQUIRE(bridge.calls[0].name == "renameService");
@@ -218,8 +219,8 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
 
 TEST_CASE("Protocol: an integer argument is refused when it does not fit its type", "[remote]")
 {
-    // An index fits an int, an id 64 bits. A JSON number with no sign is
-    // held unsigned, so its largest values are tried as well as negatives.
+    // An index fits an int. A JSON number with no sign is held unsigned, so
+    // its largest values are tried as well as negatives.
     constexpr std::uint64_t k_largest = UINT64_MAX;
     constexpr std::int64_t k_past_32_bits = (std::int64_t{1} << 32) + 1;
 
@@ -235,13 +236,6 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         {"jumpToLine", {{"lineIndex", k_past_32_bits}}, false},
         {"jumpToLine", {{"lineIndex", std::int64_t{INT32_MIN} - 1}}, false},
         {"jumpToLine", {{"lineIndex", k_largest}}, false},
-        {"removeServiceItem", {{"itemId", 7}}, true},
-        {"removeServiceItem", {{"itemId", std::int64_t{1} << 40}}, true},
-        {"removeServiceItem", {{"itemId", INT64_MIN}}, true},
-        {"removeServiceItem", {{"itemId", std::uint64_t{1} << 63}}, false},
-        {"removeServiceItem", {{"itemId", k_largest}}, false},
-        {"reorderServiceItems", {{"orderedItemIds", {std::int64_t{1} << 40, 2}}}, true},
-        {"reorderServiceItems", {{"orderedItemIds", {1, k_largest}}}, false},
     };
     // As they arrive from a phone, parsed from the text.
     struct Sent {
@@ -255,8 +249,6 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         {"jumpToLine", R"({"lineIndex": 2147483647})", true},
         {"jumpToLine", R"({"lineIndex": 3})", true},
         {"jumpToLine", R"({"lineIndex": 3.0})", false},
-        {"removeServiceItem", R"({"itemId": 9223372036854775807})", true},
-        {"removeServiceItem", R"({"itemId": 9223372036854775808})", false},
     };
     for (const Sent& c : sent) {
         cases.push_back({c.command, nlohmann::json::parse(c.args), c.ok});
@@ -300,17 +292,28 @@ TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
     REQUIRE(out.dirty.empty());
 }
 
-TEST_CASE("Protocol: integer arrays are type-checked element by element", "[remote]")
+TEST_CASE("Protocol: string arrays are type-checked element by element", "[remote]")
 {
     FakeBridge bridge;
 
     const auto bad = protocol::dispatch(bridge, "reorderServiceItems",
-                                        {{"orderedItemIds", {1, "two", 3}}}, bridge.view);
+                                        {{"orderedItemIds", {"a1", 2, "c3"}}}, bridge.view);
     REQUIRE_FALSE(bad.result.ok);
+    CHECK(bad.result.error == "argument 'orderedItemIds' must be an array of strings");
+    REQUIRE(bridge.calls.empty());
+
+    const auto not_array = protocol::dispatch(bridge, "reorderServiceItems",
+                                              {{"orderedItemIds", "a1"}}, bridge.view);
+    REQUIRE_FALSE(not_array.result.ok);
+    REQUIRE(bridge.calls.empty());
+
+    // A record is named by its uid, a string, never by a number.
+    const auto by_number = protocol::dispatch(bridge, "playSong", {{"songId", 12}}, bridge.view);
+    REQUIRE_FALSE(by_number.result.ok);
     REQUIRE(bridge.calls.empty());
 
     const auto good = protocol::dispatch(bridge, "reorderServiceItems",
-                                         {{"orderedItemIds", {3, 1, 2}}}, bridge.view);
+                                         {{"orderedItemIds", {"c3", "a1", "b2"}}}, bridge.view);
     REQUIRE(good.result.ok);
     REQUIRE(bridge.calls.size() == 1);
 }

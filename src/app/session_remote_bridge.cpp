@@ -12,7 +12,6 @@
 #include "output_list_model.hpp"
 #include "output_preview_controller.hpp"
 #include "preview_job.hpp"
-#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
@@ -31,6 +30,7 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/content.hpp>
@@ -57,6 +57,8 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -97,6 +99,46 @@ bool qb(const nlohmann::json& args, const char* key, bool fallback = false)
     const auto it = args.find(key);
     return it != args.end() && it->is_boolean() ? it->get<bool>() : fallback;
 }
+
+/// The table a service's items are rows of.
+constexpr std::string_view k_items = "service_items";
+
+/// Records as the wire names them, by uid, and as the controllers take them,
+/// by local id. Made for one call from the library open then, and never
+/// kept: its statements belong to that library's database.
+class WireIds {
+public:
+    explicit WireIds(db::Database* database)
+    {
+        if (database != nullptr) {
+            uids_.emplace(*database);
+        }
+    }
+
+    /// The local id of the ``table`` record whose uid is ``wire``; -1, which
+    /// the controllers refuse as a record that is gone, when there is none.
+    std::int64_t id(std::string_view table, std::string_view wire)
+    {
+        const auto found = uids_ && !wire.empty() ? uids_->id_of(table, wire) : std::nullopt;
+        return found.value_or(-1);
+    }
+
+    /// The uid of ``table``'s record ``local``; empty when there is none.
+    std::string uid(std::string_view table, std::int64_t local)
+    {
+        auto found = uids_ && local >= 0 ? uids_->uid_of(table, local) : std::nullopt;
+        return found ? std::move(*found) : std::string();
+    }
+
+    /// ``uid`` for a record that may be absent.
+    std::string uid(std::string_view table, std::optional<std::int64_t> local)
+    {
+        return local ? uid(table, *local) : std::string();
+    }
+
+private:
+    std::optional<db::RecordUids> uids_;
+};
 
 /// While alive, the session's focused stack is the remote's own tab, so
 /// everything that reads "the focused stack" describes what the remote shows.
@@ -244,10 +286,45 @@ private:
     nlohmann::json rows_ = nlohmann::json::array();
 };
 
+/// The media a library list ``kind`` lists; none for a list of anything else.
+std::optional<db::MediaKind> listed_media(std::string_view kind)
+{
+    if (kind == "images") {
+        return db::MediaKind::Image;
+    }
+    if (kind == "videos") {
+        return db::MediaKind::Video;
+    }
+    if (kind == "audio") {
+        return db::MediaKind::Audio;
+    }
+    return std::nullopt;
+}
+
+/// The table of the folders a library list ``kind`` is browsed by, ``media``
+/// being the media it lists (``listed_media``): of the Bibles, for a Bible's
+/// books, chapters and verses; empty for a list with no folders.
+std::string_view folder_table(std::string_view kind, std::optional<db::MediaKind> media)
+{
+    if (media) {
+        return db::media_tables(*media).folders;
+    }
+    if (kind == "freeform") {
+        return "freeform_folders";
+    }
+    if (kind == "web") {
+        return "web_folders";
+    }
+    if (kind == "bible-books" || kind == "bible-chapters" || kind == "bible-verses") {
+        return "bibles";
+    }
+    return {};
+}
+
 /// Resolve a scripture reference against a specific bible without touching the
 /// operator console's browse selection.
 CommandResult resolve_bible_ref(db::BibleRepository& repo, std::int64_t bible_id,
-                                const QString& reference)
+                                const std::string& bible_uid, const QString& reference)
 {
     const auto found = db::resolve_reference(repo, bible_id, reference.toStdString());
     if (!found.ok) {
@@ -262,7 +339,7 @@ CommandResult resolve_bible_ref(db::BibleRepository& repo, std::int64_t bible_id
 
     return CommandResult::good(nlohmann::json{
         {"success", true},
-        {"bible_id", bible_id},
+        {"bible_id", bible_uid},
         {"book", found.book},
         {"chapter", found.chapter},
         {"verse_start", found.verse_start},
@@ -413,7 +490,8 @@ nlohmann::json SessionRemoteBridge::section_session() const
         {"hasBuild", facade_.library_show().has_build()},
         {"globalBlank", facade_.library_show().live()->global_blank()},
         {"globalFreeze", facade_.library_show().live()->global_freeze()},
-        {"openServiceId", facade_.library_show().rundown()->serviceId()},
+        {"openServiceId", WireIds(facade_.open_library().database())
+                              .uid("services", facade_.library_show().rundown()->service_id())},
         {"openServiceName", facade_.library_show().rundown()->name().toStdString()},
         // Outputs are named by id on the wire (preview URLs, the output
         // toggles); the name is for showing.
@@ -488,7 +566,23 @@ nlohmann::json SessionRemoteBridge::section_stacks() const
 
 nlohmann::json SessionRemoteBridge::section_service() const
 {
-    return {{"items", model_rows(*facade_.library_show().rundown()->items(), k_service_item_fields)}};
+    nlohmann::json items =
+        model_rows(*facade_.library_show().rundown()->items(), k_service_item_fields);
+    // The model names rows by local id; the wire by uid. A row with no id
+    // (-1) is "".
+    WireIds ids(facade_.open_library().database());
+    for (auto& item : items) {
+        item["itemId"] = ids.uid(k_items, qi(item, "itemId"));
+        nlohmann::json also = nlohmann::json::array();
+        for (const auto& id : item["alsoPlayIds"]) {
+            const std::int64_t local = id.is_number_integer() ? id.get<std::int64_t>() : -1;
+            if (auto uid = ids.uid(k_items, local); !uid.empty()) {
+                also.push_back(std::move(uid));
+            }
+        }
+        item["alsoPlayIds"] = std::move(also);
+    }
+    return {{"items", std::move(items)}};
 }
 
 nlohmann::json SessionRemoteBridge::side_lines(SideView& side,
@@ -564,6 +658,37 @@ nlohmann::json SessionRemoteBridge::section_advance() const
 
 namespace {
 
+/// The local id of the ``table`` record whose uid is ``args[key]``; -1 when
+/// it is not sent or no record has it.
+std::int64_t id_arg(WireIds& ids, const nlohmann::json& args, const char* key,
+                    std::string_view table)
+{
+    const auto it = args.find(key);
+    return it != args.end() && it->is_string() ? ids.id(table, it->get_ref<const std::string&>())
+                                               : -1;
+}
+
+/// The local id of the open service's item whose uid is ``uid``, ``items``
+/// being the open service's; -1 when no item of it has that uid. An item of
+/// another service is not the open rundown's to change.
+std::int64_t open_item_id(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                          const nlohmann::json& uid)
+{
+    const std::int64_t id =
+        uid.is_string() ? ids.id(k_items, uid.get_ref<const std::string&>()) : -1;
+    const bool in_service = std::ranges::any_of(
+        items, [id](const model::ServiceItem& item) { return item.item_id == id; });
+    return id >= 0 && in_service ? id : -1;
+}
+
+/// ``open_item_id`` of ``args[key]``.
+std::int64_t item_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                      const nlohmann::json& args, const char* key)
+{
+    const auto it = args.find(key);
+    return it != args.end() ? open_item_id(ids, items, *it) : -1;
+}
+
 /// Add what ``named`` names, records by id or files by name, as a library tab
 /// adds it: ``kind`` and ``key`` are what RundownController::addPayload reads.
 bool library_add(RundownController& rundown, const char* kind, const char* key,
@@ -574,19 +699,26 @@ bool library_add(RundownController& rundown, const char* kind, const char* key,
                               at_index);
 }
 
-/// The ids in ``args[key]``, an array of integers (the protocol checked).
-QVariantList id_list(const nlohmann::json& args, const char* key)
+/// ``item`` alone, as the list the console's row edits take.
+QVariantList one_item(std::int64_t item)
 {
-    QVariantList ids;
+    return QVariantList{static_cast<qint64>(item)};
+}
+
+/// ``open_item_id`` of each uid in ``args[key]``, an array of strings (the
+/// protocol checked): -1 for each that names no item of the open service,
+/// which makes the controllers refuse the list.
+QVariantList item_list_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                           const nlohmann::json& args, const char* key)
+{
+    QVariantList out;
     const auto it = args.find(key);
     if (it != args.end() && it->is_array()) {
         for (const auto& e : *it) {
-            if (e.is_number_integer()) {
-                ids.push_back(static_cast<qint64>(e.get<std::int64_t>()));
-            }
+            out.push_back(static_cast<qint64>(open_item_id(ids, items, e)));
         }
     }
-    return ids;
+    return out;
 }
 
 int arg_int(const nlohmann::json& args, const char* key, int fallback = -1)
@@ -636,6 +768,9 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     auto* rundown = facade_.library_show().rundown();
     auto* live = facade_.library_show().live();
     auto* stacks = facade_.library_show().stacks();
+    WireIds ids(facade_.open_library().database());
+    // The open service's items: the only ones a uid names here.
+    const auto& items = facade_.library_show().session().service_items();
     const int at_index = arg_int(a, "atIndex");
     // The side a transport command works: the Program, unless it names the
     // Preview.
@@ -732,12 +867,12 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::SetTakeFade:
         return from_error(stacks->setTakeFadeMs(arg_int(a, "durationMs")));
     case Command::SetServiceItemStack:
-        return from_error(rundown->setItemsStack(
-            QVariantList{static_cast<qint64>(qi(a, "itemId"))}, qs(a, "stackId")));
+        return from_error(rundown->setItemsStack(one_item(item_arg(ids, items, a, "itemId")),
+                                                 qs(a, "stackId")));
     case Command::LinkServiceItems:
-        return from_error(rundown->linkItems(id_list(a, "itemIds")));
+        return from_error(rundown->linkItems(item_list_arg(ids, items, a, "itemIds")));
     case Command::UnlinkServiceItem:
-        return from_error(rundown->unlinkItem(qi(a, "itemId")));
+        return from_error(rundown->unlinkItem(item_arg(ids, items, a, "itemId")));
 
     // Per-stack auto-advance: what the arguments leave out stays as it is.
     case Command::SetAutoAdvance: {
@@ -768,7 +903,8 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
 
     // Service rundown
     case Command::OpenService:
-        return from_bool(rundown->openService(qi(a, "serviceId")), refusal::service_gone());
+        return from_bool(rundown->openService(id_arg(ids, a, "serviceId", "services")),
+                         refusal::service_gone());
     case Command::CloseService:
         return from_error(rundown->closeService());
     case Command::SelectServiceItem:
@@ -776,17 +912,18 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
                          refusal::service_item_gone());
     case Command::AddSongToService:
         return from_bool(library_add(*rundown, "songs", "songIds",
-                                     QVariantList{static_cast<qint64>(qi(a, "songId"))}, at_index),
+                                     one_item(id_arg(ids, a, "songId", "songs")), at_index),
                          tr("The song could not be added to the service."));
     case Command::AddFreeformToService:
-        return from_bool(library_add(*rundown, "freeform", "freeformId",
-                                     static_cast<qint64>(qi(a, "freeformId")), at_index),
-                         tr("The item could not be added to the service."));
+        return from_bool(
+            library_add(*rundown, "freeform", "freeformId",
+                        static_cast<qint64>(id_arg(ids, a, "freeformId", "freeform_items")),
+                        at_index),
+            tr("The item could not be added to the service."));
     case Command::AddBibleRefToService:
-        return from_bool(rundown->add_bible_ref(qi(a, "bibleId"), qs(a, "book"),
-                                                       arg_int(a, "chapter"),
-                                                       arg_int(a, "verseStart"),
-                                                       arg_int(a, "verseEnd"), at_index),
+        return from_bool(rundown->add_bible_ref(id_arg(ids, a, "bibleId", "bibles"), qs(a, "book"),
+                                                arg_int(a, "chapter"), arg_int(a, "verseStart"),
+                                                arg_int(a, "verseEnd"), at_index),
                          refusal::passage_not_found());
     case Command::AddImageToService:
         return from_bool(library_add(*rundown, "image", "filenames",
@@ -797,57 +934,57 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
                                      QVariantList{qs(a, "filename")}, at_index),
                          tr("The video could not be added to the service."));
     case Command::AddImageFolderToService:
-        return from_bool(library_add(*rundown, "image_folder", "folderIds",
-                                     QVariantList{static_cast<qint64>(qi(a, "folderId"))},
-                                     at_index),
-                         tr("The folder could not be added to the service."));
+        return from_bool(
+            library_add(*rundown, "image_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folderId", "image_folders")), at_index),
+            tr("The folder could not be added to the service."));
     case Command::AddVideoFolderToService:
-        return from_bool(library_add(*rundown, "video_folder", "folderIds",
-                                     QVariantList{static_cast<qint64>(qi(a, "folderId"))},
-                                     at_index),
-                         tr("The folder could not be added to the service."));
+        return from_bool(
+            library_add(*rundown, "video_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folderId", "video_folders")), at_index),
+            tr("The folder could not be added to the service."));
     case Command::AddFreeformFolderToService:
-        return from_bool(library_add(*rundown, "freeform_folder", "folderIds",
-                                     QVariantList{static_cast<qint64>(qi(a, "folderId"))},
-                                     at_index),
-                         tr("The folder could not be added to the service."));
+        return from_bool(
+            library_add(*rundown, "freeform_folder", "folderIds",
+                        one_item(id_arg(ids, a, "folderId", "freeform_folders")), at_index),
+            tr("The folder could not be added to the service."));
     case Command::AddDividerToService:
         return from_bool(rundown->addDivider(qs(a, "title"), at_index),
                          tr("The divider could not be added to the service."));
     case Command::RemoveServiceItem:
-        return from_error(rundown->removeItems(
-            QVariantList{static_cast<qint64>(qi(a, "itemId"))}));
+        return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "itemId"))));
     case Command::MoveServiceItemTo:
         return from_bool(
             rundown->moveItemTo(arg_int(a, "fromIndex"), arg_int(a, "toIndex")),
             tr("The item could not be moved."));
     case Command::ReorderServiceItems:
-        return from_bool(rundown->reorderItems(id_list(a, "orderedItemIds")),
+        return from_bool(rundown->reorderItems(item_list_arg(ids, items, a, "orderedItemIds")),
                          tr("The service could not be put in that order."));
 
     // Service library: rename and delete only
     case Command::RenameService:
-        return from_error(
-            library->updateService(qi(a, "serviceId"), {{QStringLiteral("name"), qs(a, "name")}}));
+        return from_error(library->updateService(id_arg(ids, a, "serviceId", "services"),
+                                                 {{QStringLiteral("name"), qs(a, "name")}}));
     case Command::DeleteService:
-        return from_error(library->deleteService(qi(a, "serviceId")));
+        return from_error(library->deleteService(id_arg(ids, a, "serviceId", "services")));
 
     // Library: play only, never change
     case Command::PlaySong:
-        return from_bool(live->playSong(qi(a, "songId")), refusal::song_gone());
+        return from_bool(live->playSong(id_arg(ids, a, "songId", "songs")), refusal::song_gone());
     case Command::PlayFreeform:
-        return from_bool(live->playFreeform(qi(a, "freeformId")),
+        return from_bool(live->playFreeform(id_arg(ids, a, "freeformId", "freeform_items")),
                          refusal::freeform_gone());
     case Command::PlayImage:
         return from_bool(live->playImage(qs(a, "filename")), refusal::media_file_gone());
     case Command::PlayImageFolder:
-        return from_bool(live->playImageFolder(qi(a, "folderId"), arg_int(a, "startIndex", 0)),
+        return from_bool(live->playImageFolder(id_arg(ids, a, "folderId", "image_folders"),
+                                               arg_int(a, "startIndex", 0)),
                          refusal::folder_gone());
     case Command::PlayVideo:
         return from_bool(live->playVideo(qs(a, "filename"), qb(a, "loop")),
                          refusal::media_file_gone());
     case Command::PlayBibleRef:
-        return from_bool(live->play_bible_ref(qi(a, "bibleId"), qs(a, "book"),
+        return from_bool(live->play_bible_ref(id_arg(ids, a, "bibleId", "bibles"), qs(a, "book"),
                                               arg_int(a, "chapter"), arg_int(a, "verseStart"),
                                               arg_int(a, "verseEnd")),
                          refusal::passage_not_found());
@@ -855,21 +992,23 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return from_bool(live->playAudio(qs(a, "filename"), qb(a, "loop")),
                          refusal::media_file_gone());
     case Command::PlayWebPage:
-        return from_bool(live->playWebPage(qi(a, "pageId")), refusal::web_page_gone());
+        return from_bool(live->playWebPage(id_arg(ids, a, "pageId", "web_pages")),
+                         refusal::web_page_gone());
     case Command::PlayLiveSource:
         return from_bool(live->playLiveSource(qs(a, "kind"), qs(a, "name")),
                          tr("That live source is no longer there."));
     case Command::ResolveBibleRef: {
-        const std::int64_t bible_id = qi(a, "bibleId");
+        const std::int64_t bible_id = id_arg(ids, a, "bibleId", "bibles");
         if (bible_id < 0 || !facade_.bible_repo()) {
             return refused(refusal::no_bible_chosen());
         }
         // Stateless: a phone resolving a passage must not move the operator's
         // own bible browse selection on the console.
-        return resolve_bible_ref(*facade_.bible_repo(), bible_id, qs(a, "reference"));
+        return resolve_bible_ref(*facade_.bible_repo(), bible_id, qs(a, "bibleId").toStdString(),
+                                 qs(a, "reference"));
     }
     case Command::SuggestBibleBooks: {
-        const std::int64_t bible_id = qi(a, "bibleId");
+        const std::int64_t bible_id = id_arg(ids, a, "bibleId", "bibles");
         if (bible_id < 0 || !facade_.bible_repo()) {
             return refused(refusal::no_bible_chosen());
         }
@@ -900,6 +1039,19 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
     PageRows rows(q.offset, q.limit);
     // The rule every library search here follows (db::SearchQuery).
     const db::SearchQuery search(std::string_view(q.query));
+    WireIds ids(facade_.open_library().database());
+    const auto media = listed_media(q.kind);
+    const std::string_view folders = folder_table(q.kind, media);
+    // The folder listed (the Bible, for its books, chapters and verses): none
+    // for the top level. One that is not here lists nothing.
+    std::optional<std::int64_t> parent;
+    if (!folders.empty() && !q.folder.empty()) {
+        const std::int64_t id = ids.id(folders, q.folder);
+        if (id < 0) {
+            return std::move(rows).page();
+        }
+        parent = id;
+    }
 
     if (q.kind == "songs") {
         // The console's own search: title, authors, songbooks, topics, key
@@ -910,7 +1062,7 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
             if (!rows.take()) {
                 continue;
             }
-            nlohmann::json row{{"id", song.id},
+            nlohmann::json row{{"id", ids.uid("songs", song.id)},
                                {"title", song.title.toStdString()},
                                {"authors", song.authors.toStdString()}};
             if (!song.matched_line.isEmpty()) {
@@ -920,17 +1072,16 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         }
     } else if (q.kind == "freeform") {
         if (auto* repo = facade_.freeform_repo()) {
-            const std::optional<std::int64_t> parent =
-                optional_id(q.folder_id);
             for (const auto& folder : repo->folders().children(parent)) {
                 if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add({{"folderId", *folder.id}, {"name", folder.name}});
+                    rows.add({{"folderId", ids.uid(folders, folder.id)},
+                              {"name", folder.name}});
                 }
             }
             // The browser rows: a name needs no document.
             for (const auto& item : repo->list_browser_rows(parent)) {
                 if (search.matches(std::string_view(item.name)) && rows.take()) {
-                    rows.add({{"id", item.id}, {"name", item.name}});
+                    rows.add({{"id", ids.uid("freeform_items", item.id)}, {"name", item.name}});
                 }
             }
         }
@@ -942,45 +1093,41 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
                     || !rows.take()) {
                     continue;
                 }
-                rows.add({{"id", *bible.id}, {"name", bible.name}});
+                rows.add({{"id", ids.uid("bibles", bible.id)}, {"name", bible.name}});
             }
         }
     } else if (q.kind == "bible-books") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
-            for (const auto& book : repo->list_books(q.folder_id)) {
+        if (auto* repo = facade_.bible_repo(); repo && parent) {
+            for (const auto& book : repo->list_books(*parent)) {
                 if (search.matches(std::string_view(book)) && rows.take()) {
                     rows.add({{"book", book}});
                 }
             }
         }
     } else if (q.kind == "bible-chapters") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
-            for (const int chapter : repo->list_chapters(q.folder_id, q.query)) {
+        if (auto* repo = facade_.bible_repo(); repo && parent) {
+            for (const int chapter : repo->list_chapters(*parent, q.query)) {
                 if (rows.take()) {
                     rows.add({{"chapter", chapter}});
                 }
             }
         }
     } else if (q.kind == "bible-verses") {
-        if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0 && q.chapter > 0) {
-            for (const auto& verse : repo->get_chapter(q.folder_id, q.query, q.chapter)) {
+        if (auto* repo = facade_.bible_repo(); repo && parent && q.chapter > 0) {
+            for (const auto& verse : repo->get_chapter(*parent, q.query, q.chapter)) {
                 if (rows.take()) {
                     rows.add({{"verse", verse.verse_num}, {"text", verse.text}});
                 }
             }
         }
-    } else if (q.kind == "images" || q.kind == "videos" || q.kind == "audio") {
-        const auto kind = q.kind == "images"   ? db::MediaKind::Image
-                          : q.kind == "videos" ? db::MediaKind::Video
-                                               : db::MediaKind::Audio;
+    } else if (media) {
         if (auto* repo = facade_.media_repo()) {
-            const std::optional<std::int64_t> parent =
-                optional_id(q.folder_id);
             // Same listing the console browser shows, so the two never drift.
-            const auto listing = db::list_media(*repo, kind, parent, q.query);
+            const auto listing = db::list_media(*repo, *media, parent, q.query);
             for (const auto& folder : listing.folders) {
                 if (folder.id && rows.take()) {
-                    rows.add(nlohmann::json{{"folderId", *folder.id}, {"name", folder.name}});
+                    rows.add(nlohmann::json{{"folderId", ids.uid(folders, folder.id)},
+                                            {"name", folder.name}});
                 }
             }
             for (const auto& file : listing.files) {
@@ -992,17 +1139,17 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
     } else if (q.kind == "web") {
         auto* web = facade_.webLibrary();
         if (auto* repo = web->repo()) {
-            const std::optional<std::int64_t> parent = optional_id(q.folder_id);
             for (const auto& folder : repo->folders().children(parent)) {
                 if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add({{"folderId", *folder.id}, {"name", folder.name}});
+                    rows.add({{"folderId", ids.uid(folders, folder.id)},
+                              {"name", folder.name}});
                 }
             }
             for (const auto& page : repo->list_items_in_folder(parent)) {
                 if (page.id && search.matches(std::string_view(page.name)) && rows.take()) {
                     // The still is named by its look, so it is asked for again
                     // exactly when the page changes.
-                    rows.add({{"id", *page.id},
+                    rows.add({{"id", ids.uid("web_pages", page.id)},
                               {"name", page.name},
                               {"url", page.url},
                               {"thumb", WebThumbs::key_of(page)}});
@@ -1043,6 +1190,7 @@ nlohmann::json SessionRemoteBridge::service_list(std::string_view tag,
     const db::SearchQuery q(query);
     const std::string t = util::trim(tag);
     if (auto* repo = facade_.service_repo()) {
+        WireIds ids(facade_.open_library().database());
         const auto all = repo->list_services();
         const std::int64_t open_id = facade_.library_show().rundown()->serviceId();
         const auto has_tag = [](const model::Service& s, const std::string& want) {
@@ -1068,7 +1216,7 @@ nlohmann::json SessionRemoteBridge::service_list(std::string_view tag,
             const bool shown = !q.empty() ? (q.matches(std::string_view(s.name)) || tag_hit(s))
                                           : (t.empty() || has_tag(s, t));
             if (shown) {
-                services.push_back({{"id", *s.id},
+                services.push_back({{"id", ids.uid("services", s.id)},
                                     {"name", s.name},
                                     {"serviceAt", s.service_at},
                                     {"createdAt", s.created_at},
@@ -1130,15 +1278,22 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
     if (r.kind == "freeform") {
         // A bounding box: the tile keeps its deck's canvas shape, whatever
         // it is.
-        return pending(facade_.freeformLibrary()->prepare_library_thumb(
-                           r.id, QSize(r.width, r.width)),
-                       /*photographic=*/false);
+        const std::int64_t id =
+            WireIds(facade_.open_library().database()).id("freeform_items", r.name);
+        if (id < 0) {
+            return {};
+        }
+        return pending(
+            facade_.freeformLibrary()->prepare_library_thumb(id, QSize(r.width, r.width)),
+            /*photographic=*/false);
     }
 
     if (r.kind == "web") {
         auto* web = facade_.webLibrary();
         auto* repo = web->repo();
-        const auto page = repo != nullptr ? repo->get_item(r.id) : std::nullopt;
+        const std::int64_t id =
+            WireIds(facade_.open_library().database()).id("web_pages", r.name);
+        const auto page = repo != nullptr && id >= 0 ? repo->get_item(id) : std::nullopt;
         if (!page) {
             return {};
         }

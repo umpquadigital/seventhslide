@@ -34,8 +34,6 @@ std::string ThumbCache::key_for(const ThumbRequest& r, const std::string& revisi
     key += '\x1f';
     key += r.side;
     key += '\x1f';
-    key += std::to_string(r.id);
-    key += '\x1f';
     key += std::to_string(r.slide_index);
     key += '\x1f';
     key += std::to_string(r.width);

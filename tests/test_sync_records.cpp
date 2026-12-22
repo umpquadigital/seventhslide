@@ -5,10 +5,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 
+#include "db_test_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
@@ -63,10 +65,7 @@ std::int64_t number(Database& db, const std::string& sql)
     return db.query_int64(sql, -1);
 }
 
-std::string uid(Database& db, const std::string& table, std::int64_t id)
-{
-    return text(db, "SELECT uid FROM " + table + " WHERE id = " + std::to_string(id));
-}
+using seventhslide::test::record_uid;
 
 /// Rows added and deleted, so this library's next ids are not another's.
 void shift_ids(Database& db)
@@ -90,7 +89,7 @@ TEST_CASE("A record's document holds uids, never this library's ids", "[db][sync
 {
     Database db = current_library();
     seventhslide::test::fill_library(db);
-    const auto song = uid(db, "songs", 1);
+    const auto song = record_uid(db, "songs", 1);
 
     const auto amazing = read_record(db, "songs", song);
     REQUIRE(amazing);
@@ -102,7 +101,7 @@ TEST_CASE("A record's document holds uids, never this library's ids", "[db][sync
     const auto item = read_record(db, "service_items",
                                   text(db, "SELECT uid FROM service_items WHERE order_num = 0"));
     REQUIRE(item);
-    CHECK((*item)["service_id"] == uid(db, "services", 1));
+    CHECK((*item)["service_id"] == record_uid(db, "services", 1));
 
     const auto folder = read_record(db, "service_items",
                                     text(db, "SELECT uid FROM service_items WHERE order_num = 2"));
@@ -112,34 +111,60 @@ TEST_CASE("A record's document holds uids, never this library's ids", "[db][sync
           == json::array({text(db, "SELECT uid FROM service_items WHERE order_num = 0")}));
 
     // A profile's songs are keyed by uid; a song no longer here is left out.
-    const auto profile = read_record(db, "style_profiles", uid(db, "style_profiles", 1));
+    const auto profile = read_record(db, "style_profiles", record_uid(db, "style_profiles", 1));
     REQUIRE(profile);
     const auto data = json::parse((*profile)["data"].get<std::string>());
     CHECK(data["songs"] == json{{song, {{"main", "t1"}}}});
-    CHECK(data["song_verse_orders"] == json{{uid(db, "songs", 2), "V1 C"}});
+    CHECK(data["song_verse_orders"] == json{{record_uid(db, "songs", 2), "V1 C"}});
 
     const auto active = read_record(db, "app_settings", "active_profile_id");
     REQUIRE(active);
-    CHECK(json::parse((*active)["value"].get<std::string>()) == uid(db, "style_profiles", 1));
+    CHECK(json::parse((*active)["value"].get<std::string>())
+          == record_uid(db, "style_profiles", 1));
     // A setting without a reference is the text it was.
     CHECK(read_record(db, "app_settings", "songs_sort") == json{{"value", "\"title\""}});
 
     // A folder item is named by its folder's uid; the key says which folder
     // and file, so the document holds only the rest.
-    const auto key = uid(db, "image_folders", 2) + "/ab12.png";
+    const auto key = record_uid(db, "image_folders", 2) + "/ab12.png";
     CHECK(read_record(db, "image_folder_items", key) == json{{"sort_order", 3}});
 
     // A word list is the JSON text it was.
-    const auto service = read_record(db, "services", uid(db, "services", 1));
+    const auto service = read_record(db, "services", record_uid(db, "services", 1));
     REQUIRE(service);
     CHECK((*service)["tags"] == "[\"Easter\"]");
+}
+
+TEST_CASE("A record's uid and its local id are found from each other", "[db][sync]")
+{
+    Database db = current_library();
+    seventhslide::test::fill_library(db);
+    seventhslide::db::RecordUids uids(db);
+    const auto song = record_uid(db, "songs", 2);
+    const auto folder = record_uid(db, "image_folders", 2);
+
+    CHECK(uids.uid_of("songs", 2) == song);
+    CHECK(uids.id_of("songs", song) == 2);
+    CHECK(uids.uid_of("image_folders", 2) == folder);
+    CHECK(uids.id_of("image_folders", folder) == 2);
+    // A uid is one table's: another's record is not found by it.
+    CHECK_FALSE(uids.id_of("songs", folder));
+    // Nothing there: neither way finds a record.
+    CHECK_FALSE(uids.uid_of("songs", 987654));
+    CHECK_FALSE(uids.id_of("songs", "0123456789abcdef0123456789abcdef"));
+    CHECK_FALSE(uids.id_of("songs", ""));
+    // Asked again, a table's statements are the ones prepared the first time.
+    const auto prepared = db.statements_prepared();
+    CHECK(uids.id_of("songs", song) == 2);
+    CHECK(uids.uid_of("image_folders", 2) == folder);
+    CHECK(db.statements_prepared() == prepared);
 }
 
 TEST_CASE("A Bible's document holds its verses in the order they were added", "[db][sync]")
 {
     Database db = current_library();
     seventhslide::test::fill_library(db);
-    const auto bible = read_record(db, "bibles", uid(db, "bibles", 1));
+    const auto bible = read_record(db, "bibles", record_uid(db, "bibles", 1));
     REQUIRE(bible);
     CHECK((*bible)["abbreviation"] == "KJV");
     CHECK((*bible)["verses"]
@@ -212,7 +237,7 @@ TEST_CASE("Every record copied into another library reads back the same", "[db][
     }
 
     // The copies have ids of their own, and point at each other by them.
-    const auto song = uid(from, "songs", 1);
+    const auto song = record_uid(from, "songs", 1);
     const auto here = number(to, "SELECT id FROM songs WHERE uid = '" + song + "'");
     CHECK(here != 1);
     CHECK(json::parse(text(to, "SELECT data FROM style_profiles"))["songs"].contains(std::to_string(here)));
@@ -225,7 +250,7 @@ TEST_CASE("A record written again replaces what it holds, and keeps what it leav
 {
     Database db = current_library();
     seventhslide::test::fill_library(db);
-    const auto song = uid(db, "songs", 1);
+    const auto song = record_uid(db, "songs", 1);
     REQUIRE(write_record(db, "songs", song, json{{"title", "Amazing Grace!"}}).written);
     const auto doc = read_record(db, "songs", song);
     REQUIRE(doc);
@@ -234,7 +259,7 @@ TEST_CASE("A record written again replaces what it holds, and keeps what it leav
     CHECK(number(db, "SELECT COUNT(*) FROM songs") == 2);
 
     // A Bible written without its verses keeps them; with them, has those.
-    const auto bible = uid(db, "bibles", 1);
+    const auto bible = record_uid(db, "bibles", 1);
     REQUIRE(write_record(db, "bibles", bible, json{{"enabled", 0}}).written);
     CHECK(number(db, "SELECT COUNT(*) FROM verses") == 2);
     REQUIRE(write_record(db, "bibles", bible,
@@ -250,7 +275,7 @@ TEST_CASE("A reference to a record that is not here", "[db][sync]")
 {
     Database db = current_library();
     seventhslide::test::fill_library(db);
-    const auto service = uid(db, "services", 1);
+    const auto service = record_uid(db, "services", 1);
     const std::string missing = "00000000000000000000000000000000";
 
     SECTION("is written as null, or left out of its list, and reported, where it may be")
@@ -332,12 +357,13 @@ TEST_CASE("Deleting a record takes what belongs to it", "[db][sync]")
 {
     Database db = current_library();
     seventhslide::test::fill_library(db);
-    CHECK(delete_record(db, "bibles", uid(db, "bibles", 1)));
+    CHECK(delete_record(db, "bibles", record_uid(db, "bibles", 1)));
     CHECK(number(db, "SELECT COUNT(*) FROM verses") == 0);
-    CHECK(delete_record(db, "image_folder_items", uid(db, "image_folders", 2) + "/ab12.png"));
+    CHECK(delete_record(db, "image_folder_items",
+                        record_uid(db, "image_folders", 2) + "/ab12.png"));
     CHECK(number(db, "SELECT COUNT(*) FROM image_folder_items") == 0);
     CHECK_FALSE(delete_record(db, "songs", "00000000000000000000000000000000"));
-    CHECK_FALSE(read_record(db, "bibles", uid(db, "songs", 1)));
+    CHECK_FALSE(read_record(db, "bibles", record_uid(db, "songs", 1)));
 }
 
 TEST_CASE("Only what syncs on its own is a record, with only its own fields", "[db][sync]")
@@ -349,7 +375,7 @@ TEST_CASE("Only what syncs on its own is a record, with only its own fields", "[
         CHECK_THROWS_AS(record_keys(db, table), std::invalid_argument);
         CHECK_THROWS_AS(read_record(db, table, "x"), std::invalid_argument);
     }
-    const auto song = uid(db, "songs", 1);
+    const auto song = record_uid(db, "songs", 1);
     CHECK_THROWS_AS(write_record(db, "songs", song, json{{"id", 7}}), std::invalid_argument);
     CHECK_THROWS_AS(write_record(db, "songs", song, json{{"uid", song}}), std::invalid_argument);
     CHECK_THROWS_AS(write_record(db, "songs", song, json{{"tempo", 120}}), std::invalid_argument);
@@ -391,7 +417,7 @@ TEST_CASE("A record's references are turned by a statement prepared once, howeve
     db.exec("INSERT INTO image_folders (id, name) VALUES (1, 'Backgrounds')");
     db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400) "
             "INSERT INTO image_folder_items (folder_id, filename) SELECT 1, 'p' || i || '.png' FROM n");
-    const auto profile = uid(db, "style_profiles", 1);
+    const auto profile = record_uid(db, "style_profiles", 1);
     const auto prepared = [&](auto&& run) {
         const auto before = db.statements_prepared();
         run();
@@ -415,5 +441,5 @@ TEST_CASE("A record's references are turned by a statement prepared once, howeve
     std::vector<std::string> keys;
     CHECK(prepared([&] { keys = record_keys(db, "image_folder_items"); }) == 1);
     REQUIRE(keys.size() == 400);
-    CHECK(keys.front() == uid(db, "image_folders", 1) + "/p1.png");
+    CHECK(keys.front() == record_uid(db, "image_folders", 1) + "/p1.png");
 }

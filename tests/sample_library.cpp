@@ -1,6 +1,7 @@
 #include "sample_library.hpp"
 
 #include "bible_library_controller.hpp"
+#include "db_test_helpers.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "rundown_controller.hpp"
@@ -180,6 +181,13 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     REQUIRE(add_image_folder(*rundown, lib.image_folder));
     REQUIRE(add_freeform(*rundown, lib.freeform));
     return lib;
+}
+
+std::string record_uid(app::SessionFacade& facade, std::string_view table, std::int64_t id)
+{
+    auto* database = facade.open_library().database();
+    REQUIRE(database != nullptr);
+    return record_uid(*database, table, id);
 }
 
 }  // namespace seventhslide::test

@@ -42,6 +42,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -176,22 +177,24 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 
     const auto& outputs = facade.library_show().session().outputs();
     REQUIRE_FALSE(outputs.empty());
+    // Records are named by uid on the wire.
+    using seventhslide::test::record_uid;
     return {
         {"pin", k_pin},
         {"secondStack", {{"id", second_stack}, {"name", k_second_stack}}},
         {"previewStack", {{"id", preview_stack}, {"name", k_preview_stack}}},
         {"primaryOutputId", outputs.front().id},
-        {"firstSongId", lib.first_song},
-        {"serviceId", lib.service},
-        {"mediaServiceId", media_service},
-        {"stageServiceId", stage_service},
-        {"readingItemId", reading},
-        {"otherServiceId", lib.other_service},
-        {"bibleId", lib.bible},
-        {"freeformId", lib.freeform},
-        {"threeSlidesId", deck},
-        {"freeformFolderId", lib.freeform_folder},
-        {"imageFolderId", lib.image_folder},
+        {"firstSongId", record_uid(facade, "songs", lib.first_song)},
+        {"serviceId", record_uid(facade, "services", lib.service)},
+        {"mediaServiceId", record_uid(facade, "services", media_service)},
+        {"stageServiceId", record_uid(facade, "services", stage_service)},
+        {"readingItemId", record_uid(facade, "service_items", reading)},
+        {"otherServiceId", record_uid(facade, "services", lib.other_service)},
+        {"bibleId", record_uid(facade, "bibles", lib.bible)},
+        {"freeformId", record_uid(facade, "freeform_items", lib.freeform)},
+        {"threeSlidesId", record_uid(facade, "freeform_items", deck)},
+        {"freeformFolderId", record_uid(facade, "freeform_folders", lib.freeform_folder)},
+        {"imageFolderId", record_uid(facade, "image_folders", lib.image_folder)},
     };
 }
 

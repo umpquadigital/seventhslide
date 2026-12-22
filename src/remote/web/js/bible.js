@@ -11,7 +11,7 @@ import { closeMenu, menuOpen, wireMenu } from './menus.js';
 // suggested, whether the reference resolved, and if it did not, the
 // server's reason.
 const bible = {
-  current: { id: -1, name: '', book: '', chapter: 0 },
+  current: { id: '', name: '', book: '', chapter: 0 },
   search: '',
   list: [],
   verses: [],
@@ -29,7 +29,10 @@ export async function ensureBibles(force) {
     const body = await api('/api/library/bibles?q=&offset=0&limit=50');
     bible.list = (body.rows || []).filter((b) => b.id);
   }
-  if (bible.current.id < 0 && bible.list[0]) {
+  // A Bible the list no longer has (another library was opened) is no
+  // choice: the first one is chosen instead.
+  const known = bible.list.some((b) => b.id === bible.current.id);
+  if (!known && bible.list[0]) {
     bible.current = {
       id: bible.list[0].id, name: bible.list[0].name, book: '', chapter: 0,
     };
@@ -86,7 +89,7 @@ export async function liveBibleSearch() {
   bible.reason = '';
   bible.verses = [];
   bible.selected = 0;
-  if (bible.current.id < 0) {
+  if (!bible.current.id) {
     renderLibrary();
     return;
   }
@@ -127,7 +130,7 @@ async function bibleBooksFor(reference) {
 }
 
 async function refreshBibleSuggestions() {
-  if (!bible.search.trim() || bible.current.id < 0) {
+  if (!bible.search.trim() || !bible.current.id) {
     bible.suggestions = [];
     closeBibleSuggest();
     return;

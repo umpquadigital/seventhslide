@@ -11,6 +11,8 @@
 #include <QtTypes>
 
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 namespace seventhslide::test {
 
@@ -29,5 +31,10 @@ struct SampleLibrary {
 /// with the sample content. "Sunday Service" is the open service; nothing is
 /// live.
 SampleLibrary fill_sample_library(app::SessionFacade& facade);
+
+/// The uid of ``table``'s record ``id`` in the library ``facade`` has open,
+/// read with a query of its own. The record must be there.
+[[nodiscard]] std::string record_uid(app::SessionFacade& facade, std::string_view table,
+                                     std::int64_t id);
 
 }  // namespace seventhslide::test

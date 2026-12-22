@@ -55,14 +55,14 @@ const TABS = [
 const STRIP_TABS = 5;
 
 // The tab shown, each tab's search, the rows read so far of how many, the
-// folder shown (-1 the top) and the way back up, and the row chosen (its
+// folder shown ('' the top) and the way back up, and the row chosen (its
 // key: see the row functions).
 const lib = {
   kind: 'songs',
   queries: {},
   rows: [],
   total: 0,
-  folder: -1,
+  folder: '',
   crumbs: [],
   sel: '',
 };
@@ -94,7 +94,7 @@ function savedKind() {
 function showTab(kind) {
   if (kind === lib.kind) return;
   lib.kind = kind;
-  lib.folder = -1;
+  lib.folder = '';
   lib.crumbs = [];
   keepSessionValue('ss_lib_tab', kind);
   closeBibleMenu();
@@ -179,7 +179,7 @@ function listParams(offset, limit) {
     offset: String(offset),
     limit: String(limit),
   });
-  if (lib.folder >= 0) params.set('folderId', String(lib.folder));
+  if (lib.folder) params.set('folderId', lib.folder);
   return params;
 }
 
@@ -277,7 +277,7 @@ async function refreshLive() {
 
 function emptyText() {
   const t = tab();
-  return lib.folder >= 0 && t.emptyFolder ? t.emptyFolder : t.empty;
+  return lib.folder && t.emptyFolder ? t.emptyFolder : t.empty;
 }
 
 /* Draw the list. ``top`` puts it at its start (a new tab, folder or
@@ -308,7 +308,7 @@ export function renderLibrary({ top = false } = {}) {
 
   // A search that finds nothing leaves the list empty, with no note.
   const searching = (lib.queries[lib.kind] || '').trim().length > 0;
-  if (lib.folder >= 0 && !searching) list.appendChild(parentRow());
+  if (lib.folder && !searching) list.appendChild(parentRow());
   if (!lib.rows.length && !searching) list.appendChild(emptyNote(emptyText()));
   list.append(...lib.rows.map(entryRow));
 
@@ -526,7 +526,7 @@ function enterFolder(folderId, name) {
 
 function goUp() {
   const prev = lib.crumbs.pop();
-  lib.folder = prev ? prev.id : -1;
+  lib.folder = prev ? prev.id : '';
   loadLibrary(true);
 }
 

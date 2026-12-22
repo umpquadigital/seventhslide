@@ -1,6 +1,7 @@
 #include "seventhslide/db/sync_records.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
 
@@ -12,7 +13,6 @@
 #include <charconv>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <stdexcept>
 #include <set>
 #include <utility>
@@ -45,12 +45,6 @@ bool has(Range&& range, const Value& value, Proj proj = {})
     return std::ranges::find(range, value, proj) != std::ranges::end(range);
 }
 
-/// ``"name"``: a column or table name in SQL.
-QString ident(std::string_view name)
-{
-    return QLatin1Char('"') + QString::fromUtf8(name) + QLatin1Char('"');
-}
-
 /// ``t.key`` split at its commas: a key table's key columns.
 std::vector<std::string> key_columns(const SyncTable& t)
 {
@@ -80,49 +74,6 @@ bool left_out(const SyncTable& t, const TableColumn& c)
     }
     return t.as == SyncAs::Key && has(key_columns(t), c.name);
 }
-
-/// Local ids turned to uids and back, for one call: each statement is
-/// prepared once, however many references the call turns.
-class Uids {
-public:
-    explicit Uids(Database& db) : db_(db) {}
-
-    Database& db() { return db_; }
-
-    std::optional<std::string> uid_of(std::string_view target, std::int64_t id)
-    {
-        auto& q = statement(uid_of_, target, "SELECT uid FROM %1 WHERE id = ?", "find a record's uid");
-        exec(q, {static_cast<qint64>(id)}, "find a record's uid");
-        auto out = q.next() ? std::optional(q.value(0).toString().toStdString()) : std::nullopt;
-        q.finish();
-        return out;
-    }
-
-    std::optional<std::int64_t> id_of(std::string_view target, std::string_view uid)
-    {
-        auto& q = statement(id_of_, target, "SELECT id FROM %1 WHERE uid = ?", "find a record by uid");
-        exec(q, {sql_text(uid)}, "find a record by uid");
-        auto out = q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
-        q.finish();
-        return out;
-    }
-
-private:
-    using Statements = std::map<std::string, QSqlQuery, std::less<>>;
-
-    QSqlQuery& statement(Statements& kept, std::string_view target, const char* sql, std::string_view context)
-    {
-        if (const auto it = kept.find(target); it != kept.end()) {
-            return it->second;
-        }
-        auto q = prepare(db_, QString::fromLatin1(sql).arg(ident(target)), context);
-        return kept.emplace(std::string(target), std::move(q)).first->second;
-    }
-
-    Database& db_;
-    Statements uid_of_;
-    Statements id_of_;
-};
 
 json to_json(const QVariant& v)
 {
@@ -178,7 +129,7 @@ struct Direction {
 
 /// A local id as the target's uid, or a uid as the local id: null when the
 /// record is not here.
-json turn_value(Uids& uids, const SyncReference& r, const json& value, const Direction& dir)
+json turn_value(RecordUids& uids, const SyncReference& r, const json& value, const Direction& dir)
 {
     if (value.is_null()) {
         return nullptr;
@@ -203,7 +154,7 @@ json turn_value(Uids& uids, const SyncReference& r, const json& value, const Dir
 
 /// An object keyed by local ids as one keyed by uids, or back. An entry whose
 /// record is not here is left out.
-json turn_keys(Uids& uids, const SyncReference& r, const json& object, const Direction& dir)
+json turn_keys(RecordUids& uids, const SyncReference& r, const json& object, const Direction& dir)
 {
     if (!object.is_object()) {
         return object;
@@ -232,7 +183,7 @@ json turn_keys(Uids& uids, const SyncReference& r, const json& object, const Dir
 
 /// A list of local ids (or a single one) as uids, or back. An entry whose
 /// record is not here is left out; a single id becomes null.
-json turn_list(Uids& uids, const SyncReference& r, const json& value, const Direction& dir)
+json turn_list(RecordUids& uids, const SyncReference& r, const json& value, const Direction& dir)
 {
     if (!value.is_array()) {
         return turn_value(uids, r, value, dir);
@@ -249,7 +200,7 @@ json turn_list(Uids& uids, const SyncReference& r, const json& value, const Dire
 /// The text of ``table``'s JSON column ``column`` with the references inside
 /// it turned; the text as it was when it holds none. ``setting`` is the key of
 /// the ``app_settings`` row being turned.
-std::string turn_json(Uids& uids, std::string_view table, std::string_view column,
+std::string turn_json(RecordUids& uids, std::string_view table, std::string_view column,
                       std::string_view setting, const std::string& text, const Direction& dir)
 {
     std::optional<json> parsed;
@@ -315,7 +266,7 @@ std::vector<std::string> part_columns(Database& db, const SyncPart& part)
 /// local ids; nullopt when a record the key names is not here, which ``dir``
 /// is told of.
 std::optional<std::vector<std::pair<std::string, QVariant>>>
-key_values(Uids& uids, const SyncTable& t, std::string_view key, const Direction& dir = {false})
+key_values(RecordUids& uids, const SyncTable& t, std::string_view key, const Direction& dir = {false})
 {
     const auto columns = key_columns(t);
     std::vector<std::pair<std::string, QVariant>> out;
@@ -352,9 +303,9 @@ QStringList key_parts(const SyncTable& t)
     for (const auto& c : key_columns(t)) {
         if (const auto* ref = column_reference(t.table, c)) {
             out << QStringLiteral("(SELECT uid FROM %1 WHERE id = %2.%3)")
-                       .arg(ident(ref->target), ident(t.table), ident(c));
+                       .arg(sql_name(ref->target), sql_name(t.table), sql_name(c));
         } else {
-            out << ident(c);
+            out << sql_name(c);
         }
     }
     return out;
@@ -384,11 +335,11 @@ std::string json_id(const SyncTable& t, const QString& text)
 }
 
 /// The rowid of ``t``'s record ``key``, if it is here.
-std::optional<std::int64_t> find_rowid(Uids& uids, const SyncTable& t, std::string_view key)
+std::optional<std::int64_t> find_rowid(RecordUids& uids, const SyncTable& t, std::string_view key)
 {
     auto& db = uids.db();
     if (t.as == SyncAs::Record) {
-        auto q = exec(db, QStringLiteral("SELECT rowid FROM %1 WHERE uid = ?").arg(ident(t.table)),
+        auto q = exec(db, QStringLiteral("SELECT rowid FROM %1 WHERE uid = ?").arg(sql_name(t.table)),
                       {sql_text(key)}, "find a record");
         return q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
     }
@@ -396,7 +347,7 @@ std::optional<std::int64_t> find_rowid(Uids& uids, const SyncTable& t, std::stri
         const auto column = json_member(t.key).first;
         auto q = exec(db,
                       QStringLiteral("SELECT rowid, %1 FROM %2 ORDER BY rowid")
-                          .arg(ident(column), ident(t.table)),
+                          .arg(sql_name(column), sql_name(t.table)),
                       {}, "find a record");
         while (q.next()) {
             if (json_id(t, q.value(1).toString()) == key) {
@@ -411,11 +362,11 @@ std::optional<std::int64_t> find_rowid(Uids& uids, const SyncTable& t, std::stri
     }
     QStringList where;
     for (const auto& [column, value] : *values) {
-        where << ident(column) + QStringLiteral(" = ?");
+        where << sql_name(column) + QStringLiteral(" = ?");
     }
     auto q = prepare(db,
                      QStringLiteral("SELECT rowid FROM %1 WHERE %2")
-                         .arg(ident(t.table), where.join(QStringLiteral(" AND "))),
+                         .arg(sql_name(t.table), where.join(QStringLiteral(" AND "))),
                      "find a record");
     for (int i = 0; i < static_cast<int>(values->size()); ++i) {
         q.bindValue(i, (*values)[static_cast<std::size_t>(i)].second);
@@ -431,12 +382,12 @@ json read_part(Database& db, const SyncPart& part, std::int64_t owner)
     const auto columns = part_columns(db, part);
     QStringList names;
     for (const auto& c : columns) {
-        names << ident(c);
+        names << sql_name(c);
     }
     auto q = exec(db,
                   QStringLiteral("SELECT %1 FROM %2 WHERE %3 = ? ORDER BY rowid")
-                      .arg(names.join(QStringLiteral(", ")), ident(part.table),
-                           ident(part.owner_column)),
+                      .arg(names.join(QStringLiteral(", ")), sql_name(part.table),
+                           sql_name(part.owner_column)),
                   {static_cast<qint64>(owner)}, "read a record's parts");
     json rows = json::array();
     while (q.next()) {
@@ -464,16 +415,16 @@ void write_part(Database& db, const SyncPart& part, std::int64_t owner, const js
             throw std::invalid_argument("No such column of " + std::string(part.table));
         }
         columns.push_back(c.get<std::string>());
-        names << ident(columns.back());
+        names << sql_name(columns.back());
         marks << QStringLiteral("?");
     }
     exec(db,
          QStringLiteral("DELETE FROM %1 WHERE %2 = ?")
-             .arg(ident(part.table), ident(part.owner_column)),
+             .arg(sql_name(part.table), sql_name(part.owner_column)),
          {static_cast<qint64>(owner)}, "replace a record's parts");
     auto insert = prepare(db,
                           QStringLiteral("INSERT INTO %1 (%2, %3) VALUES (?, %4)")
-                              .arg(ident(part.table), ident(part.owner_column),
+                              .arg(sql_name(part.table), sql_name(part.owner_column),
                                    names.join(QStringLiteral(", ")),
                                    marks.join(QStringLiteral(", "))),
                           "write a record's parts");
@@ -524,7 +475,7 @@ std::vector<std::string> record_keys(Database& db, std::string_view table)
     const auto& t = record_table(table);
     std::vector<std::string> out;
     if (t.as == SyncAs::Record) {
-        auto q = exec(db, QStringLiteral("SELECT uid FROM %1 ORDER BY rowid").arg(ident(table)), {},
+        auto q = exec(db, QStringLiteral("SELECT uid FROM %1 ORDER BY rowid").arg(sql_name(table)), {},
                       "list records");
         while (q.next()) {
             out.push_back(q.value(0).toString().toStdString());
@@ -532,7 +483,7 @@ std::vector<std::string> record_keys(Database& db, std::string_view table)
     } else if (t.as == SyncAs::JsonId) {
         auto q = exec(db,
                       QStringLiteral("SELECT %1 FROM %2 ORDER BY rowid")
-                          .arg(ident(json_member(t.key).first), ident(table)),
+                          .arg(sql_name(json_member(t.key).first), sql_name(table)),
                       {}, "list records");
         while (q.next()) {
             if (auto id = json_id(t, q.value(0).toString()); !id.empty()) {
@@ -542,7 +493,7 @@ std::vector<std::string> record_keys(Database& db, std::string_view table)
     } else {
         auto q = exec(db,
                       QStringLiteral("SELECT %1 FROM %2 ORDER BY rowid")
-                          .arg(key_parts(t).join(QStringLiteral(", ")), ident(table)),
+                          .arg(key_parts(t).join(QStringLiteral(", ")), sql_name(table)),
                       {}, "list records");
         while (q.next()) {
             out.push_back(key_of_row(t, q, 0));
@@ -556,7 +507,7 @@ bool has_records(Database& db, std::string_view table)
     if (record_table(table).as == SyncAs::JsonId) {
         return !record_keys(db, table).empty();  // a row without an id is none
     }
-    auto q = exec(db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM %1)").arg(ident(table)), {},
+    auto q = exec(db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM %1)").arg(sql_name(table)), {},
                   "find whether there are records");
     return q.next() && q.value(0).toBool();
 }
@@ -564,7 +515,7 @@ bool has_records(Database& db, std::string_view table)
 std::optional<json> read_record(Database& db, std::string_view table, std::string_view key)
 {
     const auto& t = record_table(table);
-    Uids uids(db);
+    RecordUids uids(db);
     const auto rowid = find_rowid(uids, t, key);
     if (!rowid) {
         return std::nullopt;
@@ -573,7 +524,7 @@ std::optional<json> read_record(Database& db, std::string_view table, std::strin
     QStringList names;
     for (const auto& c : db.table_columns(table)) {
         if (!left_out(t, c)) {
-            names << ident(c.name);
+            names << sql_name(c.name);
             columns.push_back(&c);
         }
     }
@@ -581,7 +532,7 @@ std::optional<json> read_record(Database& db, std::string_view table, std::strin
     if (!columns.empty()) {
         auto q = exec(db,
                       QStringLiteral("SELECT %1 FROM %2 WHERE rowid = ?")
-                          .arg(names.join(QStringLiteral(", ")), ident(table)),
+                          .arg(names.join(QStringLiteral(", ")), sql_name(table)),
                       {static_cast<qint64>(*rowid)}, "read a record");
         if (!q.next()) {
             return std::nullopt;
@@ -615,7 +566,7 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
     auto parts = parts_of(table);
 
     Transaction tx(db);
-    Uids uids(db);
+    RecordUids uids(db);
     RecordWrite out;
     const Direction to_ids{false, &out};
     std::vector<std::pair<std::string, QVariant>> keys;
@@ -663,11 +614,11 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
         if (!values.empty()) {
             QStringList sets;
             for (const auto& [name, value] : values) {
-                sets << ident(name) + QStringLiteral(" = ?");
+                sets << sql_name(name) + QStringLiteral(" = ?");
             }
             auto q = prepare(db,
                              QStringLiteral("UPDATE %1 SET %2 WHERE rowid = ?")
-                                 .arg(ident(table), sets.join(QStringLiteral(", "))),
+                                 .arg(sql_name(table), sets.join(QStringLiteral(", "))),
                              "write a record");
             int i = 0;
             for (const auto& [name, value] : values) {
@@ -682,11 +633,11 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
         QStringList names;
         QStringList marks;
         for (const auto& [name, value] : keys) {
-            names << ident(name);
+            names << sql_name(name);
             marks << QStringLiteral("?");
         }
         for (const auto& [name, value] : values) {
-            names << ident(name);
+            names << sql_name(name);
             marks << QStringLiteral("?");
         }
         if (names.isEmpty()) {
@@ -694,7 +645,7 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
         }
         QVariant old_id;  // null: a new id
         if (id_here && t.as == SyncAs::Record) {
-            auto taken = exec(db, QStringLiteral("SELECT 1 FROM %1 WHERE id = ?").arg(ident(table)),
+            auto taken = exec(db, QStringLiteral("SELECT 1 FROM %1 WHERE id = ?").arg(sql_name(table)),
                               {static_cast<qint64>(*id_here)}, "find a record's old id");
             if (!taken.next()) {
                 old_id = static_cast<qint64>(*id_here);
@@ -704,7 +655,7 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
         }
         auto q = prepare(db,
                          QStringLiteral("INSERT INTO %1 (%2) VALUES (%3)")
-                             .arg(ident(table), names.join(QStringLiteral(", ")),
+                             .arg(sql_name(table), names.join(QStringLiteral(", ")),
                                   marks.join(QStringLiteral(", "))),
                          "add a record");
         int i = 0;
@@ -753,13 +704,13 @@ std::optional<std::int64_t> record_id(Database& db, std::string_view table, std:
     if (t.as != SyncAs::Record) {
         return std::nullopt;
     }
-    Uids uids(db);
+    RecordUids uids(db);
     return find_rowid(uids, t, key);
 }
 
 bool record_exists(Database& db, std::string_view table, std::string_view key)
 {
-    Uids uids(db);
+    RecordUids uids(db);
     return find_rowid(uids, record_table(table), key).has_value();
 }
 
@@ -873,12 +824,12 @@ std::set<std::string> names_in(std::string_view table, std::string_view key, con
 bool delete_record(Database& db, std::string_view table, std::string_view key)
 {
     const auto& t = record_table(table);
-    Uids uids(db);
+    RecordUids uids(db);
     const auto rowid = find_rowid(uids, t, key);
     if (!rowid) {
         return false;
     }
-    exec(db, QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(ident(table)),
+    exec(db, QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(sql_name(table)),
          {static_cast<qint64>(*rowid)}, "delete a record");
     return true;
 }

@@ -190,6 +190,7 @@ add_library(seventhslide_core STATIC
     db/media_kind.cpp
     db/media_listing.cpp
     db/media_repository.cpp
+    db/record_uids.cpp
     db/schema.cpp
     db/search_text.cpp
     db/service_repository.cpp
