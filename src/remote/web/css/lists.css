@@ -215,7 +215,7 @@
 .lib-thumb-box img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .lib-thumb-box img.is-loading { opacity: 0; }
 .lib-thumb-box .ic { width: 16px; height: 16px; color: var(--icon-idle); stroke-width: 2; }
-.lib-thumb-box .ic-folder-fill { color: var(--folder-ink); --ic-fill: currentColor; --ic-stroke: none; }
+.lib-thumb-box .ic-folder-fill { --ic-fill: currentColor; --ic-stroke: none; }
 .lib-thumb-box .ic-parent { color: var(--parent-glyph); }
 .list-item.playing .lib-thumb-box .ic { color: var(--text-strong); }
 
