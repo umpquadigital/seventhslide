@@ -772,6 +772,8 @@ std::vector<layout::OverlayBox> title_boxes(const ElementSet& set, const Element
         static_cast<canvas::BoxType&>(box) = o;
         box.rotation = o.rotation;
         box.z = o.z;
+        box.effects = o.effects;
+        box.paragraph = o.paragraph;
         for (const auto& rich : model::parse_markup_lines(o.text)) {
             box.lines.push_back(layout::styled_line(rich, o.bold, o.italic, o.underline));
         }
