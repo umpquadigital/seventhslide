@@ -279,12 +279,12 @@ Rectangle {
                     // box being typed into.
                     readonly property bool textLike: box.obj.type === "text" || box.obj.type === "indicator"
                                                      || box.obj.type === "clock"
-                    // A linked box, or one whose words have effects, is
-                    // drawn as the output draws it: rich text cannot put
-                    // chords over words, or a shadow under them.
-                    readonly property bool drawsAsOutput: !box.themeMode && box.obj.type === "text"
-                                                          && (!!box.obj.cue_linked || box.textEffects
-                                                              || !!box.obj.paragraph_set)
+                    // A linked box, or one with effects on its words or
+                    // paragraphs of its own (an indicator's fitting), is drawn
+                    // as the output draws it: rich text cannot do those.
+                    readonly property bool drawsAsOutput: !box.themeMode && (box.obj.type === "indicator"
+                        ? !!box.obj.paragraph_set : box.obj.type === "text"
+                            && (!!box.obj.cue_linked || box.textEffects || !!box.obj.paragraph_set))
                     x: rect.x * sc
                     y: rect.y * sc
                     width: Math.max(4, rect.w * sc)

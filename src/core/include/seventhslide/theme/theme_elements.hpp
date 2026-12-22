@@ -144,6 +144,9 @@ struct ObjectControls {
     /// A clock's 24-hour time and seconds.
     bool clock = false;
     bool indicator = false;
+    /// Type shrunk or grown to fit its box: not a body's, whose size decides
+    /// where its slides break, nor a clock's, whose width changes as it runs.
+    bool fit_type = false;
     /// A shadow, a glow, a soft edge.
     bool effects = false;
     /// A fill and a line: a shape's, or the frame behind a box's words.

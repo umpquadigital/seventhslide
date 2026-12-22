@@ -108,10 +108,11 @@ struct OverlayRow {
 /// the box's position, alignment and colours. See ``lay_out_overlay``.
 struct OverlayLayout {
     std::vector<OverlayRow> rows;
-    /// Rows plus the gaps between logical lines (the margins excluded).
+    /// Rows plus the gaps between logical lines (the margins excluded), and
+    /// for type grown to fit, what reaches below the last row.
     double height = 0.0;
-    /// What the box's type was scaled by to fit (autofit): 1 unless it
-    /// shrank. Paint sizes the box font by it; the rows' runs carry theirs.
+    /// What the box's type was scaled by to fit: 1 unless it shrank or grew.
+    /// Paint sizes the box font by it; the rows' runs carry theirs.
     double font_scale = 1.0;
 
     [[nodiscard]] bool operator==(const OverlayLayout&) const noexcept = default;
@@ -141,7 +142,7 @@ struct OverlayBox : canvas::BoxRect, canvas::BoxType {
     /// the effects round that are its object's (the scene carries it).
     canvas::Effects effects;
     /// Its paragraphs: bullets, the spaces between, the indent, margins and
-    /// autofit. Each line of ``lines`` is one paragraph.
+    /// fitting. Each line of ``lines`` is one paragraph.
     canvas::Paragraph paragraph;
     /// ``lines`` wrapped to the box and measured, filled when a scene frame
     /// is built (``scene::lay_out_frame_text``). Empty in templates and

@@ -173,9 +173,13 @@ TEST_CASE("object properties take the names the ribbon offers", "[freeform][prop
         CHECK(seventhslide::canvas::to_string(o.paragraph.bullets) == b);
     }
     CHECK_FALSE(set_object_property(o, "bullets", "dots"));
-    REQUIRE(set_object_property(o, "autofit", "shrink"));
-    CHECK(o.paragraph.autofit == seventhslide::canvas::Autofit::Shrink);
-    CHECK_FALSE(set_object_property(o, "autofit", "grow"));
+    REQUIRE(set_object_property(o, "grow_to_fit", true));
+    CHECK(o.paragraph.grow_to_fit);
+    CHECK_FALSE(o.paragraph.shrink_to_fit);
+    REQUIRE(set_object_property(o, "shrink_to_fit", true));
+    REQUIRE(set_object_property(o, "grow_to_fit", false));
+    CHECK(o.paragraph.shrink_to_fit);
+    CHECK_FALSE(o.paragraph.grow_to_fit);
     REQUIRE(set_object_property(o, "margin_left", -3));
     CHECK(o.paragraph.margins.left == 0);
 }
@@ -443,7 +447,8 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"space_before", 4.0},
         {"space_after", 6.0},
         {"indent", 12.0},
-        {"autofit", "shrink"},
+        {"shrink_to_fit", true},
+        {"grow_to_fit", true},
         {"margin_left", 1.0},
         {"margin_top", 2.0},
         {"margin_right", 3.0},

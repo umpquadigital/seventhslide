@@ -56,10 +56,6 @@ constexpr Named<Bullets> k_bullets[] = {
     {Bullets::Disc, "disc"},
     {Bullets::Number, "number"},
 };
-constexpr Named<Autofit> k_autofits[] = {
-    {Autofit::None, "none"},
-    {Autofit::Shrink, "shrink"},
-};
 constexpr Named<TextCase> k_text_cases[] = {
     {TextCase::None, "none"},
     {TextCase::Upper, "upper"},
@@ -143,16 +139,6 @@ std::string_view to_string(Bullets bullets) noexcept
 Bullets bullets_from_string(std::string_view s) noexcept
 {
     return value_of(k_bullets, s);
-}
-
-std::string_view to_string(Autofit autofit) noexcept
-{
-    return name_of(k_autofits, autofit);
-}
-
-Autofit autofit_from_string(std::string_view s) noexcept
-{
-    return value_of(k_autofits, s);
 }
 
 std::string_view to_string(TextCase text_case) noexcept
@@ -349,8 +335,11 @@ void to_json(nlohmann::json& j, const Paragraph& v)
     if (v.indent != d.indent) {
         j["indent"] = v.indent;
     }
-    if (v.autofit != d.autofit) {
-        j["autofit"] = std::string(name_of(k_autofits, v.autofit));
+    if (v.shrink_to_fit) {
+        j["autofit"] = "shrink";
+    }
+    if (v.grow_to_fit) {
+        j["grow_to_fit"] = true;
     }
     if (v.margins != d.margins) {
         j["margins"] = {{"left", v.margins.left},
@@ -373,7 +362,8 @@ void from_json(const nlohmann::json& j, Paragraph& v)
     v.space_before = within_reach(num_or(j, "space_before", d.space_before));
     v.space_after = within_reach(num_or(j, "space_after", d.space_after));
     v.indent = within_reach(num_or(j, "indent", d.indent), -k_max_reach);
-    v.autofit = enum_or(j, "autofit", k_autofits, d.autofit);
+    v.shrink_to_fit = str_or(j, "autofit", "") == "shrink";
+    v.grow_to_fit = bool_or(j, "grow_to_fit", d.grow_to_fit);
     v.margins = {};
     if (const auto* m = json::find(j, "margins"); m != nullptr && m->is_object()) {
         v.margins.left = within_reach(num_or(*m, "left", 0.0));

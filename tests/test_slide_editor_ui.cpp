@@ -438,7 +438,8 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     w.commit("sideSpaceBefore", 8);
     w.commit("sideSpaceAfter", 4);
     w.commit("sideIndent", 24);
-    w.toggle("sideAutofit");
+    w.toggle("sideShrinkToFit");
+    w.toggle("sideGrowToFit");
     w.commit("sideMarginLeft", 10);
     w.commit("sideMarginBottom", 6);
 
@@ -447,7 +448,8 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     CHECK(sel.value(QStringLiteral("space_before")).toDouble() == 8);
     CHECK(sel.value(QStringLiteral("space_after")).toDouble() == 4);
     CHECK(sel.value(QStringLiteral("indent")).toDouble() == 24);
-    CHECK(sel.value(QStringLiteral("autofit")).toString() == QStringLiteral("shrink"));
+    CHECK(sel.value(QStringLiteral("shrink_to_fit")).toBool());
+    CHECK(sel.value(QStringLiteral("grow_to_fit")).toBool());
     CHECK(sel.value(QStringLiteral("margin_left")).toDouble() == 10);
     CHECK(sel.value(QStringLiteral("margin_bottom")).toDouble() == 6);
     CHECK(sel.value(QStringLiteral("paragraph_set")).toBool());
@@ -798,14 +800,14 @@ TEST_CASE("A lyrics box's active line and other lines take types of their own", 
     w.edit()->theme()->setSetting(QStringLiteral("follow_lines"), 2);
     CHECK(w.control("sideActiveLineSection")->property("visible").toBool());
     CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
-
-    // Until a line has a type of its own, the controls show the box's; the
     // With the active lines alone, there are no other lines to style.
     w.toggle("sideActiveLinesOnly");
     CHECK(w.edit()->theme()->settings().value(QStringLiteral("active_lines_only")).toBool());
     CHECK_FALSE(w.control("sideOtherLinesSection")->property("visible").toBool());
     w.toggle("sideActiveLinesOnly");
     CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
+
+    // Until a line has a type of its own, the controls show the box's; the
     // other lines start dimmed.
     CHECK(w.shown("sideActiveSize").toInt() == el("font_size").toInt());
     CHECK(w.shown("sideActiveColor").toString() == el("font_color").toString());
@@ -2517,7 +2519,7 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
         REQUIRE(w.objects()->insert(QString::fromLatin1(kind)).isEmpty());
         QTest::qWait(0);
         const QVariantMap supports = w.objects()->property("supports").toMap();
-        REQUIRE(supports.size() == 11);
+        REQUIRE(supports.size() == 13);
         for (auto it = supports.cbegin(); it != supports.cend(); ++it) {
             INFO(it.key().toStdString());
             QVariant shown;
@@ -2538,6 +2540,15 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
     REQUIRE(w.edit()->cues()->rename(QStringLiteral("First line")).isEmpty());
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
+    // Upcoming cues fill a box at its own size, so it is not grown.
+    const auto takes = [&w](const char* control) {
+        return w.objects()->property("supports").toMap().value(QString::fromLatin1(control)).toBool();
+    };
+    REQUIRE(w.edit()->cues()->setShowUpcoming(false).isEmpty());
+    CHECK(takes("grow"));
+    REQUIRE(w.edit()->cues()->setShowUpcoming(true).isEmpty());
+    CHECK_FALSE(takes("grow"));
+    CHECK(takes("shrink"));
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("chord_size_pct"), 120).isEmpty());
     const auto box = w.selection();

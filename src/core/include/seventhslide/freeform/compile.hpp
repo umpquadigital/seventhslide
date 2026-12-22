@@ -126,10 +126,12 @@ struct LinkedEdit {
                                      const Object& obj, layout::ITextMeasurer& measurer);
 
 /// What ``compile_text_object`` paints, for the editor canvas: its inline
-/// markup, and the room above each of its lines, which markup does not hold.
+/// markup, and what markup does not hold: the room above each of its lines, and
+/// how the box sets its paragraphs.
 struct ResolvedText {
     std::string markup;
     std::vector<int> gaps_above;
+    canvas::Paragraph paragraph;
 };
 [[nodiscard]] ResolvedText resolved_object_text(const Document& doc, const Deck& deck,
                                                 int slide_index, const Object& obj,

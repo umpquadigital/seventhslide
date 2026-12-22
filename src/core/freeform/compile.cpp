@@ -197,6 +197,10 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     box.paragraph.columns = 1;
     box.show_chords = obj.show_chords;
     box.chords = obj.chords;
+    // The upcoming cues fill what room its own leave, at the box's own size.
+    if (obj.show_upcoming) {
+        box.paragraph.grow_to_fit = false;
+    }
     if (last_shown) {
         *last_shown = -1;
     }
@@ -451,7 +455,7 @@ ResolvedText resolved_object_text(const Document& doc, const Deck& deck, int sli
 {
     const auto values = token_values(doc);
     auto box = compile_text_object(doc, deck, slide_index, obj, values, measurer);
-    return {overlay_to_markup(box), std::move(box.gaps_above)};
+    return {overlay_to_markup(box), std::move(box.gaps_above), std::move(box.paragraph)};
 }
 
 CompiledPlayback compile(const Document& doc,

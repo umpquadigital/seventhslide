@@ -310,7 +310,8 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
                       .space_before = 4,
                       .space_after = 6,
                       .indent = 20,
-                      .autofit = cv::Autofit::Shrink,
+                      .shrink_to_fit = true,
+                      .grow_to_fit = true,
                       .margins = {.left = 1, .top = 2, .right = 3, .bottom = 4},
                       .columns = 2,
                       .column_gap = 30};
