@@ -102,18 +102,15 @@ WellPane {
             }
         }
 
-        Text {
+        EmptyListNote {
             visible: verseList.count === 0
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             // 14 from the well, with the list's inset.
             anchors.margins: 8
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: qsTr("No verses yet. Use + to add one.")
-            color: Style.textCaption
-            font.pixelSize: Style.fontBody
+            title: qsTr("No verses yet")
+            hint: qsTr("Use + to add one.")
         }
     }
 }

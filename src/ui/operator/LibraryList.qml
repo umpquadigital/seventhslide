@@ -14,6 +14,8 @@ ListView {
     required property ListSelection selection
     /// What shows in place of rows when there are none; "" shows nothing.
     property string emptyText: ""
+    /// What to do about it, under ``emptyText``; "" for nothing.
+    property string emptyHint: ""
 
     clip: true
     spacing: Style.listGap
@@ -27,17 +29,14 @@ ListView {
 
     // On the list, not in what it scrolls, which an empty list leaves no
     // height: at the list's top, as the media tabs' note is.
-    Text {
+    EmptyListNote {
         parent: list
         x: (list.width - width) / 2
-        y: 16
         width: Math.max(0, list.width - 32)
+        topPadding: 24
         visible: list.count === 0 && list.emptyText.length > 0
         z: 1
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        text: list.emptyText
-        color: Style.textMuted
-        font.pixelSize: Style.fontUi
+        title: list.emptyText
+        hint: list.emptyHint
     }
 }

@@ -15,13 +15,15 @@ MediaBrowserMove {
     entryGrid: iconGrid
 
     // What the list or the icon view says with nothing to show.
-    component EmptyNote: Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 24
+    component EmptyNote: EmptyListNote {
+        x: 16
+        // Below the ".." row a folder keeps.
+        y: root.shownCount > 0 ? (root.iconsMode ? root.iconTileH : Style.listRowH) : 0
+        width: Math.max(0, parent.width - 32)
+        topPadding: 24
         z: 1
-        color: Style.textMuted
-        font.pixelSize: Style.fontUi
+        title: root.emptyText
+        hint: root.search.trim().length > 0 ? "" : qsTr("Use + to add one.")
     }
 
     entrySelection.view: root.iconsMode ? iconGrid : listView
@@ -90,7 +92,6 @@ MediaBrowserMove {
             }
             EmptyNote {
                 visible: root.showsNothing
-                text: root.emptyText
             }
 
             MarqueeRect {
@@ -154,7 +155,6 @@ MediaBrowserMove {
                 height: Math.max(0, iconGrid.contentHeight - root.iconGap)
                 EmptyNote {
                     visible: root.showsNothing
-                    text: root.emptyText
                 }
             }
 

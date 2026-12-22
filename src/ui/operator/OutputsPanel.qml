@@ -368,26 +368,13 @@ Rectangle {
                 }
             } // cardShell
 
-            Column {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 24, 260)
+            EmptyListNote {
+                x: 16
+                width: Math.max(0, parent.width - 32)
+                topPadding: 24
                 visible: outputList.count === 0
-                spacing: 4
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("No outputs")
-                    color: Style.textMuted
-                    font.pixelSize: Style.fontUi
-                }
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Nothing is shown until there is one. Add one in Settings › Outputs.")
-                    color: Style.textCaption
-                    font.pixelSize: Style.fontSmall
-                }
+                title: qsTr("No outputs yet")
+                hint: qsTr("Nothing is shown until there is one. Add one in Settings › Outputs.")
             }
         }
     }

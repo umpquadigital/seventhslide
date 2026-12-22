@@ -66,6 +66,18 @@ ListView {
         // A model given once the view is made makes its first row current.
         onModelChanged: currentIndex = -1
         ScrollBar.vertical: AppScrollBar {}
+
+        // On the list, not in what it scrolls, as the Library's is.
+        EmptyListNote {
+            parent: itemList
+            x: 10
+            width: Math.max(0, itemList.width - 20)
+            topPadding: 24
+            visible: itemList.count === 0
+            title: itemList.panel.serviceOpen ? qsTr("Nothing here yet") : qsTr("No service open")
+            hint: itemList.panel.serviceOpen ? qsTr("Drag items in from the library.")
+                                             : qsTr("Pick one above.")
+        }
         // A folded panel's list keeps the keys it had but answers none.
         Keys.onPressed: function (event) {
             if (!itemList.visible || !itemList.panel.show)

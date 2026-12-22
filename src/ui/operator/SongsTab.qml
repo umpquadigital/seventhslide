@@ -177,7 +177,8 @@ LibraryTab {
         selection: tab.songSelection
         model: tab.session ? tab.session.library.songs : null
         emptyText: tab.search.trim().length > 0 ? qsTr("Nothing matches your search.")
-                                                : qsTr("No songs")
+                                                : qsTr("No songs yet")
+        emptyHint: tab.search.trim().length > 0 ? "" : qsTr("Use + to write or import one.")
         ListInsertGuard {
             view: songList
         }
