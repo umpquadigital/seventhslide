@@ -2,6 +2,7 @@
 // take and Clear (StackController), this computer's Fade length, the
 // cued service row, and a send straight past the Preview.
 
+#include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 
 #include <seventhslide/library/machine_store.hpp>
@@ -11,6 +12,8 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::ServiceItemModel;
@@ -171,7 +174,7 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().stacks()->setStackPreview(facade.library_show().stacks()->focusedStackId(), true).isEmpty());
 
     auto* rows = facade.library_show().rundown()->items();

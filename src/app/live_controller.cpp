@@ -338,8 +338,8 @@ bool LiveController::playBible(int verse_start,
                                bool live,
                                const QString& stack_id)
 {
-    // As RundownController::addBible: the browse selection is resolved here
-    // and the work happens in the explicit-coordinate overload.
+    // The browse selection is resolved here; the work happens in the
+    // explicit-coordinate overload.
     const auto stack = send_target(session_, stack_id);
     if (!stack || bibles_.selectedBibleId() < 0) {
         return false;

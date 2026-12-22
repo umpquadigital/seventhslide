@@ -20,6 +20,7 @@
 #include "freeform_thumb_cache.hpp"
 #include "glyphs.hpp"
 #include "live_library_controller.hpp"
+#include "rundown_adds.hpp"
 #include "rundown_controller.hpp"
 #include "media_thumb_cache.hpp"
 #include "refusals.hpp"
@@ -56,6 +57,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ShowConsole;
@@ -297,7 +300,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
     Song song = demo_song();
     const auto song_id = facade.song_repo()->insert(song);
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(song_id));
+    REQUIRE(add_song(*facade.library_show().rundown(), song_id));
 
     const nlohmann::json items = bridge.section(Section::Service)["items"];
     REQUIRE(items.size() == 1);
@@ -1731,7 +1734,7 @@ TEST_CASE("Bridge: a side names the Preview for moving through it and its media"
 
     // Video cued: its transport drives the Preview's, and the Program has none.
     REQUIRE(fx.facade.library()->createService(QStringLiteral("Media")) > 0);
-    REQUIRE(fx.facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(add_video(*fx.facade.library_show().rundown(), QStringLiteral("clip.mp4")));
     REQUIRE(fx.facade.library_show().live()->selectServiceItem(0));
     REQUIRE(fx.preview().has_transport());
     CHECK_FALSE(bridge.invoke(Command::VideoPlay, nlohmann::json::object()).ok);

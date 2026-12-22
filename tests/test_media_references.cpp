@@ -2,6 +2,7 @@
 
 #include "db_test_helpers.hpp"
 #include "facade_all.hpp"
+#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -20,6 +21,8 @@
 #include <fstream>
 #include <string>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -435,7 +438,7 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
 
     const auto sid = facade.library()->createService(QStringLiteral("S"));
     REQUIRE(sid > 0);
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("used.mp4")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("used.mp4")));
 
     // The folders go; the video the service plays stays on disk, hidden.
     REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(folder).isEmpty());

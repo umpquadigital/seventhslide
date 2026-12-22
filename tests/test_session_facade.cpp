@@ -5,6 +5,7 @@
 #include "destination_rows.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
+#include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "show_engine.hpp"
 #include "stack_controller.hpp"
@@ -45,6 +46,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -886,9 +889,9 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
                                                                      QVariantMap{{QStringLiteral("bg"),
                                                                                   service_bg}}}}}}}})
                 .isEmpty());
-    REQUIRE(show.rundown()->addSong(static_cast<qint64>(chosen_id)));
-    REQUIRE(show.rundown()->addSong(static_cast<qint64>(part_id)));
-    REQUIRE(show.rundown()->addSong(static_cast<qint64>(plain_id)));
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(chosen_id)));
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(part_id)));
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(plain_id)));
     const auto stored = [&] {
         std::vector<nlohmann::json> out;
         for (const auto& item : facade.service_repo()->list_items(service)) {

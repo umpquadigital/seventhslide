@@ -1,11 +1,13 @@
 #include "sample_library.hpp"
 
+#include "bible_library_controller.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "rundown_controller.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "web_library_controller.hpp"
+#include "rundown_adds.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,6 +23,8 @@
 #include <filesystem>
 #include <fstream>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace seventhslide::test {
 namespace {
@@ -162,13 +166,19 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     REQUIRE(library->updateService(lib.service, {{QStringLiteral("at"), QStringLiteral("2026-03-01T10:30:00")}})
                 .isEmpty());
     auto* rundown = facade.library_show().rundown();
-    REQUIRE(rundown->addSong(lib.first_song));
-    REQUIRE(rundown->addSong(lib.first_song + 1));
+    REQUIRE(add_song(*rundown, lib.first_song));
+    REQUIRE(add_song(*rundown, lib.first_song + 1));
     REQUIRE(rundown->addDivider(QStringLiteral("Scripture")));
-    REQUIRE(rundown->add_bible_ref(lib.bible, QStringLiteral("John"), 3, 16, 17));
-    REQUIRE(rundown->addImage(QStringLiteral("sunrise.png")));
-    REQUIRE(rundown->addImageFolder(lib.image_folder));
-    REQUIRE(rundown->addFreeform(lib.freeform));
+    auto* bibles = facade.bibles();
+    const auto chosen = bibles->selectedBibleId();
+    REQUIRE(bibles->selectBible(lib.bible));
+    REQUIRE(bibles->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    REQUIRE(add_passage(*rundown, 16, 17));
+    // The browse selection is left as the library opened it.
+    (void)bibles->selectBible(chosen);
+    REQUIRE(add_image(*rundown, QStringLiteral("sunrise.png")));
+    REQUIRE(add_image_folder(*rundown, lib.image_folder));
+    REQUIRE(add_freeform(*rundown, lib.freeform));
     return lib;
 }
 

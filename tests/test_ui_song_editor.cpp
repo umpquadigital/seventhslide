@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "author_list_model.hpp"
+#include "rundown_adds.hpp"
 #include "songbook_list_model.hpp"
 #include "library_controller.hpp"
 #include "operator_ui.hpp"
@@ -37,6 +38,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
@@ -1547,7 +1550,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto row = facade.library_show().rundown()->items()->index(0);
     const auto item_id =
         facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();

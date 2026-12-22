@@ -9,6 +9,7 @@
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
 #include "media_controller.hpp"
+#include "rundown_adds.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -16,6 +17,8 @@
 #include <QImage>
 #include <QUrl>
 #include <QUrlQuery>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -122,7 +125,7 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addFreeform(dup));
+    REQUIRE(add_freeform(*facade.library_show().rundown(), dup));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     REQUIRE(facade.library_show().rundown()->items()
                 ->data(facade.library_show().rundown()->items()->index(0),
@@ -266,7 +269,7 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     facade.freeformLibrary()->setSearch(QString());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addFreeformFolder(folder));
+    REQUIRE(add_freeform_folder(*facade.library_show().rundown(), folder));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
 
     REQUIRE(facade.freeformLibrary()->deleteFolder(folder).isEmpty());
@@ -362,7 +365,7 @@ TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app
 
     const auto service_id = facade.service_repo()->create_service("Sunday");
     REQUIRE(facade.library_show().rundown()->openService(static_cast<qint64>(service_id)));
-    REQUIRE(facade.library_show().rundown()->addFreeform(id));
+    REQUIRE(add_freeform(*facade.library_show().rundown(), id));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().live()->service_item_index() == 0);
 

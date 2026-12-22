@@ -11,6 +11,7 @@
 #include "qvariant_json.hpp"
 #include "recording_sink.hpp"
 #include "facade_all.hpp"
+#include "rundown_adds.hpp"
 #include "session_remote_bridge.hpp"
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
@@ -92,6 +93,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
 namespace CanvasDistributeQml = seventhslide::app::CanvasDistributeQml;
@@ -931,7 +934,7 @@ TEST_CASE("bench: remote", "[.bench]")
     const auto service = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(facade.library_show().rundown()->openService(service));
     for (qint64 id = 1; id <= 20; ++id) {
-        REQUIRE(facade.library_show().rundown()->addSong(id));
+        REQUIRE(add_song(*facade.library_show().rundown(), id));
     }
     REQUIRE(facade.library_show().live()->selectServiceItem(3));
 

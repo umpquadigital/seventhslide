@@ -512,61 +512,7 @@ Rectangle {
         if (!root.serviceOpen || !payload)
             return false
         const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
-        return root.show.rundown.addTogether(() => root.addPayload(payload), at)
-    }
-
-    /// Add each item of ``payload``; applyLibAddPayload places them.
-    function addPayload(payload) {
-        const rundown = root.show.rundown
-        const files = payload.filenames || []
-        const folders = payload.folderIds || []
-        switch (String(payload.kind || "")) {
-        case "batch":
-            (payload.items || []).forEach(item => root.addPayload(item))
-            break
-        case "songs":
-            (payload.songIds || []).forEach(id => rundown.addSong(id))
-            break
-        case "freeform":
-            rundown.addFreeform(payload.freeformId)
-            break
-        case "freeform_folder":
-            folders.forEach(id => rundown.addFreeformFolder(id))
-            break
-        case "bible":
-            if (payload.ranges && payload.ranges.length)
-                payload.ranges.forEach(r => rundown.addBible(r.verseStart, r.verseEnd))
-            else
-                rundown.addBible(payload.verseStart, payload.verseEnd)
-            break
-        case "image":
-            files.forEach(f => rundown.addImage(f))
-            break
-        case "image_folder":
-            folders.forEach(id => rundown.addImageFolder(id))
-            break
-        case "video":
-            files.forEach(f => rundown.addVideo(f))
-            break
-        case "video_folder":
-            folders.forEach(id => rundown.addVideoFolder(id))
-            break
-        case "audio":
-            files.forEach(f => rundown.addAudio(f))
-            break
-        case "audio_folder":
-            folders.forEach(id => rundown.addAudioFolder(id))
-            break
-        case "web":
-            (payload.pageIds || []).forEach(id => rundown.addWebPage(id))
-            break
-        case "web_folder":
-            folders.forEach(id => rundown.addWebFolder(id))
-            break
-        case "live":
-            (payload.sources || []).forEach(s => rundown.addLiveSource(s.kind, s.name))
-            break
-        }
+        return root.show.rundown.addPayload(payload, at)
     }
 
     /// Returns true when the drop landed on a stack's tab or the service list

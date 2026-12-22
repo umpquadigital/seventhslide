@@ -8,6 +8,7 @@
 #include "fake_web_renderer.hpp"
 #include "output_host_test_helpers.hpp"
 #include "output_preview_controller.hpp"
+#include "rundown_adds.hpp"
 #include "test_wait.hpp"
 #include "web_library_controller.hpp"
 #include "web_sources.hpp"
@@ -22,6 +23,8 @@
 
 #include <cmath>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::test::FakeWebRenderers;
@@ -111,7 +114,7 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
                                                {QStringLiteral("name"), QStringLiteral("Welcome")}})
                 .contains(QStringLiteral("id")));
 
-    REQUIRE(facade.library_show().rundown()->addWebPage(id));
+    REQUIRE(add_web_page(*facade.library_show().rundown(), id));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     const auto row = facade.library_show().rundown()->items()->index(0);
     CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
@@ -133,7 +136,7 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
     const auto a = save_page(facade, QStringLiteral("a.example.com"));
     const auto b = save_page(facade, QStringLiteral("b.example.com"));
     REQUIRE(facade.webLibrary()->moveItems({QVariant(a), QVariant(b)}, folder).isEmpty());
-    REQUIRE(facade.library_show().rundown()->addWebFolder(folder));
+    REQUIRE(add_web_folder(*facade.library_show().rundown(), folder));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
     CHECK(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(2),
                                       seventhslide::app::ServiceItemModel::TitleRole)

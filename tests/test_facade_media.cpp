@@ -6,6 +6,7 @@
 #include "test_wait.hpp"
 
 #include "media_thumb_cache.hpp"
+#include "rundown_adds.hpp"
 #include "theme_controller.hpp"
 
 #include <seventhslide/theme/theme_library.hpp>
@@ -17,6 +18,8 @@
 #include <map>
 #include <system_error>
 #include <thread>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -39,7 +42,7 @@ TEST_CASE("SessionFacade image folder add + nav", "[app]")
     facade.refresh_library();
     REQUIRE(facade.media_repo()->folders(MediaKind::Image).list().size() == 1);
 
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().program()->imageMode());
@@ -233,7 +236,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
 }
 
-TEST_CASE("SessionFacade video folder browser + addVideoFolder", "[app][media-browser]")
+TEST_CASE("A video folder is browsed, and added to the service", "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -305,7 +308,7 @@ TEST_CASE("SessionFacade video folder browser + addVideoFolder", "[app][media-br
         REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, "gone.mp4"));
     }
 
-    REQUIRE(facade.library_show().rundown()->addVideoFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(add_video_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
 }
 
@@ -440,9 +443,9 @@ TEST_CASE("A video or an audio file a service plays is hidden when deleted, alon
     (void)repo->add_folder_item(MediaKind::Video, folder, "spare.mp4");
     facade.refresh_library();
     for (const auto* name : {"clip.mp4", "used.mp4"}) {
-        REQUIRE(facade.library_show().rundown()->addVideo(QString::fromLatin1(name)));
+        REQUIRE(add_video(*facade.library_show().rundown(), QString::fromLatin1(name)));
     }
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("hymn.mp3")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("hymn.mp3")));
     const auto hidden = [repo](MediaKind kind, const char* name) {
         const auto file = repo->get_file(kind, name);
         return file && !file->library_visible;
@@ -479,7 +482,7 @@ TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser
     const auto folder = repo->folders(MediaKind::Video).create("Clips");
     (void)repo->add_folder_item(MediaKind::Video, folder, "c.mp4");
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("used.mp4")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("used.mp4")));
     auto* videos = facade.media()->library(MediaKindQml::Video);
     const auto folders = QVariantList{QVariant::fromValue<qint64>(folder)};
 
@@ -840,12 +843,12 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Names")) > 0);
 
-    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("../../slide.png")));
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("sub/clip.mp4")));
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("/tmp/bed.mp3")));
+    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("../../slide.png")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("sub/clip.mp4")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("/tmp/bed.mp3")));
     // A name that is no file name adds nothing.
-    REQUIRE_FALSE(facade.library_show().rundown()->addImage(QStringLiteral("..")));
-    REQUIRE_FALSE(facade.library_show().rundown()->addVideo(QStringLiteral(".")));
+    REQUIRE_FALSE(add_image(*facade.library_show().rundown(), QStringLiteral("..")));
+    REQUIRE_FALSE(add_video(*facade.library_show().rundown(), QStringLiteral(".")));
 
     const auto& items = facade.library_show().session().service_items();
     REQUIRE(items.size() == 3);
@@ -979,7 +982,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "b.png");
     facade.refresh_library();
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(pack)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(pack)));
 
     using seventhslide::app::FileArrival;
     auto* media = facade.media();

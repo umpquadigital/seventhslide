@@ -7,7 +7,10 @@
 
 #include "facade_all.hpp"
 #include "memory_rundown_rows.hpp"
+#include "rundown_adds.hpp"
+#include "sample_library.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/model/content.hpp>
 
@@ -20,8 +23,11 @@
 #include <utility>
 #include <vector>
 
+using namespace seventhslide::test::rundown_adds;
+
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
+using seventhslide::db::MediaKind;
 
 namespace {
 
@@ -63,8 +69,8 @@ struct LiveService {
         const auto beta = add_library_song(facade, "Beta");
         gamma_song = add_library_song(facade, "Gamma");
         REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-        REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(alpha)));
-        REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(beta)));
+        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(alpha)));
+        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(beta)));
         alpha_id = item_id_at(facade, 0);
         beta_id = item_id_at(facade, 1);
 
@@ -93,7 +99,7 @@ TEST_CASE("Adding to a service with nothing live sends nothing live", "[app][run
     const auto song = add_library_song(facade, "Alpha");
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song)));
     REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Word")));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
     REQUIRE(facade.library_show().live()->service_item_index() == -1);
@@ -108,20 +114,20 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
 
     SECTION("append")
     {
-        REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(s.gamma_song)));
+        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(s.gamma_song)));
         REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
         s.require_alpha_still_live(0);
     }
     SECTION("insert above the live row shifts its index, not what is live")
     {
-        REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(s.gamma_song), 0));
+        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(s.gamma_song), 0));
         s.require_alpha_still_live(1);
     }
     SECTION("divider, image and video adds")
     {
         REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Word"), 0));
-        REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("slide.png")));
-        REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+        REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("slide.png")));
+        REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
         REQUIRE_FALSE(facade.library_show().program()->videoMode());
         s.require_alpha_still_live(1);
     }
@@ -204,7 +210,7 @@ TEST_CASE("Rundown edits leave other stacks alone", "[app][rundown][stacks]")
     REQUIRE(facade.library_show().stacks()->occupiedStacks().size() == 2);
 
     facade.library_show().stacks()->setFocusedStackId(QStringLiteral("main"));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(s.gamma_song)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(s.gamma_song)));
     REQUIRE(facade.library_show().rundown()->moveItemTo(2, 0));
     REQUIRE(facade.library_show().rundown()->removeItems({s.beta_id}).isEmpty());
     REQUIRE(facade.library_show().stacks()->occupiedStacks().size() == 2);
@@ -228,7 +234,7 @@ TEST_CASE("Rows removed or pinned together change all of them or none", "[app][r
 {
     LiveService s;
     auto& rundown = *s.facade.library_show().rundown();
-    REQUIRE(rundown.addSong(static_cast<qint64>(s.gamma_song)));
+    REQUIRE(add_song(rundown, static_cast<qint64>(s.gamma_song)));
     const qint64 gamma_id = item_id_at(s.facade, 2);
     const auto stack_of = [&](int row) {
         return s.facade.library_show().rundown()->items()
@@ -255,7 +261,7 @@ TEST_CASE("Rows removed or pinned together change all of them or none", "[app][r
 
 namespace {
 
-/// Rows that count the writes that add to them. A divider titled "refused" is
+/// Rows that count the writes that add to them. A row titled "refused" is
 /// refused, and one titled "broken" cannot be kept.
 class CountedRows final : public seventhslide::test::MemoryRundownRows {
 public:
@@ -285,29 +291,22 @@ private:
     int& adds_;
 };
 
-/// A rundown of CountedRows, A and Z in it, and a script engine whose
-/// ``rundown`` it is.
-struct AddsTogether {
+/// A rundown of CountedRows, A and Z in it.
+struct CountedRundown {
     struct QtApp {
         QtApp() { seventhslide::test::ensure_qt_application(); }
     } qt_app;
     SessionFacade facade;
-    QJSEngine engine;
     int adds = 0;
     seventhslide::app::RundownController& rundown = *facade.library_show().rundown();
 
-    AddsTogether()
+    CountedRundown()
     {
         rundown.open_rundown(1, std::make_unique<CountedRows>(adds));
         REQUIRE(rundown.addDivider(QStringLiteral("A")));
         REQUIRE(rundown.addDivider(QStringLiteral("Z")));
         adds = 0;
-        QJSEngine::setObjectOwnership(&rundown, QJSEngine::CppOwnership);
-        engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&rundown));
     }
-
-    /// ``call`` run as a view's script; what it returns, or throws.
-    QJSValue run(const char* call) { return engine.evaluate(QString::fromUtf8(call)); }
 
     [[nodiscard]] std::string titles() const
     {
@@ -319,63 +318,192 @@ struct AddsTogether {
     }
 };
 
+/// A payload of ``kind``, ``values`` under ``key``.
+QVariantMap payload_of(const char* kind, const char* key, const QVariantList& values)
+{
+    return {{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
+}
+
+/// Pictures named ``names``: each is a row titled by its name.
+QVariantMap pictures(const QStringList& names)
+{
+    return payload_of("image", "filenames", QVariant(names).toList());
+}
+
+QVariantMap batch(const QVariantList& items)
+{
+    return payload_of("batch", "items", items);
+}
+
 }  // namespace
 
-TEST_CASE("Rows added together are one write and one reading of the rundown", "[app][rundown]")
+TEST_CASE("A library add is one write and one reading of the rundown", "[app][rundown]")
 {
-    AddsTogether t;
+    CountedRundown t;
     QSignalSpy changed(&t.rundown, &seventhslide::app::RundownController::liveChanged);
     QSignalSpy errors(&t.rundown, &seventhslide::app::RundownController::errorOccurred);
 
-    SECTION("at a place, in the order they were made")
+    SECTION("at a place, in order")
     {
-        const auto added = t.run("rundown.addTogether(() => ['B', 'C', 'D'].forEach("
-                                 "title => rundown.addDivider(title)), 1)");
-        CHECK(added.toBool());
+        CHECK(t.rundown.addPayload(pictures({"B", "C", "D"}), 1));
         CHECK(t.titles() == "A B C D Z ");
         CHECK(t.adds == 1);
         CHECK(changed.count() == 1);
     }
     SECTION("at the end")
     {
-        CHECK(t.run("rundown.addTogether(() => { rundown.addDivider('B'); rundown.addDivider('C') })").toBool());
+        CHECK(t.rundown.addPayload(pictures({"B", "C"})));
         CHECK(t.titles() == "A Z B C ");
         CHECK(t.adds == 1);
         CHECK(changed.count() == 1);
     }
-    SECTION("none made, nothing changes")
+    SECTION("a batch, and a batch in it, in order")
     {
-        CHECK_FALSE(t.run("rundown.addTogether(() => {})").toBool());
-        CHECK_FALSE(t.run("rundown.addTogether(null)").toBool());
+        CHECK(t.rundown.addPayload(batch({pictures({"B"}), batch({pictures({"C", "D"})}), pictures({"E"})}), 0));
+        CHECK(t.titles() == "B C D E A Z ");
+        CHECK(t.adds == 1);
+        CHECK(changed.count() == 1);
+    }
+    SECTION("from a view's script")
+    {
+        QJSEngine engine;
+        QJSEngine::setObjectOwnership(&t.rundown, QJSEngine::CppOwnership);
+        engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&t.rundown));
+        const auto added = engine.evaluate(QStringLiteral(
+            "rundown.addPayload({kind: 'batch', items: [{kind: 'image', filenames: ['B', 'C']},"
+            " {kind: 'batch', items: [{kind: 'image', filenames: ['D']}]}]}, 1)"));
+        CHECK(added.toBool());
+        CHECK(t.titles() == "A B C D Z ");
+        CHECK(t.adds == 1);
+        CHECK(changed.count() == 1);
+    }
+    SECTION("forty items")
+    {
+        QVariantList items;
+        for (int i = 0; i < 40; ++i) {
+            items.append(pictures({QString::number(i)}));
+        }
+        CHECK(t.rundown.addPayload(batch(items), 1));
+        CHECK(t.rundown.items()->rowCount() == 42);
+        CHECK(t.titles().starts_with("A 0 1 2 "));
+        CHECK(t.titles().ends_with(" 38 39 Z "));
+        CHECK(t.adds == 1);
+        CHECK(changed.count() == 1);
+    }
+    SECTION("nothing named, nothing changes")
+    {
+        CHECK_FALSE(t.rundown.addPayload({}));
+        CHECK_FALSE(t.rundown.addPayload(pictures({})));
+        CHECK_FALSE(t.rundown.addPayload(batch({})));
+        CHECK_FALSE(t.rundown.addPayload(payload_of("unknown", "filenames", {QStringLiteral("B")})));
+        CHECK_FALSE(t.rundown.addPayload(payload_of("songs", "songIds", {qint64{9999}})));
         CHECK(t.adds == 0);
         CHECK(changed.count() == 0);
+        CHECK(errors.count() == 0);
     }
-    SECTION("a script that fails keeps what it had added, and says it failed")
+    SECTION("no rundown open")
     {
-        CHECK(t.run("rundown.addTogether(() => { rundown.addDivider('B'); nothing.here() }, 0)").isError());
-        CHECK(t.titles() == "B A Z ");
-        CHECK(changed.count() == 1);
-        // The next row goes straight in.
-        CHECK(t.rundown.addDivider(QStringLiteral("C")));
-        CHECK(t.titles() == "B A Z C ");
+        t.rundown.open_rundown(std::nullopt, nullptr);
+        changed.clear();
+        CHECK_FALSE(t.rundown.addPayload(pictures({"B"})));
+        CHECK(changed.count() == 0);
     }
     SECTION("rows that cannot be kept are none of them added, and that is said once")
     {
-        CHECK_FALSE(t.run("rundown.addTogether(() => ['B', 'broken', 'C'].forEach("
-                          "title => rundown.addDivider(title)), 1)")
-                        .toBool());
+        CHECK_FALSE(t.rundown.addPayload(pictures({"B", "broken", "C"}), 1));
         CHECK(t.titles() == "A Z ");
         CHECK(errors.count() == 1);
         CHECK(changed.count() == 0);
     }
     SECTION("one refused is said, and the rest go in where they were to")
     {
-        CHECK(t.run("rundown.addTogether(() => ['B', 'refused', 'C'].forEach("
-                    "title => rundown.addDivider(title)), 1)")
-                  .toBool());
+        CHECK(t.rundown.addPayload(batch({pictures({"B", "refused"}), pictures({"C"})}), 1));
         CHECK(t.titles() == "A B C Z ");
         REQUIRE(errors.count() == 1);
         CHECK(errors.front().front().toString() == QStringLiteral("Not this one."));
         CHECK(changed.count() == 1);
     }
+}
+
+TEST_CASE("A library add of every kind lands in order as one change", "[app][rundown]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    auto* media = facade.media_repo();
+    const auto videos = media->folders(MediaKind::Video).create("Loops");
+    REQUIRE(media->add_folder_item(MediaKind::Video, videos, "countdown.mp4"));
+    const auto sounds = media->folders(MediaKind::Audio).create("Postludes");
+    REQUIRE(media->add_folder_item(MediaKind::Audio, sounds, "Prelude in G.mp3"));
+    const auto page = [&](const char* url) {
+        return facade.webLibrary()
+            ->savePage(-1, {{QStringLiteral("url"), QString::fromUtf8(url)}})
+            .value(QStringLiteral("id"))
+            .toLongLong();
+    };
+    const auto weather = page("https://example.org/weather");
+    const auto screens = facade.webLibrary()->createFolder(QStringLiteral("Screens"));
+    REQUIRE(facade.webLibrary()->moveItems({QVariant(page("https://example.org/clock"))}, screens).isEmpty());
+    const auto notices = facade.freeformLibrary()->createFreeform(QStringLiteral("Notices"));
+    REQUIRE(facade.freeformLibrary()->moveItems({QVariant(notices)}, lib.freeform_folder).isEmpty());
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(lib.bible)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    auto& rundown = *facade.library_show().rundown();
+    const auto before = facade.library_show().session().service_items().size();
+    QSignalSpy changed(&rundown, &seventhslide::app::RundownController::liveChanged);
+    const auto range = [](int start, int end) {
+        return QVariantMap{{QStringLiteral("verseStart"), start}, {QStringLiteral("verseEnd"), end}};
+    };
+    QVariantMap verses = range(17, 18);
+    verses.insert(QStringLiteral("kind"), QStringLiteral("bible"));
+
+    CHECK(rundown.addPayload(
+        batch({payload_of("songs", "songIds", {qint64{lib.first_song}}),
+               payload_of("bible", "ranges", {range(16, 16)}),
+               verses,
+               QVariantMap{{QStringLiteral("kind"), QStringLiteral("freeform")},
+                           {QStringLiteral("freeformId"), lib.freeform}},
+               payload_of("freeform_folder", "folderIds", {lib.freeform_folder}),
+               pictures({"ocean.png"}),
+               payload_of("image_folder", "folderIds", {qint64{lib.image_folder}}),
+               payload_of("video", "filenames", {QStringLiteral("welcome loop.mp4")}),
+               payload_of("video_folder", "folderIds", {qint64{videos}}),
+               payload_of("audio", "filenames", {QStringLiteral("Prelude in G.mp3")}),
+               payload_of("audio_folder", "folderIds", {qint64{sounds}}),
+               payload_of("web", "pageIds", {weather}),
+               payload_of("web_folder", "folderIds", {screens}),
+               payload_of("live", "sources",
+                          {QVariantMap{{QStringLiteral("kind"), QStringLiteral("ndi")},
+                                       {QStringLiteral("name"), QStringLiteral("STUDIO (Camera 1)")}}})}),
+        1));
+    CHECK(changed.count() == 1);
+    const auto& rows = facade.library_show().session().service_items();
+    const std::vector<std::string> added{"song", "bible", "bible", "freeform", "freeform", "image",
+                                         "image_folder", "video", "video", "audio", "audio", "web",
+                                         "web", "live"};
+    REQUIRE(rows.size() == before + added.size());
+    std::vector<std::string> types;
+    for (std::size_t i = 1; i <= added.size(); ++i) {
+        types.push_back(rows[i].item_type);
+    }
+    CHECK(types == added);
+
+    // From a view's script: ids are numbers, ranges and sources objects.
+    QJSEngine engine;
+    QJSEngine::setObjectOwnership(&rundown, QJSEngine::CppOwnership);
+    engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&rundown));
+    CHECK(engine
+              .evaluate(QStringLiteral("rundown.addPayload({kind: 'batch', items: ["
+                                       "{kind: 'songs', songIds: [%1]},"
+                                       " {kind: 'bible', ranges: [{verseStart: 16, verseEnd: 16}]},"
+                                       " {kind: 'live', sources: [{kind: 'ndi', name: 'STUDIO (Camera 1)'}]}]}, 0)")
+                            .arg(lib.first_song))
+              .toBool());
+    const auto& now = facade.library_show().session().service_items();
+    REQUIRE(now.size() == before + added.size() + 3);
+    CHECK(now[0].item_type == "song");
+    CHECK(now[1].item_type == "bible");
+    CHECK(now[2].item_type == "live");
 }

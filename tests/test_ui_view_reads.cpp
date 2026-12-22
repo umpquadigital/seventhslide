@@ -14,6 +14,7 @@
 #include "library_models.hpp"
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
+#include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "shipped_fonts.hpp"
 #include "output_list_model.hpp"
@@ -57,6 +58,8 @@
 
 #include <algorithm>
 #include <filesystem>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -240,7 +243,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("a.png")));
+    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("a.png")));
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
@@ -290,7 +293,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("a.png")));
+    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("a.png")));
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     const auto notes = [&] { return visible_qml_items_of(ui.window()->contentItem(), "ControllerArrivalNote"); };

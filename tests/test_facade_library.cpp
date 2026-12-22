@@ -1,6 +1,7 @@
 // Services, songs and Bibles through the facade (LibraryController,
 // BibleLibraryController).
 
+#include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
@@ -27,6 +28,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace {
 
@@ -117,8 +120,8 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
                        seventhslide::app::ServiceListModel::IsOpenRole)
                 .toBool());
 
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_a)));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_b)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
     REQUIRE(facade.library_show().live()->service_item_index() == -1); // adding only adds; nothing goes live
 
@@ -151,7 +154,7 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
             == QStringLiteral("Alpha"));
 }
 
-TEST_CASE("SessionFacade rundown addSong at_index inserts", "[app][dnd]")
+TEST_CASE("A song added at a place goes in there", "[app][dnd]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -175,9 +178,9 @@ TEST_CASE("SessionFacade rundown addSong at_index inserts", "[app][dnd]")
     const auto id_c = facade.song_repo()->insert(c);
     facade.library()->refresh_songs();
 
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_a)));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_b)));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_c), 1));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_c), 1));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
     REQUIRE(facade.library_show().rundown()->items()
                 ->data(facade.library_show().rundown()->items()->index(0),
@@ -215,9 +218,9 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
     const auto id_b = facade.song_repo()->insert(b);
     facade.library()->refresh_songs();
 
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_a)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
     REQUIRE(facade.library_show().rundown()->addDivider(QStringLiteral("Worship")));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_b)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
 
     REQUIRE(facade.library_show().rundown()->items()
@@ -319,14 +322,14 @@ TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
     REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 1);
 
-    REQUIRE(facade.library_show().rundown()->addFreeform(static_cast<qint64>(freeform_id)));
-    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("slide.png")));
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(add_freeform(*facade.library_show().rundown(), static_cast<qint64>(freeform_id)));
+    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("slide.png")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
 
     REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
     REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
-            REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
-            REQUIRE(facade.library_show().rundown()->addBible(16, 17));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
+    REQUIRE(add_passage(*facade.library_show().rundown(), 16, 17));
 
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 4);
     // Adding only adds; nothing goes live.
@@ -937,7 +940,7 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
     const auto song_id = facade.song_repo()->insert(lib);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Edit svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Library Title"));
     const int lines_before = facade.library_show().program()->totalLines();
@@ -990,7 +993,7 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
     lib.transpose = 2;
     const auto song_id = facade.song_repo()->insert(lib);
     REQUIRE(facade.library()->createService(QStringLiteral("Keys")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
@@ -1042,7 +1045,7 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
     lib.verse_order = "v1";
     const auto song_id = facade.song_repo()->insert(lib);
     REQUIRE(facade.library()->createService(QStringLiteral("Bad")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
@@ -1202,7 +1205,7 @@ TEST_CASE("SessionFacade keeps a theme change's Above through library and servic
     CHECK(bg_of(facade.library()->getSong(song_id).value(QStringLiteral("themeMap"))) == above);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(song_id));
+    REQUIRE(add_song(*facade.library_show().rundown(), song_id));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
@@ -1250,7 +1253,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
     facade.refresh_library();
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening service")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
@@ -1286,7 +1289,7 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
     const auto song_id = facade.song_repo()->insert(lib);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
@@ -1660,7 +1663,7 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     const auto sid = facade.library()->createService(QStringLiteral("Media svc"));
     REQUIRE(sid >= 0);
     REQUIRE(facade.library_show().rundown()->openService(sid));
-    REQUIRE(facade.library_show().rundown()->addVideo(keep));
+    REQUIRE(add_video(*facade.library_show().rundown(), keep));
     REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(keep).isEmpty());
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
     REQUIRE(std::filesystem::exists(tmp / "videos" / keep.toStdString()));
@@ -1685,7 +1688,7 @@ TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone"
     facade.media_repo()->upsert_file(MediaKind::Video, "a1b2.mp4", "clip.mp4");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("a1b2.mp4")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("a1b2.mp4")));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     // The row is titled as the library titles the file, not by its name.
     CHECK(facade.library_show().session().service_items().front().title() == "clip.mp4");
@@ -1723,9 +1726,9 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
     repo->upsert_file(MediaKind::Audio, "9b0e.mp3", "Prelude.mp3");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("3f2a.png")));
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("77c1.mp4")));
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("9b0e.mp3")));
+    REQUIRE(add_image(*facade.library_show().rundown(), QStringLiteral("3f2a.png")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("77c1.mp4")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("9b0e.mp3")));
     const auto& items = facade.library_show().session().service_items();
     REQUIRE(items.size() == 3);
     CHECK(items[0].title() == "Sunrise.png");
@@ -1754,8 +1757,8 @@ TEST_CASE("SessionFacade rejects an also-play list without touching the rundown"
     b.lyrics = "v1\nTwo";
     const auto id_a = facade.song_repo()->insert(a);
     const auto id_b = facade.song_repo()->insert(b);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_a)));
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(id_b)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
 
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 2);
@@ -1795,7 +1798,7 @@ TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "
         song.title = "Song " + std::to_string(i);
         song.lyrics = "v1\nLine";
         const auto song_id = facade.song_repo()->insert(song);
-        REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+        REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     }
     auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 3);

@@ -8,6 +8,7 @@
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "programs_controller.hpp"
+#include "rundown_adds.hpp"
 #include "rundown_controller.hpp"
 #include "schedule_controller.hpp"
 #include "slide_edit_session.hpp"
@@ -30,6 +31,8 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
@@ -273,7 +276,7 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
     const auto program = made.value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.openProgram(program).isEmpty());
     auto& show = *facade.other_show();
-    REQUIRE(show.rundown()->addFreeform(item));
+    REQUIRE(add_freeform(*show.rundown(), item));
     const auto entry = seventhslide::db::SignageRepository(*facade.open_library().database())
                            .list_entries(program)
                            .front();
