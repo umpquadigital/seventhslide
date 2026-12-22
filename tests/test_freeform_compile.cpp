@@ -573,7 +573,7 @@ TEST_CASE("compile carries a text box's paragraphs to its words", "[freeform][co
     Object obj = text_object("One\nTwo");
     obj.paragraph.bullets = seventhslide::canvas::Bullets::Number;
     obj.paragraph.margins.left = 24;
-    obj.paragraph.autofit = seventhslide::canvas::Autofit::Shrink;
+    obj.paragraph.shrink_to_fit = true;
     doc.decks[0].slides[0].objects.push_back(obj);
     const auto built = compile(doc);
     const auto& compiled = built.decks[0].slides[0].objects.at(0);
@@ -589,6 +589,7 @@ TEST_CASE("An indicator with a frame is one scene object, words and frame togeth
     REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
     auto obj = make_indicator_object(doc, {1920, 1080});
     obj.fill.color = "#303030";
+    obj.paragraph.grow_to_fit = true;
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     ApproxTextMeasurer measurer;
@@ -610,7 +611,9 @@ TEST_CASE("An indicator with a frame is one scene object, words and frame togeth
     for (const auto& so : frame.objects) {
         if (so.object && so.object->type == seventhslide::canvas::ObjectType::Indicator) {
             ++indicators;
-            CHECK(so.text);
+            REQUIRE(so.text);
+            REQUIRE(so.text->layout);
+            CHECK(so.text->layout->font_scale > 1.0);
             CHECK(so.object->fill.color == "#303030");
         }
     }
@@ -880,6 +883,38 @@ TEST_CASE("show upcoming paints later cues without owning them", "[freeform][com
     REQUIRE(short_painted);
     REQUIRE(short_painted->lines.size() == 1);
     REQUIRE(seventhslide::model::plain_text(short_painted->lines[0]) == "Now");
+}
+
+TEST_CASE("A linked box grows to fit only while it shows its own cues alone", "[freeform][compile][link][fit]")
+{
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(insert_slide(doc, 1));
+    REQUIRE(set_line_control(doc, true));
+    REQUIRE(rename_cue(doc, 0, "Now"));
+    REQUIRE(rename_cue(doc, 1, "Next"));
+    auto obj = make_text_object(doc, {1920, 1080});
+    obj.cue_linked = true;
+    obj.font_size = 24;
+    obj.w = 1600;
+    obj.h = 800;
+    obj.paragraph.grow_to_fit = true;
+    obj.paragraph.shrink_to_fit = true;
+    REQUIRE(add_object(doc, "out-main", 0, obj));
+
+    ApproxTextMeasurer measurer;
+    for (const bool upcoming : {false, true}) {
+        INFO("upcoming " << upcoming);
+        doc.decks[0].slides[0].objects[0].show_upcoming = upcoming;
+        const auto built = compile(doc, &measurer);
+        const auto& box = built.decks[0].slides[0].objects[0].text;
+        REQUIRE(box);
+        CHECK(box->lines.size() == (upcoming ? 2U : 1U));
+        CHECK(box->paragraph.grow_to_fit == !upcoming);
+        CHECK(box->paragraph.shrink_to_fit);
+        const auto shown = seventhslide::freeform::resolved_object_text(
+            doc, doc.decks[0], 0, doc.decks[0].slides[0].objects[0], measurer);
+        CHECK(shown.paragraph == box->paragraph);
+    }
 }
 
 // The fit check measured each upcoming cue as plain text in the box font,

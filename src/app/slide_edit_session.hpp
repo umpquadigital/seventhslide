@@ -101,7 +101,8 @@ class SlideObjectsSession final : public QObject {
     Q_PROPERTY(QString selectedType READ selectedType NOTIFY selectionChanged)
     /// Which controls change how the selected object paints, by
     /// theme::ObjectControls' names (runs, weight, font, color, align, fit,
-    /// shape, clock, indicator, effects, fill); all off with nothing selected.
+    /// shape, clock, indicator, effects, fill), and for its fit_type, shrink
+    /// and grow; all off with nothing selected.
     Q_PROPERTY(QVariantMap supports READ supports NOTIFY selectionChanged)
     /// The span each number property of the selection is held to, by its
     /// name in ``selection``: {min, max}, in the units ``selection`` reads

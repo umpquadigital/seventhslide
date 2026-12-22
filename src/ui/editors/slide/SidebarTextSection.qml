@@ -91,12 +91,21 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.staticText || sec.side.upcoming
+        visible: sec.dialog.selSupports("shrink")
         label: qsTr("Shrink text to fit")
-        ToggleSwitch {
-            objectName: "sideAutofit"
-            checked: sec.side.sel.autofit === "shrink"
-            onToggled: sec.side.setProp("autofit", sec.side.sel.autofit === "shrink" ? "none" : "shrink")
+        SidebarToggle {
+            objectName: "sideShrinkToFit"
+            dialog: sec.dialog
+            prop: "shrink_to_fit"
+        }
+    }
+    SidebarRow {
+        visible: sec.dialog.selSupports("grow")
+        label: qsTr("Grow text to fit")
+        SidebarToggle {
+            objectName: "sideGrowToFit"
+            dialog: sec.dialog
+            prop: "grow_to_fit"
         }
     }
     // The words set in columns, side by side, each filled in turn.

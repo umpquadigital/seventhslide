@@ -229,11 +229,6 @@ enum class Bullets {
     Number,
 };
 
-enum class Autofit {
-    None,
-    Shrink,
-};
-
 /// The case a box's words are shown in. The words themselves are kept as
 /// typed; only their font changes (``QFont::setCapitalization``).
 enum class TextCase {
@@ -253,23 +248,23 @@ struct Margins {
 
 [[nodiscard]] std::string_view to_string(Bullets bullets) noexcept;
 [[nodiscard]] Bullets bullets_from_string(std::string_view s) noexcept;
-[[nodiscard]] std::string_view to_string(Autofit autofit) noexcept;
-[[nodiscard]] Autofit autofit_from_string(std::string_view s) noexcept;
 [[nodiscard]] std::string_view to_string(TextCase text_case) noexcept;
 [[nodiscard]] TextCase text_case_from_string(std::string_view s) noexcept;
 
 /// How a text box sets its paragraphs. Alignment and line height are the
 /// box's type (BoxType); these are the rest. Each logical line of the box is
 /// a paragraph: bullets mark each, the spaces go between them, the indent is
-/// each one's first row, the margins inset every row, and autofit shrinks
-/// the type until they fit the box.
+/// each one's first row, and the margins inset every row.
 struct Paragraph {
     Bullets bullets = Bullets::None;
     /// Pixels before and after each paragraph, and the first line's indent.
     double space_before = 0;
     double space_after = 0;
     double indent = 0;
-    Autofit autofit = Autofit::None;
+    /// Type too big for the box is made smaller until it fits, and type with
+    /// room to spare larger until any more would not.
+    bool shrink_to_fit = false;
+    bool grow_to_fit = false;
     Margins margins;
     int columns = 1;
     double column_gap = 0;

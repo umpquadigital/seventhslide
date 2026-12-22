@@ -303,7 +303,7 @@ TEST_CASE("An indent moves a paragraph's first row only, and margins narrow ever
 }
 
 TEST_CASE("Shrink to fit scales the type down until the rows fit the box",
-          "[layout][overlay][paragraph][autofit]")
+          "[layout][overlay][paragraph][fit]")
 {
     ApproxTextMeasurer measurer;
     OverlayBox box = box_of({"aa bb cc dd ee ff gg hh"}, 200);
@@ -312,7 +312,7 @@ TEST_CASE("Shrink to fit scales the type down until the rows fit the box",
     CHECK(overflowing.height > box.h);
     CHECK(overflowing.font_scale == 1.0);
 
-    box.paragraph.autofit = seventhslide::canvas::Autofit::Shrink;
+    box.paragraph.shrink_to_fit = true;
     box.paragraph.margins.top = 10;
     const auto fitted = lay_out_overlay(box, measurer);
     CHECK(fitted.font_scale < 1.0);
@@ -325,7 +325,7 @@ TEST_CASE("Shrink to fit scales the type down until the rows fit the box",
 }
 
 TEST_CASE("Shrink to fit takes the step the 5% steps tried in turn would",
-          "[layout][overlay][paragraph][autofit]")
+          "[layout][overlay][paragraph][fit]")
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::fonts::FontRegistry fonts;
@@ -336,7 +336,7 @@ TEST_CASE("Shrink to fit takes the step the 5% steps tried in turn would",
     // Each step tried in turn, 5% smaller each time and rounded, until the
     // rows fit or the type is 8 px or under.
     const auto stepwise = [](OverlayBox box, seventhslide::layout::ITextMeasurer& measurer) {
-        box.paragraph.autofit = seventhslide::canvas::Autofit::None;
+        box.paragraph.shrink_to_fit = false;
         OverlayLayout out = lay_out_overlay(box, measurer);
         const double avail_h = box.h - box.paragraph.margins.top - box.paragraph.margins.bottom;
         double scale = 1.0;
@@ -386,7 +386,7 @@ TEST_CASE("Shrink to fit takes the step the 5% steps tried in turn would",
                             box.font_size = font_size;
                             box.letter_spacing = tracking;
                             box.paragraph.margins.top = 5;
-                            box.paragraph.autofit = seventhslide::canvas::Autofit::Shrink;
+                            box.paragraph.shrink_to_fit = true;
                             const auto want = stepwise(box, *measurer);
                             const auto got = lay_out_overlay(box, *measurer);
                             INFO("width " << width << " height " << height << " size "
@@ -431,7 +431,7 @@ private:
 }  // namespace
 
 TEST_CASE("Shrink to fit lays a box a step or two too full out once or twice more",
-          "[layout][overlay][paragraph][autofit]")
+          "[layout][overlay][paragraph][fit]")
 {
     ApproxTextMeasurer approx;
     OverlayBox box = box_of({"aa bb cc dd ee ff gg hh ii jj kk ll"}, 300);
@@ -446,7 +446,7 @@ TEST_CASE("Shrink to fit lays a box a step or two too full out once or twice mor
     const int step1 = static_cast<int>(std::lround(48 * 0.95 * 0.95));
     REQUIRE(height_at(48) > height_at(step0));
     REQUIRE(height_at(step0) > height_at(step1));
-    box.paragraph.autofit = seventhslide::canvas::Autofit::Shrink;
+    box.paragraph.shrink_to_fit = true;
 
     for (const auto& [size, layouts] : {std::pair{step0, 2U}, std::pair{step1, 3U}}) {
         box.h = height_at(size);
@@ -456,6 +456,173 @@ TEST_CASE("Shrink to fit lays a box a step or two too full out once or twice mor
         CHECK(fitted.font_scale == static_cast<double>(size) / 48);
         CHECK(counting.sizes.size() == layouts);
     }
+}
+
+TEST_CASE("Grow to fit takes the largest size that fits and cuts no word",
+          "[layout][overlay][paragraph][fit]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_fixture_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer qt_measurer(fonts);
+    ApproxTextMeasurer approx_measurer;
+
+    const std::vector<std::vector<const char*>> texts{
+        {"Amazing grace how sweet the sound"},
+        {"Amazing grace how sweet the sound", "That saved a wretch like me"},
+        {"<size=150>Big</size> and small words", "", "after a blank line"},
+        {"Hallelujah"},
+    };
+    int grown = 0;
+    for (auto* measurer : std::vector<seventhslide::layout::ITextMeasurer*>{&approx_measurer,
+                                                                           &qt_measurer}) {
+        for (const auto& text : texts) {
+            for (const int width : {320, 700, 1600}) {
+                for (const int height : {60, 260, 900}) {
+                    for (const int columns : {1, 2}) {
+                        OverlayBox box = box_of(text, width);
+                        box.font_family = std::string(seventhslide::test::k_fixture_sans);
+                        box.h = height;
+                        box.font_size = 20;
+                        box.letter_spacing = 1.0;
+                        box.paragraph.margins.top = 5;
+                        box.paragraph.columns = columns;
+                        const double avail_h = height - 5;
+                        const auto own = lay_out_overlay(box, *measurer);
+                        box.paragraph.grow_to_fit = true;
+                        const auto got = lay_out_overlay(box, *measurer);
+                        INFO("width " << width << " height " << height << " columns " << columns
+                                      << " text " << text.front());
+                        if (own.height > avail_h) {
+                            CHECK(got == own);  // too big already: growing never shrinks
+                            continue;
+                        }
+                        CHECK(got.height <= avail_h);
+                        const int size = static_cast<int>(std::lround(20 * got.font_scale));
+                        grown += size > 20 ? 1 : 0;
+
+                        // One pixel more is too high, or wider than a word's row.
+                        OverlayBox next = box;
+                        next.paragraph.grow_to_fit = false;
+                        next.font_size = size + 1;
+                        next.letter_spacing = 1.0 * next.font_size / 20;
+                        FontStyle style;
+                        style.family = next.font_family;
+                        style.size_px = next.font_size;
+                        style.letter_spacing = next.letter_spacing;
+                        const auto measure = bind_run_measurer(*measurer, style);
+                        bool cuts = false;
+                        for (const auto& line : next.lines) {
+                            cuts = cuts
+                                || StyledWords::spans(line).cuts_a_word(
+                                    measure, seventhslide::layout::overlay_column_width(next),
+                                    {0, StyledWords::spans(line).size()});
+                        }
+                        // A font taller than its line box reaches below the last row.
+                        const auto metrics = measurer->font_metrics(style);
+                        const double below = std::max(
+                            0.0, metrics.ascent + metrics.descent - next.font_size * 1.15);
+                        CHECK((cuts
+                               || lay_out_overlay(next, *measurer).height + 2 * below + 2 > avail_h));
+                    }
+                }
+            }
+        }
+    }
+    CHECK(grown > 80);
+}
+
+TEST_CASE("Type grown to fit keeps its descenders in the box", "[layout][overlay][paragraph][fit]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+
+    for (const char* family : {"Oswald", "Open Sans", "Liberation Sans"}) {
+        for (const double line_height : {1.0, 1.15}) {
+            for (const double margin : {0.0, 30.0}) {
+                OverlayBox box = box_of({"Glory"}, 3000);
+                box.font_family = family;
+                box.h = 400;
+                box.line_height = line_height;
+                box.paragraph.margins.bottom = margin;
+                box.paragraph.grow_to_fit = true;
+                const auto laid = lay_out_overlay(box, measurer);
+                INFO(family << " line height " << line_height << " margin " << margin);
+                REQUIRE(laid.rows.size() == 1);
+                CHECK(laid.font_scale > 5.0);
+
+                // As a box at the bottom paints it.
+                FontStyle style;
+                style.family = family;
+                style.size_px = box.font_size * laid.font_scale;
+                const double top = box.h - margin - laid.height;
+                const double baseline = top + laid.rows[0].runs.at(0).baseline;
+                CHECK(top >= 0.0);
+                CHECK(baseline + measurer.font_metrics(style).descent <= box.h + 0.01);
+            }
+        }
+    }
+}
+
+TEST_CASE("Grow and shrink to fit are apart", "[layout][overlay][paragraph][fit]")
+{
+    ApproxTextMeasurer measurer;
+    OverlayBox small = box_of({"aa bb"}, 800);
+    OverlayBox big = box_of({"aa bb cc dd ee ff gg hh"}, 200);
+    big.h = 120;
+    const auto scale = [&](OverlayBox box, bool shrink, bool grow) {
+        box.paragraph.shrink_to_fit = shrink;
+        box.paragraph.grow_to_fit = grow;
+        return lay_out_overlay(box, measurer).font_scale;
+    };
+    CHECK(scale(small, false, false) == 1.0);
+    CHECK(scale(small, true, false) == 1.0);
+    CHECK(scale(small, false, true) > 1.0);
+    CHECK(scale(small, true, true) == scale(small, false, true));
+    CHECK(scale(big, false, false) == 1.0);
+    CHECK(scale(big, false, true) == 1.0);
+    CHECK(scale(big, true, false) < 1.0);
+    CHECK(scale(big, true, true) == scale(big, true, false));
+}
+
+TEST_CASE("Growing to fit stops at a word's width, not at a row of unspaced script",
+          "[layout][overlay][paragraph][fit]")
+{
+    ApproxTextMeasurer measurer;
+    // Ten characters of 20 px at 40 px: 200 px of a 300 px box.
+    OverlayBox word = box_of({"Hallelujah"}, 300);
+    word.paragraph.grow_to_fit = true;
+    CHECK(lay_out_overlay(word, measurer).rows.size() == 1);
+    CHECK(lay_out_overlay(word, measurer).font_scale == 1.5);
+
+    // A word its own size cuts already is not made worse.
+    word.w = 100;
+    CHECK(lay_out_overlay(word, measurer).font_scale == 1.0);
+
+    // A chord line's word goes across rows only between its cells.
+    OverlayBox chords = box_of({"[G]Halle[C]lujah"}, 300);
+    chords.show_chords = true;
+    chords.paragraph.grow_to_fit = true;
+    const auto sung = lay_out_overlay(chords, measurer);
+    CHECK(sung.rows.size() == 1);
+    CHECK(sung.font_scale > 1.0);
+
+    // Chinese has no spaces to break at: it wraps to fill the box.
+    OverlayBox unspaced = box_of({"奇異恩典何等甘甜"}, 300);
+    unspaced.paragraph.grow_to_fit = true;
+    CHECK(lay_out_overlay(unspaced, measurer).rows.size() > 1);
+}
+
+TEST_CASE("Growing to fit tries few sizes", "[layout][overlay][paragraph][fit]")
+{
+    OverlayBox box = box_of({"aa bb cc dd ee ff gg hh"}, 1600);
+    box.h = 400;
+    box.paragraph.grow_to_fit = true;
+    SizeCountingMeasurer counting;
+    CHECK(lay_out_overlay(box, counting).font_scale > 1.0);
+    CHECK(counting.sizes.size() <= 12);
 }
 
 TEST_CASE("A box with no lines or no area lays out to nothing", "[layout][overlay]")

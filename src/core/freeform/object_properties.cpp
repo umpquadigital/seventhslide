@@ -656,8 +656,8 @@ constexpr std::array k_properties = {
     paragraph_size_row<&canvas::Paragraph::space_after, &model::LineFormat::after_pct>(
         "space_after"),
     paragraph_size_row<&canvas::Paragraph::indent, &model::LineFormat::indent_pct>("indent"),
-    enum_row<&canvas::autofit_from_string, &Object::paragraph, &canvas::Paragraph::autofit>(
-        "autofit", "invalid autofit"),
+    flag_row<&Object::paragraph, &canvas::Paragraph::shrink_to_fit>("shrink_to_fit"),
+    flag_row<&Object::paragraph, &canvas::Paragraph::grow_to_fit>("grow_to_fit"),
     whole_row<&Object::paragraph, &canvas::Paragraph::columns>(
         "columns", "expected a number of columns", k_columns_range),
     size_row<&Object::paragraph, &canvas::Paragraph::column_gap>("column_gap"),

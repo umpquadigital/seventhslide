@@ -50,7 +50,7 @@ class OverlayTextItem : public SessionBoundPaintedItem {
     /// The effects on the words (an outline, a text shadow), as the selection
     /// map carries them (``effects``: canvas::Effects' stored form).
     Q_PROPERTY(QVariantMap effects READ effects WRITE setEffects NOTIFY textChanged)
-    /// The box's paragraphs (bullets, spacing, indent, margins, autofit), as
+    /// The box's paragraphs (bullets, spacing, indent, margins, fitting), as
     /// the selection map carries them (``paragraph``: canvas::Paragraph's
     /// stored form).
     Q_PROPERTY(QVariantMap paragraph READ paragraph WRITE setParagraph NOTIFY textChanged)

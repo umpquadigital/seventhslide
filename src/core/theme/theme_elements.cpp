@@ -157,6 +157,9 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
     out.clock = clock && binding != ElementBinding::Countdown;
     out.indicator = indicator;
     out.fill = own_frame && (type == ObjectType::Shape || text || indicator || clock);
+    out.fit_type = indicator
+                   || (text && binding != ElementBinding::Lyrics
+                       && binding != ElementBinding::BibleText);
     out.effects = own_frame
                   && (out.fill || type == ObjectType::Image || type == ObjectType::Video);
     return out;
@@ -435,7 +438,7 @@ Element make_element(freeform::ObjectType type,
         el.object.font_size = 40;
         el.object.text_align = "center";
         el.object.vertical_align = "top";
-        el.object.paragraph.autofit = canvas::Autofit::Shrink;
+        el.object.paragraph.shrink_to_fit = true;
         break;
     case ElementBinding::VideoArea:
     case ElementBinding::ImageArea:

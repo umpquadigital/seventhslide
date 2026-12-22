@@ -66,6 +66,7 @@ layout::OverlayBox indicator_box(const Object& obj)
     box.rotation = obj.rotation;
     fill_painted_type(box, obj.type);
     box.effects = obj.effects;
+    box.paragraph = obj.paragraph;
     return box;
 }
 

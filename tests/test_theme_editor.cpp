@@ -53,7 +53,8 @@ TEST_CASE("Song, title and Bible designs hold any number of upcoming lines boxes
     const auto& lyrics = stock.song.front().object;
     REQUIRE(stock.song.front().binding == ElementBinding::Lyrics);
     CHECK(box->object.y >= lyrics.y + lyrics.h);
-    CHECK(box->object.paragraph.autofit == seventhslide::canvas::Autofit::Shrink);
+    CHECK(box->object.paragraph.shrink_to_fit);
+    CHECK_FALSE(box->object.paragraph.grow_to_fit);
     CHECK(box->body.upcoming_shows == seventhslide::theme::UpcomingShows::NextSlide);
     REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Upcoming));
     CHECK(ed.current().size() == 4);
@@ -467,9 +468,13 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
 
     const auto text = object_controls(ObjectType::Text, ElementBinding::Static);
     CHECK(text == ObjectControls{.runs = true, .weight = true, .font = true, .color = true,
-                                 .align = true, .effects = true, .fill = true});
-    // A lyrics body keeps its frame; a clock has no runs; a table no frame.
-    CHECK(object_controls(ObjectType::Text, ElementBinding::Lyrics) == text);
+                                 .align = true, .fit_type = true, .effects = true, .fill = true});
+    // A body's size decides where its slides break, so it is not fitted; it
+    // keeps its frame. A clock has no runs; a table no frame.
+    auto body = text;
+    body.fit_type = false;
+    CHECK(object_controls(ObjectType::Text, ElementBinding::Lyrics) == body);
+    CHECK(object_controls(ObjectType::Text, ElementBinding::BibleText) == body);
     CHECK(object_controls(ObjectType::Clock, ElementBinding::Static)
           == ObjectControls{.weight = true, .font = true, .color = true, .align = true,
                             .clock = true, .effects = true, .fill = true});
@@ -479,7 +484,7 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
           == ObjectControls{.shape = true, .effects = true, .fill = true});
     CHECK(object_controls(ObjectType::Indicator, ElementBinding::Indicator)
           == ObjectControls{.font = true, .color = true, .align = true, .indicator = true,
-                            .effects = true, .fill = true});
+                            .fit_type = true, .effects = true, .fill = true});
     // A countdown's time is the video's: no 24-hour or seconds.
     CHECK_FALSE(object_controls(ObjectType::Clock, ElementBinding::Countdown).clock);
     CHECK(object_controls(ObjectType::Clock, ElementBinding::Countdown).fill);
@@ -491,7 +496,7 @@ TEST_CASE("An object is offered the controls that change how it paints", "[theme
     CHECK(object_controls(ObjectType::Image, ElementBinding::ImageArea) == ObjectControls{.fit = true});
     CHECK(object_controls(ObjectType::Image, ElementBinding::VideoArea) == ObjectControls{});
     CHECK(object_controls(ObjectType::Image, ElementBinding::WebArea) == ObjectControls{.fit = true});
-    // An upcoming lines box is styled as a lyrics box is.
+    // An upcoming lines box is styled as any text box is.
     CHECK(object_controls(ObjectType::Text, ElementBinding::Upcoming) == text);
 }
 

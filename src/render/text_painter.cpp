@@ -597,8 +597,8 @@ void paint_overlay_box_live(QPainter& painter,
                                        -std::max(0.0, margins.bottom));
     const double reach = overlay_reach(box);
     const QColor color = css_color_or(box.font_color, QColor(Qt::white));
-    // Box bold and italic are already on the runs; autofit may have shrunk
-    // the type (the runs carry their own sizes, scaled with it).
+    // Box bold and italic are already on the runs; fitting the box may have
+    // scaled the type (the runs carry their own sizes, scaled with it).
     auto base = make_style(box.font_family, box.font_size * laid_out.font_scale, false, false,
                            box.letter_spacing * laid_out.font_scale);
     base.text_case = box.text_case;
