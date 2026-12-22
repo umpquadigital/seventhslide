@@ -5,10 +5,11 @@ namespace seventhslide::remote {
 const std::vector<Section>& all_sections()
 {
     static const std::vector<Section> sections{
-        Section::Show,          Section::Stacks,      Section::Outputs,
-        Section::Rundown,       Section::AutoAdvance, Section::Mixer,
-        Section::Program,       Section::ProgramLines, Section::ProgramImages,
-        Section::Preview,       Section::PreviewLines, Section::PreviewImages,
+        Section::Show,          Section::Stacks,       Section::Outputs,
+        Section::Destinations,  Section::Rundown,      Section::AutoAdvance,
+        Section::Mixer,         Section::Program,      Section::ProgramLines,
+        Section::ProgramImages, Section::Preview,      Section::PreviewLines,
+        Section::PreviewImages,
     };
     return sections;
 }
@@ -19,6 +20,7 @@ std::string_view section_name(Section s) noexcept
     case Section::Show: return "show";
     case Section::Stacks: return "stacks";
     case Section::Outputs: return "outputs";
+    case Section::Destinations: return "destinations";
     case Section::Rundown: return "rundown";
     case Section::AutoAdvance: return "autoAdvance";
     case Section::Mixer: return "mixer";

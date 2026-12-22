@@ -17,6 +17,8 @@
 
 #include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/render/output_window.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -33,6 +35,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTcpServer>
+#include <QTest>
 #include <QUrl>
 #include <QVariantMap>
 #include <QWebSocket>
@@ -224,6 +227,7 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     CHECK(access_of({QStringLiteral("control"), QStringLiteral("rundown")})
           == QLocale().createSeparatedList({QStringLiteral("Control"), QStringLiteral("Rundown")}));
     CHECK(access_of({QStringLiteral("library")}) == QStringLiteral("Library"));
+    CHECK(access_of({QStringLiteral("setup")}) == QStringLiteral("Setup"));
 
     // A name a token may not have is refused, in words, and nothing is made.
     for (const QString& name : {QString(), QStringLiteral("stream deck")}) {
@@ -232,13 +236,13 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
         CHECK_FALSE(refused.value(QStringLiteral("error")).toString().isEmpty());
         CHECK_FALSE(refused.contains(QStringLiteral("secret")));
     }
-    CHECK(remote.tokens().size() == 5);
+    CHECK(remote.tokens().size() == 6);
 
     // Revoked, it works no more, and saying so again is refused.
     changed.clear();
     CHECK(remote.revokeToken(id).isEmpty());
     CHECK(changed.size() == 1);
-    CHECK(remote.tokens().size() == 4);
+    CHECK(remote.tokens().size() == 5);
     CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 401);
     CHECK_FALSE(remote.revokeToken(id).isEmpty());
 }
@@ -404,6 +408,38 @@ TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "
     REQUIRE(show.mixer()->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -9.0)
                 .isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return shown("outputs", output, -9.0); }));
+}
+
+TEST_CASE("A program is sent a destination as it is switched on the console", "[app][remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(tmp.path));
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    const QString output =
+        QString::fromStdString(facade.library_show().session().outputs().front().id);
+    const QString dest = host.add_destination(output, QStringLiteral("window"));
+    const int port = free_port();
+    turn_on(facade, port);
+    RemoteController remote(facade);
+    REQUIRE(remote.running());
+    Program program(port, remote.makeToken(QStringLiteral("Rack"), {})
+                              .value(QStringLiteral("secret")).toString());
+
+    const auto shown = [&](const char* state) {
+        return program.at("patch", 0, [&](const nlohmann::json& m) {
+            const auto section = m.at("sections").find("destinations");
+            return section != m.at("sections").end()
+                   && section->at("outputs").at(0).at("destinations").at(0).at("state") == state;
+        }) < program.received.size();
+    };
+    REQUIRE(facade.library_show().destinations()->setEnabled(dest, true).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return shown("sending"); }));
+    // Its window closed at the computer: nothing else of the show changes.
+    QTest::keyClick(host.window(output), Qt::Key_Escape);
+    REQUIRE(seventhslide::test::wait_until([&] { return shown("closed"); }));
 }
 
 TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then service.opened and stack.cleared",

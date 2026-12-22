@@ -2981,7 +2981,8 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(web_remote->property("checked").toBool());
 
     // A token made is a row at once, with what it may do and no use yet.
-    const QVariantMap made = call(state, "makeToken", QStringLiteral("Lobby captions"), true, false, false).toMap();
+    const QVariantMap made = call(state, "makeToken", QStringLiteral("Lobby captions"), true, false, false,
+                                  false).toMap();
     CHECK(made.value(QStringLiteral("secret")).toString().startsWith(QStringLiteral("ss_")));
     CHECK_FALSE(made.contains(QStringLiteral("error")));
     REQUIRE(wait_until(
@@ -2990,7 +2991,8 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(visible_text_under(sheet, QStringLiteral("Never")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) == nullptr);
     // A second of the same name is refused, in words.
-    const QVariantMap again = call(state, "makeToken", QStringLiteral("lobby captions"), false, false, false).toMap();
+    const QVariantMap again = call(state, "makeToken", QStringLiteral("lobby captions"), false, false, false,
+                                   false).toMap();
     CHECK_FALSE(again.value(QStringLiteral("error")).toString().isEmpty());
     CHECK_FALSE(again.contains(QStringLiteral("secret")));
 
@@ -3053,6 +3055,10 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     CHECK_FALSE(library->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(library, "toggled"));
     CHECK(library->property("checked").toBool());
+    auto* setup = card->findChild<QQuickItem*>(QStringLiteral("tokenSetup"));
+    REQUIRE(setup != nullptr);
+    CHECK_FALSE(setup->property("checked").toBool());
+    REQUIRE(QMetaObject::invokeMethod(setup, "toggled"));
     call(card, "submit");
 
     // Made, the token shows in place of the form, with Close alone; Make
@@ -3061,7 +3067,7 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     CHECK(secret.startsWith(QStringLiteral("ss_")));
     REQUIRE(store->list().size() == 1);
     // It may do what was switched on, and no more.
-    CHECK(store->list().front().scopes == std::vector<std::string>{"read", "library"});
+    CHECK(store->list().front().scopes == std::vector<std::string>{"read", "library", "setup"});
     CHECK(card->property("open").toBool());
     REQUIRE(wait_until([&] { return visible_text_under(card, secret) != nullptr; }, 5000));
     CHECK(visible_text_under(card, QStringLiteral("Close")) != nullptr);

@@ -22,6 +22,7 @@ AppDialog {
         control.checked = false
         rundown.checked = false
         library.checked = false
+        setup.checked = false
         card.secret = ""
         card.problem = ""
         card.open = true
@@ -51,7 +52,7 @@ AppDialog {
     cardWidth: Style.modalWideW
     onAccepted: {
         const made = card.dialog.makeToken(nameField.text, control.checked, rundown.checked,
-                                           library.checked)
+                                           library.checked, setup.checked)
         card.problem = made.error || ""
         card.secret = made.secret || ""
     }
@@ -112,6 +113,17 @@ AppDialog {
             id: library
             objectName: "tokenLibrary"
             onToggled: library.checked = !library.checked
+        }
+    }
+    FormRow {
+        Layout.fillWidth: true
+        visible: !card.secret.length
+        label: qsTr("Setup")
+        hint: qsTr("Turn outputs, their destinations and Live on and off.")
+        ToggleSwitch {
+            id: setup
+            objectName: "tokenSetup"
+            onToggled: setup.checked = !setup.checked
         }
     }
     Text {

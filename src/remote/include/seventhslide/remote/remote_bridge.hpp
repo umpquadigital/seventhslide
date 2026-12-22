@@ -28,6 +28,7 @@ enum class Section {
     Show,         ///< what is true of the whole show: every output's blank and freeze
     Stacks,       ///< every stack, and what it holds
     Outputs,      ///< the outputs that are on: their blank and freeze, and the primary
+    Destinations, ///< Live, and every output with where it goes and how that is doing
     Rundown,      ///< the open service and its items
     AutoAdvance,  ///< per-stack auto-advance settings
     Mixer,        ///< the Audio Mixer: each stack's and output's level, mute and Listen
@@ -94,12 +95,16 @@ enum class Command {
     ShowClearBlankFreeze,
     ShowClear,
     ShowSetTakeFade,
+    ShowSetLive,
     // One output
     OutputBlank,
     OutputFreeze,
     OutputSetGain,
     OutputMute,
     OutputListen,
+    OutputSetOn,
+    // One destination: where an output goes
+    DestinationSetOn,
     // One stack
     StackBlank,
     StackFreeze,

@@ -354,6 +354,74 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
     return out;
 }
 
+namespace {
+
+/// What ``d`` sends to. A camera or a card goes by the name it was picked
+/// under: its name now would take listing every one.
+[[nodiscard]] QString target_name(const render::OutputWindowHost& host, const render::Destination& d)
+{
+    using Kind = render::DestinationKind;
+    if (d.kind == Kind::Window || (d.kind != Kind::Srt && d.target_key.isEmpty())) {
+        return {};
+    }
+    if (d.kind == Kind::Bmd || d.kind == Kind::Vcam) {
+        return d.label.isEmpty() ? d.target_key : d.label;
+    }
+    return host.devices().target_label(d);
+}
+
+/// ``DestinationState::state`` of ``d``.
+[[nodiscard]] QString state_of(const render::OutputWindowHost& host, const render::Destination& d,
+                               const render::OffscreenSink::Status& status)
+{
+    using Kind = render::DestinationKind;
+    if (!d.enabled) {
+        return QStringLiteral("off");
+    }
+    if (host.is_closed(d.id)) {
+        return QStringLiteral("closed");
+    }
+    // A sound device's sink stays while the device is away, and a card's
+    // while it says why it stopped.
+    const bool open = host.is_live(d);
+    if ((!open || d.kind == Kind::Audio || !status.error.isEmpty())
+        && host.devices().target_missing(d)) {
+        return QStringLiteral("missing");
+    }
+    if (host.output_is_off(d.output_id) || (!host.live() && !d.ignore_live)) {
+        return QStringLiteral("held");
+    }
+    if (d.kind == Kind::Srt && !status.stream_state.isEmpty()) {
+        return status.stream_state;
+    }
+    const bool sends = d.kind == Kind::Audio ? host.sound_state(d.id).playing : open;
+    return sends ? QStringLiteral("sending") : QStringLiteral("stopped");
+}
+
+}  // namespace
+
+std::vector<DestinationState> destination_states(const render::OutputWindowHost& host)
+{
+    const auto& all = host.registry().all();
+    const QStringList titles = host.registry().titles();
+    std::vector<DestinationState> out;
+    out.reserve(static_cast<std::size_t>(all.size()));
+    for (qsizetype i = 0; i < all.size(); ++i) {
+        const auto& d = all[i];
+        const auto status = host.sink_status(d.id);
+        out.push_back({.id = d.id,
+                       .output_id = d.output_id,
+                       .name = titles[i],
+                       .type = render::destination_kind_name(d.kind),
+                       .target = target_name(host, d),
+                       .on = d.enabled,
+                       .ignore_live = d.ignore_live,
+                       .state = state_of(host, d, status),
+                       .problem = status.error});
+    }
+    return out;
+}
+
 QVariantList destination_size_rows(QSize canvas)
 {
     QVariantList out;

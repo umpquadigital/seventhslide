@@ -168,6 +168,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     qvariant_json.cpp
     session_remote_bridge.cpp
     session_remote_bridge_mixer.cpp
+    session_remote_bridge_outputs.cpp
     session_remote_bridge_services.cpp
     session_remote_bridge_songs.cpp
     show_events.cpp

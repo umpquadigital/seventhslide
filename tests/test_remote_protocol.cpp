@@ -141,6 +141,7 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
              "readSongFiles", "importReadSongs",
              "createService", "setServiceTags", "renameServiceGroup", "deleteServiceGroup",
              "deleteMediaFolder", "renameMediaFolder", "sendOutput",
+             "destination.create", "destination.delete", "destination.update",
              // Every library tab's folder calls (FolderLibrary).
              "createFolder", "renameFolder", "deleteFolder", "moveFolder", "moveItems",
              "reorderItems", "reorderFolders", "deleteItem", "deleteItems", "duplicateItem",
@@ -626,11 +627,11 @@ TEST_CASE("Protocol: a scope is named as the schema and a token name it", "[remo
 {
     for (const protocol::Scope scope :
          {protocol::Scope::Read, protocol::Scope::Control, protocol::Scope::Rundown,
-          protocol::Scope::Library}) {
+          protocol::Scope::Library, protocol::Scope::Setup}) {
         CHECK(protocol::scope_named(protocol::scope_name(scope)) == scope);
     }
     CHECK(protocol::scope_name(protocol::Scope::Control) == "control");
-    CHECK_FALSE(protocol::scope_named("setup"));
+    CHECK_FALSE(protocol::scope_named("admin"));
     CHECK_FALSE(protocol::scope_named("Read"));
     CHECK_FALSE(protocol::scope_named(""));
 }

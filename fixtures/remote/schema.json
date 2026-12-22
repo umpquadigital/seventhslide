@@ -259,6 +259,19 @@
     {
       "args": [
         {
+          "description": "On or off.",
+          "name": "on",
+          "required": true,
+          "type": "bool"
+        }
+      ],
+      "description": "Turn the console's Live button on or off. Off, no destination sends but those that ignore it.",
+      "name": "show.setLive",
+      "scope": "setup"
+    },
+    {
+      "args": [
+        {
           "description": "The output's id.",
           "name": "output",
           "required": true,
@@ -350,6 +363,44 @@
       "description": "Hear an output's sound on this computer's Listen.",
       "name": "output.listen",
       "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off.",
+          "name": "on",
+          "required": true,
+          "type": "bool"
+        }
+      ],
+      "description": "Switch an output on or off on this computer. One output is always on.",
+      "name": "output.setOn",
+      "scope": "setup"
+    },
+    {
+      "args": [
+        {
+          "description": "The destination's id.",
+          "name": "destination",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "On or off.",
+          "name": "on",
+          "required": true,
+          "type": "bool"
+        }
+      ],
+      "description": "Switch a destination on or off. On, it takes its screen or device from any other destination.",
+      "name": "destination.setOn",
+      "scope": "setup"
     },
     {
       "args": [
@@ -2356,6 +2407,100 @@
         }
       ],
       "name": "outputs"
+    },
+    {
+      "description": "Where each output of this computer goes: its destinations, those of the outputs that are off too.",
+      "fields": [
+        {
+          "description": "The console's Live button is on: destinations that are on send.",
+          "name": "live",
+          "nullable": false,
+          "type": "bool"
+        },
+        {
+          "description": "Every output, in order.",
+          "fields": [
+            {
+              "description": "The output's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "It is switched on, on this computer.",
+              "name": "on",
+              "nullable": false,
+              "type": "bool"
+            },
+            {
+              "description": "Its destinations, in order.",
+              "fields": [
+                {
+                  "description": "The destination's id.",
+                  "name": "id",
+                  "nullable": false,
+                  "type": "string"
+                },
+                {
+                  "description": "Its name.",
+                  "name": "name",
+                  "nullable": false,
+                  "type": "string"
+                },
+                {
+                  "description": "What it is: display (a full screen), window, audio (a sound device), ndi, srt, bmd (Blackmagic) or vcam (a virtual camera).",
+                  "name": "type",
+                  "nullable": false,
+                  "type": "string"
+                },
+                {
+                  "description": "The screen, device, NDI name or SRT address it sends to; null for a window, and where none is chosen.",
+                  "name": "target",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "It is switched on.",
+                  "name": "on",
+                  "nullable": false,
+                  "type": "bool"
+                },
+                {
+                  "description": "It sends whether Live is on or off.",
+                  "name": "ignoreLive",
+                  "nullable": false,
+                  "type": "bool"
+                },
+                {
+                  "description": "How it is doing: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped.",
+                  "name": "state",
+                  "nullable": false,
+                  "type": "string"
+                },
+                {
+                  "description": "What is wrong, in words, where the stream or the card says.",
+                  "name": "problem",
+                  "nullable": true,
+                  "type": "string"
+                }
+              ],
+              "name": "destinations",
+              "nullable": false,
+              "type": "object[]"
+            }
+          ],
+          "name": "outputs",
+          "nullable": false,
+          "type": "object[]"
+        }
+      ],
+      "name": "destinations"
     },
     {
       "description": "The open service and its items.",

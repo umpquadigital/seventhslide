@@ -46,6 +46,7 @@ inline constexpr std::string_view k_scope_read = "read";
 inline constexpr std::string_view k_scope_control = "control";
 inline constexpr std::string_view k_scope_rundown = "rundown";
 inline constexpr std::string_view k_scope_library = "library";
+inline constexpr std::string_view k_scope_setup = "setup";
 
 /// The longest name a token may have, in characters.
 inline constexpr std::size_t k_longest_token_name = 64;

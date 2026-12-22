@@ -23,8 +23,8 @@ constexpr std::string_view k_secret_prefix = "ss_";
 constexpr std::size_t k_secret_length = k_secret_prefix.size() + 43;
 constexpr std::size_t k_id_bytes = 8;
 /// Every scope a token may hold, in the order a token lists them.
-constexpr std::array<std::string_view, 4> k_scopes{k_scope_read, k_scope_control, k_scope_rundown,
-                                                       k_scope_library};
+constexpr std::array<std::string_view, 5> k_scopes{k_scope_read, k_scope_control, k_scope_rundown,
+                                                       k_scope_library, k_scope_setup};
 
 [[nodiscard]] bool is_lower_hex(std::string_view text, std::size_t length)
 {

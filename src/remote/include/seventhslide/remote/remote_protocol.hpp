@@ -50,6 +50,7 @@ enum class Scope {
     Control,  ///< runs the show
     Rundown,  ///< changes services and their rundowns
     Library,  ///< changes the library's songs
+    Setup,    ///< turns outputs, their destinations and Live on and off
 };
 
 /// A scope's name in the schema and in a token (``read``).

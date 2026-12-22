@@ -140,6 +140,12 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That destination is no longer there.");
 }
 
+/// No output host: the outputs are being set up again, or are going.
+[[nodiscard]] inline QString outputs_not_running()
+{
+    return QCoreApplication::translate("Refusal", "The outputs are not running.");
+}
+
 [[nodiscard]] inline QString stack_gone()
 {
     return QCoreApplication::translate("Refusal", "That stack is no longer there.");

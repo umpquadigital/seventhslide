@@ -2824,8 +2824,19 @@ TEST_CASE("RemoteServer: a token runs only the commands its scopes grant", "[rem
     CHECK(ask(planner, "rundown.addSong", song).status == 200);
     refused(ask(planner, "song.play", song), "control");
 
+    // Every scope but Setup leaves the outputs as they are.
+    const QByteArray most =
+        fx.make_token({Scope::Control, Scope::Rundown, Scope::Library}, "Desk");
+    refused(ask(most, "show.setLive", R"({"on":false})"), "setup");
+    refused(ask(most, "output.setOn", R"({"output":"a","on":false})"), "setup");
+    refused(ask(most, "destination.setOn", R"({"destination":"a","on":false})"), "setup");
+    const QByteArray rack = fx.make_token({Scope::Setup}, "Rack");
+    CHECK(ask(rack, "show.setLive", R"({"on":false})").status == 200);
+    refused(ask(rack, "slide.next", "{}"), "control");
+
     CHECK(fx.bridge.invoked
-          == std::vector<std::string>{"bible.resolve", "slide.next", "rundown.addSong"});
+          == std::vector<std::string>{"bible.resolve", "slide.next", "rundown.addSong",
+                                      "show.setLive"});
 }
 
 TEST_CASE("RemoteServer: a browser may ask before it sends a program's request", "[remote][tokens]")
@@ -3060,6 +3071,7 @@ TEST_CASE("RemoteServer: a program is sent every section, and the web remote onl
     REQUIRE(phone.wait_greeted());
     CHECK(program.first("snapshot").at("sections").size() == all_sections().size());
     CHECK_FALSE(phone.first("snapshot").at("sections").contains("mixer"));
+    CHECK_FALSE(phone.first("snapshot").at("sections").contains("destinations"));
 
     // A change of the mixer alone, then one of everything: the phone hears of
     // the second and nothing of the first.
@@ -3075,6 +3087,7 @@ TEST_CASE("RemoteServer: a program is sent every section, and the web remote onl
     REQUIRE(wait_until([&phone] { return !phone.first("patch").is_null(); }));
     CHECK(phone.first("patch").at("sections").size() == pin_access().sections.size());
     CHECK_FALSE(phone.first("patch").at("sections").contains("mixer"));
+    CHECK_FALSE(phone.first("patch").at("sections").contains("destinations"));
 }
 
 TEST_CASE("RemoteServer: revoking a token closes its sockets and no others", "[remote][tokens]")

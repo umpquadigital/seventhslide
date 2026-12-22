@@ -23,16 +23,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-/// No output host: the outputs are being set up again, or are going.
-QString outputs_not_running()
-{
-    return DestinationsController::tr("The outputs are not running.");
-}
-
-} // namespace
-
 DestinationsController::DestinationsController(const session::Session& session, QObject* parent)
     : DestinationEditor(parent)
     , session_(session)
@@ -121,11 +111,16 @@ QVariantList DestinationsController::list(const QString& output_id)
     return destination_rows(*host_, QString::fromStdString(oc->id));
 }
 
+std::vector<DestinationState> DestinationsController::states() const
+{
+    return host_ != nullptr ? destination_states(*host_) : std::vector<DestinationState>{};
+}
+
 QVariantMap DestinationsController::add(const QString& output_id, const QString& type)
 {
     QVariantMap out;
     if (host_ == nullptr) {
-        out.insert(QStringLiteral("error"), outputs_not_running());
+        out.insert(QStringLiteral("error"), refusal::outputs_not_running());
         return out;
     }
     if (host_->preview_only()) {
@@ -152,7 +147,7 @@ QVariantMap DestinationsController::add(const QString& output_id, const QString&
 QString DestinationsController::remove(const QString& dest_id)
 {
     if (host_ == nullptr) {
-        return outputs_not_running();
+        return refusal::outputs_not_running();
     }
     if (dest_id.isEmpty() || !host_->remove_destination(dest_id)) {
         return refusal::destination_gone();
@@ -176,7 +171,7 @@ QString DestinationsController::apply_change(const QString& dest_id,
                                              Refresh refresh)
 {
     if (host_ == nullptr) {
-        return outputs_not_running();
+        return refusal::outputs_not_running();
     }
     if (dest_id.isEmpty()) {
         return refusal::destination_gone();
@@ -282,7 +277,7 @@ QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
 QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
 {
     if (host_ == nullptr) {
-        return outputs_not_running();
+        return refusal::outputs_not_running();
     }
     const auto* d = host_->registry().find(dest_id);
     if (d == nullptr) {
@@ -342,7 +337,7 @@ QString DestinationsController::setStream(const QString& dest_id, const QVariant
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
     if (d == nullptr) {
-        return host_ == nullptr ? outputs_not_running() : refusal::destination_gone();
+        return host_ == nullptr ? refusal::outputs_not_running() : refusal::destination_gone();
     }
     // Resolved first: a name the editor should not send is its own mistake,
     // not the host's last.
@@ -392,7 +387,7 @@ QString DestinationsController::setSoundLayout(const QString& dest_id, const QVa
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
     if (d == nullptr) {
-        return host_ == nullptr ? outputs_not_running() : refusal::destination_gone();
+        return host_ == nullptr ? refusal::outputs_not_running() : refusal::destination_gone();
     }
     const auto layout = sound_layout_from(changes, d->sound);
     if (!layout) {

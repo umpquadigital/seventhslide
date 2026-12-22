@@ -96,6 +96,28 @@ struct BmdKeying {
 /// run here.
 [[nodiscard]] QVariantList destination_rows(const render::OutputWindowHost& host,
                                             const QString& output_id = {});
+
+/// A destination, and how it is doing, for a client of the API.
+struct DestinationState {
+    QString id;
+    QString output_id;
+    QString name;
+    QString type;    ///< ``destination_kind_name``
+    QString target;  ///< what it sends to, as the operator knows it; empty for none
+    bool on = false;
+    bool ignore_live = false;
+    /// The first that is true: "off"; "closed" (OutputWindowHost::is_closed);
+    /// "missing", its screen or device is not there; "held" by Live or its
+    /// output being off; a stream's own (stream::state_name); "sending";
+    /// "stopped", when it should send and does not.
+    QString state;
+    QString problem;  ///< what a stream or a card says is wrong; empty for nothing
+};
+/// Every destination of ``host``, in order. Cheap enough for every change of
+/// slide, as destination_rows is not: cameras and cards are looked for only
+/// when one that is on is not running, or says something is wrong.
+[[nodiscard]] std::vector<DestinationState> destination_states(const render::OutputWindowHost& host);
+
 /// The sizes a destination of an output ``canvas`` big can be drawn at,
 /// largest first ({w, h}): the output's, then each usual height under it, as
 /// ``render::destination_send_size`` makes them. Empty for no canvas.
