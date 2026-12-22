@@ -156,7 +156,7 @@ void paint_media(QPainter& painter, const scene::SceneFrame& frame, const PaintC
         return;
     }
     paint_image_media(painter, frame, ctx);
-    paint_video_media(painter, frame, ctx.source_frames);
+    paint_video_media(painter, frame, ctx.source_frames, ctx.video_layer);
     paint_web_media(painter, frame, ctx.source_frames);
     paint_live_media(painter, frame, ctx.source_frames);
 }
@@ -696,6 +696,48 @@ void paint_layer(QPainter& painter,
 }
 
 }  // namespace
+
+const QImage* video_layer_of(const ScenePresentation& pres, int width, int height,
+                             const SceneResources& res)
+{
+    if (pres.current == nullptr) {
+        return nullptr;
+    }
+    // What moves by itself, and a video among it that is itself not changing.
+    std::size_t moving = 0;
+    const QImage* video = nullptr;
+    const auto add = [&](const LayerPresentation& layer) {
+        for (const auto* frame : {layer.current, layer.outgoing}) {
+            if (frame != nullptr) {
+                moving += layer_sources_of(*frame).size() + (scene_frame_has_clock(*frame) ? 1 : 0);
+            }
+        }
+        if (!layer.content_fading() && layer.current->mode == scene::SceneMode::Video
+            && layer.current->video) {
+            video = source_image(res.source_frames, layer.current->video->source);
+        }
+    };
+    const auto is_video = [](const scene::SceneBackground& bg) {
+        return bg.type == layout::BackgroundType::Video;
+    };
+    if (pres.background_fading()) {
+        moving += is_video(*pres.background_outgoing) || is_video(pres.incoming_background()) ? 1 : 0;
+    } else if (is_video(pres.incoming_background())) {
+        ++moving;
+        video = res.background_video_frame;
+    }
+    add(pres);
+    for (const LayerPresentation& layer : pres.below) {
+        if (layer.current != nullptr) {
+            add(layer);
+        }
+    }
+    const auto pixels = [](qint64 w, qint64 h) { return w * h; };
+    return moving == 1 && video != nullptr
+                   && pixels(video->width(), video->height()) <= pixels(width, height)
+               ? video
+               : nullptr;
+}
 
 void paint_layer_content(QPainter& painter,
                          const LayerPresentation& layer,

@@ -5,6 +5,7 @@
 // Seam: Qt Gui.
 
 #include "seventhslide/render/background_painter.hpp"
+#include "seventhslide/render/paint_context.hpp"
 #include "seventhslide/render/source_frames.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
@@ -29,6 +30,15 @@ namespace seventhslide::render {
  */
 void paint_video_media(QPainter& painter,
                        const scene::SceneFrame& frame,
-                       const SourceFrames* frames = nullptr);
+                       const SourceFrames* frames = nullptr,
+                       VideoLayer* layer = nullptr);
+
+/// Draw ``source`` of a video's ``picture`` over ``dest``, or leave a hole
+/// there when it is ``layer``'s.
+void paint_video_picture(QPainter& painter,
+                         const QRectF& dest,
+                         const QImage& picture,
+                         const QRectF& source,
+                         VideoLayer* layer);
 
 } // namespace seventhslide::render

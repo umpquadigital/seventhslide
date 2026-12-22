@@ -18,7 +18,8 @@ QRectF video_area_rect(const scene::SceneFrame& frame)
 
 void paint_video_media(QPainter& painter,
                        const scene::SceneFrame& frame,
-                       const SourceFrames* frames)
+                       const SourceFrames* frames,
+                       VideoLayer* layer)
 {
     if (frame.mode != scene::SceneMode::Video || frame.is_blank) {
         return;
@@ -46,13 +47,33 @@ void paint_video_media(QPainter& painter,
                 object_fit("contain", frame_image->width(), frame_image->height(), area.x(),
                            area.y(), area.width(), area.height());
             if (!place.empty()) {
-                painter.drawImage(QRectF(place.dst_x, place.dst_y, place.dst_w, place.dst_h),
-                                  *frame_image,
-                                  QRectF(place.src_x, place.src_y, place.src_w, place.src_h));
+                paint_video_picture(painter,
+                                    QRectF(place.dst_x, place.dst_y, place.dst_w, place.dst_h),
+                                    *frame_image,
+                                    QRectF(place.src_x, place.src_y, place.src_w, place.src_h),
+                                    layer);
             }
         }
         painter.restore();
     }
+}
+
+void paint_video_picture(QPainter& painter,
+                         const QRectF& dest,
+                         const QImage& picture,
+                         const QRectF& source,
+                         VideoLayer* layer)
+{
+    if (layer == nullptr || layer->picture != &picture) {
+        painter.drawImage(dest, picture, source);
+        return;
+    }
+    layer->target = painter.deviceTransform().mapRect(dest);
+    layer->source = source;
+    painter.save();
+    painter.setCompositionMode(QPainter::CompositionMode_Clear);
+    painter.fillRect(dest, Qt::black);
+    painter.restore();
 }
 
 } // namespace seventhslide::render

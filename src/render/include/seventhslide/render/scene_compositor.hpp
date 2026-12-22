@@ -157,6 +157,19 @@ struct SceneResources : PaintContext {
 };
 
 /**
+ * The video a window can draw itself under ``presentation`` painted at
+ * ``width`` x ``height`` with a hole for it (``PaintContext::video_layer``),
+ * from ``resources``; null when all of it must be painted as one picture.
+ *
+ * It is the top stack's background video or a stack's own, itself not
+ * changing, and the only thing in the top stack and those in ``below`` that
+ * moves by itself, a clock included. It has no more pixels than are painted:
+ * sending a larger one to the graphics would cost more than painting it.
+ */
+[[nodiscard]] const QImage* video_layer_of(const ScenePresentation& presentation, int width,
+                                           int height, const SceneResources& resources);
+
+/**
  * Paint ``presentation`` into ``painter`` over ``viewport``.
  *
  * ``fit`` places the design canvas inside the viewport. The caller owns it

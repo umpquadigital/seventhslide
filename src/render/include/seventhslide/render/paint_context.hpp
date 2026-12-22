@@ -8,7 +8,9 @@
 #include "seventhslide/render/source_frames.hpp"
 
 #include <QDateTime>
+#include <QImage>
 #include <QPainter>
+#include <QRectF>
 
 namespace seventhslide::layout {
 class QtFontFaces;
@@ -19,6 +21,17 @@ namespace seventhslide::render {
 class BackgroundImageCache;
 class EffectsCache;
 class ElementRasterCache;
+
+/// A video's picture that is not painted but left a transparent hole for: a
+/// window draws it there itself, under what is painted (``PresenterView``).
+struct VideoLayer {
+    /// That picture, by where it is; none for null.
+    const QImage* picture = nullptr;
+    /// The hole, in the paint device's pixels, and the part of the picture
+    /// that goes there. Written as the hole is made.
+    QRectF target;
+    QRectF source;
+};
 
 struct PaintContext {
     /// Decoded pictures (backgrounds, image objects, image media).
@@ -46,6 +59,8 @@ struct PaintContext {
     /// Pictures drawn elsewhere, by source: video items, web pages, live
     /// sources and video objects (``scene::video_object_key``).
     const SourceFrames* source_frames = nullptr;
+    /// The video to leave a hole for; null paints every one.
+    VideoLayer* video_layer = nullptr;
 };
 
 }  // namespace seventhslide::render

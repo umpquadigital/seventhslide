@@ -38,6 +38,7 @@
 
 #include <QColor>
 #include <QImage>
+#include <QRectF>
 #include <QRgb>
 #include <QSize>
 
@@ -69,6 +70,18 @@ struct PresenterCut {
     QRgb letterbox = 0;
 
     [[nodiscard]] bool operator==(const PresenterCut&) const noexcept = default;
+};
+
+/// What a window that draws a video itself shows: ``image``, and under it
+/// ``video``, where ``image`` has a hole for it. Without a ``video``,
+/// ``image`` is all of it.
+struct PresentedLayers {
+    QImage image;
+    QImage video;
+    /// The hole, in ``image``'s pixels, and the part of ``video`` that fills
+    /// it.
+    QRectF target;
+    QRectF source;
 };
 
 /// A destination drawing from a ScenePresenter, for as long as the handle
@@ -106,6 +119,8 @@ private:
     std::optional<std::pair<QSize, QRgb>> shape_;
     /// The part it last asked for; none when it asked for the whole output.
     std::optional<PresenterCut> cut_;
+    /// It draws a video itself (``ScenePresenter::request_layers``).
+    bool draws_video_ = false;
 };
 
 class ScenePresenter {
@@ -162,6 +177,14 @@ public:
     /// window's thread spends is taking the snapshot.
     void request(PresenterSeat& seat, QSize size, const QColor& letterbox, const OutputView& view,
                  QObject* context, std::function<void(QImage)> done);
+
+    /// ``request`` for a window that, with ``draws_video``, draws a video
+    /// itself where it can (``video_layer_of``): a new picture of the video
+    /// then paints nothing else again. A shape another seat asks for in one
+    /// picture, or cuts a part from, is painted in one for both.
+    void request_layers(PresenterSeat& seat, QSize size, const QColor& letterbox,
+                        const OutputView& view, bool draws_video, QObject* context,
+                        std::function<void(PresentedLayers)> done);
 
     /// Bumped whenever the pixels would differ. Destinations compare it against
     /// what they last delivered instead of tracking their own dirty state.
@@ -286,8 +309,11 @@ private:
     /// The sizes and letterboxes the seated destinations last asked for;
     /// none while nothing is seated.
     [[nodiscard]] std::optional<std::vector<std::pair<QSize, QRgb>>> shapes_in_use() const;
+    /// What moved the revision: anything, or only the picture of something
+    /// that plays.
+    enum class Moved { Anything, Picture };
     /// The pixels would differ: a new revision, and the watchers told.
-    void bump();
+    void bump(Moved moved = Moved::Anything);
     [[nodiscard]] bool frozen() const noexcept;
     /// Paint the latest sources' pictures from now on, but for those a frozen
     /// layer shows, which keep theirs; true when a source an unfrozen layer
@@ -303,6 +329,8 @@ private:
     std::vector<std::weak_ptr<PresenterSeat>> seats_;
 
     std::uint64_t revision_ = 1;
+    /// The last one not only for a picture (``Moved``).
+    std::uint64_t still_revision_ = 1;
     std::uint64_t next_generation_ = 1;
     /// Those ``watch`` hands out, while their holders keep them.
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
