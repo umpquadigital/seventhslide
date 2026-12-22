@@ -16,13 +16,14 @@ With it, a program can:
   media ending;
 - run commands: go to the next slide, play a song, blank an output, change
   the open service;
-- search the library;
+- search the library, and add, change and delete its songs;
 - fetch pictures of slides and media.
 
 It works the show of the library open on that computer. It does not reach
-signage programs or signage machines. Of the library, it can change only
-services: it makes, copies, names, dates, tags and deletes them, and it adds,
-moves and removes the items of the open one.
+signage programs or signage machines. Of the library, it can change services
+and songs. It makes, copies, names, dates, tags and deletes services, and
+adds, moves and removes the items of the open one. It makes, edits and
+deletes songs, but not the themes picked for them.
 
 This document describes version 1.
 
@@ -161,9 +162,10 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 | Scope | In Settings | Grants |
 |---|---|---|
-| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`). Every token has it. |
+| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `rundown.getSong`). Every token has it. |
 | `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, playing anything from the library or the rundown, opening and closing a service. |
-| `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items. |
+| `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
+| `library` | Library | Making, editing and deleting the library's songs. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
 `error` names the scope it needs ("This needs a token with the control
@@ -498,13 +500,14 @@ events with the fields of their data, with the types and descriptions that
 
 ```
 {"version": 1,
- "commands": [{"name", "description", "scope", "args": [{"name", "type", "required", "description", "values"}]}],
+ "commands": [{"name", "description", "scope", "args": [{"name", "type", "required", "description", "values", "fields"}]}],
  "sections": [{"name", "description", "fields": [{"name", "type", "nullable", "description", "fields"}]}],
  "events": [{"name", "description", "scope", "fields": [{"name", "type", "nullable", "description"}]}]}
 ```
 
-An argument has `values` only when it must be one of a few strings. A field
-has `fields` only when its value is made of fields.
+An argument has `values` only when it must be one of a few strings, and
+`fields` only when it is a list of objects: what each may hold, written as
+arguments are. A field has `fields` only when its value is made of fields.
 
 ### `GET /api/v1/state`
 
@@ -723,13 +726,14 @@ not have is an error, so a typing mistake does not go unseen. Positions
 (`line`, `index`) count from 0.
 
 The types are `int` (a whole number from -2^31 to 2^31-1, with no fraction
-or exponent: `5`, not `5.0`), `number`, `bool`, `string` and `string[]` (a
-list of strings).
+or exponent: `5`, not `5.0`), `number`, `bool`, `string`, `string[]` (a list
+of strings) and `object[]` (a list of objects). What an object may hold is
+listed under it, by its path: `authors[].name`.
 
 A command's scope says what kind of thing it does: `read` answers a question
-or moves only your own tab, `control` runs the show, and `rundown` changes
-services and their items. A token runs the commands its scopes allow
-([Scopes](#scopes)).
+or moves only your own tab, `control` runs the show, `rundown` changes
+services and their items, and `library` changes songs. A token runs the
+commands its scopes allow ([Scopes](#scopes)).
 
 ### Good to know
 
@@ -773,8 +777,9 @@ cued is heard only on the console's Listen output.
 
 **Numbers out of range.** `show.setTakeFade` takes 100 to 10000 ms,
 `stack.setAutoAdvance` and a divider's `intervalSec` 1 to 3600 seconds, and
-`stack.take` 0 to 60000 ms. A number outside is brought to the nearest end,
-not refused.
+`stack.take` 0 to 60000 ms. A song's `capo` is 0 to 11. A number outside is
+brought to the nearest end, not refused. A song's `transpose` goes round
+instead: 12 is a whole octave, so it is 0, and 13 is 1.
 
 **Playing a file, a source or a place in one.** A `filename` the library does
 not have is refused. A live source that is not there now is taken: it shows
@@ -806,6 +811,60 @@ keeps it as the computer's local time. `service.setTags` tidies the tags:
 spaces around them go, a tag given twice in any case is kept once, and a
 service has at most 24, of 40 bytes each.
 
+**Songs.** `song.create`, `song.update` and `song.delete` change the library's
+songs, and `song.get` reads one whole. In `song.update`, what is left out,
+or sent as `null`, stays as it is. To clear a text send `""`, and to clear a
+list `[]`. A list is sent whole: `authors` with one author in it leaves the
+song that one. What `song.get` answers can be sent back to `song.update`.
+`song.delete` cannot be undone.
+
+A service holds its own copy of each song in it, made when the song was
+added. `song.update` and `song.delete` change no service, and nothing that is
+live. `rundown.updateSong` changes the copy an item of the open service
+holds, and leaves the library's song. If the item is live or cued, it is
+shown again at once, at the line number it was at, so a verse added above
+that line moves the words. `rundown.getSong` reads all of the copy, but
+`rundown.updateSong` takes only its title, its words and how it is played.
+
+`lyrics` is one text. Each verse has a header before it, and the verses have
+a blank line between them:
+
+```
+---[Verse:1]---
+[G]Amazing grace, how [C]sweet the [G]sound
+That saved a wretch like me
+
+---[Chorus:1]---
+My chains are gone, I've been set free
+```
+
+The kinds are `Verse`, `Chorus`, `Pre-Chorus`, `Bridge`, `Intro`, `Ending`
+and `Other`, numbered from 1 to 99. A chord goes in square brackets before
+the syllable it falls on. Lyrics with no headers are read as verses with a
+blank line between them. A verse with a header has no blank line inside it,
+or it is refused.
+
+`verseOrder` names the verses in the order they play, by the first letter of
+their kind and their number: `V1 C1 V2 C1`. A song has lyrics and an order,
+and is refused with either empty. With headers, an order that names a verse
+the lyrics do not have is refused, so send both when you take a verse out.
+Any change is refused while the song's own two do not agree, as the song
+editor refuses to save it. An order you read can also hold `T1`, a title
+slide, and `TH1`, a change of theme. Keep them where they are, or the song
+loses them.
+
+`playSpelling` counts only while `transpose` is not 0; at 0 it is `auto`. An
+author has each type of role once, and only a translation keeps its `lang`.
+A song has at most 24 topics, of 40 bytes each, tidied as tags are.
+`comments` are the operator's own notes, which any token can read here.
+
+When someone has the song open in the song editor on the console, their Save
+writes over what you changed.
+
+**A passage's words.** `bible.resolve` answers a reference with the text of
+its verses, and shows nothing. `GET /api/v1/library/bible-verses` lists a
+chapter's.
+
 **The rundown.** The `rundown.*` commands work the open service, so open one
 first to change it. An `index` past the end adds at the end.
 `rundown.reorder` needs the id of every item. `rundown.link` needs two or
@@ -821,6 +880,39 @@ made:
 ```json
 {"service": "c41f0a9d7e2b4c5f8a6d3e1b0f9c8a7d"}
 ```
+
+`song.create` answers the id of the song it made:
+
+```json
+{"song": "5f0c1d7e9a3b4c62810f2d4e6a7b8c9d"}
+```
+
+`song.get` answers the song. `rundown.getSong` answers the same for an item's
+copy, with the item's id as `item` in place of `song`:
+
+```json
+{
+  "song": "5f0c1d7e9a3b4c62810f2d4e6a7b8c9d",
+  "title": "Amazing Grace",
+  "lyrics": "---[Verse:1]---\nAmazing grace, how sweet the sound\nThat saved a wretch like me",
+  "verseOrder": "V1",
+  "authors": [{"name": "John Newton", "roles": [{"type": "words", "lang": null}]}],
+  "songbooks": [{"name": "Hymnal", "entry": "108", "tune": "New Britain"}],
+  "copyright": "Public domain",
+  "ccliSongNumber": "22025",
+  "showCopyright": false,
+  "key": "G",
+  "transpose": 0,
+  "capo": 0,
+  "playSpelling": "auto",
+  "meter": "8.6.8.6",
+  "topics": ["Grace"],
+  "comments": null
+}
+```
+
+A text the song does not have is null, but `title` and `lyrics` are always
+strings.
 
 Each `rundown.add...` answers the ids of the items it made, in order. A folder
 of videos, sounds, Freeform items or web pages makes one for each it holds:
@@ -1168,6 +1260,81 @@ Return the books a reference being typed could mean. Scope: `read`.
 | `bible` | string | yes | The Bible's id. |
 | `reference` | string | yes | The reference, as typed so far. |
 
+### `song.get`
+
+Return a song, words and all. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `song` | string | yes | The song's id. |
+
+### `song.create`
+
+Add a song to the library. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `title` | string | yes | Its title. |
+| `lyrics` | string | yes | Its words, with a header before each verse, or a blank line between them. |
+| `verseOrder` | string | yes | The verses in the order they play: V1 C1 V2 C1. |
+| `authors` | object[] | no | Who is credited, all of them. |
+| `authors[].name` | string | yes | Their name. |
+| `authors[].roles` | object[] | no | What for. |
+| `authors[].roles[].type` | `words` or `music` or `translation` or `arrangement` or `other` | yes | The credit. |
+| `authors[].roles[].lang` | string | no | A translation's language. |
+| `songbooks` | object[] | no | The songbooks it is in, all of them. |
+| `songbooks[].name` | string | no | The book. |
+| `songbooks[].entry` | string | no | Its number in the book, as printed. |
+| `songbooks[].tune` | string | no | The tune the book sets it to. |
+| `copyright` | string | no | Its copyright line. |
+| `ccliSongNumber` | string | no | Its CCLI song number. |
+| `showCopyright` | bool | no | Whether its copyright shows on its slides. |
+| `key` | string | no | The key its chords are written in. |
+| `transpose` | int | no | How many semitones up its chords are played from how they are written; down when negative. |
+| `capo` | int | no | The fret of the capo, 0 to 11; 0 for none. |
+| `playSpelling` | `auto` or `sharps` or `flats` | no | How the key it is played in is named, when it is transposed to one with two names. |
+| `meter` | string | no | Its hymn meter. |
+| `topics` | string[] | no | Words that group songs, all of them. |
+| `comments` | string | no | Notes on it, never shown on an output. |
+
+### `song.update`
+
+Change a song of the library. What is left out stays as it is. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `song` | string | yes | The song's id. |
+| `title` | string | no | Its title. |
+| `lyrics` | string | no | Its words, with a header before each verse, or a blank line between them. |
+| `verseOrder` | string | no | The verses in the order they play: V1 C1 V2 C1. |
+| `authors` | object[] | no | Who is credited, all of them. |
+| `authors[].name` | string | yes | Their name. |
+| `authors[].roles` | object[] | no | What for. |
+| `authors[].roles[].type` | `words` or `music` or `translation` or `arrangement` or `other` | yes | The credit. |
+| `authors[].roles[].lang` | string | no | A translation's language. |
+| `songbooks` | object[] | no | The songbooks it is in, all of them. |
+| `songbooks[].name` | string | no | The book. |
+| `songbooks[].entry` | string | no | Its number in the book, as printed. |
+| `songbooks[].tune` | string | no | The tune the book sets it to. |
+| `copyright` | string | no | Its copyright line. |
+| `ccliSongNumber` | string | no | Its CCLI song number. |
+| `showCopyright` | bool | no | Whether its copyright shows on its slides. |
+| `key` | string | no | The key its chords are written in. |
+| `transpose` | int | no | How many semitones up its chords are played from how they are written; down when negative. |
+| `capo` | int | no | The fret of the capo, 0 to 11; 0 for none. |
+| `playSpelling` | `auto` or `sharps` or `flats` | no | How the key it is played in is named, when it is transposed to one with two names. |
+| `meter` | string | no | Its hymn meter. |
+| `topics` | string[] | no | Words that group songs, all of them. |
+| `comments` | string | no | Notes on it, never shown on an output. |
+
+### `song.delete`
+
+Delete a song from the library. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `song` | string | yes | The song's id. |
+
 ### `service.open`
 
 Open a service. Scope: `control`.
@@ -1419,6 +1586,28 @@ Change a divider. What is left out stays as it is. Scope: `rundown`.
 | `title` | string | no | What the divider says. |
 | `intervalSec` | int | no | How long each slide of its section stays when the section is played, in seconds: 1 to 3600. |
 | `loop` | bool | no | Its section starts again after its last item. |
+
+### `rundown.getSong`
+
+Return a song item's own copy of its song. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+
+### `rundown.updateSong`
+
+Change a song item's own copy of its song. What is left out stays as it is. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The item's id, in the open service. |
+| `title` | string | no | Its title. |
+| `lyrics` | string | no | Its words, with a header before each verse, or a blank line between them. |
+| `verseOrder` | string | no | The verses in the order they play: V1 C1 V2 C1. |
+| `transpose` | int | no | How many semitones up its chords are played from how they are written; down when negative. |
+| `capo` | int | no | The fret of the capo, 0 to 11; 0 for none. |
+| `playSpelling` | `auto` or `sharps` or `flats` | no | How the key it is played in is named, when it is transposed to one with two names. |
 
 ### `rundown.remove`
 

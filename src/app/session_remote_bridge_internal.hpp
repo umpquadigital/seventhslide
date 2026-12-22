@@ -10,17 +10,20 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/record_uids.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <QString>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app::bridge_internal {
 
@@ -123,6 +126,37 @@ inline bool sent(const nlohmann::json& args, const char* key)
 {
     const auto it = args.find(key);
     return it != args.end() && !it->is_null();
+}
+
+/// The local id of the open service's item whose uid is ``uid``, ``items``
+/// being the open service's; -1 when no item of it has that uid. An item of
+/// another service is not the open rundown's to change.
+inline std::int64_t open_item_id(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                                 const nlohmann::json& uid)
+{
+    const std::int64_t id =
+        uid.is_string() ? ids.id(k_items, uid.get_ref<const std::string&>()) : -1;
+    const bool in_service = std::ranges::any_of(
+        items, [id](const model::ServiceItem& item) { return item.item_id == id; });
+    return id >= 0 && in_service ? id : -1;
+}
+
+/// ``open_item_id`` of ``args[key]``.
+inline std::int64_t item_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                             const nlohmann::json& args, const char* key)
+{
+    const auto it = args.find(key);
+    return it != args.end() ? open_item_id(ids, items, *it) : -1;
+}
+
+/// The rundown row of the item ``args["item"]`` names; -1 for none.
+inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
+                    const nlohmann::json& args)
+{
+    const std::int64_t id = item_arg(ids, items, args, "item");
+    const auto it = std::ranges::find_if(
+        items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
+    return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
 }
 
 /// Whether the library has a file of ``kind`` named ``args["filename"]``. The

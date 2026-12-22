@@ -775,7 +775,7 @@ TEST_CASE("RemoteServer: an unknown command is refused without reaching the brid
     received.clear();
 
     client.sendTextMessage(QStringLiteral(
-        R"({"type":"cmd","id":"c9","name":"song.delete","args":{"song":"1"}})"));
+        R"({"type":"cmd","id":"c9","name":"library.erase","args":{"song":"1"}})"));
 
     REQUIRE(wait_until([&received] { return !received.empty(); }));
     REQUIRE(received[0].at("type") == "ack");
@@ -1246,12 +1246,12 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
         return body;
     };
 
-    command_says("song.delete", "{}", 404, "unknown_command");
+    command_says("library.erase", "{}", 404, "unknown_command");
     command_says("slide.goTo", "{}", 400, "invalid_args");
     // What a token may not do is said last: a name the API does not have,
     // then arguments the command does not take, whoever asks.
     const Headers reader = bearer(fx.make_token({}, "Captions PC"));
-    says(post(api("commands/song.delete"), "{}", reader), 404, "unknown_command");
+    says(post(api("commands/library.erase"), "{}", reader), 404, "unknown_command");
     says(post(api("commands/slide.goTo"), "{}", reader), 400, "invalid_args");
     CHECK(says(post(api("commands/slide.goTo"), R"({"line":1})", reader), 403, "forbidden")
               .at("error")
@@ -3151,7 +3151,7 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
     CHECK(phone.run("slide.next", {{"stack", nullptr}}).at("ok") == true);
     // In the API's order: a name it does not have, then arguments the
     // command does not take, before what it may not do.
-    CHECK(phone.run("song.delete").at("code") == "unknown_command");
+    CHECK(phone.run("library.erase").at("code") == "unknown_command");
     CHECK(phone.run("service.open").at("code") == "invalid_args");
     CHECK(fx.bridge.invoked
           == std::vector<std::string>{"stack.take", "slide.goTo", "slide.next"});

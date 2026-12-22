@@ -35,13 +35,21 @@ inline constexpr std::size_t k_max_client_message = std::size_t{64} * 1024;
 
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
 /// duration). A record is named by its uid, a ``String``.
-enum class ArgType { Int, Number, Bool, String, StringArray };
+enum class ArgType {
+    Int,
+    Number,
+    Bool,
+    String,
+    StringArray,
+    ObjectArray,  ///< each with ``fields``
+};
 
 /// What a command may do, which says what a client needs to be let run it.
 enum class Scope {
     Read,     ///< answers a question, or moves only the client's own tab
     Control,  ///< runs the show
     Rundown,  ///< changes services and their rundowns
+    Library,  ///< changes the library's songs
 };
 
 /// A scope's name in the schema and in a token (``read``).
@@ -57,6 +65,9 @@ struct ArgSpec {
     std::string_view description;
     /// The strings it may be; empty for any.
     std::vector<std::string_view> values{};
+    /// What each entry of an ``ObjectArray`` may hold, checked as a command's
+    /// arguments are.
+    std::vector<ArgSpec> fields{};
 };
 
 struct CommandSpec {

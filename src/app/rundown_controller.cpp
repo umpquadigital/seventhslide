@@ -14,9 +14,11 @@
 #include "song_editor_fields.hpp"
 #include "web_library_controller.hpp"
 
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/parse/song_sections.hpp>
+#include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
@@ -574,18 +576,22 @@ try {
     }
     const auto item = rows_->get(item_id);
     if (!item || item->item_type != model::k_item_type_song) {
-        return tr("That item is not a song.");
+        return refusal::not_a_song();
     }
     SongWords words;
     if (const auto err = read_song_words(title, lyrics, verse_order, words)) {
         return *err;
     }
     auto data = object_of(item->data);
+    const bool order_changed = words.verse_order != json::str_or(data, "verse_order");
     data["title"] = std::move(words.title);
     data["lyrics"] = std::move(words.lyrics);
     data["verse_order"] = std::move(words.verse_order);
     if (theme_map.isValid() && !theme_map.isNull()) {
         data["theme_map"] = song_theme_map_from_qvariant(theme_map);
+    } else if (order_changed) {
+        data["theme_map"] = theme::song_theme_map_with_order(json::object_or_empty(data, "theme_map"),
+                                                             json::str_or(data, "verse_order"));
     }
     if (play.isValid() && !play.isNull()) {
         apply_song_play(data, play.toMap());

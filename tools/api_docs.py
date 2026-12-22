@@ -37,17 +37,25 @@ def table(head: list[str], rows: list[list[str]]) -> list[str]:
     return ["", *("| " + " | ".join(row) + " |" for row in [head, ["---"] * len(head), *cells])]
 
 
+def arg_rows(args: list[dict], path: str = "") -> list[list[str]]:
+    """A row for each argument, and after a list of objects one for each thing
+    an entry may hold, named by its whole path: ``authors[].name``."""
+    rows = []
+    for arg in args:
+        name = path + arg["name"]
+        kind = " or ".join(f"`{v}`" for v in arg["values"]) if "values" in arg else arg["type"]
+        rows.append([f"`{name}`", kind, "yes" if arg["required"] else "no", arg["description"]])
+        rows += arg_rows(arg.get("fields", []), name + "[].")
+    return rows
+
+
 def commands_part(schema: dict) -> str:
     """Each command under a heading: what it does, its scope, its arguments."""
     lines: list[str] = []
     for command in schema["commands"]:
         lines += [f"### `{command['name']}`", "",
                   f"{command['description']} Scope: `{command['scope']}`."]
-        rows = []
-        for arg in command["args"]:
-            kind = " or ".join(f"`{v}`" for v in arg["values"]) if "values" in arg else arg["type"]
-            rows.append([f"`{arg['name']}`", kind, "yes" if arg["required"] else "no",
-                         arg["description"]])
+        rows = arg_rows(command["args"])
         if rows:
             lines += table(["Argument", "Type", "Required", "Meaning"], rows)
         lines.append("")

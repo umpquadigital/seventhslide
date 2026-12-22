@@ -145,6 +145,19 @@ SongThemeMap pack_song_theme_map(const nlohmann::json& arrangements, std::string
     return SongThemeMap::from_json({{"active", chosen}, {"arrangements", std::move(arrs)}});
 }
 
+nlohmann::json song_theme_map_with_order(const nlohmann::json& theme_map, std::string_view order)
+{
+    auto map = SongThemeMap::from_json(theme_map).to_json();
+    if (const auto arrangements = map.find("arrangements"); arrangements != map.end()) {
+        for (auto& arrangement : *arrangements) {
+            if (arrangement["id"] == map["active"]) {
+                arrangement["order"] = order;
+            }
+        }
+    }
+    return map;
+}
+
 std::string canonical_theme_chip_id(std::string_view token)
 {
     const auto lower = util::to_lower(token);

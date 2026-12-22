@@ -66,8 +66,8 @@ public:
     [[nodiscard]] QString tokensHeld() const;
 
     /// Make a token named ``name`` that may also do ``scopes`` ("control",
-    /// "rundown"; every token may read): ``{secret}``, the token to show
-    /// once, or ``{error}``.
+    /// "rundown", "library"; every token may read): ``{secret}``, the token
+    /// to show once, or ``{error}``.
     Q_INVOKABLE QVariantMap makeToken(const QString& name, const QStringList& scopes);
     /// Revoke token ``id``: it stops working, and its connections close.
     /// The refusal, or "".

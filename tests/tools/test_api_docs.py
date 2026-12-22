@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "tools"))
 
-from api_docs import anchor, commands_part, entries_part, field_rows, remade  # noqa: E402
+from api_docs import anchor, arg_rows, commands_part, entries_part, field_rows, remade  # noqa: E402
 
 
 def field(name, kind="string", nullable=False, **more):
@@ -38,6 +38,15 @@ DOC = ("before\n<!-- commands: made by tools/api_docs.py -->\n<!-- end of comman
 class Parts(unittest.TestCase):
     def test_an_argument_of_a_few_values_names_them(self):
         self.assertIn("| `side` | `program` or `preview` | no | Which. |", commands_part(SCHEMA))
+
+    def test_an_argument_inside_a_list_is_named_by_its_path(self):
+        name = {"name": "name", "type": "string", "required": True, "description": "N."}
+        authors = {"name": "authors", "type": "object[]", "required": False, "description": "A.",
+                   "fields": [name, SIDE]}
+        rows = arg_rows([authors])
+        self.assertEqual([row[:3] for row in rows],
+                         [["`authors`", "object[]", "no"], ["`authors[].name`", "string", "yes"],
+                          ["`authors[].side`", "`program` or `preview`", "no"]])
 
     def test_a_command_without_arguments_has_no_table(self):
         self.assertTrue(commands_part(SCHEMA).endswith("### `a.stop`\n\nStop. Scope: `control`.\n"))

@@ -82,6 +82,10 @@ private:
     /// (session_remote_bridge_services.cpp).
     [[nodiscard]] remote::CommandResult invoke_service_command(remote::Command command,
                                                                const nlohmann::json& args);
+    /// ``invoke_command`` for a song's own words and details, the library's
+    /// and a rundown item's (session_remote_bridge_songs.cpp).
+    [[nodiscard]] remote::CommandResult invoke_song_command(remote::Command command,
+                                                            const nlohmann::json& args);
     [[nodiscard]] nlohmann::json section_show() const;
     [[nodiscard]] nlohmann::json section_stacks() const;
     [[nodiscard]] nlohmann::json section_outputs() const;

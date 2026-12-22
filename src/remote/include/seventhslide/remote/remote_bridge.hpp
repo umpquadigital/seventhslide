@@ -116,6 +116,11 @@ enum class Command {
     LiveSourcePlay,
     BibleResolve,
     BibleSuggestBooks,
+    // The library's songs: read and change
+    SongGet,
+    SongCreate,
+    SongUpdate,
+    SongDelete,
     // Services
     ServiceOpen,
     ServiceClose,
@@ -147,6 +152,8 @@ enum class Command {
     RundownAddLiveSource,
     RundownAddDivider,
     RundownSetDivider,
+    RundownGetSong,
+    RundownUpdateSong,
     RundownRemove,
     RundownMove,
     RundownReorder,

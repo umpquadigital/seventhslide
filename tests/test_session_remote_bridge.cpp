@@ -32,6 +32,7 @@
 #include "web_library_controller.hpp"
 
 #include <seventhslide/db/record_uids.hpp>
+#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -1362,6 +1363,7 @@ TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][re
                     args[key] = arg.values.empty() ? "no-such-thing" : arg.values.front();
                     break;
                 case protocol::ArgType::StringArray:
+                case protocol::ArgType::ObjectArray:
                     args[key] = nlohmann::json::array();
                     break;
                 }
@@ -2052,6 +2054,217 @@ TEST_CASE("Bridge: a service made or copied does not open, and is dated and tagg
     REQUIRE(fx.run(Command::ServiceOpen, {{"service", next}}));
     CHECK(fx.titles() == titles);
     CHECK(fx.items()[0]["id"] != rundown["items"][0]["id"]);
+}
+
+namespace {
+
+/// Every detail a song has beside its title and words, as a program sends it.
+nlohmann::json every_song_detail()
+{
+    return {{"authors",
+             {{{"name", "Mary Byrne"}, {"roles", {{{"type", "translation"}, {"lang", "en"}}}}},
+              {{"name", "Eleanor Hull"}, {"roles", {{{"type", "words"}, {"lang", nullptr}}}}}}},
+            {"songbooks",
+             {{{"name", "Hymnal"}, {"entry", "547"}, {"tune", "Slane"}},
+              {{"name", nullptr}, {"entry", "12a"}, {"tune", nullptr}}}},
+            {"copyright", "Public domain"},
+            {"ccliSongNumber", "30639"},
+            {"showCopyright", true},
+            {"key", "Eb"},
+            {"transpose", 3},
+            {"capo", 2},
+            {"playSpelling", "flats"},
+            {"meter", "10.10.9.10"},
+            {"topics", {"Prayer", "Trust"}},
+            {"comments", "Quiet last verse."}};
+}
+
+}  // namespace
+
+TEST_CASE("Bridge: a song is made with all its details, and read back as it was sent",
+          "[app][remote][bridge][other-clients][songs]")
+{
+    namespace refusal = seventhslide::app::refusal;
+    SampleFixture fx;
+    auto sent = every_song_detail();
+    sent["title"] = " Be Thou My Vision (new) ";
+    sent["lyrics"] = "---[Verse:1]---\n[Eb]Be Thou my vision\n\n---[Verse:2]---\nBe Thou my wisdom";
+    sent["verseOrder"] = "V2 V1";
+    const int songs_before = fx.facade.library()->songs()->rowCount();
+    const auto made = fx.bridge.invoke(Command::SongCreate, sent);
+    INFO(made.error);
+    REQUIRE(made.ok);
+    const auto id = made.data.at("song");
+    CHECK(id.get<std::string>().size() == 32);
+    // On the console's list at once.
+    CHECK(fx.facade.library()->songs()->rowCount() == songs_before + 1);
+
+    const auto read = fx.bridge.invoke(Command::SongGet, {{"song", id}});
+    REQUIRE(read.ok);
+    auto expected = sent;
+    expected["song"] = id;
+    expected["title"] = "Be Thou My Vision (new)";
+    CHECK(read.data == expected);
+
+    // What was read can be sent back, and changes nothing.
+    REQUIRE(fx.run(Command::SongUpdate, read.data));
+    CHECK(fx.bridge.invoke(Command::SongGet, {{"song", id}}).data == read.data);
+
+    // With its words alone, the rest is nothing: null, or an empty list.
+    const auto bare = fx.bridge.invoke(Command::SongCreate,
+                                       {{"title", "Doxology"},
+                                        {"lyrics", "---[Verse:1]---\nPraise God"},
+                                        {"verseOrder", "V1"}});
+    REQUIRE(bare.ok);
+    CHECK(fx.bridge.invoke(Command::SongGet, {{"song", bare.data["song"]}}).data
+          == nlohmann::json{{"song", bare.data["song"]},
+                            {"title", "Doxology"},
+                            {"lyrics", "---[Verse:1]---\nPraise God"},
+                            {"verseOrder", "V1"},
+                            {"authors", nlohmann::json::array()},
+                            {"songbooks", nlohmann::json::array()},
+                            {"copyright", nullptr},
+                            {"ccliSongNumber", nullptr},
+                            {"showCopyright", false},
+                            {"key", nullptr},
+                            {"transpose", 0},
+                            {"capo", 0},
+                            {"playSpelling", "auto"},
+                            {"meter", nullptr},
+                            {"topics", nlohmann::json::array()},
+                            {"comments", nullptr}});
+
+    // What the song editor refuses is refused here, and nothing is made.
+    const int songs = fx.facade.library()->songs()->rowCount();
+    CHECK_FALSE(fx.run(Command::SongCreate, {{"title", "  "}}));
+    CHECK_FALSE(fx.run(Command::SongCreate, {{"title", "A"},
+                                             {"lyrics", "---[Verse:1]---\nWords"},
+                                             {"verseOrder", "V1 C1"}}));
+    CHECK_FALSE(fx.run(Command::SongCreate,
+                       {{"title", "A"}, {"lyrics", "---[Verse:1]---\nOne\n\nTwo"}}));
+    CHECK(fx.facade.library()->songs()->rowCount() == songs);
+    CHECK(fx.bridge.invoke(Command::SongGet, {{"song", k_unknown_uid}}).error
+          == refusal::song_gone().toStdString());
+}
+
+TEST_CASE("Bridge: song.update changes what it is sent, and leaves the rest",
+          "[app][remote][bridge][other-clients][songs]")
+{
+    namespace refusal = seventhslide::app::refusal;
+    SampleFixture fx;
+    auto* library = fx.facade.library();
+    // A song with a theme change, which this API does not name.
+    const auto before = library->song(fx.lib.first_song).value();
+    const nlohmann::json themes{
+        {"active", "a1"},
+        {"arrangements",
+         {{{"id", "a1"}, {"name", "Default"}, {"order", "TH1 V1 V2"}, {"chips", {{"TH1", nlohmann::json::object()}}}},
+          {{"id", "a2"}, {"name", "Short"}, {"order", "V1"}, {"chips", nlohmann::json::object()}}}}};
+    fx.facade.song_repo()->set_theme_maps({{fx.lib.first_song, themes}});
+    const auto id = record_uid(fx.facade, "songs", fx.lib.first_song);
+    const auto song = [&] { return library->song(fx.lib.first_song).value(); };
+
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", id}, {"copyright", "Olney Hymns, 1779"}}));
+    auto expected = before;
+    expected.theme_map = themes;
+    expected.copyright = "Olney Hymns, 1779";
+    CHECK(song() == expected);
+
+    // A null leaves it, an empty text or list clears it.
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", id}, {"comments", nullptr}, {"topics", nullptr}}));
+    CHECK(song() == expected);
+    REQUIRE(fx.run(Command::SongUpdate,
+                   {{"song", id}, {"comments", ""}, {"topics", nlohmann::json::array()}}));
+    expected.comments.clear();
+    expected.topics.clear();
+    CHECK(song() == expected);
+
+    // A song keeps its lyrics and its order: neither can be cleared.
+    CHECK_FALSE(fx.run(Command::SongUpdate, {{"song", id}, {"lyrics", ""}}));
+    CHECK_FALSE(fx.run(Command::SongUpdate, {{"song", id}, {"verseOrder", ""}}));
+    CHECK(song() == expected);
+
+    // An order goes to the arrangement in use too, where the song editor
+    // would find the old one again.
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", id}, {"verseOrder", "V2"}}));
+    CHECK(song().verse_order == "V2");
+    CHECK(song().theme_map["arrangements"][0]["order"] == "V2");
+    CHECK(song().theme_map["arrangements"][0]["chips"].contains("TH1"));
+    CHECK(song().theme_map["arrangements"][1]["order"] == "V1");
+
+    // Lyrics are checked with the order the song has.
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", id}, {"verseOrder", "V2 V1"}}));
+    const auto words = song().lyrics;
+    CHECK_FALSE(fx.run(Command::SongUpdate, {{"song", id}, {"lyrics", "---[Verse:1]---\nWords"}}));
+    CHECK(song().lyrics == words);
+    // Windows' line breaks are line breaks.
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", id},
+                                         {"lyrics", "---[Verse:1]---\r\nOne\r\n\r\n---[Chorus:1]---\r\nTwo"},
+                                         {"verseOrder", "C1 V1"}}));
+    CHECK(song().lyrics == "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo");
+
+    // The service's own copy is as it was.
+    CHECK(fx.bridge.invoke(Command::RundownGetSong, {{"item", fx.item_id("Amazing Grace")}})
+              .data["lyrics"]
+          == before.lyrics);
+
+    REQUIRE(fx.run(Command::SongDelete, {{"song", id}}));
+    CHECK_FALSE(library->song(fx.lib.first_song));
+    CHECK(fx.titles()[0] == "Amazing Grace");
+    for (const auto command : {Command::SongUpdate, Command::SongDelete}) {
+        CHECK(fx.bridge.invoke(command, {{"song", id}}).error == refusal::song_gone().toStdString());
+    }
+}
+
+TEST_CASE("Bridge: a song item's own copy is read and changed, live or not",
+          "[app][remote][bridge][other-clients][songs]")
+{
+    namespace refusal = seventhslide::app::refusal;
+    SampleFixture fx;
+    const auto library_song = fx.facade.library()->song(fx.lib.first_song).value();
+    const auto grace = fx.items()[0]["id"];
+    const auto copy = [&fx](const nlohmann::json& item) {
+        const auto read = fx.bridge.invoke(Command::RundownGetSong, {{"item", item}});
+        REQUIRE(read.ok);
+        return read.data;
+    };
+    const auto before = copy(grace);
+    CHECK(before["item"] == grace);
+    CHECK(before["title"] == "Amazing Grace");
+    CHECK(before["authors"][0]["name"] == "John Newton");
+    CHECK_FALSE(before.contains("themeMap"));
+
+    // Live at its second line, it is shown again there.
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"line", 1}}));
+    auto lyrics = before["lyrics"].get<std::string>();
+    const std::string typed = "That saved a wretch like me";
+    lyrics.replace(lyrics.find(typed), typed.size(), "That saved and set me free");
+    REQUIRE(fx.run(Command::RundownUpdateSong,
+                   {{"item", grace}, {"lyrics", lyrics}, {"transpose", -2}, {"capo", 40}}));
+    CHECK(fx.bridge.program()["line"] == 1);
+    CHECK(fx.bridge.program()["slideText"]["text"].get<std::string>().find("set me free")
+          != std::string::npos);
+    auto expected = before;
+    expected["lyrics"] = lyrics;
+    expected["transpose"] = -2;
+    expected["capo"] = 11;
+    CHECK(copy(grace) == expected);
+    CHECK(fx.facade.library()->song(fx.lib.first_song).value() == library_song);
+
+    REQUIRE(fx.run(Command::RundownUpdateSong, {{"item", grace}, {"title", "Grace"}}));
+    CHECK(fx.titles()[0] == "Grace");
+    CHECK_FALSE(fx.run(Command::RundownUpdateSong, {{"item", grace}, {"verseOrder", "B1"}}));
+
+    const auto divider = fx.items()[2]["id"];
+    for (const auto command : {Command::RundownGetSong, Command::RundownUpdateSong}) {
+        CHECK(fx.bridge.invoke(command, {{"item", divider}}).error
+              == refusal::not_a_song().toStdString());
+        CHECK(fx.bridge.invoke(command, {{"item", k_unknown_uid}}).error
+              == refusal::service_item_gone().toStdString());
+    }
+    REQUIRE(fx.run(Command::ServiceClose));
+    CHECK(fx.bridge.invoke(Command::RundownGetSong, {{"item", grace}}).error
+          == refusal::no_service_open().toStdString());
 }
 
 TEST_CASE("Bridge: items are pinned to a stack and linked to play together",

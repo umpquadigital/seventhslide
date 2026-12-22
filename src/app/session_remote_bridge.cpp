@@ -1009,6 +1009,15 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return CommandResult::good(nlohmann::json{{"books", std::move(books)}});
     }
 
+    // Songs read and changed (session_remote_bridge_songs.cpp).
+    case Command::SongGet:
+    case Command::SongCreate:
+    case Command::SongUpdate:
+    case Command::SongDelete:
+    case Command::RundownGetSong:
+    case Command::RundownUpdateSong:
+        return invoke_song_command(command, a);
+
     // Services, their sections and the rundown (session_remote_bridge_services.cpp).
     case Command::ServiceOpen:
     case Command::ServiceClose:

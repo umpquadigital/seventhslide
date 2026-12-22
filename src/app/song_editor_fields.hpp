@@ -35,7 +35,7 @@ void apply_song_play(nlohmann::json& data, const QVariantMap& play);
 [[nodiscard]] nlohmann::json song_theme_map_from_qvariant(const QVariant& v);
 
 /// The words of a song as the editor sends them: the title and verse order
-/// trimmed, the lyrics as typed.
+/// trimmed, the lyrics as typed, each line break a ``\n``.
 struct SongWords {
     std::string title;
     std::string lyrics;

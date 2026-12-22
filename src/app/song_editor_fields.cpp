@@ -83,7 +83,12 @@ std::optional<QString> read_song_words(const QString& title,
                                        SongWords& out)
 {
     out.title = title.trimmed().toStdString();
-    out.lyrics = lyrics.toStdString();
+    // Headers and verses are told apart by "\n" (parse_verses). Another
+    // program's text may have a line break of Windows' or an old Mac's.
+    QString words = lyrics;
+    words.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    words.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    out.lyrics = words.toStdString();
     out.verse_order = verse_order.trimmed().toStdString();
     if (out.title.empty()) {
         return QCoreApplication::translate("SongEditor", "Type a title.");
