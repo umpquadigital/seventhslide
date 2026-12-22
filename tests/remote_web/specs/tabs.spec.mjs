@@ -2,7 +2,7 @@
 // the strip's arrow Browser and Live; each plays, and the Controller shows
 // what it is playing.
 
-import { exactly, expect, test } from '../harness/test.mjs';
+import { expect, test } from '../harness/test.mjs';
 
 test('the strip shows five tabs, and its arrow the rest', async ({ remote }) => {
   const shown = remote.libraryTabs.locator('.tab-page:not([inert]) .tab-btn');
@@ -62,8 +62,8 @@ test('Live lists the sources, and one plays', async ({ remote, observer }) => {
   // The stream is kept by the library; the list comes as it is read again.
   const stream = remote.libraryRow('Overflow room');
   await expect(stream).toBeVisible({ timeout: 8_000 });
-  // Grouped by kind, as on the console.
-  await expect(remote.libraryList.locator('.lib-group-head')).toHaveText([exactly('Stream')]);
+  // Its kind on its second line, as on the console.
+  await expect(stream.locator('.row-sub')).toHaveText('Stream');
 
   await stream.dblclick();
   await observer.waitFor((s) => s.session.liveSourceMode, 'the source live');

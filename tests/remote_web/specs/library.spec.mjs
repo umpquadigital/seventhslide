@@ -72,3 +72,23 @@ test('a search finds what the console finds: more than one word, and lyrics', as
   await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
   await expect(remote.libraryRows.locator('.row-sub.is-lyric')).toHaveText('That saved a wretch like me');
 });
+
+test('a live source shows its still, and its glyph while its picture is lost', async ({ remote }) => {
+  const source = (name, signal) => ({
+    kind: 'ndi', key: `ndi:${name}`, name, url: '', kindLabel: 'NDI', detail: '720p', signal,
+  });
+  await remote.page.route(/\/api\/library\/live\?/, (route) => route.fulfill({
+    json: { rows: [source('Camera 1', 'ok'), source('Camera 2', 'lost')], total: 2 },
+  }));
+  await remote.page.route(/\/api\/live-thumb\//, (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>',
+  }));
+  await remote.showLibrary('Live');
+  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Camera 1', 'Camera 2']);
+  await expect(remote.libraryRows.nth(0).locator('.row-sub')).toHaveText('NDI, 720p');
+  await expect(remote.libraryRows.nth(0).locator('img')).toBeVisible();
+  await expect(remote.libraryRows.nth(0).locator('.ic')).toHaveCount(0);
+  await expect(remote.libraryRows.nth(1).locator('.ic')).toBeVisible();
+  await expect(remote.libraryRows.nth(1).locator('img')).toHaveCount(0);
+});

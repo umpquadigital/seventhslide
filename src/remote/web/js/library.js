@@ -309,7 +309,7 @@ export function renderLibrary({ top = false } = {}) {
 
   if (lib.folder >= 0 && !(lib.queries[lib.kind] || '').trim()) list.appendChild(parentRow());
   if (!lib.rows.length) list.appendChild(emptyNote(emptyText()));
-  else list.append(...rowsWithHeads(lib.rows, null));
+  else list.append(...lib.rows.map(entryRow));
 
   // The end of what has been read: in view (or nearly), the next page.
   const end = el('div', 'lib-more');
@@ -324,21 +324,6 @@ export function renderLibrary({ top = false } = {}) {
   syncMore();
 }
 
-/* ``rows`` drawn, a heading before each kind where the tab groups them (the
-   Live tab: NDI, capture devices, streams). ``last`` is the row before. */
-function rowsWithHeads(rows, last) {
-  const out = [];
-  let group = last && last.kindLabel;
-  for (const row of rows) {
-    if (tab().live && row.kindLabel && row.kindLabel !== group) {
-      group = row.kindLabel;
-      out.push(el('div', 'lib-group-head', group));
-    }
-    out.push(entryRow(row));
-  }
-  return out;
-}
-
 /* A page read: its rows go on the end of the list. */
 function appendRows(rows) {
   const end = $('libMore');
@@ -346,8 +331,7 @@ function appendRows(rows) {
     renderLibrary();
     return;
   }
-  const last = lib.rows[lib.rows.length - rows.length - 1] || null;
-  end.before(...rowsWithHeads(rows, last));
+  end.before(...rows.map(entryRow));
   syncMore();
 }
 
@@ -383,14 +367,14 @@ function syncMore() {
    is a second line under ``title`` (``subCls`` its own class). It is the
    library's chosen row unless ``isChosen`` and ``choose`` say otherwise. */
 export function makeRow({
-  cls, thumb, title, sub, subCls, key, activate,
+  cls = '', thumb, title, sub, subCls, key, activate,
   isChosen = () => lib.sel === key,
   choose = () => {
     lib.sel = key;
     paintSelection();
   },
 }) {
-  const row = el('div', `list-item ${cls}` + (isChosen() ? ' marquee-selected' : ''));
+  const row = el('div', `list-item ${cls}` + (sub ? ' lib-tall' : '') + (isChosen() ? ' marquee-selected' : ''));
   row.dataset.key = key;
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', String(isChosen()));
@@ -458,7 +442,6 @@ function parentRow() {
 function songRow(row) {
   // Found by a lyric line, the song says which, as the console's list does.
   return makeRow({
-    cls: 'lib-song',
     title: row.title,
     sub: row.matchedLine || row.authors || '',
     subCls: row.matchedLine ? 'is-lyric' : '',
@@ -513,25 +496,19 @@ function webRow(row) {
 // Each kind of live source's glyph while it has no still.
 const LIVE_GLYPHS = { ndi: 'ndi', device: 'video', decklink: 'bmd', stream: 'cast' };
 
-/* A live source: its still, its signal by its name, and its detail. A
-   stream is called by its address, the rest by name. */
+/* A live source: its still (its glyph while its picture is lost), its
+   kind and its detail. A stream is called by its address, the rest by name. */
 function liveRow(row) {
   const name = row.kind === 'stream' ? row.url : row.name;
-  const source = makeRow({
+  return makeRow({
     cls: 'lib-media lib-live',
-    thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast',
+    thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast', row.signal === 'lost' ? '' :
       `/api/live-thumb/${encodeURIComponent(row.key)}?w=160&r=${state.boot}-${row.thumbRev || 0}`),
     title: row.name,
-    sub: row.detail || '',
+    sub: [row.kindLabel, row.detail].filter(Boolean).join(', '),
     key: `live:${row.key}`,
     activate: () => send('playLiveSource', { kind: row.kind, name }),
   });
-  if (row.signal) {
-    const dot = el('span', 'signal-dot' + (row.signal === 'lost' ? ' is-lost' : ''));
-    dot.title = row.signal === 'lost' ? 'No picture' : 'Picture coming';
-    source.querySelector('.row-title').prepend(dot);
-  }
-  return source;
 }
 
 function paintSelection() {
