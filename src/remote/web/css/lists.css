@@ -199,7 +199,7 @@
 
 /* --- Library rows ----------------------------------------------------------
    A media row: a 16:9 box for its picture or glyph, then its title. */
-.list-item.lib-media { gap: 8px; padding-left: 8px; }
+.list-item.lib-media { gap: 10px; padding-left: 10px; }
 .lib-thumb-box {
   position: relative;
   display: flex;
@@ -219,35 +219,23 @@
 .lib-thumb-box .ic-parent { color: var(--parent-glyph); }
 .list-item.playing .lib-thumb-box .ic { color: var(--text-strong); }
 
-/* A row of two lines: its title over its second line. */
-.lib-two-line { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.lib-two-line .row-title { flex: none; }
-.lib-two-line .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* A song: its title over its authors, or the lyric line it was found by. */
-.list-item.lib-song { padding-top: 7px; padding-bottom: 7px; }
-.lib-song .lib-two-line { gap: 3px; }
-.list-item.lib-song .row-title { color: var(--text-bright); font-weight: 600; }
-.list-item.lib-song .row-sub { color: var(--text-caption); }
-.list-item.lib-song .row-sub.is-lyric { font-style: italic; }
-.list-item.lib-song.marquee-selected .row-title { color: var(--text-strong); }
-.list-item.lib-song.marquee-selected .row-sub { color: var(--text-soft); }
-
-/* A live source: its signal by its name, its detail under it. */
-.lib-live .lib-two-line .row-title { display: flex; align-items: center; gap: 6px; }
-.list-item.lib-live { min-height: var(--list-row-tall-h); }
-.list-item.lib-live .lib-thumb-box { width: 64px; height: 36px; }
-.signal-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--signal-ok); }
-.signal-dot.is-lost { background: var(--signal-lost); }
-.lib-group-head {
-  padding: 8px 4px 4px;
+/* A song or a live source: its title over its second line (a song's authors,
+   or the lyric line it was found by), when it has one. */
+.lib-two-line { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.list-item.lib-tall { min-height: var(--list-row-tall-h); }
+.list-item .lib-two-line .row-title { flex: none; color: var(--text-bright); font-weight: 600; }
+.list-item .lib-two-line .row-sub {
+  overflow: hidden;
   color: var(--text-caption);
-  font-size: var(--font-caption);
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.lib-group-head:first-child { padding-top: 2px; }
+.lib-two-line .row-sub.is-lyric { font-style: italic; }
+.list-item.marquee-selected .lib-two-line .row-title { color: var(--text-strong); }
+.list-item.marquee-selected .lib-two-line .row-sub { color: var(--text-soft); }
+
+/* A live source's still, larger than a media row's. */
+.list-item.lib-live .lib-thumb-box { width: 57px; height: 32px; }
 
 /* The end of what has been read: the next page is asked for near it. */
 .lib-more {
