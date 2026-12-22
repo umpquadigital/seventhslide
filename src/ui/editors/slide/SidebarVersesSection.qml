@@ -1,14 +1,14 @@
 import QtQuick
 import SeventhSlide
 
-// A theme's passage box: citations
+// A theme's passage box: its verse numbers and how its verses break into slides.
 SidebarSection {
     id: sec
     required property var side // SlideSidebar
     visible: sec.side.passage
     dialog: sec.side.dialog
-    sectionId: "citations"
-    title: qsTr("Citations")
+    sectionId: "verses"
+    title: qsTr("Verses")
     SidebarRow {
         label: qsTr("Verse numbers")
         SidebarToggle {
@@ -90,6 +90,27 @@ SidebarSection {
             dialog: sec.dialog
             from: "setting"
             prop: "bible_fluid_verses"
+        }
+    }
+    SidebarRow {
+        visible: breaks.options.length > 1
+        label: qsTr("Slide breaks")
+        SidebarSlideBreaks {
+            id: breaks
+            objectName: "sideBibleBreaks"
+            dialog: sec.dialog
+        }
+    }
+    SidebarRow {
+        visible: breaks.mode === "output"
+        label: qsTr("Output")
+        SidebarChoice {
+            objectName: "sideBibleBreaksOutput"
+            dialog: sec.dialog
+            from: "setting"
+            prop: "slide_breaks_from"
+            fieldWidth: 130
+            options: breaks.outputs
         }
     }
 }

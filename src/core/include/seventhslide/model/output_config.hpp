@@ -80,9 +80,6 @@ struct OutputConfig {
     bool exempt_from_global_freeze = false;
     /// One of ``k_output_icons``.
     std::string icon{k_default_output_icon};
-    /// The ``id`` of the output whose slide breaks this one shows, or empty
-    /// when it breaks slides its own way. Not written when empty.
-    std::string slide_breaks_from;
     /// How an audio item's sound comes and goes here, unless its service row
     /// says otherwise (``resolve_audio_fades``). Not a theme's: sound has no
     /// look.

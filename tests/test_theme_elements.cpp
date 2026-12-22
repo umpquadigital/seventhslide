@@ -525,6 +525,37 @@ TEST_CASE("A theme holds what a live source shows once its signal is lost", "[th
     }
 }
 
+TEST_CASE("A theme's slides break to fit, by count or as another output's", "[theme][json][slide_breaks]")
+{
+    using seventhslide::theme::read_theme_behavior;
+    using seventhslide::theme::set_slide_breaks;
+    using seventhslide::theme::SlideBreaks;
+    nlohmann::json style = nlohmann::json::object();
+    CHECK(read_theme_behavior(style).slide_breaks() == SlideBreaks::Fit);
+    set_slide_breaks(style, SlideBreaks::Fixed);
+    CHECK(read_theme_behavior(style).slide_breaks() == SlideBreaks::Fixed);
+    CHECK(read_theme_behavior(style).follow_lines == seventhslide::theme::k_default_follow_lines);
+
+    // Another output's slides have no count of their own; it is kept for Fixed.
+    style["follow_lines"] = 3;
+    set_slide_breaks(style, SlideBreaks::Output, "out-main");
+    CHECK(read_theme_behavior(style).slide_breaks() == SlideBreaks::Output);
+    CHECK(read_theme_behavior(style).slide_breaks_from == "out-main");
+    CHECK(read_theme_behavior(style).follow_lines == 0);
+    set_slide_breaks(style, SlideBreaks::Fixed);
+    CHECK(read_theme_behavior(style).follow_lines == 3);
+    CHECK(read_theme_behavior(style).slide_breaks_from.empty());
+
+    set_slide_breaks(style, SlideBreaks::Fit);
+    CHECK(style == nlohmann::json::object());
+
+    for (const auto breaks : {SlideBreaks::Fit, SlideBreaks::Fixed, SlideBreaks::Output}) {
+        CHECK(seventhslide::theme::slide_breaks_from_string(seventhslide::theme::to_string(breaks))
+              == breaks);
+    }
+    CHECK(seventhslide::theme::slide_breaks_from_string("other") == SlideBreaks::Fit);
+}
+
 TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[theme][elements][json]")
 {
     using seventhslide::theme::ChordShapes;

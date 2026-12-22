@@ -913,6 +913,8 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
         {QStringLiteral("live_signal_loss"), QString::fromUtf8(theme::to_string(b.live_signal_loss))},
         {QStringLiteral("prevent_mixed_active"), b.prevent_mixed_active},
         {QStringLiteral("show_title_slides"), b.show_title_slides},
+        {QStringLiteral("slide_breaks"), QString::fromUtf8(theme::to_string(b.slide_breaks()))},
+        {QStringLiteral("slide_breaks_from"), QString::fromStdString(b.slide_breaks_from)},
         {QStringLiteral("title_slide_show_lines"), b.title_slide_show_lines},
         {QStringLiteral("verse_gap"), b.verse_gap},
         {QStringLiteral("background_type"), QString::fromUtf8(layout::to_string(bg.type))},

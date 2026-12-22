@@ -10,16 +10,39 @@ SidebarSection {
     sectionId: "lines"
     title: qsTr("Lines")
     SidebarRow {
-        label: qsTr("Follow lines")
+        label: qsTr("Slide breaks")
+        SidebarSlideBreaks {
+            id: breaks
+            objectName: "sideSongBreaks"
+            dialog: sec.dialog
+            countable: true
+        }
+    }
+    SidebarRow {
+        visible: breaks.mode === "output"
+        label: qsTr("Output")
+        SidebarChoice {
+            objectName: "sideSongBreaksOutput"
+            dialog: sec.dialog
+            from: "setting"
+            prop: "slide_breaks_from"
+            fieldWidth: 130
+            options: breaks.outputs
+        }
+    }
+    SidebarRow {
+        visible: breaks.mode === "fixed"
+        label: qsTr("Lines per slide")
         SidebarNumber {
             objectName: "sideFollowLines"
             dialog: sec.dialog
             from: "setting"
             prop: "follow_lines"
+            minValue: 1
         }
     }
     SidebarRow {
-        visible: sec.side.following
+        visible: breaks.mode === "fixed"
         label: qsTr("Only show these lines")
         SidebarToggle {
             objectName: "sideActiveLinesOnly"
@@ -49,6 +72,7 @@ SidebarSection {
         }
     }
     SidebarRow {
+        visible: breaks.mode === "fixed"
         label: qsTr("No mixed tops")
         SidebarToggle {
             objectName: "sideNoMixedTops"

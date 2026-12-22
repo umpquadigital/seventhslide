@@ -165,7 +165,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideSidebar.qml
         editors/slide/SidebarLyricLinesSection.qml
         editors/slide/SidebarChordsSection.qml
-        editors/slide/SidebarCitationsSection.qml
+        editors/slide/SidebarVersesSection.qml
         editors/slide/SidebarFillSection.qml
         editors/slide/SidebarOutlineSection.qml
         editors/slide/SidebarEffectsSection.qml
@@ -188,6 +188,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SidebarToggle.qml
         editors/slide/SidebarColor.qml
         editors/slide/SidebarChoice.qml
+        editors/slide/SidebarSlideBreaks.qml
         editors/slide/SidebarStyle.qml
         editors/slide/FieldsWindow.qml
         editors/slide/RibbonBar.qml

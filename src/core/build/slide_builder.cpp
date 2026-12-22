@@ -297,6 +297,48 @@ void extend_follow_across_theme_segments(
     return rt;
 }
 
+/**
+ * Per output, the index of the one whose slides it shows, or -1 where it
+ * breaks its own.
+ *
+ * ``themes`` are the outputs' themes for one run of the content, and ``shows``
+ * whether one shows its words. A theme's ``slide_breaks_from`` may name an
+ * output whose own theme names a third: the last of such a chain that shows its
+ * words leads. A chain that loops has no lead, nor has a theme that names no
+ * output in ``outputs`` (one off on this computer is not built).
+ */
+[[nodiscard]] std::vector<int> slide_break_leads(
+    const std::vector<model::OutputConfig>& outputs,
+    const std::vector<const theme::ResolvedTheme*>& themes,
+    bool (*shows)(const theme::ResolvedTheme&))
+{
+    const auto named_by = [&](std::size_t i) {
+        const auto& id = themes[i]->behavior.slide_breaks_from;
+        for (std::size_t o = 0; o < outputs.size(); ++o) {
+            if (o != i && !id.empty() && outputs[o].id == id) {
+                return o;
+            }
+        }
+        return outputs.size();
+    };
+    std::vector<int> out(outputs.size(), -1);
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+        int lead = -1;
+        std::size_t steps = 0;
+        for (auto at = named_by(i); at < outputs.size(); at = named_by(at)) {
+            if (++steps >= outputs.size()) {
+                lead = -1;
+                break;
+            }
+            if (shows(*themes[at])) {
+                lead = static_cast<int>(at);
+            }
+        }
+        out[i] = lead;
+    }
+    return out;
+}
+
 void build_song(SlideBuildResult& result,
                 const SlideBuildInput& input,
                 const std::vector<model::OutputConfig>& outputs,
@@ -307,6 +349,8 @@ void build_song(SlideBuildResult& result,
         build::LayoutResult layout;
         std::vector<theme::ResolvedTheme> segment_themes;
         std::vector<int> slide_segment;
+        /// Where each segment's slides start.
+        std::vector<int> first_slide;
         std::vector<layout::OverlayScene> slide_overlays;
     };
 
@@ -341,19 +385,11 @@ void build_song(SlideBuildResult& result,
     // player's cursor walks, and each line is measured once per output. The
     // chords shown are moved into the key the song is played in, or on a
     // musicians' output, the shapes played with its capo. An output showing
-    // another's slide breaks has no say in the rows.
+    // another's slides has no say in the rows.
     const build::SongChords chords{layout::song_transposition(input.song),
                                    layout::capo_shapes_transposition(input.song)};
-    // An output shows another's slides only when that one shows the lyrics,
-    // through every theme chip.
-    auto leads = slide_break_leads(outputs);
-    for (int& lead : leads) {
-        if (lead >= 0
-            && std::ranges::any_of(workings[static_cast<std::size_t>(lead)],
-                                   [](const auto& w) { return !w.theme.song.shown; })) {
-            lead = -1;
-        }
-    }
+    std::vector<std::vector<int>> leads;
+    leads.reserve(segments.size());
     std::vector<std::vector<build::LayoutResult>> segment_layouts;
     segment_layouts.reserve(segments.size());
     for (std::size_t s = 0; s < segments.size(); ++s) {
@@ -362,11 +398,15 @@ void build_song(SlideBuildResult& result,
         for (std::size_t i = 0; i < outputs.size(); ++i) {
             themes.push_back(&workings[i][s].theme);
         }
+        leads.push_back(slide_break_leads(
+            outputs, themes, [](const theme::ResolvedTheme& theme) { return theme.song.shown; }));
         segment_layouts.push_back(build::compute_song_layouts(themes, measurer, input.song.lyrics,
                                                               segments[s].verse_order, title_mode,
-                                                              chords, leads));
+                                                              chords, leads.back()));
     }
 
+    // Where each segment's rows start: every output has the same ones.
+    std::vector<std::size_t> first_row(segments.size(), 0);
     std::vector<Active> actives;
     actives.reserve(shells.size());
     for (std::size_t i = 0; i < shells.size(); ++i) {
@@ -385,6 +425,8 @@ void build_song(SlideBuildResult& result,
             }
             auto part_overlays = layout::assign_overlay_to_title_slides(part.groups, overlay);
             const int segment = static_cast<int>(a.segment_themes.size());
+            a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
+            first_row[s] = a.layout.row_lines.size();
             a.slide_segment.insert(a.slide_segment.end(), part.groups.size(), segment);
             a.slide_overlays.insert(a.slide_overlays.end(),
                                     std::make_move_iterator(part_overlays.begin()),
@@ -460,8 +502,9 @@ void build_song(SlideBuildResult& result,
         row_verse_indices.push_back(ln->verse_index);
     }
 
-    // An output showing another's slides changes slide on its rows: where it
-    // shows nothing on a row, it still goes where its lead goes.
+    // In a segment where an output shows another's slides, it changes slide on
+    // that one's rows: where it shows nothing on a row, it still goes where its
+    // lead goes. Slides never go back as the rows go on.
     std::vector<std::vector<int>> row_slides;
     row_slides.reserve(actives.size());
     for (const auto& a : actives) {
@@ -473,8 +516,21 @@ void build_song(SlideBuildResult& result,
         rt.layout = std::move(a.layout);
         rt.verse_codes = rt.layout.verse_codes;
         rt.verse_indices = row_verse_indices;
-        rt.follows_breaks = leads[i] >= 0;
-        rt.line_to_slide = row_slides[rt.follows_breaks ? static_cast<std::size_t>(leads[i]) : i];
+        rt.line_to_slide = row_slides[i];
+        for (std::size_t s = 0; s < segments.size(); ++s) {
+            const bool led = leads[s][i] >= 0;
+            const std::size_t lead = led ? static_cast<std::size_t>(leads[s][i]) : i;
+            const int shift = a.first_slide[s] - actives[lead].first_slide[s];
+            const std::size_t end = s + 1 < segments.size() ? first_row[s + 1] : rows;
+            for (std::size_t r = first_row[s]; r < end; ++r) {
+                const int before = r > 0 ? rt.line_to_slide[r - 1] : 0;
+                rt.line_to_slide[r] = std::max(before, row_slides[lead][r] + shift);
+            }
+        }
+        rt.led_slides.reserve(a.slide_segment.size());
+        for (const int segment : a.slide_segment) {
+            rt.led_slides.push_back(leads[static_cast<std::size_t>(segment)][i] >= 0);
+        }
         rt.segment_themes = std::move(a.segment_themes);
         rt.slide_style_index = std::move(a.slide_segment);
         rt.slide_overlays = std::move(a.slide_overlays);
@@ -496,14 +552,15 @@ void build_bible(SlideBuildResult& result,
         workings.push_back(working_output(base, input.selection));
     }
 
-    // An output shows another's slides only when that one shows the passage;
-    // it then has no say in how the verses are cut.
-    auto leads = slide_break_leads(outputs);
-    for (int& lead : leads) {
-        if (lead >= 0 && !workings[static_cast<std::size_t>(lead)].theme.bible.shown) {
-            lead = -1;
-        }
+    // An output that shows another's slides has no say in how the verses are
+    // cut.
+    std::vector<const theme::ResolvedTheme*> themes;
+    themes.reserve(workings.size());
+    for (const auto& working : workings) {
+        themes.push_back(&working.theme);
     }
+    const auto leads = slide_break_leads(
+        outputs, themes, [](const theme::ResolvedTheme& theme) { return theme.bible.shown; });
     std::vector<const theme::ResolvedTheme*> bible_themes;
     for (std::size_t i = 0; i < workings.size(); ++i) {
         if (workings[i].theme.bible.shown && leads[i] < 0) {
@@ -543,7 +600,7 @@ void build_bible(SlideBuildResult& result,
                 slides = build::bible_slides_following(
                     plan, lead.line_to_slide, lead.slide_count(),
                     build::bible_citation_style(working.theme).shown);
-                rt.follows_breaks = true;
+                rt.led_slides.assign(slides.slides.size(), true);
             } else {
                 slides = build::build_bible_slides_for_output(working.theme, plan, measurer);
             }
@@ -699,24 +756,6 @@ int OutputRuntime::slide_count() const noexcept
     return 0;
 }
 
-std::vector<int> slide_break_leads(const std::vector<model::OutputConfig>& outputs)
-{
-    std::vector<int> out(outputs.size(), -1);
-    for (std::size_t i = 0; i < outputs.size(); ++i) {
-        const auto& id = outputs[i].slide_breaks_from;
-        if (id.empty()) {
-            continue;
-        }
-        for (std::size_t l = 0; l < outputs.size(); ++l) {
-            if (l != i && outputs[l].id == id && outputs[l].slide_breaks_from.empty()) {
-                out[i] = static_cast<int>(l);
-                break;
-            }
-        }
-    }
-    return out;
-}
-
 void pad_line_to_slide(std::vector<int>& line_to_slide, int total_lines, int last_slide_idx)
 {
     if (total_lines < 0) {
@@ -742,6 +781,7 @@ void set_empty_slides(OutputRuntime& rt, int total_lines)
     rt.slide_overlays = {layout::OverlayScene{}};
     rt.slide_bg_overrides.clear();
     rt.compiled_slides.clear();
+    rt.led_slides.clear();
     rt.index = 0;
 }
 
@@ -786,6 +826,12 @@ SlideBuildResult build_slides(const SlideBuildInput& input,
         break;
     }
     return result;
+}
+
+bool OutputRuntime::follows_breaks(int slide_index) const
+{
+    return slide_index >= 0 && slide_index < static_cast<int>(led_slides.size())
+        && led_slides[static_cast<std::size_t>(slide_index)];
 }
 
 const theme::ResolvedTheme& OutputRuntime::theme_for_slide(int slide_index) const

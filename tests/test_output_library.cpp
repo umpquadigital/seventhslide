@@ -258,50 +258,6 @@ TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[m
     REQUIRE(OutputConfig::from_dict(stored).icon == seventhslide::model::k_default_output_icon);
 }
 
-TEST_CASE("An output takes its slide breaks only from another that breaks its own",
-          "[model][outputs]")
-{
-    using seventhslide::model::output_general;
-    using seventhslide::model::slide_break_problem;
-    std::vector<OutputConfig> outs;
-    add_output(outs, "Main");
-    add_output(outs, "Stage");
-    add_output(outs, "Band");
-    const auto main_id = outs[0].id;
-    const auto stage_id = outs[1].id;
-
-    CHECK(slide_break_problem(outs, 1, "").empty());
-    CHECK(slide_break_problem(outs, 1, stage_id) == "There is no such output to take slide breaks from.");
-    CHECK(slide_break_problem(outs, 1, "nope") == "There is no such output to take slide breaks from.");
-    CHECK(slide_break_problem(outs, 1, main_id).empty());
-
-    auto general = output_general(outs[1]);
-    general.slide_breaks_from = main_id;
-    REQUIRE(update_output_settings(outs[1], outs, 1, general).ok);
-    CHECK(outs[1].slide_breaks_from == main_id);
-
-    // No chains: not from one that follows another, nor for one followed.
-    CHECK(slide_break_problem(outs, 2, stage_id) == "Stage takes its slide breaks from another output.");
-    CHECK(slide_break_problem(outs, 0, outs[2].id) == "Stage takes its slide breaks from this output.");
-    auto band = output_general(outs[2]);
-    band.slide_breaks_from = stage_id;
-    band.icon = "tv";
-    const auto refused = update_output_settings(outs[2], outs, 2, band);
-    CHECK_FALSE(refused.ok);
-    CHECK(refused.message == "Stage takes its slide breaks from another output.");
-    CHECK(outs[2].slide_breaks_from.empty());
-    CHECK(outs[2].icon != "tv");
-
-    // A setting already held is not checked again: Stage's other settings save.
-    general = output_general(outs[1]);
-    general.icon = "tv";
-    REQUIRE(update_output_settings(outs[1], outs, 1, general).ok);
-
-    // Main gone, Stage breaks its own.
-    REQUIRE(remove_output(outs, 0).ok);
-    CHECK(outs[0].slide_breaks_from.empty());
-}
-
 TEST_CASE("A list of more outputs than a library has keeps the first of them", "[outputs]")
 {
     std::vector<OutputConfig> outputs(seventhslide::model::k_max_outputs + 6);

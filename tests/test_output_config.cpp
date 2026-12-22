@@ -24,8 +24,8 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     using seventhslide::model::k_bible_theme_keys;
     using seventhslide::model::k_media_theme_keys;
     using seventhslide::model::k_song_theme_keys;
-    REQUIRE(std::size(k_song_theme_keys) == 11);
-    REQUIRE(std::size(k_bible_theme_keys) == 3);
+    REQUIRE(std::size(k_song_theme_keys) == 12);
+    REQUIRE(std::size(k_bible_theme_keys) == 4);
     REQUIRE(std::size(k_media_theme_keys) == 3);
     // What a live source shows once its signal is lost is the media theme's.
     REQUIRE(key_in("live_signal_loss", k_media_theme_keys));
@@ -251,7 +251,7 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
         R"("category_defaults":{"song":{"bg":"g1","theme":"s1"}},)"
         R"("disabled_content_types":["video"],"enabled_stack_ids":["main","side"],)"
         R"("exempt_from_global_blank":true,"exempt_from_global_freeze":true,"icon":"tv",)"
-        R"("id":"out-1","media_themes":[],"name":"Main","slide_breaks_from":"out-0",)"
+        R"("id":"out-1","media_themes":[],"name":"Main",)"
         R"("song_themes":[{"created_at":"2026-01-02T03:04:05","id":"s1","name":"Song",)"
         R"("style":{"follow_lines":2},"tags":["a","b"]}]})";
     CHECK(OutputConfig::from_dict(nlohmann::json::parse(every_field)).to_persist_dict().dump()
@@ -290,7 +290,6 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
 
 TEST_CASE("an output writes its settings and theme libraries, and nothing else", "[model][output]")
 {
-    // Slide breaks of its own are not written (OutputConfig::slide_breaks_from).
     const auto stored = OutputConfig{}.to_persist_dict();
     std::set<std::string> written;
     for (const auto& [key, value] : stored.items()) {

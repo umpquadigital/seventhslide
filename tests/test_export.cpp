@@ -446,7 +446,7 @@ TEST_CASE("Export of one output that shows another's slide breaks draws its slid
     hall.id = "out-hall";
     hall.name = "Hall";
     seventhslide::test::set_look(hall, {{"font_size", 48}, {"height_px", 60}});
-    outputs.front().slide_breaks_from = "out-hall";
+    seventhslide::test::set_look(outputs.front(), {{"slide_breaks_from", "out-hall"}});
     outputs.push_back(hall);
     facade.set_outputs(outputs);
     auto song = two_verse_song();

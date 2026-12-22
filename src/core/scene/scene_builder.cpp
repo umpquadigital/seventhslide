@@ -457,22 +457,23 @@ void scale_body_type(theme::ResolvedTheme& to, const theme::ResolvedTheme& from,
 }
 
 /**
- * The body text ``build(theme, rewrap)`` makes. On an output showing another's
- * slides (``OutputRuntime::follows_breaks``), whose slides were not cut to
- * fit its box, a slide whose rows run past the box is built again with the
+ * The body text ``build(theme, rewrap)`` makes for slide ``slide_index``. One
+ * that is another output's (``OutputRuntime::follows_breaks``), and so not cut
+ * to fit this one's box, whose rows run past the box is built again with the
  * type shrunk (``scale_body_type``) to the largest of the steps a text box
  * set to shrink takes that fits, its lines wrapped again at that size. The
  * steps go down from ``largest``, the largest type the text is set in.
  */
 template <class Build>
 [[nodiscard]] std::optional<SceneTextContent> fitted_body_text(const build::OutputRuntime& rt,
+                                                               int slide_index,
                                                                const theme::ResolvedTheme& theme,
                                                                layout::ITextMeasurer* measurer,
                                                                int largest,
                                                                Build build)
 {
     auto text = build(theme, false);
-    if (!text || !rt.follows_breaks || measurer == nullptr
+    if (!text || !rt.follows_breaks(slide_index) || measurer == nullptr
         || text_height(*text, *measurer) <= text->box.height) {
         return text;
     }
@@ -1176,7 +1177,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
             const int largest = std::max({theme.song.font_size, theme.song.active_line.size,
                                           theme.song.other_lines.size});
             frame.text = fitted_body_text(
-                rt, theme, req.measurer, largest,
+                rt, slide_index, theme, req.measurer, largest,
                 [&](const theme::ResolvedTheme& look, bool rewrap) {
                     return build_song_text(rt, look, slide_index, req.measurer, rewrap);
                 });
@@ -1194,7 +1195,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     case SceneMode::Bible:
         // Passage rows are always wrapped at the box.
         frame.text = fitted_body_text(
-            rt, theme, req.measurer, std::max(theme.bible.font_size, theme.bible.verse_font_size),
+            rt, slide_index, theme, req.measurer,
+            std::max(theme.bible.font_size, theme.bible.verse_font_size),
             [&](const theme::ResolvedTheme& look, bool /*rewrap*/) {
                 return build_bible_text(rt, look, slide_index, req.measurer);
             });

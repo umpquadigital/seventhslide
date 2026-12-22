@@ -2855,6 +2855,17 @@ std::vector<Scene> theme_designer_scenes()
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
+    // The Lyrics box showing another output's slides.
+    s.push_back({"designer_slide_breaks", [open_theme](F& facade, OperatorUi& ui, const L&) {
+                     auto* settings = facade.library_show().outputSettings();
+                     const auto stage = QStringLiteral("Stage");
+                     REQUIRE(settings->createOutput(stage).contains(QStringLiteral("name")));
+                     open_theme(facade, ui, "song");
+                     facade.slideEdit()->theme()->setSetting(
+                         QStringLiteral("slide_breaks_from"),
+                         settings->getOutputSettings(stage).value(QStringLiteral("id")));
+                     facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
+                 }});
     s.push_back({"designer_indicator", [open_theme](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                      REQUIRE(facade.slideEdit()

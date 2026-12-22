@@ -177,7 +177,7 @@ Item {
                 side: side
             }
 
-            SidebarCitationsSection {
+            SidebarVersesSection {
                 side: side
             }
 
