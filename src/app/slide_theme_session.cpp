@@ -136,14 +136,6 @@ void SlideThemeSession::setContextTransition(const QString& type, int duration_m
     commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
-QString SlideThemeSession::matchBodyType()
-{
-    if (!owner_.text_theme_mode()) {
-        return {};
-    }
-    return owner_.apply(owner_.theme_editor_.match_body_type());
-}
-
 void SlideThemeSession::commit(const freeform::EditResult& result)
 {
     if (const QString error = owner_.apply(result); !error.isEmpty()) {

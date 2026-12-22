@@ -577,9 +577,6 @@ public:
     Q_INVOKABLE void previewGeometries(const QVariantList& geometries);
     /// The move is over: the stage shows the whole draft again.
     Q_INVOKABLE void dropLift();
-    /// The selected Upcoming box takes the look of the lyrics or Bible box's
-    /// words (theme::Editor::match_body_type); its refusal, or "".
-    Q_INVOKABLE QString matchBodyType();
     /// Copy a local file into the theme's ``slot`` (bg | bg_video); the draft
     /// takes it when the copy is done.
     Q_INVOKABLE void uploadAsset(const QString& slot, const QString& local_path);

@@ -153,38 +153,6 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
     });
 }
 
-EditResult Editor::match_body_type()
-{
-    const Element* item = selected_item();
-    if (item == nullptr || item->binding != ElementBinding::Upcoming) {
-        return EditResult::fail("Select an upcoming lines box to match it to the lyrics or Bible box.");
-    }
-    // A passage's Bible box; else the song's lyrics box, whichever of the
-    // song's contexts is edited: a title design has none of its own.
-    const bool bible = ctx_ == ElementContext::Bible;
-    const auto& list = bible ? doc_.elements.bible : doc_.elements.song;
-    const auto body = bible ? ElementBinding::BibleText : ElementBinding::Lyrics;
-    const auto source = std::find_if(list.begin(), list.end(), [body](const Element& el) {
-        return el.binding == body;
-    });
-    if (source == list.end()) {
-        return EditResult::fail(bible ? "The Bible design has no Bible box to match."
-                                      : "The song design has no lyrics box to match.");
-    }
-    const canvas::BoxType type = source->object;
-    const canvas::Effects effects = source->object.effects;
-    return mutate_selected([&](Element& el) {
-        // Its words look as the body box's do; where it sits, how it
-        // fills its frame, and what it shows stay its own.
-        auto& o = el.object;
-        const std::string anchor = o.vertical_align;
-        static_cast<canvas::BoxType&>(o) = type;
-        o.vertical_align = anchor;
-        o.effects = effects;
-        return EditResult::success();
-    });
-}
-
 template <class Field>
 EditResult Editor::set_design(Field Design::* field, Field value)
 {
