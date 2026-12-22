@@ -844,6 +844,39 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     CHECK(groups[1].indices.size() == 3);
 }
 
+TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[session][title]")
+{
+    ApproxTextMeasurer measurer;
+    auto title = seventhslide::test::title_text_element();
+    title.object.paragraph.margins.left = 12;
+    title.object.paragraph.grow_to_fit = true;
+    title.object.effects.text_outline = {.color = "#123456", .width = 2};
+    ThemeEntry titled = titled_text_theme("t1");
+    titled.style = seventhslide::test::style_with_titles(json::object(), {title});
+
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+    oc.song_themes = {titled};
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "Hope";
+    in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.outputs = {oc};
+    const auto built = build_slides(in, measurer);
+    seventhslide::scene::SceneFrameRequest req{built.outputs.front(), SceneMode::Song, 1920, 1080, 0, {}};
+    req.measurer = &measurer;
+    const auto frame = build_scene_frame(req);
+    REQUIRE(frame.overlay.boxes.size() == 1);
+    const auto& box = frame.overlay.boxes.front();
+    CHECK(box.paragraph == title.object.paragraph);
+    CHECK(box.effects == title.object.effects);
+    REQUIRE(box.layout);
+    CHECK(box.layout->font_scale > 1.0);
+}
+
 TEST_CASE("paging does not mix active lines across a theme chip", "[session][theme_chips]")
 {
     using seventhslide::model::ThemeEntry;
