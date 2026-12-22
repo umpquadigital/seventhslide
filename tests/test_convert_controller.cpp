@@ -10,6 +10,7 @@
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
+#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "fake_ffmpeg.hpp"
 #include "fake_tool.hpp"
@@ -35,6 +36,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
@@ -194,7 +197,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     Library lib;
     auto& media = *lib.facade.media();
     REQUIRE(lib.facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(lib.facade.library_show().rundown()->addVideo(QString::fromStdString(lib.clip)));
+    REQUIRE(add_video(*lib.facade.library_show().rundown(), QString::fromStdString(lib.clip)));
     const qint64 folder = media.library(MediaKindQml::Video)->createFolder(QStringLiteral("Clips"));
     REQUIRE(folder > 0);
     REQUIRE(media.library(MediaKindQml::Video)->moveItems({QString::fromStdString(lib.clip)}, folder)

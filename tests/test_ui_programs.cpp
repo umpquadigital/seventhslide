@@ -9,6 +9,7 @@
 #include "live_library_controller.hpp"
 #include "operator_ui.hpp"
 #include "release_notes.hpp"
+#include "rundown_adds.hpp"
 #include "signage_machines_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -36,6 +37,8 @@
 #include <fstream>
 #include <string>
 #include <utility>
+
+using namespace seventhslide::test::rundown_adds;
 
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::app::SessionFacade;
@@ -346,7 +349,7 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
     auto& show = facade.shown_show();
     REQUIRE(show.schedule() != nullptr);
-    REQUIRE(show.rundown()->addSong(static_cast<qint64>(lib.songs.front())));
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(lib.songs.front())));
     OperatorUi ui(facade);
     QTest::qWait(50);
 
@@ -681,7 +684,7 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     // A program showing a song: its first slide is its thumbnail.
     const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.openProgram(program).isEmpty());
-    REQUIRE(facade.shown_show().rundown()->addSong(static_cast<qint64>(lib.songs.front())));
+    REQUIRE(add_song(*facade.shown_show().rundown(), static_cast<qint64>(lib.songs.front())));
     facade.closeProgram();
     seventhslide::model::SignageMachine lobby;
     lobby.machine_id = "lobby";

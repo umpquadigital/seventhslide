@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "glyphs.hpp"
@@ -42,6 +43,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
@@ -134,7 +137,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().program()->totalLines() == 3);
 
@@ -1014,7 +1017,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
@@ -1088,7 +1091,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     const auto main = facade.library_show().stacks()->focusedStackId();
 
     OperatorUi ui(facade);
@@ -1505,7 +1508,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
             (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
         }
         facade.refresh_library();
-        REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+        REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     }
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());

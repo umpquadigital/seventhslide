@@ -23,6 +23,7 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
+#include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
@@ -104,6 +105,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -1616,10 +1619,10 @@ std::vector<Scene> service_scenes()
                      REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
                      auto& show = facade.shown_show();
                      auto* rundown = show.rundown();
-                     REQUIRE(rundown->addSong(static_cast<qint64>(lib.first_song)));
-                     REQUIRE(rundown->addVideo(QStringLiteral("welcome loop.mp4")));
-                     REQUIRE(rundown->addImage(QStringLiteral("ocean.png")));
-                     REQUIRE(rundown->addImage(QStringLiteral("forest.png")));
+                     REQUIRE(add_song(*rundown, static_cast<qint64>(lib.first_song)));
+                     REQUIRE(add_video(*rundown, QStringLiteral("welcome loop.mp4")));
+                     REQUIRE(add_image(*rundown, QStringLiteral("ocean.png")));
+                     REQUIRE(add_image(*rundown, QStringLiteral("forest.png")));
                      const auto& rows = show.session().service_items();
                      const auto main = QString::fromStdString(show.session().stack_defs().front().id);
                      REQUIRE(show.schedule()
@@ -1638,7 +1641,7 @@ std::vector<Scene> service_scenes()
                      const auto made = facade.programs()->createProgram(QStringLiteral("Front Lobby"));
                      REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
                      auto& show = facade.shown_show();
-                     REQUIRE(show.rundown()->addImage(QStringLiteral("ocean.png")));
+                     REQUIRE(add_image(*show.rundown(), QStringLiteral("ocean.png")));
                      const auto id = show.session().service_items().front().item_id.value_or(-1);
                      const auto main = QString::fromStdString(show.session().stack_defs().front().id);
                      REQUIRE(show.schedule()
@@ -3662,13 +3665,13 @@ void add_sections(SessionFacade& facade, const Library& lib)
     auto* rundown = facade.library_show().rundown();
     const QVariantMap looping{{QStringLiteral("loop"), true}};
     REQUIRE(rundown->addDivider(QStringLiteral("Pre-service"), 0, looping));
-    REQUIRE(rundown->addFreeform(lib.freeform, 1));
-    REQUIRE(rundown->addImage(QStringLiteral("sunrise.png"), 2));
-    REQUIRE(rundown->addImageFolder(lib.image_folder, 3));
+    REQUIRE(add_freeform(*rundown, lib.freeform, 1));
+    REQUIRE(add_image(*rundown, QStringLiteral("sunrise.png"), 2));
+    REQUIRE(add_image_folder(*rundown, lib.image_folder, 3));
     REQUIRE(rundown->addDivider(QStringLiteral("Walk-in music"), 4, looping));
-    REQUIRE(rundown->addAudio(QStringLiteral("Prelude in G.mp3"), 5));
-    REQUIRE(rundown->addAudio(QStringLiteral("Gathering pad.wav"), 6));
-    REQUIRE(rundown->addAudio(QStringLiteral("Postlude.flac"), 7));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Prelude in G.mp3"), 5));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Gathering pad.wav"), 6));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Postlude.flac"), 7));
     REQUIRE(rundown->addDivider(QStringLiteral("Worship"), 8));
 }
 

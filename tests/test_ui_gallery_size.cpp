@@ -6,6 +6,7 @@
 
 #include "facade_all.hpp"
 #include "operator_ui.hpp"
+#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -35,6 +36,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::ControllerLayout;
 using seventhslide::app::SessionFacade;
@@ -91,7 +94,7 @@ void build_images(SessionFacade& facade)
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder)));
 }
 
 /// Where the top of image ``index``'s thumb stands below ``gallery``'s; none
@@ -431,7 +434,7 @@ TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery
     }
     facade.refresh_library();
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder)));
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(QTest::qWaitForWindowExposed(window));

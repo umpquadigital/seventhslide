@@ -5,6 +5,7 @@
 #include "live_controller.hpp"
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
+#include "rundown_adds.hpp"
 #include "test_qml.hpp"
 #include "test_qt_app.hpp"
 #include "ui_library_fixture.hpp"
@@ -36,6 +37,7 @@ using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::rundown_adds::add_image_folder;
 using seventhslide::test::QmlScene;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
@@ -1133,7 +1135,7 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder)));
+    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder)));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     auto* program = facade.library_show().program();
     REQUIRE(program->totalLines() == 4);

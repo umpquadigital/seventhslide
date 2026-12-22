@@ -19,12 +19,13 @@
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
-#include <QJSEngine>
-
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -61,6 +62,26 @@ model::Section section_from(const QVariantMap& section, model::Section base = {}
         base.loop = section.value(QStringLiteral("loop")).toBool();
     }
     return base;
+}
+
+/// One row of ``item_type`` for ``data``; none without it.
+std::vector<RundownRow> row_of(std::string_view item_type, std::optional<nlohmann::json> data)
+{
+    if (!data) {
+        return {};
+    }
+    return {{std::string(item_type), std::move(*data)}};
+}
+
+/// A row of ``item_type`` for each of ``items``.
+std::vector<RundownRow> rows_of(std::string_view item_type, std::vector<nlohmann::json> items)
+{
+    std::vector<RundownRow> rows;
+    rows.reserve(items.size());
+    for (auto& data : items) {
+        rows.push_back({std::string(item_type), std::move(data)});
+    }
+    return rows;
 }
 
 /// ``data`` as an object, for a field to be set in it.
@@ -216,35 +237,122 @@ bool RundownController::reload(std::optional<std::int64_t> edited_item_id)
 
 // --- adding rows ----------------------------------------------------------
 
-bool RundownController::append_item(std::string_view item_type,
-                                    nlohmann::json data,
-                                    int at_index)
-{
-    return append_rows({{std::string(item_type), std::move(data)}}, at_index);
-}
-
-bool RundownController::append_items(std::string_view item_type,
-                                     std::vector<nlohmann::json> items,
-                                     int at_index)
-{
-    std::vector<RundownRow> rows;
-    rows.reserve(items.size());
-    for (auto& data : items) {
-        rows.push_back({std::string(item_type), std::move(data)});
-    }
-    return append_rows(std::move(rows), at_index);
-}
-
-bool RundownController::append_rows(std::vector<RundownRow> rows, int at_index)
-{
-    if (!rows_ || rows.empty()) {
+bool RundownController::addPayload(const QVariantMap& payload, int at_index)
+try {
+    if (!rows_) {
         return false;
     }
-    if (held_) {
-        held_->push_back(std::move(rows));
-        return true;
+    std::vector<std::vector<RundownRow>> adds;
+    payload_rows(payload, adds);
+    return keep_together(adds, at_index);
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return false;
+}
+
+void RundownController::payload_rows(const QVariantMap& payload,
+                                     std::vector<std::vector<RundownRow>>& adds)
+{
+    // Each id, file, folder, range or source is an add of its own.
+    const auto each = [&](const QVariantList& values, const auto& rows_for) {
+        for (const auto& value : values) {
+            try {
+                if (auto rows = rows_for(value); !rows.empty()) {
+                    adds.push_back(std::move(rows));
+                }
+            } catch (const std::exception& ex) {
+                emit errorOccurred(app::report_entry_error("addPayload", ex));
+            }
+        }
+    };
+    const auto list = [&payload](const char* key) {
+        return payload.value(QString::fromLatin1(key)).toList();
+    };
+    const auto files = [&](db::MediaKind media_kind, std::string_view item_type) {
+        each(list("filenames"), [this, media_kind, item_type](const QVariant& filename) {
+            const auto fn = util::leaf_filename(filename.toString().toStdString());
+            if (fn.empty()) {
+                return std::vector<RundownRow>{};
+            }
+            return row_of(item_type, media_.item_data(media_kind, fn));
+        });
+    };
+    const auto media_folders = [&](db::MediaKind media_kind, std::string_view item_type) {
+        each(list("folderIds"), [this, media_kind, item_type](const QVariant& folder_id) {
+            return rows_of(item_type, media_.folder_items_data(media_kind, folder_id.toLongLong()));
+        });
+    };
+    const auto kind = payload.value(QStringLiteral("kind")).toString();
+    if (kind == QLatin1String("batch")) {
+        for (const auto& item : list("items")) {
+            payload_rows(item.toMap(), adds);
+        }
+    } else if (kind == QLatin1String("songs")) {
+        each(list("songIds"), [this](const QVariant& song_id) {
+            const auto song = library_.song(song_id.toLongLong());
+            if (!song) {
+                return std::vector<RundownRow>{};
+            }
+            return row_of(model::k_item_type_song, song->to_json());
+        });
+    } else if (kind == QLatin1String("bible")) {
+        const auto ranges = list("ranges");
+        each(ranges.isEmpty() ? QVariantList{payload} : ranges, [this](const QVariant& range) {
+            if (bibles_.selectedBibleId() < 0) {
+                return std::vector<RundownRow>{};
+            }
+            const auto verses = range.toMap();
+            const auto passage =
+                bibles_.bible_passage(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
+                                      bibles_.selectedBibleChapter(),
+                                      verses.value(QStringLiteral("verseStart")).toInt(),
+                                      verses.value(QStringLiteral("verseEnd")).toInt());
+            if (!passage) {
+                return std::vector<RundownRow>{};
+            }
+            return row_of(model::k_item_type_bible, passage->to_json());
+        });
+    } else if (kind == QLatin1String("freeform")) {
+        each({payload.value(QStringLiteral("freeformId"))}, [this](const QVariant& freeform_id) {
+            return row_of(model::k_item_type_freeform,
+                          freeform_.item_data(freeform_id.toLongLong()));
+        });
+    } else if (kind == QLatin1String("freeform_folder")) {
+        each(list("folderIds"), [this](const QVariant& folder_id) {
+            return rows_of(model::k_item_type_freeform,
+                           freeform_.folder_items_data(folder_id.toLongLong()));
+        });
+    } else if (kind == QLatin1String("image")) {
+        files(db::MediaKind::Image, model::k_item_type_image);
+    } else if (kind == QLatin1String("image_folder")) {
+        each(list("folderIds"), [this](const QVariant& folder_id) {
+            return row_of(model::k_item_type_image_folder,
+                          media_.image_folder_data(folder_id.toLongLong()));
+        });
+    } else if (kind == QLatin1String("video")) {
+        files(db::MediaKind::Video, model::k_item_type_video);
+    } else if (kind == QLatin1String("video_folder")) {
+        media_folders(db::MediaKind::Video, model::k_item_type_video);
+    } else if (kind == QLatin1String("audio")) {
+        files(db::MediaKind::Audio, model::k_item_type_audio);
+    } else if (kind == QLatin1String("audio_folder")) {
+        media_folders(db::MediaKind::Audio, model::k_item_type_audio);
+    } else if (kind == QLatin1String("web")) {
+        each(list("pageIds"), [this](const QVariant& page_id) {
+            return row_of(model::k_item_type_web, web_.item_data(page_id.toLongLong()));
+        });
+    } else if (kind == QLatin1String("web_folder")) {
+        each(list("folderIds"), [this](const QVariant& folder_id) {
+            return rows_of(model::k_item_type_web, web_.folder_items_data(folder_id.toLongLong()));
+        });
+    } else if (kind == QLatin1String("live")) {
+        each(list("sources"), [this](const QVariant& source) {
+            const auto named = source.toMap();
+            return row_of(model::k_item_type_live,
+                          live_.item_data(named.value(QStringLiteral("kind")).toString(),
+                                          named.value(QStringLiteral("name")).toString()));
+        });
     }
-    return keep_rows(rows, at_index) && reload();
 }
 
 bool RundownController::keep_rows(const std::vector<RundownRow>& rows, int at_index)
@@ -257,13 +365,14 @@ bool RundownController::keep_rows(const std::vector<RundownRow>& rows, int at_in
     return why.empty();
 }
 
-bool RundownController::keep_held(const std::vector<std::vector<RundownRow>>& held, int at_index)
+bool RundownController::keep_together(const std::vector<std::vector<RundownRow>>& adds,
+                                      int at_index)
 {
     std::vector<RundownRow> all;
-    for (const auto& rows : held) {
+    for (const auto& rows : adds) {
         all.insert(all.end(), rows.begin(), rows.end());
     }
-    if (!rows_ || all.empty()) {
+    if (all.empty()) {
         return false;
     }
     if (rows_->add(all, optional_index(at_index)).empty()) {
@@ -272,7 +381,7 @@ bool RundownController::keep_held(const std::vector<std::vector<RundownRow>>& he
     // One was refused, so none went in: put each add in by itself, so only
     // the refused are left out and each says why.
     bool kept = false;
-    for (const auto& rows : held) {
+    for (const auto& rows : adds) {
         try {
             if (!keep_rows(rows, at_index)) {
                 continue;
@@ -289,194 +398,15 @@ bool RundownController::keep_held(const std::vector<std::vector<RundownRow>>& he
     return kept && reload();
 }
 
-bool RundownController::addTogether(const QJSValue& add, int at_index)
-try {
-    if (!rows_ || held_ || !add.isCallable()) {
-        return false;
-    }
-    held_.emplace();
-    const QJSValue result = add.call();
-    const auto held = std::exchange(held_, std::nullopt);
-    const bool added = held && keep_held(*held, at_index);
-    // Thrown last, so nothing above runs script with an exception pending.
-    if (auto* engine = qjsEngine(this); engine != nullptr && result.isError()) {
-        engine->throwError(result);
-    }
-    return added;
-} catch (const std::exception& ex) {
-    held_.reset();
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addSong(qint64 song_id, int at_index)
+bool RundownController::addDivider(const QString& title, int at_index, const QVariantMap& section)
 try {
     if (!rows_) {
         return false;
     }
-    const auto song = library_.song(song_id);
-    if (!song) {
-        return false;
-    }
-    return append_item(model::k_item_type_song, song->to_json(), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addBible(int verse_start, int verse_end, int at_index)
-{
-    if (bibles_.selectedBibleId() < 0) {
-        return false;
-    }
-    return add_bible_ref(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
-                         bibles_.selectedBibleChapter(), verse_start, verse_end, at_index);
-}
-
-bool RundownController::add_bible_ref(qint64 bible_id,
-                                      const QString& book_name,
-                                      int chapter,
-                                      int verse_start,
-                                      int verse_end,
-                                      int at_index)
-try {
-    const auto passage =
-        bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
-    if (!passage) {
-        return false;
-    }
-    return append_item(model::k_item_type_bible, passage->to_json(), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addDivider(const QString& title, int at_index, const QVariantMap& section)
-try {
     nlohmann::json data{{"title", divider_label(title)}};
     model::set_section(data, section_from(section));
-    return append_item(model::k_item_type_divider, data, at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addImage(const QString& filename, int at_index)
-try {
-    const auto fn = util::leaf_filename(filename.toStdString());
-    if (fn.empty()) {
-        return false;
-    }
-    return append_item(model::k_item_type_image, media_.item_data(db::MediaKind::Image, fn), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addImageFolder(qint64 folder_id, int at_index)
-try {
-    auto data = media_.image_folder_data(folder_id);
-    if (!data) {
-        return false;
-    }
-    return append_item(model::k_item_type_image_folder, std::move(*data), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addVideo(const QString& filename, int at_index)
-try {
-    const auto fn = util::leaf_filename(filename.toStdString());
-    if (fn.empty()) {
-        return false;
-    }
-    return append_items(model::k_item_type_video, {media_.item_data(db::MediaKind::Video, fn)},
-                        at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addVideoFolder(qint64 folder_id, int at_index)
-try {
-    return append_items(model::k_item_type_video,
-                        media_.folder_items_data(db::MediaKind::Video, folder_id), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addAudio(const QString& filename, int at_index)
-try {
-    const auto fn = util::leaf_filename(filename.toStdString());
-    if (fn.empty()) {
-        return false;
-    }
-    return append_items(model::k_item_type_audio, {media_.item_data(db::MediaKind::Audio, fn)},
-                        at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addAudioFolder(qint64 folder_id, int at_index)
-try {
-    return append_items(model::k_item_type_audio,
-                        media_.folder_items_data(db::MediaKind::Audio, folder_id), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addFreeform(qint64 freeform_id, int at_index)
-try {
-    auto data = freeform_.item_data(freeform_id);
-    if (!data) {
-        return false;
-    }
-    return append_item(model::k_item_type_freeform, std::move(*data), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addFreeformFolder(qint64 folder_id, int at_index)
-try {
-    return append_items(model::k_item_type_freeform, freeform_.folder_items_data(folder_id),
-                        at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addWebPage(qint64 page_id, int at_index)
-try {
-    auto data = web_.item_data(page_id);
-    if (!data) {
-        return false;
-    }
-    return append_item(model::k_item_type_web, std::move(*data), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addWebFolder(qint64 folder_id, int at_index)
-try {
-    return append_items(model::k_item_type_web, web_.folder_items_data(folder_id), at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool RundownController::addLiveSource(const QString& kind, const QString& name, int at_index)
-try {
-    auto data = live_.item_data(kind, name);
-    if (!data) {
-        return false;
-    }
-    return append_item(model::k_item_type_live, std::move(*data), at_index);
+    const auto rows = row_of(model::k_item_type_divider, std::move(data));
+    return keep_rows(rows, at_index) && reload();
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return false;

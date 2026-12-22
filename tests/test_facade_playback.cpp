@@ -1,5 +1,6 @@
 // Playing, outputs, destinations and stacks through the facade (playback, output and stack controllers).
 
+#include "rundown_adds.hpp"
 #include "session_facade_fixture.hpp"
 #include "memory_rundown_rows.hpp"
 #include "freeform_picture_item.hpp"
@@ -29,6 +30,8 @@
 #include <cstdint>
 #include <memory>
 #include <thread>
+
+using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -335,7 +338,7 @@ TEST_CASE("SessionFacade Blank never pauses media", "[app][stacks]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().program()->mediaPlay());
     REQUIRE(facade.library_show().program()->mediaPlaying());
@@ -360,7 +363,7 @@ TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
     REQUIRE(facade.open_memory_database());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("clip.mp4")));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().program()->videoMode());
     // Missing on-disk file: play updates session flags without libmpv init.
@@ -2056,13 +2059,13 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     auto& media = *facade.media();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("bed.wav")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("bed.wav")));
     const auto folder = media.library(MediaKindQml::Audio)->createFolder(QStringLiteral("Preludes"));
     REQUIRE(folder >= 0);
     REQUIRE(media.library(MediaKindQml::Audio)->moveItems({QStringLiteral("lobby.wav"), QStringLiteral("prelude.wav")}, folder)
                 .isEmpty());
     // A folder adds one item per file, in the folder's order.
-    REQUIRE(facade.library_show().rundown()->addAudioFolder(folder));
+    REQUIRE(add_audio_folder(*facade.library_show().rundown(), folder));
     const auto& items = facade.library_show().session().service_items();
     REQUIRE(items.size() == 3);
     for (const auto& item : items) {
@@ -2078,7 +2081,7 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("bed.wav"));
     REQUIRE(facade.library_show().session().service_items()[0].data.value("filename", "") == "bed.wav");
     // An item added now is titled by the new title.
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("bed.wav")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("bed.wav")));
     REQUIRE(facade.library_show().session().service_items().back().title() == "Gathering.wav");
 
     // A file or folder in use is hidden when deleted, its files kept.
@@ -2857,7 +2860,7 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     auto* media = facade.media();
     const auto service = library->createService(QStringLiteral("Sunday"));
     REQUIRE(service > 0);
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("long.wav")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("long.wav")));
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     CHECK(on().at(main_id) == AudioFades{});
     CHECK(on().at(stage_id) == AudioFades{0, 900, 0});
@@ -2893,7 +2896,7 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     CHECK(media->audioFileFades(QStringLiteral("long.wav"))
           == QVariantMap{{QStringLiteral("fade_in_ms"), 0}, {QStringLiteral("fade_out_ms"), 2000}});
     CHECK(on().at(main_id) == AudioFades{500, 0, 0});
-    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("long.wav")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("long.wav")));
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     CHECK(on().at(main_id) == AudioFades{0, 2000, 0});
     CHECK(on().at(stage_id) == AudioFades{0, 2000, 0});

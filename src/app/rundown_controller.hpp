@@ -32,7 +32,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QtQml/qqmlregistration.h>
-#include <QJSValue>
 #include <QObject>
 #include <QString>
 #include <QVariant>
@@ -42,7 +41,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -121,46 +119,19 @@ public:
     bool reload(std::optional<std::int64_t> edited_item_id = std::nullopt);
 
     // --- adding rows ---
-    // ``at_index`` < 0 adds at the end; >= 0 inserts at that place. Each
-    // returns false when no rundown is open or the item is gone.
+    // ``at_index`` < 0 adds at the end; >= 0 inserts at that place.
 
-    /// Call ``add``, which calls the adds below, and keep the rows they make
-    /// as one change, in order from ``at_index`` (their own are ignored).
-    /// True when any row was added. If the rundown refuses one, each add goes
-    /// in by itself and each refusal is said.
-    Q_INVOKABLE bool addTogether(const QJSValue& add, int at_index = -1);
-    Q_INVOKABLE bool addSong(qint64 song_id, int at_index = -1);
-    /// A passage of the Bible browse selection, its verses copied in.
-    Q_INVOKABLE bool addBible(int verse_start, int verse_end, int at_index = -1);
-    /// The same from explicit coordinates, apart from the browse selection.
-    bool add_bible_ref(qint64 bible_id,
-                       const QString& book_name,
-                       int chapter,
-                       int verse_start,
-                       int verse_end,
-                       int at_index = -1);
+    /// Add what a library add or drop names (``kind`` and what that kind
+    /// reads, or a ``batch`` of ``items``), as one change in order from
+    /// ``at_index``. True when any row was added. If the rundown refuses one
+    /// item, each goes in by itself and each refusal is said.
+    Q_INVOKABLE bool addPayload(const QVariantMap& payload, int at_index = -1);
     /// A labelled section divider. Empty title -> "Section". ``section`` is
     /// how its section plays (``divider``'s ``advanceMs`` and ``loop``);
-    /// what it leaves out is the default.
+    /// what it leaves out is the default. False when no rundown is open.
     Q_INVOKABLE bool addDivider(const QString& title = QString(),
                                 int at_index = -1,
                                 const QVariantMap& section = {});
-    Q_INVOKABLE bool addImage(const QString& filename, int at_index = -1);
-    Q_INVOKABLE bool addImageFolder(qint64 folder_id, int at_index = -1);
-    Q_INVOKABLE bool addVideo(const QString& filename, int at_index = -1);
-    /// A row for each file of the folder.
-    Q_INVOKABLE bool addVideoFolder(qint64 folder_id, int at_index = -1);
-    Q_INVOKABLE bool addAudio(const QString& filename, int at_index = -1);
-    /// A row for each file of the folder.
-    Q_INVOKABLE bool addAudioFolder(qint64 folder_id, int at_index = -1);
-    Q_INVOKABLE bool addFreeform(qint64 freeform_id, int at_index = -1);
-    /// A row for each item directly in the folder.
-    Q_INVOKABLE bool addFreeformFolder(qint64 folder_id, int at_index = -1);
-    Q_INVOKABLE bool addWebPage(qint64 page_id, int at_index = -1);
-    /// A row for each page of the folder, in order.
-    Q_INVOKABLE bool addWebFolder(qint64 folder_id, int at_index = -1);
-    /// Live source ``name`` of ``kind``; a stream's ``name`` is its address.
-    Q_INVOKABLE bool addLiveSource(const QString& kind, const QString& name, int at_index = -1);
 
     // --- editing rows ---
     /// Divider ``item_id``: its ``title``, and its section's ``advanceMs``
@@ -215,21 +186,15 @@ signals:
 private:
     /// Why the rundown open takes no Also play; empty when it does.
     [[nodiscard]] QString why_no_also_play() const;
-    /// Add one row of ``item_type``, ``data`` as the type keeps it.
-    [[nodiscard]] bool append_item(std::string_view item_type,
-                                   nlohmann::json data,
-                                   int at_index);
-    /// Add a row of ``item_type`` for each of ``items``, all or none.
-    [[nodiscard]] bool append_items(std::string_view item_type,
-                                    std::vector<nlohmann::json> items,
-                                    int at_index);
-    /// Add ``rows``, all or none, and read the rows again once; or hold them,
-    /// while ``addTogether`` runs.
-    [[nodiscard]] bool append_rows(std::vector<RundownRow> rows, int at_index);
+    /// The rows of each item ``payload`` names, in order, an item's rows
+    /// together. An item that cannot be read is said and left out.
+    void payload_rows(const QVariantMap& payload, std::vector<std::vector<RundownRow>>& adds);
     /// Keep ``rows``, all or none. False, the refusal said, when one is refused.
     [[nodiscard]] bool keep_rows(const std::vector<RundownRow>& rows, int at_index);
-    /// Keep what ``addTogether`` held, and read the rows again once.
-    [[nodiscard]] bool keep_held(const std::vector<std::vector<RundownRow>>& held, int at_index);
+    /// Keep ``adds``' rows as one change, and read the rows again once. If
+    /// that is refused, each add is kept by itself and its refusal said.
+    [[nodiscard]] bool keep_together(const std::vector<std::vector<RundownRow>>& adds,
+                                     int at_index);
     /// Keep each row's new data and patch it in the session.
     QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
     /// Keep each row's new Also-play list, all or none.
@@ -247,8 +212,6 @@ private:
     ServiceItemModel items_;
     /// Where the open rundown's rows are kept; null when none is open.
     std::unique_ptr<IRundownRows> rows_;
-    /// While ``addTogether`` runs, the rows of each add so far.
-    std::optional<std::vector<std::vector<RundownRow>>> held_;
     QString name_;
     /// The rundown open is a schedule (RundownHeader::schedule).
     bool schedule_ = false;

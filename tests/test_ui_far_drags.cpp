@@ -8,6 +8,7 @@
 #include "facade_all.hpp"
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
+#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -29,6 +30,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
@@ -234,7 +237,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     for (int i = 0; i < 200; ++i) {
         REQUIRE(rundown->addDivider(QStringLiteral("Part %1").arg(i)));
     }
-    REQUIRE(rundown->addSong(lib.songs[1]));
+    REQUIRE(add_song(*rundown, lib.songs[1]));
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
     REQUIRE(column != nullptr);

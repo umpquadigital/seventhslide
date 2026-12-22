@@ -16,6 +16,7 @@
 // library registry names libraries by absolute path, so out/data cannot be
 // copied or moved: build another.
 
+#include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
@@ -46,6 +47,8 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+
+using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
 
@@ -145,14 +148,14 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     // as it is.
     const auto media_service = facade.library()->createService(QStringLiteral("Media"));
     REQUIRE(media_service > 0);
-    REQUIRE(rundown->addAudio(QStringLiteral("Tone.wav")));
-    REQUIRE(rundown->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(add_audio(*rundown, QStringLiteral("Tone.wav")));
+    REQUIRE(add_video(*rundown, QStringLiteral("clip.mp4")));
 
     // A service whose one row, the sample's first song, plays on the stack
     // with a Preview.
     const auto stage_service = facade.library()->createService(QStringLiteral("Stage cues"));
     REQUIRE(stage_service > 0);
-    REQUIRE(rundown->addSong(lib.first_song));
+    REQUIRE(add_song(*rundown, lib.first_song));
     const auto stage_rows = facade.service_repo()->list_items(stage_service);
     REQUIRE(stage_rows.size() == 1);
     REQUIRE(rundown->setItemsStack({static_cast<qint64>(*stage_rows.front().item_id)},

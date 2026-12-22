@@ -12,6 +12,7 @@
 #include "live_thumb_item.hpp"
 #include "open_library.hpp"
 #include "output_preview_controller.hpp"
+#include "rundown_adds.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
@@ -41,6 +42,8 @@
 #include <memory>
 #include <stdexcept>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::model::LiveSource;
@@ -995,9 +998,9 @@ TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
 
-    REQUIRE(facade.library_show().rundown()->addLiveSource(QStringLiteral("ndi"),
+    REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("ndi"),
                                                      QStringLiteral("STAGE (Camera 2)")));
-    CHECK_FALSE(facade.library_show().rundown()->addLiveSource(QStringLiteral("sdi"), QStringLiteral("x")));
+    CHECK_FALSE(add_live_source(*facade.library_show().rundown(), QStringLiteral("sdi"), QStringLiteral("x")));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     const auto row = facade.library_show().rundown()->items()->index(0);
     CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
@@ -1323,7 +1326,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "Lobby camera");
     REQUIRE(receivers.last() != nullptr);
     CHECK(receivers.last()->source_.url == "rtsp://192.168.1.50/stream1");
-    REQUIRE(facade.library_show().rundown()->addLiveSource(QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));
+    REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), QStringLiteral("rtsp://192.168.1.50/stream1")));
     CHECK(rundown_titles(facade).last() == QStringLiteral("Lobby camera"));
 
     // Renamed and moved; then forgotten (the service keeps its own copy).
@@ -1340,7 +1343,7 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     // the list and the service.
     const QString secret = QStringLiteral("rtsp://admin:hunter2@192.168.1.60/main");
     REQUIRE(live->saveStream({}, {}, secret).contains(QStringLiteral("key")));
-    REQUIRE(facade.library_show().rundown()->addLiveSource(QStringLiteral("stream"), secret));
+    REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), secret));
     CHECK_FALSE(rundown_titles(facade).last().contains(QStringLiteral("hunter2")));
     for (const auto& v : live->sources()) {
         CHECK_FALSE(v.toMap().value(QStringLiteral("name")).toString().contains(QStringLiteral("hunter2")));

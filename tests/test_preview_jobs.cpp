@@ -7,6 +7,7 @@
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
 #include "preview_job.hpp"
+#include "rundown_adds.hpp"
 #include "service_thumbs.hpp"
 #include "theme_thumb_cache.hpp"
 
@@ -18,6 +19,8 @@
 #include <QUrlQuery>
 
 #include <thread>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::PreviewJob;
@@ -488,7 +491,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // drawn away from the GUI thread and kept under the URL's key.
     auto song = demo_song();
     const auto song_id = library->song_repo()->insert(song);
-    REQUIRE(rundown->addSong(song_id));
+    REQUIRE(add_song(*rundown, song_id));
     const QString url = thumbs->thumbUrl(service);
     REQUIRE(url.startsWith(QStringLiteral("image://servicethumb/")));
     const QString key = key_of(url);
@@ -512,7 +515,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // A new name draws the same; a new row, or an edited theme, does not.
     REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening Vespers")}}).isEmpty());
     CHECK(thumbs->thumbUrl(service) == url);
-    REQUIRE(rundown->addSong(song_id, 0));
+    REQUIRE(add_song(*rundown, song_id, 0));
     const QString moved = thumbs->thumbUrl(service);
     CHECK(key_of(moved) != key);
     facade.previews().bump_theme_revision();

@@ -224,7 +224,7 @@ try {
         return fail(QString::fromStdString(found.message));
     }
 
-    // Align the browse selection, so playBible and the rundown's addBible
+    // Align the browse selection, so playBible and the rundown's Bible add
     // work on it afterwards.
     selected_bible_book_ = QString::fromStdString(found.book);
     selected_bible_chapter_ = found.chapter;

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "library_controller.hpp"
+#include "rundown_adds.hpp"
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
 #include "facade_all.hpp"
@@ -78,7 +79,7 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     for (const auto id : lib.songs) {
-        REQUIRE(facade.library_show().rundown()->addSong(id));
+        REQUIRE(rundown_adds::add_song(*facade.library_show().rundown(), id));
     }
     for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
         lib.items.push_back(

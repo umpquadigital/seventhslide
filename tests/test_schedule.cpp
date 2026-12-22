@@ -5,6 +5,7 @@
 
 #include "session_facade_fixture.hpp"
 
+#include "bible_library_controller.hpp"
 #include "freeform_library_controller.hpp"
 #include "media_controller.hpp"
 #include "programs_controller.hpp"
@@ -13,6 +14,7 @@
 #include "slide_edit_session.hpp"
 #include "web_library_controller.hpp"
 
+#include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 
@@ -27,7 +29,6 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QJSEngine>
 #include <QSignalSpy>
 #include <QTest>
 #include <QTimeZone>
@@ -36,6 +37,8 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+
+using namespace seventhslide::test::rundown_adds;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::RundownController;
@@ -111,15 +114,18 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     REQUIRE(page.contains(QStringLiteral("id")));
 
     // From each tab: Songs, Bibles, Freeform, the media tabs, Web, Live.
-    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
-    REQUIRE(rundown.add_bible_ref(t.lib.bible, QStringLiteral("Psalms"), 23, 1, 2));
-    REQUIRE(rundown.addFreeform(t.lib.freeform));
-    REQUIRE(rundown.addImage(QStringLiteral("ocean.png")));
-    REQUIRE(rundown.addImageFolder(t.lib.image_folder));
-    REQUIRE(rundown.addVideo(QStringLiteral("welcome loop.mp4")));
-    REQUIRE(rundown.addAudio(QStringLiteral("Prelude in G.mp3")));
-    REQUIRE(rundown.addWebPage(page.value(QStringLiteral("id")).toLongLong()));
-    REQUIRE(rundown.addLiveSource(QStringLiteral("ndi"), QStringLiteral("STUDIO (Camera 1)")));
+    REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
+    auto* bibles = t.facade.bibles();
+    REQUIRE(bibles->selectBible(t.lib.bible));
+    REQUIRE(bibles->resolveBibleRef(QStringLiteral("Psalms 23")).value(QStringLiteral("success")).toBool());
+    REQUIRE(add_passage(rundown, 1, 2));
+    REQUIRE(add_freeform(rundown, t.lib.freeform));
+    REQUIRE(add_image(rundown, QStringLiteral("ocean.png")));
+    REQUIRE(add_image_folder(rundown, t.lib.image_folder));
+    REQUIRE(add_video(rundown, QStringLiteral("welcome loop.mp4")));
+    REQUIRE(add_audio(rundown, QStringLiteral("Prelude in G.mp3")));
+    REQUIRE(add_web_page(rundown, page.value(QStringLiteral("id")).toLongLong()));
+    REQUIRE(add_live_source(rundown, QStringLiteral("ndi"), QStringLiteral("STUDIO (Camera 1)")));
 
     const auto entries = t.entries();
     std::vector<std::string> kinds;
@@ -163,33 +169,37 @@ TEST_CASE("Of several entries added together, one refused leaves the rest in the
 {
     ProgramOpen t;
     auto& rundown = t.rundown();
-    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
-    REQUIRE(rundown.addFreeform(t.lib.freeform));
+    REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
+    REQUIRE(add_freeform(rundown, t.lib.freeform));
     auto* media = t.facade.media_repo();
     const auto folder = media->folders(MediaKind::Video).create("Loops");
     for (const char* name : {"countdown.mp4", "welcome loop.mp4"}) {
         REQUIRE(media->add_folder_item(MediaKind::Video, folder, name));
     }
-    QJSEngine engine;
-    QJSEngine::setObjectOwnership(&rundown, QJSEngine::CppOwnership);
-    engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&rundown));
+    // Main on its side: the library's Freeform item has no slides of its shape.
+    const auto reshaped = t.show().outputSettings()->updateOutputSettings(
+        QStringLiteral("Main"), {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
+    REQUIRE_FALSE(reshaped.contains(QStringLiteral("error")));
     QSignalSpy refused(&rundown, &RundownController::errorOccurred);
     QSignalSpy changed(&rundown, &RundownController::liveChanged);
+    const auto of = [](const char* kind, const char* key, const QVariantList& values) {
+        return QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
+    };
 
-    CHECK(engine
-              .evaluate(QStringLiteral("rundown.addTogether(() => {"
-                                       " rundown.addImage('ocean.png');"
-                                       " rundown.addDivider('Morning');"
-                                       " rundown.addVideoFolder(%1);"
-                                       " rundown.addAudio('Prelude in G.mp3') }, 1)")
-                            .arg(folder))
-              .toBool());
+    CHECK(rundown.addPayload(of("batch", "items",
+                                {of("image", "filenames", {QStringLiteral("ocean.png")}),
+                                 QVariantMap{{QStringLiteral("kind"), QStringLiteral("freeform")},
+                                             {QStringLiteral("freeformId"), t.lib.freeform}},
+                                 of("video_folder", "folderIds", {qint64{folder}}),
+                                 of("audio", "filenames", {QStringLiteral("Prelude in G.mp3")})}),
+                             1));
     std::vector<std::string> kinds;
     for (const auto& e : t.entries()) {
         kinds.push_back(e.item_type);
     }
     CHECK(kinds == std::vector<std::string>{"song", "image", "video", "video", "audio", "freeform"});
-    CHECK(refused.count() == 1);
+    REQUIRE(refused.count() == 1);
+    CHECK(refused.front().front().toString().contains(QStringLiteral("shape")));
     CHECK(changed.count() == 1);
 }
 
@@ -237,7 +247,7 @@ TEST_CASE("A song's copy keeps its play order and its theme chips, on the progra
     const auto song_id = t.facade.song_repo()->insert(song);
     t.facade.refresh_library();
 
-    REQUIRE(t.rundown().addSong(static_cast<qint64>(song_id)));
+    REQUIRE(add_song(t.rundown(), static_cast<qint64>(song_id)));
     const auto entries = t.entries();
     REQUIRE(entries.size() == 1);
     CHECK(entries.front().data.at("verse_order") == "TH1 V1 TH2 C1");
@@ -260,8 +270,8 @@ TEST_CASE("An entry's copy is edited, moved and removed in the program, never in
 {
     ProgramOpen t;
     auto& rundown = t.rundown();
-    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
-    REQUIRE(rundown.addImage(QStringLiteral("ocean.png")));
+    REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
+    REQUIRE(add_image(rundown, QStringLiteral("ocean.png")));
     const auto song = t.entries().front();
     const auto library_song = t.facade.song_repo()->get(t.lib.first_song);
     REQUIRE(library_song);
@@ -291,9 +301,9 @@ TEST_CASE("An entry's stack, speed and times are kept, and what cannot be is ref
 {
     ProgramOpen t;
     auto& rundown = t.rundown();
-    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
-    REQUIRE(rundown.addImage(QStringLiteral("ocean.png")));
-    REQUIRE(rundown.addImage(QStringLiteral("forest.png")));
+    REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
+    REQUIRE(add_image(rundown, QStringLiteral("ocean.png")));
+    REQUIRE(add_image(rundown, QStringLiteral("forest.png")));
     ProgramOpen::settle();
     const auto ids = [&] {
         std::vector<std::int64_t> out;
@@ -388,9 +398,9 @@ TEST_CASE("Run schedule plays the program as a machine would, and the library pl
     QCoreApplication::processEvents();
     const auto library_title = library.live()->current_title();
     auto& rundown = t.rundown();
-    REQUIRE(rundown.addImage(QStringLiteral("ocean.png")));
-    REQUIRE(rundown.addImage(QStringLiteral("forest.png")));
-    REQUIRE(rundown.addImage(QStringLiteral("not here.png")));
+    REQUIRE(add_image(rundown, QStringLiteral("ocean.png")));
+    REQUIRE(add_image(rundown, QStringLiteral("forest.png")));
+    REQUIRE(add_image(rundown, QStringLiteral("not here.png")));
     ProgramOpen::settle();
     const auto entries = t.entries();
     auto* schedule = t.schedule();
@@ -430,8 +440,8 @@ TEST_CASE("Run schedule plays the program as a machine would, and the library pl
 TEST_CASE("A schedule's entries follow the files they name as they go and come back", "[app][signage][schedule]")
 {
     ProgramOpen t;
-    REQUIRE(t.rundown().addImage(QStringLiteral("ocean.png")));
-    REQUIRE(t.rundown().addImage(QStringLiteral("forest.png")));
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
+    REQUIRE(add_image(t.rundown(), QStringLiteral("forest.png")));
     ProgramOpen::settle();
     const auto entries = t.entries();
     auto* schedule = t.schedule();
@@ -466,7 +476,7 @@ TEST_CASE("An edit to a playing entry's copy shows at once, where it stands",
 {
     ProgramOpen t;
     auto& rundown = t.rundown();
-    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
+    REQUIRE(add_song(rundown, static_cast<qint64>(t.lib.first_song)));
     ProgramOpen::settle();
     const auto song = t.entries().front();
     auto* schedule = t.schedule();
@@ -502,7 +512,7 @@ TEST_CASE("A time zone this computer does not know refuses Run schedule, and a t
           "[app][signage][schedule]")
 {
     ProgramOpen t;
-    REQUIRE(t.rundown().addImage(QStringLiteral("ocean.png")));
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
     auto* schedule = t.schedule();
 
     // The clocks skip 01:00 to 02:00 on 29 March 2026 in London: an entry
@@ -543,7 +553,7 @@ TEST_CASE("A program deleted while its schedule runs closes, and the library pla
     library.live()->play_song(demo_song(), Land::Live);
     QCoreApplication::processEvents();
     const auto library_title = library.live()->current_title();
-    REQUIRE(t.rundown().addImage(QStringLiteral("ocean.png")));
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
     REQUIRE(t.schedule()->setRunning(true).isEmpty());
     ProgramOpen::settle();
     REQUIRE_FALSE(t.show().session().occupied_stacks().empty());
@@ -570,7 +580,7 @@ TEST_CASE("The Freeform editor edits an entry's copy on the program's outputs, a
           "[app][signage][schedule]")
 {
     ProgramOpen t;
-    REQUIRE(t.rundown().addFreeform(t.lib.freeform));
+    REQUIRE(add_freeform(t.rundown(), t.lib.freeform));
     const auto entry = t.entries().front();
     auto* edit = t.facade.slideEdit();
     REQUIRE(edit->openEntry(t.schedule(), entry.id));
@@ -592,7 +602,7 @@ TEST_CASE("Entries changed on another computer reach the open program's schedule
           "[app][signage][schedule]")
 {
     ProgramOpen t;
-    REQUIRE(t.rundown().addImage(QStringLiteral("ocean.png")));
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
     // An entry added there, as sync writes it.
     SignageEntry arrived;
     arrived.item_type = "image";
