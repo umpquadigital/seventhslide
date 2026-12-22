@@ -42,14 +42,14 @@ Item {
         color: Style.wellEdge
     }
 
-    // The name, on a band like the Outputs panel's cards have.
+    // The name, on a band the colour of the panels' toolbars.
     Rectangle {
         id: heading
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.rightMargin: 1
         height: 24
-        color: Style.cardTopbar
+        color: Style.panelBg
 
         Row {
             anchors.centerIn: parent
