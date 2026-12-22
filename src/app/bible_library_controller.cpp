@@ -8,10 +8,12 @@
 #include "refusals.hpp"
 
 #include <seventhslide/db/bible_lookup.hpp>
+#include <seventhslide/db/schema.hpp>
 #include <seventhslide/parse/bible.hpp>
 
 #include <QMetaObject>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QVariant>
 #include <QVariantList>
 
@@ -25,6 +27,17 @@
 #include <vector>
 
 namespace seventhslide::app {
+
+namespace {
+
+/// This computer's setting for the Bible last used in the library ``db``
+/// holds: its uid.
+QString last_bible_setting(db::Database& db)
+{
+    return QStringLiteral("library/bible/") + QString::fromStdString(db::library_uid(db));
+}
+
+}  // namespace
 
 void BibleLibraryController::attach(db::Database& db)
 {
@@ -96,8 +109,10 @@ void BibleLibraryController::refresh_bibles()
         emit bibleBrowseChanged();
     } else if (!enabled.empty()) {
         // None yet, or the selected one was deleted or switched off.
+        const auto uid = QSettings().value(last_bible_setting(*db_)).toString().toStdString();
+        const auto last = std::ranges::find(enabled, uid, &model::Bible::uid);
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): enabled holds only Bibles with an id.
-        selectBible(*enabled.front().id);
+        selectBible(*(last != enabled.end() ? *last : enabled.front()).id);
     } else if (selected_bible_id_) {
         selectBible(-1);
     }
@@ -195,6 +210,7 @@ try {
     if (const auto bible = bible_repo_->get(*selected_bible_id_)) {
         selected_bible_name_ = QString::fromStdString(bible->name);
         selected_bible_abbreviation_ = QString::fromStdString(bible->abbreviation);
+        QSettings().setValue(last_bible_setting(*db_), QString::fromStdString(bible->uid));
     }
     emit bibleBrowseChanged();
     return true;

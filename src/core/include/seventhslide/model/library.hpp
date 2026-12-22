@@ -70,6 +70,8 @@ struct Bible {
     /// Offered for lookup. A switched-off Bible keeps its verses but is not
     /// listed where translations are picked (the Bibles tab, the web remote).
     bool enabled = true;
+    /// Its name on every computer.
+    std::string uid;
 };
 
 /// ``raw`` as a Bible abbreviation: one line, trimmed, at most
