@@ -282,9 +282,9 @@ Rectangle {
                     // A linked box, or one with effects on its words or
                     // paragraphs of its own (an indicator's fitting), is drawn
                     // as the output draws it: rich text cannot do those.
-                    readonly property bool drawsAsOutput: !box.themeMode && (box.obj.type === "indicator"
-                        ? !!box.obj.paragraph_set : box.obj.type === "text"
-                            && (!!box.obj.cue_linked || box.textEffects || !!box.obj.paragraph_set))
+                    readonly property bool ownParagraphs: box.textLike && box.obj.type !== "clock" && !!box.obj.paragraph_set
+                    readonly property bool drawsAsOutput: !box.themeMode && (box.ownParagraphs
+                        || (box.obj.type === "text" && (!!box.obj.cue_linked || box.textEffects)))
                     x: rect.x * sc
                     y: rect.y * sc
                     width: Math.max(4, rect.w * sc)

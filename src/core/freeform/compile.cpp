@@ -197,8 +197,7 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     box.paragraph.columns = 1;
     box.show_chords = obj.show_chords;
     box.chords = obj.chords;
-    // The upcoming cues fill what room its own leave, at the box's own size.
-    if (obj.show_upcoming) {
+    if (fills_with_upcoming(doc, obj)) {
         box.paragraph.grow_to_fit = false;
     }
     if (last_shown) {
@@ -376,6 +375,11 @@ layout::OverlayBox text_box_from_object(const Object& obj,
     auto box = styled_box(obj);
     append_markup_lines(box.lines, obj.text, line_flags(obj, false), values);
     return box;
+}
+
+bool fills_with_upcoming(const Document& doc, const Object& obj) noexcept
+{
+    return obj.cue_linked && obj.show_upcoming && doc.line_control;
 }
 
 layout::OverlayBox compile_text_object(const Document& doc, const Deck& deck, int slide_index,

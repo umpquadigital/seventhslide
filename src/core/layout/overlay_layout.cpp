@@ -22,28 +22,19 @@ namespace {
     return style.size_px > 0.0 ? style.size_px : box.font_size * (std::max(1, style.size_pct) / 100.0);
 }
 
-/// What growing a box's type asks of a size beyond its rows' height.
-struct GrowCheck {
-    /// A word is cut across rows.
-    bool cuts_a_word = false;
-    /// How far type reaches below its row, in a font taller than the line box.
-    double overhang = 0.0;
-};
-
 /// ``spans`` (one logical line, sizes filled in) as rows of words with their
 /// chords over them, the chord row on top of each row's own line box
 /// (``wrap_chord_line``, as a song's chord lines are). ``line_size`` is the
 /// style with the line's size: chord rows have a fixed height, so no cell has
-/// another.
-void lay_out_chord_line(const OverlayBox& box,
-                        const model::RichLine& spans,
-                        const model::TextStyle& line_size,
-                        double line_height,
-                        double max_width,
-                        ITextMeasurer& measurer,
-                        double& y,
-                        OverlayLayout& out,
-                        GrowCheck& check)
+/// another. Returns whether a word is cut across rows.
+[[nodiscard]] bool lay_out_chord_line(const OverlayBox& box,
+                                      const model::RichLine& spans,
+                                      const model::TextStyle& line_size,
+                                      double line_height,
+                                      double max_width,
+                                      ITextMeasurer& measurer,
+                                      double& y,
+                                      OverlayLayout& out)
 {
     FontStyle lyric;
     lyric.family = box.font_family;
@@ -63,16 +54,16 @@ void lay_out_chord_line(const OverlayBox& box,
     const int chord_row = chord_row_px(measurer, lyric, box.chords);
     const double chord_baseline =
         half_leading + metrics.ascent - metrics.cap_height + measurer.font_metrics(chord).cap_height;
-    check.overhang =
-        std::max(check.overhang, half_leading + metrics.ascent + metrics.descent - lyric_h);
+    bool cuts_a_word = false;
     for (std::size_t r = 0; r < wrapped.rows.size(); ++r) {
         const auto [begin, end] = wrapped.rows[r];
-        check.cuts_a_word = check.cuts_a_word || wrapped.continues_word(r);
+        cuts_a_word = cuts_a_word || wrapped.continues_word(r);
         const auto placed =
             place_chord_items(std::span(items).subspan(begin, end - begin), lyric, chord, measurer);
         OverlayRow row;
         row.y = y;
         row.height = lyric_h + chord_row;
+        row.overhang = std::max(0.0, half_leading + metrics.ascent + metrics.descent - lyric_h);
         row.width = placed.width;
         const double baseline = half_leading + chord_row + metrics.ascent;
         model::TextStyle last_style;
@@ -100,6 +91,7 @@ void lay_out_chord_line(const OverlayBox& box,
         y += row.height;
         out.rows.push_back(std::move(row));
     }
+    return cuts_a_word;
 }
 
 /// The mark a paragraph starts with: a disc, or its number.
@@ -140,9 +132,9 @@ void lay_out_chord_line(const OverlayBox& box,
     return false;
 }
 
-/// Whether a row ``max_width`` wide is too narrow for a word of ``words`` that
-/// should be on one.
-[[nodiscard]] bool cuts_a_whole_word(const StyledWords& words, const RunMeasurer& measure, double max_width)
+/// Whether a word of ``words``, other than one of an unspaced script, is wider
+/// than ``max_width``.
+[[nodiscard]] bool has_word_wider_than(const StyledWords& words, const RunMeasurer& measure, double max_width)
 {
     for (std::size_t i = 0; i < words.size(); ++i) {
         if (words.width(i, i + 1, measure) > max_width && !breaks_anywhere(words.plain(i))) {
@@ -182,14 +174,13 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     out.height = height;
 }
 
-/// ``box`` laid out at its own size. With ``grow``, which it fills in, it
-/// stops at the first word cut across rows.
+/// ``box`` laid out at its own size. With ``cuts_a_word``, it stops at the
+/// first word cut across rows and sets that.
 [[nodiscard]] OverlayLayout lay_out_overlay_as_is(const OverlayBox& box,
                                                   ITextMeasurer& measurer,
-                                                  GrowCheck* grow = nullptr)
+                                                  bool* cuts_a_word = nullptr)
 {
     OverlayLayout out;
-    GrowCheck check;
     if (box.lines.empty() || box.w <= 0 || box.h <= 0) {
         return out;
     }
@@ -245,10 +236,10 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
         // line with chords over it.
         if (box.show_chords && has_chords(model::plain_text(spans))) {
             const std::size_t first_row = out.rows.size();
-            lay_out_chord_line(box, spans, spans.front().style, line_height, max_width, measurer,
-                               y, out, check);
-            if (grow != nullptr && check.cuts_a_word) {
-                *grow = check;
+            const bool cut = lay_out_chord_line(box, spans, spans.front().style, line_height,
+                                                max_width, measurer, y, out);
+            if (cuts_a_word != nullptr && cut) {
+                *cuts_a_word = true;
                 return out;
             }
             for (std::size_t r = first_row; r < out.rows.size(); ++r) {
@@ -283,9 +274,9 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
         const double first_offset = indent + hang;
         const double row_width = std::max(1.0, max_width - hang);
         const double first_width = std::max(1.0, max_width - first_offset);
-        if (grow != nullptr
-            && cuts_a_whole_word(words, measure, std::min(row_width, first_width))) {
-            grow->cuts_a_word = true;
+        if (cuts_a_word != nullptr
+            && has_word_wider_than(words, measure, std::min(row_width, first_width))) {
+            *cuts_a_word = true;
             return out;
         }
         const auto rows =
@@ -308,7 +299,7 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
             row_font.italic = box.italic;
             const auto metrics = measurer.font_metrics(row_font);
             const double baseline = baseline_in_line_box(row.height, metrics);
-            check.overhang = std::max(check.overhang, baseline + metrics.descent - row.height);
+            row.overhang = std::max(0.0, baseline + metrics.descent - row.height);
             double x = ri == 0 ? first_offset : hang;
             row.runs.reserve(pieces.size() + 1);
             if (ri == 0 && !mark.empty()) {
@@ -337,9 +328,6 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     }
     out.height = y;
     flow_into_columns(box, out);
-    if (grow != nullptr) {
-        *grow = check;
-    }
     return out;
 }
 
@@ -359,8 +347,8 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     return copy;
 }
 
-/// ``box``'s type grown to the largest whole-pixel size whose rows, and what
-/// reaches below the last of them past the bottom margin, are no higher than
+/// ``box``'s type grown to the largest whole-pixel size whose rows, and any
+/// type reaching below them past the bottom margin, are no higher than
 /// ``avail_h``, with no word cut across them. ``laid`` is the box at its own
 /// size, which fits. The size is doubled until one does not fit, then the gap
 /// below that one is halved.
@@ -369,15 +357,18 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
                                         double avail_h,
                                         ITextMeasurer& measurer)
 {
+    const double margin = std::max(0.0, box.paragraph.margins.bottom);
     int fits = box.font_size;
     int too_big = geom::k_max_canvas.height + 1;
     while (too_big - fits > 1) {
         const int size = std::min(fits * 2, fits + (too_big - fits) / 2);
         const double scale = static_cast<double>(size) / box.font_size;
-        GrowCheck check;
-        OverlayLayout larger = lay_out_overlay_as_is(scaled_box(box, scale), measurer, &check);
-        larger.height += std::max(0.0, check.overhang - std::max(0.0, box.paragraph.margins.bottom));
-        if (check.cuts_a_word || larger.height > avail_h) {
+        bool cuts_a_word = false;
+        OverlayLayout larger = lay_out_overlay_as_is(scaled_box(box, scale), measurer, &cuts_a_word);
+        for (const auto& row : larger.rows) {
+            larger.height = std::max(larger.height, row.y + row.height + row.overhang - margin);
+        }
+        if (cuts_a_word || larger.height > avail_h) {
             too_big = size;
             continue;
         }

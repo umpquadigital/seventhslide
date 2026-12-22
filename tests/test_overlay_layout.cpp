@@ -566,6 +566,29 @@ TEST_CASE("Type grown to fit keeps its descenders in the box", "[layout][overlay
     }
 }
 
+TEST_CASE("Growing to fit leaves room below the last row for its own type alone",
+          "[layout][overlay][paragraph][fit]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+
+    OverlayBox box = box_of({"<size=300>A</size>", "Glory"}, 3000);
+    box.font_family = "Oswald";
+    box.h = 400;
+    box.line_height = 1.0;
+    box.paragraph.grow_to_fit = true;
+    const auto laid = lay_out_overlay(box, measurer);
+    REQUIRE(laid.rows.size() == 2);
+    const auto& last = laid.rows[1];
+    CHECK(laid.rows[0].overhang > 2 * last.overhang);
+    const double reach = last.y + last.height + last.overhang;
+    CHECK(reach <= box.h);
+    // A pixel more is up to four of rows and one of what is below them.
+    CHECK(reach > box.h - 6);
+}
+
 TEST_CASE("Grow and shrink to fit are apart", "[layout][overlay][paragraph][fit]")
 {
     ApproxTextMeasurer measurer;
