@@ -529,8 +529,6 @@ QtObject {
     readonly property color previewWell: "#000000"
     /// An output that is open.
     readonly property color liveGreen: "#1f7d3a"
-    /// Outline of a frozen output's preview.
-    readonly property color frozenOutline: "#3aa0d0"
 
     /// The Audio Mixer's meters: lit as OBS lights them (green, then yellow
     /// from -20 dB and red from -9 dB), a muted strip's bars and fader, the

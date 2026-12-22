@@ -113,9 +113,13 @@ Rectangle {
                 width: outputList.width - Style.scrollGutter(outputList)
                 // Topbar + preview - chrome stays outside the well.
                 readonly property int topbarH: 28
-                // Live uses a 2px ring; idle uses 1px. Reserve that on every
-                // side so the well cannot paint over the bottom edge.
-                readonly property int frameW: cardShell.isOpen ? 2 : 1
+                // The card's edge, kept clear on every side so the well cannot
+                // paint over it.
+                readonly property int frameW: 1
+                // A blanked output's name and buttons are dimmed, and its
+                // preview is black. Its icon's box is not: an open output's
+                // green is the same on every card.
+                readonly property real dim: cardShell.isBlank ? 0.7 : 1
                 // The preview has the output's shape, the well's width wide
                 // and no taller than that: a portrait output's stands in the
                 // middle of a square well. AppScrollBar keeps the gutter
@@ -163,16 +167,13 @@ Rectangle {
                 }
 
                 Rectangle {
-                    id: card
                     width: parent.width
                     height: cardShell.cardH
                     color: Style.cardBg
-                    border.color: cardShell.isOpen ? Style.liveGreen : Style.cardEdge
+                    border.color: Style.cardEdge
                     border.width: cardShell.frameW
                     radius: Style.radius
-                    opacity: cardShell.isBlank ? 0.7 : 1.0
                     clip: true
-                    z: 1
 
                     Column {
                     anchors.fill: parent
@@ -186,20 +187,22 @@ Rectangle {
                         height: cardShell.topbarH - 2
                         color: Style.cardTopbar
 
-                        // The output's icon (Output window > General). It is
-                        // also the badge that lights while the card's number
-                        // (1 to 9) waits for a B or F.
+                        // The output's icon (Output window > General). Its box
+                        // is green while the output is open, and the accent
+                        // while the card's number (1 to 9) waits for a B or F.
                         Rectangle {
                             id: iconBadge
+                            readonly property bool lit: cardShell.armed || cardShell.isOpen
                             anchors.left: parent.left
                             anchors.leftMargin: 6
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16
                             height: 16
                             radius: Style.radiusSmall
-                            color: cardShell.armed ? Style.accent : "transparent"
-                            border.width: 1
-                            border.color: cardShell.armed ? Style.accent : Style.cardEdge
+                            color: cardShell.armed ? Style.accent
+                                   : cardShell.isOpen ? Style.liveGreen : "transparent"
+                            border.width: iconBadge.lit ? 0 : 1
+                            border.color: Style.cardEdge
 
                             Image {
                                 anchors.centerIn: parent
@@ -207,7 +210,7 @@ Rectangle {
                                 height: 12
                                 sourceSize: Qt.size(12, 12)
                                 source: Icons.url(cardShell.icon,
-                                                  cardShell.armed ? Style.textOnAccent : Style.cardLabel,
+                                                  iconBadge.lit ? Style.textOnAccent : Style.cardLabel,
                                                   2)
                             }
                         }
@@ -221,6 +224,7 @@ Rectangle {
                             anchors.rightMargin: 4
                             verticalAlignment: Text.AlignVCenter
                             text: cardShell.name
+                            opacity: cardShell.dim
                             color: Style.cardLabel
                             font.pixelSize: Style.fontSmall
                             font.bold: true
@@ -288,6 +292,7 @@ Rectangle {
 
                         Row {
                             id: ctrlRow
+                            opacity: cardShell.dim
                             anchors.right: parent.right
                             // Match the 2px padding above/below the 22px buttons.
                             anchors.rightMargin: 2
@@ -341,31 +346,6 @@ Rectangle {
                     }
                     }
                 } // card
-
-                // Sibling of `card` so clip:true cannot nibble the bottom edge.
-                // (A Rectangle border is also painted under its children, so the
-                // preview well would hide the live ring along the bottom.)
-                Rectangle {
-                    anchors.fill: card
-                    radius: Style.radius
-                    color: "transparent"
-                    border.color: Style.liveGreen
-                    border.width: 2
-                    z: 2
-                    visible: cardShell.isOpen
-                    opacity: card.opacity
-                }
-                Rectangle {
-                    anchors.fill: card
-                    anchors.margins: cardShell.frameW
-                    radius: Math.max(0, Style.radius - 1)
-                    color: "transparent"
-                    border.color: Style.frozenOutline
-                    border.width: 2
-                    z: 3
-                    visible: cardShell.isFrozen
-                    opacity: card.opacity
-                }
             } // cardShell
 
             EmptyListNote {
