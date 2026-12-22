@@ -162,19 +162,6 @@ Rectangle {
                              && outputList.reorder.insertBefore === outputList.count
                 }
 
-                // Soft shadow (web box-shadow stand-in - no effects module).
-                Rectangle {
-                    anchors.left: card.left
-                    anchors.right: card.right
-                    anchors.top: card.top
-                    anchors.topMargin: 3
-                    height: card.height
-                    radius: Style.radius
-                    color: Style.shadow
-                    opacity: 0.45
-                    z: 0
-                }
-
                 Rectangle {
                     id: card
                     width: parent.width
