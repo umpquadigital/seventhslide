@@ -49,6 +49,12 @@ inline bool qb(const nlohmann::json& args, const char* key, bool fallback = fals
     return it != args.end() && it->is_boolean() ? it->get<bool>() : fallback;
 }
 
+inline double qd(const nlohmann::json& args, const char* key, double fallback = 0.0)
+{
+    const auto it = args.find(key);
+    return it != args.end() && it->is_number() ? it->get<double>() : fallback;
+}
+
 /// ``text``, or null for none: the wire never says "nothing" with "".
 inline nlohmann::json or_null(std::string text)
 {

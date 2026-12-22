@@ -2,9 +2,9 @@
 //
 // The list is what the bundled client (src/remote/web/js) does, and no more:
 // a phone signed in with the PIN, or any device on the network when no PIN
-// is set, holds no scopes, so a command or argument added to the API later is
-// a token's until it is added here. tests/remote_web/commands.mjs holds the
-// list to the client's source, and a test holds it to
+// is set, holds no scopes, so a command, argument or section added to the API
+// later is a token's until it is added here. tests/remote_web/commands.mjs
+// holds the commands to the client's source, and a test holds the list to
 // fixtures/remote/pin_access.json, so a change to what the PIN grants shows
 // in review.
 
@@ -55,6 +55,10 @@ const PinAccess& pin_access()
                 {C::BibleSuggestBooks, {"bible", "reference"}},
                 {C::RundownPlay, {"item"}},
             },
+        .sections = {Section::Show, Section::Stacks, Section::Outputs, Section::Rundown,
+                     Section::AutoAdvance, Section::Program, Section::ProgramLines,
+                     Section::ProgramImages, Section::Preview, Section::PreviewLines,
+                     Section::PreviewImages},
         .reads =
             {
                 "library/songs",
@@ -125,6 +129,17 @@ std::string command_refusal(const Access& access,
         break;
     }
     return "This needs a token.";
+}
+
+const std::vector<Section>& sections_of(const Access& access)
+{
+    static const std::vector<Section> none;
+    switch (access.kind) {
+    case Access::Kind::Token: return all_sections();
+    case Access::Kind::Remote: return pin_access().sections;
+    case Access::Kind::None: break;
+    }
+    return none;
 }
 
 std::string route_refusal(const Access& access, std::string_view route)

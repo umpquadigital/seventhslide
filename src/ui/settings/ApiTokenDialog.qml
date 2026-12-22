@@ -87,7 +87,7 @@ AppDialog {
         Layout.fillWidth: true
         visible: !card.secret.length
         label: qsTr("Control")
-        hint: qsTr("Run the show: slides, media, blank and freeze.")
+        hint: qsTr("Run the show: slides, media, sound, blank and freeze.")
         ToggleSwitch {
             id: control
             onToggled: control.checked = !control.checked

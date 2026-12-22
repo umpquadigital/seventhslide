@@ -427,6 +427,11 @@ TEST_CASE("Bridge: an output switched off is left out of every section", "[app][
     CHECK(list[0]["name"] == "Main");
     CHECK(keys_of(fx.bridge.program()["slides"]) == one);
     CHECK(keys_of(fx.bridge.section(Section::ProgramLines)["slides"]) == one);
+    // Its strip of the Audio Mixer is gone, and is said to be switched off.
+    CHECK(keys_of(fx.bridge.section(Section::Mixer)["outputs"]) == one);
+    const auto off = fx.bridge.invoke(Command::OutputMute, {{"output", "out-Stage"}});
+    CHECK_FALSE(off.ok);
+    CHECK(off.error == SessionRemoteBridge::tr("That output is switched off.").toStdString());
     // And there is no command to leave one out from the remote.
     REQUIRE(fx.facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
     CHECK(fx.bridge.section(Section::Outputs)["list"].size() == 2);
@@ -700,6 +705,128 @@ TEST_CASE("Bridge: auto-advance keeps what it is not sent", "[app][remote][bridg
     CHECK(state["enabled"] == true);
     CHECK(state["intervalSec"] == 12);
     CHECK(state["loop"] == true);
+}
+
+TEST_CASE("Bridge: the mixer section has each stack's and output's strip, as the console sets it",
+          "[app][remote][bridge]")
+{
+    LiveFixture fx;
+    auto& show = fx.facade.library_show();
+    const std::string main = show.session().stack_defs().front().id;
+    const QString stack = QString::fromStdString(main);
+    const nlohmann::json mixer = fx.bridge.section(Section::Mixer);
+    CHECK(mixer["stacks"].size() == show.session().stack_defs().size());
+    CHECK(mixer["stacks"][main]
+          == nlohmann::json{
+              {"gainDb", 0.0}, {"muted", false}, {"listen", false}, {"preview", nullptr}});
+    CHECK(keys_of(mixer["outputs"]) == std::set<std::string>{"out-Main"});
+
+    // The Preview's strip, once there is one, goes by its stack's id.
+    REQUIRE(show.stacks()->setStackPreview(stack, true).isEmpty());
+    REQUIRE(show.mixer()->setMuted(QStringLiteral("stack"), stack + QStringLiteral("#cue"), true)
+                .isEmpty());
+    REQUIRE(show.mixer()->setGainDb(QStringLiteral("stack"), stack, -200.0).isEmpty());
+    const nlohmann::json stacks = fx.bridge.section(Section::Mixer)["stacks"];
+    CHECK(stacks.size() == mixer["stacks"].size());
+    CHECK(stacks[main]["gainDb"] == -96.0);  // silence, as a number
+    CHECK(stacks[main]["muted"] == false);
+    CHECK(stacks[main]["preview"]
+          == nlohmann::json{{"gainDb", 0.0}, {"muted", true}, {"listen", false}});
+}
+
+TEST_CASE("Bridge: a strip's level, mute and Listen are set as on the console",
+          "[app][remote][bridge]")
+{
+    LiveFixture fx;
+    auto& show = fx.facade.library_show();
+    const std::string main = show.session().stack_defs().front().id;
+    REQUIRE(show.stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
+
+    struct Strip {
+        Command gain;
+        Command mute;
+        Command listen;
+        nlohmann::json args;
+        nlohmann::json::json_pointer at;
+    };
+    const std::vector<Strip> strips{
+        {Command::StackSetGain, Command::StackMute, Command::StackListen, {{"stack", main}},
+         nlohmann::json::json_pointer("/stacks/" + main)},
+        {Command::StackSetGain, Command::StackMute, Command::StackListen,
+         {{"stack", main}, {"side", "preview"}},
+         nlohmann::json::json_pointer("/stacks/" + main + "/preview")},
+        {Command::OutputSetGain, Command::OutputMute, Command::OutputListen,
+         {{"output", "out-Main"}}, nlohmann::json::json_pointer("/outputs/out-Main")},
+    };
+    for (const Strip& strip : strips) {
+        INFO(strip.at.to_string());
+        const auto now = [&] { return fx.bridge.section(Section::Mixer).at(strip.at); };
+        const auto run = [&](Command command, const char* key, const nlohmann::json& value) {
+            nlohmann::json args = strip.args;
+            args[key] = value;
+            REQUIRE(fx.bridge.invoke(command, args).ok);
+        };
+        const nlohmann::json before = fx.bridge.section(Section::Mixer);
+        run(strip.gain, "gainDb", -12.5);
+        CHECK(now()["gainDb"] == -12.5);
+        run(strip.gain, "gainDb", 6);  // no louder than it is
+        CHECK(now()["gainDb"] == 0.0);
+        run(strip.gain, "gainDb", -96);
+        CHECK(now()["gainDb"] == -96.0);
+
+        for (const auto& [command, key] :
+             {std::pair{strip.mute, "muted"}, std::pair{strip.listen, "listen"}}) {
+            run(command, "on", true);
+            run(command, "on", true);
+            CHECK(now()[key] == true);
+            run(command, "on", nullptr);  // the other of what it is
+            CHECK(now()[key] == false);
+        }
+
+        // That strip, and no other.
+        nlohmann::json others = fx.bridge.section(Section::Mixer);
+        for (const char* key : {"gainDb", "muted", "listen"}) {
+            others.at(strip.at)[key] = before.at(strip.at)[key];
+        }
+        CHECK(others == before);
+        run(strip.gain, "gainDb", 0);
+    }
+}
+
+TEST_CASE("Bridge: a strip that is not there is refused by a name a client knows",
+          "[app][remote][bridge]")
+{
+    LiveFixture fx;
+    namespace refusal = seventhslide::app::refusal;
+    const std::string main = fx.facade.library_show().session().stack_defs().front().id;
+    const auto why = [&fx](Command command, const nlohmann::json& args) {
+        const auto result = fx.bridge.invoke(command, args);
+        CHECK_FALSE(result.ok);
+        return QString::fromStdString(result.error);
+    };
+    CHECK(why(Command::StackMute, {{"stack", main}, {"side", "preview"}}) == refusal::no_preview());
+    CHECK(why(Command::StackListen, {{"stack", main + "#cue"}}) == refusal::stack_gone());
+    CHECK(why(Command::OutputSetGain, {{"output", "gone"}, {"gainDb", 0}}) == refusal::output_gone());
+}
+
+TEST_CASE("Bridge: a strip set by a client on another tab leaves the console alone",
+          "[app][remote][bridge]")
+{
+    LiveFixture fx;
+    auto& show = fx.facade.library_show();
+    REQUIRE(show.stacks()->addStack(QStringLiteral("Lower thirds"), QString()).isEmpty());
+    const std::string main = show.session().stack_defs().front().id;
+    const std::string lower = show.session().stack_defs().back().id;
+    const std::string other = show.session().focused_stack_id() == main ? lower : main;
+    REQUIRE(fx.bridge.invoke(Command::TabSelect, {{"stack", other}}).ok);
+
+    // A fader is many of these a second, and each would refresh everything.
+    const QSignalSpy changed(&show, &ShowConsole::sessionChanged);
+    const QSignalSpy focused(&show, &ShowConsole::focusedStackChanged);
+    REQUIRE(fx.bridge.invoke(Command::StackSetGain, {{"stack", main}, {"gainDb", -3}}).ok);
+    CHECK(fx.bridge.section(Section::Mixer)["stacks"][main]["gainDb"] == -3.0);
+    CHECK(changed.isEmpty());
+    CHECK(focused.isEmpty());
 }
 
 TEST_CASE("Bridge: a refused command answers with a message", "[app][remote][bridge]")
@@ -3233,7 +3360,7 @@ TEST_CASE("Bridge: a side names the Preview for moving through it and its media"
     REQUIRE(bridge.invoke(Command::TabSelect, {{"stack", fx.lobby}}).ok);
     const auto refused = bridge.invoke(Command::SlideNext, {{"side", "preview"}});
     CHECK_FALSE(refused.ok);
-    CHECK(refused.error == SessionRemoteBridge::tr("This stack has no Preview.").toStdString());
+    CHECK(refused.error == seventhslide::app::refusal::no_preview().toStdString());
 }
 
 TEST_CASE("Bridge: stack.take takes what is cued, by the theme's way or the one named",

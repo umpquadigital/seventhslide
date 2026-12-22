@@ -145,6 +145,12 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That stack is no longer there.");
 }
 
+/// A stack's Preview, where the stack has none.
+[[nodiscard]] inline QString no_preview()
+{
+    return QCoreApplication::translate("Refusal", "That stack has no Preview.");
+}
+
 /// What the Bible commands ask for before a passage can be found.
 [[nodiscard]] inline QString no_bible_chosen()
 {

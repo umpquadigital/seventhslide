@@ -59,6 +59,8 @@ struct Access {
 struct PinAccess {
     /// Each command it sends, with the arguments it sends it with.
     std::map<Command, std::vector<std::string_view>> commands;
+    /// The sections its socket is sent.
+    std::vector<Section> sections;
     /// The routes it may GET, as registered but without ``/api/v1/``
     /// (``thumbs/output/<arg>``), and each library list it shows
     /// (``library/songs``). ``hello`` and ``sign-in`` answer anyone, so are
@@ -77,6 +79,10 @@ struct PinAccess {
 [[nodiscard]] std::string command_refusal(const Access& access,
                                           const protocol::CommandSpec& spec,
                                           const nlohmann::json& args);
+/// The sections a socket of ``access`` is sent, in snapshot order: every one
+/// for a token, for each has ``read``; for the web remote, those on its list;
+/// for nobody, none.
+[[nodiscard]] const std::vector<Section>& sections_of(const Access& access);
 /// Why ``access`` may not use the HTTP route ``route``, as registered but
 /// without ``/api/v1/``, for the client (``forbidden``); empty when it may. A
 /// token needs ``read``; the web remote, the route on its list.

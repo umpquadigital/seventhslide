@@ -5,6 +5,7 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 
 #include <string>
+#include <utility>
 
 namespace seventhslide::remote::protocol {
 
@@ -94,8 +95,23 @@ std::vector<FieldSpec> image_fields()
     };
 }
 
+/// A strip of the Audio Mixer.
+std::vector<FieldSpec> strip_fields()
+{
+    return {
+        {"gainDb", F::Number, false, "Its level, in decibels: 0 is the most, and -96 is silence."},
+        {"muted", F::Bool, false, "It is muted."},
+        {"listen", F::Bool, false, "It is heard on this computer's Listen."},
+    };
+}
+
 std::vector<SectionSpec> build_sections()
 {
+    std::vector<FieldSpec> stack_strip = strip_fields();
+    stack_strip.push_back({"preview", F::Object, true,
+                           "The sound of what is cued in its Preview; null for a stack with no "
+                           "Preview.",
+                           strip_fields()});
     return {
         {S::Show, "What is true of the whole show.",
          {
@@ -175,6 +191,13 @@ std::vector<SectionSpec> build_sections()
                   {"intervalSec", F::Int, false, "How long each slide stays, in seconds."},
                   {"loop", F::Bool, false, "At the end, it starts again."},
               }},
+         }},
+        {S::Mixer, "The Audio Mixer: the sound of each stack, and of each output that is on.",
+         {
+             {"stacks", F::ObjectMap, false, "Each stack's sound, by the stack's id.",
+              std::move(stack_strip)},
+             {"outputs", F::ObjectMap, false, "Each output's sound, by the output's id.",
+              strip_fields()},
          }},
         {S::Program, "What is live on the tab.", side_fields()},
         {S::ProgramLines, "The lines of what is live.", line_fields()},

@@ -406,10 +406,10 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
     REQUIRE(hello.at("caps") == nlohmann::json::array());
     REQUIRE(protocol::tick_frame() == nlohmann::json{{"type", "tick"}});
 
-    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 42);
+    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections(), 42);
     REQUIRE(snapshot.at("type") == "snapshot");
     REQUIRE(snapshot.at("rev") == 42);
-    // Every section is present in a snapshot, so a fresh client is complete.
+    // Every section asked for is there, so a fresh client is complete.
     for (const Section s : all_sections()) {
         REQUIRE(snapshot.at("sections").contains(std::string(section_name(s))));
     }
@@ -432,7 +432,7 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
 TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")
 {
     FakeBridge bridge;
-    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 1);
+    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections(), 1);
     // The library is paged over REST; a snapshot carrying it would grow with
     // every song in it.
     REQUIRE_FALSE(snapshot.at("sections").contains("library"));
@@ -558,7 +558,7 @@ void check_golden(const char* name, const nlohmann::json& built)
 
 /// What the web remote may do, as fixtures/remote/pin_access.json holds it
 /// (and tests/remote_web/commands.mjs reads it): each command by name, with
-/// its arguments, and the routes it may GET.
+/// its arguments, the sections it is sent, and the routes it may GET.
 nlohmann::json pin_access_json()
 {
     nlohmann::json commands = nlohmann::json::object();
@@ -569,11 +569,17 @@ nlohmann::json pin_access_json()
         }
         commands[std::string(protocol::command_spec(command).name)] = std::move(names);
     }
+    nlohmann::json sections = nlohmann::json::array();
+    for (const Section section : pin_access().sections) {
+        sections.push_back(std::string(section_name(section)));
+    }
     nlohmann::json reads = nlohmann::json::array();
     for (const std::string_view route : pin_access().reads) {
         reads.push_back(std::string(route));
     }
-    return {{"commands", std::move(commands)}, {"reads", std::move(reads)}};
+    return {{"commands", std::move(commands)},
+            {"sections", std::move(sections)},
+            {"reads", std::move(reads)}};
 }
 
 }  // namespace
@@ -635,6 +641,7 @@ TEST_CASE("Access: nobody may do anything, and a token only what its scopes gran
     const nlohmann::json args{{"stack", "main"}};
     CHECK_FALSE(command_refusal(Access{}, take, args).empty());
     CHECK_FALSE(route_refusal(Access{}, "library/songs").empty());
+    CHECK(sections_of(Access{}).empty());
 
     const auto token = [](std::vector<protocol::Scope> scopes) {
         return Access{Access::Kind::Token, TokenGrant{"id", "Deck", std::move(scopes)}};

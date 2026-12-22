@@ -527,7 +527,7 @@ try {
 QString StackController::clearPreview(const QString& stack_id)
 try {
     if (!session_.clear({stack_id.trimmed().toStdString(), session::StackSide::Preview})) {
-        return tr("That stack has no Preview.");
+        return refusal::no_preview();
     }
     emit liveChanged(true);
     return {};

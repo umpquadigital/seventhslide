@@ -4,6 +4,8 @@
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "live_sources.hpp"
+#include "mixer_channel_model.hpp"
+#include "mixer_controller.hpp"
 #include "session_facade.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
@@ -184,6 +186,13 @@ void RemoteController::wire_facade_signals()
     // Switched on or off, or run out at the end.
     connect(stacks, &StackController::autoAdvanceChanged, this,
             [this] { server_.mark_dirty(remote::Section::AutoAdvance); });
+    // A strip of the Audio Mixer set, here or there. (Strips that come and go
+    // do so with sessionChanged.)
+    MixerController* mixer = facade_.library_show().mixer();
+    for (const MixerChannelModel* strips : {mixer->stacks(), mixer->outputs()}) {
+        connect(strips, &QAbstractItemModel::dataChanged, this,
+                [this] { server_.mark_dirty(remote::Section::Mixer); });
+    }
     // Line-map updates fire *before* present_frames. Flush now so the remote
     // sees the new cursor without waiting for the output render to finish.
     using Sections = std::vector<remote::Section>;

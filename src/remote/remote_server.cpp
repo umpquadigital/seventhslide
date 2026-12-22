@@ -434,7 +434,7 @@ void RemoteServer::broadcast_dirty()
         // frame carrying it has been built.
         nlohmann::json sections = nlohmann::json::object();
         std::vector<std::pair<int, std::size_t>> sent_hashes;
-        for (const Section s : all_sections()) {
+        for (const Section s : sections_of(c.access)) {
             const int key = static_cast<int>(s);
             if (!dirty_.value(key, false)) {
                 continue;
@@ -721,15 +721,15 @@ void RemoteServer::send_snapshot(Client& c)
     c.greeted = true;
     guarded("snapshot", [this, &c] {
         bridge_.settle(c.view);
-        const nlohmann::json frame = protocol::snapshot_frame(bridge_, c.view, revision_);
+        const std::vector<Section>& sections = sections_of(c.access);
+        const nlohmann::json frame =
+            protocol::snapshot_frame(bridge_, c.view, sections, revision_);
         // Re-baseline this client's diff table: everything in a snapshot is
         // now known-sent to it.
         c.last_hash.clear();
-        const nlohmann::json& sections = frame.at("sections");
-        for (const Section s : all_sections()) {
-            c.last_hash.insert(static_cast<int>(s),
-                               std::hash<std::string>{}(
-                                   sections.at(std::string(section_name(s))).dump()));
+        for (const Section s : sections) {
+            const auto& body = frame.at("sections").at(std::string(section_name(s)));
+            c.last_hash.insert(static_cast<int>(s), std::hash<std::string>{}(body.dump()));
         }
         send_json(c.socket, frame);
     });
