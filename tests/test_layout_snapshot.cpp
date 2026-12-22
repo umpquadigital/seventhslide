@@ -328,7 +328,7 @@ constexpr SongCase k_songs[] = {
     {"title_slide", "A Mighty Fortress",
      "---[Verse:1]---\nA mighty fortress is our God\nA bulwark never failing\n"
      "---[Verse:2]---\nDid we in our own strength confide\nOur striving would be losing\n",
-     ""},
+     "t1 v1 v2"},
     {"theme_chip", "Holy Holy Holy",
      "---[Verse:1]---\nHoly, holy, holy! Lord God Almighty!\nEarly in the morning\n"
      "---[Chorus:1]---\nHoly, holy, holy, merciful and mighty\nGod in three persons\n",

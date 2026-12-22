@@ -6,6 +6,7 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/transpose.hpp"
+#include "seventhslide/parse/song_sections.hpp"
 
 #include <array>
 #include <cstdint>
@@ -126,6 +127,7 @@ model::Song song_from_query(QSqlQuery& q)
     const auto topics = parse_json_text(next(), nlohmann::json::array());
     song.topics = model::normalize_song_topics(json::strings_in(topics));
     song.comments = next().toStdString();
+    parse::fill_verse_order(song.lyrics, song.verse_order);
     return song;
 }
 

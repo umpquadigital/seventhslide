@@ -836,6 +836,7 @@ TEST_CASE("A live frame arrives measured", "[scene][metrics]")
     seventhslide::model::Song song;
     song.title = "Measured";
     song.lyrics = "[V1]\nAmazing grace how sweet the sound\nThat saved a wretch like me";
+    song.verse_order = "t1 v1";
     session.play_song(song, std::string(seventhslide::model::k_default_stack_id));
 
     bool saw_text = false;

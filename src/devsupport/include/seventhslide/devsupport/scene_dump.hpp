@@ -60,7 +60,6 @@ struct SceneDumpInput {
  * Layout one song for ``oc`` and emit a full scene dump document
  * (``oracle`` = ``"native"``).
  *
- * When ``title_mode`` and empty verse_order, prepends a virtual title.
  * ``has_title_overlay`` / ``title_overlay`` drive upcoming-lines and flags.
  */
 [[nodiscard]] nlohmann::json build_song_scene_dump(

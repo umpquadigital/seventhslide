@@ -683,7 +683,7 @@ TEST_CASE("A change of key in lyrics without headers, and on a verse of its own"
     const seventhslide::build::SongChords chords{seventhslide::layout::song_transposition(song),
                                                  seventhslide::layout::capo_shapes_transposition(song)};
     const auto results =
-        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "", false, chords);
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "v1", false, chords);
     REQUIRE(results.size() == 2);
     REQUIRE(results[0].row_lines == results[1].row_lines);
     REQUIRE(results[0].lines.size() == 3);

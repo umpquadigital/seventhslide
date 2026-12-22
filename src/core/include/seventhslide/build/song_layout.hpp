@@ -90,8 +90,8 @@ struct SongChords {
  * parts' rows. Each line is read and tokenised once for each way the outputs
  * show its chords.
  *
- * Applies ``balance_wrapped_lines`` when enabled. Theme title prepend remains a
- * separate post-pass. Virtual ``t1`` from ``suppress_titles`` is included.
+ * Applies ``balance_wrapped_lines`` when enabled. Virtual ``t1`` from
+ * ``suppress_titles`` is included.
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
  *
  * Every chord in ``lyrics`` is moved as ``chords`` says before any line is
@@ -115,7 +115,7 @@ struct SongChords {
     const std::vector<const theme::ResolvedTheme*>& themes,
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
-    std::string_view verse_order = {},
+    std::string_view verse_order,
     bool suppress_titles = false,
     const SongChords& chords = {},
     const std::vector<int>& leads = {});
@@ -125,7 +125,7 @@ struct SongChords {
     const theme::ResolvedTheme& theme,
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
-    std::string_view verse_order = {},
+    std::string_view verse_order,
     bool suppress_titles = false,
     const SongChords& chords = {});
 

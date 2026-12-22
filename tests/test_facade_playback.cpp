@@ -82,6 +82,32 @@ TEST_CASE("SessionFacade play_song populates output model", "[app]")
     REQUIRE(facade.library_show().program()->lineCursor() == 0);
 }
 
+TEST_CASE("A song whose verse order names nothing plays no slides, and the next one plays on", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+    auto& show = facade.library_show();
+    for (const char* order : {"", "TH1", "v9"}) {
+        INFO("order \"" << order << "\"");
+        auto song = demo_song();
+        song.lyrics = "---[Verse:1]---\nOne\nTwo\n";
+        song.verse_order = order;
+        show.live()->play_song(std::move(song));
+        CHECK(show.program()->totalLines() == 0);
+        CHECK_FALSE(show.program()->nextSlide());
+        CHECK_FALSE(show.program()->prevSlide());
+        CHECK_FALSE(show.program()->jumpToLine(0));
+        const auto frames = show.session().scene_frames();
+        REQUIRE(frames.size() == 1);
+        CHECK((!frames[0].text || frames[0].text->lines.empty()));
+        CHECK(frames[0].overlay.boxes.empty());
+
+        show.live()->play_song(demo_song());
+        CHECK(show.program()->totalLines() > 0);
+    }
+}
+
 TEST_CASE("SessionFacade service select updates selected role", "[app]")
 {
     seventhslide::test::ensure_qt_application();
@@ -1594,6 +1620,7 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
     seventhslide::model::Song song;
     song.title = "Hymn";
     song.lyrics = "---[Verse:1]---\nPraise\n";
+    song.verse_order = "v1";
     const auto song_id = facade.song_repo()->insert(song);
     REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(song_id)));
 

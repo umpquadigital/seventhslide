@@ -414,15 +414,11 @@ void build_song(SlideBuildResult& result,
         a.segment_themes.reserve(segments.size());
 
         for (std::size_t s = 0; s < segments.size(); ++s) {
-            const auto& seg = segments[s];
             auto& working = workings[i][s];
             auto part = std::move(segment_layouts[s][i]);
             auto overlay = title_overlay_for(working, input.song, input.ccli_licence_number);
             const bool has_overlay = !overlay.empty();
-            if (title_mode) {
-                build::apply_title_slide_layout(
-                    part, working.theme, seg.verse_order, true, has_overlay);
-            }
+            build::apply_title_slide_layout(part, working.theme, title_mode, has_overlay);
             auto part_overlays = layout::assign_overlay_to_title_slides(part.groups, overlay);
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));

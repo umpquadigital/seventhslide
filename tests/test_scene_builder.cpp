@@ -331,7 +331,7 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
         in.selection.kind = ContentKind::Song;
         in.song.title = "We Have This Hope";
         in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "";  // the song asks for a title slide
+        in.song.verse_order = "t1 v1";
         in.song.show_copyright = show_copyright;
         in.outputs = {oc};
         const auto built = build_slides(in, measurer);
@@ -394,7 +394,7 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
         in.selection.kind = ContentKind::Song;
         in.song.title = "A Mighty Fortress";
         in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "";  // the song asks for a title slide
+        in.song.verse_order = "t1 v1";
         in.outputs = {oc};
         return build_slides(in, measurer);
     };
@@ -475,8 +475,7 @@ TEST_CASE("a slide rule counts the slides its own design paints", "[scene][eleme
     in.selection.kind = ContentKind::Song;
     in.song.title = "We Have This Hope";
     in.song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n";
-    // Blank verse order opts the song into a title slide.
-    in.song.verse_order = "";
+    in.song.verse_order = "t1 v1 v2";
     auto oc = make_song_oc();
     auto design = th::design_of(oc);
     th::set_copyright_text(design, "{-authors}");
@@ -572,7 +571,7 @@ TEST_CASE("build_scene_frame separates title slides from song body", "[scene][cl
         in.selection.kind = ContentKind::Song;
         in.song.title = "A Mighty Fortress";
         in.song.lyrics = "---[Verse:1]---\nLine one\nLine two\n";
-        in.song.verse_order = "";  // empty -> implicit title slide
+        in.song.verse_order = "t1 v1";
         in.outputs = {oc};
 
         ApproxTextMeasurer measurer;
@@ -1543,7 +1542,7 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
         in.selection.kind = ContentKind::Song;
         in.song.title = "We Have This Hope";
         in.song.lyrics = "---[Verse:1]---\nLine one\n";
-        in.song.verse_order = "";  // the song asks for a title slide
+        in.song.verse_order = "t1 v1";
         in.outputs.push_back(oc);
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs[0].layout.groups[0].is_title);
@@ -1673,7 +1672,7 @@ TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upco
     CHECK(object(own, "te_next")->transition == push);
 
     // A title slide, with title boxes of its own, shows the first lyric slide.
-    const auto titled = build_with(true, "");
+    const auto titled = build_with(true, "t1 v1 v2");
     REQUIRE(titled.outputs[0].layout.groups[0].is_title);
     const auto title = frame_at(titled, 0);
     CHECK_FALSE(title.overlay.empty());

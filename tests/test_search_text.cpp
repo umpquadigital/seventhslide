@@ -142,7 +142,7 @@ TEST_CASE("Every library tab and the remote search by the one rule", "[search][a
     for (qsizetype i = 0; i < k_titles.size(); ++i) {
         const QString& title = k_titles.at(i);
         const auto name = title.toStdString();
-        REQUIRE(library->createSong(title, QStringLiteral("[V1]\nLine"), {})
+        REQUIRE(library->createSong(title, QStringLiteral("[V1]\nLine"), QStringLiteral("v1"))
                     .contains(QStringLiteral("songId")));
         REQUIRE(library->createService(title) >= 0);
         seventhslide::model::FreeformItem item;

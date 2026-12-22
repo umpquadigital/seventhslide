@@ -8,6 +8,7 @@
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/model/live_source.hpp"
 #include "seventhslide/model/web_page.hpp"
+#include "seventhslide/parse/song_sections.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 
 #include <algorithm>
@@ -520,6 +521,7 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
     switch (k) {
     case model::ContentKind::Song:
         song_ = item.song();
+        parse::fill_verse_order(song_.lyrics, song_.verse_order);
         return;
     case model::ContentKind::Bible:
         bible_ = model::BiblePassage::from_json(item.data);

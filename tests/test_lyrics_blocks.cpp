@@ -10,6 +10,7 @@ using seventhslide::model::format_inline_markup;
 using seventhslide::model::k_forced_split;
 using seventhslide::model::plain_text;
 using seventhslide::parse::base_verse_code;
+using seventhslide::parse::has_verse_order;
 using seventhslide::parse::is_verse_header;
 using seventhslide::parse::is_theme_code;
 using seventhslide::parse::is_title_code;
@@ -107,12 +108,28 @@ TEST_CASE("title / section helpers", "[parse][lyrics]")
     REQUIRE_FALSE(same_verse_sections("v1", "v1a"));
 }
 
-TEST_CASE("parse_verses structured appearance order", "[parse][lyrics]")
+TEST_CASE("parse_verses plays nothing without a verse order", "[parse][lyrics]")
 {
-    const auto blocks = parse_verses(
-        "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\n");
+    const std::string lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\n";
+    CHECK(parse_verses(lyrics, "").empty());
+    CHECK(parse_verses(lyrics, "  ").empty());
+    CHECK(parse_verses(lyrics, "", true).empty());
+    CHECK(parse_verses("Para one\n\nPara two", "").empty());
+
+    const auto blocks = parse_verses(lyrics, "v1 c1");
     REQUIRE(blocks.verse_codes == std::vector<std::string>{"v1", "c1"});
     REQUIRE(blocks.verses == std::vector<std::string>{"A\nB", "C"});
+}
+
+TEST_CASE("has_verse_order needs something to play", "[parse][lyrics]")
+{
+    CHECK(has_verse_order("v1"));
+    CHECK(has_verse_order("  TH1 c1 "));
+    CHECK(has_verse_order("t1"));
+    CHECK_FALSE(has_verse_order(""));
+    CHECK_FALSE(has_verse_order(" \t\n"));
+    CHECK_FALSE(has_verse_order("TH1"));
+    CHECK_FALSE(has_verse_order("th1 TH2"));
 }
 
 TEST_CASE("parse_verses applies verse_order and repeats", "[parse][lyrics]")
@@ -204,7 +221,7 @@ TEST_CASE("parse_verses suppress_titles virtual and baked", "[parse][lyrics]")
 {
     const std::string lyrics = "---[Title:1]---\nOld\n\n---[Verse:1]---\nA\n";
 
-    const auto kept = parse_verses(lyrics);
+    const auto kept = parse_verses(lyrics, "t1 v1");
     REQUIRE(kept.verse_codes == std::vector<std::string>{"t1", "v1"});
     REQUIRE(kept.verses == std::vector<std::string>{"Old", "A"});
 
@@ -215,7 +232,7 @@ TEST_CASE("parse_verses suppress_titles virtual and baked", "[parse][lyrics]")
 
 TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
 {
-    const auto plain = parse_verses("Para one\n\nPara two");
+    const auto plain = parse_verses("Para one\n\nPara two", "v1");
     REQUIRE(plain.verse_codes == std::vector<std::string>{"", ""});
     REQUIRE(plain.verses == std::vector<std::string>{"Para one", "Para two"});
 
@@ -232,20 +249,22 @@ TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
     REQUIRE(no_suppress.verses == std::vector<std::string>{"Para one"});
 }
 
-TEST_CASE("parse_verses order miss falls back to appearance", "[parse][lyrics]")
+TEST_CASE("parse_verses plays nothing for an order naming nothing the lyrics have",
+          "[parse][lyrics]")
 {
-    const auto blocks = parse_verses("---[Verse:1]---\nA\n", "v9");
-    REQUIRE(blocks.verse_codes == std::vector<std::string>{"v1"});
-    REQUIRE(blocks.verses == std::vector<std::string>{"A"});
+    CHECK(parse_verses("---[Verse:1]---\nA\n", "v9").empty());
+    // Without suppress_titles, a t1 alone names no verse of plain lyrics.
+    CHECK(parse_verses("Para one", "t1", false).empty());
 }
 
 TEST_CASE("parse_verses empty and type map coverage", "[parse][lyrics]")
 {
-    REQUIRE(parse_verses("").empty());
+    REQUIRE(parse_verses("", "v1").empty());
 
     const auto types = parse_verses(
         "---[Bridge:1]---\nB\n\n---[Ending:1]---\nE\n\n---[Intro:1]---\nI\n\n"
-        "---[Pre-Chorus:1]---\nP\n\n---[Other:1]---\nO\n");
+        "---[Pre-Chorus:1]---\nP\n\n---[Other:1]---\nO\n",
+        "b1 e1 i1 p1 o1");
     REQUIRE(types.verse_codes
             == std::vector<std::string>{"b1", "e1", "i1", "p1", "o1"});
 }
@@ -362,12 +381,14 @@ TEST_CASE("labelled_verses shows the verses playback plays", "[parse][lyrics]")
              "---[Verse:1]---\nA\n---[Chorus:1]---\nB\n",
              "---[Verse:1a]---\nA\n---[Verse:1b]---\nB\n---[Chorus:1]---\nC\n",
              "---[Verse:1a]---\nA\n---[VERSE:1B]---\nB\n",
-             "---[Title:1a]---\nT\n---[Title:1b]---\nU\n---[Verse:2]---\nV\n",
-             "---[Verse:1a]---\nA\n---[Chorus:1]---\nC\n---[Verse:1b]---\nB\n",
          }) {
         INFO(lyrics);
-        const auto played = parse_verses(lyrics);
         const auto edited = labelled_verses(lyrics);
+        std::string order;
+        for (const auto& verse : edited) {
+            order += label_to_code(verse.label) + " ";
+        }
+        const auto played = parse_verses(lyrics, order);
         REQUIRE(edited.size() == played.verses.size());
         for (std::size_t i = 0; i < edited.size(); ++i) {
             CHECK(edited[i].content == played.verses[i]);
@@ -460,6 +481,6 @@ TEST_CASE("is_verse_header knows a header as parse_verses does", "[parse][lyrics
     CHECK_FALSE(is_verse_header("[G]Amazing grace"));
     CHECK_FALSE(is_verse_header(""));
     // What it says is a header is one: parse_verses splits there.
-    const auto blocks = parse_verses("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo");
+    const auto blocks = parse_verses("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo", "v1 c1");
     CHECK(blocks.size() == 2);
 }

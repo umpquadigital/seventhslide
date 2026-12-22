@@ -3,9 +3,9 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/app_settings.hpp"
 #include "seventhslide/model/theme_keys.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 
 #include <algorithm>
-#include <functional>
 
 namespace seventhslide::db {
 namespace {
@@ -18,31 +18,6 @@ namespace {
 [[nodiscard]] nlohmann::json as_object_or_empty(const nlohmann::json& v)
 {
     return v.is_object() ? v : nlohmann::json::object();
-}
-
-/**
- * The rows of ``current`` (song id, live value) whose value differs from the
- * one ``snapshot`` keeps under the id as a string, each paired with the kept
- * value. ``kept`` reads a snapshot entry, or null for a song the snapshot
- * does not list, as a value; ``live`` puts a current value in the same terms.
- * A snapshot that is not an object lists nothing (``find`` on it is ``end``).
- */
-template <class Value, class Kept, class Live>
-[[nodiscard]] std::vector<std::pair<std::int64_t, Value>> snapshot_deltas(
-    const std::vector<std::pair<std::int64_t, Value>>& current,
-    const nlohmann::json& snapshot,
-    Kept kept,
-    Live live)
-{
-    std::vector<std::pair<std::int64_t, Value>> deltas;
-    for (const auto& [id, value] : current) {
-        const auto it = snapshot.find(std::to_string(id));
-        Value want = kept(it != snapshot.end() ? &*it : nullptr);
-        if (live(value) != want) {
-            deltas.emplace_back(id, std::move(want));
-        }
-    }
-    return deltas;
 }
 
 } // namespace
@@ -93,8 +68,7 @@ nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
 nlohmann::json blank_profile_data(const nlohmann::json& live_snapshot)
 {
     auto live = normalize_profile_data(live_snapshot);
-    // Empty verse orders (every song follows its own lyric order) and today's
-    // theme priority.
+    // No verse orders (every song keeps its own) and today's theme priority.
     return nlohmann::json{
         {"outputs", live["outputs"]},
         {"songs", nlohmann::json::object()},
@@ -128,13 +102,18 @@ std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
     const std::vector<std::pair<std::int64_t, std::string>>& current,
     const nlohmann::json& snapshot_by_str_id)
 {
-    // Anything but a string is no verse order.
-    return snapshot_deltas(
-        current, snapshot_by_str_id,
-        [](const nlohmann::json* kept) {
-            return kept != nullptr && kept->is_string() ? kept->get<std::string>() : std::string{};
-        },
-        std::identity{});
+    std::vector<std::pair<std::int64_t, std::string>> deltas;
+    for (const auto& [id, order] : current) {
+        const auto it = snapshot_by_str_id.find(std::to_string(id));
+        if (it == snapshot_by_str_id.end() || !it->is_string()) {
+            continue;
+        }
+        auto want = it->get<std::string>();
+        if (parse::has_verse_order(want) && want != order) {
+            deltas.emplace_back(id, std::move(want));
+        }
+    }
+    return deltas;
 }
 
 std::vector<std::pair<std::int64_t, nlohmann::json>> theme_map_deltas(
@@ -143,12 +122,15 @@ std::vector<std::pair<std::int64_t, nlohmann::json>> theme_map_deltas(
 {
     // Anything but an object is no theme map, on either side: a live null and
     // a live {} are the same map.
-    return snapshot_deltas(
-        current, snapshot_by_str_id,
-        [](const nlohmann::json* kept) {
-            return kept != nullptr && kept->is_object() ? *kept : nlohmann::json::object();
-        },
-        as_object_or_empty);
+    std::vector<std::pair<std::int64_t, nlohmann::json>> deltas;
+    for (const auto& [id, map] : current) {
+        const auto it = snapshot_by_str_id.find(std::to_string(id));
+        auto want = it != snapshot_by_str_id.end() ? as_object_or_empty(*it) : nlohmann::json::object();
+        if (as_object_or_empty(map) != want) {
+            deltas.emplace_back(id, std::move(want));
+        }
+    }
+    return deltas;
 }
 
 StyleProfileService::StyleProfileService(StyleProfileRepository& profiles,
@@ -189,8 +171,14 @@ void StyleProfileService::apply_snapshot(const nlohmann::json& data)
     const auto live = read_live_state();
     songs_.set_theme_maps(theme_map_deltas(live.song_theme_maps, blob["songs"]));
 
-    songs_.set_verse_orders(
-        verse_order_deltas(live.song_verse_orders, blob[std::string{k_profile_key_song_verse_orders}]));
+    auto orders =
+        verse_order_deltas(live.song_verse_orders, blob[std::string{k_profile_key_song_verse_orders}]);
+    // An order naming a verse the song no longer has is not used.
+    std::erase_if(orders, [&](const auto& kept) {
+        const auto song = songs_.get(kept.first);
+        return !song || parse::validate_verse_order(kept.second, song->lyrics);
+    });
+    songs_.set_verse_orders(orders);
     if (const auto priority = profile_theme_priority(blob); priority != live.theme_priority) {
         config_.set_setting(model::k_setting_theme_priority, priority);
     }

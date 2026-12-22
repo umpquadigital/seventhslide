@@ -5,6 +5,7 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/model/author.hpp>
+#include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/song_xml.hpp>
@@ -161,7 +162,20 @@ TEST_CASE("SongBuilder makes a repeated section a verse order entry", "[parse][s
     plain.line("Again");
     const auto in_order = plain.finish();
     CHECK(in_order.lyrics == "---[Verse:1]---\nWords\n[---][---]\nMore\n\n---[Verse:2]---\nAgain");
-    CHECK(in_order.verse_order.empty());
+    CHECK(in_order.verse_order == "v1 v2");
+}
+
+TEST_CASE("SongBuilder puts sections past the last number in the last one", "[parse][song_import]")
+{
+    seventhslide::parse::SongBuilder many;
+    for (int i = 1; i <= 101; ++i) {
+        many.begin("Verse");
+        many.line("Words " + std::to_string(i));
+    }
+    const auto numbered = many.finish();
+    CHECK(numbered.lyrics.ends_with(
+        "---[Verse:99]---\nWords 99\n[---][---]\nWords 100\n[---][---]\nWords 101"));
+    CHECK(numbered.verse_order.ends_with("v98 v99"));
 }
 
 TEST_CASE("split_names splits writers' names", "[parse][song_import]")
@@ -286,7 +300,7 @@ TEST_CASE("SongSelect text with the footer before 2023", "[parse][song_import]")
              "---[Verse:2]---\n"
              "'Twas grace that taught my heart to fear\n"
              "And grace my fears relieved");
-    CHECK(song.verse_order.empty());
+    CHECK(song.verse_order == "v1 p1 v2");
     CHECK(author_names(song) == std::vector<std::string>{"John Newton", "Edwin Othello Excell"});
     CHECK(song.ccli_song_number == "22025");
     CHECK(song.copyright == "\xC2\xA9 Words: Public Domain (Admin. by Nobody); Music: Public Domain");
@@ -612,7 +626,7 @@ TEST_CASE("plain text: a title apart, verses, chords over words", "[parse][song_
              "[G]Sing it a[C]gain\n\n"
              "---[Verse:2]---\n"
              "Last verse here");
-    CHECK(song.verse_order.empty());
+    CHECK(song.verse_order == "v1 c1 v2");
 
     // A first line that runs on into the words is words; the file names it.
     const auto untitled = read_song_bytes("My Song.txt", "Line one\nLine two\n");
@@ -663,11 +677,81 @@ TEST_CASE("Import notes are short", "[parse][song_import]")
           == std::vector<std::string>{"Newer OpenLyrics: 1.0, read as 0.9",
                                       "Dropped languages: PT-BR, HE/EN",
                                       "Dropped invalid verse order"});
+    CHECK(file.songs[0].song.verse_order == "v1");
 
     const auto opensong = read_song_bytes(
         "T", "<song><title>T</title><presentation>V9</presentation><lyrics>[V1]\n Words</lyrics></song>");
     REQUIRE(opensong.songs.size() == 1);
     CHECK(opensong.songs[0].warnings == std::vector<std::string>{"Dropped invalid verse order"});
+    CHECK(opensong.songs[0].song.verse_order == "v1");
+}
+
+TEST_CASE("fill_verse_order gives an order only to a song that has none", "[parse]")
+{
+    const auto filled = [](std::string lyrics, std::string order) {
+        seventhslide::parse::fill_verse_order(lyrics, order);
+        return order;
+    };
+    const std::string lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nSing";
+    CHECK(filled(lyrics, "") == "v1 c1");
+    CHECK(filled(lyrics, " TH1 ") == "TH1 v1 c1");
+    CHECK(filled(lyrics, "c1") == "c1");
+    CHECK(filled("", "").empty());
+}
+
+TEST_CASE("A song file that gives no verse order plays its verses as written", "[parse][song_import]")
+{
+    const auto openlyrics = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
+  <properties><titles><title>T</title></titles></properties>
+  <lyrics>
+    <verse name="v1"><lines>One</lines></verse>
+    <verse name="c1"><lines>Sing</lines></verse>
+    <verse name="v2"><lines>Two</lines></verse>
+  </lyrics>
+</song>)");
+    REQUIRE(openlyrics.songs.size() == 1);
+    CHECK(openlyrics.songs[0].song.verse_order == "v1 c1 v2");
+
+    // The chorus written out again, a verse in parts apart, names of no known
+    // type, and a title.
+    const auto repeated = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
+  <properties><titles><title>T</title></titles></properties>
+  <lyrics>
+    <verse name="t1"><lines>Title</lines></verse>
+    <verse name="x1"><lines>Hum</lines></verse>
+    <verse name="v1a"><lines>One</lines></verse>
+    <verse name="c1"><lines>Sing<br/>it</lines></verse>
+    <verse name="v1b"><lines>Two</lines></verse>
+    <verse name="c1"><lines>Sing<br/>it</lines></verse>
+    <verse name="y1"><lines>Hush</lines></verse>
+  </lyrics>
+</song>)");
+    REQUIRE(repeated.songs.size() == 1);
+    const auto& song = repeated.songs[0].song;
+    CHECK(song.verse_order == "o1 v1 c1 v2 c1 o2");
+    CHECK(song.lyrics.starts_with("---[Title:1]---\nTitle\n"));
+    CHECK(seventhslide::parse::parse_verses(song.lyrics, song.verse_order).verses
+          == std::vector<std::string>{"Hum", "One", "Sing\nit", "Two", "Sing\nit", "Hush"});
+
+    const auto opensong = read_song_bytes(
+        "T", "<song><title>T</title><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>");
+    REQUIRE(opensong.songs.size() == 1);
+    CHECK(opensong.songs[0].song.verse_order == "c1 v1");
+
+    const auto ordered = read_song_bytes(
+        "T", "<song><title>T</title><presentation>V1 C V1</presentation><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>");
+    REQUIRE(ordered.songs.size() == 1);
+    CHECK(ordered.songs[0].song.verse_order == "v1 c1 v1");
+
+    const auto titled = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
+  <properties><titles><title>T</title></titles></properties>
+  <lyrics><verse name="t1"><lines>Only a title</lines></verse></lyrics>
+</song>)");
+    CHECK(titled.songs.empty());
+    CHECK(titled.error == "No lyrics found");
 }
 
 TEST_CASE("OpenLyrics this app wrote reads back as SeventhSlide", "[parse][song_import]")

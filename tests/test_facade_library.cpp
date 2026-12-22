@@ -496,7 +496,7 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
     SECTION("a song round-trips through the repository and the model")
     {
         const auto created = library.createSong(QStringLiteral("Amazing Grace"),
-                                                QStringLiteral("Verse 1\nline"), QString(), {});
+                                                QStringLiteral("Verse 1\nline"), QStringLiteral("v1"), {});
         const auto id = created.value(QStringLiteral("songId")).toLongLong();
         REQUIRE(id > 0);
         library.refresh_songs();
@@ -1085,6 +1085,69 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
         QStringLiteral("---[Verse:1]---\nOne\n"),
         QStringLiteral("v9"));
     REQUIRE_FALSE(err.isEmpty());
+}
+
+TEST_CASE("A song without a verse order is not saved", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* library = facade.library();
+    const auto lyrics = QStringLiteral("---[Verse:1]---\nOne\n");
+    const auto refused = QStringLiteral("Give the song a verse order.");
+
+    for (const auto& order : {QString(), QStringLiteral("  "), QStringLiteral("TH1")}) {
+        INFO(order.toStdString());
+        CHECK(library->createSong(QStringLiteral("T"), lyrics, order).value(QStringLiteral("error")).toString()
+              == refused);
+    }
+    CHECK(library->createSong(QStringLiteral("T"), QStringLiteral("---[Verse:1]---\n"), QStringLiteral("v1"))
+              .value(QStringLiteral("error"))
+              .toString()
+          == QStringLiteral("Type the lyrics."));
+    CHECK(library->songs()->rowCount() == 0);
+
+    const auto song_id =
+        library->createSong(QStringLiteral("T"), lyrics, QStringLiteral("v1")).value(QStringLiteral("songId")).toLongLong();
+    REQUIRE(song_id > 0);
+    CHECK(library->updateSong(song_id, QStringLiteral("T"), lyrics, {}) == refused);
+    CHECK(facade.song_repo()->get(song_id)->verse_order == "v1");
+
+    // A rundown's copy of it.
+    REQUIRE(library->createService(QStringLiteral("Sunday")) > 0);
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(add_song(*rundown, song_id));
+    const auto item_id =
+        rundown->items()->data(rundown->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+    CHECK(rundown->updateSongItem(item_id, QStringLiteral("T"), lyrics, {}) == refused);
+    CHECK(rundown->songItem(item_id).value(QStringLiteral("verseOrder")).toString() == QStringLiteral("v1"));
+}
+
+TEST_CASE("A song stored without a verse order has the one it is written in", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    seventhslide::model::Song song;
+    song.title = "T";
+    song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nSing\n";
+    const auto song_id = facade.song_repo()->insert(song);
+    CHECK(facade.song_repo()->get(song_id)->verse_order == "v1 c1");
+    CHECK(facade.library()->getSong(song_id).value(QStringLiteral("verseOrder")).toString()
+          == QStringLiteral("v1 c1"));
+
+    // A service's copy of one, as an older version stored it.
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    auto& show = facade.library_show();
+    auto* rundown = show.rundown();
+    REQUIRE(add_song(*rundown, song_id));
+    facade.open_library().database()->exec("UPDATE service_items SET data = json_remove(data, '$.verse_order')");
+    REQUIRE(rundown->openService(*rundown->service_id()));
+    const auto item_id =
+        rundown->items()->data(rundown->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+    CHECK(rundown->songItem(item_id).value(QStringLiteral("verseOrder")).toString() == QStringLiteral("v1 c1"));
+    REQUIRE(show.live()->selectServiceItem(0));
+    CHECK(show.program()->totalLines() == 2);
 }
 
 TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
@@ -2046,17 +2109,18 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
     const auto lyrics = QStringLiteral("[V1]\nOne");
-    REQUIRE(library->createSong(QStringLiteral("Amazing Grace"), lyrics, {}).contains(QStringLiteral("songId")));
-    const auto well = library->createSong(QStringLiteral("it is well"), lyrics, {})
+    const auto order = QStringLiteral("v1");
+    REQUIRE(library->createSong(QStringLiteral("Amazing Grace"), lyrics, order).contains(QStringLiteral("songId")));
+    const auto well = library->createSong(QStringLiteral("it is well"), lyrics, order)
                           .value(QStringLiteral("songId")).toLongLong();
     // Written behind the window's back, as a sync does: no save shows it.
     facade.open_library().database()->exec(
         "INSERT INTO songs (title, lyrics) VALUES ('Behind', '[V1]\nOne')");
 
     // Each where the list's title order puts it.
-    REQUIRE(library->createSong(QStringLiteral("Be Thou My Vision"), lyrics, {}).contains(QStringLiteral("songId")));
+    REQUIRE(library->createSong(QStringLiteral("Be Thou My Vision"), lyrics, order).contains(QStringLiteral("songId")));
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision", "it is well"});
-    REQUIRE(library->updateSong(well, QStringLiteral("Abide With Me"), lyrics, {}, {}).isEmpty());
+    REQUIRE(library->updateSong(well, QStringLiteral("Abide With Me"), lyrics, order, {}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Abide With Me", "Amazing Grace", "Be Thou My Vision"});
     REQUIRE(library->delete_song(well).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision"});

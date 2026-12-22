@@ -172,6 +172,7 @@ TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]
     in.selection.kind = seventhslide::model::ContentKind::Song;
     in.song.title = "How Deep";
     in.song.lyrics = "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here";
+    in.song.verse_order = "t1 v1";
     seventhslide::model::OutputConfig stage;
     stage.id = "out-stage";
     stage.name = "Stage";
@@ -213,6 +214,7 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
     in.song.title = "Amazing Grace";
     in.song.lyrics = "---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound that "
                      "[D]saved a wretch like [G]me";
+    in.song.verse_order = "t1 v1";
     seventhslide::model::OutputConfig stage;
     stage.id = "out-stage";
     stage.name = "Stage";
@@ -249,6 +251,7 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
         in.selection.kind = seventhslide::model::ContentKind::Song;
         in.song.title = "Song";
         in.song.lyrics = "---[Verse:1]---\n[G]Hallelujah amen";
+        in.song.verse_order = "t1 v1";
         seventhslide::model::OutputConfig out;
         out.id = "out";
         out.name = "Out";
@@ -295,6 +298,7 @@ namespace {
     in.selection.kind = seventhslide::model::ContentKind::Song;
     in.song.title = "Song";
     in.song.lyrics = std::move(lyrics);
+    in.song.verse_order = "t1 v1 v2";
     in.outputs = std::move(outputs);
     return in;
 }

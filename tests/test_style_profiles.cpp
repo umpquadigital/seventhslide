@@ -301,10 +301,11 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     const auto sunday = svc.active_profile_id();
     REQUIRE(sunday);
 
-    // A blank profile owns both keys from birth: no verse overrides, live priority.
+    // A blank profile owns both keys from birth: no verse overrides, live
+    // priority. A song it has no order for keeps its own.
     const auto spanish = svc.create_blank("Spanish");
     REQUIRE(svc.activate(spanish));
-    REQUIRE(songs.get(sid)->verse_order.empty());
+    REQUIRE(songs.get(sid)->verse_order == "V1 C1 V2");
     REQUIRE(config.get_setting(k_setting_theme_priority)->at(0) == "global");
 
     // Edit live under Spanish, then switch back - each profile keeps its own.
@@ -321,16 +322,44 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     REQUIRE(config.get_setting(k_setting_theme_priority)->at(0) == "content");
 }
 
-TEST_CASE("Profile deltas read a missing or mistyped snapshot entry as empty", "[theme]")
+TEST_CASE("A profile's verse order is used only while it fits the song", "[theme][db]")
+{
+    Database db = memory_library();
+    StyleProfileRepository profiles(db);
+    SongRepository songs(db);
+    ConfigRepository config(db);
+    std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
+    Song song;
+    song.title = "Hymn";
+    song.lyrics = "---[Verse:1]---\nOne\n\n---[Verse:2]---\nTwo\n";
+    song.verse_order = "v1 v2";
+    const auto sid = songs.insert(song);
+
+    StyleProfileService svc(profiles, songs, config, outputs);
+    svc.ensure_seeded();
+    const auto first = svc.active_profile_id();
+    REQUIRE(first);
+    REQUIRE(svc.activate(svc.create_blank("Other")));
+
+    song.lyrics = "---[Verse:1]---\nOne\n";
+    song.verse_order = "v1 v1";
+    songs.update(song);
+    REQUIRE(svc.activate(*first));
+    CHECK(songs.get(sid)->verse_order == "v1 v1");
+}
+
+TEST_CASE("Profile deltas read a missing or mistyped snapshot entry as none", "[theme]")
 {
     using Orders = std::vector<std::pair<std::int64_t, std::string>>;
-    const Orders orders{{1, "V1 C1"}, {2, ""}, {3, "V1"}, {4, "C1"}};
-    // 1 matches; 2 is missing, which reads as empty and so matches; 3 is not
-    // a string and 4 is null, which both read as empty.
-    const nlohmann::json snap = {{"1", "V1 C1"}, {"3", 7}, {"4", nullptr}};
-    CHECK(verse_order_deltas(orders, snap) == Orders{{3, ""}, {4, ""}});
+    const Orders orders{{1, "V1 C1"}, {2, ""}, {3, "V1"}, {4, "C1"}, {5, "V1"}, {6, "C1"}, {7, "V1"}};
+    // 1 matches and 2 is missing. 3 is not a string, 4 is null, 5 is empty
+    // and 6 is only a theme change: none is an order, so each song keeps its
+    // own. 7 changes.
+    const nlohmann::json snap = {{"1", "V1 C1"}, {"3", 7},     {"4", nullptr},
+                                 {"5", ""},      {"6", "TH1"}, {"7", "C1 V1"}};
+    CHECK(verse_order_deltas(orders, snap) == Orders{{7, "C1 V1"}});
     // A snapshot that is not an object holds nothing.
-    CHECK(verse_order_deltas(orders, nlohmann::json::array()) == Orders{{1, ""}, {3, ""}, {4, ""}});
+    CHECK(verse_order_deltas(orders, nlohmann::json::array()).empty());
 
     using Maps = std::vector<std::pair<std::int64_t, nlohmann::json>>;
     const Maps maps{{1, {{"a", 1}}}, {2, nullptr}, {3, nlohmann::json::object()}, {4, {{"b", 2}}}};

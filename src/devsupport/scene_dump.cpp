@@ -135,10 +135,7 @@ nlohmann::json build_song_scene_dump(
     auto result = compute_song_layout(
         theme, measurer, input.lyrics, input.verse_order, /*suppress_titles=*/title_mode);
 
-    if (title_mode) {
-        apply_title_slide_layout(
-            result, theme, input.verse_order, true, has_title_overlay);
-    }
+    apply_title_slide_layout(result, theme, title_mode, has_title_overlay);
 
     std::vector<bool> overlay_flags(result.groups.size(), false);
     std::vector<bool> bg_flags(result.groups.size(), false);

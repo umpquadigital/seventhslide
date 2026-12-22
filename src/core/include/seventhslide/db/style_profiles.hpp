@@ -39,8 +39,7 @@ struct LiveProfileState {
 [[nodiscard]] nlohmann::json normalize_profile_data(const nlohmann::json& data);
 
 /// Capture live assignment stores into a profile ``data`` blob.
-/// Only non-empty song theme_maps and verse orders are stored (compact;
-/// empty ≡ follow default).
+/// Only non-empty song theme_maps and verse orders are stored.
 [[nodiscard]] nlohmann::json snapshot_live(const std::vector<model::OutputConfig>& outputs,
                                            const LiveProfileState& live);
 
@@ -56,7 +55,8 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
     const std::vector<std::pair<std::int64_t, nlohmann::json>>& current,
     const nlohmann::json& snapshot_by_str_id);
 
-/// set-or-empty deltas for song verse orders. Snapshot keys are string ids.
+/// The verse orders the snapshot sets, for the songs whose order it changes.
+/// Snapshot keys are string ids. A song it keeps no order for keeps its own.
 [[nodiscard]] std::vector<std::pair<std::int64_t, std::string>> verse_order_deltas(
     const std::vector<std::pair<std::int64_t, std::string>>& current,
     const nlohmann::json& snapshot_by_str_id);

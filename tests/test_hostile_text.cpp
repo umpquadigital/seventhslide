@@ -22,6 +22,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -162,7 +163,7 @@ TEST_CASE("Chord marks in hostile lyrics are read in time", "[hostile]")
 TEST_CASE("Verses of hostile lyrics are read in time", "[hostile]")
 {
     reads_each_in_time([](std::string_view text) {
-        keep(parse::parse_verses(text).verses.size());
+        keep(parse::parse_verses(text, "v1 c1 t1", true).verses.size());
         keep(parse::labelled_verses(text).size());
         keep(parse::validate_verse_order("v1", text).has_value() ? 1 : 0);
         keep(parse::validate_no_blank_lines_in_verse(text).has_value() ? 1 : 0);
@@ -201,6 +202,30 @@ TEST_CASE("Hostile OpenLyrics and OpenSong song files are read in time", "[hosti
                       + escaped + "</lines></verse></lyrics></song>");
         read_song("hostile.xml", "<song><title>Hostile</title><lyrics>[V1]\n " + escaped + "\n</lyrics></song>");
     });
+}
+
+TEST_CASE("Song files of very many verses are read and played in time", "[hostile]")
+{
+    std::string openlyrics = "<song><lyrics>";
+    std::string text = "Hostile\n\n";
+    for (int i = 1; i <= 40000; ++i) {
+        const auto n = std::to_string(i);
+        openlyrics += "<verse name=\"v" + n + "\"><lines>Words " + n + "</lines></verse>";
+        text += "Words " + n + "\n\n";
+    }
+    openlyrics += "</lyrics></song>";
+    const auto start = Clock::now();
+    for (const auto& [name, bytes] : {std::pair{"hostile.xml", openlyrics}, std::pair{"hostile.txt", text}}) {
+        INFO(name);
+        const auto file = parse::read_song_bytes(name, bytes);
+        REQUIRE(file.songs.size() == 1);
+        const auto& song = file.songs[0].song;
+        const auto played = parse::parse_verses(song.lyrics, song.verse_order).verses;
+        REQUIRE(played.size() == 99);
+        CHECK(played.front() == "Words 1");
+        CHECK(played.back().ends_with("Words 40000"));
+    }
+    CHECK(Clock::now() - start < k_budget);
 }
 
 TEST_CASE("Hostile Bibles are read in time", "[hostile]")
