@@ -1771,6 +1771,124 @@ TEST_CASE("Bridge: a command that names a stack works it without moving any tab"
     CHECK(fx.facade.library_show().session().focused_stack_id() == console);
 }
 
+TEST_CASE("Bridge: rundown.next and rundown.previous play the item after and before the one "
+          "live on a stack",
+          "[app][remote][bridge][other-clients][stacks]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    // Two songs, a divider, John 3:16-17, three pictures and a Freeform item;
+    // the pictures play on Lower thirds.
+    const auto items = fx.items();
+    REQUIRE(items.size() == 8);
+    REQUIRE(items[2]["type"] == "divider");
+    const auto grace = items[0]["id"];
+    const auto second = items[1]["id"];
+    const auto reading = items[3]["id"];
+    const std::vector<nlohmann::json> pictures{items[4]["id"], items[5]["id"], items[6]["id"]};
+    const auto freeform = items[7]["id"];
+    for (const auto& picture : pictures) {
+        REQUIRE(fx.run(Command::RundownSetStack, {{"item", picture}, {"stack", lower}}));
+    }
+
+    const auto refused = [&fx](Command c, const nlohmann::json& args) {
+        const auto result = fx.bridge.invoke(c, args);
+        CHECK_FALSE(result.ok);
+        return result.error;
+    };
+    const auto none = nlohmann::json::object();
+    const std::string nothing_live =
+        SessionRemoteBridge::tr("Nothing of the service is live on that stack.").toStdString();
+    const std::string none_after =
+        SessionRemoteBridge::tr("There is no item after this one for that stack.").toStdString();
+    const std::string none_before =
+        SessionRemoteBridge::tr("There is no item before this one for that stack.").toStdString();
+
+    // Nothing of the service live: a client starts it with rundown.play.
+    CHECK(refused(Command::RundownNext, none) == nothing_live);
+    CHECK_FALSE(fx.holds_anything());
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+    const std::string main = fx.bridge.tab();
+
+    // On through the rundown, past the divider and Lower thirds' items.
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.program()["item"] == second);
+    CHECK(fx.items()[1]["live"] == true);
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.program()["item"] == reading);
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.program()["item"] == freeform);
+    CHECK(fx.bridge.stack(lower)["live"] == false);
+    CHECK(refused(Command::RundownNext, none) == none_after);
+    CHECK(fx.bridge.program()["item"] == freeform);
+    REQUIRE(fx.run(Command::RundownPrevious));
+    CHECK(fx.bridge.program()["item"] == reading);
+
+    // A stack named goes on from its own row, and no tab moves.
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", pictures[1]}}));
+    REQUIRE(fx.run(Command::TabSelect, {{"stack", main}}));
+    const std::string console = fx.facade.library_show().session().focused_stack_id();
+    const auto on_lower = [&fx, &lower] {
+        return fx.bridge.section_of(lower, Section::Program)["item"];
+    };
+    REQUIRE(fx.run(Command::RundownNext, {{"stack", lower}}));
+    CHECK(on_lower() == pictures[2]);
+    CHECK(fx.bridge.program()["item"] == reading);
+    CHECK(fx.bridge.tab() == main);
+    CHECK(fx.facade.library_show().session().focused_stack_id() == console);
+    CHECK(refused(Command::RundownNext, {{"stack", lower}}) == none_after);
+    REQUIRE(fx.run(Command::RundownPrevious, {{"stack", lower}}));
+    CHECK(on_lower() == pictures[1]);
+    REQUIRE(fx.run(Command::RundownPrevious, {{"stack", lower}}));
+    CHECK(on_lower() == pictures[0]);
+    CHECK(refused(Command::RundownPrevious, {{"stack", lower}}) == none_before);
+    CHECK(fx.bridge.tab() == main);
+
+    // A clear leaves the stack none of the service's rows to go on from.
+    REQUIRE(fx.run(Command::StackClear, {{"stack", main}}));
+    CHECK(refused(Command::RundownNext, {{"stack", main}}) == nothing_live);
+
+    REQUIRE(fx.run(Command::ServiceClose));
+    CHECK(refused(Command::RundownNext, none)
+          == seventhslide::app::refusal::no_service_open().toStdString());
+}
+
+TEST_CASE("Bridge: rundown.next cues on a stack with a Preview, and goes on from what the take "
+          "puts live",
+          "[app][remote][bridge][other-clients][preview]")
+{
+    SampleFixture fx;
+    const std::string main = fx.facade.library_show().session().focused_stack_id();
+    REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
+    const auto items = fx.items();
+    REQUIRE(items.size() == 8);
+    const auto grace = items[0]["id"];
+    const auto second = items[1]["id"];
+    const auto reading = items[3]["id"];
+
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+    CHECK(fx.bridge.preview()["item"] == grace);
+    REQUIRE(fx.run(Command::StackTake, {{"stack", main}}));
+    CHECK(fx.bridge.program()["item"] == grace);
+
+    // Cued, as rundown.play cues it.
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.preview()["item"] == second);
+    CHECK(fx.bridge.program()["item"] == grace);
+    // Until the take, the item after the one live is the same one.
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.preview()["item"] == second);
+    CHECK(fx.bridge.program()["item"] == grace);
+
+    // The take swaps the sides, and it goes on from what went live.
+    REQUIRE(fx.run(Command::StackTake, {{"stack", main}}));
+    CHECK(fx.bridge.program()["item"] == second);
+    CHECK(fx.bridge.preview()["item"] == grace);
+    REQUIRE(fx.run(Command::RundownNext));
+    CHECK(fx.bridge.preview()["item"] == reading);
+    CHECK(fx.bridge.program()["item"] == second);
+}
+
 TEST_CASE("Bridge: a stack asked for by name is shown as it is, empty or not",
           "[app][remote][bridge][stacks]")
 {
@@ -1809,6 +1927,11 @@ TEST_CASE("Bridge: imageFolder.play plays a folder from the picture asked for",
     CHECK(fx.bridge.program()["filename"] == images["filenames"][1]);
     // Its pictures are there, not among the lines.
     CHECK(fx.bridge.section(Section::ProgramLines)["lines"].empty());
+    // A picture has no builds, but build 0 is the picture itself.
+    CHECK_FALSE(fx.run(Command::SlideGoTo, {{"line", 0}, {"step", 1}}));
+    CHECK(fx.bridge.program()["line"] == 1);
+    REQUIRE(fx.run(Command::SlideGoTo, {{"line", 0}, {"step", 0}}));
+    CHECK(fx.bridge.program()["line"] == 0);
     CHECK_FALSE(fx.run(Command::ImageFolderPlay, {{"folder", k_unknown_uid}}));
 
     // One image is a list of one, with no folder.
@@ -2348,6 +2471,17 @@ TEST_CASE("Bridge: a slide's build steps reach the remote and the controller", "
     CHECK(map->data(map->index(0), seventhslide::app::LineMapModel::StepsRole).toInt() == 3);
     CHECK(map->data(map->index(0), seventhslide::app::LineMapModel::CurrentStepRole).toInt() == 1);
 
+    // A client goes to a step as the mark does, and to none the slide lacks.
+    REQUIRE(fx.bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 2}}).ok);
+    CHECK(fx.bridge.program()["step"] == 2);
+    const auto past = fx.bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 3}});
+    CHECK_FALSE(past.ok);
+    CHECK(past.error == SessionRemoteBridge::tr("That line or build is not in what is showing.")
+                            .toStdString());
+    CHECK(fx.bridge.program()["step"] == 2);
+    REQUIRE(fx.bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 1}}).ok);
+    CHECK(fx.bridge.program()["step"] == 1);
+
     // A mark on the thumbnail goes to its step.
     REQUIRE(program->jumpToStep(0, 2));
     CHECK(program->currentStep() == 2);
@@ -2486,6 +2620,14 @@ TEST_CASE("Bridge: a side names the Preview for moving through it and its media"
     CHECK(fx.preview().player().line_cursor() == 1);
     CHECK(bridge.preview()["line"] == 1);
     REQUIRE(bridge.invoke(Command::SlideGoTo, {{"line", 1}, {"side", "program"}}).ok);
+    CHECK(fx.program().player().line_cursor() == 1);
+    // A build is the side's too. A song's line has one build, build 0: the
+    // line itself.
+    CHECK_FALSE(
+        bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 1}, {"side", "preview"}}).ok);
+    CHECK(fx.preview().player().line_cursor() == 1);
+    REQUIRE(bridge.invoke(Command::SlideGoTo, {{"line", 0}, {"step", 0}, {"side", "preview"}}).ok);
+    CHECK(fx.preview().player().line_cursor() == 0);
     CHECK(fx.program().player().line_cursor() == 1);
 
     // Video cued: its transport drives the Preview's, and the Program has none.

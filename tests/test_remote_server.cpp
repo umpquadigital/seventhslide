@@ -3136,7 +3136,11 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
           Refused{"show.blank", {{"on", true}},
                   "The web remote may not send show.blank with 'on': this needs a token."},
           Refused{"slide.next", {{"stack", "main"}},
-                  "The web remote may not send slide.next with 'stack': this needs a token."}}) {
+                  "The web remote may not send slide.next with 'stack': this needs a token."},
+          Refused{"rundown.next", nlohmann::json::object(),
+                  "The web remote may not run rundown.next: this needs a token."},
+          Refused{"slide.goTo", {{"line", 0}, {"step", 1}},
+                  "The web remote may not send slide.goTo with 'step': this needs a token."}}) {
         INFO(r.name << " " << r.args.dump());
         const auto ack = phone.run(r.name, r.args);
         CHECK(ack.at("ok") == false);

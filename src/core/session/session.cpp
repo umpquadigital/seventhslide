@@ -1336,6 +1336,20 @@ std::vector<std::string> Session::advancing_stack_ids() const
     return ids;
 }
 
+std::optional<int> Session::next_service_row_on(std::string_view stack_id,
+                                                int from,
+                                                bool forward) const
+{
+    const int by = forward ? 1 : -1;
+    for (int j = from + by; j >= 0 && j < static_cast<int>(service_items_.size()); j += by) {
+        const auto& item = service_items_[static_cast<std::size_t>(j)];
+        if (item.item_type != model::k_item_type_divider && planned_stack_of(item) == stack_id) {
+            return j;
+        }
+    }
+    return std::nullopt;
+}
+
 int Session::transition_ms_on(std::string_view stack_id) const
 {
     const auto* stack = find_stack(stack_id);

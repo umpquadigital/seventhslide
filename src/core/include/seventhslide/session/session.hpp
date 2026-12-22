@@ -394,6 +394,13 @@ public:
     /// Each stack has its own: content sent from the library, a clear or a
     /// take of something else drops it.
     [[nodiscard]] int service_item_index_on(std::string_view stack_id) const;
+    /// The first row of the open service past ``from``, forward or back,
+    /// that plays on stack ``stack_id`` (by its pin, else its type's stack),
+    /// dividers passed over. None when there is none. What the API's
+    /// rundown.next and rundown.previous play.
+    [[nodiscard]] std::optional<int> next_service_row_on(std::string_view stack_id,
+                                                         int from,
+                                                         bool forward) const;
     [[nodiscard]] const std::vector<model::ServiceItem>& service_items() const noexcept
     {
         return service_items_;
