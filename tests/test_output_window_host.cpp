@@ -1877,3 +1877,65 @@ TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][w
     }
     CHECK(buffers.size() <= 2);
 }
+
+// A screen is missing only when no screen matches: a record whose serial is
+// gone but whose bounds are a screen's is on that screen.
+TEST_CASE("A display whose key is gone but whose screen is there is not missing",
+          "[render][destinations][screens]")
+{
+    seventhslide::test::ensure_qt_application();
+    QScreen* primary = QGuiApplication::primaryScreen();
+    REQUIRE(primary != nullptr);
+    const std::string bounds =
+        seventhslide::render::DeviceCatalog::bounds_string(primary).toStdString();
+    const std::string own_key =
+        seventhslide::render::DeviceCatalog::screen_key(primary).toStdString();
+
+    // No label: the bounds alone find it.
+    const nlohmann::json gone{{"id", "gone"}, {"output", "main"}, {"type", "display"},
+                              {"key", "serial:gone"}, {"bounds", bounds}, {"enabled", false}};
+    const nlohmann::json here{{"id", "here"}, {"output", "stage"}, {"type", "display"},
+                              {"key", own_key}, {"bounds", bounds}, {"enabled", false}};
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({gone, here}));
+
+    const seventhslide::render::Destination* d = host.registry().find(QStringLiteral("gone"));
+    const seventhslide::render::Destination* e = host.registry().find(QStringLiteral("here"));
+    REQUIRE(d != nullptr);
+    REQUIRE(e != nullptr);
+    CHECK_FALSE(host.devices().target_missing(*d));
+    CHECK_FALSE(host.devices().target_missing(*e));
+    CHECK(host.devices().target_label(*d) == host.devices().target_label(*e));
+}
+
+// Two records that find the same screen (twins told apart only now, or a
+// screen found again by its bounds) never open two windows over it.
+TEST_CASE("Two outputs' displays on one screen open one window", "[render][destinations][screens]")
+{
+    seventhslide::test::ensure_qt_application();
+    QScreen* primary = QGuiApplication::primaryScreen();
+    REQUIRE(primary != nullptr);
+    const std::string key = seventhslide::render::DeviceCatalog::screen_key(primary).toStdString();
+    const std::string bounds =
+        seventhslide::render::DeviceCatalog::bounds_string(primary).toStdString();
+
+    const nlohmann::json main{{"id", "a"}, {"output", "main"}, {"type", "display"},
+                              {"key", key}, {"bounds", bounds}, {"enabled", true}};
+    const nlohmann::json stage{{"id", "b"}, {"output", "stage"}, {"type", "display"},
+                               {"key", key}, {"bounds", bounds}, {"enabled", true}};
+    OutputWindowHost host;
+    REQUIRE(host.live());
+    host.replace_destinations(nlohmann::json::array({main, stage}));
+    host.restore();
+
+    CHECK(host.is_open(QStringLiteral("main")) != host.is_open(QStringLiteral("stage")));
+    int windows = 0;
+    for (QWindow* w : QGuiApplication::allWindows()) {
+        auto* ow = qobject_cast<seventhslide::render::OutputWindow*>(w);
+        if (ow != nullptr && ow->isVisible()
+            && (ow == host.window(QStringLiteral("main")) || ow == host.window(QStringLiteral("stage")))) {
+            ++windows;
+        }
+    }
+    CHECK(windows == 1);
+}

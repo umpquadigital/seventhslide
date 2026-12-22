@@ -367,6 +367,7 @@ seventhslide_add_tests(app APP
         test_programs.cpp
         test_signage_machines.cpp
         test_schedule.cpp
+        test_screen_match.cpp
         test_plurals.cpp
         test_qr_code.cpp
         test_qt_listener.cpp

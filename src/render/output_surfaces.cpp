@@ -1,7 +1,6 @@
 #include <seventhslide/render/output_surfaces.hpp>
 
 #include <seventhslide/geom/canvas.hpp>
-#include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 
@@ -10,6 +9,7 @@
 #endif
 
 #include <QCursor>
+#include <QGuiApplication>
 #include <QScreen>
 #include <QThreadPool>
 
@@ -301,6 +301,13 @@ QHash<QString, QString> OutputSurfaces::open_screens() const
     return out;
 }
 
+bool OutputSurfaces::has_window_on(const QScreen* screen) const
+{
+    return std::any_of(windows_.cbegin(), windows_.cend(), [screen](const OutputWindow* win) {
+        return win != nullptr && !win->desktop() && win->target_screen() == screen;
+    });
+}
+
 QVector<OffscreenSink*> OutputSurfaces::live_sinks(const QString& output_id) const
 {
     QVector<OffscreenSink*> out;
@@ -322,12 +329,12 @@ void OutputSurfaces::retitle(const std::function<QString(const QString&)>& label
     }
 }
 
-void OutputSurfaces::close_windows_on(const QString& screen_key)
+void OutputSurfaces::close_windows_on(const QScreen* screen)
 {
     const auto ids = windows_.keys();
     for (const QString& id : ids) {
         OutputWindow* win = windows_.value(id);
-        if (win && !win->desktop() && win->screen_key() == screen_key) {
+        if (win && !win->desktop() && win->target_screen() == screen) {
             close_window(id);
         }
     }
@@ -340,7 +347,7 @@ void OutputSurfaces::refit()
         if (!win || win->desktop()) {
             continue;
         }
-        if (QScreen* s = DeviceCatalog::screen_by_key(win->screen_key())) {
+        if (QScreen* s = win->target_screen(); s != nullptr && QGuiApplication::screens().contains(s)) {
             win->move_to_screen(s);
         }
     }
@@ -351,7 +358,7 @@ QStringList OutputSurfaces::refit_on(QScreen* screen)
     QStringList ids;
     for (auto it = windows_.begin(); it != windows_.end(); ++it) {
         OutputWindow* win = it.value();
-        if (win != nullptr && !win->desktop() && win->screen() == screen) {
+        if (win != nullptr && !win->desktop() && win->target_screen() == screen) {
             win->move_to_screen(screen);
             ids.push_back(it.key());
         }

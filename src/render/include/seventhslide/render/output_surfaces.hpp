@@ -101,16 +101,18 @@ public:
     [[nodiscard]] OutputWindow* window_for_output(const QString& output_id) const;
     /// Screen key -> output id, for every open window over a screen.
     [[nodiscard]] QHash<QString, QString> open_screens() const;
+    /// A window is open over ``screen`` (not a desktop window).
+    [[nodiscard]] bool has_window_on(const QScreen* screen) const;
 
     /// Retitle the windows; ``label`` gives an output id's display name.
     void retitle(const std::function<QString(const QString&)>& label);
-    /// Close the windows over the screen ``screen_key`` names (it went
-    /// away). A desktop window stays: the system moves it to another.
-    void close_windows_on(const QString& screen_key);
-    /// Move each window back onto the screen its key names, if it is there.
+    /// Close the windows put on ``screen`` (it went away). A desktop window
+    /// stays: the system moves it to another.
+    void close_windows_on(const QScreen* screen);
+    /// Move each window back onto the screen it was put on, if it is there.
     /// Desktop windows stay where they are.
     void refit();
-    /// Fit each window over ``screen`` to it again (its size or place
+    /// Fit each window put on ``screen`` to it again (its size or place
     /// changed), and give the ids of their destinations. Not desktop windows.
     QStringList refit_on(QScreen* screen);
     /// Each window above everything, or an ordinary one, by whether it shares

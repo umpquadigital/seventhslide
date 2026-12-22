@@ -39,8 +39,11 @@ public:
     /// and model with where it is (``model:Dell U2720Q@0,0,3840,2160``),
     /// else its name with where it is (``name:``), else where it is
     /// (``geom:``). The model before the name: on Windows the name is
-    /// ``\\.\DISPLAY1``, renumbered as displays come and go. A key never
-    /// depends on the other screens, so plugging in a second changes none.
+    /// ``\\.\DISPLAY1``, renumbered as displays come and go. A serial or
+    /// UUID that another connected screen also has (two monitors with one
+    /// EDID) takes where it is too (``serial:SN@1920,0,1920,1080``), so
+    /// those two screens' keys change as the other comes and goes. No other
+    /// key depends on the other screens.
     [[nodiscard]] static QString screen_key(const QScreen* screen);
     /// The window the operator works in, whose screen no new output goes to
     /// first and where an output stays an ordinary window (macOS). Null
@@ -56,9 +59,11 @@ public:
     /// The screen ``key`` names; the primary screen for an empty key.
     [[nodiscard]] static QScreen* screen_by_key(const QString& key);
     /// The screen display destination ``d`` was last on: by key; then, for a
-    /// ``model:`` key, the one screen of that model (moved, as screens were
-    /// rearranged); then by the screen's name, then by its geometry. Null
-    /// when none matches.
+    /// serial or UUID key whose monitor is connected, only among the screens
+    /// with that serial, by where it was; then, for a ``model:`` key, the one
+    /// screen of that model (moved, as screens were rearranged); then by the
+    /// screen's name when one screen has it, then by its geometry. Null when
+    /// none matches; the primary screen for an empty key.
     [[nodiscard]] static QScreen* match_screen(const Destination& d);
     /// Point display destination ``dest`` at ``screen``, remembering the
     /// screen's name and geometry to find it again. Null does nothing.
