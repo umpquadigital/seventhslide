@@ -35,7 +35,7 @@ std::set<std::string> Peer::media_coming(const std::string& library) const
     }
     if (const auto owed = shared_.owed_media.find(library); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!st->second.missing_there.contains(item("media", path))) {
+            if (!lacks(st->second, item("media", path))) {
                 out.insert(path);
             }
         }
@@ -56,7 +56,7 @@ std::set<std::string> Peer::media_going(const std::string& library) const
 bool Peer::said_missing(const std::string& library, const std::string& path) const
 {
     const auto st = state_.find(library);
-    return st != state_.end() && st->second.missing_there.contains(item("media", path));
+    return st != state_.end() && lacks(st->second, item("media", path));
 }
 
 std::int64_t Peer::library_size(const std::string& library) const
@@ -272,8 +272,11 @@ void Peer::drop_media(const std::string& uid, const std::string& path, const QSt
         edition_failed(uid, QStringLiteral("A file of the program came that is not what it names."));
         return;
     }
+    // The other end sent it wrong (hashes not those expected, damaged, too
+    // long or short, out of turn), and its copy is the same however often it
+    // says what it has: it is not asked for again over this connection.
+    refuse(uid, item("media", path));
     auto& st = state_[uid];
-    st.missing_there.insert(item("media", path));
     // What else of it is on its way is let go by.
     send({{"type", "cancel"}, {"library", uid}, {"path", path}});
     emit refused(why.arg(QString::fromStdString(path)));

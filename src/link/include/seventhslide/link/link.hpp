@@ -164,7 +164,8 @@ public:
     [[nodiscard]] std::set<std::string> media_going(const std::string& library) const;
     /// Whether no connected computer has media file ``path`` of ``library``:
     /// one at least shares the library, and each that does said it has not
-    /// got it. False while one may still have it, or none is connected.
+    /// got it, or sent it wrong (``Peer::said_missing``). False while one may
+    /// still have it, or none is connected.
     [[nodiscard]] bool nobody_has(const std::string& library, const std::string& path) const;
     /// The largest size a connected computer said ``library`` is there
     /// (``SyncedLibrary::size``): how much a computer joining it has to come.

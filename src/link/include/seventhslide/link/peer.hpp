@@ -397,8 +397,9 @@ public:
         const auto it = invited_.find(library);
         return it == invited_.end() ? std::string() : it->second.invite;
     }
-    /// Whether the other end said it has not got media file ``path`` of
-    /// ``library`` (until it next says what it has, and is asked again).
+    /// Whether media file ``path`` of ``library`` is not to come from the
+    /// other end: it said it has not got it (until it next says what it has),
+    /// or what it sent of it was refused (``drop_media``).
     [[nodiscard]] bool said_missing(const std::string& library, const std::string& path) const;
     /// The size the other end last said ``library`` is there
     /// (``SyncedLibrary::size``); 0 for none.
@@ -666,6 +667,9 @@ private:
     /// refused, not let in yet, said not there, or not kept here
     /// (``not_taken``).
     [[nodiscard]] bool blocked(const std::string& uid, const LibraryState& st, const std::string& name) const;
+    /// Whether ``name`` will not come from the other end: it said it has not
+    /// got it, or what it sent of it was refused.
+    [[nodiscard]] static bool lacks(const LibraryState& st, const std::string& name);
     /// Whether nothing more of ``machine``'s numbered files of ``kind``
     /// ("member", "log", "change") is asked of this connection now: one is
     /// ``blocked``, but for one said not to be there while others of them
@@ -962,9 +966,9 @@ private:
     /// of the folder let be told at once is told once.
     void tell_stored_soon();
     /// Media file ``path`` is not had from this connection (``MediaIn``):
-    /// ``why`` (with the path for %1) is told, the other end is not asked
-    /// for it again until it next says what it has, nor sends more of it,
-    /// and what waits for it is kept without it.
+    /// ``why`` (with the path for %1) is told, it is refused (``refuse``):
+    /// the other end is not asked for it again over this connection, nor
+    /// sends more of it, and what waits for it is kept without it.
     void drop_media(const std::string& uid, const std::string& path, const QString& why);
     /// Media file ``path`` could not be taken, and this computer is why
     /// (``MediaIn``): ``why`` is told, and what waits for it goes on waiting.

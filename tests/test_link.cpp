@@ -4614,6 +4614,25 @@ TEST_CASE("A damaged piece is blamed on the computer that sent it, and the rest 
     laptop.engine.join(church.uid);
     laptop.sync();
     REQUIRE(missing_media(laptop.engine).size() == 1);
+    // The church saying what it has again does not get it asked again: its
+    // copy is the same. Nothing more of the library is to come from it.
+    church.changed();
+    REQUIRE(settle({&church, &laptop}));
+    const auto refusals = [&laptop] {
+        std::string out;
+        for (const auto& r : laptop.refused) {
+            out += r.toStdString() + "\n";
+        }
+        return out;
+    };
+    {
+        INFO("laptop refused:\n" << refusals());
+        CHECK(laptop.refused.size() == 1);
+    }
+    CHECK(std::filesystem::file_size(laptop.media / "videos/cd34.mp4.part")
+          == static_cast<std::uintmax_t>(k_media_piece_bytes));
+    CHECK(laptop.link.nobody_has(church.uid, "videos/cd34.mp4"));
+    CHECK(laptop.link.has_all_of(church.uid));
 
     // The server has it: the rest comes from there, from the piece that was bad.
     std::vector<std::int64_t> progress;
@@ -4632,6 +4651,7 @@ TEST_CASE("A damaged piece is blamed on the computer that sent it, and the rest 
     REQUIRE_FALSE(progress.empty());
     CHECK(progress.front() == 2 * k_media_piece_bytes);
     CHECK(laptop.file("videos/cd34.mp4") == video);
+    INFO("laptop refused:\n" << refusals());
     CHECK(laptop.refused.size() == 1);
 }
 

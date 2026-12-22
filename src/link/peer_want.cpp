@@ -162,6 +162,11 @@ bool Peer::blocked(const std::string& uid, const LibraryState& st, const std::st
            || shared_.ours.contains({uid, name});
 }
 
+bool Peer::lacks(const LibraryState& st, const std::string& name)
+{
+    return st.missing_there.contains(name) || st.refused.contains(name);
+}
+
 bool Peer::stopped(const std::string& uid, const LibraryState& st, const char* kind, const std::string& machine) const
 {
     const auto prefix = std::string(kind) + "/" + machine + "/";
@@ -250,10 +255,10 @@ try {
     if (read.now() == nullptr) {
         return false;
     }
-    // Owed by a file stored without it, unless they have said they have not got it.
+    // Owed by a file stored without it, unless it will not come from them.
     if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!st.missing_there.contains(item("media", path))) {
+            if (!lacks(st, item("media", path))) {
                 return true;
             }
         }

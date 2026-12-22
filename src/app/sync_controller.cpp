@@ -1142,8 +1142,8 @@ QVariantMap SyncController::state_of(const Held& held) const
         return p->ready() && p->libraries().contains(uid);
     });
     // What is missing here comes only from a computer that has it: what every
-    // connected computer said it has not got is not downloading, and never
-    // will be (a file lost on all of them).
+    // connected computer said it has not got, or sent wrong, is not
+    // downloading, and never will be (a file lost on all of them).
     const auto missing = held.sync->missing_media();
     const auto nowhere = static_cast<int>(std::ranges::count_if(
         missing, [&](const db::MediaDigest& d) { return node_->link().nobody_has(uid, d.path); }));
