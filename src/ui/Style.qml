@@ -519,7 +519,8 @@ QtObject {
 
     /// Output cards: a darker well and a clearer edge than the rail panel.
     /// Their blank / freeze toggles light up in btnBlankOnBot and
-    /// btnFreezeOnBot. The Audio Mixer's strips have the same name band.
+    /// btnFreezeOnBot. The Audio Mixer's strips draw the line under their
+    /// name band in cardHairline.
     readonly property color cardBg: "#0a0a0a"
     readonly property color cardEdge: "#2a2a2a"
     readonly property color cardTopbar: "#181818"
