@@ -507,8 +507,9 @@ const LIVE_GLYPHS = { ndi: 'ndi', device: 'video', decklink: 'bmd', stream: 'cas
 function liveRow(row) {
   return makeRow({
     cls: 'lib-media lib-live',
+    // Encoded twice, as docs/API.md "Pictures" says: an id can hold slashes.
     thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast', row.signal === 'lost' ? ''
-      : `/api/v1/thumbs/live-source/${encodeURIComponent(row.id)}?width=160`
+      : `/api/v1/thumbs/live-source/${encodeURIComponent(encodeURIComponent(row.id))}?width=160`
         + `&revision=${state.boot}-${row.revision}`),
     title: row.name,
     sub: [row.kindLabel, row.detail].filter(Boolean).join(', '),

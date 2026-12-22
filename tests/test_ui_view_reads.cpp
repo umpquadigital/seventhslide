@@ -3012,6 +3012,75 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Settings > Remote & API's New token shows the token it makes once, then only closes",
+          "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path));
+    OperatorUi ui(facade);
+    const auto* store = facade.open_library().api_token_store();
+    REQUIRE(store != nullptr);
+
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    QObject* state = qml_object(settings, "SettingsRemoteState");
+    REQUIRE(state != nullptr);
+    QObject* loader = settings->findChild<QObject*>(QStringLiteral("ApiTokenDialog"));
+    REQUIRE(loader != nullptr);
+
+    // As New token asks for it: a name to give, and Make.
+    REQUIRE(QMetaObject::invokeMethod(state, "newTokenAsked"));
+    auto* card = loader->property("item").value<QQuickItem*>();
+    REQUIRE(card != nullptr);
+    REQUIRE(card->property("open").toBool());
+    auto* name = card->findChild<QQuickItem*>(QStringLiteral("tokenName"));
+    REQUIRE(name != nullptr);
+    CHECK(name->property("text").toString().isEmpty());
+    CHECK_FALSE(card->property("acceptEnabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(name, "focusInput"));
+    for (const char c : std::string("Lobby captions")) {
+        QTest::keyClick(ui.window(), c);
+    }
+    REQUIRE(wait_until([&] { return card->property("acceptEnabled").toBool(); }, 5000));
+    CHECK(name->property("text").toString() == QStringLiteral("Lobby captions"));
+    call(card, "submit");
+
+    // Made, the token shows in place of the form, with Close alone; Make
+    // again makes no second.
+    const QString secret = card->property("secret").toString();
+    CHECK(secret.startsWith(QStringLiteral("ss_")));
+    REQUIRE(store->list().size() == 1);
+    CHECK(card->property("open").toBool());
+    REQUIRE(wait_until([&] { return visible_text_under(card, secret) != nullptr; }, 5000));
+    CHECK(visible_text_under(card, QStringLiteral("Close")) != nullptr);
+    CHECK(visible_text_under(card, QStringLiteral("Make")) == nullptr);
+    CHECK(visible_text_under(card, QStringLiteral("Cancel")) == nullptr);
+    CHECK_FALSE(name->isVisible());
+    call(card, "submit");
+    CHECK(store->list().size() == 1);
+    CHECK(card->property("secret").toString() == secret);
+
+    // Closed, the token is gone from the card; asked again, the form is
+    // fresh.
+    call(card, "close");
+    CHECK_FALSE(card->property("open").toBool());
+    CHECK(card->property("secret").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(state, "newTokenAsked"));
+    CHECK(card->property("open").toBool());
+    CHECK(card->property("secret").toString().isEmpty());
+    CHECK(name->property("text").toString().isEmpty());
+    CHECK(name->isVisible());
+    CHECK_FALSE(card->property("acceptEnabled").toBool());
+    REQUIRE(wait_until([&] { return visible_text_under(card, QStringLiteral("Make")) != nullptr; }, 5000));
+    CHECK(visible_text_under(card, secret) == nullptr);
+    CHECK(store->list().size() == 1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
 {
     seventhslide::test::ensure_qt_application();

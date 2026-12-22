@@ -110,8 +110,16 @@ std::optional<QString> store_problem_to_tell(const library::ApiTokenStore& store
 {
     // Read as no tokens, so every program that uses one is refused: the
     // operator should know why. Its tokens are read first: a file that is
-    // JSON can still be damaged as a list of tokens (a newer build's).
-    (void)store.list();
+    // JSON can still be damaged as a list of tokens, or a newer build's.
+    if (const auto& newer = store.newer_refusal(); !newer.empty()) {
+        // Not damaged: the newer SeventhSlide that wrote it reads it.
+        if (!take(store.store_file())) {
+            return std::nullopt;
+        }
+        return QString::fromStdString(newer) + u' '
+               + QCoreApplication::translate("StoreProblem",
+                                             "No token works in this build, and none can be made or revoked.");
+    }
     return tell(store.store_file(),
                 QT_TRANSLATE_NOOP("StoreProblem",
                                   "The file that keeps this computer's API tokens, %1, is damaged. It "

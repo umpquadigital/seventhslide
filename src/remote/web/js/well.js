@@ -12,12 +12,6 @@ const FOLLOW_ANCHOR = 0.37;
 // The least time between two pictures of a moving page or source.
 const PICTURE_MIN_MS = 120;
 
-/* A line's label as its narrow column has room for it: "1:16", and "119.."
-   for "119:105", cut as the console's lines are (LineMapModel's LabelRole). */
-function shortLabel(label) {
-  return label.length > 5 ? `${label.slice(0, 3)}..` : label;
-}
-
 /* A well over ``box``:
    - ``side``: 'program' or 'preview', which its commands name;
    - ``sections()``: its side's { shown, lines, images };
@@ -217,9 +211,10 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   function fillLineEl(div, row, line, active) {
     div.dataset.lineIndex = String(line);
     div.className = lineClass(line, active);
-    const label = div.querySelector('.line-label');
+    // The label as it comes: its narrow column ends a long one with an ellipsis.
+    const label = div.querySelector('.line-label > span');
     const content = div.querySelector('.line-content');
-    const labelText = shortLabel(row.label || '');
+    const labelText = row.label || '';
     if (label.textContent !== labelText) label.textContent = labelText;
     const body = row.text || '(empty)';
     if (content.textContent !== body) content.textContent = body;
@@ -229,7 +224,9 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
 
   function makeLineEl(row, line, active) {
     const div = el('div');
-    div.append(el('div', 'line-label'), el('div', 'line-content'));
+    const label = el('div', 'line-label');
+    label.append(el('span'));
+    div.append(label, el('div', 'line-content'));
     fillLineEl(div, row, line, active);
     return div;
   }

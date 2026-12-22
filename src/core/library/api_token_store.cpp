@@ -9,12 +9,15 @@
 #include <algorithm>
 #include <array>
 #include <exception>
+#include <string>
+#include <system_error>
 #include <utility>
 
 namespace seventhslide::library {
 namespace {
 
 constexpr int k_store_version = 1;
+constexpr std::string_view k_what = "The file that keeps this computer's API tokens";
 constexpr std::string_view k_secret_prefix = "ss_";
 /// ``ss_`` and 32 bytes in base64url.
 constexpr std::size_t k_secret_length = k_secret_prefix.size() + 43;
@@ -79,16 +82,44 @@ void ApiTokenStore::hold(std::string why)
     held_ = std::move(why);
 }
 
+std::optional<ApiTokenStore::Stamp> ApiTokenStore::stamp() const
+{
+    std::error_code ec;
+    const auto written = std::filesystem::last_write_time(file_.path(), ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    const auto size = std::filesystem::file_size(file_.path(), ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    return Stamp{written, size};
+}
+
 void ApiTokenStore::ensure_read() const
 {
-    if (read_) {
+    // Refused, it is read again until it is put right or moved aside; held,
+    // when the other program has written it (a token revoked there). Only
+    // a held store looks at the file each time: a cheap look, not a read.
+    if (read_ && !file_.refusing() && (held_.empty() || stamp() == read_stamp_)) {
         return;
     }
     read_ = true;
+    entries_.clear();
+    newer_refusal_.clear();
+    // Taken before the read: a write during it shows at the next look.
+    read_stamp_ = stamp();
     const auto got = file_.read();
     // Missing: no token made yet. Unreadable: none, and the file refuses
-    // every write from here on.
+    // every write until it is read again.
     if (got.state != StoreFileRead::State::Read) {
+        return;
+    }
+    // A newer SeventhSlide's is not damaged: that one reads it.
+    const auto version = got.doc.find("version");
+    if (version != got.doc.end() && version->is_number_integer() && *version > k_store_version) {
+        file_.found_damaged("version " + version->dump());
+        newer_refusal_ = store_file_refusal(k_what, file_.path(), *version);
         return;
     }
     std::vector<Entry> entries;
@@ -171,6 +202,12 @@ bool ApiTokenStore::keep(std::vector<Entry> entries)
     return true;
 }
 
+const std::string& ApiTokenStore::newer_refusal() const
+{
+    ensure_read();
+    return newer_refusal_;
+}
+
 std::vector<ApiToken> ApiTokenStore::list() const
 {
     ensure_read();
@@ -190,7 +227,7 @@ std::string ApiTokenStore::name_problem(std::string_view name) const
         return "A token needs a name.";
     }
     if (util::is_valid_utf8(trimmed) && util::utf8_length(trimmed) > k_longest_token_name) {
-        return "A token's name is at most 64 characters.";
+        return "A token's name is at most " + std::to_string(k_longest_token_name) + " characters.";
     }
     if (!util::is_printable(trimmed, k_longest_token_name)) {
         return "A token's name cannot hold control characters, or characters that are not seen.";

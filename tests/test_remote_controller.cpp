@@ -201,11 +201,13 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
     const seventhslide::test::TempDir tmp;
     const auto file = tmp.path / std::string(seventhslide::library::k_api_tokens_filename);
     QString id;
+    QString secret;
     {
         SessionFacade first;
         REQUIRE(first.init_libraries(tmp.path));
         RemoteController remote(first);
-        REQUIRE(remote.makeToken(QStringLiteral("Captions"), {}).contains(QStringLiteral("secret")));
+        secret = remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
+        REQUIRE_FALSE(secret.isEmpty());
         id = remote.tokens().front().toMap().value(QStringLiteral("id")).toString();
     }
     const auto bytes = seventhslide::test::file_bytes(file);
@@ -214,13 +216,19 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
     SessionFacade beside;
     beside.load_libraries(tmp.path, why);
     REQUIRE(beside.open_active_library());
+    const int port = free_port();
+    turn_on(beside, port);
     RemoteController remote(beside);
+    REQUIRE(remote.running());
     // Said of tokens, not of the data folder's other files.
     const QString held = remote.tokensHeld();
     CHECK(held.contains(QStringLiteral("tokens cannot be made or revoked")));
     CHECK(remote.tokens().size() == 1);
     CHECK(remote.makeToken(QStringLiteral("Stage"), {}).value(QStringLiteral("error")).toString() == held);
     CHECK(remote.revokeToken(id) == held);
+    // Its token works here, and its use is noted, but not written.
+    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
+    CHECK_FALSE(remote.tokens().front().toMap().value(QStringLiteral("lastUsed")).toString().isEmpty());
     remote.save_last_used();
     CHECK(remote.tokens().size() == 1);
     CHECK(seventhslide::test::file_bytes(file) == bytes);

@@ -115,11 +115,14 @@ export function renderAdvance() {
   loop.checked = !!adv.loop;
 }
 
-/* Only the setting the operator changed: the server keeps every one left
-   out, so a change made meanwhile on the console is not written back. */
-function patchAdvance(fields) {
+/* ``sendTo(stack)`` for the focused stack, when it has auto-advance. Each
+   sends only the setting the operator changed: the server keeps every one
+   left out, so a change made meanwhile on the console is not written back.
+   The arguments are written where they are sent, so commands.mjs reads
+   them. */
+function patchAdvance(sendTo) {
   const stack = focusedStackId();
-  if (advanceFor(stack)) send('stack.setAutoAdvance', { stack, ...fields });
+  if (advanceFor(stack)) sendTo(stack);
 }
 
 /* Next or previous (``dir``) through what is live. On lines, the line it
@@ -199,16 +202,22 @@ export function wireController() {
 
   $('btnAutoAdvance').onclick = () => {
     const cur = advanceFor(focusedStackId());
-    if (cur) patchAdvance({ enabled: !cur.enabled });
+    if (cur) {
+      patchAdvance((stack) => send('stack.setAutoAdvance', { stack, enabled: !cur.enabled }));
+    }
   };
   // What is not a number of seconds is not sent, and the field shows the
   // stack's again.
   $('autoAdvanceInterval').onchange = (e) => {
     const sec = Math.floor(Number(e.target.value));
-    if (sec >= 1) patchAdvance({ intervalSec: sec });
-    else e.target.value = String(advanceFor(focusedStackId())?.intervalSec ?? '');
+    if (sec >= 1) {
+      patchAdvance((stack) => send('stack.setAutoAdvance', { stack, intervalSec: sec }));
+    } else {
+      e.target.value = String(advanceFor(focusedStackId())?.intervalSec ?? '');
+    }
   };
-  $('autoAdvanceLoop').onchange = (e) => patchAdvance({ loop: e.target.checked });
+  $('autoAdvanceLoop').onchange = (e) =>
+    patchAdvance((stack) => send('stack.setAutoAdvance', { stack, loop: e.target.checked }));
   $('autoScroll').onchange = (e) => {
     state.autoScroll = e.target.checked;
     if (state.autoScroll) {

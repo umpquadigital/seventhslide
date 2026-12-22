@@ -110,8 +110,9 @@ std::string command_refusal(const Access& access,
         if (it == listed.end()) {
             return "The web remote may not run " + std::string(spec.name) + ": this needs a token.";
         }
+        // An argument sent as null is one not sent, as validate_args reads it.
         for (const auto& [key, value] : args.items()) {
-            if (std::ranges::find(it->second, key) == it->second.end()) {
+            if (!value.is_null() && std::ranges::find(it->second, key) == it->second.end()) {
                 return "The web remote may not send " + std::string(spec.name) + " with '" + key
                        + "': this needs a token.";
             }

@@ -125,19 +125,9 @@ QUrlQuery form_query(const QHttpServerRequest& request)
 /// Where index.html takes the glyph sprite.
 constexpr std::string_view k_glyphs_marker = "<!-- glyphs -->";
 
-/// Why a request that changes something may not; none when it may. A page on
-/// another site can send one here through a browser (a form needs no leave),
-/// with this device's cookie or, with no PIN set, needing none. So one that
-/// carries no token (``program``) must come from no other page, as JSON,
-/// which a browser sends to another site only after asking it.
-std::optional<QHttpServerResponse> refused_write(const QHttpServerRequest& request, bool program)
+/// Why the body of ``request`` is not read; none when it is.
+std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& request)
 {
-    if (!program && !http::same_origin(request)) {
-        return http::json_error(ErrorCode::Forbidden, "forbidden");
-    }
-    if (!program && !http::is_json(request)) {
-        return http::json_error(ErrorCode::InvalidArgs, "Content-Type must be application/json");
-    }
     // This spares the parse and nothing else: QHttpServer has read the whole
     // body into memory before any handler sees it, and Qt 6.8 has no limit of
     // its own on a body's size (Listener bounds what it reads).
@@ -145,6 +135,23 @@ std::optional<QHttpServerResponse> refused_write(const QHttpServerRequest& reque
         return http::json_error(ErrorCode::TooLarge, "request too large");
     }
     return std::nullopt;
+}
+
+/// Why a request without a token that changes something may not; none when
+/// it may. A page on another site can send one here through a browser (a form
+/// needs no leave), with this device's cookie or, with no PIN set, needing
+/// none. So it must come from no other page, as JSON, which a browser sends
+/// to another site only after asking it, and it is told yes only for a
+/// request that will carry a token (``answer_preflight``).
+std::optional<QHttpServerResponse> refused_remote_write(const QHttpServerRequest& request)
+{
+    if (!http::same_origin(request)) {
+        return http::json_error(ErrorCode::Forbidden, "forbidden");
+    }
+    if (!http::is_json(request)) {
+        return http::json_error(ErrorCode::InvalidArgs, "Content-Type must be application/json");
+    }
+    return refused_body(request);
 }
 
 /// The request body as JSON, nested no deeper than any request needs; none
@@ -233,6 +240,16 @@ QHttpServerResponse thumb_response(const ThumbResult& thumb, const std::string& 
                    revision.empty() ? "no-cache" : "private, max-age=31536000, immutable");
     response.setHeaders(std::move(headers));
     return response;
+}
+
+/// Whether the request a browser asks about (``request`` is its preflight)
+/// will carry an ``Authorization`` header: whether it is a program's.
+bool asks_to_send_token(const QHttpServerRequest& request)
+{
+    const QByteArray asked = request.headers().combinedValue("Access-Control-Request-Headers");
+    return std::ranges::any_of(asked.split(','), [](const QByteArray& name) {
+        return name.trimmed().compare("authorization", Qt::CaseInsensitive) == 0;
+    });
 }
 
 /// Let a page on any site read the answer to a program's request: it holds
@@ -325,31 +342,25 @@ void RemoteServer::register_asset_routes()
         {"/icons/icon-192.png", "icons/icon-192.png"},
         {"/icons/icon-512.png", "icons/icon-512.png"},
     };
-    // Off, the web remote's page is not there.
-    const auto serve = [this](const QString& path, const QString& file) {
-        http_->route(path, [this, file](const QHttpServerRequest& request) {
+    // Route ``path`` to what ``answer`` gives, for a peer the remote serves.
+    // Off, the web remote's page and its files are not there.
+    const auto serve = [this](const QString& path, auto answer) {
+        http_->route(path, [this, answer = std::move(answer)](const QHttpServerRequest& request) {
             if (!peer_allowed(request)) {
                 return http::json_error(ErrorCode::Forbidden, "forbidden");
             }
             if (!cfg_.web_remote) {
                 return http::json_error(ErrorCode::NotFound, "not found");
             }
-            return asset(file);
+            return answer();
         });
     };
+    const auto file_at = [](const QString& file) { return [file] { return asset(file); }; };
     for (const auto& route : k_asset_routes) {
-        serve(QString::fromLatin1(route.path), QString::fromLatin1(route.file));
+        serve(QString::fromLatin1(route.path), file_at(QString::fromLatin1(route.file)));
     }
     for (const char* path : {"/", "/index.html"}) {
-        http_->route(QString::fromLatin1(path), [this](const QHttpServerRequest& request) {
-            if (!peer_allowed(request)) {
-                return http::json_error(ErrorCode::Forbidden, "forbidden");
-            }
-            if (!cfg_.web_remote) {
-                return http::json_error(ErrorCode::NotFound, "not found");
-            }
-            return index_page();
-        });
+        serve(QString::fromLatin1(path), [this] { return index_page(); });
     }
     // The client's modules (index.html loads js/main.js, which imports the
     // rest) and its stylesheets: every file the resources hold there, at its
@@ -358,7 +369,7 @@ void RemoteServer::register_asset_routes()
         const QString prefix = QString::fromLatin1(dir) + QLatin1Char('/');
         for (QDirIterator it(QStringLiteral(":/remote/") + prefix, QDir::Files); it.hasNext();) {
             const QString file = prefix + it.nextFileInfo().fileName();
-            serve(QLatin1Char('/') + file, file);
+            serve(QLatin1Char('/') + file, file_at(file));
         }
     }
 }
@@ -429,7 +440,7 @@ void RemoteServer::register_api_routes()
         }
         // Each wrong PIN makes this device wait, so one from a page on
         // another site is not looked at.
-        if (auto refused = refused_write(request, false)) {
+        if (auto refused = refused_remote_write(request)) {
             return std::move(*refused);
         }
         if (!cfg_.web_remote) {
@@ -599,10 +610,12 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
     if (caller.refusal) {
         return std::move(*caller.refusal);
     }
+    // The web remote runs no command over HTTP, so a body read here is a
+    // program's, which no page elsewhere can send without its token.
     if (std::string why = route_refusal(caller.access, "commands/<arg>"); !why.empty()) {
         return forbidden(why);
     }
-    if (auto refused = refused_write(request, caller.access.kind == Access::Kind::Token)) {
+    if (auto refused = refused_body(request)) {
         return std::move(*refused);
     }
     const auto answer = [](const CommandResult& result) {
@@ -690,6 +703,13 @@ QHttpServerResponse RemoteServer::answer_preflight(const QHttpServerRequest& req
     // No Private Network Access header: a page on the internet is not meant
     // to reach this computer.
     QHttpServerResponse response(QHttpServerResponse::StatusCode::NoContent);
+    // A request without a token is the web remote's, which only its own page
+    // sends, and that page asks nothing first. A page elsewhere that asks to
+    // send one is told nothing, so its browser does not send it: no JSON, and
+    // no other header it asked for.
+    if (!asks_to_send_token(request)) {
+        return response;
+    }
     QHttpHeaders headers = response.headers();
     headers.append("Access-Control-Allow-Origin", "*");
     headers.append("Access-Control-Allow-Methods", "GET, POST");

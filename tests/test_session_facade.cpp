@@ -399,7 +399,7 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     const std::string mixer_bytes = R"({"version": 1, "libraries": {"default": )";
     const std::string destinations_bytes = "{";
     const std::string console_bytes = "[]";
-    // JSON, but a newer build's: damaged only as a list of tokens.
+    // JSON, but a newer build's: refused, as a damaged one is.
     const std::string tokens_bytes = R"({"version": 2, "tokens": []})";
     seventhslide::test::write_file_bytes(mixer_file, mixer_bytes);
     seventhslide::test::write_file_bytes(destinations_file, destinations_bytes);
@@ -418,7 +418,9 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(message.contains(QStringLiteral("audio_mixer.json")));
     CHECK(message.contains(QStringLiteral("destinations.json")));
     CHECK(message.contains(QStringLiteral("console.json")));
-    CHECK(message.contains(QStringLiteral("api_tokens.json")));
+    // Said to be the newer build's, which reads it, and not damaged.
+    CHECK(message.contains(QStringLiteral("api_tokens.json, is version 2, which this build does not read")));
+    CHECK_FALSE(message.contains(QStringLiteral("api_tokens.json, is damaged")));
 
     // A change is kept for this run but not written, and not told again.
     REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -12.0).isEmpty());
@@ -430,6 +432,25 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(seventhslide::test::file_bytes(mixer_file) == mixer_bytes);
     CHECK(seventhslide::test::file_bytes(destinations_file) == destinations_bytes);
     CHECK(seventhslide::test::file_bytes(console_file) == console_bytes);
+    CHECK(seventhslide::test::file_bytes(tokens_file) == tokens_bytes);
+}
+
+TEST_CASE("A damaged tokens file is told as damaged and left as it is", "[app][libraries]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto tokens_file = tmp.path / "api_tokens.json";
+    // JSON, of this build's version, but its tokens are not a list.
+    const std::string tokens_bytes = R"({"version": 1, "tokens": {}})";
+    seventhslide::test::write_file_bytes(tokens_file, tokens_bytes);
+
+    SessionFacade facade;
+    QSignalSpy told(&facade, &SessionFacade::errorOccurred);
+    REQUIRE(facade.init_libraries(tmp.path));
+    REQUIRE(QTest::qWaitFor([&] { return !told.isEmpty(); }, 5000));
+    const auto message = told.at(0).at(0).toString();
+    CHECK(message.contains(QStringLiteral("api_tokens.json, is damaged")));
+    CHECK_FALSE(message.contains(QStringLiteral("which this build does not read")));
     CHECK(seventhslide::test::file_bytes(tokens_file) == tokens_bytes);
 }
 

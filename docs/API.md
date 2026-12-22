@@ -317,7 +317,9 @@ web remote's cookie.
 A browser asks first, with `OPTIONS`, before it sends a request with a token
 to another site. Each route under `/api/v1/`, pictures included, answers
 `OPTIONS` with 204, to anyone on the local network, without a token or a
-`Host` check, and with the web remote on or off:
+`Host` check, and with the web remote on or off. When the browser says it
+will send `Authorization` (its `Access-Control-Request-Headers` names it),
+the answer allows the request:
 
 ```
 Access-Control-Allow-Origin: *
@@ -325,6 +327,10 @@ Access-Control-Allow-Methods: GET, POST
 Access-Control-Allow-Headers: Authorization, Content-Type
 Access-Control-Max-Age: 600
 ```
+
+Otherwise the 204 has none of these headers, and the browser does not send
+the request. So a page on another site cannot send JSON, or any header a
+browser asks about, without a token.
 
 A picture needs the token too, so a page on another site cannot show one with
 `<img src>`. Fetch it with the header, and show it through
@@ -343,7 +349,7 @@ of its own carries `Cache-Control: no-store`.
 |---|---|
 | HTTP connections open at once | 64, and 16 from one address |
 | WebSockets open at once | 32, and 8 from one address |
-| WebSockets waiting for their token, besides those | 8, and 2 from one address |
+| WebSockets waiting for their token, besides those | 8, and 2 from one IPv4 address or IPv6 /64 network |
 | Time to send the token in `auth` | 5 seconds |
 | Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
 | A request's body, and a WebSocket message or frame | 64 KiB |
@@ -464,12 +470,14 @@ Each route also answers `OPTIONS`, for a browser that asks first
 {"version": 1, "webRemote": true, "needsPin": true, "signedIn": false}
 ```
 
-`hello` answers anyone on the local network. `webRemote` says whether the
-web remote is on. `needsPin` says that a phone needs the PIN, and `signedIn`
-that this request may do what the web remote may: it carried a good cookie,
-or no PIN is set. With the web remote off, a request without a token is
-answered `"needsPin": true, "signedIn": false`, so a phone's page asks for
-the PIN and shows why sign-in is refused.
+`hello` needs no token and no sign-in. Without a token it is held to the
+checks of [Who is answered](#who-is-answered), as any request without one
+is: one with another `Host`, or from another site's page, gets 403.
+`webRemote` says whether the web remote is on. `needsPin` says that a phone
+needs the PIN, and `signedIn` that this request may do what the web remote
+may: it carried a good cookie, or no PIN is set. With the web remote off, a
+request without a token is answered `"needsPin": true, "signedIn": false`,
+so a phone's page asks for the PIN and shows why sign-in is refused.
 
 With a good token, `signedIn` is true and the answer also has `scopes`, the
 token's scopes ([Scopes](#scopes)). With a wrong one, it is 401.
@@ -558,9 +566,14 @@ that did not run also has `"ok": false`. A sign-in that must wait also has
 On the WebSocket, the `ack` of a command that did not run has `error` and
 `code`. The statuses are HTTP's alone.
 
-A command is checked in one order, over HTTP and on the WebSocket: who sent
-it (401), its name (404 `unknown_command`), its arguments (400
-`invalid_args`), and then whether it may run it (403 `forbidden`).
+A command is checked in this order. Over HTTP, first who sent it (401, or
+403 for a request the server does not answer); the web remote runs no
+command over HTTP, so it gets 403 `forbidden` here, whatever the name. Then
+the body: over 64 KiB is 413 `too_large`, and one that is not a JSON object
+is 400 `invalid_args`. `tab.select` then gets 409 `refused`, before its
+arguments are looked at. Then, over HTTP and on the WebSocket alike: the
+command's name (404 `unknown_command`), its arguments (400 `invalid_args`),
+and whether this caller may run it (403 `forbidden`).
 
 A path that has no route, or a route asked with the wrong method, gets a bare
 404 with no JSON. So does a WebSocket opened at any path but `/api/v1/ws`. A

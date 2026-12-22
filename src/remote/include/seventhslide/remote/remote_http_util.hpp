@@ -45,7 +45,8 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 [[nodiscard]] std::optional<std::string> bearer_token(const QHttpServerRequest& request);
 
 /// Whether the body says it is JSON. A page on another site cannot send that
-/// without asking this server first, which says no.
+/// without asking this server first, which says yes only to a request that
+/// carries a token.
 [[nodiscard]] bool is_json(const QHttpServerRequest& request);
 
 /// Whether the request may come from where it says. An ``Origin``, if there is
