@@ -333,7 +333,9 @@ TEST_CASE("Theme map editor shows the output's own theme in a slot left on it", 
     // One picked for the slot goes by its own name.
     w.choose("out-1", "song", "theme", first.toUtf8().constData());
     CHECK_FALSE(slot->property("isInherit").toBool());
-    CHECK(slot->property("nameText").toString() != QStringLiteral("Output Default"));
+    CHECK(slot->property("nameText").toString()
+          == themes->themeRow(QStringLiteral("Main"), QStringLiteral("song"), first)
+                 .value(QStringLiteral("name")).toString());
 }
 
 // A slot names its theme as the library has it now: a rename shows at once.
