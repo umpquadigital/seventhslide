@@ -143,12 +143,14 @@ struct CommandResult {
 
 /// A page of library rows. ``kind`` is one of songs | freeform | bibles |
 /// bible-books | bible-chapters | bible-verses | videos | images | audio |
-/// web | live. Media, freeform and web honour ``folder_id``; bible-verses also
+/// web | live. Media, freeform and web honour ``folder``; bible-verses also
 /// honour ``chapter``.
 struct LibraryQuery {
     std::string kind;
     std::string query;
-    std::int64_t folder_id = -1;
+    /// The uid of the folder to list (of the Bible, for bible-books,
+    /// bible-chapters and bible-verses); empty for the top level.
+    std::string folder;
     int chapter = 0;
     int offset = 0;
     int limit = 50;
@@ -158,7 +160,9 @@ struct LibraryQuery {
 /// operator UI's QQuickImageProviders this mirrors.
 struct ThumbRequest {
     std::string kind;   ///< preview | media | freeform | web | live
-    std::string name;   ///< output id, media filename, or live source key
+    /// output id, media filename, Freeform document's or web page's uid, or
+    /// live source key
+    std::string name;
     std::string sub;    ///< media kind (images|videos)
     /// preview of one slide: the stack whose deck it is (empty, or a stack
     /// that is gone: the console's tab).
@@ -166,7 +170,6 @@ struct ThumbRequest {
     /// preview of one slide: the side of that stack whose deck it is
     /// ("preview", or empty for the Program's).
     std::string side;
-    std::int64_t id = -1;
     int slide_index = -1;
     int width = 320;
 };

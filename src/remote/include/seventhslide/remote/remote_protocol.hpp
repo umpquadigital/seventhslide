@@ -23,11 +23,11 @@
 namespace seventhslide::remote::protocol {
 
 /// Wire format version. Bumped when a client would misread an older server.
-inline constexpr int k_protocol_version = 8;
+inline constexpr int k_protocol_version = 9;
 
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
-/// duration); ``Id`` one that fits 64 bits, as a record's id does.
-enum class ArgType { Int, Id, Number, Bool, String, IdArray };
+/// duration). A record is named by its uid, a ``String``.
+enum class ArgType { Int, Number, Bool, String, StringArray };
 
 struct ArgSpec {
     std::string_view key;

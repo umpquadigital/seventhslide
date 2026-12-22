@@ -85,7 +85,8 @@ public:
             throw std::runtime_error("database is locked");
         }
         return {{"total", 1}, {"offset", q.offset},
-                {"rows", nlohmann::json::array({{{"kind", q.kind}, {"query", q.query}}})}};
+                {"rows", nlohmann::json::array(
+                             {{{"kind", q.kind}, {"query", q.query}, {"folder", q.folder}}})}};
     }
     [[nodiscard]] nlohmann::json service_list(std::string_view tag,
                                               std::string_view) const override
@@ -675,8 +676,8 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a request with no 
         {"/api/services", "/api/services", 401},
         {"/api/preview/<arg>", "/api/preview/main?slide=0", 401},
         {"/api/thumb/<arg>/<arg>", "/api/thumb/images/a.png", 401},
-        {"/api/freeform-thumb/<arg>", "/api/freeform-thumb/1", 401},
-        {"/api/web-thumb/<arg>", "/api/web-thumb/1", 401},
+        {"/api/freeform-thumb/<arg>", "/api/freeform-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
+        {"/api/web-thumb/<arg>", "/api/web-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a", 401},
         {"/api/live-thumb/<arg>", "/api/live-thumb/cam", 401},
     };
     for (const Route& route : routes) {
@@ -1034,6 +1035,50 @@ TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]
     CHECK(query_of("amazing%20grace") == "amazing grace");
     CHECK(query_of("c%2B%2B") == "c++");
     CHECK(query_of("%C3%89glise") == "\xC3\x89glise");
+}
+
+TEST_CASE("RemoteServer: a folder reaches the bridge by its uid, as sent", "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+
+    const auto folder_of = [&fx](const QString& query) {
+        int status = 0;
+        const QByteArray body = http_get(fx.base() + "/api/library/images" + query, &status);
+        REQUIRE(status == 200);
+        const auto rows = nlohmann::json::parse(body.toStdString()).at("rows");
+        return rows[0].at("folder").get<std::string>();
+    };
+    CHECK(folder_of("?folderId=6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a")
+          == "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a");
+    // Absent or empty: the top level.
+    CHECK(folder_of("") == "");
+    CHECK(folder_of("?folderId=") == "");
+}
+
+TEST_CASE("RemoteServer: a Freeform or web page thumbnail names its record by uid",
+          "[remote][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    std::vector<std::pair<std::string, std::string>> asked;
+    fx.bridge.thumbs = [&asked](const ThumbRequest& r) {
+        asked.emplace_back(r.kind, r.name);
+        return PendingThumb{};
+    };
+    REQUIRE(fx.listen());
+
+    int status = 0;
+    (void)http_get(fx.base() + "/api/freeform-thumb/6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a?w=160",
+                   &status);
+    CHECK(status == 404);  // the fake bridge has no such picture
+    (void)http_get(fx.base() + "/api/web-thumb/0b1e?w=160", &status);
+    CHECK(status == 404);
+    REQUIRE(asked.size() == 2);
+    CHECK(asked[0] == std::pair<std::string, std::string>{"freeform",
+                                                           "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"});
+    CHECK(asked[1] == std::pair<std::string, std::string>{"web", "0b1e"});
 }
 
 TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote]")
@@ -1935,7 +1980,7 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
     REQUIRE(fx.start(cfg));
 
     const auto url = [&fx](int r) {
-        return fx.base() + QStringLiteral("/api/freeform-thumb/7?w=320&r=%1").arg(r);
+        return fx.base() + QStringLiteral("/api/freeform-thumb/a7?w=320&r=%1").arg(r);
     };
     int status = 0;
     CHECK(http_get(url(0), &status) == "pixels");
@@ -2106,7 +2151,7 @@ TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int r = 0; r < 3; ++r) {
         gets.push_back(std::make_unique<PendingGet>(
-            fx.base() + QStringLiteral("/api/freeform-thumb/7?w=320&r=%1").arg(r)));
+            fx.base() + QStringLiteral("/api/freeform-thumb/a7?w=320&r=%1").arg(r)));
     }
     for (const auto& get : gets) {
         REQUIRE(get->finish());

@@ -40,7 +40,7 @@ constexpr int k_flush_interval_ms = 50;
 
 /// The largest message, and frame, a client may send. The bundled client's
 /// largest is a few hundred bytes; the largest command any client may send
-/// is an int array with a few bytes for each row of a service. A frame or
+/// is an array of uids, 35 bytes for each row of a service. A frame or
 /// message over this closes the socket (CloseCodeTooMuchData) unread; Qt's
 /// own limit is 2 GiB.
 constexpr quint64 k_max_client_message = 64 * 1024;

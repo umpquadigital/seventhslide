@@ -201,13 +201,6 @@ int int_param(const QUrlQuery& query, const QString& key, int fallback)
     return ok ? value : fallback;
 }
 
-qint64 id_param(const QUrlQuery& query, const QString& key, qint64 fallback)
-{
-    bool ok = false;
-    const qint64 value = query.queryItemValue(key).toLongLong(&ok);
-    return ok ? value : fallback;
-}
-
 } // namespace
 
 void RemoteServer::register_routes()
@@ -364,7 +357,8 @@ void RemoteServer::register_api_routes()
             LibraryQuery q;
             q.kind = kind.toStdString();
             q.query = query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).toStdString();
-            q.folder_id = id_param(query, QStringLiteral("folderId"), -1);
+            q.folder =
+                query.queryItemValue(QStringLiteral("folderId"), QUrl::FullyDecoded).toStdString();
             q.chapter = int_param(query, QStringLiteral("chapter"), 0);
             q.offset = std::max(0, int_param(query, QStringLiteral("offset"), 0));
             q.limit = std::clamp(int_param(query, QStringLiteral("limit"), 50), 1, 200);
@@ -404,19 +398,19 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, std::move(r));
         });
 
-    add_api_route<qint64, Request>(
-        *http_, "/api/freeform-thumb/<arg>", [this](qint64 freeform_id, Request request) {
+    add_api_route<const QString&, Request>(
+        *http_, "/api/freeform-thumb/<arg>", [this](const QString& uid, Request request) {
             ThumbRequest r;
             r.kind = "freeform";
-            r.id = freeform_id;
+            r.name = QUrl::fromPercentEncoding(uid.toUtf8()).toStdString();
             return serve_thumb(request, std::move(r));
         });
 
-    add_api_route<qint64, Request>(
-        *http_, "/api/web-thumb/<arg>", [this](qint64 page_id, Request request) {
+    add_api_route<const QString&, Request>(
+        *http_, "/api/web-thumb/<arg>", [this](const QString& uid, Request request) {
             ThumbRequest r;
             r.kind = "web";
-            r.id = page_id;
+            r.name = QUrl::fromPercentEncoding(uid.toUtf8()).toStdString();
             return serve_thumb(request, std::move(r));
         });
 
