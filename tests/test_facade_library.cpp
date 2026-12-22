@@ -449,6 +449,34 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
     CHECK(library->setBibleAbbreviation(-1, QStringLiteral("X")) == refusal::bible_gone());
 }
 
+TEST_CASE("A library opens on the Bible last used in it on this computer", "[app][bible]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const seventhslide::test::TempDir other_dir;
+    const auto path = dir.path / "library.db";
+    qint64 web = 0;
+    {
+        SessionFacade facade;
+        REQUIRE(facade.open_database(path));
+        const auto amp = facade.bible_repo()->import_bible("Amplified", "", {});
+        web = facade.bible_repo()->import_bible("World English", "", {});
+        facade.bibles()->refresh_bibles();
+        REQUIRE(facade.bibles()->selectedBibleId() == amp);
+        REQUIRE(facade.bibles()->selectBible(web));
+    }
+    {
+        // Another library keeps its own.
+        SessionFacade other;
+        REQUIRE(other.open_database(other_dir.path / "library.db"));
+        const auto kjv = other.bible_repo()->import_bible("King James", "", {});
+        REQUIRE(other.bibles()->selectBible(kjv));
+    }
+    SessionFacade facade;
+    REQUIRE(facade.open_database(path));
+    CHECK(facade.bibles()->selectedBibleId() == web);
+}
+
 TEST_CASE("LibraryController runs on a database", "[app][library]")
 {
     seventhslide::test::ensure_qt_application();

@@ -88,9 +88,12 @@ public:
     void stop_taking_bibles();
 
     /// Re-read the Bible lists and keep the browse selection on a Bible that
-    /// is switched on.
+    /// is switched on: the one selected, else the one last used on this
+    /// computer, else the first.
     void refresh_bibles();
 
+    /// Browse ``bible_id`` (-1 for none). The library opens on it next time
+    /// on this computer.
     Q_INVOKABLE bool selectBible(qint64 bible_id);
 
     /// Resolve free-text ref (``John 3:16``) against the selected bible. On
