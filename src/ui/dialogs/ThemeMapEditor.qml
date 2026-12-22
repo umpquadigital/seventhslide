@@ -27,7 +27,7 @@ QtObject {
     /// with the id stored for it, what a slot shows ("Previous", "Output
     /// Default"), the picker tile's name, the words in its frame or the glyph
     /// drawn there in their place (an ``Icons`` name), and whether it takes
-    /// ``previousMap``'s theme.
+    /// ``previousMap``'s theme or, ``outputDefault``, the output's own.
     property var inheritChoices: [{ id: "", slotName: "", caption: "", label: "", previous: false }]
     /// What a slot that takes the previous theme takes, a map of this shape
     /// (the song editor's change before the selected one).
@@ -72,8 +72,14 @@ QtObject {
 
     /// The theme ``outputId``'s slot takes through its inherit choice
     /// ``themeId``, where the editor knows it; "" otherwise.
-    function inheritedId(outputId, category, field, themeId) {
+    function inheritedId(outputId, outputName, category, field, themeId) {
         const choice = editor.inheritChoice(themeId)
+        // libraryRevision is read as a value, so a new default is followed.
+        if (choice && choice.outputDefault && editor.show
+                && editor.show.themes.libraryRevision >= 0) {
+            const defaults = editor.show.themes.categoryDefaults(outputName) || {}
+            return String((defaults[category] || {})[field] || "")
+        }
         return choice && choice.previous
                ? ThemeMap.themeId(editor.previousMap, outputId, category, field) : ""
     }
