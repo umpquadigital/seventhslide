@@ -6,6 +6,8 @@
 // remote library never links src/app, so every capability the web remote has
 // arrives through here and nowhere else.
 
+#include "show_events.hpp"
+
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <QCoreApplication>
@@ -47,6 +49,14 @@ public:
         const remote::LibraryQuery& q) const override;
     [[nodiscard]] std::string glyph_sprite() const override;
     [[nodiscard]] remote::PendingThumb thumb(const remote::ThumbRequest& r) const override;
+
+    // The library show's events (ShowEventFeed), apart from IRemoteBridge,
+    // which the server only reads from.
+    /// The library show's keys, as events compare them.
+    [[nodiscard]] ShowKeys show_keys() const;
+    /// ``event``'s data as the show is now, records named by uid; null for
+    /// one about a stack that is gone, which is then not sent.
+    [[nodiscard]] nlohmann::json event_data(const ShowEvent& event) const;
 
     /// A web page or a live source has drawn a new picture: a side's
     /// pictureRevision moves while one is on it

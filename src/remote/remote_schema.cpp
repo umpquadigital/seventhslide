@@ -1,5 +1,6 @@
-// What each section of the state holds, and the schema made from that and the
-// command table. Names and meanings alone: the bridge builds the sections.
+// What each section of the state and each event's data holds, and the schema
+// made from those and the command table. Names and meanings alone: the bridge
+// builds the sections and the events' data.
 
 #include <seventhslide/remote/remote_protocol.hpp>
 
@@ -176,6 +177,60 @@ std::vector<SectionSpec> build_sections()
     };
 }
 
+/// What came to a stack, or ended there: item.live, item.cued, media.ended.
+std::vector<FieldSpec> content_fields()
+{
+    return {
+        {"stack", F::String, false, "The stack's id."},
+        {"content", F::String, false,
+         "What it is: song, bible, freeform, image, video, audio, web or live."},
+        {"title", F::String, true, "Its title."},
+        {"item", F::String, true,
+         "The item of the open service it came from; null for one played from the library."},
+    };
+}
+
+std::vector<EventSpec> build_events()
+{
+    using E = Event;
+    const FieldSpec stack{"stack", F::String, false, "The stack's id."};
+    const FieldSpec output{"output", F::String, false, "The output's id."};
+    const FieldSpec blank{"blank", F::Bool, false, "It is blank now."};
+    const FieldSpec frozen{"frozen", F::Bool, false, "It is frozen now."};
+    return {
+        {E::ItemLive, Scope::Read,
+         "Something new is live on a stack: sent there, taken from its Preview, or sent again.",
+         content_fields()},
+        {E::ItemCued, Scope::Read,
+         "Something new is cued in a stack's Preview: sent there, or sent back there by a take.",
+         content_fields()},
+        {E::SlideChanged, Scope::Read,
+         "What is live on a stack went to another line, or another build of its slide.",
+         {stack,
+          {"line", F::Int, false, "The line, or the picture in a picture folder, counted from 0."},
+          {"step", F::Int, false, "The slide's build, counted from 0."},
+          {"label", F::String, true, "The line's label, as v1, c2 or 3:16."}}},
+        {E::MediaEnded, Scope::Read,
+         "A video or sound live on a stack played to its end. Never while it loops.",
+         content_fields()},
+        {E::StackCleared, Scope::Read, "A side of a stack that held something holds nothing.",
+         {stack,
+          {"side", F::String, false,
+           "Which side: program (what was live) or preview (what was cued)."}}},
+        {E::StackBlanked, Scope::Read, "A stack's blank went on or off.", {stack, blank}},
+        {E::StackFrozen, Scope::Read, "A stack's freeze went on or off.", {stack, frozen}},
+        {E::OutputBlanked, Scope::Read, "An output's blank went on or off.", {output, blank}},
+        {E::OutputFrozen, Scope::Read, "An output's freeze went on or off.", {output, frozen}},
+        {E::ServiceOpened, Scope::Read, "Another service is open, or none.",
+         {{"service", F::String, true, "The service's id; null when none is open."},
+          {"name", F::String, true, "Its name; null when none is open."}}},
+        {E::RundownChanged, Scope::Read,
+         "The open service's items changed: added, removed, moved, linked or edited, here or on "
+         "another computer.",
+         {{"service", F::String, false, "The open service's id."}}},
+    };
+}
+
 std::string_view arg_type_name(ArgType type)
 {
     switch (type) {
@@ -230,6 +285,12 @@ const std::vector<SectionSpec>& section_table()
     return table;
 }
 
+const std::vector<EventSpec>& event_table()
+{
+    static const std::vector<EventSpec> table = build_events();
+    return table;
+}
+
 nlohmann::json schema()
 {
     nlohmann::json commands = nlohmann::json::array();
@@ -256,9 +317,17 @@ nlohmann::json schema()
                             {"description", section.description},
                             {"fields", fields_json(section.fields)}});
     }
+    nlohmann::json events = nlohmann::json::array();
+    for (const EventSpec& event : event_table()) {
+        events.push_back({{"name", event_name(event.event)},
+                          {"scope", scope_name(event.scope)},
+                          {"description", event.description},
+                          {"fields", fields_json(event.fields)}});
+    }
     return {{"version", k_api_version},
             {"commands", std::move(commands)},
-            {"sections", std::move(sections)}};
+            {"sections", std::move(sections)},
+            {"events", std::move(events)}};
 }
 
 } // namespace seventhslide::remote::protocol

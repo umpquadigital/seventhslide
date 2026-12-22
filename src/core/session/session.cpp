@@ -495,6 +495,9 @@ void Session::open_service(std::optional<std::int64_t> service_id,
                            theme::OutputThemeMap service_themes,
                            std::vector<model::ServiceItem> items)
 {
+    if (service_id != service_id_ || items != service_items_) {
+        ++service_items_revision_;
+    }
     service_id_ = service_id;
     service_themes_ = std::move(service_themes);
     service_items_ = std::move(items);
@@ -552,7 +555,11 @@ bool Session::patch_service_item_data(std::int64_t item_id, nlohmann::json data)
 {
     for (auto& item : service_items_) {
         if (item.item_id && *item.item_id == item_id) {
-            item.data = data.is_object() ? std::move(data) : nlohmann::json::object();
+            auto patched = data.is_object() ? std::move(data) : nlohmann::json::object();
+            if (patched != item.data) {
+                item.data = std::move(patched);
+                ++service_items_revision_;
+            }
             return true;
         }
     }
@@ -565,6 +572,9 @@ void Session::replace_service_items(std::vector<model::ServiceItem> items)
     std::map<std::string, std::optional<std::int64_t>, std::less<>> shown;
     for (const auto& [stack_id, index] : service_rows_) {
         shown.emplace(stack_id, service_items_.at(static_cast<std::size_t>(index)).item_id);
+    }
+    if (items != service_items_) {
+        ++service_items_revision_;
     }
     service_items_ = std::move(items);
     service_rows_.clear();

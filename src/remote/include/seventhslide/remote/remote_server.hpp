@@ -4,7 +4,8 @@
 // remote, its bundled client.
 //
 // One listening socket serves everything: the embedded web app, the API's HTTP
-// routes, and the WebSocket the operator state is pushed over.
+// routes, and the WebSocket the operator state, and the events a program
+// subscribes to, are pushed over.
 // QAbstractHttpServer performs the upgrade on the same port, so the operator
 // hands out a single URL.
 //
@@ -26,12 +27,14 @@
 #include <QHash>
 #include <QPromise>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QThreadPool>
 #include <QTimer>
 #include <QWebSocketProtocol>
 #include <QtGlobal>
 
+#include <bitset>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -145,9 +148,17 @@ public:
     /// six sections still produces one broadcast.
     void mark_dirty(Section s);
     void mark_all_dirty();
-    /// Send any pending patch immediately. Used so a line-cursor move reaches
-    /// the remote before a long ``present_frames`` blocks the event loop.
+    /// Send any pending patch immediately, and the events raised since the
+    /// last. Used so a line-cursor move reaches the remote before a long
+    /// ``present_frames`` blocks the event loop.
     void flush_now();
+
+    /// Whether a client listens for ``event``.
+    [[nodiscard]] bool wants(Event event) const;
+    /// Send ``event`` to each client that listens for it now, after the next
+    /// patch, so whoever hears it has already been sent the state that shows
+    /// it. Nothing is kept when no one listens.
+    void send_event(Event event, const nlohmann::json& data);
 
     // ---- For tests ----------------------------------------------------
     /// The devices connected now.
@@ -155,6 +166,9 @@ public:
 
 Q_SIGNALS:
     void runningChanged();
+    /// A client subscribed, or one that listened left or the server stopped:
+    /// who listens for what changed.
+    void eventsWantedChanged();
 
 private:
     struct Client {
@@ -168,6 +182,8 @@ private:
         bool greeted = false;
         /// Pings sent since it was last heard from.
         int unanswered = 0;
+        /// The events it listens for, by Event (``subscribe``).
+        std::bitset<k_event_count> events;
         /// This device's own stack tab (see IRemoteBridge).
         View view;
         /// Hash of each section as this client last got it, so a
@@ -197,6 +213,15 @@ private:
     struct Caller {
         Access access;
         std::optional<QHttpServerResponse> refusal;
+    };
+
+    /// An event raised and not yet sent: it goes after the next patch.
+    struct PendingEvent {
+        Event event;
+        /// Its frame, made once for every client.
+        QString text;
+        /// The clients that listened for it when it was raised.
+        std::vector<QPointer<QWebSocket>> to;
     };
 
     /// A thumbnail missing from the cache; its requests wait in waiting_
@@ -230,6 +255,9 @@ private:
     /// An ``auth`` message from ``client``; ``may_auth``, as the client's
     /// was before it.
     void on_auth(Client& client, const protocol::ClientMessage& msg, bool may_auth);
+    /// A ``subscribe`` message from ``client``: the events it names are all
+    /// it listens for from now on, if it may hear them.
+    void on_subscribe(Client& client, const protocol::ClientMessage& msg);
     void drop_client(QWebSocket* socket);
     /// Close every web remote's socket with ``code``; a program's stays.
     void close_remote(QWebSocketProtocol::CloseCode code, const QString& reason);
@@ -253,8 +281,12 @@ private:
     /// ``socket`` was heard from: it is alive.
     void heard(QWebSocket* socket);
 
+    /// Send the pending patch, then the events raised since the last.
     void flush_dirty();
     void broadcast_dirty();
+    /// Send each pending event to those it was raised for that are still
+    /// clients and still listen for it.
+    void send_pending_events();
     /// Send ``c`` the hello frame, with its token's scopes, and a snapshot.
     void greet(Client& c);
     void send_snapshot(Client& c);
@@ -380,6 +412,8 @@ private:
     QTimer flush_timer_;
     QTimer beat_timer_;
     QHash<int, bool> dirty_;
+    /// Events raised since the last flush, in the order raised.
+    std::vector<PendingEvent> pending_events_;
     /// Each address's reads of the state since state_reads_since_, which
     /// starts again each second.
     QHash<QString, int> state_reads_;

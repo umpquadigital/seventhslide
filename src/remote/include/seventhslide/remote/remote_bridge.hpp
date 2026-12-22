@@ -44,6 +44,33 @@ enum class Section {
 
 [[nodiscard]] std::string_view section_name(Section s) noexcept;
 
+/// Something that happened in the show, which a client may ask to hear
+/// (``subscribe``). Each is named as its wire name is, in Pascal case
+/// (item.live is ItemLive). remote_schema.cpp's table describes each and its
+/// data; the app raises them (RemoteServer::send_event).
+enum class Event {
+    ItemLive,        ///< something new is live on a stack
+    ItemCued,        ///< something new is cued in a stack's Preview
+    SlideChanged,    ///< what is live moved to another line or build
+    MediaEnded,      ///< a video or sound live on a stack played to its end
+    StackCleared,    ///< a side of a stack that held something holds nothing
+    StackBlanked,
+    StackFrozen,
+    OutputBlanked,
+    OutputFrozen,
+    ServiceOpened,   ///< another service is open, or none
+    RundownChanged,  ///< the open service's items changed
+};
+
+/// How many events there are: one past the last.
+inline constexpr std::size_t k_event_count = static_cast<std::size_t>(Event::RundownChanged) + 1;
+
+/// Every event, in Event order.
+[[nodiscard]] const std::vector<Event>& all_events();
+
+/// What a client calls ``event``: ``noun.pastTense`` (``item.live``).
+[[nodiscard]] std::string_view event_name(Event event) noexcept;
+
 /// Everything a client may ask the session to do. remote_protocol's table
 /// gives each its wire name, its arguments and the sections it invalidates;
 /// the bridge implementation answers each one. Each is named as its wire name

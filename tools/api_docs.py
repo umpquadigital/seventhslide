@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Check that docs/API.md lists the commands and the sections the server has.
+"""Check that docs/API.md lists the commands, sections and events the server has.
 
 The server's schema (GET /api/v1/schema) is kept in
 fixtures/remote/schema.json, which a test holds to the code. docs/API.md's
-reference of commands and of sections is made from that file, each between a
-pair of markers:
+reference of commands, of sections and of events is made from that file, each
+between a pair of markers:
 
     <!-- commands: made by tools/api_docs.py -->
     ...
     <!-- end of commands -->
+
+and the same with ``sections`` and ``events``.
 
 This fails when what is between them is not what the schema makes. What is
 outside them is written by hand, and is not read.
@@ -18,7 +20,9 @@ outside them is written by hand, and is not read.
 """
 from __future__ import annotations
 
+import functools
 import json
+import re
 import sys
 
 from _check import ROOT, line_of, report
@@ -63,17 +67,25 @@ def field_rows(fields: list[dict], path: str = "") -> list[list[str]]:
     return rows
 
 
-def sections_part(schema: dict) -> str:
-    """Each section under a heading: what it is, and its fields. One with the
-    fields of a section before it names that one instead."""
+def anchor(heading: str) -> str:
+    """The link to a heading, as GitHub makes it: in lower case, with spaces
+    as hyphens and other punctuation dropped (``item.live`` is ``#itemlive``)."""
+    return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+
+
+def entries_part(schema: dict, key: str) -> str:
+    """Each of the schema's ``key`` (sections, events) under a heading: what
+    it is, its scope if it has one, and its fields. One with the fields of an
+    entry before it names that one instead."""
     lines: list[str] = []
     seen: list[tuple[list[dict], str]] = []
-    for section in schema["sections"]:
-        name, fields = section["name"], section["fields"]
-        lines += [f"### `{name}`", "", section["description"]]
+    for entry in schema[key]:
+        name, fields = entry["name"], entry["fields"]
+        scope = f" Scope: `{entry['scope']}`." if "scope" in entry else ""
+        lines += [f"### `{name}`", "", entry["description"] + scope]
         same = next((other for known, other in seen if known == fields), None)
         if same:
-            lines += ["", f"Fields: those of [`{same}`](#{same.lower()})."]
+            lines += ["", f"Fields: those of [`{same}`]({anchor(same)})."]
         else:
             seen.append((fields, name))
             lines += table(["Field", "Type", "Meaning"], field_rows(fields))
@@ -81,7 +93,9 @@ def sections_part(schema: dict) -> str:
     return "\n".join(lines)
 
 
-PARTS = {"commands": commands_part, "sections": sections_part}
+PARTS = {"commands": commands_part,
+         "sections": functools.partial(entries_part, key="sections"),
+         "events": functools.partial(entries_part, key="events")}
 
 
 def remade(doc: str, schema: dict) -> tuple[str, list[str]]:

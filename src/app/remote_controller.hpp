@@ -7,6 +7,10 @@
 // server is up, which port it took, why a start failed, and the tokens
 // programs use it with.
 //
+// What happens in the library show reaches the programs that listen as the
+// API's events (ShowEventFeed), which the server sends after the state that
+// shows them.
+//
 // Tokens are made and revoked at once, not with Settings' Save: the server
 // asks the store for each token it is shown, so one revoked stops working
 // there and then, and its connections close. When each was last used is
@@ -14,6 +18,7 @@
 // when the app quits (``save_last_used``).
 
 #include "session_remote_bridge.hpp"
+#include "show_events.hpp"
 #include "throttle.hpp"
 
 #include <seventhslide/library/api_token_store.hpp>
@@ -90,6 +95,8 @@ private:
     SessionFacade& facade_;
     SessionRemoteBridge bridge_;
     remote::RemoteServer server_;
+    /// Raises the show's events on the server, for the clients that listen.
+    ShowEventFeed events_;
     int started_port_ = 0;
     /// The playing clock, sent to the remote four times a second rather than
     /// with every tick.

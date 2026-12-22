@@ -399,6 +399,14 @@ public:
         return service_items_;
     }
     [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept { return service_id_; }
+    /// Changes whenever the open rundown's items change: another service, or
+    /// none, opened; its items read again and found different
+    /// (``replace_service_items``); or one's data patched to something else
+    /// (``patch_service_item_data``). Reading the same items again leaves it.
+    [[nodiscard]] std::uint64_t service_items_revision() const noexcept
+    {
+        return service_items_revision_;
+    }
     [[nodiscard]] const model::ServiceItem* current_service_item() const;
 
     [[nodiscard]] bool has_build() const noexcept;
@@ -589,6 +597,8 @@ private:
     nlohmann::json service_audio_fades_ = nlohmann::json::object();
     std::map<std::string, nlohmann::json, std::less<>> audio_file_fades_;
     std::vector<model::ServiceItem> service_items_;
+    /// What ``service_items_revision`` reads.
+    std::uint64_t service_items_revision_ = 0;
     /// The row each stack's Program shows, by stack id; a stack showing
     /// none has no entry.
     std::map<std::string, int, std::less<>> service_rows_;

@@ -165,6 +165,24 @@ TEST_CASE("A song row plays exactly the song it was copied from", "[model][conte
     REQUIRE(it.song().title == "Renamed");
 }
 
+TEST_CASE("Two service items are equal only when every field is", "[model][content]")
+{
+    ServiceItem item;
+    item.item_id = 10;
+    item.order_num = 2;
+    item.data = {{"title", "Hymn"}};
+    REQUIRE(item == ServiceItem(item));
+    for (const auto& change : std::vector<void (*)(ServiceItem&)>{
+             [](ServiceItem& other) { other.item_id = 11; },
+             [](ServiceItem& other) { other.order_num = 3; },
+             [](ServiceItem& other) { other.item_type = "bible"; },
+             [](ServiceItem& other) { other.data["title"] = "Psalm"; }}) {
+        ServiceItem other = item;
+        change(other);
+        CHECK(other != item);
+    }
+}
+
 TEST_CASE("ServiceItem titles per kind", "[model][content]")
 {
     ServiceItem bible;

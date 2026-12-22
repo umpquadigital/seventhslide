@@ -1,7 +1,7 @@
 #pragma once
 
-// Wire protocol - the command whitelist, what each section holds, and the
-// message builders.
+// Wire protocol - the command whitelist, what each section and each event
+// holds, and the message builders.
 //
 // The table below is the security boundary as well as the scope boundary. The
 // facade exposes roughly 380 Q_INVOKABLEs; a remote may reach the few listed
@@ -120,7 +120,21 @@ struct SectionSpec {
 /// held to it by a test.
 [[nodiscard]] const std::vector<SectionSpec>& section_table();
 
-/// The machine-readable reference, made from the two tables: what
+struct EventSpec {
+    Event event;
+    /// What a client needs to hear it.
+    Scope scope;
+    /// When it is raised, for the reference (docs/API.md).
+    std::string_view description;
+    /// What its ``data`` holds.
+    std::vector<FieldSpec> fields;
+};
+
+/// What each event's data holds, in Event order. The bridge's data is held
+/// to it by a test.
+[[nodiscard]] const std::vector<EventSpec>& event_table();
+
+/// The machine-readable reference, made from the three tables: what
 /// /api/v1/schema answers and docs/API.md's tables are generated from.
 [[nodiscard]] nlohmann::json schema();
 
@@ -142,6 +156,9 @@ struct ClientMessage {
     nlohmann::json args = nlohmann::json::object();
     /// An ``auth`` message's.
     std::string token;
+    /// A ``subscribe`` message's, as sent: read_subscription refuses what is
+    /// not a list of names. Null when absent.
+    nlohmann::json events;
 };
 
 struct DecodedMessage {
@@ -153,6 +170,20 @@ struct DecodedMessage {
 
 /// Decode one WebSocket text frame. Never throws.
 [[nodiscard]] DecodedMessage decode_client_message(std::string_view text);
+
+/// The events a ``subscribe`` message names.
+struct Subscription {
+    /// Each once, in the order first named.
+    std::vector<Event> events;
+    /// Client-facing reason (``invalid_args``) when the message names none
+    /// rightly; then ``events`` is empty.
+    std::string error;
+};
+
+/// Read a ``subscribe`` message's ``events``: a list of event names, which
+/// may be empty. One that is not a list of strings, or names an event there
+/// is not, is refused whole.
+[[nodiscard]] Subscription read_subscription(const nlohmann::json& names);
 
 // --- server -> client frames ---
 
@@ -175,5 +206,7 @@ struct DecodedMessage {
 /// The same, as the answer to the cmd message ``id``.
 [[nodiscard]] nlohmann::json ack_frame(const std::string& id, const CommandResult& result);
 [[nodiscard]] nlohmann::json error_frame(std::string_view text);
+/// ``event``, raised with ``data``, as a client that listens for it hears it.
+[[nodiscard]] nlohmann::json event_frame(Event event, const nlohmann::json& data);
 
 } // namespace seventhslide::remote::protocol

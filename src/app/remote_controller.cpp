@@ -85,6 +85,14 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
     , facade_(facade)
     , bridge_(facade)
     , server_(bridge_, this)
+    , events_(facade,
+              bridge_,
+              {.wants = [this](remote::Event event) { return server_.wants(event); },
+               .raise =
+                   [this](remote::Event event, const nlohmann::json& data) {
+                       server_.send_event(event, data);
+                   }},
+              this)
     , position_pushes_(std::chrono::milliseconds(250),
                        [this] {
                            server_.mark_dirty(remote::Section::Program);
@@ -99,6 +107,10 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
 {
     connect(&server_, &remote::RemoteServer::runningChanged, this,
             &RemoteController::statusChanged);
+    // A client subscribed or left: the feed reads the show only while
+    // someone listens.
+    connect(&server_, &remote::RemoteServer::eventsWantedChanged, &events_,
+            &ShowEventFeed::listeners_changed);
     // The store is asked each time, as OpenLibrary makes it when the
     // registry loads.
     server_.set_tokens({

@@ -2994,3 +2994,71 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     REQUIRE(fx.run(Command::ServiceClose));
     check_all();
 }
+
+// --- the events' data against the protocol's table -------------------------
+
+TEST_CASE("Bridge: each event's data has exactly its table's fields", "[app][remote][bridge][events]")
+{
+    // Clients are written from the table, as for the sections.
+    namespace protocol = seventhslide::remote::protocol;
+    using seventhslide::remote::Event;
+    SampleFixture fx;
+    const SessionRemoteBridge bridge(fx.facade);
+    const std::string main = fx.facade.library_show().session().focused_stack_id();
+    const std::string output = fx.facade.library_show().session().outputs().front().id;
+    auto* stacks = fx.facade.library_show().stacks();
+    REQUIRE(stacks->setStackPreview(QString::fromStdString(main), true).isEmpty());
+    // A row of the service live, and again cued beside it: each event is
+    // raised only of a side that holds something.
+    const auto grace = fx.item_id("Amazing Grace");
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+    REQUIRE(fx.run(Command::StackTake, {{"stack", main}}));
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+
+    REQUIRE(protocol::event_table().size() == seventhslide::remote::k_event_count);
+    std::set<std::string> seen;
+    const auto check = [&](const protocol::EventSpec& spec) {
+        const seventhslide::app::ShowEvent event{.event = spec.event,
+                                                 .stack = main,
+                                                 .output = output,
+                                                 .side = seventhslide::session::StackSide::Preview,
+                                                 .on = true};
+        check_fields(bridge.event_data(event), spec.fields,
+                     std::string(seventhslide::remote::event_name(spec.event)), seen);
+    };
+    for (const auto& spec : protocol::event_table()) {
+        check(spec);
+    }
+    // Every field held a value.
+    std::set<std::string> all;
+    for (const auto& spec : protocol::event_table()) {
+        add_paths(spec.fields, std::string(seventhslide::remote::event_name(spec.event)), all);
+    }
+    CHECK(seen == all);
+
+    // The service closed: its fields are null.
+    REQUIRE(fx.run(Command::ServiceClose));
+    for (const auto& spec : protocol::event_table()) {
+        if (spec.event == Event::ServiceOpened) {
+            check(spec);
+        }
+    }
+}
+
+TEST_CASE("Bridge: events name records by uid", "[app][remote][bridge][events]")
+{
+    using seventhslide::remote::Event;
+    SampleFixture fx;
+    const SessionRemoteBridge bridge(fx.facade);
+    const auto grace = fx.item_id("Amazing Grace");
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}}));
+    const std::string stack = fx.bridge.program()["stack"];
+    CHECK(bridge.event_data({.event = Event::ItemLive, .stack = stack})["item"] == grace);
+
+    const auto service = fx.bridge.section(Section::Rundown)["service"]["id"];
+    REQUIRE(service.is_string());
+    CHECK(bridge.event_data({.event = Event::ServiceOpened})["service"] == service);
+    CHECK(bridge.event_data({.event = Event::RundownChanged})["service"] == service);
+    // What the events compare is the same uid.
+    CHECK(bridge.show_keys().service == service.get<std::string>());
+}

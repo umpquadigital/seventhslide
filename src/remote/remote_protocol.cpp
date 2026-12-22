@@ -412,7 +412,34 @@ DecodedMessage decode_client_message(std::string_view text)
     if (const auto* args = json::find(doc, "args"); args != nullptr && !args->is_null()) {
         msg.args = *args;
     }
+    // Kept as sent too: read_subscription says what is wrong with it.
+    if (const auto* events = json::find(doc, "events"); events != nullptr) {
+        msg.events = *events;
+    }
     return {std::move(msg), {}};
+}
+
+Subscription read_subscription(const nlohmann::json& names)
+{
+    const bool listed = names.is_array()
+                        && std::all_of(names.begin(), names.end(),
+                                       [](const nlohmann::json& e) { return e.is_string(); });
+    if (!listed) {
+        return {{}, "events must be a list of event names"};
+    }
+    Subscription out;
+    for (const nlohmann::json& name : names) {
+        const std::string& text = name.get_ref<const std::string&>();
+        const auto it = std::ranges::find(all_events(), std::string_view(text), &event_name);
+        if (it == all_events().end()) {
+            // A typing mistake does not go unseen, as with arguments.
+            return {{}, "No event is named \"" + text + "\"."};
+        }
+        if (std::ranges::find(out.events, *it) == out.events.end()) {
+            out.events.push_back(*it);
+        }
+    }
+    return out;
 }
 
 nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick)
@@ -469,6 +496,11 @@ nlohmann::json tick_frame()
 nlohmann::json error_frame(std::string_view text)
 {
     return {{"type", "error"}, {"text", std::string(text)}};
+}
+
+nlohmann::json event_frame(Event event, const nlohmann::json& data)
+{
+    return {{"type", "event"}, {"name", std::string(event_name(event))}, {"data", data}};
 }
 
 } // namespace seventhslide::remote::protocol

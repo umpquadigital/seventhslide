@@ -14,6 +14,16 @@
 
 namespace seventhslide::app {
 
+int side_line(const session::StackRuntime& st)
+{
+    return st.image_mode_active() ? st.image_playlist().index : st.player().line_cursor();
+}
+
+int side_step(const session::StackRuntime& st)
+{
+    return st.image_mode_active() ? 0 : st.player().step();
+}
+
 SideView::SideView(session::Session& session, session::StackSide side, QObject* parent)
     : QObject(parent)
     , session_(session)
@@ -64,10 +74,7 @@ qint64 SideView::serviceItemId() const
 int SideView::lineCursor() const
 {
     const auto* st = runtime();
-    if (st == nullptr) {
-        return 0;
-    }
-    return st->image_mode_active() ? st->image_playlist().index : st->player().line_cursor();
+    return st != nullptr ? side_line(*st) : 0;
 }
 
 int SideView::totalLines() const
@@ -82,7 +89,7 @@ int SideView::totalLines() const
 int SideView::currentStep() const
 {
     const auto* st = runtime();
-    return st == nullptr || st->image_mode_active() ? 0 : st->player().step();
+    return st != nullptr ? side_step(*st) : 0;
 }
 
 int SideView::step_count() const

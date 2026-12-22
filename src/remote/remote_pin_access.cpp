@@ -11,7 +11,9 @@
 #include <seventhslide/remote/remote_access.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
+#include <vector>
 
 namespace seventhslide::remote {
 
@@ -136,6 +138,30 @@ std::string route_refusal(const Access& access, std::string_view route)
             return {};
         }
         return "The web remote may not use this: this needs a token.";
+    case Access::Kind::None:
+        break;
+    }
+    return "This needs a token.";
+}
+
+std::string event_refusal(const Access& access, const std::vector<Event>& events)
+{
+    switch (access.kind) {
+    case Access::Kind::Token:
+        if (!access.token) {
+            return "This needs a token.";
+        }
+        for (const Event event : events) {
+            const protocol::Scope scope =
+                protocol::event_table().at(static_cast<std::size_t>(event)).scope;
+            if (std::string why = scope_refusal(access.token->scopes, scope); !why.empty()) {
+                return why;
+            }
+        }
+        return {};
+    case Access::Kind::Remote:
+        // Its bundled client listens for none.
+        return "The web remote is not sent events.";
     case Access::Kind::None:
         break;
     }
