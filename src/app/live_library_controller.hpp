@@ -93,7 +93,7 @@ public:
     void set_finder(Finder finder, bool in_background = false);
     /// How the thumbnails' preview streams are received.
     void set_receiver_factory(LiveReceiverFactory factory);
-    /// The sources live, for their size and their mark in the list.
+    /// The sources live, for their size and their signal.
     void set_live_sources(LiveSources* sources);
     /// The thumbnail of source ``key``; null until its first picture.
     [[nodiscard]] QImage thumbnail(const QString& key) const;

@@ -733,6 +733,32 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
     CHECK_FALSE(live->measuring());
 }
 
+TEST_CASE("A source lost while it is live is looked at again once it is off", "[app][live]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    auto* live = facade.liveLibrary();
+    live->set_finder([] { return std::vector<LiveSource>{{"ndi", "STAGE (Camera 1)"}}; });
+    live->setSearching(true);
+    const auto signal = [&] {
+        return live->sources().value(0).toMap().value(QStringLiteral("signal")).toString();
+    };
+    CHECK(signal() == QStringLiteral("ok"));
+
+    REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("STAGE (Camera 1)")));
+    const QPointer<seventhslide::test::FakeLiveReceiver> on_air = receivers.last();
+    REQUIRE(on_air != nullptr);
+    on_air->lose();
+    CHECK(signal() == QStringLiteral("lost"));
+
+    facade.library_show().stacks()->clearAllStacks();
+    CHECK(seventhslide::test::wait_until([&] { return signal() == QStringLiteral("ok"); }));
+    live->setSearching(false);
+}
+
 namespace {
 
 /// A source's thumbnail item, whose picture a test can look at.
@@ -1430,7 +1456,7 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
     CHECK(state.count() >= 1);
     CHECK_FALSE(receiver->frame().isNull());
     CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
-    // The Controller's rim and the Live tab's dot say so.
+    // The Controller's rim and the Live tab's row say so.
     CHECK(facade.library_show().program()->liveSourceLost());
     CHECK(signal() == QStringLiteral("lost"));
     CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
