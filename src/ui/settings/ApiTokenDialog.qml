@@ -61,6 +61,7 @@ AppDialog {
         label: qsTr("Name")
         DialogField {
             id: nameField
+            objectName: "tokenName"
             implicitWidth: Style.fieldLongW
             placeholder: qsTr("Captions computer")
             onEdited: function (v) {

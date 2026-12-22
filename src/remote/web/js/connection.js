@@ -165,7 +165,8 @@ function connect() {
 
 // A socket closed because this device is no longer signed in (its token
 // expired, or the PIN changed) is refused however often it retries, so ask
-// for the PIN instead. Otherwise try again.
+// for the PIN instead; one closed because the web remote was turned off
+// says so, as a sign-in would. Otherwise try again.
 async function reconnect() {
   reconnectTimer = 0;
   let hello = null;
@@ -175,6 +176,11 @@ async function reconnect() {
   // Signed in again meanwhile (which connected), or asked for the PIN: this
   // answer is stale.
   if (socket || !$('gate').hidden) return;
+  if (hello && hello.webRemote === false) {
+    $('offline').hidden = true;
+    showGate('The web remote is off.');
+    return;
+  }
   if (hello && hello.needsPin && !hello.signedIn) {
     $('offline').hidden = true;
     showGate('Session expired. Enter the PIN again.');

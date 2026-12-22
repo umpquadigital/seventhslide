@@ -43,7 +43,8 @@ without anything installed, it checks what no browser reports at all:
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
   module looks up exists;
 - `thumbs.mjs`: every picture width a module asks for (`width=`) is one
-  `src/remote/remote_thumbs.cpp` serves.
+  `src/remote/remote_thumbs.cpp` serves, and a live source's id goes into
+  its picture's path encoded twice.
 
 A failed test keeps a trace, a screenshot and the app's log under
 `test-results/`; `npx playwright show-trace <trace.zip>` replays it.

@@ -265,10 +265,9 @@
   font-size: var(--font-caption);
   font-weight: 700;
   letter-spacing: 0.3px;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
 }
+.line-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line-content {
   flex: 1;
   display: flex;

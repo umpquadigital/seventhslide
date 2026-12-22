@@ -80,11 +80,12 @@ public:
         int state_reads_per_second = 5;
         /// How long a socket that is no one yet (no PIN sign-in, no token on
         /// its upgrade) may take to send its token in an ``auth`` message,
-        /// and how many such may wait at once, from one address and from
+        /// and how many such may wait at once, from one sender
+        /// (http::sender_key: an IPv6 host has a /64 of addresses) and from
         /// all. They hold no client's place, and one over is refused.
         std::chrono::milliseconds auth_wait{5'000};
         int waiting_sockets = 8;
-        int waiting_sockets_per_address = 2;
+        int waiting_sockets_per_sender = 2;
     };
 
     struct Config {
@@ -185,10 +186,10 @@ private:
         /// The web remote's sign-in that let it in (its cookie's), which
         /// closes the socket when it ends; empty with no PIN.
         QString sign_in;
-        /// Where it came from (http::address_key), and when it was let in:
-        /// an upgrade whose handshake then fails never arrives, and is
+        /// Who sent it (http::sender_key), and when it was let in: an
+        /// upgrade whose handshake then fails never arrives, and is
         /// forgotten (k_admission_life).
-        QString address;
+        QString sender;
         std::chrono::steady_clock::time_point at;
     };
 
@@ -219,9 +220,9 @@ private:
     /// Hold ``socket`` until its first message, which must be its token
     /// (Limits::auth_wait).
     void wait_for_token(QWebSocket* socket);
-    /// Whether one more socket from ``address`` (http::address_key) may wait
+    /// Whether one more socket from ``sender`` (http::sender_key) may wait
     /// for its token.
-    [[nodiscard]] bool room_to_wait(const QString& address) const;
+    [[nodiscard]] bool room_to_wait(const QString& sender) const;
     /// The first message of a socket waiting for its token.
     void on_token_message(QWebSocket* socket, const QString& text);
     void drop_waiting(QWebSocket* socket);
@@ -284,8 +285,9 @@ private:
     /// ``/api/v1/``; a library list by its name); none when it may.
     [[nodiscard]] std::optional<QHttpServerResponse> refused_read(
         const QHttpServerRequest& request, std::string_view route);
-    /// A browser's question before it sends a program's request from
-    /// another page: answered to anyone on a network the server serves.
+    /// A browser's question before it sends a request from another page:
+    /// 204 to anyone on a network the server serves, which allows the request
+    /// only when it will carry a token (``Authorization``).
     [[nodiscard]] QHttpServerResponse answer_preflight(const QHttpServerRequest& request) const;
     /// The state, or its section ``section``.
     [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
@@ -354,7 +356,7 @@ private:
     /// dropped when the PIN changes or the web remote is turned off, a
     /// token's when it is revoked, and all when the server stops.
     QHash<QString, Admitted> admitted_;
-    /// When a wrong token from each address (http::address_key) was last
+    /// When a wrong token from each sender (http::sender_key) was last
     /// logged.
     QHash<QString, std::chrono::steady_clock::time_point> wrong_token_logged_;
     ThumbCache thumbs_;

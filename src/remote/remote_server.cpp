@@ -121,7 +121,7 @@ bool RemoteServer::start(const Config& cfg)
             if (!admitted) {
                 return QHttpServerWebSocketUpgradeResponse::deny();
             }
-            admitted->address = http::address_key(request.remoteAddress());
+            admitted->sender = http::sender_key(request.remoteAddress());
             admitted->at = now;
             admitted_.insert(peer_key(request.remoteAddress(), request.remotePort()),
                              std::move(*admitted));
@@ -419,7 +419,7 @@ std::optional<RemoteServer::Admitted> RemoteServer::admit_upgrade(const QHttpSer
     // Anyone else on the network may send a token as its first message:
     // a page on another site that holds one, or a program on a computer
     // whose web remote has a PIN or is off. Nothing is sent it until then.
-    if (!room_to_wait(http::address_key(request.remoteAddress()))) {
+    if (!room_to_wait(http::sender_key(request.remoteAddress()))) {
         return std::nullopt;
     }
     return Admitted{};
@@ -503,7 +503,7 @@ bool RemoteServer::room_for_socket(const QHostAddress& address) const
 void RemoteServer::wait_for_token(QWebSocket* socket)
 {
     // Counted again here, as clients are: several may be on their way.
-    if (!room_to_wait(http::address_key(socket->peerAddress()))) {
+    if (!room_to_wait(http::sender_key(socket->peerAddress()))) {
         socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
                       QStringLiteral("Too many connections"));
         socket->deleteLater();
@@ -521,21 +521,23 @@ void RemoteServer::wait_for_token(QWebSocket* socket)
     });
 }
 
-bool RemoteServer::room_to_wait(const QString& address) const
+bool RemoteServer::room_to_wait(const QString& sender) const
 {
-    // Those let in to wait whose sockets have not arrived yet count too.
+    // Counted by sender, as wrong PINs are: an IPv6 host has a /64 of
+    // addresses to wait from. Those let in to wait whose sockets have not
+    // arrived yet count too.
     qsizetype all = awaiting_token_.size();
     qsizetype from_there = std::ranges::count_if(awaiting_token_, [&](const QWebSocket* socket) {
-        return http::address_key(socket->peerAddress()) == address;
+        return http::sender_key(socket->peerAddress()) == sender;
     });
     for (const Admitted& pending : std::as_const(admitted_)) {
         if (pending.access.kind == Access::Kind::None) {
             ++all;
-            from_there += pending.address == address ? 1 : 0;
+            from_there += pending.sender == sender ? 1 : 0;
         }
     }
     return all < cfg_.limits.waiting_sockets
-           && from_there < cfg_.limits.waiting_sockets_per_address;
+           && from_there < cfg_.limits.waiting_sockets_per_sender;
 }
 
 void RemoteServer::on_token_message(QWebSocket* socket, const QString& text)

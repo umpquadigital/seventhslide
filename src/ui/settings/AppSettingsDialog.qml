@@ -176,6 +176,7 @@ ModalWindow {
         bibleState.reset()
         libraryState.reset()
         syncState.reset()
+        remoteState.reset()
     }
 
     function openDialog() {
@@ -219,6 +220,7 @@ ModalWindow {
         fontState.reset()
         bibleState.reset()
         libraryState.reset()
+        remoteState.reset()
     }
 
     /// The settings as last read: Save sends only what differs from them,

@@ -596,6 +596,13 @@ TEST_CASE("Access: nobody may do anything, and a token only what its scopes gran
     CHECK_FALSE(route_refusal(remote, "schema").empty());
     CHECK_FALSE(route_refusal(remote, "state").empty());
     CHECK_FALSE(route_refusal(remote, "commands/<arg>").empty());
+
+    // An argument sent as null is one not sent, so it need not be on the
+    // web remote's list.
+    const auto& next = protocol::command_spec(Command::SlideNext);
+    CHECK(command_refusal(remote, next, nlohmann::json{{"stack", nullptr}}).empty());
+    CHECK(command_refusal(remote, next, nlohmann::json{{"stack", "main"}})
+          == "The web remote may not send slide.next with 'stack': this needs a token.");
 }
 
 TEST_CASE("Protocol: every section has its fields described, in snapshot order", "[remote][schema]")

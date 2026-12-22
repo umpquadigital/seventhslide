@@ -32,7 +32,7 @@ VIEWS = ("src/ui", "src/remote/web/js")
 
 RULES = [
     Rule("a Bible reference's book part",
-         "BibleLibraryController.suggestBibleBooks / withBibleBook, the remote's suggestBibleBooks "
+         "BibleLibraryController.suggestBibleBooks / withBibleBook, the remote's bible.suggestBooks "
          "(src/app/bible_reference.hpp)",
          VIEWS,
          # The reference's numbers after its book: \s+\d[\d\s:.-]

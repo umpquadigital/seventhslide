@@ -122,8 +122,11 @@ inline constexpr std::size_t k_command_count =
 enum class ErrorCode {
     UnknownCommand,  ///< no command has that name
     InvalidArgs,     ///< the arguments, or the request around them, are wrong
-    Unauthorized,    ///< not signed in
-    Forbidden,       ///< this address, host or origin may not ask
+    Unauthorized,    ///< not signed in, or a token the app does not know
+    /// Who asks may not: the token lacks the scope, the web remote's list
+    /// does not have it, the web remote is off, or the address, host or
+    /// origin is not one the server answers.
+    Forbidden,
     Refused,         ///< the command ran and said no, and why
     NotFound,        ///< nothing of that name
     TooLarge,

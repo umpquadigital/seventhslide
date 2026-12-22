@@ -1,7 +1,10 @@
 // Every picture width the client asks for (`width=` in a module's URLs) is one the
 // server serves (`k_widths` in src/remote/remote_thumbs.cpp): it sends the
 // nearest width it has, so a page asking for another gets what it did not ask
-// for, and no browser says so. lint.mjs runs it.
+// for, and no browser says so. And every live source's id goes into its
+// picture's path encoded twice (docs/API.md "Pictures"): encoded once, an id
+// with slashes in it (`stream:srt://cam:9000`) is never found. lint.mjs runs
+// it.
 //
 //     node thumbs.mjs
 
@@ -31,6 +34,12 @@ export function checkThumbs() {
       if (!widths.has(Number(m[1]))) {
         problems.push(`${file}: asks for width=${m[1]}, which the server does not serve `
           + `(src/remote/remote_thumbs.cpp: ${[...widths].join(', ')})`);
+      }
+    }
+    for (const m of js.matchAll(/thumbs\/live-source\/\$\{([^}]*)\}/g)) {
+      if (!/^encodeURIComponent\(encodeURIComponent\(/.test(m[1])) {
+        problems.push(`${file}: a live source's picture has its id as \${${m[1]}}, `
+          + 'not encoded twice (docs/API.md "Pictures")');
       }
     }
   }

@@ -53,6 +53,11 @@ QtObject {
         state.remotePort = d.remotePort
     }
 
+    /// The page opens fresh: no token picked.
+    function reset() {
+        state.selectedTokenId = ""
+    }
+
     /// Make a token named ``name``, which may also run the show (``control``)
     /// and change services (``rundown``): ``{secret}`` or ``{error}``.
     function makeToken(name, control, rundown) {

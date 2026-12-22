@@ -46,7 +46,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdio>
-#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

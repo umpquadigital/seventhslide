@@ -2,6 +2,7 @@
 #include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/library/api_token_store.hpp>
@@ -17,6 +18,7 @@
 
 namespace fs = std::filesystem;
 
+using Catch::Matchers::ContainsSubstring;
 using seventhslide::library::ApiToken;
 using seventhslide::library::ApiTokenStore;
 using seventhslide::test::file_bytes;
@@ -198,6 +200,72 @@ TEST_CASE("A damaged tokens file reads as none and is never written over", "[lib
     CHECK(file_bytes(store.file()) == damaged);
 }
 
+TEST_CASE("A tokens file a newer SeventhSlide wrote is refused, and not taken for damaged",
+          "[library][api_tokens]")
+{
+    const TempDir tmp;
+    ApiTokenStore store(tmp.path);
+    const std::string newer = R"({"version": 2, "tokens": []})";
+    write_file_bytes(store.file(), newer);
+
+    CHECK_THAT(store.newer_refusal(), ContainsSubstring("is version 2, which this build does not read"));
+    CHECK(store.list().empty());
+    CHECK(store.store_file().refusing());
+    CHECK_FALSE(store.make("Stream Deck", {"control"}, k_made));
+    CHECK(file_bytes(store.file()) == newer);
+
+    // One that is damaged is not a newer build's.
+    write_file_bytes(store.file(), R"({"version": 1, "tokens": {}})");
+    CHECK(store.newer_refusal().empty());
+    CHECK(store.store_file().refusing());
+}
+
+TEST_CASE("A refused tokens file is read again, and its tokens work once it is put right or moved aside",
+          "[library][api_tokens]")
+{
+    const TempDir tmp;
+    std::optional<seventhslide::library::MadeToken> made;
+    std::string kept;
+    {
+        ApiTokenStore store(tmp.path);
+        made = store.make("Stream Deck", {"control"}, k_made);
+        REQUIRE(made);
+        kept = file_bytes(store.file());
+    }
+    ApiTokenStore store(tmp.path);
+
+    SECTION("damaged, then put right")
+    {
+        write_file_bytes(store.file(), "{");
+        CHECK_FALSE(store.find(made->secret));
+        CHECK(store.store_file().refusing());
+        write_file_bytes(store.file(), kept);
+        CHECK(store.find(made->secret));
+        CHECK_FALSE(store.store_file().refusing());
+        CHECK(store.make("Captions PC", {}, k_made));
+    }
+    SECTION("damaged, then moved aside")
+    {
+        write_file_bytes(store.file(), "{");
+        CHECK(store.list().empty());
+        fs::rename(store.file(), tmp.path / "api_tokens.json.old");
+        CHECK(store.make("Captions PC", {}, k_made));
+        CHECK_FALSE(store.find(made->secret));
+        CHECK(store.list().size() == 1);
+    }
+    SECTION("unreadable, then readable")
+    {
+        UnreadableFile locked(store.file());
+        if (!locked.unreadable()) {
+            SKIP("Every file can be read here (Windows, or root)");
+        }
+        CHECK_FALSE(store.find(made->secret));
+        locked.restore();
+        CHECK(store.find(made->secret));
+        CHECK(store.make("Captions PC", {}, k_made));
+    }
+}
+
 TEST_CASE("A tokens file that cannot be read is never written over", "[library][api_tokens]")
 {
     const TempDir tmp;
@@ -240,4 +308,24 @@ TEST_CASE("A tokens file held by another running copy is read and never written"
     store.note_used(made->token.id, "2026-12-17T10:31:00Z");
     CHECK_FALSE(store.save_last_used());
     CHECK(file_bytes(store.file()) == bytes);
+}
+
+TEST_CASE("A held tokens file is read again once the other copy has changed it", "[library][api_tokens]")
+{
+    const TempDir tmp;
+    ApiTokenStore other(tmp.path);
+    const auto deck = other.make("Stream Deck", {"control"}, k_made);
+    REQUIRE(deck);
+    ApiTokenStore store(tmp.path);
+    store.hold("Another copy is running.");
+    REQUIRE(store.find(deck->secret));
+
+    // A token the other copy makes works here, and one it revokes stops.
+    const auto captions = other.make("Captions PC", {}, k_made);
+    REQUIRE(captions);
+    CHECK(store.find(captions->secret));
+    REQUIRE(other.revoke(deck->token.id));
+    CHECK_FALSE(store.find(deck->secret));
+    REQUIRE(store.list().size() == 1);
+    CHECK(store.list().front().name == "Captions PC");
 }
