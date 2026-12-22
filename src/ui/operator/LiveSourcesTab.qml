@@ -5,14 +5,13 @@ import SeventhSlide
 
 // The library's Live tab: the live sources found now (NDI on the network,
 // webcams and capture cards on this computer), grouped by kind, each with a
-// thumbnail, its quality and frame rate, and a dot by its name:
-// green while its picture comes, orange when it does not. Found sources are
-// not saved; a service remembers one by its name, and shows it whenever it is
-// on. Double-click shows a source live; Service adds the selected sources to
-// the open service, as dragging them onto the service does. While a signage
-// program is open the list is a signage machine's: no capture devices or
-// DeckLink inputs of this computer, and the program's device specific live
-// sources, named here and shown by each machine with a device of its own.
+// thumbnail, its quality and frame rate. Found sources are not saved; a
+// service remembers one by its name, and shows it whenever it is on. Double-click
+// shows a source live; Service adds the selected sources to the open service,
+// as dragging them onto the service does. While a signage program is open the
+// list is a signage machine's: no capture devices or DeckLink inputs of this
+// computer, and the program's device specific live sources, named here and
+// shown by each machine with a device of its own.
 LibraryTab {
     id: root
 
@@ -225,31 +224,34 @@ LibraryTab {
             required property string signal
             readonly property bool selected: root.selection.contains(row.key)
             width: ListView.view.width - Style.scrollGutter(ListView.view)
-            height: Style.listRowThumbH
+            height: Style.listRowTallH
             radius: Style.radiusSmall
             color: Style.panelRowBg(row.selected, hover.containsMouse)
 
             // A still of its picture, taken each time the tab shows; the
-            // kind's glyph until there is one.
+            // kind's glyph until there is one, and while its picture is lost.
             Rectangle {
                 id: thumbBox
+                readonly property bool pictured: thumb.implicitWidth > 0 && row.signal !== "lost"
                 anchors.left: parent.left
-                anchors.leftMargin: 10
+                anchors.leftMargin: Style.listRowInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: 64
-                height: 36
+                width: 57
+                height: 32
                 radius: 2
                 color: Style.thumbWell
                 clip: true
                 LiveThumbItem {
                     id: thumb
+                    objectName: "liveThumb"
                     anchors.fill: parent
                     session: root.session
                     sourceKey: row.key
+                    visible: thumbBox.pictured
                 }
                 Image {
                     anchors.centerIn: parent
-                    visible: thumb.implicitWidth <= 0
+                    visible: !thumbBox.pictured
                     width: 18
                     height: 18
                     source: Icons.url(row.kind === "device" ? "video"
@@ -262,30 +264,18 @@ LibraryTab {
             }
             Column {
                 anchors.left: thumbBox.right
-                anchors.leftMargin: 10
+                anchors.leftMargin: Style.listRowLeadGap
                 anchors.right: parent.right
-                anchors.rightMargin: 10
+                anchors.rightMargin: Style.listRowInset
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                Row {
+                Text {
                     width: parent.width
-                    spacing: 6
-                    Rectangle {
-                        objectName: "signalDot"
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: row.signal.length > 0
-                        width: 7
-                        height: 7
-                        radius: 3.5
-                        color: row.signal === "ok" ? Style.signalOk : Style.signalLost
-                    }
-                    Text {
-                        width: parent.width - (x > 0 ? x : 0)
-                        text: row.name
-                        color: row.selected ? Style.textStrong : Style.text
-                        font.pixelSize: Style.fontBody
-                        elide: Text.ElideRight
-                    }
+                    text: row.name
+                    color: row.selected ? Style.textStrong : Style.textBright
+                    font.pixelSize: Style.fontBody
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
                 }
                 Text {
                     width: parent.width

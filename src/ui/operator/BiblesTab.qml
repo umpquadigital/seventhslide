@@ -79,8 +79,8 @@ LibraryTab {
         return bibles.selectedBibleName || bibles.selectedBibleAbbreviation || qsTr("Bible")
     }
 
-    // Row rhythm.
-    readonly property int rowPadV: 10
+    /// The padding of a verse on more than one line, above and below together.
+    readonly property int rowPadV: 12
 
     function enter() {
         tab.suggestions = []
@@ -290,6 +290,13 @@ LibraryTab {
         return prefix + parts.join(", ")
     }
 
+    TextMetrics {
+        id: twoDigits
+        font.pixelSize: Style.fontBody
+        font.bold: true
+        text: "00"
+    }
+
     LibraryList {
         id: verseList
         anchors.fill: parent
@@ -311,18 +318,19 @@ LibraryTab {
             required property int verseNum
             required property string text
 
-            readonly property int gap: 14
             readonly property bool selected: tab.verseSelection.contains(verseRow.verseNum)
 
             width: verseList.width - Style.scrollGutter(verseList)
-            height: Math.ceil(verseText.contentHeight) + tab.rowPadV
+            height: verseText.lineCount > 1 ? Math.ceil(verseText.contentHeight) + tab.rowPadV : Style.listRowH
             color: Style.panelRowBg(verseRow.selected, verseHover.containsMouse)
             radius: Style.radiusSmall
 
             Text {
                 id: verseNumLabel
-                x: verseRow.gap
-                width: Math.ceil(contentWidth)
+                x: Style.listRowInset
+                // At least two digits wide, so verses 1 to 99 line up.
+                width: Math.max(twoDigits.width, Math.ceil(contentWidth))
+                horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(verseRow.verseNum)
                 color: verseRow.selected ? Style.textStrong : Style.text
@@ -332,8 +340,8 @@ LibraryTab {
 
             Text {
                 id: verseText
-                x: verseNumLabel.x + verseNumLabel.width + verseRow.gap
-                width: Math.max(1, verseRow.width - x - verseRow.gap)
+                x: verseNumLabel.x + verseNumLabel.width + Style.listRowLeadGap
+                width: Math.max(1, verseRow.width - x - Style.listRowInset)
                 anchors.verticalCenter: parent.verticalCenter
                 text: verseRow.text
                 color: verseRow.selected ? Style.textStrong : Style.text

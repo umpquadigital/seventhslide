@@ -180,8 +180,8 @@ QtObject {
     readonly property color liveRowHover: "#0b4a86"
     readonly property color listAccentHover: "#404040"
     readonly property color listAccentSel: "#808080"
-    /// A one-line list row. Two-line rows, dividers and nested rows size
-    /// themselves.
+    /// A one-line list row; one with a second line is listRowTallH. Dividers
+    /// and nested rows size themselves.
     readonly property int listRowH: 32
     /// How far the pointer moves from a press before the press becomes a
     /// drag. Every drag starts at this distance.
@@ -319,8 +319,7 @@ QtObject {
     readonly property color unreadDot: "#f0a030"
     /// The remote is running.
     readonly property color runningDot: "#3f9d5a"
-    /// A live source's picture is coming; it has stopped (or never came).
-    readonly property color signalOk: style.runningDot
+    /// A live source's picture has stopped (or never came).
     readonly property color signalLost: "#e8912d"
 
     /// Surfaces.
@@ -576,10 +575,11 @@ QtObject {
     readonly property real offOpacity: 0.45
     /// How far a theme slot's thumbnail fades when it shows a theme it inherits.
     readonly property real inheritedOpacity: 0.45
-    /// A pick-list row with a second line; one line is listRowH.
+    /// A list row with a second line; one line is listRowH.
     readonly property int listRowTallH: 44
-    /// A row led by a picture or a live source's frame.
-    readonly property int listRowThumbH: 48
+    /// A Library row's inset, and the gap after what leads it.
+    readonly property int listRowInset: 10
+    readonly property int listRowLeadGap: 10
     /// The gap between a list's rows, and the padding round a well's list.
     readonly property int listGap: 3
     readonly property int wellPad: 6
