@@ -285,7 +285,9 @@ public:
     /// host's. Public so a test can hand it a Quit without quitting.
     bool eventFilter(QObject* watched, QEvent* event) override;
 
-    /// Open every enabled destination whose screen or device is present.
+    /// Open every enabled destination whose screen or device is present. One
+    /// window to a screen: a destination with that screen's own key first,
+    /// then one that finds it by a key out of date.
     void restore();
 
     /// C++ present path (Session -> frames). Fans out to live windows and camera sinks.
@@ -384,6 +386,16 @@ private slots:
 private:
     /// Follow ``screen``'s geometry changes (on_screen_geometry_changed).
     void watch_screen(QScreen* screen);
+    /// No two connected screens have one key. Two twins can for a moment:
+    /// Qt gives each screen its new geometry in an event of its own.
+    [[nodiscard]] static bool screen_keys_distinct();
+    /// Point the display destinations on a screen whose key changed (it
+    /// moved, or a twin with its serial came or went) at its key now, open
+    /// or not. Waits while two screens share a key. True when any changed.
+    bool follow_screen_keys();
+    /// Screens have settled: follow their keys, and after a screen came,
+    /// open what may only now find its screen.
+    void on_screens_settled();
     /// Disable other enabled destinations of ``kind`` on the same target (a screen,
     /// a camera device, a DeckLink sub-device, a sound device): each can serve
     /// one destination. A sound device's is taken from a display's or
@@ -437,6 +449,10 @@ private:
     /// desktop windows off a screen gone, or back, and where it puts them is
     /// not where the operator left them.
     QTimer screens_settling_;
+    /// Each connected screen's key when last looked at (follow_screen_keys).
+    QHash<const QScreen*, QString> known_keys_;
+    /// A screen came while screens were settling (on_screens_settled).
+    bool restore_when_settled_ = false;
     bool live_ = true;
     audio::Mixer* mixer_ = nullptr;
     audio::AudioEngine::Backend sound_backend_ = audio::AudioEngine::Backend::System;

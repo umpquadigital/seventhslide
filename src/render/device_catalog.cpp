@@ -1,5 +1,7 @@
 #include <seventhslide/render/device_catalog.hpp>
 
+#include "device_catalog_internal.hpp"
+
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -16,6 +18,8 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <cstddef>
+#include <vector>
 
 namespace seventhslide::render {
 namespace {
@@ -80,9 +84,8 @@ namespace {
     return QStringLiteral("Not connected");
 }
 
-[[nodiscard]] QString screen_label_for(const QString& screen_key)
+[[nodiscard]] QString screen_label_for(const QScreen* screen)
 {
-    QScreen* screen = DeviceCatalog::screen_by_key(screen_key);
     if (!screen) {
         return {};
     }
@@ -152,13 +155,14 @@ namespace {
     return key.mid(6, at < 0 ? -1 : at - 6);
 }
 
-}  // namespace
-
-QString DeviceCatalog::screen_key(const QScreen* screen)
+[[nodiscard]] bool identity_prefixed(const QString& key)
 {
-    if (!screen) {
-        return {};
-    }
+    return key.startsWith(QLatin1String("serial:")) || key.startsWith(QLatin1String("display:"));
+}
+
+/// "serial:SN", or on macOS "display:UUID"; empty for neither.
+[[nodiscard]] QString screen_identity(const QScreen* screen)
+{
     if (!screen->serialNumber().isEmpty()) {
         return QStringLiteral("serial:%1").arg(screen->serialNumber());
     }
@@ -179,6 +183,218 @@ QString DeviceCatalog::screen_key(const QScreen* screen)
         return QStringLiteral("display:%1").arg(uuid);
     }
 #endif
+    return {};
+}
+
+[[nodiscard]] ScreenFacts screen_facts(const QScreen* screen)
+{
+    return {
+        .key = DeviceCatalog::screen_key(screen),
+        .identity = screen_identity(screen),
+        .model = screen_model(screen),
+        .name = screen->name(),
+        .bounds = DeviceCatalog::bounds_string(screen),
+    };
+}
+
+/// The index of the first screen ``pick`` takes, or -1.
+template <typename Pick>
+[[nodiscard]] int first_screen(const std::vector<ScreenFacts>& screens, Pick pick)
+{
+    for (std::size_t i = 0; i < screens.size(); ++i) {
+        if (pick(screens[i])) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+/// The index of the one screen ``pick`` takes; -1 for none or several.
+template <typename Pick>
+[[nodiscard]] int only_screen(const std::vector<ScreenFacts>& screens, Pick pick)
+{
+    int found = -1;
+    for (std::size_t i = 0; i < screens.size(); ++i) {
+        if (pick(screens[i])) {
+            if (found >= 0) {
+                return -1;
+            }
+            found = static_cast<int>(i);
+        }
+    }
+    return found;
+}
+
+}  // namespace
+
+QString identity_key(const QString& identity, const QString& bounds, bool shared)
+{
+    return shared ? QStringLiteral("%1@%2").arg(identity, bounds) : identity;
+}
+
+QString key_bounds(const QString& key)
+{
+    if (!identity_prefixed(key)) {
+        return {};
+    }
+    const qsizetype at = key.lastIndexOf(QLatin1Char('@'));
+    if (at < 0) {
+        return {};
+    }
+    const QString bounds = key.mid(at + 1);
+    const auto parts = bounds.split(QLatin1Char(','));
+    if (parts.size() != 4) {
+        return {};
+    }
+    for (const QString& part : parts) {
+        bool ok = false;
+        (void)part.toInt(&ok);
+        if (!ok) {
+            return {};
+        }
+    }
+    return bounds;
+}
+
+QString key_identity(const QString& key)
+{
+    if (!identity_prefixed(key)) {
+        return {};
+    }
+    const QString bounds = key_bounds(key);
+    return bounds.isEmpty() ? key : key.left(key.size() - bounds.size() - 1);
+}
+
+int match_screen_index(const Destination& d, const std::vector<ScreenFacts>& screens)
+{
+    const QString& key = d.target_key;
+    if (const int i = first_screen(screens, [&](const ScreenFacts& s) { return s.key == key; });
+        i >= 0) {
+        return i;
+    }
+    if (const QString identity = key_identity(key); !identity.isEmpty()) {
+        std::vector<int> same;
+        for (std::size_t i = 0; i < screens.size(); ++i) {
+            if (screens[i].identity == identity) {
+                same.push_back(static_cast<int>(i));
+            }
+        }
+        // Its monitor is here, maybe twice: only it will do, so a twin's
+        // output never moves onto the other twin's screen.
+        if (!same.empty()) {
+            QString bounds = key_bounds(key);
+            const bool qualified = !bounds.isEmpty();
+            if (!qualified) {
+                bounds = d.bounds;
+            }
+            for (const int i : same) {
+                if (!bounds.isEmpty() && screens[static_cast<std::size_t>(i)].bounds == bounds) {
+                    return i;
+                }
+            }
+            // A record that never kept where it was (a signage machine's).
+            return !qualified && bounds.isEmpty() ? same.front() : -1;
+        }
+    }
+    if (const QString model = key_model(key); !model.isEmpty()) {
+        if (const int i = only_screen(screens,
+                                      [&](const ScreenFacts& s) {
+                                          return !s.identity.startsWith(QLatin1String("serial:"))
+                                                 && s.model == model;
+                                      });
+            i >= 0) {
+            return i;
+        }
+    }
+    if (!d.label.isEmpty()) {
+        if (const int i = only_screen(screens, [&](const ScreenFacts& s) { return s.name == d.label; });
+            i >= 0) {
+            return i;
+        }
+    }
+    if (!d.bounds.isEmpty()) {
+        return first_screen(screens, [&](const ScreenFacts& s) { return s.bounds == d.bounds; });
+    }
+    return -1;
+}
+
+std::vector<ScreenFacts> connected_screen_facts()
+{
+    const auto all = QGuiApplication::screens();
+    std::vector<ScreenFacts> out;
+    out.reserve(static_cast<std::size_t>(all.size()));
+    for (const QScreen* s : all) {
+        out.push_back(screen_facts(s));
+    }
+    return out;
+}
+
+bool adopt_identity_keys(QVector<Destination>& dests, const std::vector<ScreenFacts>& screens)
+{
+    bool changed = false;
+    for (Destination& d : dests) {
+        const QString identity = key_identity(d.target_key);
+        if (d.kind != DestinationKind::Display || identity.isEmpty()
+            || std::any_of(screens.cbegin(), screens.cend(),
+                           [&d](const ScreenFacts& s) { return s.key == d.target_key; })) {
+            continue;
+        }
+        const int i = match_screen_index(d, screens);
+        if (i < 0 || screens[static_cast<std::size_t>(i)].identity != identity) {
+            continue;
+        }
+        const ScreenFacts& s = screens[static_cast<std::size_t>(i)];
+        d.target_key = s.key;
+        d.bounds = s.bounds;
+        d.label = s.name;
+        changed = true;
+    }
+    return changed;
+}
+
+bool same_monitor(const QString& was, const QString& now)
+{
+    // What names the monitor, without where it is.
+    const auto stem = [](const QString& key) {
+        if (QString identity = key_identity(key); !identity.isEmpty()) {
+            return identity;
+        }
+        if (key.startsWith(QLatin1String("model:")) || key.startsWith(QLatin1String("name:"))) {
+            return key.left(key.lastIndexOf(QLatin1Char('@')));
+        }
+        return key.startsWith(QLatin1String("geom:")) ? QStringLiteral("geom:") : key;
+    };
+    return stem(was) == stem(now);
+}
+
+bool follow_key_moves(QVector<Destination>& dests, const QHash<QString, KeyMove>& moves)
+{
+    bool changed = false;
+    for (Destination& d : dests) {
+        if (d.kind != DestinationKind::Display) {
+            continue;
+        }
+        if (const auto it = moves.constFind(d.target_key); it != moves.cend()) {
+            d.target_key = it->key;
+            d.bounds = it->bounds;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+QString DeviceCatalog::screen_key(const QScreen* screen)
+{
+    if (!screen) {
+        return {};
+    }
+    if (const QString identity = screen_identity(screen); !identity.isEmpty()) {
+        const auto all = QGuiApplication::screens();
+        const bool shared = std::any_of(all.cbegin(), all.cend(), [&](const QScreen* s) {
+            return s != screen && screen_identity(s) == identity;
+        });
+        return identity_key(identity, bounds_string(screen), shared);
+    }
     if (const QString model = screen_model(screen); !model.isEmpty()) {
         return QStringLiteral("model:%1@%2").arg(model, bounds_string(screen));
     }
@@ -251,38 +467,11 @@ QScreen* DeviceCatalog::audience_screen()
 
 QScreen* DeviceCatalog::match_screen(const Destination& d)
 {
-    if (QScreen* by_key = screen_by_key(d.target_key)) {
-        return by_key;
+    if (d.target_key.isEmpty()) {
+        return QGuiApplication::primaryScreen();
     }
-    const auto screens = QGuiApplication::screens();
-    if (const QString model = key_model(d.target_key); !model.isEmpty()) {
-        QScreen* only = nullptr;
-        int count = 0;
-        for (QScreen* s : screens) {
-            if (s->serialNumber().isEmpty() && screen_model(s) == model) {
-                only = s;
-                ++count;
-            }
-        }
-        if (count == 1) {
-            return only;
-        }
-    }
-    if (!d.label.isEmpty()) {
-        for (QScreen* s : screens) {
-            if (s->name() == d.label) {
-                return s;
-            }
-        }
-    }
-    if (!d.bounds.isEmpty()) {
-        for (QScreen* s : screens) {
-            if (bounds_string(s) == d.bounds) {
-                return s;
-            }
-        }
-    }
-    return nullptr;
+    const int i = match_screen_index(d, connected_screen_facts());
+    return i < 0 ? nullptr : QGuiApplication::screens().at(i);
 }
 
 void DeviceCatalog::apply_screen(Destination& dest, const QScreen* screen)
@@ -393,7 +582,7 @@ QString DeviceCatalog::target_label(const Destination& d) const
 {
     switch (d.kind) {
     case DestinationKind::Display: {
-        const QString label = screen_label_for(d.target_key);
+        const QString label = screen_label_for(match_screen(d));
         return label.isEmpty() ? disconnected_screen_label(d.label, d.bounds) : label;
     }
     case DestinationKind::Ndi:
@@ -431,7 +620,7 @@ bool DeviceCatalog::target_missing(const Destination& d) const
 {
     switch (d.kind) {
     case DestinationKind::Display:
-        return !d.target_key.isEmpty() && screen_by_key(d.target_key) == nullptr;
+        return !d.target_key.isEmpty() && match_screen(d) == nullptr;
     case DestinationKind::Ndi:
         return !ndi_runtime_available() || d.target_key.trimmed().isEmpty();
     case DestinationKind::Bmd: {

@@ -38,14 +38,13 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
 
     view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
 
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
     if (screen) {
-        screen_key_ = DeviceCatalog::screen_key(screen);
+        target_screen_ = screen;
         setScreen(screen);
         setGeometry(screen->geometry());
-    } else if (auto* primary = QGuiApplication::primaryScreen()) {
-        screen_key_ = DeviceCatalog::screen_key(primary);
-        setScreen(primary);
-        setGeometry(primary->geometry());
     }
 
     update_title();
@@ -97,6 +96,16 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
 
 OutputWindow::~OutputWindow() = default;
 
+QScreen* OutputWindow::target_screen() const
+{
+    return target_screen_;
+}
+
+QString OutputWindow::screen_key() const
+{
+    return DeviceCatalog::screen_key(target_screen_);
+}
+
 void OutputWindow::set_output_name(QString name)
 {
     if (name == output_name_) {
@@ -111,7 +120,7 @@ void OutputWindow::move_to_screen(QScreen* screen)
     if (!screen) {
         return;
     }
-    screen_key_ = DeviceCatalog::screen_key(screen);
+    target_screen_ = screen;
 
     if (visibility() == QWindow::FullScreen) {
         setVisibility(QWindow::Windowed);

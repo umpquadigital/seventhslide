@@ -16,6 +16,7 @@
 #include "seventhslide/scene/scene_frame.hpp"
 
 #include <QImage>
+#include <QPointer>
 #include <QQuickWindow>
 #include <QRect>
 #include <QString>
@@ -49,8 +50,12 @@ public:
     [[nodiscard]] QString output_id() const { return output_id_; }
     /// Retitle after the output is renamed.
     void set_output_name(QString name);
-    /// The screen it covers; empty for a desktop window.
-    [[nodiscard]] QString screen_key() const { return screen_key_; }
+    /// The screen it was put on (it may since have been moved off it by the
+    /// system); null for a desktop window, or once the screen is gone.
+    [[nodiscard]] QScreen* target_screen() const;
+    /// That screen's key now (it changes as a twin with the same serial
+    /// comes and goes); empty for none.
+    [[nodiscard]] QString screen_key() const;
 
     /// Place fullscreen on ``screen`` (exit fullscreen -> move -> re-enter).
     void move_to_screen(QScreen* screen);
@@ -141,7 +146,7 @@ private:
     QString output_id_;
     QString output_name_;
     QString destination_id_;
-    QString screen_key_;
+    QPointer<QScreen> target_screen_;
     PresenterView* view_ = nullptr;
     bool may_close_ = false;
     bool desktop_ = false;

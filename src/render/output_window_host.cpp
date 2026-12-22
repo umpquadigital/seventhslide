@@ -12,11 +12,14 @@
 #include <seventhslide/render/srt_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 
+#include "device_catalog_internal.hpp"
+
 #include <QGuiApplication>
 #include <QScreen>
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 namespace seventhslide::render {
 namespace {
@@ -63,6 +66,7 @@ OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
         for (QScreen* screen : QGuiApplication::screens()) {
             watch_screen(screen);
         }
+        (void)follow_screen_keys();
         // Quitting (Command+Q, or the operator window closing), Qt asks every
         // window to close, and gives up quitting if one will not: an audience
         // window refuses a close not its host's. They go first.
@@ -85,6 +89,7 @@ OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
     connect(&place_save_, &QTimer::timeout, this, &OutputWindowHost::destinationsEdited);
     screens_settling_.setSingleShot(true);
     screens_settling_.setInterval(2000);
+    connect(&screens_settling_, &QTimer::timeout, this, &OutputWindowHost::on_screens_settled);
 }
 
 OutputWindowHost::~OutputWindowHost() = default;
@@ -1066,6 +1071,7 @@ void OutputWindowHost::restore()
 
 void OutputWindowHost::restore_enabled_windows()
 {
+    std::vector<std::pair<Destination*, QScreen*>> displays;
     for (auto& d : registry_.all()) {
         if (!d.enabled || !may_open(d) || closed_.contains(d.id)) {
             continue;
@@ -1086,7 +1092,17 @@ void OutputWindowHost::restore_enabled_windows()
             continue;
         }
         if (QScreen* screen = DeviceCatalog::match_screen(d)) {
-            surfaces_.show_window(d, registry_.output_label(d.output_id), screen);
+            displays.push_back({&d, screen});
+        }
+    }
+    // One window to a screen: of two destinations that find one screen, the
+    // one with its own key has it before one with a key out of date.
+    std::stable_partition(displays.begin(), displays.end(), [](const auto& pick) {
+        return DeviceCatalog::screen_key(pick.second) == pick.first->target_key;
+    });
+    for (const auto& [d, screen] : displays) {
+        if (!surfaces_.has_window_on(screen)) {
+            surfaces_.show_window(*d, registry_.output_label(d->output_id), screen);
         }
     }
 }
@@ -1098,6 +1114,8 @@ void OutputWindowHost::replace_destinations(const nlohmann::json& records)
     // flush_edits before closing the last).
     place_save_.stop();
     registry_.replace(preview_only() ? nlohmann::json::array() : records);
+    // Saved with the next edit.
+    (void)adopt_identity_keys(registry_.all(), connected_screen_facts());
     closed_.clear();
     sync_display_sounds();
     emit changed();
@@ -1149,9 +1167,14 @@ void OutputWindowHost::on_screen_removed(QScreen* screen)
         return;
     }
     screens_settling_.start();
-    surfaces_.close_windows_on(DeviceCatalog::screen_key(screen));
+    surfaces_.close_windows_on(screen);
+    const bool moved = follow_screen_keys();
     sync_display_sounds();
-    emit changed();
+    if (moved) {
+        announce_edit();
+    } else {
+        emit changed();
+    }
 }
 
 void OutputWindowHost::watch_screen(QScreen* screen)
@@ -1168,11 +1191,13 @@ void OutputWindowHost::on_screen_geometry_changed(QScreen* screen)
     screens_settling_.start();
     // A new resolution, or the displays rearranged: each window on it covers
     // it again, and its destination remembers the screen as it is now (its
-    // key may hold the geometry), so it is not shown as missing.
-    bool edited = false;
+    // key may hold the geometry), so it is not shown as missing; so does
+    // every other destination on it. Not while two twins share a key.
+    const bool distinct = screen_keys_distinct();
+    bool edited = follow_screen_keys();
     for (const QString& id : surfaces_.refit_on(screen)) {
         Destination* dest = registry_.find(id);
-        if (dest == nullptr) {
+        if (dest == nullptr || !distinct) {
             continue;
         }
         const QString key = dest->target_key;
@@ -1196,12 +1221,77 @@ void OutputWindowHost::restack()
 void OutputWindowHost::on_screen_added(QScreen* screen)
 {
     screens_settling_.start();
+    restore_when_settled_ = true;
     watch_screen(screen);
+    bool edited = follow_screen_keys();
+    // A twin of a monitor that was alone tells the two apart only now.
+    edited = adopt_identity_keys(registry_.all(), connected_screen_facts()) || edited;
     restore_enabled_windows();
     // A display's sound comes back with its window.
     sync_display_sounds();
     surfaces_.refit();
-    emit changed();
+    if (edited) {
+        announce_edit();
+    } else {
+        emit changed();
+    }
+}
+
+void OutputWindowHost::on_screens_settled()
+{
+    const bool edited = follow_screen_keys();
+    // A screen that came with a passing geometry (and so a twin's key that
+    // was not yet its own) has its own by now.
+    if (restore_when_settled_) {
+        restore_when_settled_ = false;
+        restore_enabled_windows();
+        sync_display_sounds();
+    }
+    if (edited) {
+        announce_edit();
+    } else {
+        emit changed();
+    }
+}
+
+bool OutputWindowHost::screen_keys_distinct()
+{
+    QSet<QString> keys;
+    for (const QScreen* s : QGuiApplication::screens()) {
+        const QString key = DeviceCatalog::screen_key(s);
+        if (keys.contains(key)) {
+            return false;
+        }
+        keys.insert(key);
+    }
+    return true;
+}
+
+bool OutputWindowHost::follow_screen_keys()
+{
+    const auto screens = QGuiApplication::screens();
+    // A screen gone takes its key with it: its destinations keep theirs, to
+    // find it when it is back.
+    for (auto it = known_keys_.begin(); it != known_keys_.end();) {
+        if (std::find(screens.cbegin(), screens.cend(), it.key()) == screens.cend()) {
+            it = known_keys_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (!screen_keys_distinct()) {
+        return false;
+    }
+    QHash<QString, KeyMove> moves;
+    for (const QScreen* s : screens) {
+        const QString key = DeviceCatalog::screen_key(s);
+        const QString was = known_keys_.value(s);
+        if (!was.isEmpty() && was != key && same_monitor(was, key)) {
+            moves.insert(was, {.key = key, .bounds = DeviceCatalog::bounds_string(s)});
+        }
+        known_keys_.insert(s, key);
+    }
+    return follow_key_moves(registry_.all(), moves);
 }
 
 }  // namespace seventhslide::render
