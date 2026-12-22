@@ -230,10 +230,11 @@ jobs:
   # read past an end, a use after free, a signed overflow or a float too large
   # for its integer where the tests above pass by luck. The linux-asan preset
   # builds those programs, in build-asan, and what they depend on: the sync
-  # tests run the app itself as a server, so the whole app is built too.
+  # tests run the app itself as a server, so the whole app is built too. The
+  # time limit leaves room for a build with nothing in the compiler cache.
   sanitizers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache

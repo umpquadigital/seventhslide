@@ -49,13 +49,15 @@
     {
       "name": "linux-asan",
       "displayName": "Linux with AddressSanitizer and UBSan (the tests)",
-      "description": "Its own build folder, build-asan; ctest --preset linux-asan runs the tests it builds. Warnings are not errors here: GCC warns of bounds in its own headers under the sanitizers, and linux-ci holds the code to its warnings. GCC finds no constant in a constexpr comparison with nullptr under the null checks (db/sync_tables.hpp), so they are off; AddressSanitizer still reports a null read. A float converted to an integer that cannot hold it is checked too (float-cast-overflow), which GCC's undefined leaves out.",
+      "description": "Its own build folder, build-asan; ctest --preset linux-asan runs the tests it builds. Warnings are not errors here: GCC warns of bounds in its own headers under the sanitizers, and linux-ci holds the code to its warnings. GCC finds no constant in a constexpr comparison with nullptr under the null checks (db/sync_tables.hpp), so they are off; AddressSanitizer still reports a null read. A float converted to an integer that cannot hold it is checked too (float-cast-overflow), which GCC's undefined leaves out. Debug info is line tables only (-g1): a report names the same functions and lines, and CI's compiler cache holds the whole build.",
       "inherits": "linux",
       "binaryDir": "${sourceDir}/build-asan",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-omit-frame-pointer",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-omit-frame-pointer",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O2 -g1 -DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g1 -DNDEBUG",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined",
         "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=address,undefined",
         "CMAKE_MODULE_LINKER_FLAGS": "-fsanitize=address,undefined"
