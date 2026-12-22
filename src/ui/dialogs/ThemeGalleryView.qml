@@ -453,25 +453,14 @@ Item {
 
                     // On the Flickable, not in what it scrolls: with no
                     // cards that is only their padding tall.
-                    Column {
+                    EmptyListNote {
                         parent: grid
                         anchors.centerIn: parent
+                        width: Math.max(0, grid.width - 32)
+                        topPadding: 0
                         visible: view.items.length === 0
-                        spacing: 6
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: view.filtered ? qsTr("No matches") : qsTr("No themes")
-                            color: Style.text
-                            font.pixelSize: Style.fontUi
-                            font.bold: true
-                        }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            visible: view.filtered
-                            text: qsTr("Nothing matches the search or filter.")
-                            color: Style.textCaption
-                            font.pixelSize: Style.fontBody
-                        }
+                        title: view.filtered ? qsTr("No matches") : qsTr("No themes")
+                        hint: view.filtered ? qsTr("Nothing matches the search or filter.") : ""
                     }
                 }
             }

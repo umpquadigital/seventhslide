@@ -363,7 +363,7 @@ QtObject {
     function dividerEdge(lifted) {
         return Qt.lighter(style.dividerBand(lifted), 1.45)
     }
-    /// Drop shadow under menus and cards.
+    /// The shadow round a stacked window or dialog (ModalShadow).
     readonly property color shadow: "#000000"
     /// Behind a colour swatch.
     readonly property color swatchWell: "#3a3a3a"

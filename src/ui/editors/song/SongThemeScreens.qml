@@ -40,11 +40,12 @@ WellPane {
             rightPadding: 12 - Style.scrollGap
             spacing: 10
 
-            Text {
+            EmptyListNote {
                 visible: screenRepeater.count === 0
-                text: qsTr("No outputs yet.")
-                color: Style.textCaption
-                font.pixelSize: Style.fontBody
+                width: screens.width - screens.leftPadding - screens.rightPadding
+                topPadding: 24
+                title: qsTr("No outputs yet")
+                hint: qsTr("Add one in Settings › Outputs.")
             }
 
             // One block per screen: its icon and name, then its text and background

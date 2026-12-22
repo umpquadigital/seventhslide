@@ -23,7 +23,7 @@ MediaBrowserMove {
         topPadding: 24
         z: 1
         title: root.emptyText
-        hint: root.search.trim().length > 0 ? "" : qsTr("Use + to add one.")
+        hint: root.search.trim().length > 0 ? "" : qsTr("Use + to add some.")
     }
 
     entrySelection.view: root.iconsMode ? iconGrid : listView
@@ -147,12 +147,11 @@ MediaBrowserMove {
                 previewH: iconGrid.previewH
                 captionLineH: root.iconCaptionLineH
             }
-            // Where the note centres: the tiles' extent, as wide as they run.
-            // Over the tiles, as a view's tiles stand at z 1.
+            // As wide as the tiles run, for the note to centre over them. Over
+            // the tiles, as a view's tiles stand at z 1.
             Item {
                 z: 2
                 width: iconGrid.shownW - Style.scrollGutter(iconGrid)
-                height: Math.max(0, iconGrid.contentHeight - root.iconGap)
                 EmptyNote {
                     visible: root.showsNothing
                 }

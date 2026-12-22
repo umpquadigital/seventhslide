@@ -176,13 +176,11 @@ ModalWindow {
                                + "screen’s own.")
                 }
 
-                Text {
+                EmptyListNote {
                     visible: themeOutRepeater.count === 0
                     width: themesPage.columnWidth
-                    topPadding: 14
-                    text: qsTr("No outputs yet.")
-                    color: Style.textCaption
-                    font.pixelSize: Style.fontBody
+                    title: qsTr("No outputs yet")
+                    hint: qsTr("Add one in Settings › Outputs.")
                 }
 
                 // One block per screen: its icon and name, then a text theme and a
