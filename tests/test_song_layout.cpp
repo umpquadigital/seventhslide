@@ -101,6 +101,39 @@ TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grou
     CHECK(bigger_groups[2].indices == std::vector<int>{2});
 }
 
+TEST_CASE("Active lines alone fill a slide when no others are to show", "[layout][grouper][follow]")
+{
+    // Two active lines a slide, with room for all of them.
+    const auto grouped = [](bool no_mixed_tops) {
+        SlideGrouper g(100, 2, no_mixed_tops, true);
+        for (int i = 0; i < 4; ++i) {
+            g.add_line(i, 10, 10, i < 3 ? 0 : 1);
+        }
+        g.flush_buffer();
+        return g.take_groups();
+    };
+    const auto pairs = grouped(false);
+    REQUIRE(pairs.size() == 2);
+    CHECK(pairs[0].indices == std::vector<int>{0, 1});
+    CHECK(pairs[1].indices == std::vector<int>{2, 3});
+    CHECK(pairs[1].active_count == 2);
+
+    const auto by_verse = grouped(true);
+    REQUIRE(by_verse.size() == 3);
+    CHECK(by_verse[1].indices == std::vector<int>{2});
+    CHECK(by_verse[2].indices == std::vector<int>{3});
+
+    // Too big for two: the second waits, and does not show following.
+    SlideGrouper tight(100, 2, false, true);
+    tight.add_line(0, 50, 60, 0);
+    tight.add_line(1, 30, 60, 0);
+    tight.flush_buffer();
+    const auto apart = tight.take_groups();
+    REQUIRE(apart.size() == 2);
+    CHECK(apart[0].indices == std::vector<int>{0});
+    CHECK(apart[1].indices == std::vector<int>{1});
+}
+
 TEST_CASE("build_line_to_slide uses last group containing line", "[layout][grouper]")
 {
     std::vector<seventhslide::layout::SlideGroup> groups{

@@ -159,7 +159,7 @@ Item {
             }
             SidebarLineType {
                 objectName: "sideOtherLinesSection"
-                visible: side.lyrics && side.following
+                visible: side.lyrics && side.following && !side.dialog.setting("active_lines_only")
                 side: side
                 line: "other_lines"
                 title: qsTr("Other lines")

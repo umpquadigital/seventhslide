@@ -800,6 +800,12 @@ TEST_CASE("A lyrics box's active line and other lines take types of their own", 
     CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
 
     // Until a line has a type of its own, the controls show the box's; the
+    // With the active lines alone, there are no other lines to style.
+    w.toggle("sideActiveLinesOnly");
+    CHECK(w.edit()->theme()->settings().value(QStringLiteral("active_lines_only")).toBool());
+    CHECK_FALSE(w.control("sideOtherLinesSection")->property("visible").toBool());
+    w.toggle("sideActiveLinesOnly");
+    CHECK(w.control("sideOtherLinesSection")->property("visible").toBool());
     // other lines start dimmed.
     CHECK(w.shown("sideActiveSize").toInt() == el("font_size").toInt());
     CHECK(w.shown("sideActiveColor").toString() == el("font_color").toString());

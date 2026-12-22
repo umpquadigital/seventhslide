@@ -24,7 +24,7 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     using seventhslide::model::k_bible_theme_keys;
     using seventhslide::model::k_media_theme_keys;
     using seventhslide::model::k_song_theme_keys;
-    REQUIRE(std::size(k_song_theme_keys) == 10);
+    REQUIRE(std::size(k_song_theme_keys) == 11);
     REQUIRE(std::size(k_bible_theme_keys) == 3);
     REQUIRE(std::size(k_media_theme_keys) == 3);
     // What a live source shows once its signal is lost is the media theme's.

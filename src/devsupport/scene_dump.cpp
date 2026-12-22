@@ -29,6 +29,7 @@ nlohmann::json serialize_resolved_style(const theme::ResolvedTheme& theme)
     }
     return {
         {"transitions", std::move(transitions)},
+        {"active_lines_only", b.active_lines_only},
         {"balance_wrapped_lines", b.balance_wrapped_lines},
         {"balance_wrapped_strength", b.balance_wrapped_strength},
         {"bible_fluid_verses", b.bible_fluid_verses},

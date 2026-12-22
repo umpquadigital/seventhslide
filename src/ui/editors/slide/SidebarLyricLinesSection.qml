@@ -19,6 +19,16 @@ SidebarSection {
         }
     }
     SidebarRow {
+        visible: sec.side.following
+        label: qsTr("Only show these lines")
+        SidebarToggle {
+            objectName: "sideActiveLinesOnly"
+            dialog: sec.dialog
+            from: "setting"
+            prop: "active_lines_only"
+        }
+    }
+    SidebarRow {
         label: qsTr("Fluid slides")
         SidebarToggle {
             objectName: "sideFluid"

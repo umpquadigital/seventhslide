@@ -29,7 +29,10 @@ struct SlideGroup {
  */
 class SlideGrouper {
 public:
-    SlideGrouper(int max_visual_px, int follow_lines, bool prevent_mixed_active);
+    /// ``active_only``: under follow-lines, a slide lists its active lines and
+    /// none of those after them.
+    SlideGrouper(int max_visual_px, int follow_lines, bool prevent_mixed_active,
+                 bool active_only = false);
 
     void add_line(int line_index, int base_height_px, int active_height_px, int verse_index);
 
@@ -52,6 +55,7 @@ private:
     int max_visual_px_;
     int follow_lines_;
     bool prevent_mixed_active_;
+    bool active_only_;
     std::vector<BufLine> buffer_;
     std::vector<SlideGroup> groups_;
 
