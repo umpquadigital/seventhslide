@@ -3,7 +3,7 @@ import SeventhSlide
 
 // The field on a destination that opens its menu (OutputDestinationMenu) to
 // pick its target: a monitor, a virtual camera, a Blackmagic device, that
-// device's video mode, or a display's sound device. Its label is the form
+// device's video mode, or a sound device. Its label is the form
 // row's. The menu keeps whether it is open, as an OptionField's does: a
 // target taken closes it, as do Escape, a press anywhere, hiding the field
 // (another tab, the window closing) and showing another destination.

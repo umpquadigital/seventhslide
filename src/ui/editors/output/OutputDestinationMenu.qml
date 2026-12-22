@@ -4,10 +4,10 @@ import QtQuick
 import SeventhSlide
 
 // The menu a destination's picker (DestinationPicker) opens to pick its
-// target: a screen, a virtual camera, a Blackmagic device or mode, or a
-// display's or window's sound device. The current one is checked. A target
-// taken closes the menu; one refused leaves it open, the reason shown, to
-// pick another.
+// target: a screen, a virtual camera, a Blackmagic device or mode, or the
+// sound device a sound device destination, display or window plays on. The
+// current one is checked. A target taken closes the menu; one refused leaves
+// it open, the reason shown, to pick another.
 AppMenu {
     id: menu
 
@@ -94,7 +94,7 @@ AppMenu {
             checkable: true
             checked: soundRow.modelData.key === menu.currentKey
             label: soundRow.modelData.key.length ? soundRow.modelData.label : qsTr("None")
-            onTriggered: menu.take(menu.dialog.setDestinationAudioDevice(menu.destId, soundRow.modelData.key))
+            onTriggered: menu.take(menu.dialog.pickSoundDevice(menu.destId, soundRow.modelData.key))
         }
     }
     Text {
@@ -111,7 +111,8 @@ AppMenu {
     Text {
         width: parent ? parent.width : implicitWidth
         height: 28
-        visible: menu.kind === "vcam" && menu.dialog.cameras.length === 0
+        visible: (menu.kind === "vcam" && menu.dialog.cameras.length === 0)
+                 || (menu.kind === "sound" && menu.dialog.soundDevices.length === 0)
         text: qsTr("No device found")
         color: Style.textCaption
         font.pixelSize: Style.fontSmall

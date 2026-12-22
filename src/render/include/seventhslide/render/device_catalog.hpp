@@ -1,7 +1,7 @@
 #pragma once
 
-// The screens, virtual cameras and DeckLink devices a destination can point
-// at, and what to call them.
+// The screens, virtual cameras, DeckLink devices and sound devices a
+// destination can point at, and what to call them.
 // Seam: Qt Gui. Call on the GUI thread.
 
 #include "seventhslide/render/bmd_runtime.hpp"
@@ -20,6 +20,10 @@
 
 class QScreen;
 class QWindow;
+
+namespace seventhslide::audio {
+class DeviceWatch;
+}
 
 namespace seventhslide::render {
 
@@ -82,9 +86,17 @@ public:
     /// The DeckLink device's label; empty when it is not attached.
     [[nodiscard]] static QString bmd_device_label(const QString& device_id);
 
+    /// The sound devices plugged in, as ``watch`` last saw them; not owned,
+    /// and null for none known. Read, never listed: the list is read on
+    /// every change that refreshes the models.
+    void set_device_watch(const audio::DeviceWatch* watch) noexcept { device_watch_ = watch; }
+    [[nodiscard]] const audio::DeviceWatch* device_watch() const noexcept { return device_watch_; }
+
     /// What the destination list calls ``d``'s target.
     [[nodiscard]] QString target_label(const Destination& d) const;
-    /// ``d``'s target is not there: no screen, device, runtime or name.
+    /// ``d``'s target is not there: no screen, device, runtime or name. A
+    /// sound device is missing once the watch has looked and not found it;
+    /// with no watch, or before it has looked, only one with no device is.
     [[nodiscard]] bool target_missing(const Destination& d) const;
 
 private:
@@ -100,6 +112,7 @@ private:
     [[nodiscard]] QString bmd_label_for(const Destination& dest, Snapshot& devices) const;
 
     mutable std::unique_ptr<Snapshot> snapshot_;
+    const audio::DeviceWatch* device_watch_ = nullptr;
 };
 
 }  // namespace seventhslide::render

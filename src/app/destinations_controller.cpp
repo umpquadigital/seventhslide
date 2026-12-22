@@ -1,6 +1,7 @@
-// The destinations each output paints to - displays, NDI, virtual cameras and
-// Blackmagic cards - and the runtimes behind them. A QML adapter over
-// render::OutputWindowHost, which owns the sinks themselves.
+// The destinations each output paints to - displays, NDI, virtual cameras,
+// Blackmagic cards, SRT streams and sound devices - and the runtimes behind
+// them. A QML adapter over render::OutputWindowHost, which owns the sinks
+// themselves.
 
 #include "destinations_controller.hpp"
 
@@ -9,6 +10,7 @@
 #include "refusals.hpp"
 
 #include <seventhslide/audio/device_sink.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
@@ -379,15 +381,45 @@ QString DestinationsController::setAudioDevice(const QString& dest_id, const QSt
         tr("The sound device could not be set."), Refresh::Sync);
 }
 
+QString DestinationsController::setSoundDevice(const QString& dest_id, const QString& device_id)
+{
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_sound_device(dest_id, device_id); },
+        tr("The sound device could not be set."), Refresh::Sync);
+}
+
+QString DestinationsController::setSoundLayout(const QString& dest_id, const QVariantMap& changes)
+{
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    if (d == nullptr) {
+        return host_ == nullptr ? outputs_not_running() : refusal::destination_gone();
+    }
+    const auto layout = sound_layout_from(changes, d->sound);
+    if (!layout) {
+        return tr("That is not a setting a sound has.");
+    }
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_sound_layout(dest_id, *layout); },
+        tr("The sound could not be changed."), Refresh::Sync);
+}
+
 QVariantList DestinationsController::soundDevices(const QString& dest_id) const
 {
     QString screen;
+    bool sound_device = false;
     if (host_ != nullptr) {
         if (const auto* d = host_->registry().find(dest_id)) {
-            screen = host_->devices().target_label(*d);
+            sound_device = d->kind == render::DestinationKind::Audio;
+            // A sound device destination has no screen to match a device to.
+            if (!sound_device) {
+                screen = host_->devices().target_label(*d);
+            }
         }
     }
-    return sound_device_rows(screen, audio::playback_devices());
+    // What the watch last found: none before it has looked.
+    const auto* watch = host_ != nullptr ? host_->devices().device_watch() : nullptr;
+    return sound_device_rows(screen, watch != nullptr ? watch->devices() : std::vector<audio::DeviceInfo>{},
+                             !sound_device);
 }
 
 QVariantMap DestinationsController::ndiRuntimeInfo() const

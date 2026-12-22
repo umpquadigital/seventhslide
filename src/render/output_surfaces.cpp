@@ -100,24 +100,30 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
 bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                 QString& error)
 {
+    const bool picture = destination_kind_has_picture(dest.kind);
     // Share the output's presentation before starting, so the very first
     // composite is already the shared one.
     // The presenter carries the output's resources (media root, video, fonts).
-    sink->set_presenter(presenter_for(dest.output_id));
+    // A sink with no picture (a sound device) draws from none.
+    if (picture) {
+        sink->set_presenter(presenter_for(dest.output_id));
+    }
     // Its format before it opens, so the transport opens at its own size.
     sink->set_max_height(dest.max_height);
     sink->set_view(dest.view);
-    sink->set_video_enabled(dest.video);
+    sink->set_video_enabled(picture && dest.video);
     sink->set_frame_rate(dest.frame_rate);
     if (!sink->start(dest.target_key, size)) {
         error = sink->last_error();
         delete sink;
         return false;
     }
-    sink->presentation_changed();
+    if (picture) {
+        sink->presentation_changed();
+    }
     connect(sink, &OffscreenSink::statusChanged, this,
             [this, id = dest.id] { emit sinkStatusChanged(id); });
-    sinks_.insert(dest.id, {sink, dest.output_id});
+    sinks_.insert(dest.id, {sink, dest.output_id, picture});
     update_presenting();
     return true;
 }
@@ -133,7 +139,7 @@ void OutputSurfaces::apply_format(const Destination& dest)
     if (OffscreenSink* s = sink(dest.id)) {
         s->set_max_height(dest.max_height);
         s->set_view(dest.view);
-        s->set_video_enabled(dest.video);
+        s->set_video_enabled(destination_kind_has_picture(dest.kind) && dest.video);
         s->set_frame_rate(dest.frame_rate);
     }
     update_presenting();
@@ -258,7 +264,15 @@ bool OutputSurfaces::is_live(const Destination& dest) const
 
 bool OutputSurfaces::is_open(const QString& output_id) const
 {
-    return window_for_output(output_id) != nullptr || !live_sinks(output_id).isEmpty();
+    if (window_for_output(output_id) != nullptr) {
+        return true;
+    }
+    for (const Sink& entry : sinks_) {
+        if (entry.sink != nullptr && entry.sink->is_live() && entry.output_id == output_id) {
+            return true;
+        }
+    }
+    return false;
 }
 
 OutputWindow* OutputSurfaces::window_for_output(const QString& output_id) const
@@ -291,7 +305,8 @@ QVector<OffscreenSink*> OutputSurfaces::live_sinks(const QString& output_id) con
 {
     QVector<OffscreenSink*> out;
     for (auto it = sinks_.cbegin(); it != sinks_.cend(); ++it) {
-        if (it->sink != nullptr && it->sink->is_live() && it->output_id == output_id) {
+        if (it->sink != nullptr && it->picture && it->sink->is_live()
+            && it->output_id == output_id) {
             out.push_back(it->sink);
         }
     }
@@ -418,7 +433,7 @@ void OutputSurfaces::release_presenter_if_unused(const QString& output_id)
         return;
     }
     for (auto it = sinks_.cbegin(); it != sinks_.cend(); ++it) {
-        if (it->output_id == output_id) {
+        if (it->picture && it->output_id == output_id) {
             return;  // still drawn from
         }
     }

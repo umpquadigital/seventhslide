@@ -8,6 +8,8 @@
 // operator has installed an NDI runtime. Blackmagic destinations render
 // offscreen out a DeckLink card wherever the operator has installed Desktop
 // Video. SRT destinations stream, encoded, to a receiver over the network.
+// Sound device destinations play their output's mix alone, on a sound card or
+// audio interface of their own.
 // Seam: Qt Gui. Stores nothing; see library::DestinationStore.
 
 #include "seventhslide/layout/qt_font_faces.hpp"
@@ -41,6 +43,7 @@ class QScreen;
 
 namespace seventhslide::audio {
 class DeviceSink;
+class DeviceWatch;
 class Mixer;
 }
 
@@ -48,6 +51,7 @@ namespace seventhslide::render {
 
 class OutputWindow;
 class ScenePresenter;
+class SoundDeviceSink;
 
 /**
  * Owns audience output windows and destination routing.
@@ -66,6 +70,13 @@ class ScenePresenter;
  * destination's, so one another output takes meanwhile is switched off there,
  * as it would be were the output on. Live off (``set_live``) holds back every
  * destination the same way, except those that ignore Live.
+ *
+ * A sound device plays one destination's sound at a time, whatever kind:
+ * choosing it, for a sound device destination switched on or for a display's
+ * or window's Sound, switches off a sound device destination on it, as a
+ * screen is taken, and sets a display's or window's Sound on it to none. One
+ * not plugged in leaves its destination on and silent, never falling back to
+ * another; ``retry_sounds`` plays it once it is back.
  *
  * The host holds the open library's destinations and never stores them: the
  * owner loads them with ``replace_destinations`` and saves on
@@ -193,10 +204,36 @@ public:
     [[nodiscard]] QStringList outputs_sending_audio() const;
     /// Display or Window: play the output's mix on sound device ``device_id`` (an
     /// ``audio::playback_devices`` id; empty for none) while its window is
-    /// open. A device that is not there stays silent.
+    /// open, taking the device from whatever plays on it. A device that is
+    /// not there stays silent.
     bool set_destination_audio_device(const QString& dest_id, const QString& device_id);
-    /// Display ``dest_id``'s sound is playing on its device now.
-    [[nodiscard]] bool display_sound_playing(const QString& dest_id) const;
+    /// A sound device destination: play on sound device ``device_id`` (an
+    /// ``audio::playback_devices`` id). Switched on, it takes the device from
+    /// whatever plays on it, and starts again there.
+    bool set_destination_sound_device(const QString& dest_id, const QString& device_id);
+    /// A sound device, display or window (``destination_kind_has_sound_device``):
+    /// where its mix lands on its device's channels, and how late
+    /// (normalized here). Its sound starts again with it.
+    bool set_destination_sound_layout(const QString& dest_id, const audio::SoundLayout& layout);
+    /// How the sound of a sound device, display or window plays now.
+    struct SoundState {
+        /// On its device, which is asking for it.
+        bool playing = false;
+        /// The device's own channel count while it is open; 0 when not.
+        int device_channels = 0;
+        /// The layout's channels are on the device, or it is not open.
+        bool fits = true;
+    };
+    /// ``dest_id``'s sound; nothing playing for one with none.
+    [[nodiscard]] SoundState sound_state(const QString& dest_id) const;
+    /// The sound devices plugged in: what a sound device destination's
+    /// device is called and whether it is there, and the device a new one is
+    /// given. Not owned; null for none known (then none is missing).
+    void set_device_watch(const audio::DeviceWatch* watch);
+    /// Start again every sound that should play and does not (a device
+    /// plugged in again, a sound server restarted): sound device
+    /// destinations' and displays' and windows'.
+    void retry_sounds();
     /// Bind a Blackmagic destination to a DeckLink device.
     bool set_destination_bmd_device(const QString& dest_id, const QString& device_id);
     /// Set the broadcast video mode a Blackmagic destination outputs.
@@ -317,9 +354,12 @@ public:
     }
 
     // ---- For tests ----------------------------------------------------
-    /// The sound system displays' devices open on: the system's (the
-    /// default), or the null device.
+    /// The sound system sound devices and displays' devices open on: the
+    /// system's (the default), or the null device.
     void set_sound_backend(audio::AudioEngine::Backend backend);
+    /// Stop every sound's device as the system would when it is unplugged,
+    /// leaving each started.
+    void stop_sound_devices_for_tests();
 
 signals:
     void changed();
@@ -345,7 +385,9 @@ private:
     /// Follow ``screen``'s geometry changes (on_screen_geometry_changed).
     void watch_screen(QScreen* screen);
     /// Disable other enabled destinations of ``kind`` on the same target (a screen,
-    /// a camera device, a DeckLink sub-device): each can serve one destination.
+    /// a camera device, a DeckLink sub-device, a sound device): each can serve
+    /// one destination. A sound device's is taken from a display's or
+    /// window's Sound too, which is set to none.
     void disable_others_on_target(DestinationKind kind, const QString& target_key,
                                   const QString& keep_id);
     /// Finish an edit to ``dest``: with ``reopen``, start it again so the edit
@@ -368,6 +410,9 @@ private:
     void sync_display_sounds(bool retry = false);
     bool start_bmd_sink(Destination& dest);
     bool start_srt_sink(Destination& dest);
+    bool start_sound_sink(Destination& dest);
+    /// ``dest_id``'s sound device sink; null when it has none open.
+    [[nodiscard]] SoundDeviceSink* sound_sink(const QString& dest_id) const;
     /// Neither its output being off nor Live being off holds ``dest`` back:
     /// enabled, it may open.
     [[nodiscard]] bool may_open(const Destination& dest) const;
@@ -395,9 +440,11 @@ private:
     bool live_ = true;
     audio::Mixer* mixer_ = nullptr;
     audio::AudioEngine::Backend sound_backend_ = audio::AudioEngine::Backend::System;
-    /// A display's sound, by destination id, and the device it was opened on.
+    /// A display's sound, by destination id, and the device and layout it
+    /// was opened with.
     struct DisplaySound {
         QString device;
+        audio::SoundLayout layout;
         std::unique_ptr<audio::DeviceSink> sink;
     };
     std::map<QString, DisplaySound> display_sounds_;

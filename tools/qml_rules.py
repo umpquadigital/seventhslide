@@ -91,7 +91,7 @@ RULES = [
          "(destination_rows.hpp)",
          ("src/ui",),
          # A kind listed with its words, an encoder's name read, or a hex name skipped.
-         re.compile(r'\{\s*type:\s*"(?:display|window|ndi|srt|bmd|vcam)"|startsWith\("lib"\)'
+         re.compile(r'\{\s*type:\s*"(?:display|window|audio|ndi|srt|bmd|vcam)"|startsWith\("lib"\)'
                     r'|\^0x\[')),
     Rule("a QR code's size",
          "controls/QrImage.qml",

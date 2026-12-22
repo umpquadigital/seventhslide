@@ -119,6 +119,25 @@ namespace {
     return b.valid_for(region) ? b : none;
 }
 
+/// Written only when it is not the default stereo on time.
+[[nodiscard]] nlohmann::json sound_record(const audio::SoundLayout& l)
+{
+    return {{"first", l.first_channel}, {"channels", l.channels}, {"mono", l.mono},
+            {"delay_ms", l.delay_ms}};
+}
+
+/// A part missing is the default's; brought into range.
+[[nodiscard]] audio::SoundLayout sound_from_record(const nlohmann::json& o)
+{
+    const audio::SoundLayout plain;
+    audio::SoundLayout l;
+    l.first_channel = json::int_or(o, "first", plain.first_channel);
+    l.channels = json::int_or(o, "channels", plain.channels);
+    l.mono = json::bool_or(o, "mono", plain.mono);
+    l.delay_ms = json::int_or(o, "delay_ms", plain.delay_ms);
+    return l.normalized();
+}
+
 /// The text ``key`` holds in ``o``; empty when it holds none.
 [[nodiscard]] QString text_of(const nlohmann::json& o, const char* key)
 {
@@ -160,6 +179,8 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     d.enabled = false;
     // A new window opens in its output's shape, and keeps it.
     d.keep_aspect = kind == DestinationKind::Window;
+    // A sound device is its output's sound, with no picture.
+    d.video = destination_kind_has_picture(kind);
     choose_target(d);
     d.name = unique_title(d.kind, output_id);
     destinations_.push_back(std::move(d));
@@ -203,6 +224,11 @@ void DestinationRegistry::choose_target(Destination& dest)
     case DestinationKind::Window:
         // No target: any number of windows can be open, and the first opens
         // where the host puts a new one (its bounds empty).
+        break;
+    case DestinationKind::Audio:
+        // Listing the sound devices asks the sound system, which this does
+        // not do on the window's thread: the host picks one from those its
+        // watch last saw (OutputWindowHost::add_destination).
         break;
     }
 }
@@ -482,6 +508,9 @@ nlohmann::json DestinationRegistry::records() const
         if (d.view.blend != EdgeBlend{}) {
             o["blend"] = blend_record(d.view.blend);
         }
+        if (destination_kind_has_sound_device(d.kind) && !d.sound.is_default()) {
+            o["sound"] = sound_record(d.sound);
+        }
         arr.push_back(std::move(o));
     }
     return arr;
@@ -541,7 +570,11 @@ void DestinationRegistry::replace(const nlohmann::json& records)
             d.max_height = 0;
             d.frame_rate = k_default_frame_rate;
         }
-        if (!destination_kind_sends_sound_alone(d.kind)) {
+        // Only NDI chooses: a sound device never has a picture, the rest
+        // always do.
+        if (!destination_kind_has_picture(d.kind)) {
+            d.video = false;
+        } else if (!destination_kind_sends_sound_alone(d.kind)) {
             d.video = true;
         }
         if (!d.video) {
@@ -554,6 +587,9 @@ void DestinationRegistry::replace(const nlohmann::json& records)
                 stored != nullptr ? region_from_record(*stored) : std::optional(CanvasRegion{})) {
             d.view.region = *region;
             d.view.blend = blend_from_record(json::object_or_empty(o, "blend"), *region);
+        }
+        if (destination_kind_has_sound_device(d.kind)) {
+            d.sound = sound_from_record(json::object_or_empty(o, "sound"));
         }
         if (d.kind == DestinationKind::Srt) {
             d.stream = stream_from_record(json::object_or_empty(o, "stream"));

@@ -10,6 +10,7 @@
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/render/destination.hpp>
 #include <seventhslide/render/ndi_output.hpp>
+#include <seventhslide/stream/stream_settings.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -158,6 +159,37 @@ void MachineDestinations::take_target(const render::Destination& d)
     for (const auto& other : registry_.others_on_target(d.kind, d.target_key, d.id)) {
         registry_.find(other)->enabled = false;
     }
+    if (d.kind == DestinationKind::Audio) {
+        take_sound_device(d.target_key, d.id);
+    }
+}
+
+void MachineDestinations::take_sound_device(const QString& device_id, const QString& keep_id)
+{
+    if (device_id.isEmpty()) {
+        return;
+    }
+    for (auto& other : registry_.all()) {
+        if (other.id == keep_id) {
+            continue;
+        }
+        if (other.kind == DestinationKind::Audio && other.target_key == device_id) {
+            other.enabled = false;
+        } else if (other.audio_device == device_id) {
+            other.audio_device.clear();
+        }
+    }
+}
+
+bool MachineDestinations::target_taken(const render::Destination& d) const
+{
+    if (!registry_.others_on_target(d.kind, d.target_key, d.id).isEmpty()) {
+        return true;
+    }
+    return d.kind == DestinationKind::Audio
+           && std::ranges::any_of(registry_.all(), [&d](const render::Destination& other) {
+                  return other.audio_device == d.target_key;
+              });
 }
 
 void MachineDestinations::refreshDisplays()
@@ -193,19 +225,30 @@ try {
         case DestinationKind::Bmd:
             there = device_label(hardware.decklink, d.target_key);
             break;
+        case DestinationKind::Audio:
+            there = device_label(hardware.sound, d.target_key);
+            break;
         case DestinationKind::Ndi:
+        case DestinationKind::Srt:
             there = d.target_key;
             break;
         case DestinationKind::Vcam:
-        case DestinationKind::Srt:
         case DestinationKind::Window:
             break;
         }
-        const bool named = d.kind == DestinationKind::Ndi;
+        // An NDI source or a stream is a name or an address: nothing to be
+        // plugged in.
+        const bool named = d.kind == DestinationKind::Ndi || d.kind == DestinationKind::Srt;
         row.insert(QStringLiteral("screenLabel"), there.isEmpty() ? d.label : there);
         row.insert(QStringLiteral("missing"), !named && there.isEmpty());
         row.insert(QStringLiteral("live"), false);
         row.insert(QStringLiteral("closed"), false);
+        // Not playing here; how many channels its device has is not said.
+        if (render::destination_kind_has_sound_device(d.kind)) {
+            row.insert(QStringLiteral("soundPlaying"), false);
+            row.insert(QStringLiteral("deviceChannels"), 0);
+            row.insert(QStringLiteral("soundFits"), true);
+        }
         out.push_back(row);
     }
     return out;
@@ -227,8 +270,8 @@ try {
         return m.value(QStringLiteral("type")).toString() == type && m.value(QStringLiteral("available")).toBool();
     });
     if (!kind || !available) {
-        return refuse(tr("A signage machine shows a program on its screens, as NDI sources and on DeckLink "
-                         "devices."));
+        return refuse(tr("A signage machine shows a program on its screens and DeckLink devices, plays its "
+                         "sound on its sound outputs, and sends it as NDI sources and SRT streams."));
     }
     if (output_id != machine_ || !load()) {
         return refuse(tr("That machine is gone."));
@@ -252,10 +295,21 @@ try {
         const auto* deck = it != decks.end() ? &*it : &decks.front();
         d.target_key = q(deck->id);
         d.label = q(deck->label);
+    } else if (d.kind == DestinationKind::Audio) {
+        // None of its others plays on it, a screen's sound included.
+        const auto& outs = hardware.sound;
+        const auto it = std::ranges::find_if(outs, [&](const auto& out) {
+            return free(out.id) && std::ranges::none_of(registry_.all(), [&](const render::Destination& other) {
+                       return other.audio_device == q(out.id);
+                   });
+        });
+        const auto* out = it != outs.end() ? &*it : &outs.front();
+        d.target_key = q(out->id);
+        d.label = q(out->label);
     }
     // Nothing runs it until a program is sent: on, unless it would take
     // another's screen or device.
-    d.enabled = d.target_key.isEmpty() || registry_.others_on_target(d.kind, d.target_key, d.id).isEmpty();
+    d.enabled = d.target_key.isEmpty() || !target_taken(d);
     const auto id = d.id;
     save();
     return {{QStringLiteral("id"), id}};
@@ -332,16 +386,23 @@ QString MachineDestinations::setName(const QString& dest_id, const QString& name
 
 QVariantList MachineDestinations::types() const
 {
-    const bool decks = !machine_.isEmpty() && !machines_.hardware(machine_.toStdString()).decklink.empty();
+    const auto hardware =
+        machine_.isEmpty() ? model::MachineHardware{} : machines_.hardware(machine_.toStdString());
     QVariantList out;
     for (const auto kind : k_destination_menu_kinds) {
-        const bool shown =
-            kind == DestinationKind::Display || kind == DestinationKind::Ndi || kind == DestinationKind::Bmd;
+        const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam;
+        // Why the machine cannot have one; empty when it can.
+        QString lacks;
+        if (kind == DestinationKind::Bmd && hardware.decklink.empty()) {
+            lacks = tr("The machine has no DeckLink device.");
+        } else if (kind == DestinationKind::Audio && hardware.sound.empty()) {
+            lacks = tr("The machine has no sound output.");
+        }
         QVariantMap row = destination_kind_row(kind);
         row.insert(QStringLiteral("built"), shown);
-        row.insert(QStringLiteral("available"), shown && (kind != DestinationKind::Bmd || decks));
-        if (kind == DestinationKind::Bmd && !decks) {
-            row.insert(QStringLiteral("unavailable"), tr("The machine has no DeckLink device."));
+        row.insert(QStringLiteral("available"), shown && lacks.isEmpty());
+        if (!lacks.isEmpty()) {
+            row.insert(QStringLiteral("unavailable"), lacks);
         }
         out.push_back(row);
     }
@@ -456,19 +517,49 @@ QString MachineDestinations::setKeepAspect(const QString& /*dest_id*/, bool /*ke
     return tr("A signage machine has no windows on a desktop.");
 }
 
-QString MachineDestinations::setStream(const QString& /*dest_id*/, const QVariantMap& /*changes*/)
+QString MachineDestinations::setStream(const QString& dest_id, const QVariantMap& changes)
 {
-    return tr("A signage machine streams nothing.");
+    return change(dest_id, [&](render::Destination& d) {
+        if (d.kind != DestinationKind::Srt) {
+            return not_its_setting();
+        }
+        const auto settings = stream_settings_from(changes, d.stream);
+        if (!settings) {
+            return tr("That is not a setting a stream has.");
+        }
+        if (const auto problem = stream::validate(*settings); !problem.empty()) {
+            return q(problem);
+        }
+        d.stream = *settings;
+        d.target_key = q(stream::address_text(d.stream));
+        d.label = d.target_key;
+        // A port waits for one receiver, and a receiver takes one stream.
+        take_target(d);
+        return QString();
+    });
 }
 
 QVariantList MachineDestinations::streamCodecs() const
 {
-    return {};
+    // A machine does not say which encoders it has, so both are offered.
+    QVariantList out;
+    for (const auto codec : {stream::VideoCodec::H265, stream::VideoCodec::H264}) {
+        out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromUtf8(stream::codec_name(codec))},
+                                  {QStringLiteral("available"), true},
+                                  {QStringLiteral("encoder"), QString()},
+                                  {QStringLiteral("hardware"), false}});
+    }
+    return out;
 }
 
-QVariantMap MachineDestinations::streamRates(const QString& /*dest_id*/, int /*width*/, int /*height*/) const
+QVariantMap MachineDestinations::streamRates(const QString& dest_id, int width, int height) const
 {
-    return {};
+    const auto* d = registry_.find(dest_id);
+    if (d == nullptr) {
+        return {};
+    }
+    // Whichever output drives it decides its shape; most are 16:9.
+    return stream_bitrate_row(d->stream, QSize(width > 0 ? width : height * 16 / 9, height), d->frame_rate);
 }
 
 QVariantList MachineDestinations::sizeOptions(int /*width*/, int /*height*/) const
@@ -490,7 +581,40 @@ QString MachineDestinations::setAudioDevice(const QString& dest_id, const QStrin
             && device_label(machines_.hardware(machine_.toStdString()).sound, device_id).isEmpty()) {
             return tr("The machine has no such sound output.");
         }
+        take_sound_device(device_id, d.id);
         d.audio_device = device_id;
+        return QString();
+    });
+}
+
+QString MachineDestinations::setSoundDevice(const QString& dest_id, const QString& device_id)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        if (d.kind != DestinationKind::Audio) {
+            return not_its_setting();
+        }
+        const auto label = device_label(machines_.hardware(machine_.toStdString()).sound, device_id);
+        if (label.isEmpty()) {
+            return tr("The machine has no such sound output.");
+        }
+        d.target_key = device_id;
+        d.label = label;
+        take_target(d);
+        return QString();
+    });
+}
+
+QString MachineDestinations::setSoundLayout(const QString& dest_id, const QVariantMap& changes)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        if (!render::destination_kind_has_sound_device(d.kind)) {
+            return not_its_setting();
+        }
+        const auto layout = sound_layout_from(changes, d.sound);
+        if (!layout) {
+            return tr("That is not a setting a sound has.");
+        }
+        d.sound = *layout;
         return QString();
     });
 }
@@ -506,6 +630,9 @@ QVariantList MachineDestinations::soundDevices(const QString& dest_id) const
         devices.push_back({d.id, d.label});
     }
     const auto* d = registry_.find(dest_id);
+    if (d != nullptr && d->kind == DestinationKind::Audio) {
+        return sound_device_rows({}, devices, false);
+    }
     return sound_device_rows(d != nullptr ? screen_label(hardware, d->target_key) : QString(), devices);
 }
 

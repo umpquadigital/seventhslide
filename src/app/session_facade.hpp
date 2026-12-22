@@ -102,6 +102,8 @@ struct Document;
 
 namespace seventhslide::audio {
 class AudioEngine;
+class DeviceWatch;
+struct ListenDevice;
 }
 
 namespace seventhslide::render {
@@ -164,6 +166,25 @@ class SessionFacade : public QObject,
     /// True while ``ndiTransport`` waits for the app to start again: the NDI
     /// runtime, once loaded, keeps what it loaded with.
     Q_PROPERTY(bool ndiTransportPending READ ndiTransportPending NOTIFY appSettingsChanged)
+    /// Listen (the Audio Mixer's headphones) plays nowhere, as this
+    /// computer's settings say.
+    Q_PROPERTY(bool listenOff READ listenOff NOTIFY appSettingsChanged)
+    /// Where Listen may play, for the Settings page: ``{key, label}`` for the
+    /// system's default device (key ""), each sound device found on this
+    /// computer, the device chosen when it is not there, and last Off
+    /// (``off`` true). Read from what the device watch last found: never a
+    /// listing.
+    Q_PROPERTY(QVariantList listenDevices READ listenDevices NOTIFY listenDevicesChanged)
+    /// The device Listen plays on now; empty while it plays on none.
+    Q_PROPERTY(QString listenDeviceName READ listenDeviceName NOTIFY listenChanged)
+    /// A device plays Listen now: off, its device not there or gone quiet,
+    /// or the mixer on its timer (tests), it is false.
+    Q_PROPERTY(bool listenPlaying READ listenPlaying NOTIFY listenChanged)
+    /// The device Listen is set to play on, as a sound device's key: the one
+    /// chosen, or the system's default as the device watch last found it;
+    /// empty while Listen is off or the default is not known. A destination
+    /// on it is heard on Listen too.
+    Q_PROPERTY(QString listenDeviceKey READ listenDeviceKey NOTIFY listenDevicesChanged)
     /// The library show: its session plays the library's services on this
     /// computer's outputs, and the web remote works it.
     Q_PROPERTY(seventhslide::app::ShowConsole* libraryShow READ libraryShow CONSTANT)
@@ -255,11 +276,18 @@ public:
     /// Open persisted display / NDI / camera destinations. Call after the QML
     /// engine has a window, so audience surfaces share a live graphics stack.
     void set_audience_outputs_enabled(bool on);
-    /// Play the Audio Mixer's Listen mix on this computer's default sound
-    /// device (falls back to a silent timer when none opens). Until this is
-    /// called the mixer runs on the timer, so tests and headless runs make no
-    /// sound. Call once the app's window is up.
+    /// Play the Audio Mixer's Listen mix where this computer's settings say:
+    /// the default sound device, one chosen, or none (the mixer keeps time on
+    /// a silent timer then, and while the device will not open). Until this
+    /// is called the mixer runs on the timer and a change to the setting
+    /// waits for it, so tests and headless runs make no sound. Call once the
+    /// app's window is up.
     void start_listen_device();
+    /// Watch this computer's sound devices with ``watch``: main() hands in
+    /// the system's, tests one that lists devices of their own. When they
+    /// change, Listen opens its device again if it had gone quiet. The watch
+    /// stops before anything it tells goes.
+    void watch_sound_devices(std::unique_ptr<audio::DeviceWatch> watch);
 
     // --- Shows ---
     /// The library show: the open library's services on this computer's
@@ -431,10 +459,20 @@ public:
 
     // --- App settings ---
     /// The organization's name, the CCLI licence number and the theme
-    /// priority, with this computer's remote settings (enabled, PIN, port).
+    /// priority, with this computer's remote settings (enabled, PIN, port)
+    /// and where Listen plays (``listenDevice``, ``listenOff``).
     Q_INVOKABLE QVariantMap getAppSettings();
-    /// Persist settings map. Empty return = ok.
+    /// Persist settings map. Empty return = ok. Where Listen plays changes
+    /// at once.
     Q_INVOKABLE QString updateAppSettings(const QVariantMap& fields);
+    [[nodiscard]] bool listenOff() const noexcept
+    {
+        return open_library_.machine_settings().listen_off;
+    }
+    [[nodiscard]] QVariantList listenDevices() const;
+    [[nodiscard]] const QString& listenDeviceName() const noexcept { return listen_device_name_; }
+    [[nodiscard]] bool listenPlaying() const noexcept { return listen_playing_; }
+    [[nodiscard]] QString listenDeviceKey() const;
     [[nodiscard]] QString ndiTransport() const;
     [[nodiscard]] bool ndiTransportPending() const;
     /// Keep ``transport`` (an ``ndiTransport`` key) as this computer's NDI
@@ -470,6 +508,10 @@ signals:
     void syncOffChanged();
     void appSettingsChanged();
     void shownShowChanged();
+    /// ``listenDeviceName`` or ``listenPlaying`` changed.
+    void listenChanged();
+    /// The sound devices changed, or the device Listen is set to did.
+    void listenDevicesChanged();
     /// An entry point failed and has no return value to carry the reason (its
     /// own, or one of its controllers'). The shell shows ``message`` to the
     /// operator; see entry_error.hpp.
@@ -543,6 +585,14 @@ private:
     void reload_program();
     void load_app_settings();
     void apply_app_settings_live(bool rebuild);
+    /// Where this computer's settings say Listen plays.
+    [[nodiscard]] audio::ListenDevice listen_choice() const;
+    /// The sound devices changed (told by ``device_watch_``, on this thread):
+    /// what plays on a device and has gone quiet opens it again.
+    void on_sound_devices_changed();
+    /// Read again where Listen plays now, and say so when it changed. Cheap:
+    /// the engine keeps whether its device plays.
+    void refresh_listen();
 
     /// Before the shows, which measure with ``previews_``; the controllers
     /// below borrow both.
@@ -553,6 +603,8 @@ private:
     LibraryResources resources_{open_library_, previews_};
     /// Every show's sound. Before the shows, whose mixers it runs.
     std::unique_ptr<audio::AudioEngine> audio_;
+    /// Tells this object of every change on its own thread: it goes first.
+    std::unique_ptr<audio::DeviceWatch> device_watch_;
     std::unique_ptr<ToolsController> tools_;
     std::unique_ptr<AppUpdater> updates_;
     std::unique_ptr<ReleaseNotes> release_notes_;
@@ -601,6 +653,12 @@ private:
     int shows_opened_ = 0;
     /// The program the second show is; -1 for none.
     std::int64_t open_program_id_ = -1;
+    /// main() asked for a Listen device (``start_listen_device``). Until it
+    /// does the mixer keeps to its timer and opens no device, whatever the
+    /// settings say.
+    bool listen_on_device_ = false;
+    QString listen_device_name_;
+    bool listen_playing_ = false;
 };
 
 } // namespace seventhslide::app

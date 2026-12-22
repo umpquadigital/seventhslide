@@ -1052,7 +1052,7 @@ TEST_CASE("SessionFacade output destinations add enable steal", "[app][destinati
     REQUIRE(named.value(QStringLiteral("name")).toString() == QStringLiteral("House Left"));
 
     const auto catalog = facade.library_show().destinations()->types();
-    REQUIRE(catalog.size() == 6);
+    REQUIRE(catalog.size() == 7);
     const auto ndi_info = facade.library_show().destinations()->ndiRuntimeInfo();
     REQUIRE(ndi_info.contains(QStringLiteral("available")));
     const bool ndi_ready = ndi_info.value(QStringLiteral("available")).toBool();

@@ -1,12 +1,14 @@
 #include <seventhslide/render/output_window_host.hpp>
 
 #include <seventhslide/audio/device_sink.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 
 #include <seventhslide/render/bmd_output.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window.hpp>
+#include <seventhslide/render/sound_device_sink.hpp>
 #include <seventhslide/render/srt_output.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 
@@ -14,8 +16,35 @@
 #include <QScreen>
 
 #include <algorithm>
+#include <optional>
 
 namespace seventhslide::render {
+namespace {
+
+/// A sound device ``watch`` last saw that none of ``registry``'s
+/// destinations plays on: no sound device destination switched on, and no
+/// display's or window's Sound. None with no watch.
+[[nodiscard]] std::optional<audio::DeviceInfo> unused_sound_device(const DestinationRegistry& registry,
+                                                                   const audio::DeviceWatch* watch)
+{
+    if (watch == nullptr) {
+        return std::nullopt;
+    }
+    const auto used = [&registry](const QString& key) {
+        return std::ranges::any_of(registry.all(), [&key](const Destination& d) {
+            return (d.kind == DestinationKind::Audio && d.enabled && d.target_key == key)
+                   || (destination_kind_windowed(d.kind) && d.audio_device == key);
+        });
+    };
+    for (const auto& device : watch->devices()) {
+        if (!used(QString::fromStdString(device.id))) {
+            return device;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
 
 OutputWindowHost::OutputWindowHost(QObject* parent)
     : OutputWindowHost(Kind::Audience, parent)
@@ -97,6 +126,20 @@ void OutputWindowHost::disable_others_on_target(DestinationKind kind,
         registry_.find(id)->enabled = false;
         destroy_destination(id);
     }
+    if (kind != DestinationKind::Audio || target_key.isEmpty()) {
+        return;
+    }
+    // A sound device plays one destination's sound, whatever kind.
+    bool taken = false;
+    for (auto& d : registry_.all()) {
+        if (d.id != keep_id && destination_kind_windowed(d.kind) && d.audio_device == target_key) {
+            d.audio_device.clear();
+            taken = true;
+        }
+    }
+    if (taken) {
+        sync_display_sounds();
+    }
 }
 
 QString OutputWindowHost::add_destination(const QString& output_id, const QString& type)
@@ -109,7 +152,16 @@ QString OutputWindowHost::add_destination(const QString& output_id, const QStrin
     if (output_id.isEmpty() || !kind || !destination_kind_available(*kind)) {
         return {};
     }
-    const QString id = registry_.add(output_id, *kind).id;
+    Destination& added = registry_.add(output_id, *kind);
+    // A sound device none plays on, of those the watch last saw: listing
+    // them here would ask the sound system on the window's thread.
+    if (added.kind == DestinationKind::Audio) {
+        if (const auto device = unused_sound_device(registry_, devices_.device_watch())) {
+            added.target_key = QString::fromStdString(device->id);
+            added.label = QString::fromStdString(device->name);
+        }
+    }
+    const QString id = added.id;
     announce_edit();
     return id;
 }
@@ -400,6 +452,10 @@ bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_he
         last_error_ = QStringLiteral("Invalid destination");
         return false;
     }
+    if (!destination_kind_has_picture(dest->kind)) {
+        last_error_ = QStringLiteral("A sound device plays the sound alone, with no picture.");
+        return false;
+    }
     if (max_height < 0 || (max_height > 0 && !destination_kind_sizable(dest->kind))) {
         last_error_ = QStringLiteral("This destination's size is not its own to choose.");
         return false;
@@ -524,9 +580,60 @@ bool OutputWindowHost::set_destination_audio_device(const QString& dest_id,
     if (dest->audio_device == device_id) {
         return true;
     }
+    disable_others_on_target(DestinationKind::Audio, device_id, dest_id);
     dest->audio_device = device_id;
     sync_display_sounds();
     return commit(*dest, false);
+}
+
+bool OutputWindowHost::set_destination_sound_device(const QString& dest_id,
+                                                    const QString& device_id)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr || dest->kind != DestinationKind::Audio) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    if (device_id.isEmpty()) {
+        last_error_ = QStringLiteral("A sound device destination needs a device to play on.");
+        return false;
+    }
+    if (dest->target_key == device_id) {
+        return true;
+    }
+    dest->target_key = device_id;
+    // Its name as the watch last saw it; once it plays, its own.
+    dest->label.clear();
+    if (const auto* watch = devices_.device_watch()) {
+        if (const auto device = watch->find(device_id.toStdString())) {
+            dest->label = QString::fromStdString(device->name);
+        }
+    }
+    return commit(*dest, dest->enabled);
+}
+
+bool OutputWindowHost::set_destination_sound_layout(const QString& dest_id,
+                                                    const audio::SoundLayout& layout)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr || !destination_kind_has_sound_device(dest->kind)) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    const audio::SoundLayout wanted = layout.normalized();
+    if (dest->sound == wanted) {
+        return true;
+    }
+    dest->sound = wanted;
+    if (dest->kind != DestinationKind::Audio) {
+        // Its window's sound opens again with it.
+        sync_display_sounds();
+        return commit(*dest, false);
+    }
+    // Fixed while its device is open: playing, it starts again.
+    return commit(*dest, dest->enabled);
 }
 
 void OutputWindowHost::set_sound_backend(audio::AudioEngine::Backend backend)
@@ -534,10 +641,51 @@ void OutputWindowHost::set_sound_backend(audio::AudioEngine::Backend backend)
     sound_backend_ = backend;
 }
 
-bool OutputWindowHost::display_sound_playing(const QString& dest_id) const
+void OutputWindowHost::stop_sound_devices_for_tests()
 {
+    for (const Destination& d : registry_.all()) {
+        if (SoundDeviceSink* sink = sound_sink(d.id)) {
+            sink->stop_device_for_tests();
+        }
+    }
+    for (auto& [id, sound] : display_sounds_) {
+        sound.sink->stop_device_for_tests();
+    }
+}
+
+SoundDeviceSink* OutputWindowHost::sound_sink(const QString& dest_id) const
+{
+    return qobject_cast<SoundDeviceSink*>(surfaces_.sink(dest_id));
+}
+
+OutputWindowHost::SoundState OutputWindowHost::sound_state(const QString& dest_id) const
+{
+    if (const SoundDeviceSink* sink = sound_sink(dest_id)) {
+        return {sink->sending_audio(), sink->device_channels(), sink->layout_fits()};
+    }
     const auto it = display_sounds_.find(dest_id);
-    return it != display_sounds_.end() && it->second.sink->running();
+    if (it == display_sounds_.end()) {
+        return {};
+    }
+    const audio::DeviceSink& sink = *it->second.sink;
+    return {sink.running(), sink.device_channels(), sink.layout_fits()};
+}
+
+void OutputWindowHost::set_device_watch(const audio::DeviceWatch* watch)
+{
+    devices_.set_device_watch(watch);
+    emit changed();
+}
+
+void OutputWindowHost::retry_sounds()
+{
+    for (const Destination& d : registry_.all()) {
+        if (SoundDeviceSink* sink = sound_sink(d.id)) {
+            (void)sink->retry();
+        }
+    }
+    sync_display_sounds(true);
+    emit changed();
 }
 
 void OutputWindowHost::sync_display_sounds(bool retry)
@@ -549,6 +697,7 @@ void OutputWindowHost::sync_display_sounds(bool retry)
     for (auto it = display_sounds_.begin(); it != display_sounds_.end();) {
         const Destination* d = registry_.find(it->first);
         const bool keep = wanted(d) && d->audio_device == it->second.device
+                          && d->sound == it->second.layout
                           && !(retry && !it->second.sink->running());
         it = keep ? std::next(it) : display_sounds_.erase(it);
     }
@@ -559,8 +708,9 @@ void OutputWindowHost::sync_display_sounds(bool retry)
         auto sink = std::make_unique<audio::DeviceSink>(sound_backend_);
         // One that will not open is kept, silent, so it is not tried again
         // on every change; a restore or another choice tries again.
-        (void)sink->start(*mixer_, d.output_id.toStdString(), d.audio_device.toStdString());
-        display_sounds_.emplace(d.id, DisplaySound{d.audio_device, std::move(sink)});
+        (void)sink->start(*mixer_, d.output_id.toStdString(), d.audio_device.toStdString(),
+                          d.sound);
+        display_sounds_.emplace(d.id, DisplaySound{d.audio_device, d.sound, std::move(sink)});
     }
 }
 
@@ -570,7 +720,7 @@ QStringList OutputWindowHost::outputs_sending_audio() const
     for (const Destination& dest : registry_.all()) {
         const OffscreenSink* sink = surfaces_.sink(dest.id);
         const bool sending =
-            (sink != nullptr && sink->sending_audio()) || display_sound_playing(dest.id);
+            (sink != nullptr && sink->sending_audio()) || sound_state(dest.id).playing;
         if (sending && !out.contains(dest.output_id)) {
             out.push_back(dest.output_id);
         }
@@ -807,8 +957,36 @@ bool OutputWindowHost::start_destination(Destination& dest)
         return start_bmd_sink(dest);
     case DestinationKind::Srt:
         return start_srt_sink(dest);
+    case DestinationKind::Audio:
+        return start_sound_sink(dest);
     }
     return false;
+}
+
+bool OutputWindowHost::start_sound_sink(Destination& dest)
+{
+    last_error_.clear();
+    if (dest.target_key.isEmpty()) {
+        last_error_ = QStringLiteral("Choose the sound device it plays on first.");
+        return false;
+    }
+    // A device plays one destination's sound.
+    disable_others_on_target(DestinationKind::Audio, dest.target_key, dest.id);
+    surfaces_.close_sink(dest.id);
+
+    auto* sink = new SoundDeviceSink(sound_backend_, &surfaces_);
+    sink->set_layout(dest.sound);
+    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
+    // Started whether or not its device is there: unplugged, it stays on,
+    // and plays once it is back (retry_sounds).
+    if (!surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
+                              last_error_)) {
+        return false;
+    }
+    if (const QString name = sink->device_name(); !name.isEmpty()) {
+        dest.label = name;
+    }
+    return true;
 }
 
 bool OutputWindowHost::start_srt_sink(Destination& dest)
@@ -1020,6 +1198,8 @@ void OutputWindowHost::on_screen_added(QScreen* screen)
     screens_settling_.start();
     watch_screen(screen);
     restore_enabled_windows();
+    // A display's sound comes back with its window.
+    sync_display_sounds();
     surfaces_.refit();
     emit changed();
 }

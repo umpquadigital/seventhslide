@@ -4,8 +4,9 @@ import "../js/LibraryTabs.js" as LibraryTabs
 import "../js/Reorder.js" as Reorder
 
 // The Settings dialog's General page: the organization's name, the CCLI
-// licence number, the theme priority order and the Library panel's tabs. All
-// are saved with the dialog's Save, so they are only loaded and read back here.
+// licence number, the theme priority order, the Library panel's tabs and where
+// Listen plays. All are saved with the dialog's Save, so they are only loaded
+// and read back here.
 QtObject {
     id: state
 
@@ -98,12 +99,42 @@ QtObject {
         state.session.libraryTabLayout.tabsShown = state.tabsShown
     }
 
+    /// Where Listen plays: a sound device's key, empty for the system's
+    /// default, and whether it is off, the device kept for when it is on.
+    property string listenDevice: ""
+    property bool listenOff: false
+    /// The choices for it (``SessionFacade.listenDevices``). Off's value is
+    /// false, which no device's key is.
+    readonly property var listenOptions: state.session.listenDevices.map(function (row) {
+        return { value: row.off ? false : row.key, label: row.label }
+    })
+    readonly property var listenChoice: state.listenOff ? false : state.listenDevice
+
+    function pickListen(value) {
+        state.listenOff = value === false
+        if (value !== false)
+            state.listenDevice = value
+    }
+
+    /// The fields that wait for the dialog's Save, as app settings name them.
+    function fields() {
+        return {
+            organizationName: state.organizationName,
+            ccliLicenceNumber: state.ccli,
+            themePriority: state.priority,
+            listenDevice: state.listenDevice,
+            listenOff: state.listenOff
+        }
+    }
+
     /// Take the stored values from app settings ``d``.
     function load(d) {
         state.organizationName = d.organizationName || ""
         state.ccli = d.ccliLicenceNumber || ""
         // Always all three, in the order kept (AppSettings normalises it).
         state.priority = Array.from(d.themePriority)
+        state.listenDevice = d.listenDevice || ""
+        state.listenOff = !!d.listenOff
         state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)
         state.hiddenTabs = LibraryTabs.hidden(state.session.libraryTabLayout.hiddenTabs)
         state.tabsShown = Math.min(state.session.libraryTabLayout.tabsShown, state.tabOrder.length)

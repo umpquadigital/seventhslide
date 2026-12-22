@@ -8,8 +8,9 @@ import SeventhSlide
 // which of the program's outputs drives each of the machine's destinations
 // (set up in Settings › Signage), and which of the machine's own devices
 // shows each live source the program names that wants one. Both open as
-// they were last sent to it (never sent there: each destination takes the
-// output in its place, in order), and are kept for the program on the
+// they were last sent to it (never sent there: each destination with a
+// picture takes the output in its place, in order, and a sound device the
+// first output), and are kept for the program on the
 // machine as it is sent, so the next Send and automatic sending show it the
 // same way. Replacing what another computer sent it says so first.
 AppDialog {
@@ -112,6 +113,8 @@ AppDialog {
                 required property var modelData
                 label: destRow.modelData.type === "ndi" ? qsTr("%1 (NDI)").arg(destRow.modelData.name)
                      : destRow.modelData.type === "bmd" ? qsTr("%1 (DeckLink)").arg(destRow.modelData.name)
+                     : destRow.modelData.type === "srt" ? qsTr("%1 (SRT)").arg(destRow.modelData.name)
+                     : destRow.modelData.type === "audio" ? qsTr("%1 (sound device)").arg(destRow.modelData.name)
                      : String(destRow.modelData.name)
 
                 OptionField {

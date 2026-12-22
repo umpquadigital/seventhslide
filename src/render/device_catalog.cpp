@@ -1,5 +1,6 @@
 #include <seventhslide/render/device_catalog.hpp>
 
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 
@@ -414,6 +415,14 @@ QString DeviceCatalog::target_label(const Destination& d) const
     case DestinationKind::Window:
         // Nothing to pick: it opens where the operator last left it.
         return QStringLiteral("Window");
+    case DestinationKind::Audio:
+        if (device_watch_ != nullptr) {
+            if (const auto device = device_watch_->find(d.target_key.toStdString())) {
+                return QString::fromStdString(device->name);
+            }
+        }
+        // Unplugged, or not looked for yet: the name it had when picked.
+        return d.label.isEmpty() ? d.target_key : d.label;
     }
     return {};
 }
@@ -451,6 +460,10 @@ bool DeviceCatalog::target_missing(const Destination& d) const
         return !stream::srt_supported();
     case DestinationKind::Window:
         return false;
+    case DestinationKind::Audio:
+        return d.target_key.isEmpty()
+               || (device_watch_ != nullptr && device_watch_->generation() > 0
+                   && !device_watch_->find(d.target_key.toStdString()));
     }
     return false;
 }

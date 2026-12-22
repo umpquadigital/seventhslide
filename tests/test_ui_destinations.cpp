@@ -244,6 +244,23 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
         open_and_close(QStringLiteral("1080p59.94"), "bmdmode", "mode");
     }
 
+    SECTION("sound device: a device, its channels and a delay")
+    {
+        QVariantMap dest = fake("audio");
+        dest.insert(QStringLiteral("sound"), QVariantMap{{QStringLiteral("first"), 0},
+                                                         {QStringLiteral("channels"), 2},
+                                                         {QStringLiteral("mono"), false},
+                                                         {QStringLiteral("delayMs"), 0}});
+        tab.show({dest}, QStringLiteral("d1"));
+        CHECK(shown("Device"));
+        CHECK(shown("Channels"));
+        CHECK(shown("Mono"));
+        CHECK(shown("Delay"));
+        CHECK_FALSE(shown("Monitor"));
+        CHECK_FALSE(shown("Video mode"));
+        open_and_close(QStringLiteral("Screen One"), "sound", "dev");
+    }
+
     SECTION("NDI has no picker")
     {
         tab.show({fake("ndi")}, QStringLiteral("d1"));
@@ -342,6 +359,9 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         {"setDestinationBmdMode", QStringLiteral("k"), false, true},
         {"setDestinationCamera", QStringLiteral("k"), false, true},
         {"setDestinationAudioDevice", QStringLiteral("k"), false, true},
+        {"setDestinationSoundDevice", QStringLiteral("k"), false, true},
+        // A change of channels or delay is read back as the host took it.
+        {"setDestinationSoundLayout", QVariantMap{{QStringLiteral("delayMs"), 40}}, true, false},
     };
     const QVariantList fake_list{fake("display")};
     const QVariantList fake_devices{QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")},

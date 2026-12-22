@@ -32,6 +32,13 @@ inline constexpr std::string_view k_setting_ndi_transport = "ndi_transport";
 inline constexpr std::string_view k_setting_sync_pause_live = "sync_pause_live";
 /// How long the Controller's Fade takes (Transition's menu), in ms.
 inline constexpr std::string_view k_setting_take_fade_ms = "take_fade_ms";
+/// The sound device Listen plays on; empty for the system's default.
+inline constexpr std::string_view k_setting_listen_device = "listen_device";
+/// That device's name when it was chosen, shown while it is unplugged.
+inline constexpr std::string_view k_setting_listen_device_name = "listen_device_name";
+/// Whether Listen plays nowhere (default off). Kept apart from the device,
+/// so the device chosen is still there when Listen is turned back on.
+inline constexpr std::string_view k_setting_listen_off = "listen_off";
 
 /// The take's Fade: half a second until set, and from a tenth of a second
 /// to ten seconds.
@@ -96,6 +103,13 @@ struct MachineSettings {
     /// (Transition's menu, which also offers Cut). It suits this room's
     /// operator, not the library.
     int take_fade_ms = k_default_take_fade_ms;
+    /// Where the Audio Mixer's Listen plays: the system's default device
+    /// (empty), one chosen by its id, or nowhere. A device chosen that is
+    /// not there leaves Listen silent; it never falls back to the default.
+    /// The headphones are this room's, not the library's.
+    std::string listen_device;
+    std::string listen_device_name;
+    bool listen_off = false;
 
     /// Setting key -> JSON value.
     [[nodiscard]] nlohmann::json to_json() const;

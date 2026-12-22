@@ -53,6 +53,7 @@
 #include "live_library_controller.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
@@ -72,6 +73,7 @@
 #include <QMetaObject>
 #include <QStringList>
 #include <QThreadPool>
+#include <QTimer>
 
 #include <filesystem>
 #include <optional>
@@ -170,6 +172,12 @@ SessionFacade::SessionFacade(QObject* parent)
 
 SessionFacade::~SessionFacade()
 {
+    // Its thread tells this object of changes: it stops first, and the
+    // output host, which outlives this, lets go of it.
+    if (auto* host = library_engine_->output_host(); host != nullptr) {
+        host->set_device_watch(nullptr);
+    }
+    device_watch_.reset();
     // A copy still coming in has nowhere to land.
     slide_edit_->set_background_copier(nullptr);
     // The clock stops before the players it reads are taken down.
@@ -180,11 +188,127 @@ SessionFacade::~SessionFacade()
 
 void SessionFacade::start_listen_device()
 {
-    if (audio_->start()) {
+    listen_on_device_ = true;
+    const auto listen = listen_choice();
+    if (audio_->start(listen)) {
         qInfo("SeventhSlide: Listen plays on %s", audio_->device_name().c_str());
+    } else if (listen.off) {
+        qInfo("SeventhSlide: Listen is off; the mixer runs on its timer");
     } else {
         qWarning("SeventhSlide: no sound device opened; the mixer runs on its timer");
     }
+    // A device unplugged, or whose sound server has gone, stops asking
+    // without a word: the engine notices, and this reads it every second.
+    auto* poll = new QTimer(this);
+    connect(poll, &QTimer::timeout, this, &SessionFacade::refresh_listen);
+    poll->start(1000);
+    refresh_listen();
+}
+
+void SessionFacade::watch_sound_devices(std::unique_ptr<audio::DeviceWatch> watch)
+{
+    // The one before stops before the next is kept.
+    auto* host = library_engine_->output_host();
+    if (host != nullptr) {
+        host->set_device_watch(nullptr);
+    }
+    device_watch_.reset();
+    device_watch_ = std::move(watch);
+    if (!device_watch_) {
+        return;
+    }
+    // The sound-device destinations are named and found by what it lists.
+    if (host != nullptr) {
+        host->set_device_watch(device_watch_.get());
+    }
+    // Told on the watch's thread, so passed to this one. The watch goes
+    // before this object does, so nothing is posted to it once gone.
+    device_watch_->set_on_change([this] {
+        QMetaObject::invokeMethod(this, [this] { on_sound_devices_changed(); },
+                                  Qt::QueuedConnection);
+    });
+    // A first listing done before the call was set is not told.
+    if (device_watch_->generation() != 0) {
+        on_sound_devices_changed();
+    }
+}
+
+void SessionFacade::on_sound_devices_changed()
+{
+    // A device plugged back in, or its sound server back, plays again. Off,
+    // or before main() asked for a device, the engine opens none.
+    if (listen_on_device_) {
+        audio_->retry_listen_device();
+    }
+    // And so do the destinations' sound devices.
+    if (auto* host = library_engine_->output_host(); host != nullptr) {
+        host->retry_sounds();
+    }
+    refresh_listen();
+    emit listenDevicesChanged();
+}
+
+void SessionFacade::refresh_listen()
+{
+    const bool playing = audio_->listen_playing();
+    const QString name = playing ? QString::fromStdString(audio_->device_name()) : QString();
+    if (playing == listen_playing_ && name == listen_device_name_) {
+        return;
+    }
+    listen_playing_ = playing;
+    listen_device_name_ = name;
+    emit listenChanged();
+}
+
+QString SessionFacade::listenDeviceKey() const
+{
+    const auto listen = listen_choice();
+    if (listen.off) {
+        return {};
+    }
+    if (!listen.key.empty() || !device_watch_) {
+        return QString::fromStdString(listen.key);
+    }
+    for (const auto& device : device_watch_->devices()) {
+        if (device.is_default) {
+            return QString::fromStdString(device.id);
+        }
+    }
+    return {};
+}
+
+audio::ListenDevice SessionFacade::listen_choice() const
+{
+    const auto& settings = open_library_.machine_settings();
+    return {.off = settings.listen_off, .key = settings.listen_device};
+}
+
+QVariantList SessionFacade::listenDevices() const
+{
+    const auto row = [](const QString& key, const QString& label) {
+        return QVariantMap{{QStringLiteral("key"), key}, {QStringLiteral("label"), label}};
+    };
+    QVariantList rows{row({}, tr("System default"))};
+    const auto& settings = open_library_.machine_settings();
+    const auto& chosen = settings.listen_device;
+    bool found = chosen.empty();
+    if (device_watch_) {
+        for (const auto& device : device_watch_->devices()) {
+            const auto& name = device.name.empty() ? device.id : device.name;
+            rows.append(row(QString::fromStdString(device.id), QString::fromStdString(name)));
+            found = found || device.id == chosen;
+        }
+    }
+    // Kept as chosen, and silent until it is back.
+    if (!found) {
+        const auto& name = settings.listen_device_name.empty() ? chosen : settings.listen_device_name;
+        rows.append(row(QString::fromStdString(chosen),
+                        tr("%1 (not connected)").arg(QString::fromStdString(name))));
+    }
+    auto off = row({}, tr("Off"));
+    off.insert(QStringLiteral("off"), true);
+    rows.append(off);
+    return rows;
 }
 
 db::SongRepository* SessionFacade::song_repo() noexcept
@@ -588,13 +712,18 @@ void SessionFacade::set_pointer_confinement(std::unique_ptr<PointerConfinement> 
 void SessionFacade::set_output_host(render::OutputWindowHost* host)
 {
     auto& show = *library_console_;
-    if (show.engine().output_host() == host) {
+    auto* before = show.engine().output_host();
+    if (before == host) {
         return;
+    }
+    if (before != nullptr) {
+        before->set_device_watch(nullptr);
     }
     show.set_output_host(host);
     if (host == nullptr) {
         return;
     }
+    host->set_device_watch(device_watch_.get());
     if (ready_) {
         show.load_output_destinations();
     }
@@ -1099,6 +1228,8 @@ constexpr QmlField k_machine_setting_fields[] = {
     {"remoteEnabled", model::k_setting_remote_enabled},
     {"remotePin", model::k_setting_remote_pin},
     {"remotePort", model::k_setting_remote_port},
+    {"listenDevice", model::k_setting_listen_device},
+    {"listenOff", model::k_setting_listen_off},
 };
 
 }  // namespace
@@ -1121,15 +1252,30 @@ try {
     auto machine = open_library_.machine_settings().to_json();
     apply_qml_fields(machine, fields, k_machine_setting_fields);
     auto next_machine = model::MachineSettings::from_json(machine);
-    if (next_machine.remote_pin != open_library_.machine_settings().remote_pin
-        && !model::remote_pin_allowed(next_machine.remote_pin)) {
+    const auto& was = open_library_.machine_settings();
+    if (next_machine.remote_pin != was.remote_pin && !model::remote_pin_allowed(next_machine.remote_pin)) {
         return tr("The web remote's PIN needs six digits or more. Leave it blank for none.");
     }
-    if (next_machine != open_library_.machine_settings()
-        && !open_library_.save_machine_settings(std::move(next_machine))) {
+    const bool listen_changed = next_machine.listen_device != was.listen_device
+                                || next_machine.listen_off != was.listen_off;
+    // The device's name kept with its id, to show while it is unplugged.
+    if (next_machine.listen_device != was.listen_device) {
+        const auto device = device_watch_ ? device_watch_->find(next_machine.listen_device) : std::nullopt;
+        next_machine.listen_device_name = device ? device->name : std::string();
+    }
+    if (next_machine != was && !open_library_.save_machine_settings(std::move(next_machine))) {
         const auto* store = open_library_.machine_store();
         return tr("Could not save this computer's settings to %1")
             .arg(store ? QString::fromStdString(store->file().string()) : QString());
+    }
+    // Listen moves at once, once main() has asked for a device: until then
+    // the mixer keeps to its timer (tests).
+    if (listen_changed && listen_on_device_) {
+        audio_->set_listen_device(listen_choice());
+    }
+    refresh_listen();
+    if (listen_changed) {
+        emit listenDevicesChanged();
     }
 
     auto& settings = open_library_.settings();

@@ -21,4 +21,9 @@ QVariantMap DestinationText::kind(const QString& type)
         render::destination_kind_from_name(type).value_or(render::DestinationKind::Display));
 }
 
+QVariantList DestinationText::soundChannels(int device_channels)
+{
+    return sound_channel_rows(device_channels);
+}
+
 } // namespace seventhslide::app

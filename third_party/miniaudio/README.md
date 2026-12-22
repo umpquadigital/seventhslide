@@ -3,9 +3,10 @@
 David Reid's miniaudio: `miniaudio.h`, unmodified, compiled once by
 `miniaudio.cpp`. SeventhSlide uses its device I/O only (decoding, encoding,
 the node graph and its engine are compiled out): the Listen device the
-Audio Mixer plays on (`src/audio/audio_engine.cpp`), and later the sound
-devices window outputs play on. Backends such as PulseAudio, ALSA and JACK
-are loaded at run time; none is linked.
+Audio Mixer plays on (`src/audio/audio_engine.cpp`), the sound devices
+outputs play on (`src/audio/device_sink.cpp`), and the listing that watches
+for devices coming and going (`src/audio/device_watch.cpp`). Backends such
+as PulseAudio, ALSA and JACK are loaded at run time; none is linked.
 
 ## Licence
 

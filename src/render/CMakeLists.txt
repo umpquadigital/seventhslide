@@ -70,6 +70,7 @@ add_library(seventhslide_render STATIC
     scene_compositor.cpp
     scene_presenter.cpp
     shape_painter.cpp
+    sound_device_sink.cpp
     srt_output.cpp
     static_assets.cpp
     text_painter.cpp
@@ -114,6 +115,7 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/scene_compositor.hpp
     include/seventhslide/render/scene_presenter.hpp
     include/seventhslide/render/shape_painter.hpp
+    include/seventhslide/render/sound_device_sink.hpp
     include/seventhslide/render/srt_output.hpp
     include/seventhslide/render/static_assets.hpp
     include/seventhslide/render/text_painter.hpp

@@ -50,6 +50,9 @@ nlohmann::json MachineSettings::to_json() const
     j[std::string(k_setting_sync_pause_live)] = sync_pause_live;
     j[std::string(k_setting_ndi_transport)] = std::string(ndi_transport_key(ndi_transport));
     j[std::string(k_setting_take_fade_ms)] = take_fade_ms;
+    j[std::string(k_setting_listen_device)] = listen_device;
+    j[std::string(k_setting_listen_device_name)] = listen_device_name;
+    j[std::string(k_setting_listen_off)] = listen_off;
     return j;
 }
 
@@ -69,6 +72,10 @@ MachineSettings MachineSettings::from_json(const nlohmann::json& j)
         ndi_transport_from_key(util::trim(json::str_or(j, k_setting_ndi_transport.data())));
     s.take_fade_ms = normalize_take_fade_ms(
         json::int_or(j, k_setting_take_fade_ms.data(), k_default_take_fade_ms));
+    // A device's id is the system's own, kept as it was given.
+    s.listen_device = json::str_or(j, k_setting_listen_device.data());
+    s.listen_device_name = json::str_or(j, k_setting_listen_device_name.data());
+    s.listen_off = json::bool_or(j, k_setting_listen_off.data(), false);
     return s;
 }
 

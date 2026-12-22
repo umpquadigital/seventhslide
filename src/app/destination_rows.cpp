@@ -161,6 +161,11 @@ QVariantMap destination_kind_row(render::DestinationKind kind)
         hint = words("A window to move and resize on the desktop");
         icon = QStringLiteral("window");
         break;
+    case render::DestinationKind::Audio:
+        label = words("Sound device");
+        hint = words("Its sound alone, on a sound card or audio interface");
+        icon = QStringLiteral("audio");
+        break;
     case render::DestinationKind::Ndi:
         label = words("NDI");
         hint = words("Send over the network");
@@ -283,7 +288,11 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
         break;
     case render::DestinationKind::Ndi:
     case render::DestinationKind::Vcam:
+    case render::DestinationKind::Audio:
         break;
+    }
+    if (render::destination_kind_has_sound_device(d.kind)) {
+        m.insert(QStringLiteral("sound"), sound_layout_row(d.sound));
     }
     m.insert(QStringLiteral("conflictOutput"), registry.conflict_output(d));
     return m;
@@ -326,8 +335,13 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             break;
         case render::DestinationKind::Display:
         case render::DestinationKind::Window:
-            m.insert(QStringLiteral("soundPlaying"), host.display_sound_playing(d.id));
+        case render::DestinationKind::Audio: {
+            const auto sound = host.sound_state(d.id);
+            m.insert(QStringLiteral("soundPlaying"), sound.playing);
+            m.insert(QStringLiteral("deviceChannels"), sound.device_channels);
+            m.insert(QStringLiteral("soundFits"), sound.fits);
             break;
+        }
         case render::DestinationKind::Vcam:
             break;
         case render::DestinationKind::Srt:
@@ -497,7 +511,7 @@ QSet<QString> name_words(const QString& name)
 }  // namespace
 
 QVariantList sound_device_rows(const QString& screen_label,
-                               const std::vector<audio::DeviceInfo>& devices)
+                               const std::vector<audio::DeviceInfo>& devices, bool with_none)
 {
     // A screen does not say which sound device is its own; one whose name
     // shares words with the screen's (its model, "HDMI") is likeliest.
@@ -519,13 +533,70 @@ QVariantList sound_device_rows(const QString& screen_label,
                      [](const Ranked& a, const Ranked& b) { return a.shared > b.shared; });
     QVariantList out;
     // "None": the view names it.
-    out.push_back(QVariantMap{{QStringLiteral("key"), QString()},
-                              {QStringLiteral("label"), QString()},
-                              {QStringLiteral("suggested"), false}});
+    if (with_none) {
+        out.push_back(QVariantMap{{QStringLiteral("key"), QString()},
+                                  {QStringLiteral("label"), QString()},
+                                  {QStringLiteral("suggested"), false}});
+    }
     for (const auto& r : ranked) {
         out.push_back(QVariantMap{{QStringLiteral("key"), QString::fromStdString(r.device->id)},
                                   {QStringLiteral("label"), QString::fromStdString(r.device->name)},
                                   {QStringLiteral("suggested"), r.shared > 0}});
+    }
+    return out;
+}
+
+QVariantMap sound_layout_row(const audio::SoundLayout& layout)
+{
+    return {{QStringLiteral("first"), layout.first_channel},
+            {QStringLiteral("channels"), layout.channels},
+            {QStringLiteral("mono"), layout.mono},
+            {QStringLiteral("delayMs"), layout.delay_ms}};
+}
+
+std::optional<audio::SoundLayout> sound_layout_from(const QVariantMap& changes,
+                                                    audio::SoundLayout base)
+{
+    const auto number = [&changes](const char* key, int& into) {
+        const QVariant v = changes.value(QLatin1String(key));
+        if (!v.isValid()) {
+            return true;
+        }
+        bool ok = false;
+        into = v.toInt(&ok);
+        return ok;
+    };
+    if (!number("first", base.first_channel) || !number("channels", base.channels)
+        || !number("delayMs", base.delay_ms)) {
+        return std::nullopt;
+    }
+    if (const QVariant mono = changes.value(QStringLiteral("mono")); mono.isValid()) {
+        if (mono.typeId() != QMetaType::Bool) {
+            return std::nullopt;
+        }
+        base.mono = mono.toBool();
+    }
+    return base.normalized();
+}
+
+QVariantList sound_channel_rows(int device_channels)
+{
+    // Not known until its device opens: as many as most interfaces have.
+    const int count = device_channels > 0 ? device_channels : 8;
+    QVariantList out;
+    const auto row = [&out](int first, int channels, const QString& label) {
+        out.push_back(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("%1:%2").arg(first).arg(channels)},
+            {QStringLiteral("first"), first},
+            {QStringLiteral("channels"), channels},
+            {QStringLiteral("label"), label}});
+    };
+    for (int first = 0; first == 0 || first + 2 <= count; first += 2) {
+        row(first, 2,
+            QCoreApplication::translate("DestinationRows", "Channels %1–%2").arg(first + 1).arg(first + 2));
+    }
+    for (int first = 0; first < count; ++first) {
+        row(first, 1, QCoreApplication::translate("DestinationRows", "Channel %1").arg(first + 1));
     }
     return out;
 }

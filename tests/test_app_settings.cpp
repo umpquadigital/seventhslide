@@ -135,6 +135,33 @@ TEST_CASE("MachineSettings keep the NDI transport, Automatic unless picked", "[m
             == NdiTransport::Automatic);
 }
 
+TEST_CASE("MachineSettings keep where Listen plays, the system's default until picked",
+          "[model]")
+{
+    // Never set (an older file, or a library's app settings): the default
+    // device, Listen on.
+    const auto unset = MachineSettings::from_json(nlohmann::json::object());
+    CHECK(unset.listen_device.empty());
+    CHECK_FALSE(unset.listen_off);
+    CHECK(MachineSettings{}.to_json()["listen_device"] == "");
+    CHECK(MachineSettings{}.to_json()["listen_off"] == false);
+
+    // Turned off, the device chosen is kept for when it is turned back on.
+    MachineSettings s;
+    s.listen_device = "alsa_output.usb-Focusrite_Scarlett_2i2-00.analog-stereo";
+    s.listen_off = true;
+    const auto j = s.to_json();
+    CHECK(j["listen_device"] == s.listen_device);
+    CHECK(j["listen_off"] == true);
+    CHECK(MachineSettings::from_json(j) == s);
+
+    // Anything else reads as the default.
+    const auto bad = MachineSettings::from_json(
+        nlohmann::json{{"listen_device", 4}, {"listen_off", "yes"}});
+    CHECK(bad.listen_device.empty());
+    CHECK_FALSE(bad.listen_off);
+}
+
 TEST_CASE("Library and machine settings keep to their own keys", "[model]")
 {
     // A library's settings never carry the remote's, and the remote's never

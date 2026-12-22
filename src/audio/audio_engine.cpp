@@ -17,45 +17,16 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-/// A device whose callback has been quiet this long has stopped (unplugged,
-/// its sound server gone): the timer keeps the mixer's time until it is back.
-/// At least three of the device's own periods, for a device that asks
-/// seldom (Bluetooth, a large ALSA buffer).
-constexpr auto k_device_stall = std::chrono::milliseconds(100);
-constexpr int k_stall_periods = 3;
-
-std::int64_t now_ns()
-{
-    return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch())
-        .count();
-}
-
 } // namespace
 
 struct AudioEngine::Impl {
     Impl(Mixer& m, Backend b)
         : mixer(m)
-        , backend(b)
+        , context(b)
     {
     }
 
-    /// The sound system, opened the first time a device is wanted.
-    bool ensure_context()
-    {
-        if (!context_tried) {
-            context_tried = true;
-            context_ok = ma::init_context(context, backend);
-        }
-        return context_ok;
-    }
-
-    ~Impl()
-    {
-        stop();
-        if (context_ok) {
-            ma_context_uninit(&context);
-        }
-    }
+    ~Impl() { stop(); }
 
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
@@ -90,10 +61,21 @@ struct AudioEngine::Impl {
         lock.unlock();
     }
 
-    /// The device asks for ``frames``; the mixer makes whole blocks.
+    /// The device asks for ``frames``; the mixer makes whole blocks. Silence
+    /// while the gate is shut: the timer mixes then.
     void pull(float* out, std::size_t frames)
     {
-        last_device_pull_ns = now_ns();
+        if (!device_live.load()) {
+            std::fill_n(out, frames * k_channels, 0.0f);
+            return;
+        }
+        // Back from a stall the timer covered: the block part played then is
+        // old, and the timer has moved on past it.
+        const auto now = ma::now_ns();
+        if (now - last_device_pull_ns.load() > stall_ns.load()) {
+            block_left = 0;
+        }
+        last_device_pull_ns = now;
         while (frames > 0) {
             if (block_left == 0) {
                 mix(block.data(), k_block_frames);
@@ -114,35 +96,64 @@ struct AudioEngine::Impl {
         static_cast<Impl*>(device->pUserData)->pull(static_cast<float*>(output), frames);
     }
 
-    bool start_device()
+    /// Open and start ``listen``'s device, and hand it the time. The gate
+    /// stays shut until it has started, so the timer mixes meanwhile, and
+    /// what a device asks for as it starts (PulseAudio fills its buffer) is
+    /// silence rather than blocks the timer makes too.
+    bool open_device(const ListenDevice& listen)
     {
-        if (!ensure_context()) {
+        if (listen.off) {
             return false;
         }
-        ma_device_config config = ma::playback_config(context);
+        ma_device_id chosen{};
+        if (!listen.key.empty() && !context.find(listen.key, chosen)) {
+            return false;
+        }
+        ma_context* ctx = context.get();
+        if (ctx == nullptr) {
+            return false;
+        }
+        ma_device_config config = ma::playback_config(*ctx);
+        if (!listen.key.empty()) {
+            config.playback.pDeviceID = &chosen;
+        }
         config.dataCallback = &Impl::on_device_data;
         config.pUserData = this;
         block_left = 0;
-        if (ma_device_init(&context, &config, &device) != MA_SUCCESS) {
+        if (ma_device_init(ctx, &config, &device) != MA_SUCCESS) {
             return false;
         }
-        // Counted as live from now, so the timer does not step in while the
-        // device opens.
-        last_device_pull_ns = now_ns();
         if (ma_device_start(&device) != MA_SUCCESS) {
             ma_device_uninit(&device);
             return false;
         }
-        // How quiet the device may be before the timer steps in.
-        const auto period_ns = static_cast<std::int64_t>(device.playback.internalPeriodSizeInFrames)
-                             * 1'000'000'000
-                             / std::max<std::int64_t>(device.playback.internalSampleRate, 1);
-        stall_ns = std::max<std::int64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(k_device_stall).count(),
-            k_stall_periods * period_ns);
         device_ok = true;
         name = device.playback.name;
+        stall_ns = ma::stall_ns(device);
+        // Counted as live from now, so the timer does not step in before the
+        // device first asks. Set before the gate opens: the timer reads the
+        // gate first, so once it sees it open it sees this too.
+        last_device_pull_ns = ma::now_ns();
+        device_live = true;
         return true;
+    }
+
+    /// Shut the gate, so the timer takes the time at its next tick, then
+    /// close the device.
+    void close_device()
+    {
+        device_live = false;
+        if (device_ok) {
+            ma_device_uninit(&device);
+            device_ok = false;
+        }
+        name.clear();
+    }
+
+    [[nodiscard]] bool device_playing() const
+    {
+        return device_ok && device_live.load()
+            && ma::now_ns() - last_device_pull_ns.load() <= stall_ns.load();
     }
 
     /// The timer runs whenever the engine does. With no device it is the
@@ -158,8 +169,11 @@ struct AudioEngine::Impl {
             std::array<float, k_block_frames * k_channels> discard{};
             auto next = Clock::now();
             while (!timer_stop) {
-                const auto quiet = now_ns() - last_device_pull_ns.load();
-                if (!device_ok || quiet > stall_ns.load()) {
+                // The gate before the time: once it reads open, the time
+                // the device opened at is seen too.
+                const bool live = device_live.load();
+                const auto quiet = ma::now_ns() - last_device_pull_ns.load();
+                if (!live || quiet > stall_ns.load()) {
                     mix(discard.data(), k_block_frames);
                 }
                 next += period;
@@ -175,15 +189,11 @@ struct AudioEngine::Impl {
 
     void stop()
     {
-        if (device_ok) {
-            ma_device_uninit(&device);
-            device_ok = false;
-        }
+        close_device();
         if (timer.joinable()) {
             timer_stop = true;
             timer.join();
         }
-        name.clear();
     }
 
     Mixer& mixer;
@@ -191,16 +201,18 @@ struct AudioEngine::Impl {
     /// lock; a block holds it while it mixes them.
     std::mutex others_mu;
     std::vector<Mixer*> others;
-    const Backend backend;
-    bool context_tried = false;
-    bool context_ok = false;
-    ma_context context{};
-    /// Read by the timer thread.
-    std::atomic<bool> device_ok{false};
-    std::atomic<std::int64_t> last_device_pull_ns{0};
-    std::atomic<std::int64_t> stall_ns{0};
+    /// The sound system, opened the first time a device is wanted.
+    ma::Context context;
+    /// Where Listen is wanted. The app's thread only, as is the device.
+    ListenDevice wanted{.off = true};
+    bool device_ok = false;
     ma_device device{};
     std::string name;
+    /// The gate: the device mixes while it is open, the timer while it is
+    /// shut. Set on the app's thread, read on the device's and the timer's.
+    std::atomic<bool> device_live{false};
+    std::atomic<std::int64_t> last_device_pull_ns{0};
+    std::atomic<std::int64_t> stall_ns{0};
     std::thread timer;
     std::atomic<bool> timer_stop{false};
     /// The block the device is part way through. The clock's thread only.
@@ -218,10 +230,11 @@ AudioEngine::~AudioEngine()
     impl_->stop();
 }
 
-bool AudioEngine::start()
+bool AudioEngine::start(const ListenDevice& listen)
 {
     impl_->stop();
-    const bool on_device = impl_->start_device();
+    impl_->wanted = listen;
+    const bool on_device = impl_->open_device(listen);
     impl_->start_timer();
     return on_device;
 }
@@ -229,6 +242,7 @@ bool AudioEngine::start()
 void AudioEngine::start_timer()
 {
     impl_->stop();
+    impl_->wanted = ListenDevice{.off = true};
     impl_->start_timer();
 }
 
@@ -240,6 +254,30 @@ void AudioEngine::stop()
 bool AudioEngine::running() const noexcept
 {
     return impl_->timer.joinable();
+}
+
+void AudioEngine::set_listen_device(const ListenDevice& listen)
+{
+    if (!running()) {
+        return;
+    }
+    impl_->wanted = listen;
+    impl_->close_device();
+    (void)impl_->open_device(listen);
+}
+
+bool AudioEngine::listen_playing() const
+{
+    return impl_->device_playing();
+}
+
+bool AudioEngine::retry_listen_device()
+{
+    if (!running() || impl_->wanted.off || impl_->device_playing()) {
+        return impl_->device_playing();
+    }
+    impl_->close_device();
+    return impl_->open_device(impl_->wanted);
 }
 
 void AudioEngine::stop_device_for_tests()

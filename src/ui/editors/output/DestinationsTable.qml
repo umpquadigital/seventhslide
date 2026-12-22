@@ -13,8 +13,10 @@ import SeventhSlide
 // types its editor has, saying why one cannot be used. On the left of the
 // well the destinations, each with its type, and a switch to stop sending to
 // it without losing its setup. On the right, under its type, the
-// settings of the one selected (display, NDI, virtual camera, Blackmagic) and
-// its format (the size it is sent at; an NDI source can be sound alone).
+// settings of the one selected (display, NDI, virtual camera, Blackmagic,
+// SRT, sound device), its sound (DestinationSoundRows for one on a device of
+// its own) and its format (the size it is sent at; an NDI source can be sound
+// alone).
 // What only this computer's own have (Live, the NDI transport, a window
 // closed) shows while they are (``dialog.local``).
 //
@@ -434,10 +436,10 @@ Item {
                                 controlW: panel.controlW
                             }
 
-                            // Its sound: a display's or window's own sound
-                            // device, or the output's mix sent with the
-                            // picture (NDI, Blackmagic, a virtual camera's
-                            // microphone).
+                            // Its sound: on a sound device of its own (a
+                            // sound device's, a display's or a window's), or
+                            // the output's mix sent with the picture (NDI,
+                            // Blackmagic, a virtual camera's microphone).
                             GroupHeading {
                                 visible: panel.dialog.destHasSoundDevice(panel.dest)
                                          || !!(panel.dest && panel.dest.audioCapable)
@@ -448,17 +450,16 @@ Item {
                                          || !!(panel.dest && panel.dest.audioCapable)
                                 width: parent.width
 
-                                SettingRow {
+                                DestinationSoundRows {
                                     visible: panel.dialog.destHasSoundDevice(panel.dest)
-                                    label: qsTr("Sound")
-                                    DestinationPicker {
-                                        width: panel.controlW
-                                        dialog: panel.dialog
-                                        dest: panel.dest
-                                        menuKind: "sound"
-                                        valueText: panel.dialog.destSoundLabel(panel.dest)
-                                        currentKey: (panel.dest && panel.dest.audioDevice) || ""
-                                    }
+                                    width: parent.width
+                                    dialog: panel.dialog
+                                    dest: panel.dest
+                                    controlW: panel.controlW
+                                    // This computer's Listen: a machine's
+                                    // destinations play on another computer.
+                                    listenDeviceKey: panel.dialog.local && panel.dialog.session
+                                                     ? panel.dialog.session.listenDeviceKey : ""
                                 }
                                 // Sound alone is the sound: on while it is.
                                 SettingRow {
@@ -597,6 +598,14 @@ Item {
                                 visible: panel.destType === "display" && !!panel.dest.missing
                                          && !!panel.dest.enabled
                                 text: qsTr("The monitor picked is not connected.")
+                                color: Style.textWarning
+                            }
+                            Note {
+                                visible: panel.destType === "audio" && !!panel.dest.missing
+                                         && !!panel.dest.enabled
+                                text: panel.dest && panel.dest.targetKey
+                                      ? qsTr("The sound device picked is not connected. It plays once it is back.")
+                                      : qsTr("Choose the sound device it plays on.")
                                 color: Style.textWarning
                             }
                             Note {
