@@ -138,6 +138,11 @@ public:
     /// extras that playback, an image folder's place and a Bible's chrome
     /// write do not change it.
     [[nodiscard]] std::uint64_t build_id() const noexcept { return build_id_; }
+    /// Names the content this runtime holds: new each time content is built
+    /// from the start here (sent, sent again, cleared), kept by a refresh and
+    /// by moving within it, and unique across runtimes, so a take, which swaps
+    /// two runtimes, moves it with the content. 0 before anything was built.
+    [[nodiscard]] std::uint64_t arrival() const noexcept { return arrival_; }
 
     [[nodiscard]] const PlayerController& player() const noexcept { return player_; }
     [[nodiscard]] PlayerController& player() noexcept { return player_; }
@@ -320,6 +325,8 @@ private:
     std::uint64_t build_id_ = 0;
     /// Bumped by each build of new content (not a refresh of what is live).
     std::uint64_t content_run_ = 0;
+    /// What ``arrival`` names.
+    std::uint64_t arrival_ = 0;
     scene::SceneExtras scene_extras_;
 
     mutable FrameCache frame_cache_;

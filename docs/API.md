@@ -12,6 +12,8 @@ With it, a program can:
 - read the show's state: what is live, the current line, the open service,
   the outputs;
 - follow that state as it changes, over a WebSocket;
+- hear what happens as it happens: an item going live, a slide changing,
+  media ending;
 - run commands: go to the next slide, play a song, blank an output, change
   the open service;
 - search the library;
@@ -159,7 +161,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 | Scope | In Settings | Grants |
 |---|---|---|
-| `read` | Read | The schema, the state and the WebSocket's sections, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`). Every token has it. |
+| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`). Every token has it. |
 | `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Rundown | Changing services: adding, moving, linking and removing their items, and renaming and deleting a service. |
 
@@ -228,7 +230,8 @@ PIN, and may do what that page does and no more:
 
 - the commands the page sends, with only the arguments it sends them with,
   and only on the WebSocket;
-- every section on the WebSocket;
+- every section on the WebSocket, and no events: a `subscribe` that names
+  events rightly gets `forbidden`;
 - `hello`, `sign-in`, pictures, and the library lists the page shows, over
   HTTP: not services, nor a Bible's books, chapters and verses;
 - not `schema`, `state` or `commands` over HTTP.
@@ -449,7 +452,7 @@ needs a token, or the web remote's sign-in for the routes it uses
 |---|---|
 | `GET /api/v1/hello` | The version, the web remote's sign-in, and your token's scopes. |
 | `POST /api/v1/sign-in` | The web remote's: takes the PIN and sets the cookie. See [The web remote's PIN](#the-web-remotes-pin). |
-| `GET /api/v1/schema` | Every command and every section, as data. |
+| `GET /api/v1/schema` | Every command, every section and every event, as data. |
 | `GET /api/v1/state` | The whole state. |
 | `GET /api/v1/state/<section>` | One section of it. |
 | `POST /api/v1/commands/<name>` | Runs a command. |
@@ -484,14 +487,15 @@ token's scopes ([Scopes](#scopes)). With a wrong one, it is 401.
 
 ### `GET /api/v1/schema`
 
-The commands with their arguments, and the sections with their fields, with
-the types and descriptions that [Commands](#commands) and
-[Sections](#sections) below have.
+The commands with their arguments, the sections with their fields, and the
+events with the fields of their data, with the types and descriptions that
+[Commands](#commands), [Sections](#sections) and [Events](#events) below have.
 
 ```
 {"version": 1,
  "commands": [{"name", "description", "scope", "args": [{"name", "type", "required", "description", "values"}]}],
- "sections": [{"name", "description", "fields": [{"name", "type", "nullable", "description", "fields"}]}]}
+ "sections": [{"name", "description", "fields": [{"name", "type", "nullable", "description", "fields"}]}],
+ "events": [{"name", "description", "scope", "fields": [{"name", "type", "nullable", "description"}]}]}
 ```
 
 An argument has `values` only when it must be one of a few strings. A field
@@ -622,15 +626,24 @@ sections that changed, each whole. Put each in place of the one you had.
 Changes are gathered for up to 50 ms, so one patch can hold several. `rev`
 only goes up, and it can skip numbers.
 
-`ack`, once for each `cmd`:
+`ack`, once for each `cmd` and `subscribe`:
 
 ```json
 {"type": "ack", "id": "7", "ok": true}
 ```
 
-It has the `id` of the `cmd`. It has `data` when the command answers a
-question, and `error` and `code` when `ok` is false. The patch that shows
-what a command changed can come before its `ack` or after it.
+It has the `id` of the `cmd` or `subscribe`. It has `data` when the command
+answers a question, and `error` and `code` when `ok` is false. The patch that
+shows what a command changed can come before its `ack` or after it.
+
+`event`, when something happens that the connection subscribed to
+([Events](#events)):
+
+```json
+{"type": "event", "name": "item.live", "data": {"stack": "main", "content": "song", "title": "Amazing Grace", "item": "3f2a6c1e8b0d4f5a9c7e2b4d6f8a0c1e"}}
+```
+
+`name` is the event's, and `data` holds its fields.
 
 `tick`, every `tickSec` seconds:
 
@@ -655,6 +668,21 @@ what a command changed can come before its `ack` or after it.
 `id` is a string of your choice, to know the `ack` by. A number is not read:
 the `ack` then has an empty `id`. `args` may be left out when there are none.
 
+`subscribe` says which events to send the connection, by name
+([Events](#events)):
+
+```json
+{"type": "subscribe", "id": "8", "events": ["item.live", "slide.changed"]}
+```
+
+It is answered with an `ack` that has its `id`. `events` is all the
+connection hears from then on, in place of what it named before; `[]` stops
+them all. It is refused with `invalid_args` when `events` is missing or not
+a list of strings ("events must be a list of event names"), or names an
+event there is not (`No event is named "item.lived".`), and then with
+`forbidden` when the connection may not hear them. A refused `subscribe`
+changes nothing.
+
 `resync` asks for a `snapshot`:
 
 ```json
@@ -677,7 +705,8 @@ by themselves.
 When you have heard nothing for two and a half ticks, the connection is gone,
 even if your library still says it is open. Connect again, with your token
 and with `?tab=` to keep your tab, and start from the new `snapshot`. Commands that had no `ack`
-may or may not have run.
+may or may not have run. A new connection hears no events until it
+subscribes again, and is not sent those it missed.
 
 ## Commands
 
@@ -1433,6 +1462,183 @@ The picture folder that is cued.
 Fields: those of [`programImages`](#programimages).
 <!-- end of sections -->
 
+## Events
+
+Events tell a program what happens in the show as it happens: an item going
+live, a slide changing, a video ending. They are sent on the WebSocket, and
+only those the connection asks for. Each needs `read`, which every token
+has. The web remote is sent none.
+
+Ask for them by name, with `subscribe`
+([What a client sends](#what-a-client-sends)):
+
+```json
+{"type": "subscribe", "id": "8", "events": ["item.live", "slide.changed"]}
+```
+
+A connection hears no event until it subscribes. Each `subscribe` replaces
+the one before, and `[]` stops them all. There is no wildcard: the list
+below, and the schema's `events`, name them all. Each comes as an `event`
+message:
+
+```json
+{"type": "event", "name": "slide.changed", "data": {"stack": "main", "line": 3, "step": 0, "label": "c1"}}
+```
+
+**After the state.** An event comes after the patch that shows what it
+tells. When it arrives, the sections you hold show the show where the event
+left it, or later, and so does a read of the state over HTTP.
+
+**One change at a time.** An event says where a change left the show,
+compared with where it was before. The steps of one command, or of one sync,
+are not told apart: `rundown.play` with `line` raises `item.live` alone, and
+the line is in `program`. The data is read when the event is raised. Ids are
+those of the state ([Ids](#ids)); `content` is named as in `program`, and
+`item` is the item of the open service, or `null` for what was played from
+the library.
+
+**Order.** Within one change, events come in this order: `service.opened`,
+`rundown.changed`, then each stack, in the order of the `stacks` section
+(what is live on it: `item.live`, `stack.cleared` or `slide.changed`; then
+its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
+`stack.frozen`), then each output that is on (`output.blanked`, then
+`output.frozen`). `media.ended` comes on its own.
+
+| On the console, or through the API | Events |
+|---|---|
+| Next or previous slide, or the next build of one | `slide.changed` |
+| Next at the end of a deck, where nothing moves | none |
+| Auto-advance | `slide.changed` |
+| A section played from its divider on the console | `slide.changed` within an item, and `item.live` for each item it goes on to |
+| Anything sent to a stack without a Preview, or sent again | `item.live` |
+| The same, sent to a stack with a Preview | `item.cued` |
+| `rundown.play` | `item.live`, or `item.cued` on a stack with a Preview, with its `item`. Each item that plays with it is `item.live` on its stack, even one showing there already. |
+| `stack.take` | `item.live` for what was cued, and for each item that plays with it and was not showing already; `item.cued` for what went back to the Preview; `stack.blanked` when the two sides' blanks differ |
+| `stack.take` with nothing cued | `stack.cleared` of the program, then `item.cued` |
+| `stack.clear` | `stack.cleared` of that side; of the program, also `stack.blanked` and `stack.frozen` if they were on |
+| `show.clear` | `stack.cleared` for each side that held something, and the stacks' blanks and freezes lifted |
+| A stack's Preview switched off in Settings while something is cued | `stack.cleared` of the preview |
+| The next picture of a picture folder | `slide.changed`, its `line` the picture |
+| A video or sound played to its end | `media.ended`, never while it loops |
+| `show.blank`, `show.freeze` | `output.blanked` or `output.frozen` for each output that changed |
+| `output.blank`, `output.freeze`, `stack.blank`, `stack.freeze` | that event |
+| `show.clearBlankFreeze` | one for each output and stack that changed |
+| `service.open`, `service.close`, the open service deleted | `service.opened`, then `stack.cleared` for each side that held something, and the stacks' blanks and freezes lifted |
+| `service.open` of the service already open | no `service.opened`, but the stacks are cleared all the same |
+| The open service's items added, removed, moved, linked or edited, on the console or through the API | `rundown.changed`; a live item edited in place may add `slide.changed` |
+| A sync that changed any service, on another computer | the open service is opened again: as `service.open` of the service already open, and `rundown.changed` if its items differ |
+| The library closed, or another opened | `service.opened`, then the clears |
+
+These raise none: the open service renamed (`rundown` shows its name); the
+rundown read again and found the same (its media files replaced); themes, outputs, fonts or settings
+changed under what is live, unless a line had to move; a tab chosen; play,
+pause and seek; a web page's own navigation; a stack or an output added,
+removed, or switched on or off. A Preview's own blank (`stack.blank` with
+`"side": "preview"`) raises nothing until a take makes it the stack's blank.
+
+**Nothing is kept.** An event goes to the connections that listen for it
+when it is raised, and to no other. One that connects again has missed what
+happened meanwhile: start from its `snapshot`, and subscribe again.
+
+<!-- events: made by tools/api_docs.py -->
+
+### `item.live`
+
+Something new is live on a stack: sent there, taken from its Preview, or sent again. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack's id. |
+| `content` | string | What it is: song, bible, freeform, image, video, audio, web or live. |
+| `title` | string or null | Its title. |
+| `item` | string or null | The item of the open service it came from; null for one played from the library. |
+
+### `item.cued`
+
+Something new is cued in a stack's Preview: sent there, or sent back there by a take. Scope: `read`.
+
+Fields: those of [`item.live`](#itemlive).
+
+### `slide.changed`
+
+What is live on a stack went to another line, or another build of its slide. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack's id. |
+| `line` | int | The line, or the picture in a picture folder, counted from 0. |
+| `step` | int | The slide's build, counted from 0. |
+| `label` | string or null | The line's label, as v1, c2 or 3:16. |
+
+### `media.ended`
+
+A video or sound live on a stack played to its end. Never while it loops. Scope: `read`.
+
+Fields: those of [`item.live`](#itemlive).
+
+### `stack.cleared`
+
+A side of a stack that held something holds nothing. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack's id. |
+| `side` | string | Which side: program (what was live) or preview (what was cued). |
+
+### `stack.blanked`
+
+A stack's blank went on or off. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack's id. |
+| `blank` | bool | It is blank now. |
+
+### `stack.frozen`
+
+A stack's freeze went on or off. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stack` | string | The stack's id. |
+| `frozen` | bool | It is frozen now. |
+
+### `output.blanked`
+
+An output's blank went on or off. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `output` | string | The output's id. |
+| `blank` | bool | It is blank now. |
+
+### `output.frozen`
+
+An output's freeze went on or off. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `output` | string | The output's id. |
+| `frozen` | bool | It is frozen now. |
+
+### `service.opened`
+
+Another service is open, or none. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `service` | string or null | The service's id; null when none is open. |
+| `name` | string or null | Its name; null when none is open. |
+
+### `rundown.changed`
+
+The open service's items changed: added, removed, moved, linked or edited, here or on another computer. Scope: `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `service` | string | The open service's id. |
+<!-- end of events -->
+
 ## The library
 
 `GET /api/v1/library/<kind>` answers one page of a list:
@@ -1571,14 +1777,15 @@ a second. A request waits for its picture. When 512 are waiting, the next gets
 The version is in the path, `/api/v1/`, and in both `hello`s.
 
 In version 1, things are only added. A new release of the app can add
-commands, optional arguments, fields, sections, kinds of message, library
-lists and routes, error codes, and entries in `caps`. What is in this document
+commands, optional arguments, fields, sections, events, kinds of message,
+library lists and routes, error codes, and entries in `caps`. What is in this document
 keeps its name and its meaning. Renaming or removing anything, or changing
 what it means, makes version 2.
 
 So a client must:
 
-- ignore fields, sections, kinds of message and `caps` that it does not know;
+- ignore fields, sections, kinds of message and `caps` that it does not know
+  (a connection is sent only the events it named);
 - allow for a new value where a field names a kind of thing, such as
   `content`, an item's `type` or an error's `code`;
 - test an error by its `code`, not its words.

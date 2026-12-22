@@ -374,6 +374,32 @@ std::string line_text(const LineMapModel& lines, int line)
     return lines.data(lines.index(line), LineMapModel::TextRole).toString().toStdString();
 }
 
+/// The rundown's item ``st`` shows, by uid, as on the console: one of the
+/// service open now. Null for content from the library, or a row of a
+/// service that is not open.
+nlohmann::json item_uid(const session::Session& session, const session::StackRuntime& st,
+                        WireIds& ids)
+{
+    const auto item = st.service_item_id();
+    const bool listed = item && std::ranges::any_of(session.service_items(),
+                                                    [&item](const model::ServiceItem& row) {
+                                                        return row.item_id == item;
+                                                    });
+    return listed ? or_null(ids.uid(k_items, *item)) : nlohmann::json();
+}
+
+/// One side's keys; empty for a Preview the stack does not have.
+SideKeys side_keys(const session::StackRuntime* st)
+{
+    if (st == nullptr) {
+        return {};
+    }
+    return {.arrival = st->arrival(),
+            .holds = st->occupied(),
+            .line = side_line(*st),
+            .step = side_step(*st)};
+}
+
 } // namespace
 
 SessionRemoteBridge::SessionRemoteBridge(SessionFacade& facade) noexcept
@@ -557,13 +583,7 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side,
             slides[oc.output_id] = oc.index;
         }
     }
-    // The rundown's item it shows, as on the console: one of the service open
-    // now.
-    const auto item = st != nullptr ? st->service_item_id() : std::nullopt;
-    const bool listed = item && std::ranges::any_of(show.session().service_items(),
-                                                    [&item](const model::ServiceItem& row) {
-                                                        return row.item_id == item;
-                                                    });
+    WireIds ids(facade_.open_library().database());
     const int lines = side.totalLines();
     nlohmann::json body = {
         // The stack a take or a Clear names, which may arrive before the
@@ -571,8 +591,7 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side,
         {"stack", show.session().focused_stack_id()},
         {"content", st != nullptr ? content_name(st->content_kind()) : nlohmann::json()},
         {"title", st != nullptr ? or_null(show.live()->title_of_stack(*st)) : nlohmann::json()},
-        {"item", listed ? or_null(WireIds(facade_.open_library().database()).uid(k_items, *item))
-                        : nlohmann::json()},
+        {"item", st != nullptr ? item_uid(show.session(), *st, ids) : nlohmann::json()},
         {"gallery", side.freeformGallery()},
         {"line", lines > 0 ? or_null(side.lineCursor()) : nlohmann::json()},
         {"lineCount", lines},
@@ -712,6 +731,96 @@ nlohmann::json SessionRemoteBridge::side_images(const session::StackRuntime* st)
         {"filenames", playlist.images},
         {"index", playlist.empty() ? nlohmann::json() : or_null(playlist.index)},
     };
+}
+
+// ------------------------------------------------------------------ events --
+
+ShowKeys SessionRemoteBridge::show_keys() const
+{
+    auto& show = facade_.library_show();
+    const auto& session = show.session();
+    ShowKeys keys;
+    WireIds ids(facade_.open_library().database());
+    keys.service = ids.uid("services", show.rundown()->service_id());
+    keys.rundown = session.service_items_revision();
+    // Every stack, not only the one the console shows.
+    for (const auto& def : session.stack_defs()) {
+        const auto* stack = session.find_stack(def.id);
+        if (stack == nullptr) {
+            continue;
+        }
+        keys.stacks.push_back({.id = def.id,
+                               .live = side_keys(&stack->program),
+                               .cued = side_keys(stack->side(session::StackSide::Preview)),
+                               .blank = session.stack_is_blank(def.id),
+                               .frozen = session.stack_is_frozen(def.id)});
+    }
+    for (const auto& oc : session.outputs_on()) {
+        keys.outputs.push_back({.id = oc.id,
+                                .blank = session.output_is_blank(oc.id),
+                                .frozen = session.output_is_frozen(oc.id)});
+    }
+    return keys;
+}
+
+nlohmann::json SessionRemoteBridge::event_data(const ShowEvent& event) const
+{
+    using remote::Event;
+    auto& show = facade_.library_show();
+    const auto& session = show.session();
+    const auto* stack = session.find_stack(event.stack);
+    WireIds ids(facade_.open_library().database());
+    switch (event.event) {
+    case Event::ItemLive:
+    case Event::ItemCued:
+    case Event::MediaEnded: {
+        const auto* st = stack != nullptr ? stack->side(event.event == Event::ItemCued
+                                                            ? session::StackSide::Preview
+                                                            : session::StackSide::Program)
+                                          : nullptr;
+        if (st == nullptr) {
+            return {};
+        }
+        return {{"stack", event.stack},
+                {"content", content_name(st->content_kind())},
+                {"title", or_null(show.live()->title_of_stack(*st))},
+                {"item", item_uid(session, *st, ids)}};
+    }
+    case Event::SlideChanged: {
+        if (stack == nullptr) {
+            return {};
+        }
+        const auto& st = stack->program;
+        const int line = side_line(st);
+        // A picture has no label.
+        return {{"stack", event.stack},
+                {"line", line},
+                {"step", side_step(st)},
+                {"label",
+                 st.image_mode_active() ? nlohmann::json() : line_label(st.player(), line)}};
+    }
+    case Event::StackCleared:
+        return {{"stack", event.stack},
+                {"side", event.side == session::StackSide::Preview ? "preview" : "program"}};
+    case Event::StackBlanked:
+        return {{"stack", event.stack}, {"blank", event.on}};
+    case Event::StackFrozen:
+        return {{"stack", event.stack}, {"frozen", event.on}};
+    case Event::OutputBlanked:
+        return {{"output", event.output}, {"blank", event.on}};
+    case Event::OutputFrozen:
+        return {{"output", event.output}, {"frozen", event.on}};
+    case Event::ServiceOpened: {
+        auto uid = ids.uid("services", show.rundown()->service_id());
+        if (uid.empty()) {
+            return {{"service", nullptr}, {"name", nullptr}};
+        }
+        return {{"service", std::move(uid)}, {"name", or_null(show.rundown()->name())}};
+    }
+    case Event::RundownChanged:
+        return {{"service", or_null(ids.uid("services", show.rundown()->service_id()))}};
+    }
+    return nlohmann::json::object();
 }
 
 // ---------------------------------------------------------------- commands --

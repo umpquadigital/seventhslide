@@ -31,6 +31,35 @@ std::string_view section_name(Section s) noexcept
     return "unknown";
 }
 
+const std::vector<Event>& all_events()
+{
+    static const std::vector<Event> events{
+        Event::ItemLive,     Event::ItemCued,      Event::SlideChanged,
+        Event::MediaEnded,   Event::StackCleared,  Event::StackBlanked,
+        Event::StackFrozen,  Event::OutputBlanked, Event::OutputFrozen,
+        Event::ServiceOpened, Event::RundownChanged,
+    };
+    return events;
+}
+
+std::string_view event_name(Event event) noexcept
+{
+    switch (event) {
+    case Event::ItemLive: return "item.live";
+    case Event::ItemCued: return "item.cued";
+    case Event::SlideChanged: return "slide.changed";
+    case Event::MediaEnded: return "media.ended";
+    case Event::StackCleared: return "stack.cleared";
+    case Event::StackBlanked: return "stack.blanked";
+    case Event::StackFrozen: return "stack.frozen";
+    case Event::OutputBlanked: return "output.blanked";
+    case Event::OutputFrozen: return "output.frozen";
+    case Event::ServiceOpened: return "service.opened";
+    case Event::RundownChanged: return "rundown.changed";
+    }
+    return "unknown";
+}
+
 std::string_view error_name(ErrorCode code) noexcept
 {
     switch (code) {

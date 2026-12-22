@@ -5,6 +5,7 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
+#include <QStringList>
 #include <QTimer>
 
 #include <algorithm>
@@ -901,14 +902,17 @@ bool PlaybackController::program_media_open(std::string_view stack_id) const
 
 void PlaybackController::announce_ends()
 {
-    bool ended = false;
+    QStringList ended;
     for (auto& [instance, deck] : decks_) {
         const bool at_end = deck.state == MediaDeck::State::Live && deck.player().ended();
-        ended = ended || (at_end && !deck.end_announced);
+        if (at_end && !deck.end_announced) {
+            ended.push_back(QString::fromStdString(deck.stack_id));
+        }
         deck.end_announced = at_end;
     }
-    if (ended) {
-        emit programMediaEnded();
+    // Told once every deck is marked, as what hears it may change the decks.
+    for (const QString& stack_id : std::as_const(ended)) {
+        emit programMediaEnded(stack_id);
     }
 }
 

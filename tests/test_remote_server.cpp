@@ -25,6 +25,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QTcpSocket>
 #include <QUrl>
 #include <QThread>
@@ -334,10 +335,32 @@ struct Client {
     /// Send command ``name`` with ``args`` and wait for its ack.
     nlohmann::json run(const std::string& name, const nlohmann::json& args = nlohmann::json::object())
     {
+        return answered({{"type", "cmd"}, {"name", name}, {"args", args}});
+    }
+    /// Subscribe to ``events`` and wait for the ack.
+    nlohmann::json subscribe(const nlohmann::json& events)
+    {
+        return answered({{"type", "subscribe"}, {"events", events}});
+    }
+    /// The names of the events it was sent, in order.
+    [[nodiscard]] std::vector<std::string> events() const
+    {
+        std::vector<std::string> names;
+        for (const auto& m : received) {
+            if (m.at("type") == "event") {
+                names.push_back(m.at("name").get<std::string>());
+            }
+        }
+        return names;
+    }
+    /// Send ``message`` with an id of its own and wait for its ack (null when
+    /// the connection ends first).
+    nlohmann::json answered(nlohmann::json message)
+    {
         static int next = 0;
         const std::string id = "t" + std::to_string(++next);
-        socket.sendTextMessage(QString::fromStdString(
-            nlohmann::json{{"type", "cmd"}, {"id", id}, {"name", name}, {"args", args}}.dump()));
+        message["id"] = id;
+        socket.sendTextMessage(QString::fromStdString(message.dump()));
         nlohmann::json ack;
         wait_until([&] {
             for (const auto& m : received) {
@@ -3256,4 +3279,316 @@ TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a cl
     REQUIRE(waiting.front()->wait_ended());
     CHECK(waiting.front()->socket.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
     CHECK(fx.server.client_count() == 1);
+}
+
+namespace {
+
+/// The events ``names``, as a subscription sends them.
+nlohmann::json names(std::initializer_list<const char*> each)
+{
+    nlohmann::json list = nlohmann::json::array();
+    for (const char* name : each) {
+        list.push_back(name);
+    }
+    return list;
+}
+
+/// Whatever ``fx`` has to send now is on its way to every client; once
+/// ``client`` has the ack of what it sends next, it has all of it.
+void sent_before_next(Fixture& fx, Client& client)
+{
+    fx.server.flush_now();
+    REQUIRE(client.run("tab.select", {{"stack", "console"}}).at("ok") == true);
+}
+
+}  // namespace
+
+TEST_CASE("RemoteServer: a client is sent no event until it subscribes, then only those it named",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client listener;
+    open_with_token(fx, listener, fx.make_token({}, "Captions PC"));
+    Client program;
+    open_with_token(fx, program, fx.make_token({}, "Stream Deck"));
+    REQUIRE(listener.wait_greeted());
+    REQUIRE(program.wait_greeted());
+    CHECK(listener.subscribe(names({"item.live"})).at("ok") == true);
+
+    // Raised while another listens: not this one's.
+    fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    sent_before_next(fx, program);
+    REQUIRE(wait_until([&listener] { return listener.events().size() == 1; }));
+    CHECK(program.events().empty());
+
+    const nlohmann::json ack = program.subscribe(names({"item.live", "slide.changed"}));
+    CHECK(ack.at("ok") == true);
+    CHECK_FALSE(ack.contains("error"));
+    CHECK(fx.server.wants(Event::ItemLive));
+    CHECK(fx.server.wants(Event::SlideChanged));
+    CHECK_FALSE(fx.server.wants(Event::MediaEnded));
+    fx.server.send_event(Event::MediaEnded, {{"stack", "console"}});
+    fx.server.send_event(Event::SlideChanged, {{"stack", "console"}, {"line", 1}});
+    fx.server.send_event(Event::ItemLive, {{"stack", "lobby"}});
+    sent_before_next(fx, program);
+    CHECK(program.events() == std::vector<std::string>{"slide.changed", "item.live"});
+    CHECK(program.first("event")
+          == nlohmann::json{{"type", "event"},
+                            {"name", "slide.changed"},
+                            {"data", {{"stack", "console"}, {"line", 1}}}});
+    REQUIRE(wait_until([&listener] { return listener.events().size() == 2; }));
+}
+
+TEST_CASE("RemoteServer: a subscription replaces the last, and an empty one ends them",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    open_with_token(fx, program, fx.make_token({}));
+    REQUIRE(program.wait_greeted());
+
+    CHECK(program.subscribe(names({"item.live"})).at("ok") == true);
+    // A name twice is the name once.
+    CHECK(program.subscribe(names({"slide.changed", "slide.changed"})).at("ok") == true);
+    CHECK_FALSE(fx.server.wants(Event::ItemLive));
+    CHECK(fx.server.wants(Event::SlideChanged));
+    fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    fx.server.send_event(Event::SlideChanged, {{"stack", "console"}});
+    sent_before_next(fx, program);
+    CHECK(program.events() == std::vector<std::string>{"slide.changed"});
+
+    CHECK(program.subscribe(nlohmann::json::array()).at("ok") == true);
+    CHECK_FALSE(fx.server.wants(Event::SlideChanged));
+    fx.server.send_event(Event::SlideChanged, {{"stack", "console"}});
+    sent_before_next(fx, program);
+    CHECK(program.events() == std::vector<std::string>{"slide.changed"});
+}
+
+TEST_CASE("RemoteServer: an unknown event, or events that are not a list, is refused and the "
+          "subscription stays as it was",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    open_with_token(fx, program, fx.make_token({}));
+    REQUIRE(program.wait_greeted());
+    CHECK(program.subscribe(names({"item.live"})).at("ok") == true);
+    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
+
+    struct Refused {
+        nlohmann::json message;
+        std::string error;
+    };
+    const std::string not_a_list = "events must be a list of event names";
+    for (const Refused& r :
+         {Refused{{{"type", "subscribe"}, {"events", names({"item.lived"})}},
+                  R"(No event is named "item.lived".)"},
+          Refused{{{"type", "subscribe"}, {"events", names({"slide.changed", "Item.Live"})}},
+                  R"(No event is named "Item.Live".)"},
+          Refused{{{"type", "subscribe"}, {"events", "item.live"}}, not_a_list},
+          Refused{{{"type", "subscribe"}, {"events", {{"item.live", true}}}}, not_a_list},
+          Refused{{{"type", "subscribe"}, {"events", nlohmann::json::array({"item.live", 5})}},
+                  not_a_list},
+          Refused{{{"type", "subscribe"}, {"events", nullptr}}, not_a_list},
+          Refused{{{"type", "subscribe"}}, not_a_list}}) {
+        INFO(r.message.dump());
+        const nlohmann::json ack = program.answered(r.message);
+        REQUIRE_FALSE(ack.is_null());
+        CHECK(ack.at("ok") == false);
+        CHECK(ack.at("code") == "invalid_args");
+        CHECK(ack.at("error") == r.error);
+    }
+    CHECK(wanted.count() == 0);
+    CHECK(fx.server.wants(Event::ItemLive));
+    CHECK_FALSE(fx.server.wants(Event::SlideChanged));
+    fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    sent_before_next(fx, program);
+    CHECK(program.events() == std::vector<std::string>{"item.live"});
+}
+
+TEST_CASE("RemoteServer: the web remote may not subscribe", "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    Client phone;
+    SECTION("with no PIN set")
+    {
+        REQUIRE(fx.listen());
+        phone.socket.open(socket_request(fx));
+    }
+    SECTION("signed in with the PIN")
+    {
+        REQUIRE(fx.listen(QStringLiteral("2468")));
+        phone.socket.open(socket_request(fx, sign_in(fx, QStringLiteral("2468"))));
+    }
+    REQUIRE(phone.wait_greeted());
+    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
+
+    // Not even to none: its client listens for nothing.
+    for (const nlohmann::json& events : {names({"item.live"}), nlohmann::json::array()}) {
+        INFO(events.dump());
+        const nlohmann::json ack = phone.subscribe(events);
+        CHECK(ack.at("ok") == false);
+        CHECK(ack.at("code") == "forbidden");
+        CHECK(ack.at("error") == "The web remote is not sent events.");
+    }
+    // What it sends wrong is answered first, as with a command.
+    CHECK(phone.subscribe(names({"item.lived"})).at("code") == "invalid_args");
+    CHECK_FALSE(fx.server.wants(Event::ItemLive));
+    CHECK(wanted.count() == 0);
+    CHECK_FALSE(phone.ended);
+}
+
+TEST_CASE("RemoteServer: an event comes after the patch that shows its change, with nothing else "
+          "marked",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    open_with_token(fx, program, fx.make_token({}));
+    REQUIRE(program.wait_greeted());
+    CHECK(program.subscribe(names({"item.live"})).at("ok") == true);
+    program.received.clear();
+
+    // The show changed: every section the fake bridge makes says so.
+    ++fx.bridge.tick;
+    SECTION("only the event raised")
+    {
+        fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    }
+    SECTION("the program's patch sent between the change and the event")
+    {
+        fx.server.mark_dirty(Section::Program);
+        fx.server.flush_now();
+        fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    }
+    REQUIRE(wait_until([&program] { return !program.first("event").is_null(); }));
+
+    // Every section that changed reached it, each before the event.
+    std::set<std::string> shown;
+    bool event_seen = false;
+    for (const auto& m : program.received) {
+        if (m.at("type") == "event") {
+            event_seen = true;
+        } else if (m.at("type") == "patch") {
+            CHECK_FALSE(event_seen);
+            for (const auto& [name, body] : m.at("sections").items()) {
+                CHECK(body.at("tick") == fx.bridge.tick);
+                shown.insert(name);
+            }
+        }
+    }
+    CHECK(shown.size() == all_sections().size());
+    CHECK(program.events() == std::vector<std::string>{"item.live"});
+}
+
+TEST_CASE("RemoteServer: an event raised before a client subscribed is not sent to it, though the "
+          "flush comes after",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client first;
+    open_with_token(fx, first, fx.make_token({}, "Captions PC"));
+    Client later;
+    open_with_token(fx, later, fx.make_token({}, "Stream Deck"));
+    REQUIRE(first.wait_greeted());
+    REQUIRE(later.wait_greeted());
+    CHECK(first.subscribe(names({"item.live"})).at("ok") == true);
+
+    // The subscription is on its way as the event is raised, and is read
+    // before the patch's timer sends the event.
+    later.socket.sendTextMessage(QString::fromStdString(
+        nlohmann::json{{"type", "subscribe"}, {"id", "s1"}, {"events", names({"item.live"})}}
+            .dump()));
+    fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    REQUIRE(wait_until([&later] { return !later.first("ack").is_null(); }));
+    CHECK(later.first("ack").at("ok") == true);
+    sent_before_next(fx, later);
+    REQUIRE(wait_until([&first] { return first.events().size() == 1; }));
+    CHECK(later.events().empty());
+
+    // What is raised after it subscribed reaches it.
+    fx.server.send_event(Event::ItemLive, {{"stack", "lobby"}});
+    REQUIRE(wait_until([&later] { return later.events().size() == 1; }));
+    REQUIRE(wait_until([&first] { return first.events().size() == 2; }));
+}
+
+TEST_CASE("RemoteServer: an event no one listens for is not kept for one who subscribes later",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    Client program;
+    open_with_token(fx, program, fx.make_token({}));
+    REQUIRE(program.wait_greeted());
+
+    fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
+    CHECK(program.subscribe(names({"item.live"})).at("ok") == true);
+    sent_before_next(fx, program);
+    CHECK(program.events().empty());
+}
+
+TEST_CASE("RemoteServer: subscribing, leaving and a revoked token tell the app who listens",
+          "[remote][events]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    const QByteArray deck_token = fx.make_token({Scope::Control}, "Stream Deck");
+    Client deck;
+    open_with_token(fx, deck, deck_token);
+    Client captions;
+    open_with_token(fx, captions, fx.make_token({}, "Captions PC"));
+    Client quiet;
+    open_with_token(fx, quiet, fx.make_token({}, "Planner"));
+    REQUIRE(deck.wait_greeted());
+    REQUIRE(captions.wait_greeted());
+    REQUIRE(quiet.wait_greeted());
+    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
+
+    // Told before the ack.
+    CHECK(deck.subscribe(names({"item.live"})).at("ok") == true);
+    CHECK(wanted.count() == 1);
+    CHECK(fx.server.wants(Event::ItemLive));
+    // The same again, or none for one that listened for none, changes nothing.
+    CHECK(deck.subscribe(names({"item.live"})).at("ok") == true);
+    CHECK(captions.subscribe(nlohmann::json::array()).at("ok") == true);
+    CHECK(wanted.count() == 1);
+    CHECK(captions.subscribe(names({"slide.changed"})).at("ok") == true);
+    CHECK(wanted.count() == 2);
+
+    // A client that listened for nothing leaves.
+    quiet.socket.close();
+    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 2; }));
+    CHECK(wanted.count() == 2);
+
+    captions.socket.close();
+    REQUIRE(wait_until([&wanted] { return wanted.count() == 3; }));
+    CHECK_FALSE(fx.server.wants(Event::SlideChanged));
+    CHECK(fx.server.wants(Event::ItemLive));
+
+    fx.revoke(deck_token);
+    REQUIRE(wait_until([&wanted] { return wanted.count() == 4; }));
+    CHECK_FALSE(fx.server.wants(Event::ItemLive));
+
+    // Stopping the server ends every subscription at once.
+    Client last;
+    open_with_token(fx, last, fx.make_token({}, "Lights"));
+    REQUIRE(last.wait_greeted());
+    CHECK(last.subscribe(names({"media.ended", "stack.cleared"})).at("ok") == true);
+    CHECK(wanted.count() == 5);
+    fx.server.stop();
+    CHECK(wanted.count() == 6);
+    CHECK_FALSE(fx.server.wants(Event::MediaEnded));
 }

@@ -37,6 +37,12 @@ namespace {
     return ++counter;
 }
 
+[[nodiscard]] std::uint64_t next_arrival() noexcept
+{
+    static std::atomic<std::uint64_t> counter{0};
+    return ++counter;
+}
+
 /// The page ``web`` shows, as the tab it is drawn in is kept by.
 [[nodiscard]] std::string page_of(const scene::SceneWebMedia& web)
 {
@@ -573,6 +579,7 @@ void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
 {
     if (!keep_position) {
         ++content_run_;
+        arrival_ = next_arrival();
     }
     const int cursor = player_.line_cursor();
     const auto steps = player_.steps();

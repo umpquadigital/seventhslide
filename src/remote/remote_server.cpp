@@ -13,14 +13,18 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QRandomGenerator>
+#include <QStringList>
 #include <QTcpServer>
 #include <QUrlQuery>
 #include <QWebSocket>
 
 #include <algorithm>
+#include <bitset>
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <map>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -172,6 +176,9 @@ void RemoteServer::stop()
     flush_timer_.stop();
     beat_timer_.stop();
     dirty_.clear();
+    pending_events_.clear();
+    const bool listened =
+        std::ranges::any_of(clients_, [](const Client& c) { return c.events.any(); });
     for (Client& c : clients_) {
         c.socket->disconnect(this);
         c.socket->close();
@@ -195,6 +202,9 @@ void RemoteServer::stop()
     if (running_) {
         running_ = false;
         Q_EMIT runningChanged();
+    }
+    if (listened) {
+        Q_EMIT eventsWantedChanged();
     }
 }
 
@@ -336,11 +346,71 @@ void RemoteServer::flush_now()
 
 void RemoteServer::flush_dirty()
 {
-    if (!running_ || dirty_.isEmpty()) {
+    if (!running_) {
         return;
     }
-    guarded("patch", [this] { broadcast_dirty(); });
-    dirty_.clear();
+    bool patched = true;
+    if (!dirty_.isEmpty()) {
+        patched = false;
+        guarded("patch", [this, &patched] {
+            broadcast_dirty();
+            patched = true;
+        });
+        dirty_.clear();
+    }
+    // An event goes only after the state that shows it: with no patch, it
+    // would tell of what its listeners cannot see, so it is dropped.
+    if (patched) {
+        send_pending_events();
+    } else {
+        pending_events_.clear();
+    }
+}
+
+bool RemoteServer::wants(Event event) const
+{
+    const auto bit = static_cast<std::size_t>(event);
+    return std::ranges::any_of(clients_, [bit](const Client& c) {
+        return c.socket != nullptr && c.greeted && c.events.test(bit);
+    });
+}
+
+void RemoteServer::send_event(Event event, const nlohmann::json& data)
+{
+    if (!running_ || !wants(event)) {
+        return;
+    }
+    // Only those that listen now: one that subscribes before the flush
+    // hears nothing from before it did.
+    const auto bit = static_cast<std::size_t>(event);
+    PendingEvent pending{event, QString::fromStdString(protocol::event_frame(event, data).dump()),
+                         {}};
+    for (const Client& c : clients_) {
+        if (c.socket != nullptr && c.greeted && c.events.test(bit)) {
+            pending.to.emplace_back(c.socket);
+        }
+    }
+    pending_events_.push_back(std::move(pending));
+    // The event goes after the patch that shows it, whoever else marked
+    // what, and when: a section that did not change for a client is not
+    // sent to it again.
+    mark_all_dirty();
+}
+
+void RemoteServer::send_pending_events()
+{
+    // Taken first: a socket that fails as it is written to may drop its
+    // client at once.
+    const std::vector<PendingEvent> events = std::exchange(pending_events_, {});
+    for (const PendingEvent& pending : events) {
+        const auto bit = static_cast<std::size_t>(pending.event);
+        for (const QPointer<QWebSocket>& socket : pending.to) {
+            const Client* c = socket != nullptr ? find(socket.data()) : nullptr;
+            if (c != nullptr && c->events.test(bit)) {
+                socket->sendTextMessage(pending.text);
+            }
+        }
+    }
 }
 
 void RemoteServer::broadcast_dirty()
@@ -628,8 +698,12 @@ void RemoteServer::drop_client(QWebSocket* socket)
     if (client == nullptr) {
         return;
     }
+    const bool listened = client->events.any();
     clients_.erase(clients_.begin() + (client - clients_.data()));
     socket->deleteLater();
+    if (listened) {
+        Q_EMIT eventsWantedChanged();
+    }
 }
 
 void RemoteServer::greet(Client& c)
@@ -690,6 +764,10 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
         send_snapshot(*client);
         return;
     }
+    if (msg.type == "subscribe") {
+        on_subscribe(*client, msg);
+        return;
+    }
     if (msg.type != "cmd") {
         send_json(socket, protocol::error_frame("unsupported message type"));
         return;
@@ -727,6 +805,48 @@ void RemoteServer::on_auth(Client& client, const protocol::ClientMessage& msg, b
     }
     client.access = Access{Access::Kind::Token, std::move(grant)};
     greet(client);
+}
+
+void RemoteServer::on_subscribe(Client& client, const protocol::ClientMessage& msg)
+{
+    // In the order a command is answered in: what was sent, then whether
+    // this client may. A refused subscription changes nothing.
+    protocol::Subscription asked = protocol::read_subscription(msg.events);
+    if (!asked.error.empty()) {
+        send_json(client.socket,
+                  protocol::ack_frame(msg.id, CommandResult::fail(std::move(asked.error),
+                                                                  ErrorCode::InvalidArgs)));
+        return;
+    }
+    if (std::string why = event_refusal(client.access, asked.events); !why.empty()) {
+        send_json(client.socket,
+                  protocol::ack_frame(msg.id,
+                                      CommandResult::fail(std::move(why), ErrorCode::Forbidden)));
+        return;
+    }
+    std::bitset<k_event_count> events;
+    QStringList names;
+    for (const Event event : all_events()) {
+        if (std::ranges::find(asked.events, event) != asked.events.end()) {
+            events.set(static_cast<std::size_t>(event));
+            names.append(QString::fromUtf8(event_name(event)));
+        }
+    }
+    if (client.access.token) {
+        qCInfo(lc_api).noquote() << QStringLiteral("Token \"%1\" listens for %2")
+                                        .arg(QString::fromStdString(client.access.token->name),
+                                             names.isEmpty() ? QStringLiteral("nothing")
+                                                             : names.join(QStringLiteral(", ")));
+    }
+    const bool changed = client.events != events;
+    client.events = events;
+    // The app is told before the client is answered, so it starts from the
+    // show as it is now: the client hears what changes after its ack.
+    QWebSocket* socket = client.socket;
+    if (changed) {
+        Q_EMIT eventsWantedChanged();
+    }
+    send_json(socket, protocol::ack_frame(msg.id, CommandResult::good()));
 }
 
 CommandResult RemoteServer::run(const Access& access,

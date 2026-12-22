@@ -6,17 +6,22 @@
 #include "freeform_picture_item.hpp"
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
+#include "session_remote_bridge.hpp"
+#include "show_events.hpp"
 #include "wav_fixture.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <QElapsedTimer>
 #include <QQuickWindow>
@@ -30,6 +35,7 @@
 #include <cstdint>
 #include <memory>
 #include <thread>
+#include <vector>
 
 using namespace seventhslide::test::rundown_adds;
 
@@ -2047,6 +2053,38 @@ TEST_CASE("Play after audio reached its end starts it over", "[app][audio]")
     REQUIRE(facade.library_show().program()->mediaPositionSec() < 0.5);
     REQUIRE(QTest::qWaitFor([&] { return facade.library_show().program()->mediaPositionSec() > 0.1; }, 5000));
     REQUIRE(facade.library_show().program()->mediaPlaying());
+}
+
+TEST_CASE("A sound played to its end on a Program is media.ended, once, naming its stack", "[app][audio]")
+{
+    using seventhslide::app::SessionRemoteBridge;
+    using seventhslide::app::ShowEventFeed;
+    AudioFacade t;
+    const SessionRemoteBridge bridge(t.facade);
+    std::vector<seventhslide::remote::Event> raised;
+    std::vector<nlohmann::json> ended;
+    // Kept, and checked after the wait: a failed check thrown inside a slot
+    // would unwind through Qt's event loop.
+    ShowEventFeed feed(t.facade, bridge,
+                       {.wants = [](seventhslide::remote::Event event) {
+                            return event == seventhslide::remote::Event::MediaEnded;
+                        },
+                        .raise = [&](seventhslide::remote::Event event, const nlohmann::json& data) {
+                            raised.push_back(event);
+                            ended.push_back(data);
+                        }});
+    feed.listeners_changed();
+
+    REQUIRE(t.facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
+    REQUIRE(QTest::qWaitFor([&] { return !ended.empty(); }, 5000));
+    // Stopped at its end, it is not told again.
+    REQUIRE(QTest::qWaitFor([&] { return !t.stack(t.audio_stack).is_playing(); }, 5000));
+    REQUIRE(ended.size() == 1);
+    CHECK(raised.front() == seventhslide::remote::Event::MediaEnded);
+    CHECK(ended.front().at("stack") == t.audio_stack.toStdString());
+    CHECK(ended.front().at("content") == "audio");
+    // Played from the library, not from a rundown row.
+    CHECK(ended.front().at("item").is_null());
 }
 
 TEST_CASE("A video's sound plays through the Audio Mixer on its stack's strip",

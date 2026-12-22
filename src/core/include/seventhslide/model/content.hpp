@@ -144,6 +144,7 @@ struct ServiceItem {
     [[nodiscard]] Song song() const;
     /// What the rundown calls the row; never empty.
     [[nodiscard]] std::string title() const;
+    [[nodiscard]] bool operator==(const ServiceItem&) const = default;
 };
 
 [[nodiscard]] inline std::string service_item_stack_id(const ServiceItem& item)

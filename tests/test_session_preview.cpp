@@ -682,3 +682,46 @@ TEST_CASE("A stack's Program says when its video has played to its end",
     CHECK(session.program_media_ended(t.main_id));
     CHECK_FALSE(session.program_media_ended(t.lobby_id));
 }
+
+TEST_CASE("A stack's arrival is new with each content sent and each clear, kept by a refresh and "
+          "a line move, and moves with the take",
+          "[session][stacks]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    session.play_song(song("Opening", 3), t.main_id, Land::Live);
+    const auto opening = t.program().arrival();
+    CHECK(opening != 0);
+
+    // Moving within it, and building it again for the outputs, keep it.
+    REQUIRE(t.program().next_slide());
+    session.rebuild();
+    CHECK(t.program().arrival() == opening);
+
+    // The same sent again is new.
+    session.play_song(song("Opening", 3), t.main_id, Land::Live);
+    const auto again = t.program().arrival();
+    CHECK(again != opening);
+
+    // What is cued beside it is another, and the take moves each with what
+    // it names.
+    session.play_song(song("Be Thou My Vision", 2), t.main_id);
+    const auto cued = t.preview().arrival();
+    CHECK(cued != 0);
+    CHECK(cued != again);
+    REQUIRE(session.transition(t.main_id));
+    CHECK(t.program().arrival() == cued);
+    CHECK(t.preview().arrival() == again);
+
+    // Cleared, it holds nothing, under a name of its own.
+    REQUIRE(session.clear_stack(t.main_id));
+    CHECK_FALSE(t.program().occupied());
+    CHECK(t.program().arrival() != cued);
+    CHECK(t.program().arrival() != again);
+
+    // Another stack's is its own.
+    session.play_song(song("Opening", 3), t.lobby_id);
+    const auto lobby = session.runtime({t.lobby_id})->arrival();
+    CHECK(lobby != t.program().arrival());
+    CHECK(lobby != t.preview().arrival());
+}

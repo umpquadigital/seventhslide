@@ -1048,6 +1048,259 @@
       "scope": "rundown"
     }
   ],
+  "events": [
+    {
+      "description": "Something new is live on a stack: sent there, taken from its Preview, or sent again.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "What it is: song, bible, freeform, image, video, audio, web or live.",
+          "name": "content",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The item of the open service it came from; null for one played from the library.",
+          "name": "item",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "name": "item.live",
+      "scope": "read"
+    },
+    {
+      "description": "Something new is cued in a stack's Preview: sent there, or sent back there by a take.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "What it is: song, bible, freeform, image, video, audio, web or live.",
+          "name": "content",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The item of the open service it came from; null for one played from the library.",
+          "name": "item",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "name": "item.cued",
+      "scope": "read"
+    },
+    {
+      "description": "What is live on a stack went to another line, or another build of its slide.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "The line, or the picture in a picture folder, counted from 0.",
+          "name": "line",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The slide's build, counted from 0.",
+          "name": "step",
+          "nullable": false,
+          "type": "int"
+        },
+        {
+          "description": "The line's label, as v1, c2 or 3:16.",
+          "name": "label",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "name": "slide.changed",
+      "scope": "read"
+    },
+    {
+      "description": "A video or sound live on a stack played to its end. Never while it loops.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "What it is: song, bible, freeform, image, video, audio, web or live.",
+          "name": "content",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Its title.",
+          "name": "title",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "The item of the open service it came from; null for one played from the library.",
+          "name": "item",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "name": "media.ended",
+      "scope": "read"
+    },
+    {
+      "description": "A side of a stack that held something holds nothing.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "Which side: program (what was live) or preview (what was cued).",
+          "name": "side",
+          "nullable": false,
+          "type": "string"
+        }
+      ],
+      "name": "stack.cleared",
+      "scope": "read"
+    },
+    {
+      "description": "A stack's blank went on or off.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "It is blank now.",
+          "name": "blank",
+          "nullable": false,
+          "type": "bool"
+        }
+      ],
+      "name": "stack.blanked",
+      "scope": "read"
+    },
+    {
+      "description": "A stack's freeze went on or off.",
+      "fields": [
+        {
+          "description": "The stack's id.",
+          "name": "stack",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "It is frozen now.",
+          "name": "frozen",
+          "nullable": false,
+          "type": "bool"
+        }
+      ],
+      "name": "stack.frozen",
+      "scope": "read"
+    },
+    {
+      "description": "An output's blank went on or off.",
+      "fields": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "It is blank now.",
+          "name": "blank",
+          "nullable": false,
+          "type": "bool"
+        }
+      ],
+      "name": "output.blanked",
+      "scope": "read"
+    },
+    {
+      "description": "An output's freeze went on or off.",
+      "fields": [
+        {
+          "description": "The output's id.",
+          "name": "output",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "description": "It is frozen now.",
+          "name": "frozen",
+          "nullable": false,
+          "type": "bool"
+        }
+      ],
+      "name": "output.frozen",
+      "scope": "read"
+    },
+    {
+      "description": "Another service is open, or none.",
+      "fields": [
+        {
+          "description": "The service's id; null when none is open.",
+          "name": "service",
+          "nullable": true,
+          "type": "string"
+        },
+        {
+          "description": "Its name; null when none is open.",
+          "name": "name",
+          "nullable": true,
+          "type": "string"
+        }
+      ],
+      "name": "service.opened",
+      "scope": "read"
+    },
+    {
+      "description": "The open service's items changed: added, removed, moved, linked or edited, here or on another computer.",
+      "fields": [
+        {
+          "description": "The open service's id.",
+          "name": "service",
+          "nullable": false,
+          "type": "string"
+        }
+      ],
+      "name": "rundown.changed",
+      "scope": "read"
+    }
+  ],
   "sections": [
     {
       "description": "What is true of the whole show.",

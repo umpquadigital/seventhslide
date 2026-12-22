@@ -81,5 +81,9 @@ struct PinAccess {
 /// without ``/api/v1/``, for the client (``forbidden``); empty when it may. A
 /// token needs ``read``; the web remote, the route on its list.
 [[nodiscard]] std::string route_refusal(const Access& access, std::string_view route);
+/// Why ``access`` may not hear ``events``, for the client (``forbidden``);
+/// empty when it may. A token needs each event's scope. The web remote is
+/// sent no events, and may not subscribe even to none.
+[[nodiscard]] std::string event_refusal(const Access& access, const std::vector<Event>& events);
 
 }  // namespace seventhslide::remote

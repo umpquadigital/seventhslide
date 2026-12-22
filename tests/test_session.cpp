@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <fstream>
 #include <string>
@@ -229,6 +230,54 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
     REQUIRE_FALSE(session.focused_stack().program.last_build().outputs[0].compiled_slides[0].objects.empty());
 
     REQUIRE_FALSE(session.select_service_item(99));
+}
+
+TEST_CASE("The rundown's revision moves when another service opens, or its items or a row's data "
+          "change; reading the same items again, or opening the open service again, leaves it",
+          "[session]")
+{
+    ApproxTextMeasurer measurer;
+    Session session(measurer);
+    ServiceItem hymn;
+    hymn.item_id = 1;
+    hymn.item_type = "song";
+    hymn.data = {{"title", "Hymn"}, {"lyrics", "---[Verse:1]---\nOne\n"}, {"verse_order", "v1"}};
+    ServiceItem notice = hymn;
+    notice.item_id = 2;
+    notice.data["title"] = "Notice";
+
+    // Whether the revision moved since this was last asked.
+    auto last = session.service_items_revision();
+    const auto moved = [&] {
+        const auto now = session.service_items_revision();
+        const bool changed = now != last;
+        last = now;
+        return changed;
+    };
+    session.open_service(10, {}, {hymn});
+    CHECK(moved());
+
+    // The same items, read again or opened again.
+    session.replace_service_items({hymn});
+    CHECK_FALSE(moved());
+    session.open_service(10, {}, {hymn});
+    CHECK_FALSE(moved());
+
+    // An item added.
+    session.replace_service_items({hymn, notice});
+    CHECK(moved());
+    // A row's data patched to what it holds, then to something else.
+    REQUIRE(session.patch_service_item_data(2, notice.data));
+    CHECK_FALSE(moved());
+    REQUIRE(session.patch_service_item_data(2, json{{"title", "Notices"}}));
+    CHECK(moved());
+
+    // Another service with the same items, then none.
+    const auto items = session.service_items();
+    session.open_service(11, {}, items);
+    CHECK(moved());
+    session.open_service(std::nullopt, {}, {});
+    CHECK(moved());
 }
 
 TEST_CASE("An output switched off is left out of the build; media clears slides", "[session]")

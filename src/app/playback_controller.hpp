@@ -175,9 +175,10 @@ signals:
     /// The focused stack's clock moved: every tick while media plays, and a
     /// seek.
     void mediaPositionChanged();
-    /// A video or audio item on a Program played to its end
-    /// (``Session::program_media_ended``), on any stack.
-    void programMediaEnded();
+    /// A video or audio item on stack ``stackId``'s Program played to its
+    /// end (``Session::program_media_ended``): once for each item that has
+    /// just reached it.
+    void programMediaEnded(const QString& stackId);
     void videoFrameChanged();
     /// A new video frame was published: previews reload.
     void previewChanged();

@@ -215,11 +215,15 @@ The web remote is one client of the API that other programs use.
   that thing's noun and takes its id (`song`, `stack`), and a thing's own id is
   `id`. A number with a unit says it (`durationMs`), positions count from 0,
   and what isn't there is `null`, never `-1` or `""`.
-- A change to a command or a section also changes
+- A change to a command, a section or an event also changes
   `fixtures/remote/schema.json`. Regenerate it by running the remote protocol
   tests with `SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1`, then run
   `python3 tools/api_docs.py --write` for the reference made from it. The rest
   of `docs/API.md` is written by hand.
+- Events are raised in one place. `ShowEventFeed` (`src/app/show_events.hpp`)
+  compares what the show was before and after each change of the session, so an
+  event is the same whoever made the change. An event follows the patch that
+  shows it.
 
 ### Access
 

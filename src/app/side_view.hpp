@@ -28,6 +28,12 @@ class LiveSources;
 class WebRenderer;
 class WebSources;
 
+/// Where ``st`` stands, as a well lists it: a picture folder's picture, else
+/// its line cursor.
+[[nodiscard]] int side_line(const session::StackRuntime& st);
+/// The build step ``st`` is on: 0 in a picture folder.
+[[nodiscard]] int side_step(const session::StackRuntime& st);
+
 class SideView : public QObject {
     Q_OBJECT
     QML_ELEMENT

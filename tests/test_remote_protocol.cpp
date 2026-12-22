@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -459,6 +460,18 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
             R"({"type":"cmd","name":"rundown.reorder","args":{"items":[[1]]}})");
         REQUIRE(ok.message);
     }
+    SECTION("a subscription's events are kept as sent, for read_subscription to read")
+    {
+        const auto d = protocol::decode_client_message(
+            R"({"type":"subscribe","id":"s1","events":["item.live",3]})");
+        REQUIRE(d.message);
+        CHECK(d.message->type == "subscribe");
+        CHECK(d.message->id == "s1");
+        CHECK(d.message->events == nlohmann::json::parse(R"(["item.live",3])"));
+        const auto none = protocol::decode_client_message(R"({"type":"subscribe"})");
+        REQUIRE(none.message);
+        CHECK(none.message->events.is_null());
+    }
     SECTION("non-object args are kept for validate_args to refuse")
     {
         const auto d =
@@ -614,4 +627,96 @@ TEST_CASE("Protocol: every section has its fields described, in snapshot order",
         CHECK(table[i].section == all_sections()[i]);
         CHECK_FALSE(table[i].fields.empty());
     }
+}
+
+TEST_CASE("Protocol: every event is in the table once, in Event order, named noun.pastTense",
+          "[remote][schema]")
+{
+    const auto& table = protocol::event_table();
+    REQUIRE(all_events().size() == k_event_count);
+    REQUIRE(table.size() == k_event_count);
+    const std::regex noun_verb(R"(^[a-z]+\.[a-z][A-Za-z]*$)");
+    std::set<std::string_view> seen;
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        const std::string_view name = event_name(all_events()[i]);
+        INFO(name);
+        CHECK(static_cast<std::size_t>(all_events()[i]) == i);
+        CHECK(table[i].event == all_events()[i]);
+        CHECK(std::regex_match(std::string(name), noun_verb));
+        CHECK(seen.insert(name).second);
+        CHECK_FALSE(table[i].description.empty());
+        CHECK_FALSE(table[i].fields.empty());
+        // Every event so far tells what any reader may see in the state.
+        CHECK(table[i].scope == protocol::Scope::Read);
+    }
+    // No event shares a name with a command: a client's log tells them
+    // apart.
+    for (const std::string_view name : seen) {
+        CHECK_FALSE(table_has(name));
+    }
+}
+
+TEST_CASE("Protocol: a subscription names events there are, or says which it does not know",
+          "[remote]")
+{
+    const auto read = [](const char* text) {
+        return protocol::read_subscription(nlohmann::json::parse(text));
+    };
+    const protocol::Subscription two = read(R"(["slide.changed", "item.live", "slide.changed"])");
+    CHECK(two.error.empty());
+    CHECK(two.events == std::vector<Event>{Event::SlideChanged, Event::ItemLive});
+
+    const protocol::Subscription none = read("[]");
+    CHECK(none.error.empty());
+    CHECK(none.events.empty());
+
+    std::vector<std::string> every;
+    for (const Event event : all_events()) {
+        every.emplace_back(event_name(event));
+    }
+    CHECK(protocol::read_subscription(every).events == all_events());
+
+    for (const char* text : {R"("item.live")", R"({"item.live": true})", "null", "3",
+                             R"(["item.live", 3])", R"([["item.live"]])", R"([null])"}) {
+        INFO(text);
+        const protocol::Subscription refused = read(text);
+        CHECK(refused.error == "events must be a list of event names");
+        CHECK(refused.events.empty());
+    }
+    // A name is one there is, as it is spelled: a typing mistake does not go
+    // unseen. The first that is not is named.
+    const protocol::Subscription unknown = read(R"(["item.live", "item.lived", "Slide.Changed"])");
+    CHECK(unknown.error == R"(No event is named "item.lived".)");
+    CHECK(unknown.events.empty());
+    CHECK(read(R"(["*"])").error == R"(No event is named "*".)");
+}
+
+TEST_CASE("Protocol: an event frame carries its name and data", "[remote]")
+{
+    const nlohmann::json data{{"stack", "main"}, {"line", 2}, {"step", 0}, {"label", nullptr}};
+    CHECK(protocol::event_frame(Event::SlideChanged, data)
+          == nlohmann::json{{"type", "event"}, {"name", "slide.changed"}, {"data", data}});
+    CHECK(protocol::event_frame(Event::ServiceOpened, {{"service", nullptr}, {"name", nullptr}})
+              .at("name")
+          == "service.opened");
+}
+
+TEST_CASE("Protocol: a token may hear every event, the web remote none, not even an empty list",
+          "[remote]")
+{
+    const Access token{Access::Kind::Token,
+                       TokenGrant{"id", "Captions PC", {protocol::Scope::Read}}};
+    CHECK(event_refusal(token, all_events()).empty());
+    CHECK(event_refusal(token, {}).empty());
+
+    const Access remote{Access::Kind::Remote, std::nullopt};
+    for (const std::vector<Event>& events : {all_events(), std::vector<Event>{}}) {
+        CHECK(event_refusal(remote, events) == "The web remote is not sent events.");
+    }
+    CHECK_FALSE(event_refusal(Access{}, {Event::ItemLive}).empty());
+    // A grant without read is none the app makes, and hears nothing.
+    const Access control{Access::Kind::Token,
+                         TokenGrant{"id", "Deck", {protocol::Scope::Control}}};
+    CHECK(event_refusal(control, {Event::ItemLive})
+          == "This needs a token with the read scope.");
 }
