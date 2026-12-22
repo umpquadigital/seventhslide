@@ -448,7 +448,7 @@ void LibraryController::discardReadSongs()
     read_songs_.clear();
 }
 
-qint64 LibraryController::createService(const QString& name)
+qint64 LibraryController::createService(const QString& name, bool open)
 try {
     if (!service_repo_) {
         return -1;
@@ -461,8 +461,28 @@ try {
     refresh_services();
     // Made, and in the list, whether or not it opens: the rundown says why it
     // did not.
-    emit serviceCreated(static_cast<qint64>(id));
+    if (open) {
+        emit serviceCreated(static_cast<qint64>(id));
+    }
     return static_cast<qint64>(id);
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return -1;
+}
+
+qint64 LibraryController::duplicate_service(qint64 service_id, const QString& name)
+try {
+    const auto trimmed = name.trimmed();
+    if (!service_repo_ || trimmed.isEmpty()) {
+        return -1;
+    }
+    const auto id = service_repo_->duplicate_service(service_id, trimmed.toStdString());
+    if (!id) {
+        return -1;
+    }
+    refresh_services();
+    emit timersChanged();  // it has its own
+    return static_cast<qint64>(*id);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return -1;

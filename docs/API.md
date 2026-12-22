@@ -21,8 +21,8 @@ With it, a program can:
 
 It works the show of the library open on that computer. It does not reach
 signage programs or signage machines. Of the library, it can change only
-services: it adds, moves and removes their items, and it can rename or delete
-a service.
+services: it makes, copies, names, dates, tags and deletes them, and it adds,
+moves and removes the items of the open one.
 
 This document describes version 1.
 
@@ -163,7 +163,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 |---|---|---|
 | `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`). Every token has it. |
 | `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, playing anything from the library or the rundown, opening and closing a service. |
-| `rundown` | Rundown | Changing services: adding, moving, linking and removing their items, and renaming and deleting a service. |
+| `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
 `error` names the scope it needs ("This needs a token with the control
@@ -413,8 +413,10 @@ For commands:
   it to `stack`. Without it, it goes where the console would send it: to the
   stack the operator chose in Send to, or else to the stack that kind of
   content plays on.
-- `rundown.play` sends the item to the stack chosen for it, or else to the
-  stack its type plays on.
+- `rundown.play` sends the item to `stack`. Without it, it goes to the stack
+  chosen for the item, or else to the stack its type plays on.
+- `section.play` sends each item of the section where `rundown.play` would,
+  and no tab moves.
 - `stack.*` must name its stack.
 
 The operator can change the tab at any time. A program that must always work
@@ -441,7 +443,9 @@ Commands that take `side` work `program` without it. `preview` is refused on
 a stack without a Preview.
 
 What a play sends is cued on a stack with a Preview, and live on one without.
-`stack.take` then puts it live. Read `hasPreview` in the `stacks` section.
+`stack.take` then puts it live. With `"live": true`, a play goes live at once,
+past the Preview, and what was cued there stays. Read `hasPreview` in the
+`stacks` section.
 
 ## HTTP routes
 
@@ -739,8 +743,8 @@ A picture has no builds, but takes a `step` of 0, as the state gives it.
 **Next and previous item.** `rundown.next` plays the item after the one live
 on the stack: the next item of the open service that plays on that stack.
 Dividers, and items that play on other stacks, are passed over. It plays the
-item as `rundown.play` would, so on a stack with a Preview it is cued, and
-until `stack.take` puts it live, sending `rundown.next` again cues the same
+item as `rundown.play` would, so on a stack with a Preview, without `live`, it
+is cued, and until `stack.take` puts it live, sending `rundown.next` again cues the same
 item. `rundown.previous` plays the one before. Both are refused when nothing
 of the service is live on the stack, when there is no such item, and when no
 service is open. Start a service with `rundown.play`. Neither moves between
@@ -768,28 +772,62 @@ says.
 cued is heard only on the console's Listen output.
 
 **Numbers out of range.** `show.setTakeFade` takes 100 to 10000 ms,
-`stack.setAutoAdvance` 1 to 3600 seconds and `stack.take` 0 to 60000 ms. A
-number outside is brought to the nearest end, not refused.
+`stack.setAutoAdvance` and a divider's `intervalSec` 1 to 3600 seconds, and
+`stack.take` 0 to 60000 ms. A number outside is brought to the nearest end,
+not refused.
 
-**Playing a file or a place in it.** `image.play`, `video.play` and
-`audio.play` do not check that the library has the `filename`: with a wrong
-one, they succeed and nothing shows. `rundown.play` and `imageFolder.play`
-start at the beginning when `line` is past the end.
+**Playing a file, a source or a place in one.** A `filename` the library does
+not have is refused. A live source that is not there now is taken: it shows
+when it comes back. `rundown.play` and `imageFolder.play` start at the
+beginning when `line` is past the end.
 
-**Sections.** The console plays a whole section from its divider. While it
-does, `autoAdvance` has the section's time for the stack its item is on. It
-is off there while a video or sound plays to its end, and `loop` is false
-even when the section starts again at its end. Setting that stack's
-auto-advance, or playing something else on it, stops the section.
+**An item on another stack.** `rundown.play` with a `stack` that is not the
+item's own plays it there alone. The items linked with it do not play, its
+`live` stays false in `rundown`, and `rundown.next` does not go on from it.
+
+**Sections.** The items under a divider, up to the next one, are its section.
+`section.play` plays them one after another: each slide stays for the
+divider's `intervalSec`, and a video or sound plays to its end. One set to
+loop, or to wait for Play, stays for `intervalSec` instead. They go live
+at once, past a Preview. Several sections can play at the same time, on
+different stacks. `items[].section.playing` in `rundown` says which do.
+
+While a section plays, `autoAdvance` has its time for the stack its item is
+on. It is off there while a video or sound plays to its end, and `loop` is
+false even when the section starts again at its end. Setting that stack's
+auto-advance, or clearing it or playing something else on it, stops the
+section.
 
 **Services.** `service.open` and `service.close` clear every stack.
-`service.delete` cannot be undone. The `rundown.add...` commands need an open
-service; an `index` past the end adds at the end. `rundown.reorder` needs the
-id of every item. `rundown.link` needs two or more.
+`service.create` and `service.duplicate` do not open what they make, so they
+change nothing on the screens. `service.delete` cannot be undone.
+`service.setDate` also takes a time with a zone (`2026-12-24T19:00:00Z`), and
+keeps it as the computer's local time. `service.setTags` tidies the tags:
+spaces around them go, a tag given twice in any case is kept once, and a
+service has at most 24, of 40 bytes each.
+
+**The rundown.** The `rundown.*` commands work the open service, so open one
+first to change it. An `index` past the end adds at the end.
+`rundown.reorder` needs the id of every item. `rundown.link` needs two or
+more.
 
 ### What commands answer
 
-Two commands have `data` in their answer.
+These commands have `data` in their answer.
+
+`service.create` and `service.duplicate` answer the id of the service they
+made:
+
+```json
+{"service": "c41f0a9d7e2b4c5f8a6d3e1b0f9c8a7d"}
+```
+
+Each `rundown.add...` answers the ids of the items it made, in order. A folder
+of videos, sounds, Freeform items or web pages makes one for each it holds:
+
+```json
+{"items": ["9e8d7c6b5a4f4e3d2c1b0a9f8e7d6c5b"]}
+```
 
 `bible.resolve`, for a reference it found:
 
@@ -1023,6 +1061,7 @@ Play a song. Scope: `control`.
 | --- | --- | --- | --- |
 | `song` | string | yes | The song's id. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `bible.play`
 
@@ -1036,6 +1075,7 @@ Play a Bible passage. Scope: `control`.
 | `verseStart` | int | yes | The first verse. |
 | `verseEnd` | int | yes | The last verse. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `freeform.play`
 
@@ -1045,6 +1085,7 @@ Play a Freeform item. Scope: `control`.
 | --- | --- | --- | --- |
 | `freeform` | string | yes | The Freeform item's id. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `image.play`
 
@@ -1054,6 +1095,7 @@ Show an image. Scope: `control`.
 | --- | --- | --- | --- |
 | `filename` | string | yes | The file's name in the library. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `imageFolder.play`
 
@@ -1064,6 +1106,7 @@ Show a folder of images. Scope: `control`.
 | `folder` | string | yes | The folder's id. |
 | `line` | int | no | The picture to start at, counted from 0. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `video.play`
 
@@ -1074,6 +1117,7 @@ Play a video. Scope: `control`.
 | `filename` | string | yes | The file's name in the library. |
 | `loop` | bool | no | Start again at the end. Off without it. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `audio.play`
 
@@ -1084,6 +1128,7 @@ Play a sound. Scope: `control`.
 | `filename` | string | yes | The file's name in the library. |
 | `loop` | bool | no | Start again at the end. Off without it. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `webPage.play`
 
@@ -1093,6 +1138,7 @@ Show a web page. Scope: `control`.
 | --- | --- | --- | --- |
 | `page` | string | yes | The web page's id. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `liveSource.play`
 
@@ -1102,6 +1148,7 @@ Show a live source. Scope: `control`.
 | --- | --- | --- | --- |
 | `source` | string | yes | The source's id, as the library lists it. |
 | `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `bible.resolve`
 
@@ -1133,6 +1180,23 @@ Open a service. Scope: `control`.
 
 Close the open service. Scope: `control`.
 
+### `service.create`
+
+Make an empty service, dated now. It does not open. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | yes | Its name. |
+
+### `service.duplicate`
+
+Copy a service with all its items. The copy is dated now, and does not open. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+| `name` | string | yes | The copy's name. |
+
 ### `service.rename`
 
 Rename a service. Scope: `rundown`.
@@ -1142,6 +1206,24 @@ Rename a service. Scope: `rundown`.
 | `service` | string | yes | The service's id. |
 | `name` | string | yes | Its new name. |
 
+### `service.setDate`
+
+Set when a service is held. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+| `serviceAt` | string | no | When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the service has no date. |
+
+### `service.setTags`
+
+Set a service's tags. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string | yes | The service's id. |
+| `tags` | string[] | yes | Every tag it is to have; empty for none. |
+
 ### `service.delete`
 
 Delete a service. Scope: `rundown`.
@@ -1149,6 +1231,22 @@ Delete a service. Scope: `rundown`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `service` | string | yes | The service's id. |
+
+### `section.play`
+
+Play the items under a divider, one after another. They go live at once, past a stack's Preview. A section that plays already plays on. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The divider's id, in the open service. |
+
+### `section.stop`
+
+Stop playing the items under a divider. What is live stays. Scope: `control`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The divider's id, in the open service. |
 
 ### `rundown.play`
 
@@ -1158,6 +1256,8 @@ Play an item. A divider is refused. Scope: `control`.
 | --- | --- | --- | --- |
 | `item` | string | yes | The item's id, in the open service. |
 | `line` | int | no | The line to start at, counted from 0. |
+| `stack` | string | no | The stack to send to. Without it, where the console would send it. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `rundown.next`
 
@@ -1166,6 +1266,7 @@ Play the item after the one live on a stack: the next one in the rundown that pl
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `rundown.previous`
 
@@ -1174,6 +1275,7 @@ Play the item before the one live on a stack: the one before it in the rundown t
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `stack` | string | no | The stack. Without it, the connection's tab, or the console's over HTTP. |
+| `live` | bool | no | Go live at once. Without it, on a stack with a Preview it is cued. |
 
 ### `rundown.addSong`
 
@@ -1251,6 +1353,51 @@ Add a video folder. Scope: `rundown`.
 | `folder` | string | yes | The folder's id. |
 | `index` | int | no | Its place, counted from 0. Without it, the end. |
 
+### `rundown.addAudio`
+
+Add a sound. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `filename` | string | yes | The file's name in the library. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addAudioFolder`
+
+Add an audio folder. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addWebPage`
+
+Add a web page. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | string | yes | The web page's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addWebPageFolder`
+
+Add a folder of web pages. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | yes | The folder's id. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.addLiveSource`
+
+Add a live source. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `source` | string | yes | The source's id, as the library lists it. |
+| `index` | int | no | Its place, counted from 0. Without it, the end. |
+
 ### `rundown.addDivider`
 
 Add a divider. Scope: `rundown`.
@@ -1258,7 +1405,20 @@ Add a divider. Scope: `rundown`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `title` | string | no | What the divider says. |
+| `intervalSec` | int | no | How long each slide of its section stays when the section is played, in seconds: 1 to 3600. |
+| `loop` | bool | no | Its section starts again after its last item. |
 | `index` | int | no | Its place, counted from 0. Without it, the end. |
+
+### `rundown.setDivider`
+
+Change a divider. What is left out stays as it is. Scope: `rundown`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `item` | string | yes | The divider's id, in the open service. |
+| `title` | string | no | What the divider says. |
+| `intervalSec` | int | no | How long each slide of its section stays when the section is played, in seconds: 1 to 3600. |
+| `loop` | bool | no | Its section starts again after its last item. |
 
 ### `rundown.remove`
 
@@ -1400,6 +1560,10 @@ The open service and its items.
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
 | `items[].alsoPlay` | string[] | The items that go live with it. |
 | `items[].filename` | string or null | An image's file. |
+| `items[].section` | object or null | A divider's section, the items under it; null for any other item. |
+| `items[].section.playing` | bool | It is being played as a whole. |
+| `items[].section.intervalSec` | int | How long each slide stays when it is, in seconds. |
+| `items[].section.loop` | bool | It then starts again after its last item. |
 
 ### `autoAdvance`
 
@@ -1540,11 +1704,11 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | Next or previous slide, or the next build of one | `slide.changed` |
 | Next at the end of a deck, where nothing moves | none |
 | Auto-advance | `slide.changed` |
-| A section played from its divider on the console | `slide.changed` within an item, and `item.live` for each item it goes on to |
-| Anything sent to a stack without a Preview, or sent again | `item.live` |
-| The same, sent to a stack with a Preview | `item.cued` |
-| `rundown.play` | `item.live`, or `item.cued` on a stack with a Preview, with its `item`. Each item that plays with it is `item.live` on its stack, even one showing there already. |
-| `rundown.next`, `rundown.previous` | As `rundown.play`. On a stack with a Preview, the items that play with it go live at the take. |
+| A section played (`section.play`, or a divider's play button) | `slide.changed` within an item, and `item.live` for each item it goes on to |
+| Anything sent to a stack without a Preview or with `live`, or sent again | `item.live` |
+| The same, sent to a stack with a Preview without `live` | `item.cued` |
+| `rundown.play` | `item.live`, or `item.cued` when it goes to a Preview, with its `item`. Each item that plays with it is `item.live` on its stack, even one showing there already. |
+| `rundown.next`, `rundown.previous` | As `rundown.play`. When it is cued, the items that play with it go live at the take. |
 | `stack.take` | `item.live` for what was cued, and for each item that plays with it and was not showing already; `item.cued` for what went back to the Preview; `stack.blanked` when the two sides' blanks differ |
 | `stack.take` with nothing cued | `stack.cleared` of the program, then `item.cued` |
 | `stack.clear` | `stack.cleared` of that side; of the program, also `stack.blanked` and `stack.frozen` if they were on |

@@ -45,6 +45,11 @@ public:
     /// Play the section under divider ``divider_id`` from its first item, or
     /// stop it if it plays. Empty return = ok.
     Q_INVOKABLE QString play(qint64 divider_id);
+    /// Play the section under divider ``divider_id``, or stop it, unless it
+    /// already does. A section whose stack was just taken from it no longer
+    /// plays, though ``follow`` has not come round to it yet. Empty return =
+    /// ok.
+    [[nodiscard]] QString set_playing(qint64 divider_id, bool on);
     [[nodiscard]] QVariantList playingIds() const;
 
     /// The advance timer took ``steps``.

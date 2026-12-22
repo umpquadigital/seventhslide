@@ -4,6 +4,7 @@
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
+#include "seventhslide/db/timer_repository.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -81,7 +83,7 @@ std::optional<std::string> service_at_from_text(std::string_view text)
     if (!dt.isValid()) {
         return std::nullopt;
     }
-    return dt.toString(k_service_at).toStdString();
+    return dt.toLocalTime().toString(k_service_at).toStdString();
 }
 
 std::int64_t ServiceRepository::create_service(std::string_view name)
@@ -91,6 +93,51 @@ std::int64_t ServiceRepository::create_service(std::string_view name)
         "INSERT INTO services (name, theme_map, created_at, service_at) VALUES (?, ?, ?, ?)");
     exec(db_, sql, {sql_text(name), QStringLiteral("{}"), stamp, stamp}, "create service");
     return db_.last_insert_id();
+}
+
+std::optional<std::int64_t> ServiceRepository::duplicate_service(std::int64_t id,
+                                                                 std::string_view name)
+{
+    Transaction tx(db_);
+    const auto from = get_service(id);
+    if (!from) {
+        return std::nullopt;
+    }
+    const auto copy = create_service(name);
+    set_service_tags(copy, from->tags);
+    set_service_theme_map(copy, from->theme_map);
+    set_service_audio_fades(copy, from->audio_fades);
+    // The clocks on its slides look for them by name.
+    TimerRepository timers(db_);
+    for (auto timer : timers.list(id)) {
+        timer.service_id = copy;
+        (void)timers.create(timer);
+    }
+
+    auto items = list_items(id);
+    std::unordered_map<std::int64_t, std::int64_t> copy_of;  // an item -> its copy
+    for (const auto& item : items) {
+        if (item.item_id) {
+            copy_of.emplace(*item.item_id, add_item(copy, item.item_type, item.data));
+        }
+    }
+    // Also play names items by id: the copy's name the copy's own.
+    for (auto& item : items) {
+        const auto also = model::service_item_also_play(item);
+        if (!item.item_id || also.empty()) {
+            continue;
+        }
+        std::vector<std::int64_t> ids;
+        for (const auto other : also) {
+            if (const auto it = copy_of.find(other); it != copy_of.end()) {
+                ids.push_back(it->second);
+            }
+        }
+        model::set_service_item_also_play(item, std::move(ids));
+        replace_item_data(copy_of.at(*item.item_id), item.data);
+    }
+    tx.commit();
+    return copy;
 }
 
 void ServiceRepository::rename_service(std::int64_t id, std::string_view name)

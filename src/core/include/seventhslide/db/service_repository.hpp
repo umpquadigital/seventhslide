@@ -21,8 +21,9 @@ namespace seventhslide::db {
 [[nodiscard]] QDateTime service_date(std::string_view service_at);
 
 /// ``text`` as a service is held at (local ``yyyy-MM-ddTHH:mm:ss``), read as
-/// that, as ISO 8601 or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside:
-/// "" for none, nullopt when it is no date and time.
+/// that, as ISO 8601 (one with a time zone becomes this computer's local
+/// time) or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside: "" for none,
+/// nullopt when it is no date and time.
 [[nodiscard]] std::optional<std::string> service_at_from_text(std::string_view text);
 
 class ServiceRepository {
@@ -32,6 +33,12 @@ public:
     // --- Services ---
     /// A new, empty service dated now.
     [[nodiscard]] std::int64_t create_service(std::string_view name);
+    /// A copy of service ``id`` called ``name``, dated now: its tags, theme
+    /// picks, audio fades and timers, and each item in order, those that go
+    /// live together linked as they are there. None when there is no such
+    /// service.
+    [[nodiscard]] std::optional<std::int64_t> duplicate_service(std::int64_t id,
+                                                                std::string_view name);
     void rename_service(std::int64_t id, std::string_view name);
     void set_service_theme_map(std::int64_t id, const nlohmann::json& theme_map);
     /// The audio fades service ``id`` sets for its audio, by output id (only

@@ -17,6 +17,7 @@
 #include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
+#include "section_controller.hpp"
 #include "service_item_model.hpp"
 #include "song_list_model.hpp"
 #include "session_facade.hpp"
@@ -443,8 +444,10 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             field = nullptr;
         }
     };
+    const QVariantList playing = facade_.library_show().sections()->playingIds();
     for (auto& item : items) {
-        item["id"] = or_null(ids.uid(k_items, qi(item, "id")));
+        const qint64 local_id = qi(item, "id");
+        item["id"] = or_null(ids.uid(k_items, local_id));
         if (item["number"] == 0) {
             item["number"] = nullptr;
         }
@@ -458,6 +461,15 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             }
         }
         item["alsoPlay"] = std::move(also);
+        item["section"] = nullptr;
+        if (item["type"] == model::k_item_type_divider) {
+            const QVariantMap kept = rundown->divider(local_id);
+            item["section"] = {
+                {"playing", playing.contains(QVariant::fromValue(local_id))},
+                {"intervalSec", kept.value(QStringLiteral("advanceMs")).toInt() / 1000},
+                {"loop", kept.value(QStringLiteral("loop")).toBool()},
+            };
+        }
     }
     return {{"service", std::move(service)}, {"items", std::move(items)}};
 }
@@ -807,6 +819,8 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     // The side named (the protocol checked the name): of the stack worked,
     // for a command that moves or plays what is on it.
     const bool cued = qs(a, "side") == QLatin1String("preview");
+    // What is played goes past its stack's Preview.
+    const bool at_once = qb(a, "live");
     SideView* side = cued ? show.preview() : show.program();
     if (cued && works_a_stack(command) && !session.focused_stack().preview) {
         return refused(tr("This stack has no Preview."));
@@ -931,42 +945,41 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     // Library: play only, never change. Each lands where the console would
     // send it, unless it names a stack: cued, on a stack with a Preview.
     case Command::SongPlay:
-        return from_bool(live->playSong(id_arg(ids, a, "song", "songs"), false, stack),
+        return from_bool(live->playSong(id_arg(ids, a, "song", "songs"), at_once, stack),
                          refusal::song_gone());
     case Command::BiblePlay:
         return from_bool(live->play_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
                                               arg_int(a, "chapter"), arg_int(a, "verseStart"),
-                                              arg_int(a, "verseEnd"), session::Land::Cue, stack_id),
+                                              arg_int(a, "verseEnd"),
+                                              at_once ? session::Land::Live : session::Land::Cue,
+                                              stack_id),
                          refusal::passage_not_found());
     case Command::FreeformPlay:
         return from_bool(
-            live->playFreeform(id_arg(ids, a, "freeform", "freeform_items"), false, stack),
+            live->playFreeform(id_arg(ids, a, "freeform", "freeform_items"), at_once, stack),
             refusal::freeform_gone());
     case Command::ImagePlay:
-        return from_bool(live->playImage(qs(a, "filename"), false, stack),
+        return from_bool(in_library(facade_, db::MediaKind::Image, a)
+                             && live->playImage(qs(a, "filename"), at_once, stack),
                          refusal::media_file_gone());
     case Command::ImageFolderPlay:
         return from_bool(live->playImageFolder(id_arg(ids, a, "folder", "image_folders"),
-                                               arg_int(a, "line", 0), false, stack),
+                                               arg_int(a, "line", 0), at_once, stack),
                          refusal::folder_gone());
     case Command::VideoPlay:
-        return from_bool(live->playVideo(qs(a, "filename"), qb(a, "loop"), false, stack),
+        return from_bool(in_library(facade_, db::MediaKind::Video, a)
+                             && live->playVideo(qs(a, "filename"), qb(a, "loop"), at_once, stack),
                          refusal::media_file_gone());
     case Command::AudioPlay:
-        return from_bool(live->playAudio(qs(a, "filename"), qb(a, "loop"), false, stack),
+        return from_bool(in_library(facade_, db::MediaKind::Audio, a)
+                             && live->playAudio(qs(a, "filename"), qb(a, "loop"), at_once, stack),
                          refusal::media_file_gone());
     case Command::WebPagePlay:
-        return from_bool(live->playWebPage(id_arg(ids, a, "page", "web_pages"), false, stack),
+        return from_bool(live->playWebPage(id_arg(ids, a, "page", "web_pages"), at_once, stack),
                          refusal::web_page_gone());
     case Command::LiveSourcePlay: {
-        // Its id is its key (model::live_source_key): the kind, a colon, and
-        // the name, or a stream's address, which is what the controller
-        // knows it by.
-        const QString source = qs(a, "source");
-        const auto colon = source.indexOf(QLatin1Char(':'));
-        return from_bool(colon > 0
-                             && live->playLiveSource(source.left(colon), source.mid(colon + 1),
-                                                     false, stack),
+        const auto source = source_arg(a);
+        return from_bool(source && live->playLiveSource(source->kind, source->name, at_once, stack),
                          tr("That live source is no longer there."));
     }
     case Command::BibleResolve: {
@@ -996,11 +1009,17 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return CommandResult::good(nlohmann::json{{"books", std::move(books)}});
     }
 
-    // Services and the rundown (session_remote_bridge_services.cpp).
+    // Services, their sections and the rundown (session_remote_bridge_services.cpp).
     case Command::ServiceOpen:
     case Command::ServiceClose:
+    case Command::ServiceCreate:
+    case Command::ServiceDuplicate:
     case Command::ServiceRename:
+    case Command::ServiceSetDate:
+    case Command::ServiceSetTags:
     case Command::ServiceDelete:
+    case Command::SectionPlay:
+    case Command::SectionStop:
     case Command::RundownPlay:
     case Command::RundownNext:
     case Command::RundownPrevious:
@@ -1012,7 +1031,13 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::RundownAddImageFolder:
     case Command::RundownAddVideo:
     case Command::RundownAddVideoFolder:
+    case Command::RundownAddAudio:
+    case Command::RundownAddAudioFolder:
+    case Command::RundownAddWebPage:
+    case Command::RundownAddWebPageFolder:
+    case Command::RundownAddLiveSource:
     case Command::RundownAddDivider:
+    case Command::RundownSetDivider:
     case Command::RundownRemove:
     case Command::RundownMove:
     case Command::RundownReorder:

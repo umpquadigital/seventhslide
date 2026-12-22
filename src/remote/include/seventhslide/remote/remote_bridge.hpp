@@ -116,11 +116,18 @@ enum class Command {
     LiveSourcePlay,
     BibleResolve,
     BibleSuggestBooks,
-    // Services: create and tagging stay on the console
+    // Services
     ServiceOpen,
     ServiceClose,
+    ServiceCreate,
+    ServiceDuplicate,
     ServiceRename,
+    ServiceSetDate,
+    ServiceSetTags,
     ServiceDelete,
+    // A service's section: the items under a divider
+    SectionPlay,
+    SectionStop,
     // The open service's rundown
     RundownPlay,
     RundownNext,
@@ -133,7 +140,13 @@ enum class Command {
     RundownAddImageFolder,
     RundownAddVideo,
     RundownAddVideoFolder,
+    RundownAddAudio,
+    RundownAddAudioFolder,
+    RundownAddWebPage,
+    RundownAddWebPageFolder,
+    RundownAddLiveSource,
     RundownAddDivider,
+    RundownSetDivider,
     RundownRemove,
     RundownMove,
     RundownReorder,

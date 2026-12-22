@@ -6,17 +6,22 @@
 #include <seventhslide/db/query.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include "db_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
+#include <QDateTime>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QString>
 
+#include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 using seventhslide::db::ConfigRepository;
@@ -326,6 +331,16 @@ TEST_CASE("services keep tags and a date, and list newest first", "[db][core][se
     CHECK(services.get_service(a)->service_at == "2026-08-17T09:30:00");
     CHECK(services.get_service(c)->service_at.empty());
     REQUIRE_THROWS(services.set_service_at(a, "next Tuesday"));
+    // A time with a zone is that moment on this computer's clock.
+    const auto noon = QDateTime::fromString(QStringLiteral("2026-08-17T12:00:00Z"), Qt::ISODate)
+                          .toLocalTime()
+                          .toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"))
+                          .toStdString();
+    services.set_service_at(a, "2026-08-17T12:00:00Z");
+    CHECK(services.get_service(a)->service_at == noon);
+    services.set_service_at(a, "2026-08-17T17:45:00+05:45");
+    CHECK(services.get_service(a)->service_at == noon);
+    services.set_service_at(a, "2026-08-17T09:30:00");
 
     // Newest first; no date last.
     const auto listed = services.list_services();
@@ -427,6 +442,67 @@ TEST_CASE("Removing a rundown row drops it from every also-play list", "[db][cor
     const auto after = *services.get_item(lead);
     REQUIRE(seventhslide::model::service_item_also_play(after) == std::vector<std::int64_t>{kept});
     REQUIRE_FALSE(services.remove_item(companion));
+}
+
+TEST_CASE("A service's copy has all it holds, linked among its own rows", "[db][core][services]")
+{
+    using seventhslide::model::service_item_also_play;
+    Database db = memory_library();
+    ServiceRepository services(db);
+    const auto sid = services.create_service("Sunday");
+    services.set_service_at(sid, "2026-03-01T10:30:00");
+    services.set_service_tags(sid, {"Communion"});
+    services.set_service_theme_map(sid, {{"out-Main", {{"text", "Big"}}}});
+    services.set_service_audio_fades(sid, {{"out-Main", {{"fade_in_ms", 500}}}});
+    const auto lead = services.add_item(sid, "song", {{"title", "Lead"}});
+    const auto beside = services.add_item(sid, "image", {{"title", "Beside"}, {"stack_id", "lower"}});
+    const auto first = services.add_item(sid, "divider", {{"title", "First"}}, 0);
+    auto linked = *services.get_item(lead);
+    seventhslide::db::TimerRepository timers(db);
+    seventhslide::model::Timer welcome{.service_id = sid, .name = "Welcome", .length_s = 90};
+    seventhslide::model::Timer library_own{.name = "Break"};
+    timers.create(welcome);
+    timers.create(library_own);
+    // One of its links names a row that is gone.
+    seventhslide::model::set_service_item_also_play(linked, {beside, 999});
+    services.replace_item_data(lead, linked.data);
+    const auto before = services.list_items(sid);
+
+    const auto copy = services.duplicate_service(sid, "Next Sunday");
+    REQUIRE(copy);
+    REQUIRE(*copy != sid);
+    const auto made = *services.get_service(*copy);
+    const auto from = *services.get_service(sid);
+    CHECK(made.name == "Next Sunday");
+    CHECK(made.tags == from.tags);
+    CHECK(made.theme_map == from.theme_map);
+    CHECK(made.audio_fades == from.audio_fades);
+    REQUIRE_FALSE(from.audio_fades.empty());
+    CHECK(made.service_at == made.created_at);  // now, as a new one's
+    const auto own = timers.list(*copy);
+    REQUIRE(own.size() == 1);
+    CHECK(own[0].name == "Welcome");
+    CHECK(own[0].length_s == 90);
+    CHECK(own[0].uid != welcome.uid);
+    CHECK(timers.list_all().size() == 3);
+
+    const auto rows = services.list_items(*copy);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].title() == "First");
+    CHECK(rows[1].title() == "Lead");
+    CHECK(rows[2].title() == "Beside");
+    CHECK(rows[0].item_type == "divider");
+    CHECK(rows[2].data == before[2].data);
+    CHECK(service_item_also_play(rows[1]) == std::vector<std::int64_t>{*rows[2].item_id});
+    const std::vector<std::int64_t> originals{lead, beside, first};
+    for (const auto& row : rows) {
+        CHECK(std::ranges::find(originals, *row.item_id) == originals.end());
+    }
+
+    // The one it was made from is as it was.
+    CHECK(services.list_items(sid) == before);
+    CHECK_FALSE(services.duplicate_service(999, "Nothing"));
+    CHECK(services.list_services().size() == 2);
 }
 
 TEST_CASE("query helpers bind in order and name the statement that failed", "[db]")

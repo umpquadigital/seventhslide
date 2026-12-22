@@ -121,6 +121,9 @@ public:
     // --- adding rows ---
     // ``at_index`` < 0 adds at the end; >= 0 inserts at that place.
 
+    /// The ids of the rows the last add below to return true added, in order.
+    [[nodiscard]] const std::vector<std::int64_t>& added() const noexcept { return added_; }
+
     /// Add what a library add or drop names (``kind`` and what that kind
     /// reads, or a ``batch`` of ``items``), as one change in order from
     /// ``at_index``. True when any row was added. If the rundown refuses one
@@ -221,6 +224,8 @@ private:
     ServiceItemModel items_;
     /// Where the open rundown's rows are kept; null when none is open.
     std::unique_ptr<IRundownRows> rows_;
+    /// The rows of the add under way, or of the last one.
+    std::vector<std::int64_t> added_;
     QString name_;
     /// The rundown open is a schedule (RundownHeader::schedule).
     bool schedule_ = false;
