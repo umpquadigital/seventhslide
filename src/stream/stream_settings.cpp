@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -129,7 +130,8 @@ int keyframe_seconds(StreamPreset preset)
     return preset == StreamPreset::LowDelay ? 1 : 2;
 }
 
-int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int height)
+int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int height,
+                      double frame_rate)
 {
     // What 1080p at 30 fps wants: H.265 does about as well as H.264 at two
     // thirds of the bitrate; the reliable preset spends less of the link.
@@ -140,19 +142,23 @@ int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int heig
         full_hd = codec == VideoCodec::H265 ? 4'000 : 6'000;
     }
     const std::int64_t area = std::int64_t{std::max(width, 0)} * std::max(height, 0);
+    // Half of it goes with the number of pictures.
+    const std::int64_t wanted =
+        std::llround(full_hd * (k_frame_rate + std::max(frame_rate, 0.0)) / (2 * k_frame_rate));
     if (area == 0) {
-        return full_hd;
+        return static_cast<int>(wanted);
     }
-    const std::int64_t scaled = full_hd * area / (1920 * 1080);
+    const std::int64_t scaled = wanted * area / (1920 * 1080);
     return static_cast<int>(std::clamp<std::int64_t>(scaled, k_min_bitrate_kbps,
                                                      k_max_bitrate_kbps));
 }
 
-int bitrate_kbps(const StreamSettings& settings, int width, int height)
+int bitrate_kbps(const StreamSettings& settings, int width, int height, double frame_rate)
 {
     return settings.bitrate_kbps > 0
                ? settings.bitrate_kbps
-               : auto_bitrate_kbps(settings.codec, settings.preset, width, height);
+               : auto_bitrate_kbps(settings.codec, settings.preset, width, height,
+                                   frame_rate);
 }
 
 std::string address_text(const StreamSettings& settings)

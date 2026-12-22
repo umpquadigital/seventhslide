@@ -11,39 +11,40 @@
 // other destinations about what the output shows or whether a transition
 // runs.
 //
-// It looks at the presenter at its step (``set_step_ms``), so it shows at
-// most one picture a step, and only while something moves there: a
-// transition or a build running on its clock, or a new picture, which another
-// may follow (a video's). Otherwise it sleeps, and the presenter
-// (``ScenePresenter::watch``) wakes it when what it shows changes: a new
-// frame, a clock's next second, a source's picture.
+// It looks at the presenter on the beat of its frame rate (``set_frame_rate``)
+// only while something moves there: a transition or a build running on its
+// clock, or a new picture, which another may follow (a video's). Otherwise it
+// sleeps, and the presenter (``ScenePresenter::watch``) wakes it when what it
+// shows changes: a new frame, a clock's next second, a source's picture. Woken
+// again within a picture's time, it waits for its beat, so sources faster than
+// it do not have it composite each of their pictures.
 //
 // Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
 // waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
 // never compositing on the window's thread or the render thread.
 
+#include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/output_view.hpp"
+#include "seventhslide/render/scene_presenter.hpp"
 
 #include <QColor>
 #include <QImage>
 #include <QQuickItem>
 
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <memory>
 
-class QTimer;
-
 namespace seventhslide::render {
-
-class PresenterSeat;
-class ScenePresenter;
 
 class PresenterView final : public QQuickItem {
     Q_OBJECT
 
 public:
-    explicit PresenterView(QQuickItem* parent = nullptr);
+    /// ``role`` is who sees it: an output window's is a destination.
+    explicit PresenterView(QQuickItem* parent = nullptr,
+                           PresenterSeat::Role role = PresenterSeat::Role::Preview);
 
     /// The presentation to show. Not owned; must outlive the view or be
     /// replaced before it goes.
@@ -60,6 +61,12 @@ public:
     /// The view it shows (``set_view``).
     [[nodiscard]] const OutputView& view() const noexcept { return view_; }
 
+    /// Show at most ``rate`` pictures a second (``is_frame_rate``; 30
+    /// by default).
+    void set_frame_rate(double rate);
+    /// How long a picture lasts at its frame rate.
+    [[nodiscard]] std::chrono::nanoseconds period() const { return timer_->period(); }
+
     /// Look at the presenter now rather than when it next wakes the view or
     /// on the next tick.
     void refresh();
@@ -68,14 +75,6 @@ public:
     /// own size), in the item's shape, and stretch that over the item: see
     /// ``destination_send_size``.
     void set_max_height(int max_height);
-
-    /// Look at the presenter every ``ms``, on a precise timer, while something
-    /// moves there: ``k_fade_step_ms`` for an output's own window. Unless told,
-    /// ``k_preview_step_ms`` on a coarse one.
-    void set_step_ms(int ms);
-    /// A picture in the operator's window, about 30 times a second: each draws
-    /// that whole window again.
-    static constexpr int k_preview_step_ms = 33;
 
     /// Size in device pixels the view composites at.
     [[nodiscard]] QSize pixel_size() const;
@@ -91,7 +90,8 @@ private:
     void tick();
     /// Ask for a new picture if there is one: whether there was.
     bool look();
-    /// The presenter's picture changed: look at once if not ticking.
+    /// The presenter's picture changed: look at once if not ticking, or on
+    /// the beat if it looked less than a picture's time ago.
     void wake();
     /// The worker's picture, asked for under ``view``, arrived.
     void take_picture(QImage picture, const OutputView& view);
@@ -102,7 +102,10 @@ private:
     QColor letterbox_{Qt::black};
     OutputView view_;
     int max_height_ = 0;
-    QTimer* timer_ = nullptr;
+    PresenterSeat::Role role_;
+    BeatTimer* timer_ = nullptr;
+    /// When it last looked at the presenter.
+    std::chrono::steady_clock::time_point looked_;
     /// The presenter's calls to ``wake``, while held.
     std::shared_ptr<void> watch_;
     /// This view at the presenter.

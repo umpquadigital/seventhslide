@@ -32,10 +32,22 @@ Item {
 
     /// The destination whose settings show, or null; and its type.
     readonly property var dest: panel.dialog.selectedDestination()
+    readonly property string destId: panel.dest?.id ?? ""
+    /// Custom picked as the destination's frame rate, which may still be one
+    /// the dropdown lists.
+    property bool typeRate: false
+    readonly property bool rateTyped: panel.typeRate || panel.dialog.destFrameRateTyped(panel.dest)
+    onDestIdChanged: panel.typeRate = false
     readonly property string destType: (panel.dest && panel.dest.type) || ""
     /// A field's or picker's width on the settings island: the row less its
     /// insets (22) and a label column of about 100.
     readonly property real controlW: Math.max(Style.fieldShortW, settings.width - 22 - 12 - 100)
+
+    /// Leave the field being typed in, so that what it holds goes to the
+    /// destination it was typed for before another is selected.
+    function finishTyping() {
+        panel.forceActiveFocus()
+    }
 
     /// Why type ``type`` cannot be added here, or "" when it can: the
     /// editor's word for it where it has one.
@@ -106,6 +118,7 @@ Item {
                 label: qsTr("New")
                 iconSource: Icons.url("plus", ink)
                 onClicked: {
+                    panel.finishTyping()
                     if (newMenu.visible) {
                         newMenu.close()
                         return
@@ -179,7 +192,10 @@ Item {
                         iconSource: Icons.url(panel.dialog.destTypeIcon(destRow.modelData.type),
                                               destRow.selected ? Style.textBright : Style.textSoft, 2)
                         selected: destRow.modelData.id === panel.dialog.selectedDestId
-                        onClicked: panel.dialog.selectDestination(destRow.modelData.id)
+                        onClicked: {
+                            panel.finishTyping()
+                            panel.dialog.selectDestination(destRow.modelData.id)
+                        }
                         trailing: ToggleSwitch {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: !!destRow.modelData.enabled
@@ -512,6 +528,49 @@ Item {
                                         }
                                         onPicked: function (value) {
                                             panel.dialog.setDestinationSize(panel.dest.id, value)
+                                        }
+                                    }
+                                }
+                                // Its own whether or not it matches its
+                                // output: an output is drawn as often as its
+                                // fastest destination.
+                                SettingRow {
+                                    label: qsTr("Frame rate")
+                                    OptionField {
+                                        width: panel.controlW
+                                        enabled: !panel.dialog.destAudioOnly(panel.dest)
+                                        text: panel.dialog.destAudioOnly(panel.dest) || !panel.dest
+                                              ? qsTr("No video")
+                                              : panel.rateTyped ? qsTr("Custom")
+                                              : qsTr("%1 fps").arg(panel.dest.frameRate)
+                                        options: panel.dialog.destFrameRateOptions()
+                                        value: panel.rateTyped ? -1 : panel.dest?.frameRate
+                                        onPicked: function (value) {
+                                            panel.typeRate = value === -1
+                                            if (value !== -1)
+                                                panel.dialog.setDestinationFrameRate(panel.dest.id, value)
+                                        }
+                                    }
+                                }
+                                // Decimals too: 29.97 and the like are taken
+                                // as the exact rates they stand for.
+                                SettingRow {
+                                    visible: panel.rateTyped && !panel.dialog.destAudioOnly(panel.dest)
+                                    label: qsTr("Custom rate")
+                                    NumberField {
+                                        objectName: "customFrameRate"
+                                        compact: true
+                                        height: Style.controlH
+                                        fieldWidth: Style.fieldShortW
+                                        stepper: false
+                                        isFloat: true
+                                        unit: qsTr("fps")
+                                        minValue: panel.dialog.editor?.minFrameRate ?? 0
+                                        maxValue: panel.dialog.editor?.maxFrameRate ?? 0
+                                        tabFocus: true
+                                        value: panel.dest?.frameRate ?? 0
+                                        onCommit: function (n) {
+                                            panel.dialog.setDestinationFrameRate(panel.dest.id, n)
                                         }
                                     }
                                 }

@@ -19,14 +19,9 @@
 #include <memory>
 #include <string>
 
-namespace seventhslide::render {
+class QTimer;
 
-/// Frame rate advertised to receivers: the keepalive's, 30 a second. The
-/// sender does not clock its video, and sends a picture on each keepalive and
-/// each change between, so this is what receivers are told to expect rather
-/// than a pace kept to the frame.
-inline constexpr int k_ndi_frame_rate_n = 30;
-inline constexpr int k_ndi_frame_rate_d = 1;
+namespace seventhslide::render {
 
 /// Trim and strip characters that break NDI's mDNS source naming. Returns an
 /// empty string when nothing usable is left.
@@ -50,6 +45,11 @@ inline constexpr int k_ndi_frame_rate_d = 1;
  * a frame in flight is never overwritten, and the sender is flushed with a
  * null frame before teardown. The normalization and the send happen on a
  * thread of the sink's own; the window's thread only hands the picture over.
+ *
+ * Receivers are told the sink's frame rate with each picture. The sender does
+ * not clock its video, and sends a picture on each keepalive and each change
+ * between, so that is what they are told to expect rather than a pace kept to
+ * the frame.
  *
  * Sound: given the Audio Mixer (``set_audio``), a live sender is one of the
  * mixer's sinks for its output and sends that output's mix beside the

@@ -143,8 +143,8 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
     }
     ctx_->width = config.width;
     ctx_->height = config.height;
-    ctx_->time_base = AVRational{1, config.frame_rate};
-    ctx_->framerate = AVRational{config.frame_rate, 1};
+    ctx_->time_base = AVRational{config.frame_rate.den, config.frame_rate.num};
+    ctx_->framerate = AVRational{config.frame_rate.num, config.frame_rate.den};
     ctx_->gop_size = std::max(1, config.keyframe_interval);
     ctx_->max_b_frames = 0;
     ctx_->bit_rate = std::int64_t{config.bitrate_kbps} * 1000;

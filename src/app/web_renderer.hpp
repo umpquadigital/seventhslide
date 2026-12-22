@@ -13,6 +13,7 @@
 #include <QString>
 #include <QUrl>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 
@@ -49,6 +50,9 @@ public:
     /// ``on``: the page is still drawn, but its picture is read only when
     /// ``picture_now`` asks for it (a thumbnail), not for every frame.
     virtual void set_pictures_on_demand(bool on) { (void)on; }
+    /// Draw the page at most once every ``period`` (as often as the fastest
+    /// destination wants pictures) from now on; about 30 a second until told.
+    virtual void set_frame_period(std::chrono::nanoseconds period) { (void)period; }
     /// The page's picture as it is now; ``frame()`` unless this renderer
     /// reads pictures on demand.
     [[nodiscard]] virtual QImage picture_now() { return frame(); }

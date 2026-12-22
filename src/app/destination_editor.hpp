@@ -13,8 +13,11 @@
 
 #include "display_list_model.hpp"
 
+#include <seventhslide/render/frame_rate.hpp>
+
 #include <QtQml/qqmlregistration.h>
 
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -33,12 +36,23 @@ class DestinationEditor : public QObject {
     /// (``setIgnoreLive``), their NDI sources go by this computer's
     /// transport, and a window of one can be closed.
     Q_PROPERTY(bool local READ local CONSTANT)
+    /// The frame rates picked from a list (``setFrameRate``), slowest first,
+    /// and the slowest and fastest that can be typed.
+    Q_PROPERTY(QList<int> frameRates READ frameRates CONSTANT)
+    Q_PROPERTY(double minFrameRate READ minFrameRate CONSTANT)
+    Q_PROPERTY(double maxFrameRate READ maxFrameRate CONSTANT)
 
 public:
     using QObject::QObject;
 
     [[nodiscard]] virtual DisplayListModel* displays() = 0;
     [[nodiscard]] virtual bool local() const = 0;
+    [[nodiscard]] static QList<int> frameRates()
+    {
+        return {render::k_frame_rates.begin(), render::k_frame_rates.end()};
+    }
+    [[nodiscard]] static double minFrameRate() { return render::k_min_frame_rate; }
+    [[nodiscard]] static double maxFrameRate() { return render::k_max_frame_rate; }
 
     /// Read the displays again.
     Q_INVOKABLE virtual void refreshDisplays() = 0;
@@ -82,6 +96,9 @@ public:
     /// ``sizable``), and with ``video`` false as sound alone (a row's
     /// ``soundAloneCapable``).
     Q_INVOKABLE virtual QString setFormat(const QString& dest_id, int max_height, bool video) = 0;
+    /// Drawn ``frame_rate`` times a second (``minFrameRate`` to
+    /// ``maxFrameRate``, to three places; a row's ``sizable``).
+    Q_INVOKABLE virtual QString setFrameRate(const QString& dest_id, double frame_rate) = 0;
     /// A window on the desktop: keep its output's shape as it is resized.
     Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
     /// SRT: what changed of how it streams, by a row's ``stream`` names and

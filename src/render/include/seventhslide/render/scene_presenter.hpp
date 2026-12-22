@@ -19,10 +19,11 @@
 // for a snapshot and for tests. Without an application object (no event loop
 // to run a thread on) it composites on the caller's thread.
 //
-// Fade progress is quantised to a fixed grid (see ``k_fade_step_ms``) so that
-// destinations ticking on their own timers, a few milliseconds apart, still
-// compute the same progress and can share the same surface. Without that they
-// would each land on a slightly different progress and share nothing.
+// Fade progress moves on a grid (``grid``): the beat of the fastest destination
+// seated here, so that destinations ticking a few milliseconds apart still
+// compute the same progress and can share the same surface, and the output is
+// composited no more often than its fastest destination needs. Without that
+// they would each land on a slightly different progress and share nothing.
 //
 // Seam: Qt Gui. Call on the GUI thread.
 
@@ -30,16 +31,17 @@
 #include "seventhslide/render/background_painter.hpp"
 #include "seventhslide/render/element_raster_cache.hpp"
 #include "seventhslide/render/fade.hpp"
+#include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/output_view.hpp"
 #include "seventhslide/render/scene_compositor.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
 #include <QColor>
-#include <QElapsedTimer>
 #include <QImage>
 #include <QRgb>
 #include <QSize>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -54,15 +56,6 @@
 class QObject;
 
 namespace seventhslide::render {
-
-/**
- * Fade progress advances on this grid: about 60 steps a second, a step for
- * every frame of a 60 Hz output.
- *
- * Destinations of one size that ask within one step, with no new picture
- * between, share its surface.
- */
-inline constexpr int k_fade_step_ms = 16;
 
 class ScenePresenter;
 
@@ -86,14 +79,27 @@ struct PresenterCut {
 /// presenter it came from.
 class PresenterSeat {
 public:
-    explicit PresenterSeat(const ScenePresenter* owner) noexcept
+    /// Who draws from the seat, for the presenter's grid.
+    enum class Role {
+        Destination,  ///< what the audience sees: the grid is the fastest's
+        Preview,      ///< the operator's: it takes the destinations' grid
+    };
+
+    PresenterSeat(const ScenePresenter* owner, std::chrono::nanoseconds period, Role role) noexcept
         : owner_(owner)
+        , period_(period)
+        , role_(role)
     {
     }
+
+    /// It asks for a picture every ``period`` from now on.
+    void set_period(std::chrono::nanoseconds period) noexcept { period_ = period; }
 
 private:
     friend class ScenePresenter;
     const ScenePresenter* owner_ = nullptr;
+    std::chrono::nanoseconds period_;
+    Role role_;
     /// The size and letterbox of the composite it last asked for (its own
     /// size, or for a part the whole canvas's composite it is cut from); none
     /// before its first request.
@@ -118,8 +124,18 @@ public:
     /// progress moved, so callers know to re-deliver even with no new frame.
     bool advance();
 
-    /// A seat for a destination that asks through ``request``.
-    [[nodiscard]] std::shared_ptr<PresenterSeat> seat();
+    /// A seat for a destination, or a preview, that asks through ``request``
+    /// every ``period``.
+    [[nodiscard]] std::shared_ptr<PresenterSeat> seat(
+        std::chrono::nanoseconds period = frame_period(k_default_frame_rate),
+        PresenterSeat::Role role = PresenterSeat::Role::Destination);
+
+    /// The beat transitions step on now: the period of the fastest
+    /// destination seated. A preview makes it finer only where that keeps the
+    /// destination's own beat (30 a second over one of 15, never over one of
+    /// 25, whose steps would turn uneven); with no destination, the previews'
+    /// own.
+    [[nodiscard]] std::chrono::nanoseconds grid() const;
 
     /// Composited pixels for one destination's size, letterbox colour and
     /// view, waiting for the worker to paint them. A shape no seated
@@ -205,16 +221,19 @@ public:
     [[nodiscard]] std::size_t parts_held_for_test() const noexcept;
 
 private:
-    /// Wall-clock driver for one fade, quantised to ``k_fade_step_ms``.
+    /// Wall-clock driver for one fade, stepping on the presenter's grid.
     struct FadeClock {
-        QElapsedTimer timer;
+        std::chrono::steady_clock::time_point started;
         int duration_ms = 0;
         bool running = false;
+        /// The furthest it has got: a grid made coarser as it runs never
+        /// takes it back.
+        double reached = 0.0;
 
         void start(int ms);
         void stop() noexcept { running = false; }
-        /// Linear 0..1 at the current grid step; 1.0 when stopped.
-        [[nodiscard]] double fraction() const;
+        /// Linear 0..1 at the last beat of ``grid``; 1.0 when stopped.
+        [[nodiscard]] double fraction(std::chrono::nanoseconds grid);
     };
 
     /// One stack's picture on this output and how it is changing: each

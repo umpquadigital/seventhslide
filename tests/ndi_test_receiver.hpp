@@ -9,6 +9,7 @@
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -206,11 +207,12 @@ public:
     }
 
     /// What came in over a while: frames of each kind, and the last
-    /// picture's size.
+    /// picture's size and the frame rate it says it is one of.
     struct Seen {
         int video_frames = 0;
         int width = 0;
         int height = 0;
+        double frame_rate = 0.0;
         int audio_frames = 0;
     };
 
@@ -233,6 +235,7 @@ public:
                 ++out.video_frames;
                 out.width = video.xres;
                 out.height = video.yres;
+                out.frame_rate = double(video.frame_rate_N) / std::max(video.frame_rate_D, 1);
                 recv_free_video_(recv_, &video);
             } else if (type == ndi_recv::k_frame_audio) {
                 ++out.audio_frames;

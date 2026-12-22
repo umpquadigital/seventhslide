@@ -471,6 +471,10 @@ nlohmann::json DestinationRegistry::records() const
         if (d.kind == DestinationKind::Srt) {
             o["stream"] = stream_record(d.stream);
         }
+        // Only when set, as the part of the output below.
+        if (d.frame_rate != k_default_frame_rate) {
+            o["frame_rate"] = d.frame_rate;
+        }
         // Only when set: a destination showing all of its output has neither.
         if (d.view.region != CanvasRegion{}) {
             o["region"] = region_record(d.view.region);
@@ -529,8 +533,13 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         d.max_height = std::max(0, json::int_or(o, "max_height", 0));
         d.video = json::bool_or(o, "video", true);
         d.keep_aspect = d.kind == DestinationKind::Window && json::bool_or(o, "keep_aspect", false);
+        d.frame_rate = kept_frame_rate(json::num_or(o, "frame_rate", k_default_frame_rate));
+        if (!is_frame_rate(d.frame_rate)) {
+            d.frame_rate = k_default_frame_rate;
+        }
         if (!destination_kind_sizable(d.kind)) {
             d.max_height = 0;
+            d.frame_rate = k_default_frame_rate;
         }
         if (!destination_kind_sends_sound_alone(d.kind)) {
             d.video = true;

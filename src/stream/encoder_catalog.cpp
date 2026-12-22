@@ -3,6 +3,7 @@
 #include "video_encoder.hpp"
 
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/util/frame_ratio.hpp>
 
 extern "C" {
 #include <libavformat/avio.h>
@@ -98,9 +99,9 @@ std::vector<EncoderInfo> usable_encoders(VideoCodec codec)
     VideoEncoder::Config probe;
     probe.width = 640;
     probe.height = 360;
-    probe.frame_rate = k_frame_rate;
+    probe.frame_rate = util::frame_ratio(k_frame_rate);
     probe.bitrate_kbps = 1000;
-    probe.keyframe_interval = k_frame_rate;
+    probe.keyframe_interval = probe.frame_rate.num;
     for (const std::string& name : encoder_candidates(codec)) {
         VideoEncoder encoder;
         std::string error;

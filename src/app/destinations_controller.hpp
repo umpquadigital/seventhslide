@@ -77,6 +77,7 @@ public:
     QString setPremultiplied(const QString& dest_id, bool premultiplied) override;
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
+    QString setFrameRate(const QString& dest_id, double frame_rate) override;
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
     /// Empty while this computer's encoders are being tried, on a worker

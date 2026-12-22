@@ -11,8 +11,8 @@
 
 namespace seventhslide::test {
 
-/// Counts the timer events that wake the views' own timers (each a child of
-/// its view), from when it is made until it goes.
+/// Counts the timer events that wake the views' own timers (each somewhere
+/// under its view), from when it is made until it goes.
 class WakeCount final : public QObject {
 public:
     explicit WakeCount(std::set<const QObject*> views)
@@ -29,9 +29,14 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
-        if (event->type() == QEvent::Timer && watched->parent() != nullptr
-            && views_.contains(watched->parent())) {
-            ++wakes;
+        if (event->type() == QEvent::Timer) {
+            for (const QObject* above = watched->parent(); above != nullptr;
+                 above = above->parent()) {
+                if (views_.contains(above)) {
+                    ++wakes;
+                    break;
+                }
+            }
         }
         return QObject::eventFilter(watched, event);
     }

@@ -1,6 +1,7 @@
 #include <seventhslide/render/virtual_camera.hpp>
 
 #include <seventhslide/render/pixel_pack.hpp>
+#include <seventhslide/util/frame_ratio.hpp>
 
 #include <QColor>
 #include <QDir>
@@ -245,6 +246,27 @@ bool VirtualCameraSink::on_resize(QSize size)
     return configure_format(size);
 }
 
+void VirtualCameraSink::on_frame_rate()
+{
+    // Stated alone: the format, and the picture an app is reading, stay.
+    state_frame_rate();
+}
+
+void VirtualCameraSink::state_frame_rate()
+{
+#if defined(__linux__)
+    if (fd_ < 0) {
+        return;
+    }
+    v4l2_streamparm parm {};
+    parm.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+    const util::FrameRatio rate = util::frame_ratio(frame_rate());
+    parm.parm.output.timeperframe.numerator = static_cast<__u32>(rate.den);
+    parm.parm.output.timeperframe.denominator = static_cast<__u32>(rate.num);
+    ioctl(fd_, VIDIOC_S_PARM, &parm);
+#endif
+}
+
 void VirtualCameraSink::deliver(const QImage& image, bool changed)
 {
     // Packed on the writer's thread: a keepalive sends what it packed last.
@@ -288,11 +310,7 @@ bool VirtualCameraSink::configure_format(QSize size)
         set_output_size(QSize(even_dim(int(fmt.fmt.pix.width)),
                               even_dim(int(fmt.fmt.pix.height))));
 
-        v4l2_streamparm parm {};
-        parm.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-        parm.parm.output.timeperframe.numerator = 1;
-        parm.parm.output.timeperframe.denominator = 30;
-        ioctl(fd_, VIDIOC_S_PARM, &parm);
+        state_frame_rate();
 
         int type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
         ioctl(fd_, VIDIOC_STREAMON, &type);

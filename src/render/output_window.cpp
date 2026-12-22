@@ -36,8 +36,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
     setColor(Qt::black);
     setPersistentSceneGraph(true);
 
-    view_ = new PresenterView(contentItem());
-    view_->set_step_ms(k_fade_step_ms);
+    view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
 
     if (screen) {
         screen_key_ = DeviceCatalog::screen_key(screen);
@@ -68,8 +67,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     setPersistentSceneGraph(true);
     setMinimumSize(QSize(160, 90));
 
-    view_ = new PresenterView(contentItem());
-    view_->set_step_ms(k_fade_step_ms);
+    view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
     setGeometry(geometry);
 
     // Where the operator leaves it is kept with its destination.
@@ -183,6 +181,16 @@ void OutputWindow::set_presenter(ScenePresenter* presenter)
 void OutputWindow::set_max_height(int max_height)
 {
     view_->set_max_height(max_height);
+}
+
+void OutputWindow::set_frame_rate(double rate)
+{
+    view_->set_frame_rate(rate);
+}
+
+std::chrono::nanoseconds OutputWindow::period() const
+{
+    return view_->period();
 }
 
 void OutputWindow::set_view(const OutputView& view)

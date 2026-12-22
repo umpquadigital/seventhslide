@@ -107,6 +107,7 @@ public:
     QString setPremultiplied(const QString& dest_id, bool premultiplied) override;
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
+    QString setFrameRate(const QString& dest_id, double frame_rate) override;
     /// Refused: a machine has no window on a desktop.
     QString setKeepAspect(const QString& dest_id, bool keep) override;
     /// Refused: a machine streams nothing.

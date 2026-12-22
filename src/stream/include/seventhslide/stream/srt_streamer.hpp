@@ -77,16 +77,17 @@ public:
     /// Set before ``start``; it is called until ``stop`` returns.
     void set_status_listener(StatusListener listener);
 
-    /// Stream at ``width`` x ``height`` (even sides), as ``settings`` says,
-    /// in place of what was streaming. False, with ``error`` set and what
-    /// was streaming carrying on, when the settings are invalid or
-    /// incomplete, or their codec's encoders have been tried on this
-    /// computer (``known_encoders``) and none opens. When they have not been
-    /// tried yet, what was streaming stops, and the new stream tries them
-    /// without this waiting; finding none leaves it ``Failed``. ``stop``
-    /// meanwhile does not wait for them either; ``finish_encoder_probes``
-    /// does.
-    bool start(const StreamSettings& settings, int width, int height, std::string& error);
+    /// Stream at ``width`` x ``height`` (even sides) and ``frame_rate``
+    /// pictures a second (``util::frame_ratio``), as ``settings`` says, in
+    /// place of what was streaming. False, with ``error`` set and what was
+    /// streaming carrying on, when the settings are invalid or incomplete, or
+    /// their codec's encoders have been tried on this computer
+    /// (``known_encoders``) and none opens. When they have not been tried
+    /// yet, what was streaming stops, and the new stream tries them without
+    /// this waiting; finding none leaves it ``Failed``. ``stop`` meanwhile
+    /// does not wait for them either; ``finish_encoder_probes`` does.
+    bool start(const StreamSettings& settings, int width, int height, std::string& error,
+               double frame_rate = k_frame_rate);
     /// Stop and wait for the thread; nothing more is sent.
     void stop();
 

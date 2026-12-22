@@ -75,10 +75,13 @@ protected:
     void on_stop() override;
     void deliver(const QImage& image, bool changed) override;
     bool on_resize(QSize size) override;
+    void on_frame_rate() override;
     [[nodiscard]] QSize negotiate_size(QSize want) const override;
 
 private:
     bool configure_format(QSize size);
+    /// Tell the device how often pictures come (``frame_rate``).
+    void state_frame_rate();
     void ensure_writer();
     void stop_writer();
     void writer_loop();

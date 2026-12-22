@@ -16,6 +16,7 @@
 #include <QQuickWindow>
 #include <QSinglePointEvent>
 
+#include <chrono>
 #include <memory>
 #include <vector>
 
@@ -64,6 +65,7 @@ public:
     }
     [[nodiscard]] QImage frame() const override { return frame_; }
     void set_pictures_on_demand(bool on) override { on_demand_ = on; }
+    void set_frame_period(std::chrono::nanoseconds period) override { period_ = period; }
     [[nodiscard]] QImage picture_now() override
     {
         if (on_demand_ && pictures_now_ != nullptr) {
@@ -117,6 +119,8 @@ public:
     bool draw_on_load_ = true;
     /// Pictures are read on demand (``set_pictures_on_demand``).
     bool on_demand_ = false;
+    /// How often it was told to draw (``set_frame_period``).
+    std::chrono::nanoseconds period_{0};
     /// Counts the pictures read on demand, when set.
     int* pictures_now_ = nullptr;
     /// False: it could not start (the real one's ``start`` failing), so it

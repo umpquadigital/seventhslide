@@ -2724,6 +2724,7 @@ std::vector<Scene> output_scenes()
                                            {QStringLiteral("sizable"), true},
                                            {QStringLiteral("soundAloneCapable"), true},
                                            {QStringLiteral("maxHeight"), 1080},
+                                           {QStringLiteral("frameRate"), 30},
                                            {QStringLiteral("video"), false}};
                      set(dests, "destinations", QVariantList{ndi});
                      set(dests, "selectedDestId", QStringLiteral("n1"));
@@ -2751,6 +2752,7 @@ std::vector<Scene> output_scenes()
                                            {QStringLiteral("audioCapable"), true},
                                            {QStringLiteral("audio"), true},
                                            {QStringLiteral("sizable"), true},
+                                           {QStringLiteral("frameRate"), 30},
                                            {QStringLiteral("video"), true},
                                            {QStringLiteral("stream"), stream},
                                            {QStringLiteral("streamState"), QStringLiteral("sending")},

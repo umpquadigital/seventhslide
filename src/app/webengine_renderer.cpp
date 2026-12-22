@@ -23,6 +23,7 @@
 #include <QVariant>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <vector>
 
@@ -30,7 +31,7 @@ namespace seventhslide::app {
 namespace {
 
 /// At most this often a page is drawn and read back (~30 fps), however often
-/// it asks.
+/// it asks, until told otherwise (``set_frame_period``).
 constexpr int k_frame_ms = 33;
 
 /// The page's view. Muted: its sound reaches the mixer through
@@ -268,6 +269,11 @@ public:
 
     [[nodiscard]] QImage frame() const override { return frame_; }
     void set_pictures_on_demand(bool on) override { on_demand_ = on; }
+    void set_frame_period(std::chrono::nanoseconds period) override
+    {
+        frame_ms_ = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(period).count());
+    }
     [[nodiscard]] QImage picture_now() override
     {
         if (on_demand_ && target_) {
@@ -457,8 +463,8 @@ private:
         if (timer_.isActive() || !target_) {
             return;
         }
-        const qint64 since = since_.isValid() ? since_.elapsed() : k_frame_ms;
-        timer_.start(static_cast<int>(std::max<qint64>(0, k_frame_ms - since)));
+        const qint64 since = since_.isValid() ? since_.elapsed() : frame_ms_;
+        timer_.start(static_cast<int>(std::max<qint64>(0, frame_ms_ - since)));
     }
 
     /// Draw the page; with ``read``, read its picture back as ``frame_``.
@@ -508,6 +514,7 @@ private:
     bool focused_ = false;
     /// Pictures are read back only for ``picture_now``.
     bool on_demand_ = false;
+    int frame_ms_ = k_frame_ms;
     /// ``start`` failed; ``problem_`` says why.
     bool failed_ = false;
 };

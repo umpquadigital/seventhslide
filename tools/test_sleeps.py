@@ -156,7 +156,7 @@ ALLOWED = {
     "test_ui_design_imports.cpp": (340, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
-    "test_ui_destinations.cpp": (1060, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_destinations.cpp": (1170, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
     "test_ui_dock.cpp": (760, 0, "settles after clicks, keys and drags, its own and the click and "

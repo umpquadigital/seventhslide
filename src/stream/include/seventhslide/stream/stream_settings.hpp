@@ -12,8 +12,9 @@
 
 namespace seventhslide::stream {
 
-/// Pictures a second every stream is sent at: the destinations' own cadence.
-inline constexpr int k_frame_rate = 30;
+/// Pictures a second a stream is sent at unless its destination has another
+/// frame rate.
+inline constexpr double k_frame_rate = 30;
 /// The port a new destination waits on, or counts up from.
 inline constexpr int k_default_port = 9000;
 
@@ -81,10 +82,14 @@ struct StreamSettings {
 [[nodiscard]] int keyframe_seconds(StreamPreset preset);
 /// The bitrate ``codec`` is given at ``width`` x ``height`` under ``preset``
 /// when the operator leaves it automatic: in proportion to the picture's
-/// area, from what 1080p wants.
-[[nodiscard]] int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int height);
-/// The bitrate ``settings`` streams at for ``width`` x ``height``.
-[[nodiscard]] int bitrate_kbps(const StreamSettings& settings, int width, int height);
+/// area, from what 1080p wants. Twice the ``frame_rate`` wants half as much
+/// again: the nearer two pictures are, the more alike.
+[[nodiscard]] int auto_bitrate_kbps(VideoCodec codec, StreamPreset preset, int width, int height,
+                                    double frame_rate = k_frame_rate);
+/// The bitrate ``settings`` streams at for ``width`` x ``height`` at
+/// ``frame_rate``.
+[[nodiscard]] int bitrate_kbps(const StreamSettings& settings, int width, int height,
+                               double frame_rate = k_frame_rate);
 
 /// Where the stream goes or waits, as a receiver is told it:
 /// "srt://studio.local:9000" for a caller, "srt://:9000" for a listener

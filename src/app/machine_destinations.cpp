@@ -435,6 +435,22 @@ QString MachineDestinations::setFormat(const QString& dest_id, int max_height, b
     });
 }
 
+QString MachineDestinations::setFrameRate(const QString& dest_id, double frame_rate)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        if (!render::destination_kind_sizable(d.kind)) {
+            return tr("This destination's frame rate is its video mode's.");
+        }
+        if (!render::is_frame_rate(frame_rate)) {
+            return tr("A frame rate is from %1 to %2.")
+                .arg(render::k_min_frame_rate)
+                .arg(render::k_max_frame_rate);
+        }
+        d.frame_rate = render::kept_frame_rate(frame_rate);
+        return QString();
+    });
+}
+
 QString MachineDestinations::setKeepAspect(const QString& /*dest_id*/, bool /*keep*/)
 {
     return tr("A signage machine has no windows on a desktop.");

@@ -30,6 +30,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <chrono>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -171,6 +172,12 @@ public:
     /// kinds only), which turns ``audio`` on. Takes effect at once, without
     /// reopening it: receivers stay connected.
     bool set_destination_format(const QString& dest_id, int max_height, bool video);
+    /// Draw the destination ``frame_rate`` times a second
+    /// (``is_frame_rate``, to three places; ``destination_kind_sizable``
+    /// kinds only: a Blackmagic card's video mode has its own). Takes effect
+    /// at once, without reopening it, but for an SRT stream, which starts
+    /// again.
+    bool set_destination_frame_rate(const QString& dest_id, double frame_rate);
     /// A window on the desktop: keep its contents in its output's shape as
     /// the operator resizes it, fitting it to that shape now. Takes effect
     /// at once on an open window.
@@ -297,6 +304,13 @@ public:
     {
         return surfaces_.is_open(output_id);
     }
+    /// How often what draws sources (videos, web pages) should have a new
+    /// picture for the fastest destination running
+    /// (``OutputSurfaces::source_period``).
+    [[nodiscard]] std::chrono::nanoseconds source_period() const noexcept
+    {
+        return surfaces_.source_period();
+    }
     [[nodiscard]] OutputWindow* window(const QString& output_id) const
     {
         return surfaces_.window_for_output(output_id);
@@ -309,6 +323,8 @@ public:
 
 signals:
     void changed();
+    /// ``source_period`` changed.
+    void sourcePeriodChanged();
     /// What a running destination reports changed on its own: receivers came
     /// or went, a stream connected or lost its receiver (see
     /// ``sink_status``). The destinations themselves are unchanged.

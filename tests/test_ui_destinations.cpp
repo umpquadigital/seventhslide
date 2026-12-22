@@ -39,6 +39,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
+using seventhslide::test::laid_out;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -971,9 +972,11 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     };
     select("n1");
 
-    // The dropdown on the Size row (an NDI source has Transport's too).
-    const auto size_field = [&]() -> QQuickItem* {
-        QQuickItem* row = visible_text_under(tab.panel, QStringLiteral("Size"));
+    // The dropdown on the row labelled ``label``.
+    const auto field_of = [&](const char* label) -> QQuickItem* {
+        // A row that came or went moves those under it.
+        laid_out(w);
+        QQuickItem* row = visible_text_under(tab.panel, QString::fromLatin1(label));
         REQUIRE(row != nullptr);
         while (row != nullptr && visible_qml_items_of(row, "OptionField").isEmpty()) {
             row = row->parentItem();
@@ -983,6 +986,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
         REQUIRE(fields.size() == 1);
         return into_view(fields.front());
     };
+    const auto size_field = [&] { return field_of("Size"); };
     const auto shows = [&](const char* text) {
         return size_field()->property("text").toString() == QString::fromUtf8(text);
     };
@@ -993,6 +997,69 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
     CHECK(shows("1920 × 1080"));
     CHECK_FALSE(size_field()->isEnabled());
+
+    // Its frame rate is its own even so: 30 until another is picked.
+    const auto rate_shown = [&] { return field_of("Frame rate")->property("text").toString(); };
+    CHECK(rate_shown() == QStringLiteral("30 fps"));
+    click(w, centre_of(field_of("Frame rate")));
+    QQuickItem* sixty = visible_text_under(w->contentItem(), QStringLiteral("60 fps"));
+    REQUIRE(sixty != nullptr);
+    click(w, centre_of(sixty));
+    CHECK(rate_shown() == QStringLiteral("60 fps"));
+    CHECK(stored("n1").frame_rate == 60);
+    CHECK(stored("n1").max_height == 0);
+
+    // Custom takes any other, typed: the field starts at the one it has.
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
+    click(w, centre_of(field_of("Frame rate")));
+    QQuickItem* custom = visible_text_under(w->contentItem(), QStringLiteral("Custom\u2026"));
+    REQUIRE(custom != nullptr);
+    click(w, centre_of(custom));
+    CHECK(rate_shown() == QStringLiteral("Custom"));
+    CHECK(stored("n1").frame_rate == 60);
+    const auto enter_rate = [&](const char* text) {
+        laid_out(w);
+        auto* field = into_view(tab.panel->findChild<QQuickItem*>(QStringLiteral("customFrameRate")));
+        click(w, centre_of(field));
+        QTest::keySequence(w, QKeySequence::SelectAll);
+        for (const char* c = text; *c != '\0'; ++c) {
+            QTest::keyClick(w, *c);
+        }
+        return field;
+    };
+    const auto type_rate = [&](const char* text) {
+        const QQuickItem* field = enter_rate(text);
+        QTest::keyClick(w, Qt::Key_Return);
+        return field->property("text").toString();
+    };
+    CHECK(type_rate("29.97") == QStringLiteral("29.97 fps"));
+    CHECK(stored("n1").frame_rate == 29.97);
+    // Past either end is the end.
+    CHECK(type_rate("500") == QStringLiteral("120 fps"));
+    CHECK(stored("n1").frame_rate == 120);
+    CHECK(type_rate("1") == QStringLiteral("5 fps"));
+    CHECK(stored("n1").frame_rate == 5);
+    CHECK(rate_shown() == QStringLiteral("Custom"));
+    // Shown again, one not in the list is still Custom; one that is, is not.
+    // One typed when another destination is picked goes to the one it was
+    // typed for.
+    enter_rate("48");
+    QQuickItem* other = visible_text_under(tab.panel, QStringLiteral("d1"));
+    REQUIRE(other != nullptr);
+    click(w, centre_of(other));
+    CHECK(tab.dests->property("selectedDestId") == QStringLiteral("d1"));
+    CHECK(rate_shown() == QStringLiteral("30 fps"));
+    CHECK(stored("d1").frame_rate == 30);
+    CHECK(stored("n1").frame_rate == 48);
+    click(w, centre_of(visible_text_under(tab.panel, QStringLiteral("n1"))));
+    CHECK(rate_shown() == QStringLiteral("Custom"));
+    click(w, centre_of(field_of("Frame rate")));
+    sixty = visible_text_under(w->contentItem(), QStringLiteral("60 fps"));
+    REQUIRE(sixty != nullptr);
+    click(w, centre_of(sixty));
+    CHECK(rate_shown() == QStringLiteral("60 fps"));
+    CHECK(stored("n1").frame_rate == 60);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
 
     // The switch on the row labelled ``label``.
     const auto switch_of = [&](const char* label) -> QQuickItem* {
@@ -1049,6 +1116,8 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     click(w, centre_of(switch_of("Audio only")));
     CHECK_FALSE(size_field()->isEnabled());
     CHECK(shows("No video"));
+    CHECK_FALSE(field_of("Frame rate")->isEnabled());
+    CHECK(rate_shown() == QStringLiteral("No video"));
     CHECK_FALSE(stored("n1").video);
     CHECK(stored("n1").audio);
     CHECK(switch_of("Send audio")->property("checked").toBool());
@@ -1059,6 +1128,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     click(w, centre_of(switch_of("Match output")));
     CHECK_FALSE(size_field()->isEnabled());
     CHECK(shows("800 × 450"));
+    CHECK(rate_shown() == QStringLiteral("60 fps"));
     CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
     CHECK(stored("n1").max_height == 0);
     CHECK(stored("n1").video);
@@ -1077,10 +1147,12 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     CHECK(stored("d1").max_height == 450);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Audio only")) == nullptr);
 
-    // A Blackmagic card's video mode decides its size: no choice offered.
+    // A Blackmagic card's video mode decides its size and frame rate: no
+    // choice offered.
     select("b1");
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Match output")) == nullptr);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
 
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

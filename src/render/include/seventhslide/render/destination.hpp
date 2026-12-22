@@ -4,6 +4,7 @@
 // source, a DeckLink output, a virtual camera or an SRT stream. The record and what each kind is.
 // Seam: Qt Core.
 
+#include <seventhslide/render/frame_rate.hpp>
 #include <seventhslide/render/output_view.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
@@ -56,7 +57,8 @@ inline constexpr std::array<DestinationKind, 6> k_destination_kinds{
 /// A destination of this kind can send its output's sound ("Send audio").
 [[nodiscard]] bool destination_kind_carries_audio(DestinationKind kind);
 /// A destination of this kind can be drawn smaller than its output (its
-/// ``max_height``). Not Blackmagic: the card's video mode decides its size.
+/// ``max_height``), and at a frame rate of its own (``frame_rate``). Not
+/// Blackmagic: the card's video mode decides both.
 [[nodiscard]] bool destination_kind_sizable(DestinationKind kind);
 /// A destination of this kind can be sent as sound alone (its ``video``
 /// off). NDI only.
@@ -120,6 +122,10 @@ struct Destination {
     /// shape it would have in full (its ``view``'s part of the output); see
     /// ``destination_send_size``. 0 matches the output.
     int max_height = 0;
+    /// How many pictures a second it is drawn at (where
+    /// ``destination_kind_sizable``; ``is_frame_rate``). Its output is
+    /// composited no more often than the fastest of its destinations.
+    double frame_rate = k_default_frame_rate;
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on.
     bool video = true;

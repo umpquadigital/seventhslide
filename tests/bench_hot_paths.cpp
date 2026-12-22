@@ -9,6 +9,7 @@
 #include "db_test_helpers.hpp"
 #include "library_controller.hpp"
 #include "qvariant_json.hpp"
+#include "recording_sink.hpp"
 #include "facade_all.hpp"
 #include "session_remote_bridge.hpp"
 #include "scene_object_helpers.hpp"
@@ -2346,6 +2347,83 @@ seventhslide::scene::SceneFrame transition_slide(seventhslide::layout::ITextMeas
 }
 
 }  // namespace
+
+TEST_CASE("bench: destinations at their frame rates", "[.bench]")
+{
+    // Whether an output keeps up with its destinations: the pictures a second
+    // each gets of a second's cross-fade or push of the slides below, through
+    // the presenter's worker, as NDI and streams ask for them (each picture
+    // copied once, as they do).
+    using seventhslide::model::TransitionType;
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
+    for (const char* name : {"bg.png", "bg0.png", "bg1.png"}) {
+        REQUIRE(test_pattern(1280, 720).save(
+            QString::fromStdString((root.path / "images" / name).string())));
+    }
+    REQUIRE(test_pattern(1600, 1067).save(
+        QString::fromStdString((root.path / "images" / "photo.png").string())));
+
+    struct Sent {
+        QSize size;
+        int rate;
+    };
+    const std::vector<std::vector<Sent>> outputs{
+        {{QSize(1920, 1080), 30}},
+        {{QSize(1920, 1080), 60}},
+        {{QSize(1920, 1080), 60}, {QSize(1920, 1080), 30}},
+        {{QSize(1920, 1080), 120}},
+        {{QSize(3840, 2160), 30}},
+        {{QSize(3840, 2160), 60}},
+        {{QSize(3840, 2160), 60}, {QSize(1920, 1080), 30}},
+    };
+    std::printf("\ndestinations at their frame rates (pictures a second of a 1 s transition)\n");
+    for (const auto& output : outputs) {
+        for (const bool push : {false, true}) {
+            seventhslide::render::ScenePresenter presenter;
+            presenter.set_static_root(root.path);
+            presenter.set_font_faces(&measurer.faces());
+            std::vector<std::unique_ptr<seventhslide::test::RecordingSink>> sinks;
+            presenter.present(seventhslide::scene::share_frame(
+                transition_slide(measurer, 0, false, true, true)));
+            for (const Sent& sent : output) {
+                auto& sink = sinks.emplace_back(std::make_unique<seventhslide::test::RecordingSink>());
+                sink->set_presenter(&presenter);
+                sink->set_frame_rate(sent.rate);
+                REQUIRE(sink->start(QStringLiteral("bench"), sent.size));
+                sink->settle();
+            }
+            auto next = transition_slide(measurer, 1, false, true, true);
+            next.content_transition.type = push ? TransitionType::Push : TransitionType::Fade;
+            next.content_transition.duration_ms = 1000;
+            next.background_transition.duration_ms = 1000;
+            std::vector<int> before;
+            for (const auto& sink : sinks) {
+                before.push_back(sink->changed_deliveries());
+            }
+            presenter.present(seventhslide::scene::share_frame(next));
+            QElapsedTimer clock;
+            clock.start();
+            while (presenter.is_fading()) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            }
+            const double seconds = static_cast<double>(clock.elapsed()) / 1000.0;
+            std::printf("  %-5s", push ? "push" : "fade");
+            for (std::size_t i = 0; i < sinks.size(); ++i) {
+                std::printf("  %4dp at %2d: %5.1f", output[i].size.height(), output[i].rate,
+                            (sinks[i]->changed_deliveries() - before[i]) / seconds);
+            }
+            std::printf("\n");
+            for (const auto& sink : sinks) {
+                sink->stop();
+            }
+        }
+    }
+}
 
 TEST_CASE("bench: transition frames", "[.bench]")
 {

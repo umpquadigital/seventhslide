@@ -7,6 +7,7 @@
 
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/layout/qt_font_faces.hpp"
+#include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/output_view.hpp"
 #include "seventhslide/render/scene_presenter.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
@@ -24,8 +25,6 @@
 #include <memory>
 #include <string>
 
-class QTimer;
-
 namespace seventhslide::audio {
 class Mixer;
 }
@@ -36,26 +35,12 @@ namespace seventhslide::render {
 /// (YUYV 4:2:2, NDI UYVY) cannot carry odd widths.
 [[nodiscard]] int even_dim(int n);
 
-/// The first tick after ``now`` (since the clock's start) of a beat every
-/// ``period`` from that start: destinations of one period tick together, so
-/// they can share a composite.
-[[nodiscard]] std::chrono::steady_clock::time_point next_beat(
-    std::chrono::steady_clock::time_point now, std::chrono::nanoseconds period) noexcept;
-
-/// When a destination that ticks every ``period`` ticks next, its tick due at
-/// ``due`` having come at ``now``: a period after it was due, so what each is
-/// late by never adds up. A whole period behind or more, it goes on at the
-/// beat's next tick (``next_beat``) rather than make up for what it missed.
-[[nodiscard]] std::chrono::steady_clock::time_point next_tick_due(
-    std::chrono::steady_clock::time_point due, std::chrono::nanoseconds period,
-    std::chrono::steady_clock::time_point now) noexcept;
-
 /**
  * SceneFrame -> offscreen transport.
  *
  * Owns the transport and the delivery cadence; what to show and how to draw it
- * belongs to a ScenePresenter. A ~30 fps timer keeps re-delivering the last
- * frame so receivers see a live stream on a static slide.
+ * belongs to a ScenePresenter. A timer at its frame rate keeps re-delivering
+ * the last frame so receivers see a live stream on a static slide.
  *
  * A sink makes its own presenter, so one works standalone. Destinations that
  * share an output are given a shared presenter instead (see
@@ -84,10 +69,6 @@ class OffscreenSink : public QObject {
     Q_OBJECT
 
 public:
-    /// The keepalive's cadence unless a sink has its own: 33 ms, about 30 a
-    /// second.
-    static constexpr int k_keepalive_ms = 33;
-
     ~OffscreenSink() override;
 
     /// Open the transport for an output of ``size``: at (or near) that, or at
@@ -170,6 +151,17 @@ public:
     /// Sending sound now: live, given a mixer, switched on, and able to.
     [[nodiscard]] virtual bool sending_audio() const { return false; }
 
+    /// Send ``rate`` pictures a second (``is_frame_rate``; 30 by
+    /// default). A transport with a rate of its own (Blackmagic, whose video
+    /// mode has one) keeps that. Takes effect at once on a live sink.
+    void set_frame_rate(double rate);
+    /// What it was given (``set_frame_rate``).
+    [[nodiscard]] double frame_rate() const noexcept { return frame_rate_; }
+    /// How long a picture lasts on this sink as it runs.
+    [[nodiscard]] std::chrono::nanoseconds period() const { return timer_->period(); }
+    /// Live, and sending pictures rather than sound alone.
+    [[nodiscard]] bool sending_pictures() const noexcept { return live_ && video_; }
+
     /// Draw no taller than ``max_height`` (0: the size of the output, or of
     /// its view's part), in that shape: see ``destination_send_size``. The transport's own
     /// limits apply after (``negotiate_size``). A live sink resizes at once.
@@ -229,12 +221,16 @@ protected:
     /// carry alpha may return a transparent color.
     [[nodiscard]] virtual QColor letterbox_color() const { return QColor(Qt::black); }
 
-    /// Keepalive cadence, kept without drift (``next_tick_due``). Read when
-    /// the transport opens.
+    /// How long a picture lasts, kept without drift (``BeatTimer``). Read
+    /// when the transport opens and when its frame rate changes.
     [[nodiscard]] virtual std::chrono::nanoseconds tick_interval() const
     {
-        return std::chrono::milliseconds(k_keepalive_ms);
+        return frame_period(frame_rate_);
     }
+
+    /// A live transport was given another frame rate (``frame_rate``): one
+    /// that states its rate states the new one. Its ticks follow already.
+    virtual void on_frame_rate() {}
 
     void set_last_error(QString text) { last_error_ = std::move(text); }
     void set_output_size(QSize size) { size_ = size; }
@@ -276,15 +272,11 @@ private:
     void follow_size();
     /// The keepalive timer runs while live and sending pictures.
     void sync_timer();
-    /// Set the timer, which takes whole milliseconds, for ``due_``.
-    void arm_timer();
 
-    QTimer* timer_ = nullptr;
-    /// The keepalive's period (``tick_interval``), and when its next tick is
-    /// due: set when the keepalive starts, then moved on by its own ticks
-    /// alone, not by those a change asks for.
-    std::chrono::nanoseconds period_ = std::chrono::milliseconds(k_keepalive_ms);
-    std::chrono::steady_clock::time_point due_;
+    /// The keepalive, every ``tick_interval``: its own beat alone, whatever
+    /// ticks a change asks for besides.
+    BeatTimer* timer_ = nullptr;
+    double frame_rate_ = k_default_frame_rate;
     bool live_ = false;
     bool dirty_ = true;
     QString target_;

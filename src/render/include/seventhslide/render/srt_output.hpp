@@ -56,8 +56,11 @@ protected:
     void on_stop() override;
     void deliver(const QImage& image, bool changed) override;
     bool on_resize(QSize size) override;
+    void on_frame_rate() override;
 
 private:
+    /// Stream at ``size`` from now on; false when the stream cannot start.
+    bool stream_at(QSize size);
     /// The copier's thread: each picture handed over, given to the streamer.
     void copy_loop();
     void stop_copier();

@@ -22,8 +22,8 @@ struct KindInfo {
     const char* name;
     const char* title;
     bool offscreen;
-    /// Its picture's size is the destination's to choose (a Blackmagic
-    /// card's video mode decides its own).
+    /// Its picture's size and frame rate are the destination's to choose (a
+    /// Blackmagic card's video mode decides its own).
     bool sizable;
     /// It can be sent as sound alone, with no picture.
     bool sound_alone;

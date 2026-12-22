@@ -6,6 +6,7 @@
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/util/frame_ratio.hpp>
 #include <seventhslide/util/serial_worker.hpp>
 
 extern "C" {
@@ -17,6 +18,7 @@ extern "C" {
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstring>
 #include <future>
@@ -98,6 +100,7 @@ struct SrtStreamer::Impl {
     StreamSettings settings;
     int width = 0;
     int height = 0;
+    util::FrameRatio frame_rate;
     std::vector<EncoderInfo> encoders;
 
     std::thread thread;
@@ -260,7 +263,7 @@ std::string SrtStreamer::Impl::session()
     }
 
     // Opened only now, so the receiver's first picture is a keyframe.
-    const int bitrate = bitrate_kbps(settings, width, height);
+    const int bitrate = bitrate_kbps(settings, width, height, frame_rate.rate());
     VideoEncoder video;
     AudioEncoder sound_encoder;
     EncoderInfo chosen;
@@ -379,9 +382,10 @@ bool SrtStreamer::Impl::open_encoders(VideoEncoder& video, AudioEncoder& sound_e
     VideoEncoder::Config config;
     config.width = width;
     config.height = height;
-    config.frame_rate = k_frame_rate;
+    config.frame_rate = frame_rate;
     config.bitrate_kbps = bitrate;
-    config.keyframe_interval = keyframe_seconds(settings.preset) * k_frame_rate;
+    config.keyframe_interval = static_cast<int>(
+        std::lround(keyframe_seconds(settings.preset) * frame_rate.rate()));
     config.low_delay = settings.preset == StreamPreset::LowDelay;
     std::string error;
     for (const EncoderInfo& candidate : encoders) {
@@ -413,7 +417,7 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
     }
     std::vector<float> sound_now;
 
-    const auto period = std::chrono::nanoseconds(1'000'000'000LL / k_frame_rate);
+    const auto period = std::chrono::nanoseconds(1'000'000'000LL * frame_rate.den / frame_rate.num);
     const Clock::time_point start = Clock::now();
     SoundTaken taken;
     std::atomic<bool> over{false};
@@ -527,7 +531,7 @@ void SrtStreamer::set_status_listener(StatusListener listener)
 }
 
 bool SrtStreamer::start(const StreamSettings& settings, int width, int height,
-                        std::string& error)
+                        std::string& error, double frame_rate)
 {
     error = validate(settings);
     if (error.empty()) {
@@ -555,6 +559,7 @@ bool SrtStreamer::start(const StreamSettings& settings, int width, int height,
     d.settings = settings;
     d.width = width & ~1;
     d.height = height & ~1;
+    d.frame_rate = util::frame_ratio(std::max(frame_rate, 1.0));
     d.encoders = encoders ? std::move(*encoders) : std::vector<EncoderInfo>{};
     d.stopping = false;
     d.failed = false;

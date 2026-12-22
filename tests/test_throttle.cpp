@@ -37,6 +37,25 @@ TEST_CASE("Throttle folds pokes inside the interval into one call at its end", "
     CHECK(calls == 2);  // nothing more was asked for
 }
 
+TEST_CASE("Throttle with no interval calls for each poke", "[app][throttle]")
+{
+    seventhslide::test::ensure_qt_application();
+    int calls = 0;
+    Throttle throttle(0ms, [&] { ++calls; });
+    throttle.poke();
+    throttle.poke();
+    CHECK(calls == 2);
+
+    // Given one, it holds back; without it again, nothing held is told twice.
+    throttle.set_interval(10s);
+    throttle.poke();
+    throttle.poke();
+    CHECK(calls == 3);
+    throttle.set_interval(0ms);
+    throttle.poke();
+    CHECK(calls == 4);
+}
+
 TEST_CASE("Throttle holds a steady stream of pokes to its rate", "[app][throttle]")
 {
     // A playing clip's clock, 30 ticks a second, pushed at most every 250 ms.
