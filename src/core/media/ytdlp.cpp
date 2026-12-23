@@ -37,25 +37,6 @@ std::optional<double> number_of(std::string_view word)
     return value;
 }
 
-std::vector<std::string_view> words(std::string_view line)
-{
-    std::vector<std::string_view> out;
-    while (!line.empty()) {
-        const auto start = line.find_first_not_of(" \t");
-        if (start == std::string_view::npos) {
-            break;
-        }
-        line.remove_prefix(start);
-        const auto end = line.find_first_of(" \t");
-        out.push_back(line.substr(0, end));
-        if (end == std::string_view::npos) {
-            break;
-        }
-        line.remove_prefix(end);
-    }
-    return out;
-}
-
 /// ``value`` when it is one of ``allowed``, else the first of them: nothing
 /// else reaches yt-dlp's command line.
 template <std::size_t N>
@@ -156,10 +137,7 @@ std::vector<std::string> ytdlp_download_args(std::string_view url,
         const std::string pick = format == "m4a"    ? "ba[ext=m4a]/ba/b"
                                  : format == "opus" ? "ba[acodec=opus]/ba/b"
                                                     : "ba/b";
-        for (const std::string& a : {std::string{"-f"}, pick, std::string{"-x"},
-                                    std::string{"--audio-format"}, format}) {
-            args.push_back(a);
-        }
+        args.insert(args.end(), {"-f", pick, "-x", "--audio-format", format});
     } else {
         const std::string container = one_of(choice.container, k_ytdlp_containers);
         std::string sort =
@@ -169,10 +147,7 @@ std::vector<std::string> ytdlp_download_args(std::string_view url,
         } else if (container == "webm") {
             sort += ",vcodec:vp9,acodec:opus";
         }
-        for (const std::string& a : {std::string{"-f"}, std::string{"bv*+ba/b"}, std::string{"-S"},
-                                    sort, std::string{"--merge-output-format"}, container}) {
-            args.push_back(a);
-        }
+        args.insert(args.end(), {"-f", "bv*+ba/b", "-S", sort, "--merge-output-format", container});
     }
     args.emplace_back("--");
     args.emplace_back(url);
@@ -181,7 +156,7 @@ std::vector<std::string> ytdlp_download_args(std::string_view url,
 
 std::optional<double> YtdlpProgress::read(std::string_view line)
 {
-    const auto parts = words(line);
+    const auto parts = util::split_ws(line);
     if (parts.size() < 7 || parts[0] != k_ytdlp_progress_tag) {
         return std::nullopt;
     }

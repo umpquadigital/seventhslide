@@ -308,31 +308,22 @@ bool encodable(const Facts& facts, const MissingEncoders& missing)
 constexpr bool is_auto_or_copy(VideoCodec c) { return c == VideoCodec::Auto || c == VideoCodec::Copy; }
 constexpr bool is_auto_or_copy(AudioCodec c) { return c == AudioCodec::Auto || c == AudioCodec::Copy; }
 
-/// The first of ``codecs`` (a menu's) ``fits`` and ffmpeg has the encoder of;
-/// nullopt for none.
-template <typename Codecs, typename Fits>
-auto first_made(const Codecs& codecs, const Fits& fits, const MissingEncoders& missing)
+bool fits(VideoFormat format, VideoCodec codec) { return video_codec_fits(format, codec); }
+template <typename Format>
+bool fits(Format format, AudioCodec codec) { return audio_codec_fits(format, codec); }
+
+/// The first of ``codecs`` (a menu's) that fits ``format`` and ffmpeg has the
+/// encoder of; nullopt for none.
+template <typename Codecs, typename Format>
+auto first_made(const Codecs& codecs, Format format, const MissingEncoders& missing)
     -> std::optional<typename Codecs::value_type>
 {
     for (const auto codec : codecs) {
-        if (!is_auto_or_copy(codec) && fits(codec) && encodable(facts(codec), missing)) {
+        if (!is_auto_or_copy(codec) && fits(format, codec) && encodable(facts(codec), missing)) {
             return codec;
         }
     }
     return std::nullopt;
-}
-
-std::optional<VideoCodec> first_video_made(VideoFormat format, const MissingEncoders& missing)
-{
-    return first_made(k_video_codecs,
-                      [format](VideoCodec c) { return video_codec_fits(format, c); }, missing);
-}
-
-template <typename Format>
-std::optional<AudioCodec> first_audio_made(Format format, const MissingEncoders& missing)
-{
-    return first_made(k_audio_codecs,
-                      [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
 }
 
 /// What ``codec`` is made as: itself, or for Auto whose usual codec has no
@@ -348,14 +339,14 @@ Codec made_as(Codec codec, Codec usual, std::optional<Codec> other, const Missin
 
 /// A menu of ``codecs``: the ones that fit and can be made, Auto where there
 /// is one of those, and Copy, which needs no encoder.
-template <typename Codecs, typename Fits>
-auto offered(const Codecs& codecs, const Fits& fits, const MissingEncoders& missing)
+template <typename Codecs, typename Format>
+auto offered(const Codecs& codecs, Format format, const MissingEncoders& missing)
 {
     using Codec = typename Codecs::value_type;
-    const bool any = first_made(codecs, fits, missing).has_value();
+    const bool any = first_made(codecs, format, missing).has_value();
     std::vector<Codec> out;
     for (const Codec codec : codecs) {
-        if (codec == Codec::Auto ? any : fits(codec) && encodable(facts(codec), missing)) {
+        if (codec == Codec::Auto ? any : fits(format, codec) && encodable(facts(codec), missing)) {
             out.push_back(codec);
         }
     }
@@ -392,12 +383,6 @@ std::vector<NeededEncoder> needed_encoders(const ConvertChoice& choice, const Me
     return out;
 }
 
-/// A lossy sound codec's bit rate when none is chosen; 0 for the others.
-int default_bitrate(AudioCodec codec)
-{
-    return facts(codec).bitrate_kbps;
-}
-
 /// ``codec`` (resolved) at ``kbps`` (0: its default).
 void push_audio_codec(std::vector<std::string>& args, AudioCodec codec, int kbps)
 {
@@ -406,7 +391,7 @@ void push_audio_codec(std::vector<std::string>& args, AudioCodec codec, int kbps
         return;
     }
     push(args, {"-c:a", facts(codec).encoder});
-    if (const int standard = default_bitrate(codec); standard > 0) {
+    if (const int standard = facts(codec).bitrate_kbps; standard > 0) {
         push(args, {"-b:a", with_k(kbps > 0 ? kbps : standard)});
     }
 }
@@ -521,36 +506,18 @@ std::vector<std::string> image_args(const ImageConvert& choice, const MediaProbe
     return args;
 }
 
-std::optional<VideoCodec> video_codec_from(std::string_view key)
-{
-    for (const VideoCodec c : k_video_codecs) {
-        if (codec_key(c) == key) {
-            return c;
-        }
-    }
-    return std::nullopt;
-}
-
-std::optional<AudioCodec> audio_codec_from(std::string_view key)
-{
-    for (const AudioCodec c : k_audio_codecs) {
-        if (codec_key(c) == key) {
-            return c;
-        }
-    }
-    return std::nullopt;
-}
-
-/// The codec ``key`` names in ``j``; Auto when it is missing, nullopt when it
-/// names none.
-template <typename Codec, typename From>
-std::optional<Codec> codec_or_auto(const nlohmann::json& j, const char* key, From from)
+/// The codec ``key`` names in ``j``, one of ``table``'s; Auto when it is
+/// missing, nullopt when it names none.
+template <typename Table>
+auto codec_or_auto(const nlohmann::json& j, const char* key, const Table& table)
+    -> std::optional<decltype(Table::value_type::id)>
 {
     const std::string name = util::to_lower(string_or(j, key));
-    if (name.empty()) {
-        return Codec::Auto;
+    const auto* row = row_named(table, name.empty() ? std::string_view("auto") : name);
+    if (row == nullptr) {
+        return std::nullopt;
     }
-    return from(name);
+    return row->id;
 }
 
 /// A sound-only choice from ``j``, whatever kind the source is.
@@ -565,7 +532,7 @@ std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohm
         c.format = row->id;
     }
     c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
-    const auto codec = codec_or_auto<AudioCodec>(j, "codec", audio_codec_from);
+    const auto codec = codec_or_auto(j, "codec", k_audio_codec_facts);
     if (!codec || !audio_codec_fits(c.format, *codec)) {
         return std::nullopt;
     }
@@ -595,17 +562,6 @@ std::optional<int> height_from(const nlohmann::json& j, bool even)
         height &= ~1;
     }
     return height;
-}
-
-/// A codec as a title calls it.
-std::string_view codec_tag(VideoCodec codec)
-{
-    return facts(codec).tag;
-}
-
-std::string_view codec_tag(AudioCodec codec)
-{
-    return facts(codec).tag;
 }
 
 bool bool_or_false(const nlohmann::json& j, const char* key)
@@ -731,8 +687,8 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         } else if (!quality.empty() && quality != "balanced") {
             return std::nullopt;
         }
-        const auto video = codec_or_auto<VideoCodec>(j, "videoCodec", video_codec_from);
-        const auto audio = codec_or_auto<AudioCodec>(j, "audioCodec", audio_codec_from);
+        const auto video = codec_or_auto(j, "videoCodec", k_video_codec_facts);
+        const auto audio = codec_or_auto(j, "audioCodec", k_audio_codec_facts);
         if (!video || !audio || !video_codec_fits(c.format, *video)
             || !audio_codec_fits(c.format, *audio)) {
             return std::nullopt;
@@ -830,27 +786,27 @@ std::optional<MissingEncoders> missing_encoders(std::string_view listing)
 
 VideoCodec made_codec(VideoFormat format, VideoCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).video, first_video_made(format, missing), missing);
+    return made_as(codec, facts(format).video, first_made(k_video_codecs, format, missing), missing);
 }
 
 AudioCodec made_codec(VideoFormat format, AudioCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).audio, first_audio_made(format, missing), missing);
+    return made_as(codec, facts(format).audio, first_made(k_audio_codecs, format, missing), missing);
 }
 
 AudioCodec made_codec(AudioFormat format, AudioCodec codec, const MissingEncoders& missing)
 {
-    return made_as(codec, facts(format).codec, first_audio_made(format, missing), missing);
+    return made_as(codec, facts(format).codec, first_made(k_audio_codecs, format, missing), missing);
 }
 
 bool sound_is_lossy(VideoFormat format, AudioCodec codec)
 {
-    return default_bitrate(resolved(format, codec)) > 0;
+    return facts(resolved(format, codec)).bitrate_kbps > 0;
 }
 
 bool sound_is_lossy(AudioFormat format, AudioCodec codec)
 {
-    return default_bitrate(resolved(format, codec)) > 0;
+    return facts(resolved(format, codec)).bitrate_kbps > 0;
 }
 
 ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)
@@ -871,31 +827,28 @@ ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)
 
 std::vector<VideoCodec> offered_video_codecs(VideoFormat format, const MissingEncoders& missing)
 {
-    return offered(k_video_codecs,
-                   [format](VideoCodec c) { return video_codec_fits(format, c); }, missing);
+    return offered(k_video_codecs, format, missing);
 }
 
 std::vector<AudioCodec> offered_audio_codecs(VideoFormat format, const MissingEncoders& missing)
 {
-    return offered(k_audio_codecs,
-                   [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
+    return offered(k_audio_codecs, format, missing);
 }
 
 std::vector<AudioCodec> offered_audio_codecs(AudioFormat format, const MissingEncoders& missing)
 {
-    return offered(k_audio_codecs,
-                   [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
+    return offered(k_audio_codecs, format, missing);
 }
 
 bool format_offered(VideoFormat format, const MissingEncoders& missing, bool silent)
 {
-    return first_video_made(format, missing).has_value()
-           && (silent || first_audio_made(format, missing).has_value());
+    return first_made(k_video_codecs, format, missing).has_value()
+           && (silent || first_made(k_audio_codecs, format, missing).has_value());
 }
 
 bool format_offered(AudioFormat format, const MissingEncoders& missing)
 {
-    return first_audio_made(format, missing).has_value();
+    return first_made(k_audio_codecs, format, missing).has_value();
 }
 
 bool format_offered(ImageFormat format, const MissingEncoders& missing)
@@ -1106,14 +1059,11 @@ std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
     if (line == "progress=end") {
         return 1.0;
     }
-    std::string_view value;
-    if (line.starts_with("out_time_us=")) {
-        value = line.substr(12);
-    } else if (line.starts_with("out_time_ms=")) {
-        value = line.substr(12);
-    } else {
+    // ffmpeg writes microseconds under both names.
+    if (!line.starts_with("out_time_us=") && !line.starts_with("out_time_ms=")) {
         return std::nullopt;
     }
+    const std::string_view value = line.substr(12);
     if (duration_s <= 0.0) {
         return std::nullopt;
     }
@@ -1151,7 +1101,7 @@ std::vector<std::string> convert_tags(const ConvertChoice& choice,
                     tags.emplace_back(format_label(c.format));
                 }
                 if (c.video_codec != VideoCodec::Auto && c.video_codec != VideoCodec::Copy) {
-                    tags.emplace_back(codec_tag(c.video_codec));
+                    tags.emplace_back(facts(c.video_codec).tag);
                 }
                 if (c.fps > 0 && std::lround(source.fps) != c.fps) {
                     tags.push_back(std::to_string(c.fps) + " fps");
@@ -1163,9 +1113,9 @@ std::vector<std::string> convert_tags(const ConvertChoice& choice,
                 const AudioCodec codec = resolved(c.format, c.codec);
                 if (c.codec != AudioCodec::Auto && c.codec != AudioCodec::Copy
                     && codec != resolved(c.format, AudioCodec::Auto)) {
-                    tags.emplace_back(codec_tag(codec));
+                    tags.emplace_back(facts(codec).tag);
                 }
-                if (c.bitrate_kbps > 0 && default_bitrate(codec) > 0) {
+                if (c.bitrate_kbps > 0 && facts(codec).bitrate_kbps > 0) {
                     tags.push_back(std::to_string(c.bitrate_kbps) + " kbps");
                 }
                 if (c.channels == 1) {
@@ -1260,7 +1210,7 @@ std::optional<std::int64_t> estimated_bytes(const ConvertChoice& choice,
         return std::nullopt;
     }
     const AudioCodec codec = resolved(audio->format, audio->codec);
-    const int lossy = default_bitrate(codec);
+    const int lossy = facts(codec).bitrate_kbps;
     const int kbps = lossy == 0 ? 0 : audio->bitrate_kbps > 0 ? audio->bitrate_kbps : lossy;
     if (kbps <= 0) {
         return std::nullopt;
