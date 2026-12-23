@@ -35,6 +35,12 @@ namespace seventhslide::db {
     return QString::fromUtf8(text);
 }
 
+/// ``sql`` with ``table``, a name from the code, for ``%1``.
+[[nodiscard]] inline QString in_table(std::string_view table, const char* sql)
+{
+    return QString::fromLatin1(sql).arg(sql_text(table));
+}
+
 /// Throw a DatabaseError: the driver's message, prefixed by what was being
 /// attempted.
 [[noreturn]] inline void throw_query(const QSqlQuery& q, std::string_view context)

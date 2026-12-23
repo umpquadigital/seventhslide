@@ -14,49 +14,26 @@
 #include <vector>
 
 namespace seventhslide::db {
-namespace {
 
-/// ``sql`` with an item data table (``k_item_data_tables``) for ``%1``.
-[[nodiscard]] QString in_items(std::string_view table, const char* sql)
-{
-    return QString::fromLatin1(sql).arg(
-        QLatin1String(table.data(), static_cast<qsizetype>(table.size())));
-}
-
-/// Write each of ``rows`` (an id and its new JSON) with ``sql``, prepared once.
 void write_rows(Database& db, const QString& sql,
-                const std::vector<std::pair<qint64, nlohmann::json>>& rows)
+                const std::vector<std::pair<qint64, nlohmann::json>>& rows, std::string_view context)
 {
     if (rows.empty()) {
         return;
     }
-    auto update = prepare(db, sql, "write a Freeform document");
+    auto update = prepare(db, sql, context);
     for (const auto& [id, value] : rows) {
-        exec(update, {json_to_qstring(value), QVariant::fromValue(id)},
-             "write a Freeform document");
+        exec(update, {json_to_qstring(value), QVariant::fromValue(id)}, context);
     }
 }
-
-}  // namespace
 
 void for_each_freeform_document(Database& db,
                                 const std::function<void(const nlohmann::json& doc)>& visit)
 {
-    for (const auto table : k_item_data_tables) {
-        auto rows = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = 'freeform'"),
-                         {}, "read Freeform copies");
-        while (rows.next()) {
-            const auto data = parse_json_text(rows.value(0).toString(), nlohmann::json::object());
-            if (const auto* doc = json::member(data, "document")) {
-                visit(*doc);
-            }
-        }
-    }
-    auto docs = exec(db, QStringLiteral("SELECT document FROM freeform_items"), {},
-                     "read Freeform items");
-    while (docs.next()) {
-        visit(parse_json_text(docs.value(0).toString(), nlohmann::json::object()));
-    }
+    (void)edit_freeform_documents(db, [&](nlohmann::json& doc) {
+        visit(doc);
+        return false;
+    });
 }
 
 std::size_t edit_freeform_documents(Database& db,
@@ -69,9 +46,9 @@ std::size_t edit_freeform_documents(Database& db,
         std::vector<std::pair<qint64, nlohmann::json>> rewrites;
         {
             auto rows = exec(db,
-                             in_items(table, "SELECT id, data FROM %1 "
+                             in_table(table, "SELECT id, data FROM %1 "
                                              "WHERE item_type = 'freeform'"),
-                             {}, "read Freeform copies to change");
+                             {}, "read Freeform copies");
             while (rows.next()) {
                 auto data = parse_json_text(rows.value(1).toString(), nlohmann::json::object());
                 auto* doc = json::member(data, "document");
@@ -80,13 +57,14 @@ std::size_t edit_freeform_documents(Database& db,
                 }
             }
         }
-        write_rows(db, in_items(table, "UPDATE %1 SET data = ? WHERE id = ?"), rewrites);
+        write_rows(db, in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), rewrites,
+                   "write a Freeform document");
         changed += rewrites.size();
     }
     std::vector<std::pair<qint64, nlohmann::json>> rewrites;
     {
         auto rows = exec(db, QStringLiteral("SELECT id, document FROM freeform_items"), {},
-                         "read Freeform items to change");
+                         "read Freeform items");
         while (rows.next()) {
             auto doc = parse_json_text(rows.value(1).toString(), nlohmann::json::object());
             if (edit(doc)) {
@@ -94,7 +72,8 @@ std::size_t edit_freeform_documents(Database& db,
             }
         }
     }
-    write_rows(db, QStringLiteral("UPDATE freeform_items SET document = ? WHERE id = ?"), rewrites);
+    write_rows(db, QStringLiteral("UPDATE freeform_items SET document = ? WHERE id = ?"), rewrites,
+               "write a Freeform document");
     return changed + rewrites.size();
 }
 
