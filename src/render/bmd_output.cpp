@@ -14,9 +14,8 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <cstring>
-#include <mutex>
+#include <future>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -128,10 +127,8 @@ struct BmdSink::Impl {
     mutable std::optional<BmdDisplayModeInfo> mode_cache;
     mutable QString cache_device;
 
-    // Published by the worker once the device is open, read by the GUI thread
-    // (``deliver`` sends nothing before).
-    std::atomic<int> row_bytes{0};
-    std::atomic<int> frame_rows{0};
+    // Published by the worker, read by the GUI thread.
+
     /// The open card keys over its input (internal) or sends fill and key
     /// (external).
     std::atomic<bool> has_internal{false};
@@ -159,13 +156,6 @@ struct BmdSink::Impl {
     /// The newest picture, for the worker to write into the card's frame; a
     /// keepalive shows the frame again as it is.
     LatestFrame frames;
-    /// The open handshake: the worker says how opening went.
-    std::mutex mu;
-    std::condition_variable cv;
-    bool stop = false;
-    bool open_done = false;
-    bool open_ok = false;
-    QString open_error;
 
     /// Keying is asked for as ``as_external`` and the open card can key so.
     [[nodiscard]] bool keys(bool as_external) const noexcept
@@ -389,40 +379,22 @@ bool BmdSink::on_start(QSize size)
         return false;
     }
 
-    {
-        std::lock_guard<std::mutex> lock(d_->mu);
-        d_->stop = false;
-        d_->open_done = false;
-        d_->open_ok = false;
-        d_->open_error.clear();
-    }
     d_->frames.reset();
-    d_->row_bytes = 0;
-    d_->frame_rows = 0;
     d_->reset_keying();
     d_->show_failing = false;
 
-    d_->worker = std::thread([this, mode]() { worker_loop(mode); });
-
     // Opening happens on the worker so the DeckLink objects live in the
     // apartment that drives them, but start() is synchronous, so wait for the
-    // verdict before reporting success.
-    std::unique_lock<std::mutex> lock(d_->mu);
-    d_->cv.wait(lock, [this]() { return d_->open_done; });
-    const bool ok = d_->open_ok;
-    const QString err = d_->open_error;
-    lock.unlock();
-
-    if (!ok) {
-        set_last_error(err.isEmpty() ? bmd_no_device_message() : err);
-        {
-            std::lock_guard<std::mutex> guard(d_->mu);
-            d_->stop = true;
-        }
-        d_->cv.notify_all();
-        if (d_->worker.joinable()) {
-            d_->worker.join();
-        }
+    // verdict before reporting success. The promise is the worker's own: the
+    // verdict can be read while set_value is still returning.
+    std::promise<QString> opened;
+    std::future<QString> verdict = opened.get_future();
+    d_->worker = std::thread([this, mode, opened = std::move(opened)]() mutable {
+        worker_loop(mode, std::move(opened));
+    });
+    if (const QString error = verdict.get(); !error.isEmpty()) {
+        set_last_error(error);
+        d_->worker.join();
         return false;
     }
     set_output_size(QSize(mode.width, mode.height));
@@ -436,18 +408,11 @@ void BmdSink::on_stop()
 {
     // The sound first: nothing pushes once the writer has gone.
     link_.leave();
-    {
-        std::lock_guard<std::mutex> lock(d_->mu);
-        d_->stop = true;
-    }
-    d_->cv.notify_all();
     d_->frames.stop();
     if (d_->worker.joinable()) {
         d_->worker.join();
     }
     d_->frames.reset();
-    d_->row_bytes = 0;
-    d_->frame_rows = 0;
     d_->reset_keying();
     d_->show_failing = false;
     d_->drift.reset();
@@ -455,16 +420,13 @@ void BmdSink::on_stop()
 
 void BmdSink::deliver(const QImage& image, bool changed)
 {
-    if (d_->row_bytes.load() <= 0 || d_->frame_rows.load() <= 0 || image.isNull()) {
-        return;
-    }
     // The card is fed continuously, but a static slide is packed once: a
     // keepalive shows the frame again. A picture painted over a transparent
     // letterbox is one the keyer may key.
     d_->frames.put(changed ? image : QImage(), picture_letterbox().alpha() == 0);
 }
 
-void BmdSink::worker_loop(BmdDisplayModeInfo mode)
+void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
 {
     [[maybe_unused]] ComScope com;
 
@@ -478,7 +440,6 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
     ComRef<IDeckLinkStatus> card_status;
     BMDDisplayMode display_mode{};
     QString error;
-    bool ok = false;
     bool audio_on_card = false;
     // The card takes BGRA (else 8-bit 4:2:2).
     bool bgra = true;
@@ -635,24 +596,15 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         d_->audio_ok = audio_on_card;
 
         bgra = pixel_format == bmdFormat8BitBGRA;
-        d_->row_bytes = int(frame->GetRowBytes());
-        d_->frame_rows = int(frame->GetHeight());
         // Keyed from the start: the output opens with the card's input
         // passing through, rather than black until the first picture.
         if (const bool external = d_->external; keyer && d_->keys(external)) {
             turn_keyer_on(external);
         }
-        ok = true;
     } while (false);
 
-    {
-        std::lock_guard<std::mutex> lock(d_->mu);
-        d_->open_done = true;
-        d_->open_ok = ok;
-        d_->open_error = error;
-    }
-    d_->cv.notify_all();
-    if (!ok) {
+    opened.set_value(error);
+    if (!error.isEmpty()) {
         return;
     }
 
@@ -757,8 +709,6 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
     }
     d_->audio_ok = false;
     d_->keying = false;
-    d_->row_bytes = 0;
-    d_->frame_rows = 0;
 }
 
 }  // namespace seventhslide::render
