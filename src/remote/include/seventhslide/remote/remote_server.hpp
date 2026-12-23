@@ -128,7 +128,7 @@ Q_SIGNALS:
 
 private:
     struct Client {
-        QWebSocket* socket = nullptr;
+        QWebSocket* socket = nullptr;  ///< never null in clients_
         /// Has had its first snapshot; only greeted clients get patches.
         bool greeted = false;
         /// Pings sent since it was last heard from.
