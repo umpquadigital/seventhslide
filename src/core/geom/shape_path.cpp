@@ -40,9 +40,10 @@ constexpr double k_kappa = 0.5522847498307936;
 }
 
 /// Vertices of a regular ``n``-gon inscribed in the box's ellipse, first at top.
-/// ``radius_scale`` alternates outer / inner radii for stars.
-void radial_vertices(std::vector<ShapePoint>& out, double w, double h, int n, double outer,
-                     double inner, bool alternate)
+/// With ``alternate``, each is followed by one at ``inner`` of the radius, as in
+/// a star.
+[[nodiscard]] std::vector<ShapePoint> radial_vertices(double w, double h, int n, double inner,
+                                                      bool alternate)
 {
     const double cx = w * 0.5;
     const double cy = h * 0.5;
@@ -51,12 +52,14 @@ void radial_vertices(std::vector<ShapePoint>& out, double w, double h, int n, do
     const int steps = alternate ? n * 2 : n;
     const double sweep = (2.0 * std::numbers::pi) / static_cast<double>(steps);
     const double start = -std::numbers::pi / 2.0; // 12 o'clock
+    std::vector<ShapePoint> out;
     out.reserve(static_cast<std::size_t>(steps));
     for (int i = 0; i < steps; ++i) {
-        const double r = (alternate && (i % 2 == 1)) ? inner : outer;
+        const double r = (alternate && (i % 2 == 1)) ? inner : 1.0;
         const double a = start + sweep * static_cast<double>(i);
         out.push_back(ShapePoint{cx + rx * r * std::cos(a), cy + ry * r * std::sin(a)});
     }
+    return out;
 }
 
 /// A closed ellipse in the box (``x``, ``y``, ``w``, ``h``).
@@ -317,25 +320,8 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
         return path;
     }
 
-    case ShapeKind::Ellipse: {
-        const double rx = w * 0.5;
-        const double ry = h * 0.5;
-        const double cx = rx;
-        const double cy = ry;
-        const double kx = rx * k_kappa;
-        const double ky = ry * k_kappa;
-        ShapeSubpath sub;
-        sub.start = ShapePoint{cx, 0};
-        sub.segments = {
-            cubic_to(cx + kx, 0, w, cy - ky, w, cy),
-            cubic_to(w, cy + ky, cx + kx, h, cx, h),
-            cubic_to(cx - kx, h, 0, cy + ky, 0, cy),
-            cubic_to(0, cy - ky, cx - kx, 0, cx, 0),
-        };
-        ShapePath path;
-        path.subpaths.push_back(std::move(sub));
-        return path;
-    }
+    case ShapeKind::Ellipse:
+        return ShapePath{{ellipse_subpath(0, 0, w, h)}};
 
     case ShapeKind::Triangle:
         return polygon_path({{w * 0.5, 0}, {w, h}, {0, h}});
@@ -347,17 +333,11 @@ ShapePath build_shape_path(ShapeKind kind, double w, double h, const ShapeAdjust
     case ShapeKind::Rhombus:
         return polygon_path({{w * 0.5, 0}, {w, h * 0.5}, {w * 0.5, h}, {0, h * 0.5}});
 
-    case ShapeKind::Polygon: {
-        std::vector<ShapePoint> pts;
-        radial_vertices(pts, w, h, adj.points, 1.0, 1.0, false);
-        return polygon_path(pts);
-    }
+    case ShapeKind::Polygon:
+        return polygon_path(radial_vertices(w, h, adj.points, 1.0, false));
 
-    case ShapeKind::Star: {
-        std::vector<ShapePoint> pts;
-        radial_vertices(pts, w, h, adj.points, 1.0, adj.inner, true);
-        return polygon_path(pts);
-    }
+    case ShapeKind::Star:
+        return polygon_path(radial_vertices(w, h, adj.points, adj.inner, true));
 
     case ShapeKind::Arrow: {
         const double shaft = adj.thickness * h;
