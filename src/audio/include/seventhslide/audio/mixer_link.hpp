@@ -45,7 +45,6 @@ public:
     {
         return mixer_ != nullptr && on_ && !output_id_.empty();
     }
-    [[nodiscard]] bool on() const noexcept { return on_; }
     [[nodiscard]] bool joined() const noexcept { return joined_; }
 
     /// Become one of the mixer's sinks, when wanted. From here push() may

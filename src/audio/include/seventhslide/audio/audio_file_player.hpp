@@ -63,9 +63,8 @@ public:
     /// output's, in the mixer (``Mixer::fade_source``). Starts at 1; a load
     /// leaves it where it is.
     void fade_level(float target, std::chrono::milliseconds over);
-    /// Where the level is now, and where it is going.
+    /// Where the level is now.
     [[nodiscard]] float level() const;
-    [[nodiscard]] float level_target() const;
 
     /// Wait until the decoder has filled what it keeps ahead, reached the end
     /// of the file, or failed. False on ``timeout``. For tests and tools,

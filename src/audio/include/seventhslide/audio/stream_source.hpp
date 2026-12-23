@@ -52,7 +52,6 @@ private:
     /// the chunk being read; -1..0 falls between ``previous_`` and it.
     double position_ = 0.0;
     std::array<float, k_channels> previous_{};
-    bool has_previous_ = false;
     std::vector<float> resampled_;
 };
 

@@ -1357,7 +1357,6 @@ TEST_CASE("AudioFilePlayer fades its level over a transition's length", "[audio]
     player.fade_level(0.0f, 0ms);
     CHECK(player.level() == 0.0f);
     player.fade_level(1.0f, 100ms);
-    CHECK(player.level_target() == 1.0f);
     player.play();
     auto heard = read_frames(player, 4800);
     for (std::size_t f = 0; f < 4800; f += 480) {
