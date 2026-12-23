@@ -114,11 +114,7 @@ struct CommandResult {
     std::string error;
     nlohmann::json data = nlohmann::json::object();
 
-    [[nodiscard]] static CommandResult good()
-    {
-        return CommandResult{true, {}, nlohmann::json::object()};
-    }
-    [[nodiscard]] static CommandResult good(nlohmann::json payload)
+    [[nodiscard]] static CommandResult good(nlohmann::json payload = nlohmann::json::object())
     {
         return CommandResult{true, {}, std::move(payload)};
     }

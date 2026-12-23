@@ -37,9 +37,7 @@ const std::vector<S> k_mask{S::Session, S::Outputs, S::Stacks};
 /// A stack's blank, of what is live or of what its Preview has cued.
 const std::vector<S> k_stack_blank{S::Session, S::Outputs, S::Stacks, S::Preview};
 /// Wholesale change - a different service, or a focus switch.
-const std::vector<S> k_everything{S::Session, S::Stacks,  S::Service, S::Lines,
-                                  S::Outputs, S::Images,  S::Advance, S::Preview,
-                                  S::PreviewLines, S::PreviewImages};
+const std::vector<S>& k_everything = all_sections();
 
 std::vector<CommandSpec> build_table()
 {
@@ -164,19 +162,14 @@ bool integer_within(const nlohmann::json& v, std::int64_t low, std::int64_t high
     return value >= low && value <= high;
 }
 
-bool is_id(const nlohmann::json& v)
-{
-    return integer_within(v, std::numeric_limits<std::int64_t>::min(),
-                          std::numeric_limits<std::int64_t>::max());
-}
-
 bool type_matches(ArgType type, const nlohmann::json& v)
 {
     switch (type) {
     case ArgType::Int:
         return integer_within(v, std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
     case ArgType::Id:
-        return is_id(v);
+        return integer_within(v, std::numeric_limits<std::int64_t>::min(),
+                              std::numeric_limits<std::int64_t>::max());
     case ArgType::Number:
         return v.is_number();
     case ArgType::Bool:

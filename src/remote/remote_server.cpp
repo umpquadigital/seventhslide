@@ -428,14 +428,11 @@ void RemoteServer::send_snapshot(Client& c)
         // Re-baseline this client's diff table: everything in a snapshot is
         // now known-sent to it.
         c.last_hash.clear();
-        if (const auto it = frame.find("state"); it != frame.end() && it->is_object()) {
-            for (const Section s : all_sections()) {
-                const auto body = it->find(std::string(section_name(s)));
-                if (body != it->end()) {
-                    c.last_hash.insert(static_cast<int>(s),
-                                       std::hash<std::string>{}(body->dump()));
-                }
-            }
+        const nlohmann::json& state = frame.at("state");
+        for (const Section s : all_sections()) {
+            c.last_hash.insert(static_cast<int>(s),
+                               std::hash<std::string>{}(
+                                   state.at(std::string(section_name(s))).dump()));
         }
         send_json(c.socket, frame);
     });
