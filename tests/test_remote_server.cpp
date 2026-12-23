@@ -2023,8 +2023,9 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
 TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none turned away",
           "[remote][thumbs]")
 {
-    // A tablet showing a deck of 130 slides asks for them all at once, each
-    // on a connection of its own here, so all wait together.
+    // A tablet showing a deck of 120 slides asks for them all at once, each
+    // on a connection of its own here, so all wait together. macOS keeps no
+    // more than 128 waiting to be taken, whatever the listener asks for.
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
@@ -2034,7 +2035,7 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
     REQUIRE(fx.start(cfg));
 
     std::vector<std::unique_ptr<PendingGet>> gets;
-    for (int i = 0; i < 130; ++i) {
+    for (int i = 0; i < 120; ++i) {
         gets.push_back(std::make_unique<PendingGet>(
             fx.base() + QStringLiteral("/api/preview/Main?w=320&slide=%1&r=1").arg(i)));
     }
@@ -2043,8 +2044,8 @@ TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none tu
         REQUIRE(get->finish());
         served += get->status() == 200 ? 1 : 0;
     }
-    CHECK(served == 130);
-    CHECK(fx.bridge.thumb_renders == 130);
+    CHECK(served == 120);
+    CHECK(fx.bridge.thumb_renders == 120);
 }
 
 TEST_CASE("RemoteServer answers a waiting thumbnail the bridge cannot draw",
