@@ -168,6 +168,10 @@ std::optional<ZipReader> ZipReader::open(const fs::path& path, std::string& erro
 std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64_t offset,
                                                std::uint64_t size, std::string& error)
 {
+    const auto damaged = [&error]() -> std::optional<ZipReader> {
+        error = std::string(k_damaged);
+        return std::nullopt;
+    };
     std::error_code ec;
     const auto file_size = fs::file_size(path, ec);
     std::ifstream in(path, std::ios::binary);
@@ -176,25 +180,17 @@ std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64
         return std::nullopt;
     }
     if (offset > file_size || size > file_size - offset) {
-        error = std::string(k_damaged);
-        return std::nullopt;
+        return damaged();
     }
     const auto dir = find_directory(in, offset, size);
     if (!dir || dir->end > size || dir->size > k_max_directory || dir->offset > dir->end
         || dir->size != dir->end - dir->offset || dir->count > k_zip_max_entries) {
-        error = std::string(k_damaged);
-        return std::nullopt;
+        return damaged();
     }
     const auto central = read_at(in, offset + dir->offset, dir->size);
     if (!central) {
-        error = std::string(k_damaged);
-        return std::nullopt;
+        return damaged();
     }
-
-    const auto damaged = [&error]() -> std::optional<ZipReader> {
-        error = std::string(k_damaged);
-        return std::nullopt;
-    };
     const std::string_view c(*central);
     std::vector<Parsed> parsed;
     parsed.reserve(static_cast<std::size_t>(dir->count));
@@ -323,10 +319,9 @@ std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64
     reader.base_ = offset;
     reader.entries_.reserve(parsed.size());
     for (auto& p : parsed) {
-        if (reader.by_name_.contains(p.entry.name)) {
+        if (!reader.by_name_.try_emplace(p.entry.name, reader.entries_.size()).second) {
             return damaged();
         }
-        reader.by_name_.emplace(p.entry.name, reader.entries_.size());
         reader.entries_.push_back(std::move(p.entry));
     }
     return reader;

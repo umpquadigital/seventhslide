@@ -32,28 +32,6 @@ template <class E, std::size_t N>
     return table[0].name;
 }
 
-template <class E, std::size_t N>
-[[nodiscard]] constexpr E value_of(const Named<E> (&table)[N], std::string_view name) noexcept
-{
-    for (const auto& row : table) {
-        if (row.name == name) {
-            return row.value;
-        }
-    }
-    return table[0].value;
-}
-
-/// The names of ``table``, in its order.
-template <class E, std::size_t N>
-[[nodiscard]] constexpr std::array<std::string_view, N> names(const Named<E> (&table)[N]) noexcept
-{
-    std::array<std::string_view, N> out{};
-    for (std::size_t i = 0; i < N; ++i) {
-        out[i] = table[i].name;
-    }
-    return out;
-}
-
 /// The enumerator ``name`` names in ``table``; nullopt for a name it lacks.
 template <class E, std::size_t N>
 [[nodiscard]] constexpr std::optional<E> find_value(const Named<E> (&table)[N],
@@ -65,6 +43,23 @@ template <class E, std::size_t N>
         }
     }
     return std::nullopt;
+}
+
+template <class E, std::size_t N>
+[[nodiscard]] constexpr E value_of(const Named<E> (&table)[N], std::string_view name) noexcept
+{
+    return find_value(table, name).value_or(table[0].value);
+}
+
+/// The names of ``table``, in its order.
+template <class E, std::size_t N>
+[[nodiscard]] constexpr std::array<std::string_view, N> names(const Named<E> (&table)[N]) noexcept
+{
+    std::array<std::string_view, N> out{};
+    for (std::size_t i = 0; i < N; ++i) {
+        out[i] = table[i].name;
+    }
+    return out;
 }
 
 }  // namespace seventhslide::util

@@ -3,7 +3,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <cstdint>
-#include <initializer_list>
 
 namespace seventhslide::util {
 namespace {
@@ -47,20 +46,6 @@ constexpr char16_t k_cp1252_high[32] = {
         }
     }
     return out;
-}
-
-[[nodiscard]] bool starts_with_bytes(std::string_view s, std::initializer_list<unsigned char> prefix)
-{
-    if (s.size() < prefix.size()) {
-        return false;
-    }
-    std::size_t i = 0;
-    for (const auto b : prefix) {
-        if (static_cast<unsigned char>(s[i++]) != b) {
-            return false;
-        }
-    }
-    return true;
 }
 
 }  // namespace
@@ -175,14 +160,14 @@ bool is_printable(std::string_view text, std::size_t most) noexcept
 
 std::string decode_text(std::string_view bytes)
 {
-    if (starts_with_bytes(bytes, {0xEF, 0xBB, 0xBF})) {
+    if (bytes.starts_with("\xEF\xBB\xBF")) {
         bytes.remove_prefix(3);
         return is_valid_utf8(bytes) ? std::string(bytes) : from_cp1252(bytes);
     }
-    if (starts_with_bytes(bytes, {0xFF, 0xFE})) {
+    if (bytes.starts_with("\xFF\xFE")) {
         return from_utf16(bytes.substr(2), false);
     }
-    if (starts_with_bytes(bytes, {0xFE, 0xFF})) {
+    if (bytes.starts_with("\xFE\xFF")) {
         return from_utf16(bytes.substr(2), true);
     }
     return is_valid_utf8(bytes) ? std::string(bytes) : from_cp1252(bytes);

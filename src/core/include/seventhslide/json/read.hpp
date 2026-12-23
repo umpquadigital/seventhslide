@@ -27,15 +27,6 @@
 
 namespace seventhslide::json {
 
-[[nodiscard]] inline const nlohmann::json* find(const nlohmann::json& j, const char* key)
-{
-    if (!j.is_object()) {
-        return nullptr;
-    }
-    const auto it = j.find(key);
-    return it == j.end() ? nullptr : &*it;
-}
-
 /// ``j[key]`` when ``j`` is an object holding it, else null. ``Json`` is
 /// ``nlohmann::json`` or ``const nlohmann::json``, for a walk that rewrites.
 template <class Json>
@@ -46,6 +37,11 @@ template <class Json>
     }
     const auto it = j.find(key);
     return it == j.end() ? nullptr : &*it;
+}
+
+[[nodiscard]] inline const nlohmann::json* find(const nlohmann::json& j, const char* key)
+{
+    return member(j, key);
 }
 
 [[nodiscard]] inline std::string str_or(const nlohmann::json& j,

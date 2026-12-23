@@ -168,10 +168,7 @@ bool ZipWriter::begin_entry(std::string_view name, std::uint64_t size, std::uint
     // Unusable until the entry is whole: whatever stops it part way (a
     // throw included) leaves a directory that would not match the bytes.
     broken_ = true;
-    if (!write(header)) {
-        return false;
-    }
-    return true;
+    return write(header);
 }
 
 void ZipWriter::end_entry()
