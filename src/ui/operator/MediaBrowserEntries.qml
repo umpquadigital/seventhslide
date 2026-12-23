@@ -262,20 +262,11 @@ LibraryTab {
         root.session.media.mediaViewMode = root.iconsMode ? "list" : "icons"
     }
 
-    /// The name the browser shows for folder ``id``.
-    function folderName(id) {
-        const row = root.entrySelection.rowOfKey(root.entryKey("folder", id, ""))
-        const name = row >= 0 ? MultiSelect.modelValue(root.browserModel, row, MediaBrowserModel.NameRole)
-                              : ""
-        return String(name || "")
-    }
-
-    /// The name the browser shows for item ``id`` of the item library.
-    function itemName(id) {
-        const row = root.entrySelection.rowOfKey(root.entryKey("file", id, ""))
-        const name = row >= 0 ? MultiSelect.modelValue(root.browserModel, row, MediaBrowserModel.NameRole)
-                              : ""
-        return String(name || "")
+    /// The name the browser shows for the entry ``kind`` ``id``: a folder, or
+    /// a file row of the item library.
+    function entryName(kind, id) {
+        const row = root.entrySelection.rowOfKey(root.entryKey(kind, id, ""))
+        return String(MultiSelect.modelValue(root.browserModel, row, MediaBrowserModel.NameRole) || "")
     }
 
     /// What sync knows of ``filename`` while it is not here
@@ -287,56 +278,31 @@ LibraryTab {
         return root.session.media.arrival(root.kind, filename, root.session.media.arrivalsRevision)
     }
 
+    /// The entries (as browserEntry() gives them) of the ``keys`` that the
+    /// browser shows, in its order.
+    function entriesOfKeys(keys) {
+        return keys.map(key => root.entrySelection.rowOfKey(key)).filter(row => row >= 0)
+                   .sort((a, b) => a - b).map(row => root.browserEntry(row))
+    }
+
     /// The ids of the files named ``list`` that the browser shows, in its
     /// order.
     function fileIdsForFilenames(list) {
-        const fileIds = []
-        if (!root.browserModel || !list || !list.length)
-            return fileIds
-        const rows = []
-        for (let i = 0; i < list.length; ++i) {
-            const row = root.entrySelection.rowOfKey(root.entryKey("file", -1, String(list[i])))
-            if (row >= 0 && rows.indexOf(row) < 0)
-                rows.push(row)
-        }
-        rows.sort((a, b) => a - b)
-        for (let i = 0; i < rows.length; ++i) {
-            const e = root.browserEntry(rows[i])
-            if (e && e.kind === "file" && e.entryId >= 0)
-                fileIds.push(e.entryId)
-        }
-        return fileIds
+        const keys = new Set(list.map(name => root.entryKey("file", -1, name)))
+        return root.entriesOfKeys(Array.from(keys)).map(e => e.entryId).filter(id => id >= 0)
     }
 
     /// What the selection adds to a service, in the browser's order.
     function orderedServiceItems() {
-        const items = []
-        if (!root.browserModel)
-            return items
-        const keys = root.entrySelection.keys
-        const rows = []
-        for (let i = 0; i < keys.length; ++i) {
-            const row = root.entrySelection.rowOfKey(keys[i])
-            if (row >= 0)
-                rows.push(row)
-        }
-        rows.sort((a, b) => a - b)
-        for (let i = 0; i < rows.length; ++i) {
-            const e = root.browserEntry(rows[i])
-            if (!e || e.kind === "parent")
-                continue
-            if (e.kind === "folder" && root.isSelected("folder", e.entryId, "")) {
-                items.push({ kind: root.kindText.serviceFolder, folderIds: [e.entryId] })
-            } else if (e.kind === "file") {
-                if (root.isFreeform && root.isSelected("file", e.entryId, ""))
-                    items.push({ kind: "freeform", freeformId: e.entryId })
-                else if (root.isWeb && root.isSelected("file", e.entryId, ""))
-                    items.push({ kind: "web", pageIds: [e.entryId] })
-                else if (!root.isItemLibrary && root.isSelected("file", -1, e.filename))
-                    items.push({ kind: root.kindText.serviceItem, filenames: [e.filename] })
-            }
-        }
-        return items
+        return root.entriesOfKeys(root.entrySelection.keys).map(e => {
+            if (e.kind === "folder")
+                return { kind: root.kindText.serviceFolder, folderIds: [e.entryId] }
+            if (root.isFreeform)
+                return { kind: "freeform", freeformId: e.entryId }
+            if (root.isWeb)
+                return { kind: "web", pageIds: [e.entryId] }
+            return { kind: root.kindText.serviceItem, filenames: [e.filename] }
+        })
     }
 
     function addToService() {
