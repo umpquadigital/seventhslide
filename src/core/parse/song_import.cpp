@@ -54,21 +54,6 @@ constexpr std::uintmax_t k_max_song_file_bytes = 64 * 1024 * 1024;
     return stem.empty() ? std::string("Untitled") : stem;
 }
 
-/// ``text`` split at its line breaks, each line as it was.
-[[nodiscard]] std::vector<std::string> lines_of(std::string_view text)
-{
-    std::vector<std::string> out;
-    std::size_t at = 0;
-    while (true) {
-        const auto end = text.find('\n', at);
-        out.emplace_back(text.substr(at, end == std::string_view::npos ? text.npos : end - at));
-        if (end == std::string_view::npos) {
-            return out;
-        }
-        at = end + 1;
-    }
-}
-
 [[nodiscard]] bool is_blank(std::string_view line)
 {
     return util::trim_view(line).empty();
@@ -139,7 +124,10 @@ void drop_if_wordless(std::vector<std::string>& lines, std::size_t first, std::s
 void take_leading_key_marker(ImportedSong& imported)
 {
     auto& song = imported.song;
-    auto lines = lines_of(song.lyrics);
+    std::vector<std::string> lines;
+    for (const auto line : util::split(song.lyrics, "\n")) {
+        lines.emplace_back(line);
+    }
     const auto first = std::find_if(lines.begin(), lines.end(), [](const std::string& line) {
         return !is_blank(line) && !is_verse_header(without_cr(line));
     });
@@ -168,10 +156,7 @@ void take_leading_key_marker(ImportedSong& imported)
         lines.erase(first);
         drop_if_wordless(lines, at, song.verse_order);
     }
-    song.lyrics.clear();
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        song.lyrics += (i > 0 ? "\n" : "") + lines[i];
-    }
+    song.lyrics = util::join(lines, "\n");
 
     const auto had = music::parse_key(song.key);
     if (had && music::same_sounding_key(*had, *key)) {

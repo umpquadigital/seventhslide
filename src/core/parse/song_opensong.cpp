@@ -84,21 +84,16 @@ void add_words(Section& section, std::string markup)
         section.lines.emplace_back(model::k_forced_split);
     }
     section.break_before_next = false;
-    std::size_t start = 0;
-    while (start <= markup.size()) {
-        const auto bar = markup.find('|', start);
-        const auto end = bar == std::string::npos ? markup.size() : bar;
-        if (auto line = util::trim(std::string_view(markup).substr(start, end - start)); !line.empty()) {
-            section.lines.push_back(std::move(line));
-        }
-        if (bar == std::string::npos) {
-            break;
-        }
-        if (bar + 1 < markup.size() && markup[bar + 1] == '|') {
+    bool first = true;
+    for (const auto slide : util::split(markup, "||")) {
+        if (!first) {
             section.lines.emplace_back(model::k_forced_split);
-            start = bar + 2;
-        } else {
-            start = bar + 1;
+        }
+        first = false;
+        for (const auto part : util::split(slide, "|")) {
+            if (auto line = util::trim(part); !line.empty()) {
+                section.lines.push_back(std::move(line));
+            }
         }
     }
 }
@@ -123,29 +118,15 @@ void add_words(Section& section, std::string markup)
 /// "God: Awe/Wonder; Church: Unity" -> Awe, Wonder, Unity.
 void add_themes(std::string_view text, std::vector<std::string>& topics)
 {
-    std::size_t start = 0;
-    while (start <= text.size()) {
-        const auto semi = text.find(';', start);
-        auto part = text.substr(start, semi == std::string_view::npos ? text.npos : semi - start);
+    for (auto part : util::split(text, ";")) {
         if (const auto colon = part.find(':'); colon != std::string_view::npos) {
-            part = part.substr(colon + 1);
+            part.remove_prefix(colon + 1);
         }
-        std::size_t s = 0;
-        while (s <= part.size()) {
-            const auto slash = part.find('/', s);
-            auto topic = util::trim(part.substr(s, slash == std::string_view::npos ? part.npos : slash - s));
-            if (!topic.empty()) {
+        for (const auto theme : util::split(part, "/")) {
+            if (auto topic = util::trim(theme); !topic.empty()) {
                 topics.push_back(std::move(topic));
             }
-            if (slash == std::string_view::npos) {
-                break;
-            }
-            s = slash + 1;
         }
-        if (semi == std::string_view::npos) {
-            break;
-        }
-        start = semi + 1;
     }
 }
 
@@ -217,9 +198,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
             comments.push_back(std::move(text));
         }
     }
-    for (std::size_t i = 0; i < comments.size(); ++i) {
-        song.comments += (i > 0 ? "\n" : "") + comments[i];
-    }
+    song.comments = util::join(comments, "\n");
 
     // Sections in the order first met; a heading met again adds a slide.
     std::vector<Section> sections;

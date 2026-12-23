@@ -28,20 +28,6 @@
 namespace seventhslide::parse {
 namespace {
 
-[[nodiscard]] std::vector<std::string> split_on(std::string_view text, std::string_view separator)
-{
-    std::vector<std::string> out;
-    std::size_t start = 0;
-    while (true) {
-        const auto at = text.find(separator, start);
-        out.emplace_back(text.substr(start, at == std::string_view::npos ? text.npos : at - start));
-        if (at == std::string_view::npos) {
-            return out;
-        }
-        start = at + separator.size();
-    }
-}
-
 [[nodiscard]] std::string replace_all(std::string_view text, std::string_view from, std::string_view to)
 {
     std::string out;
@@ -105,7 +91,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
         } else if (key == "Themes") {
             themes = replace_all(value, " | ", "/t");
         } else if (key == "Keys") {
-            song.key = util::trim(split_on(value, "/t").front());
+            song.key = util::trim(util::split(value, "/t").front());
         } else if (key == "Fields") {
             fields = std::move(value);
         } else if (key == "Words") {
@@ -120,32 +106,33 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
     }
 
     // Authors: "/"-separated, or "|"-separated when there is no "/".
-    auto names = split_on(authors, "/");
+    auto names = util::split(authors, "/");
     if (names.size() < 2) {
-        names = split_on(authors, "|");
+        names = util::split(authors, "|");
     }
-    for (const auto& name : names) {
+    for (const auto name : names) {
         if (auto first = first_name_first(name); !first.empty()) {
             song.authors.emplace_back(std::move(first));
         }
     }
 
     std::vector<std::string> topics;
-    for (auto& topic : split_on(themes, "/t")) {
+    for (const auto topic : util::split(themes, "/t")) {
         topics.push_back(util::trim(topic));
     }
     song.topics = model::normalize_song_topics(topics);
 
     SongBuilder builder;
-    const auto field_list = split_on(fields, "/t");
-    const auto word_list = split_on(words, "/t");
+    const auto field_list = util::split(fields, "/t");
+    const auto word_list = util::split(words, "/t");
     for (std::size_t i = 0; i < word_list.size(); ++i) {
-        const std::string_view field = i < field_list.size() ? std::string_view(field_list[i]) : "";
+        const std::string_view field = i < field_list.size() ? field_list[i] : "";
         auto heading = heading_label(field).value_or(SectionHeading{"Other", 0});
-        auto lines = split_on(replace_all(replace_all(word_list[i], "/n", "\n"), " | ", "\n"), "\n");
+        const auto section = replace_all(replace_all(word_list[i], "/n", "\n"), " | ", "\n");
+        auto lines = util::split(section, "\n");
         // A section of another kind may say on its first line what it is:
         // "(PRE-CHORUS)", "(BRIDGE)". Any other "(...)" may be words, and stays.
-        if (!lines.empty() && heading.type == "Other") {
+        if (heading.type == "Other") {
             const auto first = util::trim(lines.front());
             if (auto named = heading_label(first); named && first.starts_with("(")) {
                 heading = *named;
@@ -153,7 +140,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
             }
         }
         builder.begin(heading.type, heading.number);
-        for (const auto& line : lines) {
+        for (const auto line : lines) {
             builder.line(model::escape_markup_text(util::trim(line)));
         }
     }

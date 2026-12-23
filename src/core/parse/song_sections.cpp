@@ -448,7 +448,7 @@ CcliFooter read_ccli_footer(const std::vector<std::string_view>& lines)
     CcliFooter out;
     bool in_copyright = false;
     bool authors_seen = false;
-    std::vector<std::string> copyright;
+    std::vector<std::string_view> copyright;
     for (const auto raw : lines) {
         const auto line = util::trim_view(raw);
         if (line.empty()) {
@@ -471,21 +471,19 @@ CcliFooter read_ccli_footer(const std::vector<std::string_view>& lines)
         }
         if (is_copyright_line(line)) {
             in_copyright = true;
-            copyright.emplace_back(line);
+            copyright.push_back(line);
             continue;
         }
         if (in_copyright) {
-            copyright.emplace_back(line);
+            copyright.push_back(line);
         } else if (!authors_seen) {
             out.authors = split_names(line, line.find('|') == std::string_view::npos);
             authors_seen = true;
         } else {
-            copyright.emplace_back(line);
+            copyright.push_back(line);
         }
     }
-    for (const auto& part : copyright) {
-        out.copyright += (out.copyright.empty() ? "" : "; ") + part;
-    }
+    out.copyright = util::join(copyright, "; ");
     return out;
 }
 

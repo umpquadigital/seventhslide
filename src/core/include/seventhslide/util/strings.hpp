@@ -225,6 +225,37 @@ struct BraceSpan {
     return {views.begin(), views.end()};
 }
 
+/// The parts of ``text`` between each ``sep`` (never empty), empty ones
+/// included: always at least one. Views into ``text``.
+[[nodiscard]] inline std::vector<std::string_view> split(std::string_view text, std::string_view sep)
+{
+    std::vector<std::string_view> out;
+    while (true) {
+        const auto at = text.find(sep);
+        out.push_back(text.substr(0, at));
+        if (at == std::string_view::npos) {
+            return out;
+        }
+        text.remove_prefix(at + sep.size());
+    }
+}
+
+/// ``parts`` (strings or views) with ``sep`` between them.
+template <class Range>
+[[nodiscard]] std::string join(const Range& parts, std::string_view sep)
+{
+    std::string out;
+    bool first = true;
+    for (const auto& part : parts) {
+        if (!first) {
+            out += sep;
+        }
+        first = false;
+        out += part;
+    }
+    return out;
+}
+
 /// The integer ``s`` starts with, read the way ``std::stoi`` reads it (leading
 /// whitespace, an optional sign, then digits; anything after is ignored), or
 /// nullopt when there are no digits or the value does not fit an ``int``.

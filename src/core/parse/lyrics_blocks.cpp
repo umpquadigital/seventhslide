@@ -4,7 +4,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <sstream>
 #include <utility>
 
 namespace seventhslide::parse {
@@ -70,18 +69,10 @@ namespace {
 {
     LyricsBlocks out;
     std::vector<std::string> body_verses;
-    std::size_t start = 0;
-    while (start <= lyrics_text.size()) {
-        const auto sep = lyrics_text.find("\n\n", start);
-        const auto end = sep == std::string_view::npos ? lyrics_text.size() : sep;
-        auto chunk = std::string(lyrics_text.substr(start, end - start));
+    for (const auto chunk : util::split(lyrics_text, "\n\n")) {
         if (!chunk.empty()) {
-            body_verses.push_back(std::move(chunk));
+            body_verses.emplace_back(chunk);
         }
-        if (sep == std::string_view::npos) {
-            break;
-        }
-        start = sep + 2;
     }
 
     // Lyrics without headers have no codes to pick: any verse token plays
@@ -500,22 +491,11 @@ std::vector<LabelledVerse> labelled_verses(std::string_view lyrics)
     const auto raw_parts = split_verse_headers(lyrics);
     if (raw_parts.empty()) {
         // Blank-line blocks; any run of blank lines is one break.
-        std::size_t start = 0;
-        while (start < lyrics.size()) {
-            auto sep = lyrics.find("\n\n", start);
-            const auto end = sep == std::string_view::npos ? lyrics.size() : sep;
-            auto chunk = util::trim(lyrics.substr(start, end - start));
-            if (!chunk.empty()) {
+        for (const auto part : util::split(lyrics, "\n\n")) {
+            if (auto chunk = util::trim(part); !chunk.empty()) {
                 out.push_back(LabelledVerse{"Verse:" + std::to_string(out.size() + 1),
                                             std::move(chunk)});
             }
-            if (sep == std::string_view::npos) {
-                break;
-            }
-            while (sep < lyrics.size() && lyrics[sep] == '\n') {
-                ++sep;
-            }
-            start = sep;
         }
         return out;
     }
@@ -583,25 +563,9 @@ std::optional<std::string> validate_verse_order(std::string_view verse_order,
     if (missing.empty()) {
         return std::nullopt;
     }
-    std::ostringstream msg;
-    msg << "Invalid codes: ";
-    for (std::size_t i = 0; i < missing.size(); ++i) {
-        if (i) {
-            msg << ", ";
-        }
-        msg << missing[i];
-    }
-    msg << "\nValid codes: ";
-    std::vector<std::string> sorted = keys;
-    std::sort(sorted.begin(), sorted.end());
-    sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
-    for (std::size_t i = 0; i < sorted.size(); ++i) {
-        if (i) {
-            msg << ", ";
-        }
-        msg << sorted[i];
-    }
-    return msg.str();
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+    return "Invalid codes: " + util::join(missing, ", ") + "\nValid codes: " + util::join(keys, ", ");
 }
 
 std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyrics)
@@ -620,21 +584,8 @@ std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyr
         }
         bool found_content = false;
         bool found_blank_after_content = false;
-        std::size_t line_start = 0;
-        while (line_start <= body.size()) {
-            auto line_end = body.find('\n', line_start);
-            if (line_end == std::string_view::npos) {
-                line_end = body.size();
-            }
-            auto line = body.substr(line_start, line_end - line_start);
-            bool blank = true;
-            for (char c : line) {
-                if (!util::is_space(c)) {
-                    blank = false;
-                    break;
-                }
-            }
-            if (!blank) {
+        for (const auto line : util::split(body, "\n")) {
+            if (!util::trim_view(line).empty()) {
                 if (found_blank_after_content) {
                     return "\"" + label
                         + "\" contains a blank line in the middle of the verse. "
@@ -645,10 +596,6 @@ std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyr
             } else if (found_content) {
                 found_blank_after_content = true;
             }
-            if (line_end >= body.size()) {
-                break;
-            }
-            line_start = line_end + 1;
         }
     }
     return std::nullopt;

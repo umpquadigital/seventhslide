@@ -6,6 +6,8 @@
 
 #include "rich_text_internal.hpp"
 
+#include <seventhslide/util/strings.hpp>
+
 #include <algorithm>
 #include <string>
 #include <string_view>
@@ -21,23 +23,6 @@ constexpr std::size_t k_no_source = static_cast<std::size_t>(-1);
 [[nodiscard]] bool is_utf8_continuation(std::string_view s, std::size_t at) noexcept
 {
     return at < s.size() && (static_cast<unsigned char>(s[at]) & 0xC0U) == 0x80U;
-}
-
-/// Split on ``\n`` keeping empty parts. Empty input -> one empty line.
-[[nodiscard]] std::vector<std::string> split_plain_lines(std::string_view text)
-{
-    std::vector<std::string> parts;
-    std::size_t start = 0;
-    while (true) {
-        const std::size_t nl = text.find('\n', start);
-        if (nl == std::string_view::npos) {
-            parts.emplace_back(text.substr(start));
-            break;
-        }
-        parts.emplace_back(text.substr(start, nl - start));
-        start = nl + 1;
-    }
-    return parts;
 }
 
 /// Append the byte range ``[from, to)`` of ``line``'s runs, styling preserved.
@@ -131,7 +116,7 @@ RichLine reconcile_rich_line(const RichLine& prev, std::string_view next)
 std::vector<RichLine> reconcile_rich_lines(const std::vector<RichLine>& prev,
                                             std::string_view text)
 {
-    const std::vector<std::string> parts = split_plain_lines(text);
+    const auto parts = util::split(text, "\n");
     std::vector<std::string> prev_plain;
     prev_plain.reserve(prev.size());
     for (const RichLine& line : prev) {

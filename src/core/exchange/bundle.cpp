@@ -231,19 +231,9 @@ bool is_package_file(std::string_view name)
     if (name.find('\\') != std::string_view::npos || name.find('\0') != std::string_view::npos) {
         return false;
     }
-    std::size_t at = 0;
-    while (at <= name.size()) {
-        const auto slash = name.find('/', at);
-        const auto part = name.substr(at, slash == std::string_view::npos ? std::string_view::npos : slash - at);
-        if (part.empty() || part == "." || part == "..") {
-            return false;
-        }
-        if (slash == std::string_view::npos) {
-            break;
-        }
-        at = slash + 1;
-    }
-    return true;
+    return std::ranges::none_of(util::split(name, "/"), [](std::string_view part) {
+        return part.empty() || part == "." || part == "..";
+    });
 }
 
 std::string_view bundle_extension_for(std::size_t items, bool any_folder) noexcept
