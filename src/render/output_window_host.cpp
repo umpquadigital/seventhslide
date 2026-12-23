@@ -201,6 +201,18 @@ void OutputWindowHost::announce_edit()
     emit changed();
 }
 
+bool OutputWindowHost::fail(QString why)
+{
+    last_error_ = std::move(why);
+    return false;
+}
+
+Destination* OutputWindowHost::find_to_edit(const QString& dest_id)
+{
+    last_error_.clear();
+    return registry_.find(dest_id);
+}
+
 bool OutputWindowHost::commit(Destination& dest, bool reopen)
 {
     bool ok = true;
@@ -222,11 +234,9 @@ bool OutputWindowHost::commit(Destination& dest, bool reopen)
 
 bool OutputWindowHost::set_destination_enabled(const QString& dest_id, bool enabled)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     dest->enabled = enabled;
     // Switched either way, a window closed opens again once it is on.
@@ -239,11 +249,9 @@ bool OutputWindowHost::set_destination_enabled(const QString& dest_id, bool enab
 
 bool OutputWindowHost::set_destination_ignore_live(const QString& dest_id, bool ignore)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->ignore_live == ignore) {
         return true;
@@ -316,15 +324,12 @@ bool OutputWindowHost::set_destination_screen(const QString& dest_id, const QStr
 
 bool OutputWindowHost::set_destination_camera(const QString& dest_id, const QString& device_path)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Vcam) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (device_path.isEmpty() || !is_virtual_camera_device(device_path)) {
-        last_error_ = virtual_camera_missing_message();
-        return false;
+        return fail(virtual_camera_missing_message());
     }
     dest->target_key = device_path;
     dest->label = DeviceCatalog::camera_label(device_path);
@@ -334,21 +339,16 @@ bool OutputWindowHost::set_destination_camera(const QString& dest_id, const QStr
 bool OutputWindowHost::set_destination_ndi_name(const QString& dest_id,
                                                 const QString& source_name)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Ndi) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     const QString clean = ndi_sanitize_source_name(source_name);
     if (clean.isEmpty()) {
-        last_error_ = QStringLiteral("An NDI destination needs a source name.");
-        return false;
+        return fail(QStringLiteral("An NDI destination needs a source name."));
     }
     if (registry_.ndi_name_taken(clean, dest_id)) {
-        last_error_ =
-            QStringLiteral("Another NDI destination is already called \"%1\".").arg(clean);
-        return false;
+        return fail(QStringLiteral("Another NDI destination is already called \"%1\".").arg(clean));
     }
     if (dest->target_key == clean) {
         return true;
@@ -361,12 +361,10 @@ bool OutputWindowHost::set_destination_ndi_name(const QString& dest_id,
 
 bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr
         || (dest->kind != DestinationKind::Ndi && dest->kind != DestinationKind::Bmd)) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->alpha == alpha) {
         return true;
@@ -383,15 +381,12 @@ bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
 
 bool OutputWindowHost::set_destination_keying(const QString& dest_id, bool alpha, bool external)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->kind != DestinationKind::Bmd) {
-        last_error_ = QStringLiteral("Only a Blackmagic destination has a keyer.");
-        return false;
+        return fail(QStringLiteral("Only a Blackmagic destination has a keyer."));
     }
     if (dest->alpha == alpha && dest->external_key == external) {
         return true;
@@ -409,15 +404,12 @@ bool OutputWindowHost::set_destination_keying(const QString& dest_id, bool alpha
 
 bool OutputWindowHost::set_destination_premultiplied(const QString& dest_id, bool premultiplied)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->kind != DestinationKind::Bmd) {
-        last_error_ = QStringLiteral("Only a Blackmagic destination has a keyer.");
-        return false;
+        return fail(QStringLiteral("Only a Blackmagic destination has a keyer."));
     }
     if (dest->premultiplied == premultiplied) {
         return true;
@@ -431,19 +423,16 @@ bool OutputWindowHost::set_destination_premultiplied(const QString& dest_id, boo
 
 bool OutputWindowHost::set_destination_audio(const QString& dest_id, bool audio)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || !destination_kind_carries_audio(dest->kind)) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->audio == audio) {
         return true;
     }
     if (!audio && !dest->video) {
-        last_error_ = QStringLiteral(
-            "This destination sends sound alone. Turn Audio only off to stop its sound.");
-        return false;
+        return fail(QStringLiteral(
+            "This destination sends sound alone. Turn Audio only off to stop its sound."));
     }
     dest->audio = audio;
     // The sender stays up: receivers keep the picture while the sound starts
@@ -455,23 +444,18 @@ bool OutputWindowHost::set_destination_audio(const QString& dest_id, bool audio)
 bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_height,
                                               bool video)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (!destination_kind_has_picture(dest->kind)) {
-        last_error_ = QStringLiteral("A sound device plays the sound alone, with no picture.");
-        return false;
+        return fail(QStringLiteral("A sound device plays the sound alone, with no picture."));
     }
     if (max_height < 0 || (max_height > 0 && !destination_kind_sizable(dest->kind))) {
-        last_error_ = QStringLiteral("This destination's size is not its own to choose.");
-        return false;
+        return fail(QStringLiteral("This destination's size is not its own to choose."));
     }
     if (!video && !destination_kind_sends_sound_alone(dest->kind)) {
-        last_error_ = QStringLiteral("This destination cannot send sound alone.");
-        return false;
+        return fail(QStringLiteral("This destination cannot send sound alone."));
     }
     if (dest->max_height == max_height && dest->video == video) {
         return true;
@@ -494,21 +478,17 @@ bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_he
 
 bool OutputWindowHost::set_destination_frame_rate(const QString& dest_id, double frame_rate)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (!destination_kind_sizable(dest->kind)) {
-        last_error_ = QStringLiteral("This destination's frame rate is its video mode's.");
-        return false;
+        return fail(QStringLiteral("This destination's frame rate is its video mode's."));
     }
     if (!is_frame_rate(frame_rate)) {
-        last_error_ = QStringLiteral("A frame rate is from %1 to %2.")
-                          .arg(k_min_frame_rate)
-                          .arg(k_max_frame_rate);
-        return false;
+        return fail(QStringLiteral("A frame rate is from %1 to %2.")
+                        .arg(k_min_frame_rate)
+                        .arg(k_max_frame_rate));
     }
     frame_rate = kept_frame_rate(frame_rate);
     if (dest->frame_rate == frame_rate) {
@@ -521,15 +501,12 @@ bool OutputWindowHost::set_destination_frame_rate(const QString& dest_id, double
 
 bool OutputWindowHost::set_destination_keep_aspect(const QString& dest_id, bool keep)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->kind != DestinationKind::Window) {
-        last_error_ = QStringLiteral("Only a window on the desktop keeps its output's shape.");
-        return false;
+        return fail(QStringLiteral("Only a window on the desktop keeps its output's shape."));
     }
     if (dest->keep_aspect == keep) {
         return true;
@@ -542,16 +519,13 @@ bool OutputWindowHost::set_destination_keep_aspect(const QString& dest_id, bool 
 bool OutputWindowHost::set_destination_stream(const QString& dest_id,
                                               const stream::StreamSettings& settings)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Srt) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     const std::string problem = stream::validate(settings);
     if (!problem.empty()) {
-        last_error_ = QString::fromStdString(problem);
-        return false;
+        return fail(QString::fromStdString(problem));
     }
     if (dest->stream == settings) {
         return true;
@@ -580,11 +554,9 @@ void OutputWindowHost::set_audio_mixer(audio::Mixer* mixer)
 bool OutputWindowHost::set_destination_audio_device(const QString& dest_id,
                                                     const QString& device_id)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || !destination_kind_windowed(dest->kind)) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->audio_device == device_id) {
         return true;
@@ -598,15 +570,12 @@ bool OutputWindowHost::set_destination_audio_device(const QString& dest_id,
 bool OutputWindowHost::set_destination_sound_device(const QString& dest_id,
                                                     const QString& device_id)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Audio) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (device_id.isEmpty()) {
-        last_error_ = QStringLiteral("A sound device destination needs a device to play on.");
-        return false;
+        return fail(QStringLiteral("A sound device destination needs a device to play on."));
     }
     if (dest->target_key == device_id) {
         return true;
@@ -625,11 +594,9 @@ bool OutputWindowHost::set_destination_sound_device(const QString& dest_id,
 bool OutputWindowHost::set_destination_sound_layout(const QString& dest_id,
                                                     const audio::SoundLayout& layout)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || !destination_kind_has_sound_device(dest->kind)) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     const audio::SoundLayout wanted = layout.normalized();
     if (dest->sound == wanted) {
@@ -747,11 +714,9 @@ void OutputWindowHost::apply_audio(const Destination& dest)
 bool OutputWindowHost::set_destination_bmd_device(const QString& dest_id,
                                                   const QString& device_id)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Bmd) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->target_key == device_id) {
         return true;
@@ -766,11 +731,9 @@ bool OutputWindowHost::set_destination_bmd_device(const QString& dest_id,
 
 bool OutputWindowHost::set_destination_bmd_mode(const QString& dest_id, const QString& mode_key)
 {
-    last_error_.clear();
-    Destination* dest = registry_.find(dest_id);
+    Destination* dest = find_to_edit(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Bmd) {
-        last_error_ = QStringLiteral("Invalid destination");
-        return false;
+        return fail(QStringLiteral("Invalid destination"));
     }
     if (dest->mode_key == mode_key) {
         return true;
@@ -873,8 +836,7 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
         dest.label = DeviceCatalog::camera_label(dest.target_key);
     }
     if (dest.target_key.isEmpty() || !is_virtual_camera_device(dest.target_key)) {
-        last_error_ = virtual_camera_missing_message();
-        return false;
+        return fail(virtual_camera_missing_message());
     }
     disable_others_on_target(DestinationKind::Vcam, dest.target_key, dest.id);
     surfaces_.close_sink(dest.id);
@@ -893,8 +855,7 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
 {
     last_error_.clear();
     if (!ndi_runtime_available()) {
-        last_error_ = ndi_missing_message();
-        return false;
+        return fail(ndi_missing_message());
     }
     if (dest.target_key.trimmed().isEmpty()) {
         dest.target_key = registry_.unused_ndi_name(dest.output_id, dest.id);
@@ -914,16 +875,14 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
 {
     last_error_.clear();
     if (!bmd_runtime_available()) {
-        last_error_ = bmd_missing_message();
-        return false;
+        return fail(bmd_missing_message());
     }
     if (dest.target_key.isEmpty()) {
         dest.target_key = registry_.unused_bmd_device();
         dest.label = DeviceCatalog::bmd_device_label(dest.target_key);
     }
     if (dest.target_key.isEmpty()) {
-        last_error_ = bmd_no_device_message();
-        return false;
+        return fail(bmd_no_device_message());
     }
     // Only one process may hold a DeckLink output sub-device at a time; taking
     // it from another of our own destinations beats an opaque driver error.
@@ -977,8 +936,7 @@ bool OutputWindowHost::start_sound_sink(Destination& dest)
 {
     last_error_.clear();
     if (dest.target_key.isEmpty()) {
-        last_error_ = QStringLiteral("Choose the sound device it plays on first.");
-        return false;
+        return fail(QStringLiteral("Choose the sound device it plays on first."));
     }
     // A device plays one destination's sound.
     disable_others_on_target(DestinationKind::Audio, dest.target_key, dest.id);
@@ -1003,8 +961,7 @@ bool OutputWindowHost::start_srt_sink(Destination& dest)
 {
     last_error_.clear();
     if (!stream::srt_supported()) {
-        last_error_ = QStringLiteral("This build of FFmpeg cannot send SRT.");
-        return false;
+        return fail(QStringLiteral("This build of FFmpeg cannot send SRT."));
     }
     // A port waits for one receiver, and a receiver takes one stream.
     disable_others_on_target(DestinationKind::Srt, dest.target_key, dest.id);
