@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::freeform::Document;
@@ -72,6 +73,20 @@ Object text_object(std::string text)
     o.type = ObjectType::Text;
     o.text = std::move(text);
     return o;
+}
+
+/// The lines ``object`` compiles to, alone on a slide of a document with
+/// ``fields``.
+std::vector<seventhslide::model::RichLine>
+compiled_lines(Object object, std::map<std::string, std::string> fields = {})
+{
+    auto doc = make_document("x", {"out-main"});
+    doc.fields = std::move(fields);
+    doc.decks[0].slides[0].objects.push_back(std::move(object));
+    const auto built = compile(doc);
+    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
+    REQUIRE(built.decks[0].slides[0].objects[0].text);
+    return built.decks[0].slides[0].objects[0].text->lines;
 }
 
 } // namespace
@@ -160,14 +175,8 @@ TEST_CASE("compile groups a run of cues with one label into one section", "[free
 
 TEST_CASE("compile substitutes tokens and drops {-empty} lines", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    doc.decks[0].slides[0].objects.push_back(
-        text_object("{title}\n{-speaker} hidden\nplain"));
-    doc.fields["title"] = "  Sunday  ";
-    doc.fields["speaker"] = "";
-    const auto built = compile(doc);
-    REQUIRE(built.decks[0].slides[0].objects.size() == 1);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = compiled_lines(text_object("{title}\n{-speaker} hidden\nplain"),
+                                      {{"title", "  Sunday  "}, {"speaker", ""}});
     REQUIRE(lines.size() == 2);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "Sunday");
     REQUIRE(seventhslide::model::plain_text(lines[1]) == "plain");
@@ -175,12 +184,9 @@ TEST_CASE("compile substitutes tokens and drops {-empty} lines", "[freeform][com
 
 TEST_CASE("illegal braces stay literal", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    doc.decks[0].slides[0].objects.push_back(text_object("{Title} {has space} {ok}"));
-    doc.fields["ok"] = "yes";
-    doc.fields["title"] = "should-not-match";
-    const auto built = compile(doc);
-    const auto& text = seventhslide::model::plain_text(built.decks[0].slides[0].objects[0].text->lines[0]);
+    const auto lines = compiled_lines(text_object("{Title} {has space} {ok}"),
+                                      {{"ok", "yes"}, {"title", "should-not-match"}});
+    const auto text = seventhslide::model::plain_text(lines[0]);
     REQUIRE(text.find("{Title}") != std::string::npos);
     REQUIRE(text.find("{has space}") != std::string::npos);
     REQUIRE(text.find("yes") != std::string::npos);
@@ -254,12 +260,9 @@ TEST_CASE("build_slides Freeform line-control fortress spans", "[freeform][compi
 
 TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
     auto obj = text_object("Hello <b>bold</b> <size=50>small</size>");
     obj.italic = true;
-    doc.decks[0].slides[0].objects.push_back(std::move(obj));
-    const auto built = compile(doc);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = compiled_lines(std::move(obj));
     REQUIRE(lines.size() == 1);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "Hello bold small");
     REQUIRE(lines[0].size() == 4);
@@ -275,10 +278,7 @@ TEST_CASE("compile maps inline markup onto overlay spans", "[freeform][compile]"
 
 TEST_CASE("compile keeps blank lines as overlay rows", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    doc.decks[0].slides[0].objects.push_back(text_object("A\n\nB"));
-    const auto built = compile(doc);
-    const auto& lines = built.decks[0].slides[0].objects[0].text->lines;
+    const auto lines = compiled_lines(text_object("A\n\nB"));
     REQUIRE(lines.size() == 3);
     REQUIRE(seventhslide::model::plain_text(lines[0]) == "A");
     REQUIRE(seventhslide::model::plain_text(lines[1]).empty());
@@ -287,11 +287,8 @@ TEST_CASE("compile keeps blank lines as overlay rows", "[freeform][compile]")
 
 TEST_CASE("compile maps inline color onto overlay spans", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    auto obj = text_object("Hi <color=#888888>dim</color>");
-    doc.decks[0].slides[0].objects.push_back(std::move(obj));
-    const auto built = compile(doc);
-    const auto& line = built.decks[0].slides[0].objects[0].text->lines[0];
+    const auto lines = compiled_lines(text_object("Hi <color=#888888>dim</color>"));
+    const auto& line = lines[0];
     REQUIRE(line.size() == 2);
     REQUIRE(line[0].text == "Hi ");
     REQUIRE(line[0].style.color.empty());
@@ -301,13 +298,11 @@ TEST_CASE("compile maps inline color onto overlay spans", "[freeform][compile]")
 
 TEST_CASE("compile leaves unstyled text as whole-line flags", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
     auto obj = text_object("plain");
     obj.bold = true;
     obj.italic = true;
-    doc.decks[0].slides[0].objects.push_back(std::move(obj));
-    const auto built = compile(doc);
-    const auto& line = built.decks[0].slides[0].objects[0].text->lines[0];
+    const auto lines = compiled_lines(std::move(obj));
+    const auto& line = lines[0];
     REQUIRE(seventhslide::model::plain_text(line) == "plain");
     REQUIRE(line.size() == 1);
     REQUIRE(line[0].style.bold);
@@ -316,10 +311,8 @@ TEST_CASE("compile leaves unstyled text as whole-line flags", "[freeform][compil
 
 TEST_CASE("compile maps underline markup onto overlay spans", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    doc.decks[0].slides[0].objects.push_back(text_object("Hello <u>under</u>"));
-    const auto built = compile(doc);
-    const auto& line = built.decks[0].slides[0].objects[0].text->lines[0];
+    const auto lines = compiled_lines(text_object("Hello <u>under</u>"));
+    const auto& line = lines[0];
     REQUIRE(seventhslide::model::plain_text(line) == "Hello under");
     REQUIRE(line.size() == 2);
     REQUIRE_FALSE(line[0].style.underline);
@@ -329,23 +322,18 @@ TEST_CASE("compile maps underline markup onto overlay spans", "[freeform][compil
 
 TEST_CASE("compile leaves unstyled underline as a whole-line flag", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
     auto obj = text_object("plain");
     obj.underline = true;
-    doc.decks[0].slides[0].objects.push_back(std::move(obj));
-    const auto built = compile(doc);
-    const auto& line = built.decks[0].slides[0].objects[0].text->lines[0];
+    const auto lines = compiled_lines(std::move(obj));
+    const auto& line = lines[0];
     REQUIRE(line.size() == 1);
     REQUIRE(line[0].style.underline);
 }
 
 TEST_CASE("compile substitutes tokens before parsing markup", "[freeform][compile]")
 {
-    auto doc = make_document("x", {"out-main"});
-    doc.decks[0].slides[0].objects.push_back(text_object("<b>{title}</b>"));
-    doc.fields["title"] = "Sunday";
-    const auto built = compile(doc);
-    const auto& line = built.decks[0].slides[0].objects[0].text->lines[0];
+    const auto lines = compiled_lines(text_object("<b>{title}</b>"), {{"title", "Sunday"}});
+    const auto& line = lines[0];
     REQUIRE(seventhslide::model::plain_text(line) == "Sunday");
     REQUIRE(line.size() == 1);
     REQUIRE(line[0].text == "Sunday");
