@@ -1,5 +1,7 @@
 #include "seventhslide/geom/canvas_presets.hpp"
 
+#include "seventhslide/util/find.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
@@ -13,9 +15,7 @@ namespace {
 constexpr bool presets_fit()
 {
     return std::ranges::all_of(k_canvas_presets, [](const CanvasPreset& p) {
-        return p.size.valid() && p.size.width <= k_max_canvas.width
-            && p.size.height <= k_max_canvas.height && p.size.width % 2 == 0
-            && p.size.height % 2 == 0;
+        return within_limits(p.size) && p.size.width % 2 == 0 && p.size.height % 2 == 0;
     });
 }
 static_assert(presets_fit());
@@ -81,8 +81,7 @@ std::string canvas_preset_title(const CanvasPreset& preset)
 
 const CanvasPreset* find_canvas_preset(CanvasSize size) noexcept
 {
-    const auto it = std::ranges::find(k_canvas_presets, size, &CanvasPreset::size);
-    return it == std::end(k_canvas_presets) ? nullptr : &*it;
+    return util::find_by(k_canvas_presets, size, &CanvasPreset::size);
 }
 
 std::string canvas_aspect_label(CanvasSize size)
@@ -108,7 +107,7 @@ std::string canvas_size_problem(CanvasSize size)
     if (!size.valid()) {
         return "The canvas needs a width and a height";
     }
-    if (size.width > k_max_canvas.width || size.height > k_max_canvas.height) {
+    if (!within_limits(size)) {
         return "The canvas can be up to " + std::to_string(k_max_canvas.width) + " × "
              + std::to_string(k_max_canvas.height);
     }
