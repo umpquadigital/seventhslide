@@ -72,6 +72,9 @@ public:
     /// How long a picture lasts at its frame rate.
     [[nodiscard]] std::chrono::nanoseconds period() const { return timer_->period(); }
 
+    /// Looking at the presenter on each tick, as something moves or just did.
+    [[nodiscard]] bool is_ticking() const { return timer_->is_active(); }
+
     /// Look at the presenter now rather than when it next wakes the view or
     /// on the next tick.
     void refresh();

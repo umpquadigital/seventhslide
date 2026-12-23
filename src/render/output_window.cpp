@@ -18,13 +18,15 @@
 #include <QKeyEvent>
 #include <QResizeEvent>
 #include <QScreen>
+#include <QSGRendererInterface>
+#include <QTimer>
 
 #if SEVENTHSLIDE_RENDER_RHI
-#include <QSGRendererInterface>
 #include <rhi/qrhi.h>
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <numeric>
 
 namespace seventhslide::render {
@@ -124,10 +126,28 @@ OutputWindow::~OutputWindow() = default;
 void OutputWindow::make_view()
 {
     view_ = new PresenterView(contentItem(), PresenterSeat::Role::Destination);
+    // Lost graphics are only noticed, and made again, as a frame is drawn: a
+    // picture that stays is drawn again now and then.
+    auto* redraw = new QTimer(this);
+    redraw->setInterval(std::chrono::seconds(1));
+    connect(redraw, &QTimer::timeout, this, [this] {
+        if (!view_->is_ticking()) {
+            update();
+        }
+    });
     // On the render thread, where the graphics are.
-    connect(this, &QQuickWindow::sceneGraphInitialized, this, [this] {
+    connect(this, &QQuickWindow::sceneGraphInitialized, this, [this, redraw] {
         QMetaObject::invokeMethod(
-            view_, [view = view_, gpu = drawn_by_gpu(*this)] { view->set_draws_video(gpu); },
+            this,
+            [this, redraw, gpu = drawn_by_gpu(*this)] {
+                view_->set_draws_video(gpu);
+                // Qt never reports Metal's lost.
+                if (gpu && graphicsApi() != QSGRendererInterface::Metal) {
+                    redraw->start();
+                } else {
+                    redraw->stop();
+                }
+            },
             Qt::QueuedConnection);
     }, Qt::DirectConnection);
 }

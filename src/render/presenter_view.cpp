@@ -127,14 +127,17 @@ private:
 }  // namespace
 
 PresenterView::PresenterView(QQuickItem* parent, PresenterSeat::Role role)
-    : QQuickItem(parent)
-    , role_(role)
+    : role_(role)
     , timer_(new BeatTimer(this))
 {
     setFlag(ItemHasContents, true);
     // The beat every destination of its rate keeps (see OffscreenSink).
     // Started by ``tick`` when something moves.
     connect(timer_, &BeatTimer::tick, this, &PresenterView::tick);
+    // Not given to QQuickItem's constructor: ``itemChange`` is not this
+    // class's until that is done, and would miss the parent's window.
+    setParent(parent);
+    setParentItem(parent);
 }
 
 void PresenterView::set_presenter(ScenePresenter* presenter)
