@@ -836,8 +836,7 @@ try {
         if (item.kind() == model::ContentKind::Divider || item.kind() == model::ContentKind::Empty) {
             continue;
         }
-        auto title = item.title();
-        job->entries.push_back({std::move(title), std::move(item)});
+        job->entries.push_back({item.title(), std::move(item)});
     }
     if (job->entries.empty()) {
         return refuse(tr("This service has nothing in it to export."));
@@ -866,8 +865,7 @@ try {
     }
     for (const auto id : *ids) {
         if (auto song = repo->get(id)) {
-            auto title = song->title;
-            job->entries.push_back({std::move(title), std::move(*song)});
+            job->entries.push_back({song->title, std::move(*song)});
         }
     }
     const auto folder = job->file.parent_path();
@@ -895,8 +893,7 @@ try {
         if (auto passage = bibles_.bible_passage(bible_id, bibles_.selectedBibleBook(),
                                                  bibles_.selectedBibleChapter(), start_verse,
                                                  end_verse)) {
-            auto title = passage->ref;
-            job->entries.push_back({std::move(title), std::move(*passage)});
+            job->entries.push_back({passage->ref, std::move(*passage)});
         }
     }
     if (job->entries.empty()) {
@@ -934,8 +931,7 @@ try {
             return;
         }
         if (auto content = freeform_.live_content(id)) {
-            auto title = content->name;
-            job->entries.push_back({std::move(title), std::move(*content)});
+            job->entries.push_back({content->name, std::move(*content)});
         }
     };
     const auto tree = repo->folders();
