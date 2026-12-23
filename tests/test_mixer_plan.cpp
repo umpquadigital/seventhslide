@@ -350,6 +350,23 @@ void require_ramp(const std::vector<float>& frames, float value, float from, flo
     }
 }
 
+/// Make ``change``, which plans once, and play a block once that plan is made,
+/// before its swap; the block's Listen mix.
+std::vector<float> block_before_swap(audio::Mixer& mixer, const std::function<void()>& change)
+{
+    int plans = 0;
+    std::vector<float> heard;
+    mixer.set_planned_hook_for_tests([&] {
+        if (++plans == 1) {
+            heard = mix_block(mixer);
+        }
+    });
+    change();
+    mixer.set_planned_hook_for_tests({});
+    REQUIRE(plans == 1);
+    return heard;
+}
+
 /// Holds the audio thread in a block, inside ``source``'s read, until let go.
 class HeldBlock {
 public:
@@ -411,15 +428,9 @@ TEST_CASE("Mixer: levels moved on by blocks played while a plan is made are kept
     require_ramp(o2.last, 0.5f, 1.0f, 0.75f);
 
     // o3 routed, and a block played once the plan is made, before its swap.
-    int plans = 0;
-    mixer.set_planned_hook_for_tests([&] {
-        if (++plans == 1) {
-            mix_block(mixer);
-        }
+    block_before_swap(mixer, [&] {
+        mixer.set_routing({{"a"}, {{"o1", {"a"}}, {"o2", {"a"}}, {"o3", {"a"}}}});
     });
-    mixer.set_routing({{"a"}, {{"o1", {"a"}}, {"o2", {"a"}}, {"o3", {"a"}}}});
-    mixer.set_planned_hook_for_tests({});
-    REQUIRE(plans == 1);
     require_ramp(o2.last, 0.5f, 0.75f, 0.5f);
     REQUIRE(o3.pushes == 0);
 
@@ -526,15 +537,7 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where blocks played m
     // Removed, and a block played once the plan is made, before its swap:
     // the fade-out takes each output's level as that block leaves it, and
     // the block after the one it read.
-    int plans = 0;
-    mixer.set_planned_hook_for_tests([&] {
-        if (++plans == 1) {
-            mix_block(mixer);
-        }
-    });
-    mixer.remove_source(&source);
-    mixer.set_planned_hook_for_tests({});
-    REQUIRE(plans == 1);
+    block_before_swap(mixer, [&] { mixer.remove_source(&source); });
     require_ramp(o1.last, 0.5f, 0.75f, 0.5f);
     REQUIRE(source.reads == 3);
 
@@ -566,15 +569,7 @@ TEST_CASE("Mixer: a strip the routing leaves is quiet from its swap, though a bl
 
     // a and o1 leave the routing, and a block played once the plan is made,
     // from the plan still in, meters them both again.
-    int plans = 0;
-    mixer.set_planned_hook_for_tests([&] {
-        if (++plans == 1) {
-            mix_block(mixer);
-        }
-    });
-    mixer.set_routing({{"b"}, {}});
-    mixer.set_planned_hook_for_tests({});
-    REQUIRE(plans == 1);
+    block_before_swap(mixer, [&] { mixer.set_routing({{"b"}, {}}); });
     REQUIRE(o1.pushes == 2);
 
     // Back in the routing, before any block: both quiet.
@@ -606,16 +601,8 @@ TEST_CASE("Mixer: a fade-out its stack's leaving drops still plays from the plan
 
     // a leaves the routing, so the plan made drops the fade-out still to
     // play; a block played before its swap plays it from the plan in.
-    int plans = 0;
-    std::vector<float> heard;
-    mixer.set_planned_hook_for_tests([&] {
-        if (++plans == 1) {
-            heard = mix_block(mixer);
-        }
-    });
-    mixer.set_routing({{"b"}, {{"o1", {"b"}}}});
-    mixer.set_planned_hook_for_tests({});
-    REQUIRE(plans == 1);
+    const auto heard =
+        block_before_swap(mixer, [&] { mixer.set_routing({{"b"}, {{"o1", {"b"}}}}); });
     require_fading(heard, 0.0f, 0.5f);
     require_fading(o1.last, 0.0f, 0.5f);
 
@@ -638,15 +625,7 @@ TEST_CASE("Mixer: a sink is pushed to by the plan in until its removal's swap, a
     mix_block(mixer);
     REQUIRE(extra.pushes == 1);
 
-    int plans = 0;
-    mixer.set_planned_hook_for_tests([&] {
-        if (++plans == 1) {
-            mix_block(mixer);
-        }
-    });
-    mixer.remove_sink(&extra);
-    mixer.set_planned_hook_for_tests({});
-    REQUIRE(plans == 1);
+    block_before_swap(mixer, [&] { mixer.remove_sink(&extra); });
     REQUIRE(extra.pushes == 2);
     extra.gone = true;
 
