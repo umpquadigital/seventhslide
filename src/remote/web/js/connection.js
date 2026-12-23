@@ -63,15 +63,6 @@ function dropPendingCursor() {
   if (dropPendingCursors()) views.refused();
 }
 
-// This device's stack tab, kept across a dropped connection and a reload,
-// so reconnecting does not move it to the console's.
-function savedTab() {
-  return sessionValue('ss_tab', '');
-}
-function saveTab(id) {
-  if (id) keepSessionValue('ss_tab', id);
-}
-
 // Answer every command still waiting with a refusal: the connection it went
 // out on is gone.
 function refuseWaiting() {
@@ -93,7 +84,6 @@ function closeSocket() {
   old.onopen = null;
   old.onmessage = null;
   old.onclose = null;
-  old.onerror = null;
   old.close();
   refuseWaiting();
 }
@@ -123,7 +113,7 @@ function connect() {
   closeSocket();
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const params = new URLSearchParams();
-  const tab = focusedStackId() || savedTab();
+  const tab = focusedStackId() || sessionValue('ss_tab', '');
   if (tab) params.set('tab', tab);
   const q = params.toString() ? `?${params}` : '';
   const ws = new WebSocket(`${proto}//${location.host}/ws${q}`);
@@ -144,18 +134,15 @@ function connect() {
       silentAfter = (Number(msg.tick) || 0) * SILENT_TICKS * 1000;
     }
     heard();
-    if (msg.type === 'snapshot') {
-      state.rev = msg.rev;
-      Object.assign(state, msg.state);
-      saveTab(focusedStackId());
+    if (msg.type === 'snapshot' || msg.type === 'patch') {
+      Object.assign(state, msg.state || msg.sections);
+      // This device's stack tab, kept across a dropped connection and a
+      // reload, so reconnecting does not move it to the console's.
+      const shown = focusedStackId();
+      if (shown) keepSessionValue('ss_tab', shown);
       syncPendingCursor();
-      views.snapshot();
-    } else if (msg.type === 'patch') {
-      state.rev = msg.rev;
-      for (const [key, body] of Object.entries(msg.sections || {})) state[key] = body;
-      saveTab(focusedStackId());
-      syncPendingCursor();
-      views.patch(Object.keys(msg.sections || {}));
+      if (msg.type === 'snapshot') views.snapshot();
+      else views.patch(Object.keys(msg.sections));
     } else if (msg.type === 'ack') {
       const wait = pendingAcks.get(msg.id);
       if (wait) {
@@ -172,9 +159,8 @@ function connect() {
     }
   };
 
+  // An error closes it too.
   ws.onclose = dropped;
-
-  ws.onerror = () => { try { ws.close(); } catch { /* handled */ } };
 }
 
 // A socket closed because this device is no longer signed in (its token
