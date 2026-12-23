@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::theme {
@@ -80,6 +81,11 @@ struct ThemeMutationResult {
     bool ok = false;
     std::string message;
     model::ThemeEntry theme;
+
+    [[nodiscard]] static ThemeMutationResult fail(std::string message)
+    {
+        return {.message = std::move(message)};
+    }
 };
 
 /// Append a new theme. Optional ``style_in`` is filtered; empty -> snapshot from ``oc``.
@@ -162,9 +168,7 @@ void prune_unused_theme_assets(const model::ThemeEntry& theme,
                                std::string_view slot = {});
 
 /// Delete all owned files for a theme id (on theme delete).
-void delete_theme_owned_files(std::string_view theme_id,
-                              const std::filesystem::path& media_dir,
-                              std::string_view slot = {});
+void delete_theme_owned_files(std::string_view theme_id, const std::filesystem::path& media_dir);
 
 /// A background a theme still shares with another theme, waiting for its own
 /// copy (see ``sync_theme_owned_assets``).
