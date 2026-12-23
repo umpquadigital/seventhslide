@@ -188,6 +188,13 @@ TEST_CASE("What is asked of a computer in turn stops at what it cannot give", "[
         table.say(k_lib, k_one, "change/church/3", GENERATE(Said::Refused, Said::NotYet));
         CHECK(table.stopped(k_lib, k_one, church, false));
     }
+    SECTION("of what is taken in turn, refused, but not by one not let in yet: one before it may let it in")
+    {
+        table.say(k_lib, k_one, "change/church/3", Said::NotYet);
+        CHECK_FALSE(table.stopped(k_lib, k_one, church, true));
+        table.say(k_lib, k_one, "change/church/4", Said::Refused);
+        CHECK(table.stopped(k_lib, k_one, church, true));
+    }
     SECTION("not kept here, for every connection, of what is taken in turn")
     {
         table.not_kept(k_lib, "change/church/3", "the disk is full", k_start);

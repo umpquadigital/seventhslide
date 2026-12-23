@@ -696,10 +696,16 @@ private:
     /// put on the library's worker (``LibraryStore::put``), checked there by
     /// ``check`` against the gate on the member list as read there, and
     /// written by ``keep``. Then stored here (a shared log entry, when
-    /// ``shared_log``), or not taken (``not_taken``); if this connection is
-    /// gone or shares the library no more by then, what outlasts it hears.
+    /// ``shared_log``), or not taken (``not_taken``, ``not_let_in``); if this
+    /// connection is gone or shares the library no more by then, what
+    /// outlasts it hears.
     void take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
                     std::function<void(sync::SyncStore&)> keep, bool shared_log);
+    /// Entry ``name`` of ``uid`` was not let in yet by the member list
+    /// ``by``. It waits for the store here to change (``store_changed``) only
+    /// while the list is still that one: the change it needs may have come
+    /// since, and then it may be asked for with the next want.
+    void not_let_in(const std::string& uid, const std::string& name, const sync::MemberList& by);
     /// A change file or snapshot's index, whole.
     void take_store_file(const SyncedLibrary& lib, const nlohmann::json& m);
     /// A snapshot's part, whole.

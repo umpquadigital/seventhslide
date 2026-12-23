@@ -160,8 +160,10 @@ public:
     [[nodiscard]] bool blocked(const std::string& library, Owner by, const std::string& item) const;
     /// Whether nothing more of ``prefix`` (a kind and a computer,
     /// ``"change/<machine>/"``) is to be asked of ``by`` for now: one of them
-    /// was refused or not let in yet; said missing, while none came; or, of
-    /// what is taken in turn (``in_turn``), could not be kept here.
+    /// was refused, or said missing while none came. Of what is taken in turn
+    /// (``in_turn``), also one that could not be kept here; one not let in yet
+    /// holds back only those after it (``plan``), as one before it may be what
+    /// lets it in. Of what is not, also one not let in yet.
     [[nodiscard]] bool stopped(const std::string& library, Owner by, const std::string& prefix, bool in_turn) const;
 
 private:

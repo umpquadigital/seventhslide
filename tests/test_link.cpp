@@ -3456,6 +3456,67 @@ TEST_CASE("A computer whose invite is withdrawn is served nothing more once the 
     listed_only(raw, church);
 }
 
+TEST_CASE("A member list entry not let in yet, as this computer's own comes in, is asked for again", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    laptop.share(church.uid);
+    (void)church.members().invite(Role::Viewer, k_expires, founded.admin);
+    // The laptop's join, made in a folder of its own: in the laptop's, further
+    // down.
+    const seventhslide::test::TempDir apart;
+    FolderStore joining(apart.path / "sync");
+    MemberLog(joining, laptop.me, church.uid)
+        .join(seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin)));
+    church.changed();
+    const auto entry = joining.read(Numbered::Members, "laptop", 1);
+    const auto list = seventhslide::sync::member_list(joining, church.uid);
+    REQUIRE(list.now() != nullptr);
+    const auto own = seventhslide::sync::own_invite(*list.now(), "laptop");
+    REQUIRE(own.has_value());
+
+    // The laptop's own names the founding, which the church's are let in by.
+    // It comes in as they are checked: after the first, the second or the
+    // last.
+    auto* files = laptop.link.files(church.uid);
+    const auto entries = church.store.sequences(Numbered::Members, "church");
+    REQUIRE(entries.size() == 3);
+    const int checked_before = GENERATE(1, 2, 3);
+    CAPTURE(checked_before);
+    const auto own_comes = [folder = std::make_shared<FolderStore>(laptop.root.path / "sync"), entry] {
+        if (folder->sequences(Numbered::Members, "laptop").empty()) {
+            folder->write(Numbered::Members, "laptop", 1, entry);
+        }
+    };
+    {
+        const HeldWorker held(*files, laptop.link);
+        laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, own->entry}});
+        REQUIRE(wait_until([&] {
+            return std::ranges::all_of(entries, [&](std::int64_t n) {
+                const auto* fetch =
+                    laptop.link.shared().fetches.find(church.uid, "member/church/" + std::to_string(n));
+                return fetch != nullptr && fetch->stage == seventhslide::link::FetchTable::Stage::Storing;
+            });
+        }));
+        // Each check lists the computers with entries once, as it begins.
+        laptop.faults->add({.ops = {StoreOp::Machines}, .under = "members/",
+                            .skip = checked_before, .times = 1,
+                            .before = [own_comes](StoreOp, const std::string&) { own_comes(); }});
+    }
+    files->wait_for_writes();
+    own_comes();  // after the last, when no check followed it
+    REQUIRE(laptop.store.sequences(Numbered::Members, "church").empty());
+    // Every connection is told before the laptop's hears what came of the
+    // checks.
+    laptop.changed();
+
+    REQUIRE(wait_until([&] { return laptop.store.sequences(Numbered::Members, "church") == entries; }));
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(laptop.store.sequences(Numbered::Changes, "church") == church.store.sequences(Numbered::Changes, "church"));
+    CHECK(laptop.refused.empty());
+}
+
 TEST_CASE("A change file waits a while at most for its media, then is stored without it", "[link]")
 {
     FakeClock clock;

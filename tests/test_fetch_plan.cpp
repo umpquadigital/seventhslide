@@ -167,6 +167,16 @@ TEST_CASE("What a connection said of a file holds back what is asked of it, each
         CHECK(a.plan().changes == run("office", 1, 1));
         CHECK(a.plan({.coming = true}).changes == run("office", 1, 1));
     }
+    SECTION("an entry not let in yet: those before it are asked for, as one of them may let it in, and none after it")
+    {
+        a.there.members = {{"church", 4}, {"office", 1}};
+        a.there.log = {{"church", 3}};
+        a.table.say(k_lib, k_one, "member/church/3", Said::NotYet);
+        a.table.say(k_lib, k_one, "log/church/1", Said::NotYet);
+        const auto p = a.plan();
+        CHECK(p.members == run("church", 1, 2) + run("office", 1, 1));
+        CHECK(p.log.empty());
+    }
     SECTION("not kept here: that one alone, as change files are kept out of turn; an entry holds back the rest")
     {
         a.there.members = {{"church", 3}};
