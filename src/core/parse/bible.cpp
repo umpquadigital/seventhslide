@@ -126,28 +126,22 @@ namespace {
     }
 
     ParsedBible out;
-    const char* biblename = root.attribute("biblename").value();
-    const char* name_attr = root.attribute("name").value();
-    if (biblename && *biblename) {
+    if (const char* biblename = root.attribute("biblename").value(); *biblename) {
         out.name = biblename;
-    } else if (name_attr && *name_attr) {
-        out.name = name_attr;
+    } else if (const char* name = root.attribute("name").value(); *name) {
+        out.name = name;
     } else {
         out.name = "Unknown Bible";
     }
-    const char* copy = root.attribute("copyright").value();
-    out.copyright = copy ? copy : "";
+    out.copyright = root.attribute("copyright").value();
 
     const auto tag = util::to_upper(xml_local_name(root.name()));
-    const auto tag_lower = util::to_lower(xml_local_name(root.name()));
     if (tag == "XMLBIBLE") {
         out.verses = parse_bible_books(root, "BIBLEBOOK", "CHAPTER", "VERS",
                                        "bname", "bnumber", "cnumber", "vnumber");
-    } else if (tag_lower == "bible") {
+    } else if (tag == "BIBLE") {
         out.verses =
             parse_bible_books(root, "b", "c", "v", "n", nullptr, "n", "n");
-    } else {
-        out.verses.clear();
     }
     return out;
 }
@@ -410,8 +404,7 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
     auto unique_prefix = [&](std::string_view target) -> std::optional<std::string> {
         std::optional<std::string> hit;
         for (const auto& [n, book] : norm_map) {
-            if (n.size() >= target.size()
-                && n.compare(0, target.size(), target) == 0) {
+            if (n.starts_with(target)) {
                 if (hit || !book) {
                     return std::nullopt;
                 }
@@ -444,23 +437,19 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
         return out;
     }
 
-    auto starts_with = [](std::string_view s, std::string_view pfx) {
-        return s.size() >= pfx.size() && s.compare(0, pfx.size(), pfx) == 0;
-    };
-
     std::unordered_set<std::string> seen;
     for (const auto& book : books) {
         const auto n = normalize_book(book, fold);
         if (n.empty() || seen.count(n)) {
             continue;
         }
-        bool match = starts_with(n, t);
+        bool match = n.starts_with(t);
         if (!match) {
             for (const auto& [alias, target] : k_book_aliases) {
                 if (target != n) {
                     continue;
                 }
-                if (starts_with(alias, t)) {
+                if (alias.starts_with(t)) {
                     match = true;
                     break;
                 }
