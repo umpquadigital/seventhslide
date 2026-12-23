@@ -20,6 +20,10 @@
 namespace seventhslide::db {
 namespace {
 
+// The columns item_from_row reads, in its order.
+constexpr QLatin1StringView k_item_columns{
+    "id, name, folder_id, sort_order, tags, document, thumb_output_id, thumb_key, uid"};
+
 model::FreeformItem item_from_row(QSqlQuery& q)
 {
     model::FreeformItem item;
@@ -115,10 +119,8 @@ void FreeformRepository::update_item(const model::FreeformItem& item)
 
 std::optional<model::FreeformItem> FreeformRepository::get_item(std::int64_t id)
 {
-    const auto sql = QStringLiteral(
-        "SELECT id, name, folder_id, sort_order, tags, document, "
-        "thumb_output_id, thumb_key, uid "
-        "FROM freeform_items WHERE id = ?");
+    const QString sql = QStringLiteral("SELECT ") + k_item_columns
+                        + QStringLiteral(" FROM freeform_items WHERE id = ?");
     auto q = exec(db_, sql, {static_cast<qint64>(id)}, "get freeform item");
     if (!q.next()) {
         return std::nullopt;
@@ -129,20 +131,16 @@ std::optional<model::FreeformItem> FreeformRepository::get_item(std::int64_t id)
 std::vector<model::FreeformItem> FreeformRepository::list_items_in_folder(
     std::optional<std::int64_t> folder_id)
 {
-    const auto sql = QStringLiteral(
-        "SELECT id, name, folder_id, sort_order, tags, document, "
-        "thumb_output_id, thumb_key, uid "
-        "FROM freeform_items WHERE folder_id IS ? ORDER BY sort_order ASC, uid ASC");
+    const QString sql = QStringLiteral("SELECT ") + k_item_columns
+                        + QStringLiteral(" FROM freeform_items WHERE folder_id IS ? ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {sql_id(folder_id)}, "list freeform items in folder");
     return rows_of(q, item_from_row);
 }
 
 std::vector<model::FreeformItem> FreeformRepository::list_items()
 {
-    const auto sql = QStringLiteral(
-        "SELECT id, name, folder_id, sort_order, tags, document, "
-        "thumb_output_id, thumb_key, uid "
-        "FROM freeform_items ORDER BY folder_id, sort_order ASC, uid ASC");
+    const QString sql = QStringLiteral("SELECT ") + k_item_columns
+                        + QStringLiteral(" FROM freeform_items ORDER BY folder_id, sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {}, "list freeform items");
     return rows_of(q, item_from_row);
 }

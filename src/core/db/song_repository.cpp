@@ -148,6 +148,15 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromStdString(song.comments));
 }
 
+/// Every song, by title, as ``reads`` reads them.
+std::vector<model::Song> list_songs(Database& db, Reads reads, std::string_view context)
+{
+    const QString sql = QStringLiteral("SELECT ") + select_columns(reads)
+                        + QStringLiteral(" FROM songs ORDER BY title COLLATE NOCASE ASC, id ASC");
+    auto q = exec(db, sql, {}, context);
+    return rows_of(q, song_from_query);
+}
+
 }  // namespace
 
 std::int64_t SongRepository::insert(model::Song& song)
@@ -190,26 +199,12 @@ std::vector<model::Song> SongRepository::list_summaries()
 {
     // ``lyrics`` and ``comments`` are the long columns and no summary reads
     // them.
-    const QString sql = QStringLiteral("SELECT ") + select_columns(Reads::Summary)
-                        + QStringLiteral(" FROM songs ORDER BY title COLLATE NOCASE ASC, id ASC");
-    auto q = exec(db_, sql, {}, "list song summaries");
-    std::vector<model::Song> out;
-    while (q.next()) {
-        out.push_back(song_from_query(q));
-    }
-    return out;
+    return list_songs(db_, Reads::Summary, "list song summaries");
 }
 
 std::vector<model::Song> SongRepository::list_searchable()
 {
-    const QString sql = QStringLiteral("SELECT ") + select_columns(Reads::Searchable)
-                        + QStringLiteral(" FROM songs ORDER BY title COLLATE NOCASE ASC, id ASC");
-    auto q = exec(db_, sql, {}, "list searchable songs");
-    std::vector<model::Song> out;
-    while (q.next()) {
-        out.push_back(song_from_query(q));
-    }
-    return out;
+    return list_songs(db_, Reads::Searchable, "list searchable songs");
 }
 
 std::vector<model::Song> SongRepository::list_searchable(const std::set<std::string>& uids)

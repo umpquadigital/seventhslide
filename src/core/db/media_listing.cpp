@@ -21,24 +21,22 @@ MediaListing list_media(MediaRepository& repo,
         }
     }
 
+    const auto add = [&](std::int64_t item_id, model::MediaFile& file) {
+        auto title = file.title();
+        if (matches(title) || matches(file.filename)) {
+            out.files.push_back({item_id, std::move(file.filename), std::move(title)});
+        }
+    };
     if (folder) {
         for (auto& [item_id, file] : repo.list_folder_files(kind, *folder)) {
-            if (!matches(file.title()) && !matches(file.filename)) {
-                continue;
-            }
-            auto title = file.title();
-            out.files.push_back({item_id, std::move(file.filename), std::move(title)});
+            add(item_id, file);
         }
         return out;
     }
 
     // The root lists only unfiled files; the rest stay inside their folders.
     for (auto& file : repo.list_unfiled_files(kind)) {
-        if (!matches(file.title()) && !matches(file.filename)) {
-            continue;
-        }
-        auto title = file.title();
-        out.files.push_back({-1, std::move(file.filename), std::move(title)});
+        add(-1, file);
     }
     return out;
 }
