@@ -8,23 +8,7 @@ namespace seventhslide::parse {
 
 bool has_forbidden_doctype(std::string_view data) noexcept
 {
-    constexpr std::string_view lit = "<!DOCTYPE";
-    for (std::size_t i = 0; i + lit.size() <= data.size(); ++i) {
-        if (data[i] != '<') {
-            continue;
-        }
-        bool match = true;
-        for (std::size_t j = 0; j < lit.size(); ++j) {
-            if (util::to_lower(data[i + j]) != util::to_lower(lit[j])) {
-                match = false;
-                break;
-            }
-        }
-        if (match) {
-            return true;
-        }
-    }
-    return false;
+    return util::contains_ci(data, "<!DOCTYPE");
 }
 
 bool nests_too_deep(const pugi::xml_document& doc)
