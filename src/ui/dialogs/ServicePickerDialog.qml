@@ -114,7 +114,6 @@ ModalWindow {
     }
 
     WindowShell {
-        id: box
         anchors.centerIn: parent
         width: Math.min(Style.servicesWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
