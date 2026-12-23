@@ -65,8 +65,8 @@ Row {
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: swatch.glyph
-                height: 3
+                width: swatch.compact ? swatch.glyph : swatch.glyph + 4
+                height: swatch.compact ? 3 : 5
                 radius: 1
                 color: picker.previewColor
                 border.color: Style.swatchRing

@@ -66,7 +66,7 @@ Window {
             width: parent.width
             Ui.GroupRow {
                 interactive: true
-                Ui.HandleTile { text: "1"; draggable: true }
+                Ui.HandleTile { draggable: true }
                 Text { Layout.fillWidth: true; text: "Song / Item" }
                 Ui.StatusBadge { text: "Highest" }
             }

@@ -640,6 +640,42 @@ Window {
     CHECK(picked() == QStringList{QStringLiteral("Advent")});
 }
 
+TEST_CASE("A segmented control stood on end is chosen in with Up and Down", "[ui][keyboard]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 200; height: 200
+    property int segment: 0
+    Ui.SegmentedControl {
+        objectName: "kind"
+        vertical: true
+        width: 52; height: 62
+        options: ["In", "Show", "Out"]
+        current: win.segment
+        onChosen: index => win.segment = index
+    }
+}
+)QML");
+    auto* kind = item(window, "kind");
+    const auto after = [&](Qt::Key key) {
+        QTest::keyClick(window, key);
+        return window->property("segment").toInt();
+    };
+    QTest::keyClick(window, Qt::Key_Tab);
+    REQUIRE(focused(window) == "kind");
+    CHECK(after(Qt::Key_Down) == 1);
+    CHECK(after(Qt::Key_Right) == 1);
+    CHECK(after(Qt::Key_Down) == 2);
+    CHECK(after(Qt::Key_Down) == 2);
+    CHECK(after(Qt::Key_Up) == 1);
+    QTest::mouseClick(window, Qt::LeftButton, {}, kind->mapToScene(QPointF(26, 51)).toPoint());
+    CHECK(window->property("segment").toInt() == 2);
+}
+
 TEST_CASE("Switches, segments and dropdowns are named by their row and worked from the keyboard", "[ui][keyboard]")
 {
     QmlScene scene;

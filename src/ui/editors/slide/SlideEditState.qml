@@ -48,10 +48,10 @@ QtObject {
         const id = state.sel ? String(state.sel.id || "") : ""
         if (!id.length)
             return null
-        // The one picked, while its object is the one selected.
+        // The one picked, while its object is selected (alone, or in a group).
         const pick = state.selectedAnimation
-        const picked = pick && pick.objectId === id
-                       && list.find(a => a.objectId === id && a.order === pick.order)
+        const picked = pick && state.edit.objects.selectedIds.includes(pick.objectId)
+                       && list.find(a => a.objectId === pick.objectId && a.order === pick.order)
         return picked || list.find(a => a.objectId === id) || null
     }
     function selectAnimation(entry) {
@@ -60,17 +60,15 @@ QtObject {
         state.selectedAnimation = { objectId: entry.objectId, order: entry.order }
         state.edit.objects.selectObject(entry.objectId, false)
     }
-    /// The gallery's pick: the current animation becomes ``effect``, or, when
-    /// the selection has none, ``effect`` is added to it.
+    /// The gallery's pick: the current animation becomes ``effect`` when that is
+    /// of its kind (in, show or out); one of another kind is added beside it.
     function pickEffect(effect) {
-        if (!state.edit)
-            return
         const now = state.currentAnimation
-        if (now) {
-            state.report(state.edit.animations.set(now.objectId, now.order, "effect", effect))
-            return
-        }
-        state.addAnimation(effect)
+        const type = state.edit ? state.edit.animations.effects.find(e => e.value === effect) : null
+        if (now && type && now.kind === type.kind)
+            state.setAnimationField("effect", effect)
+        else
+            state.addAnimation(effect)
     }
     /// ``effect`` added to the selection, the one added picked.
     function addAnimation(effect) {
@@ -85,23 +83,23 @@ QtObject {
     }
     /// The Build pane's drag to reorder.
     readonly property ReorderDrag buildDrag: ReorderDrag {
-        count: (state.animationList || []).length
-        rowHeight: Style.groupRowH + 12
+        count: state.animationList.length
+        rowHeight: Style.listRowH
+        rowGap: Style.listGap
         onMoved: function (from, to) { state.moveAnimation(from, to) }
     }
-    /// The animation at ``from`` in the slide's order to ``to``, by the Build
-    /// pane's drag or the Animations tab's arrows.
+    /// Animation ``from`` to place ``to``, by the Build pane's drag or arrows.
     function moveAnimation(from, to) {
         if (!state.edit)
             return
+        const now = state.currentAnimation
         const error = state.edit.animations.move(from, to)
         state.report(error)
-        // An animation's order is its place in the slide's list: the one
-        // picked keeps its pick at its new place.
-        const pick = state.selectedAnimation
-        if (pick && !error.length) {
-            state.selectedAnimation = { objectId: pick.objectId,
-                                        order: Reorder.indexAfterMove(pick.order - 1, from, to) + 1 }
+        // A move numbers the orders again from 1: the current one stays so at
+        // its new place.
+        if (now && !error.length) {
+            state.selectedAnimation = { objectId: now.objectId,
+                                        order: Reorder.indexAfterMove(now.index, from, to) + 1 }
         }
     }
     function setAnimationField(field, value) {

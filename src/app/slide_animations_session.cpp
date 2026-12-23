@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace seventhslide::app {
@@ -59,27 +61,32 @@ namespace {
     return QStringLiteral("entrance");
 }
 
-[[nodiscard]] QString trigger_label(canvas::AnimationTrigger trigger)
+[[nodiscard]] QString type_label(canvas::ObjectType type)
 {
-    switch (trigger) {
-    case canvas::AnimationTrigger::WithPrevious:
-        return SlideAnimationsSession::tr("with previous");
-    case canvas::AnimationTrigger::AfterPrevious:
-        return SlideAnimationsSession::tr("after previous");
-    case canvas::AnimationTrigger::OnClick:
-        break;
+    using T = canvas::ObjectType;
+    switch (type) {
+    case T::Text: return SlideAnimationsSession::tr("Text box");
+    case T::Image: return SlideAnimationsSession::tr("Picture");
+    case T::Video: return SlideAnimationsSession::tr("Video");
+    case T::Shape: return SlideAnimationsSession::tr("Shape");
+    case T::Table: return SlideAnimationsSession::tr("Table");
+    case T::Indicator: return SlideAnimationsSession::tr("Indicator");
+    case T::Clock: return SlideAnimationsSession::tr("Clock");
     }
-    return SlideAnimationsSession::tr("on click");
+    return {};
 }
 
-/// What the Build pane calls ``obj``: its words, else its kind.
-[[nodiscard]] QString object_label(const freeform::Object& obj)
+/// What the Build pane calls ``obj``: its kind, and its number among the
+/// slide's of that kind in the order they were made ("Text box 2"), which
+/// bringing one forward does not change.
+[[nodiscard]] QString object_label(const freeform::Slide& slide, const freeform::Object& obj)
 {
-    const auto words = plain_of(obj).simplified();
-    if (!words.isEmpty()) {
-        return words.length() > 28 ? words.left(27) + QChar(0x2026) : words;
-    }
-    return QString::fromUtf8(canvas::to_string(obj.type));
+    // Ids count up: a later one is longer, or sorts after.
+    const auto made = [](const freeform::Object& o) { return std::tuple(o.id.size(), std::string_view(o.id)); };
+    const auto before = std::count_if(slide.objects.begin(), slide.objects.end(), [&](const freeform::Object& o) {
+        return o.type == obj.type && made(o) < made(obj);
+    });
+    return QStringLiteral("%1 %2").arg(type_label(obj.type)).arg(before + 1);
 }
 
 }  // namespace
@@ -106,12 +113,12 @@ QVariantList SlideAnimationsSession::list() const
         if (slide != nullptr) {
             for (const auto& obj : slide->objects) {
                 if (obj.id == object_id) {
-                    name = object_label(obj);
+                    name = object_label(*slide, obj);
                 }
             }
         }
-        const bool click = a.trigger == canvas::AnimationTrigger::OnClick;
-        if (click) {
+        // One that goes with or after another plays on that one's click.
+        if (a.trigger == canvas::AnimationTrigger::OnClick) {
             ++step;
         }
         out.push_back(QVariantMap{
@@ -126,11 +133,8 @@ QVariantList SlideAnimationsSession::list() const
             {QStringLiteral("durationMs"), a.duration_ms},
             {QStringLiteral("delayMs"), a.delay_ms},
             {QStringLiteral("name"), name},
-            {QStringLiteral("step"), click ? step : 0},
-            {QStringLiteral("summary"),
-             QStringLiteral("%1 \u00b7 %2 \u00b7 %3 s")
-                 .arg(effect_label(a.effect), trigger_label(a.trigger),
-                      QString::number(a.duration_ms / 1000.0, 'f', 1))},
+            {QStringLiteral("step"), step},
+            {QStringLiteral("label"), effect_label(a.effect)},
         });
     }
     return out;
