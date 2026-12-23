@@ -142,7 +142,10 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     REQUIRE(facade.shown_show().stacks()->addStack(QStringLiteral("Side")).isEmpty());
     QTest::qWait(20);
     REQUIRE(facade.shown_show().stacks()->stacks().size() == 2);
-    CHECK(visible_named(content, "itemStackButton") == nullptr);
+    const QObject* panel = ui.find_component("ServicePanel");
+    REQUIRE(panel != nullptr);
+    CHECK_FALSE(panel->property("itemStacksShown").toBool());
+    CHECK(visible_named(content, "serviceSendButton") == nullptr);
     CHECK(visible_named(content, "stackTargetButton") == nullptr);
     const auto side = facade.shown_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(facade.shown_show().stacks()->removeStack(side).isEmpty());

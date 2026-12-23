@@ -34,7 +34,7 @@ ModalWindow {
         audioDialog.close()
     }
 
-    /// The open service's settings, on General (the service toolbar's gear),
+    /// The open service's settings, on General (the service toolbar's ⋯ menu),
     /// or on page ``page`` ("themes", "export").
     function openDialog(page) {
         if (!root.session)
