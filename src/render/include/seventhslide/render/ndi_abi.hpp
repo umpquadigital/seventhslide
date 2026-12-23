@@ -42,19 +42,13 @@ constexpr std::int32_t fourcc(char a, char b, char c, char d) noexcept
 /// Subset of ``NDIlib_FourCC_video_type_e`` we emit.
 inline constexpr std::int32_t k_fourcc_bgra = fourcc('B', 'G', 'R', 'A');
 inline constexpr std::int32_t k_fourcc_bgrx = fourcc('B', 'G', 'R', 'X');
-inline constexpr std::int32_t k_fourcc_rgba = fourcc('R', 'G', 'B', 'A');
-inline constexpr std::int32_t k_fourcc_rgbx = fourcc('R', 'G', 'B', 'X');
-inline constexpr std::int32_t k_fourcc_uyvy = fourcc('U', 'Y', 'V', 'Y');
 
 /// ``NDIlib_FourCC_audio_type_FLTP``: planar 32-bit float, one channel after
 /// another (note the lower-case p).
 inline constexpr std::int32_t k_fourcc_fltp = fourcc('F', 'L', 'T', 'p');
 
 /// ``NDIlib_frame_format_type_e``.
-inline constexpr std::int32_t k_format_interleaved = 0;
 inline constexpr std::int32_t k_format_progressive = 1;
-inline constexpr std::int32_t k_format_field_0 = 2;
-inline constexpr std::int32_t k_format_field_1 = 3;
 
 /// ``NDIlib_send_timecode_synthesize``.
 inline constexpr std::int64_t k_timecode_synthesize = INT64_MAX;
@@ -129,20 +123,13 @@ struct recv_create_v3_t {
     const char* p_ndi_recv_name = nullptr;
 };
 
-/// ``NDIlib_metadata_frame_t``.
-struct metadata_frame_t {
-    std::int32_t length = 0;
-    std::int64_t timecode = k_timecode_synthesize;
-    char* p_data = nullptr;
-};
+/// ``NDIlib_metadata_frame_t``: never asked for.
+struct metadata_frame_t;
 
 /// ``NDIlib_frame_type_e``: what ``recv_capture_v3`` returned.
-inline constexpr std::int32_t k_frame_none = 0;
 inline constexpr std::int32_t k_frame_video = 1;
 inline constexpr std::int32_t k_frame_audio = 2;
-inline constexpr std::int32_t k_frame_metadata = 3;
 inline constexpr std::int32_t k_frame_error = 4;
-inline constexpr std::int32_t k_frame_status_change = 100;
 
 /// ``NDIlib_tally_t``.
 struct tally_t {
@@ -203,11 +190,6 @@ static_assert(offsetof(recv_create_v3_t, bandwidth) == 20);
 static_assert(offsetof(recv_create_v3_t, allow_video_fields) == 24);
 static_assert(offsetof(recv_create_v3_t, p_ndi_recv_name) == 32);
 
-static_assert(sizeof(metadata_frame_t) == 24);
-static_assert(offsetof(metadata_frame_t, length) == 0);
-static_assert(offsetof(metadata_frame_t, timecode) == 8);
-static_assert(offsetof(metadata_frame_t, p_data) == 16);
-
 /// Entry points resolved out of the installed runtime. Every member is
 /// non-null once ``NdiRuntime`` reports the runtime as available.
 struct Api {
@@ -218,7 +200,6 @@ struct Api {
 
     send_instance_t (*send_create)(const send_create_t*) = nullptr;
     void (*send_destroy)(send_instance_t) = nullptr;
-    void (*send_send_video_v2)(send_instance_t, const video_frame_v2_t*) = nullptr;
     void (*send_send_video_async_v2)(send_instance_t, const video_frame_v2_t*) = nullptr;
     int (*send_get_no_connections)(send_instance_t, std::uint32_t timeout_ms) = nullptr;
     bool (*send_get_tally)(send_instance_t, tally_t*, std::uint32_t timeout_ms) = nullptr;
@@ -236,7 +217,6 @@ struct Api {
                                     metadata_frame_t*, std::uint32_t timeout_ms) = nullptr;
     void (*recv_free_video_v2)(recv_instance_t, const video_frame_v2_t*) = nullptr;
     void (*recv_free_audio_v3)(recv_instance_t, const audio_frame_v3_t*) = nullptr;
-    int (*recv_get_no_connections)(recv_instance_t) = nullptr;
 
     [[nodiscard]] bool receives() const noexcept
     {

@@ -195,7 +195,6 @@ template <typename Fn>
 }
 
 struct Runtime {
-    LibHandle handle = k_null_handle;
     ndi::Api api;
     bool available = false;
     bool probed = false;
@@ -293,9 +292,6 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
         resolve<ndi::send_instance_t (*)(const ndi::send_create_t*)>(handle, "NDIlib_send_create");
     api->send_destroy =
         resolve<void (*)(ndi::send_instance_t)>(handle, "NDIlib_send_destroy");
-    api->send_send_video_v2 =
-        resolve<void (*)(ndi::send_instance_t, const ndi::video_frame_v2_t*)>(
-            handle, "NDIlib_send_send_video_v2");
     api->send_send_video_async_v2 =
         resolve<void (*)(ndi::send_instance_t, const ndi::video_frame_v2_t*)>(
             handle, "NDIlib_send_send_video_async_v2");
@@ -333,13 +329,10 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
         handle, "NDIlib_recv_free_video_v2");
     api->recv_free_audio_v3 = resolve<void (*)(ndi::recv_instance_t, const ndi::audio_frame_v3_t*)>(
         handle, "NDIlib_recv_free_audio_v3");
-    api->recv_get_no_connections =
-        resolve<int (*)(ndi::recv_instance_t)>(handle, "NDIlib_recv_get_no_connections");
 
     return api->initialize != nullptr && api->destroy != nullptr && api->version != nullptr
            && api->is_supported_CPU != nullptr && api->send_create != nullptr
-           && api->send_destroy != nullptr && api->send_send_video_v2 != nullptr
-           && api->send_send_video_async_v2 != nullptr;
+           && api->send_destroy != nullptr && api->send_send_video_async_v2 != nullptr;
 }
 
 /// Caller holds g_mutex.
@@ -366,7 +359,6 @@ void probe_locked()
             close_library(handle);
             continue;
         }
-        g_runtime.handle = handle;
         g_runtime.api = api;
         g_runtime.available = true;
         g_runtime.transport = transport;

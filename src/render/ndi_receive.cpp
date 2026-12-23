@@ -101,16 +101,8 @@ QImage NdiReceiver::frame() const
 
 NdiReceiver::Stats NdiReceiver::stats() const
 {
-    Stats stats;
-    {
-        std::lock_guard lock(mu_);
-        stats = stats_;
-    }
-    const auto* api = receiving_api();
-    if (api != nullptr && api->recv_get_no_connections != nullptr && receiver_ != nullptr) {
-        stats.connections = api->recv_get_no_connections(receiver_);
-    }
-    return stats;
+    std::lock_guard lock(mu_);
+    return stats_;
 }
 
 void NdiReceiver::run()
