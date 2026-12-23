@@ -84,6 +84,15 @@ void ensure_probed()
     }
 }
 
+/// ``field`` of the runtime, once looked for.
+template <class T>
+[[nodiscard]] T probed(T Runtime::*field)
+{
+    ensure_probed();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_runtime.*field;
+}
+
 }  // namespace
 
 QString bmd_sdk_version()
@@ -93,9 +102,7 @@ QString bmd_sdk_version()
 
 BmdDriverState bmd_runtime_state()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.state;
+    return probed(&Runtime::state);
 }
 
 bool bmd_runtime_available()
@@ -105,16 +112,12 @@ bool bmd_runtime_available()
 
 QString bmd_runtime_version()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.version;
+    return probed(&Runtime::version);
 }
 
 QString bmd_runtime_path()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.path;
+    return probed(&Runtime::path);
 }
 
 void bmd_runtime_refresh()
