@@ -504,46 +504,31 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
 
     const auto types = seventhslide::app::destination_type_rows();
     REQUIRE(types.size() == 7);
-    bool display_ok = false;
-    bool window_ok = false;
-    bool audio_ok = false;
-    bool srt_ok = false;
-    bool vcam_ok = false;
-    bool ndi_ok = false;
-    bool bmd_ok = true;
-    for (const auto& v : types) {
-        const auto m = v.toMap();
-        const QString type = m.value(QStringLiteral("type")).toString();
-        const bool available = m.value(QStringLiteral("available")).toBool();
-        if (type == QLatin1String("display")) {
-            display_ok = available;
-        } else if (type == QLatin1String("vcam")) {
-            vcam_ok = available;
-        } else if (type == QLatin1String("ndi")) {
-            ndi_ok = available;
-        } else if (type == QLatin1String("bmd")) {
-            bmd_ok = available;
-        } else if (type == QLatin1String("srt")) {
-            srt_ok = available;
-        } else if (type == QLatin1String("window")) {
-            window_ok = available;
-        } else if (type == QLatin1String("audio")) {
-            audio_ok = available;
+    const auto available = [&types](const QString& type) {
+        for (const auto& v : types) {
+            const auto m = v.toMap();
+            if (m.value(QStringLiteral("type")).toString() == type) {
+                return m.value(QStringLiteral("available")).toBool();
+            }
         }
-    }
-    REQUIRE(display_ok);
-    REQUIRE(window_ok);
+        FAIL("no such type: " << type.toStdString());
+        return false;
+    };
+    REQUIRE(available(QStringLiteral("display")));
+    REQUIRE(available(QStringLiteral("window")));
     // A sound device is always there to add; one not plugged in is missing.
-    REQUIRE(audio_ok);
-    REQUIRE(vcam_ok == seventhslide::render::virtual_camera_implemented());
+    REQUIRE(available(QStringLiteral("audio")));
+    REQUIRE(available(QStringLiteral("vcam"))
+            == seventhslide::render::virtual_camera_implemented());
     // NDI is greyed out unless the operator installed a runtime themselves -
     // SeventhSlide never ships one.
-    REQUIRE(ndi_ok == seventhslide::render::ndi_runtime_available());
+    REQUIRE(available(QStringLiteral("ndi")) == seventhslide::render::ndi_runtime_available());
     // Likewise Blackmagic: greyed out unless the operator installed Desktop
-    // Video. Availability tracks the driver, not whether a card is attached.
-    REQUIRE(bmd_ok == seventhslide::render::bmd_runtime_available());
+    // Video. The row follows the driver, not a card: with a driver and no card
+    // it can be added, and the destination reports a missing device.
+    REQUIRE(available(QStringLiteral("bmd")) == seventhslide::render::bmd_runtime_available());
     // SRT wherever FFmpeg was built with it.
-    REQUIRE(srt_ok == seventhslide::stream::srt_supported());
+    REQUIRE(available(QStringLiteral("srt")) == seventhslide::stream::srt_supported());
 
     // Every kind says whether this system can have it at all: all but a
     // virtual camera off Linux, which the add menu then leaves out. Its row
@@ -608,7 +593,6 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     REQUIRE_FALSE(id.isEmpty());
     const auto listed = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(listed.size() == 1);
-    REQUIRE_FALSE(listed.front().toMap().value(QStringLiteral("name")).toString().isEmpty());
     REQUIRE(listed.front().toMap().value(QStringLiteral("name")).toString()
             == QStringLiteral("Display 1"));
 
@@ -618,8 +602,6 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     REQUIRE(two.size() == 2);
     REQUIRE(two[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
     REQUIRE(two[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Display 2"));
-    REQUIRE_FALSE(two[0].toMap().value(QStringLiteral("name")).toString().startsWith(QLatin1String("0x")));
-    REQUIRE_FALSE(two[1].toMap().value(QStringLiteral("name")).toString().startsWith(QLatin1String("0x")));
 
     host.add_destination(QStringLiteral("out-foldback"), QStringLiteral("display"));
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-foldback")).front().toMap().value(QStringLiteral("name")).toString()
@@ -718,21 +700,6 @@ TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
     OutputWindowHost host;
 
     const bool driver = seventhslide::render::bmd_runtime_available();
-
-    // The catalog follows the DRIVER, not a card. That is the whole point of
-    // the three-state model: with Desktop Video installed but nothing plugged
-    // in, the row is live and the destination reports a missing device.
-    bool listed = false;
-    bool available = false;
-    for (const QVariant& v : seventhslide::app::destination_type_rows()) {
-        const auto m = v.toMap();
-        if (m.value(QStringLiteral("type")).toString() == QStringLiteral("bmd")) {
-            listed = true;
-            available = m.value(QStringLiteral("available")).toBool();
-        }
-    }
-    REQUIRE(listed);
-    REQUIRE(available == driver);
 
     const QVariantMap info = seventhslide::app::bmd_runtime_row();
     REQUIRE(info.value(QStringLiteral("available")).toBool() == driver);
