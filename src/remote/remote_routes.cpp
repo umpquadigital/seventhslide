@@ -390,50 +390,41 @@ void RemoteServer::register_api_routes()
             r.slide_index = int_param(query, QStringLiteral("slide"), -1);
             r.stack = query.queryItemValue(QStringLiteral("stack")).toStdString();
             r.side = query.queryItemValue(QStringLiteral("side")).toStdString();
-            r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-            return serve_thumb(request, r);
+            return serve_thumb(request, std::move(r));
         });
 
     add_api_route<const QString&, const QString&, Request>(
         *http_, "/api/thumb/<arg>/<arg>",
         [this](const QString& kind, const QString& filename, Request request) {
-            const QUrlQuery query(request.query());
             ThumbRequest r;
             r.kind = "media";
             r.sub = kind.toStdString();
             r.name = QUrl::fromPercentEncoding(filename.toUtf8()).toStdString();
-            r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-            return serve_thumb(request, r);
+            return serve_thumb(request, std::move(r));
         });
 
     add_api_route<qint64, Request>(
         *http_, "/api/freeform-thumb/<arg>", [this](qint64 freeform_id, Request request) {
-            const QUrlQuery query(request.query());
             ThumbRequest r;
             r.kind = "freeform";
             r.id = freeform_id;
-            r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-            return serve_thumb(request, r);
+            return serve_thumb(request, std::move(r));
         });
 
     add_api_route<qint64, Request>(
         *http_, "/api/web-thumb/<arg>", [this](qint64 page_id, Request request) {
-            const QUrlQuery query(request.query());
             ThumbRequest r;
             r.kind = "web";
             r.id = page_id;
-            r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-            return serve_thumb(request, r);
+            return serve_thumb(request, std::move(r));
         });
 
     add_api_route<const QString&, Request>(
         *http_, "/api/live-thumb/<arg>", [this](const QString& key, Request request) {
-            const QUrlQuery query(request.query());
             ThumbRequest r;
             r.kind = "live";
             r.name = QUrl::fromPercentEncoding(key.toUtf8()).toStdString();
-            r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
-            return serve_thumb(request, r);
+            return serve_thumb(request, std::move(r));
         });
 }
 
@@ -450,13 +441,14 @@ bool RemoteServer::authorize(const QHttpServerRequest& request)
 }
 
 QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest& request,
-                                                      const ThumbRequest& r)
+                                                      ThumbRequest r)
 {
     if (!authorize(request)) {
         return QtFuture::makeReadyValueFuture(
             http::json_error("unauthorized", Status::Unauthorized));
     }
     const QUrlQuery query(request.query());
+    r.width = clamp_width(int_param(query, QStringLiteral("w"), 320));
     const std::string revision = query.queryItemValue(QStringLiteral("r")).toStdString();
     const std::string key = ThumbCache::key_for(r, revision);
     if (std::optional<ThumbResult> hit = thumbs_.get(key)) {
