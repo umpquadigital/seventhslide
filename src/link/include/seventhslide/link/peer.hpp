@@ -162,7 +162,7 @@
 // end was fetching through it, and what it fetched that still waits for its
 // media, is let go of, for another connection to fetch, and what is already on
 // its way is let go by, so a part on the disk has one writer. Going on, it says
-// what it has again.
+// what it has again, and the other end answers with what it has.
 //
 // A message about a library the two do not share is let go by: the other
 // end may see the member list differently for a while, and that stops
@@ -359,6 +359,11 @@ public:
                                           const std::string& machine) const;
     /// Whether the other end shares ``library`` and has said what it has of it.
     [[nodiscard]] bool told(const std::string& library) const;
+    /// Whether this computer went on after a pause (``pause_changed``) and the
+    /// other end, which had said what it has of ``library``, has not said it
+    /// since. One that let go of the library there never does, so it is
+    /// waited for only so long.
+    [[nodiscard]] bool yet_to_say(const std::string& library) const;
     /// Whether ``library`` moves whole over this connection: both ends share
     /// it and hold it (neither is a signage machine).
     [[nodiscard]] bool holds_both(const std::string& library) const;
@@ -677,6 +682,8 @@ private:
     void close_after_opening();
     void take_update_now(const nlohmann::json& message);
     void take_pause(const nlohmann::json& message);
+    /// Tell the other end what is here of every library both share.
+    void say_all();
     void take_offer(const std::string& uid, const nlohmann::json& message);
     void take_have(const SyncedLibrary& lib, const nlohmann::json& message);
     void take_have_media(const SyncedLibrary& lib, const nlohmann::json& message);
@@ -1150,6 +1157,8 @@ private:
     /// (``PeerShared::fetches``).
     struct LibraryState {
         std::optional<Have> their_have;
+        /// ``yet_to_say``.
+        bool yet_to_say = false;
         /// Media, snapshots' parts and an edition's files asked for.
         std::set<std::string> requested;
         /// The media and parts the other end said it has not got, or did not

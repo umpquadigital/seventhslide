@@ -1217,20 +1217,22 @@ void SyncNode::watch_sync_now()
         return;
     }
     // Told what is new here, the others ask for it, and say they have it once
-    // they do. Until then nothing moves here, but it is not synced; and the
-    // connection paused, what they asked for would not go.
+    // they do. They also answer with what is new there. Until then it is not
+    // synced, though nothing moves here, and once paused nothing would.
     const bool waited_long = sync_now_answer_.elapsed() >= options_.sync_now_answer_ms;
-    if (!waited_long && link_->others_lack_own()) {
+    if (!waited_long && (link_->others_lack_own() || link_->others_yet_to_say())) {
         sync_now_quiet_.restart();
         return;
     }
     if (sync_now_quiet_.elapsed() >= options_.sync_now_quiet_ms) {
         for (auto* peer : link_->peers()) {
             if (waited_long && peer->ready()
-                && std::ranges::any_of(held_, [peer](const auto& entry) { return peer->lacks_own(entry.first); })) {
+                && std::ranges::any_of(held_, [peer](const auto& entry) {
+                       return peer->lacks_own(entry.first) || peer->yet_to_say(entry.first);
+                   })) {
                 qCInfo(lc_node).noquote()
-                    << QStringLiteral("Sync Now ends before %1 has fetched this computer's edits: they go at the next "
-                                      "Sync Now")
+                    << QStringLiteral("Sync Now ends before all has moved between %1 and this computer: what is left "
+                                      "goes at the next Sync Now")
                            .arg(q(peer->name()));
             }
         }
