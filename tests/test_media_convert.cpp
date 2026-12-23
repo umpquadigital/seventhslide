@@ -878,6 +878,14 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
         INFO(p.readAllStandardError().toStdString());
         return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
     };
+    const auto probed = [&](const fs::path& file) {
+        INFO(file.string());
+        std::string json;
+        REQUIRE(run(ffprobe->path, ffprobe_args(file), &json));
+        const auto found = parse_probe(json);
+        REQUIRE(found.has_value());
+        return *found;
+    };
     const seventhslide::test::TempDir tmp;
     // A second of test pattern with a tone.
     const fs::path source = tmp.path / "src.mp4";
@@ -887,28 +895,22 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
                  "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
                  "-shortest", source.string()}));
 
-    std::string json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(source), &json));
-    const auto probe = parse_probe(json);
-    REQUIRE(probe.has_value());
-    CHECK(probe->has_video);
-    CHECK(probe->has_audio);
-    CHECK(probe->height == 96);
-    CHECK(probe->duration_s > 0.5);
+    const auto probe = probed(source);
+    CHECK(probe.has_video);
+    CHECK(probe.has_audio);
+    CHECK(probe.height == 96);
+    CHECK(probe.duration_s > 0.5);
 
     VideoConvert video;
     video.format = VideoFormat::Mkv;
     video.height = 120;  // above the source, typed in: used as it is
     video.exact_height = true;
     const fs::path mkv = tmp.path / ".import-mkv.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(video, *probe, source, mkv)));
-    std::string mkv_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(mkv), &mkv_json));
-    const auto converted = parse_probe(mkv_json);
-    REQUIRE(converted.has_value());
-    CHECK(converted->has_video);
-    CHECK(converted->has_audio);
-    CHECK(converted->height == 120);
+    REQUIRE(run(ffmpeg->path, ffmpeg_args(video, probe, source, mkv)));
+    const auto converted = probed(mkv);
+    CHECK(converted.has_video);
+    CHECK(converted.has_audio);
+    CHECK(converted.height == 120);
 
     // Stored sideways with a note to turn it: read upright, and scaled as it
     // plays (ffmpeg turns it before the scale).
@@ -916,58 +918,43 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     REQUIRE(run(ffmpeg->path,
                 {"-hide_banner", "-v", "error", "-y", "-display_rotation", "90", "-i",
                  source.string(), "-c", "copy", sideways.string()}));
-    std::string sideways_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(sideways), &sideways_json));
-    const auto upright = parse_probe(sideways_json);
-    REQUIRE(upright.has_value());
-    CHECK(upright->width == 96);
-    CHECK(upright->height == 128);
+    const auto upright = probed(sideways);
+    CHECK(upright.width == 96);
+    CHECK(upright.height == 128);
     VideoConvert smaller;
     smaller.format = VideoFormat::Mp4;
     smaller.height = 48;
     const fs::path turned = tmp.path / ".import-turned.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(smaller, *upright, sideways, turned)));
-    std::string turned_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(turned), &turned_json));
-    const auto made = parse_probe(turned_json);
-    REQUIRE(made.has_value());
-    CHECK(made->width == 48);
-    CHECK(made->height == 64);
+    REQUIRE(run(ffmpeg->path, ffmpeg_args(smaller, upright, sideways, turned)));
+    const auto made = probed(turned);
+    CHECK(made.width == 48);
+    CHECK(made.height == 64);
 
     // A video's sound, as it is, into M4A: no picture, no re-encoding.
     AudioConvert extract;
     extract.format = AudioFormat::M4a;
     extract.codec = AudioCodec::Copy;
     const fs::path m4a = tmp.path / ".import-m4a.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(extract, *probe, source, m4a)));
-    std::string m4a_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(m4a), &m4a_json));
-    const auto extracted = parse_probe(m4a_json);
-    REQUIRE(extracted.has_value());
-    CHECK_FALSE(extracted->has_video);
-    CHECK(extracted->has_audio);
-    CHECK(extracted->audio_codec == "aac");
+    REQUIRE(run(ffmpeg->path, ffmpeg_args(extract, probe, source, m4a)));
+    const auto extracted = probed(m4a);
+    CHECK_FALSE(extracted.has_video);
+    CHECK(extracted.has_audio);
+    CHECK(extracted.audio_codec == "aac");
 
     AudioConvert audio;
     audio.format = AudioFormat::Wav;
     const fs::path wav = tmp.path / ".import-wav.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(audio, *probe, source, wav)));
-    std::string wav_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(wav), &wav_json));
-    const auto sound = parse_probe(wav_json);
-    REQUIRE(sound.has_value());
-    CHECK_FALSE(sound->has_video);
-    CHECK(sound->has_audio);
+    REQUIRE(run(ffmpeg->path, ffmpeg_args(audio, probe, source, wav)));
+    const auto sound = probed(wav);
+    CHECK_FALSE(sound.has_video);
+    CHECK(sound.has_audio);
 
     ImageConvert image;
     image.format = ImageFormat::Png;
     image.height = 48;
     const fs::path png = tmp.path / ".import-png.part";
-    REQUIRE(run(ffmpeg->path, ffmpeg_args(image, *probe, source, png)));
-    std::string png_json;
-    REQUIRE(run(ffprobe->path, ffprobe_args(png), &png_json));
-    const auto still = parse_probe(png_json);
-    REQUIRE(still.has_value());
-    CHECK(still->height == 48);
-    CHECK(still->width == 64);
+    REQUIRE(run(ffmpeg->path, ffmpeg_args(image, probe, source, png)));
+    const auto still = probed(png);
+    CHECK(still.height == 48);
+    CHECK(still.width == 64);
 }
