@@ -640,7 +640,6 @@ QVariantMap MachineDestinations::ndiRuntimeInfo() const
 {
     return {{QStringLiteral("available"), true},
             {QStringLiteral("version"), QString()},
-            {QStringLiteral("path"), QString()},
             {QStringLiteral("message"), QString()}};
 }
 
@@ -701,9 +700,6 @@ QVariantMap MachineDestinations::refreshBmdRuntime()
     const auto decks = machine_.isEmpty() ? 0 : machines_.hardware(machine_.toStdString()).decklink.size();
     return {{QStringLiteral("available"), decks > 0},
             {QStringLiteral("installed"), decks > 0},
-            {QStringLiteral("version"), QString()},
-            {QStringLiteral("path"), QString()},
-            {QStringLiteral("deviceCount"), static_cast<int>(decks)},
             {QStringLiteral("message"), decks > 0 ? QString() : tr("The machine has no DeckLink device.")}};
 }
 

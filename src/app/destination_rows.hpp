@@ -46,7 +46,7 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// never waits for that.
 [[nodiscard]] QVariantList stream_codec_rows();
 /// What ``settings`` streams at for a picture ``size``, ``frame_rate`` times a
-/// second: {auto (the bitrate Automatic picks, kb/s), latencyMs}.
+/// second: {auto (the bitrate Automatic picks, kb/s)}.
 [[nodiscard]] QVariantMap stream_bitrate_row(const stream::StreamSettings& settings, QSize size,
                                              double frame_rate);
 
@@ -100,25 +100,24 @@ struct BmdKeying {
 /// largest first ({w, h}): the output's, then each usual height under it, as
 /// ``render::destination_send_size`` makes them. Empty for no canvas.
 [[nodiscard]] QVariantList destination_size_rows(QSize canvas);
-/// Screens a display destination can show on ({key, label, assignedOutput, ...}).
+/// Screens a display destination can show on ({key, name, label, assignedOutput}).
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
 /// v4l2loopback devices ({key, name, label, assignedOutput}); with no host,
 /// no assignedOutput.
 [[nodiscard]] QVariantList virtual_camera_rows(const render::OutputWindowHost* host);
-/// Output-capable DeckLink devices ({key, name, model, label,
-/// supportsInternalKeying, supportsExternalKeying, assignedOutput}); with no
-/// host, no assignedOutput. Freshly enumerated.
+/// Output-capable DeckLink devices ({key, name, label, supportsInternalKeying,
+/// supportsExternalKeying, assignedOutput}); with no host, no assignedOutput.
+/// Freshly enumerated.
 [[nodiscard]] QVariantList blackmagic_device_rows(const render::OutputWindowHost* host);
-/// Video modes ``device_id`` can output ({key, name, width, height, fps,
-/// interlaced, canKey}).
+/// Video modes ``device_id`` can output ({key, name, canKey}).
 [[nodiscard]] QVariantList blackmagic_mode_rows(const QString& device_id);
-/// The NDI runtime: {available, version, path, message}; message is empty
-/// when it is available.
+/// The NDI runtime: {available, version, message}; message is empty when it
+/// is available.
 [[nodiscard]] QVariantMap ndi_runtime_row();
-/// The Blackmagic driver: {available, installed, version, path, deviceCount,
-/// message}. ``installed`` is whether any Desktop Video answered, usable or
-/// not. The message says why it cannot be used (missing, too old, not
-/// answering), or that there is no card, or is empty when it is ready.
+/// The Blackmagic driver: {available, installed, message}. ``installed`` is
+/// whether any Desktop Video answered, usable or not. The message says why it
+/// cannot be used (missing, too old, not answering), or that there is no card,
+/// or is empty when it is ready.
 [[nodiscard]] QVariantMap bmd_runtime_row();
 /// What a display destination's sound can play on, for its dropdown
 /// ({key, label, suggested}): none (key and label "") first unless

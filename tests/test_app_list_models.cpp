@@ -761,13 +761,12 @@ TEST_CASE("DisplayListModel names a display by label, then name, then key", "[ap
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::app::DisplayListModel model;
-    const QVariantMap bounds{{QStringLiteral("x"), 0}, {QStringLiteral("w"), 800}};
     model.set_displays({
         QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")}},
         QVariantMap{{QStringLiteral("key"), QStringLiteral("k2")}, {QStringLiteral("name"), QStringLiteral("Stage")}},
         QVariantMap{{QStringLiteral("key"), QStringLiteral("k3")}, {QStringLiteral("name"), QStringLiteral("Hall")},
-                    {QStringLiteral("label"), QStringLiteral("Hall (left)")}, {QStringLiteral("primary"), true},
-                    {QStringLiteral("assignedOutput"), QStringLiteral("Main")}, {QStringLiteral("bounds"), bounds}},
+                    {QStringLiteral("label"), QStringLiteral("Hall (left)")},
+                    {QStringLiteral("assignedOutput"), QStringLiteral("Main")}},
     });
     using M = seventhslide::app::DisplayListModel;
     const auto at = [&model](int row, int role) { return model.data(model.index(row), role); };

@@ -42,9 +42,8 @@ QtObject {
     property var destinations: []
     /// The destination whose settings show, or "" when there is none.
     property string selectedDestId: ""
-    property var ndiRuntime: ({ available: false, version: "", path: "", message: "" })
-    property var bmdRuntime: ({ available: false, installed: false, version: "", path: "", message: "",
-                                 deviceCount: 0 })
+    property var ndiRuntime: ({ available: false, version: "", message: "" })
+    property var bmdRuntime: ({ available: false, installed: false, message: "" })
     /// What each kind of destination is on the editor's computer now
     /// (``editor.types()``), read again with the runtimes as the
     /// editor opens and as the New menu does (``refreshRuntimes``): a runtime

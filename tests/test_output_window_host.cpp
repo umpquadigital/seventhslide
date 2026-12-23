@@ -730,11 +730,9 @@ TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
     REQUIRE(d.value(QStringLiteral("type")).toString() == QStringLiteral("bmd"));
     REQUIRE(d.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("Blackmagic")));
     REQUIRE(d.contains(QStringLiteral("modeKey")));
-    REQUIRE(d.value(QStringLiteral("driverPresent")).toBool());
     REQUIRE_FALSE(d.value(QStringLiteral("enabled")).toBool());
 
-    const int devices = info.value(QStringLiteral("deviceCount")).toInt();
-    if (devices == 0) {
+    if (seventhslide::render::bmd_list_devices().empty()) {
         // Driver, no card. The destination exists but knows it cannot run, and
         // enabling it must fail with an explanation rather than silently
         // pretending to be live.
@@ -1341,7 +1339,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // A record that does not say has its sound on.
     REQUIRE(d.value(QStringLiteral("audio")).toBool());
 
-    REQUIRE(keys(n) == fields("onPreview,onProgram,receivers,solidKey"));
+    REQUIRE(keys(n) == fields("receivers,solidKey"));
     REQUIRE(n.value(QStringLiteral("name")).toString() == QStringLiteral("NDI 1"));
     REQUIRE(n.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("Stage Left"));
     REQUIRE(n.value(QStringLiteral("alpha")).toBool());
@@ -1349,13 +1347,11 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE(n.value(QStringLiteral("missing")).toBool()
             == !seventhslide::render::ndi_runtime_available());
     REQUIRE(n.value(QStringLiteral("receivers")).toInt() == -1);
-    REQUIRE_FALSE(n.value(QStringLiteral("onProgram")).toBool());
     REQUIRE_FALSE(n.value(QStringLiteral("solidKey")).toBool());
     REQUIRE(n.value(QStringLiteral("conflictOutput")).toString().isEmpty());
 
     REQUIRE(keys(b)
-            == fields("bmdKeying,bmdProblem,driverPresent,keying,modeKey,modeName,premultiplied,"
-                      "solidKey"));
+            == fields("bmdKeying,bmdProblem,keying,modeKey,modeName,premultiplied,solidKey"));
     REQUIRE(b.value(QStringLiteral("name")).toString() == QStringLiteral("Blackmagic 1"));
     REQUIRE(b.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("DeckLink Mini"));
     REQUIRE(b.value(QStringLiteral("missing")).toBool());
@@ -1365,8 +1361,6 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // A record that does not say is not keyed, and its fill is shaped.
     REQUIRE(b.value(QStringLiteral("bmdKeying")).toString() == QStringLiteral("off"));
     REQUIRE(b.value(QStringLiteral("premultiplied")).toBool());
-    REQUIRE(b.value(QStringLiteral("driverPresent")).toBool()
-            == seventhslide::render::bmd_runtime_available());
     // Its sound is on, as a record that does not say has it; it can be turned
     // off with no card attached. A virtual camera's can be where PipeWire
     // gives it a microphone; a display's never (it has a sound device).

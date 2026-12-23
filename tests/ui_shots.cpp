@@ -2769,7 +2769,6 @@ std::vector<Scene> output_scenes()
                                            {QStringLiteral("encoderText"),
                                             seventhslide::app::stream_encoder_text(
                                                 QStringLiteral("hevc_vaapi"))},
-                                           {QStringLiteral("hardwareEncoder"), true},
                                            {QStringLiteral("bitrateKbps"), 10000}};
                      set(dests, "streamCodecs",
                          QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("h265")},

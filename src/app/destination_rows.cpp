@@ -138,8 +138,7 @@ QVariantList stream_codec_rows()
 QVariantMap stream_bitrate_row(const stream::StreamSettings& s, QSize size, double frame_rate)
 {
     return {{QStringLiteral("auto"),
-             stream::auto_bitrate_kbps(s.codec, s.preset, size.width(), size.height(), frame_rate)},
-            {QStringLiteral("latencyMs"), stream::latency_ms(s.preset)}};
+             stream::auto_bitrate_kbps(s.codec, s.preset, size.width(), size.height(), frame_rate)}};
 }
 
 QVariantMap destination_kind_row(render::DestinationKind kind)
@@ -323,15 +322,12 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             // Why it is not keyed as asked, or that the card stopped taking
             // pictures; empty when all is well.
             m.insert(QStringLiteral("bmdProblem"), status.error);
-            m.insert(QStringLiteral("driverPresent"), render::bmd_runtime_available());
             // Keyed, and nothing in the picture is see-through.
             m.insert(QStringLiteral("solidKey"), status.solid_key);
             break;
         case render::DestinationKind::Ndi:
             m.insert(QStringLiteral("solidKey"), status.solid_key);
             m.insert(QStringLiteral("receivers"), status.receivers);
-            m.insert(QStringLiteral("onProgram"), status.on_program);
-            m.insert(QStringLiteral("onPreview"), status.on_preview);
             break;
         case render::DestinationKind::Display:
         case render::DestinationKind::Window:
@@ -349,7 +345,6 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
                      status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
             m.insert(QStringLiteral("encoder"), status.encoder);
             m.insert(QStringLiteral("encoderText"), stream_encoder_text(status.encoder));
-            m.insert(QStringLiteral("hardwareEncoder"), status.hardware_encoder);
             m.insert(QStringLiteral("bitrateKbps"), status.bitrate_kbps);
             m.insert(QStringLiteral("streamError"), status.error);
             break;
@@ -385,18 +380,8 @@ QVariantList display_rows(const render::OutputWindowHost& host)
     for (const auto& s : render::DeviceCatalog::screens()) {
         QVariantMap m;
         m.insert(QStringLiteral("key"), s.key);
-        m.insert(QStringLiteral("index"), s.index);
         m.insert(QStringLiteral("label"), s.label);
         m.insert(QStringLiteral("name"), s.name);
-        m.insert(QStringLiteral("primary"), s.primary);
-        m.insert(QStringLiteral("scaleFactor"), s.scale);
-        m.insert(QStringLiteral("bounds"),
-                 QVariantMap{{QStringLiteral("x"), s.bounds.x()},
-                             {QStringLiteral("y"), s.bounds.y()},
-                             {QStringLiteral("width"), s.bounds.width()},
-                             {QStringLiteral("height"), s.bounds.height()}});
-        m.insert(QStringLiteral("nativeWidth"), s.native.width());
-        m.insert(QStringLiteral("nativeHeight"), s.native.height());
         const auto it = open.constFind(s.key);
         m.insert(QStringLiteral("assignedOutput"),
                  it != open.cend() ? host.registry().output_label(it.value()) : QString{});
@@ -434,7 +419,6 @@ QVariantList blackmagic_device_rows(const render::OutputWindowHost* host)
         QVariantMap m;
         m.insert(QStringLiteral("key"), d.id);
         m.insert(QStringLiteral("name"), d.name);
-        m.insert(QStringLiteral("model"), d.model);
         m.insert(QStringLiteral("label"), d.label);
         m.insert(QStringLiteral("supportsInternalKeying"), d.supports_internal_key);
         m.insert(QStringLiteral("supportsExternalKeying"), d.supports_external_key);
@@ -453,10 +437,6 @@ QVariantList blackmagic_mode_rows(const QString& device_id)
         QVariantMap m;
         m.insert(QStringLiteral("key"), mode.key);
         m.insert(QStringLiteral("name"), mode.name);
-        m.insert(QStringLiteral("width"), mode.width);
-        m.insert(QStringLiteral("height"), mode.height);
-        m.insert(QStringLiteral("fps"), mode.fps());
-        m.insert(QStringLiteral("interlaced"), mode.interlaced);
         m.insert(QStringLiteral("canKey"), mode.can_key);
         out.push_back(m);
     }
@@ -469,7 +449,6 @@ QVariantMap ndi_runtime_row()
     QVariantMap m;
     m.insert(QStringLiteral("available"), available);
     m.insert(QStringLiteral("version"), render::ndi_runtime_version());
-    m.insert(QStringLiteral("path"), render::ndi_runtime_path());
     m.insert(QStringLiteral("message"), available ? QString{} : render::ndi_missing_message());
     return m;
 }
@@ -482,9 +461,6 @@ QVariantMap bmd_runtime_row()
     m.insert(QStringLiteral("available"), available);
     m.insert(QStringLiteral("installed"),
              render::bmd_runtime_state() != render::BmdDriverState::Missing);
-    m.insert(QStringLiteral("version"), render::bmd_runtime_version());
-    m.insert(QStringLiteral("path"), render::bmd_runtime_path());
-    m.insert(QStringLiteral("deviceCount"), devices);
     if (!available) {
         m.insert(QStringLiteral("message"), render::bmd_missing_message());
     } else if (devices == 0) {
