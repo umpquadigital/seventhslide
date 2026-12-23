@@ -17,29 +17,15 @@
 namespace seventhslide::freeform {
 namespace {
 
-[[nodiscard]] std::string strip_newlines(std::string_view s)
+[[nodiscard]] std::string strip_newlines(std::string s)
 {
-    std::string out;
-    out.reserve(s.size());
-    for (char c : s) {
-        if (c != '\n' && c != '\r') {
-            out.push_back(c);
-        }
-    }
-    return out;
+    std::erase_if(s, [](char c) { return c == '\n' || c == '\r'; });
+    return s;
 }
 
 [[nodiscard]] std::string markup_plain_joined(std::string_view markup)
 {
-    const auto lines = model::parse_markup_lines(std::string(markup));
-    std::string out;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        if (i > 0) {
-            out.push_back('\n');
-        }
-        out += model::plain_text(lines[i]);
-    }
-    return out;
+    return model::plain_text_lines(model::parse_markup_lines(markup));
 }
 
 void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::size_t from,
@@ -66,14 +52,10 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
     if (end < start) {
         end = start;
     }
-    const auto lines = model::parse_markup_lines(std::string(markup));
+    const auto lines = model::parse_markup_lines(markup);
     std::vector<model::RichLine> out;
     model::RichLine current;
     std::size_t pos = 0;
-    auto flush = [&]() {
-        out.push_back(std::move(current));
-        current.clear();
-    };
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string p = model::plain_text(lines[i]);
         const std::size_t line_start = pos;
@@ -86,15 +68,12 @@ void append_plain_slice(model::RichLine& dest, const model::RichLine& src, std::
         pos = line_end;
         if (i + 1 < lines.size()) {
             if (start <= pos && pos < end) {
-                flush();
+                out.push_back(std::exchange(current, {}));
             }
             pos += 1;
         }
     }
     out.push_back(std::move(current));
-    if (out.empty()) {
-        out.emplace_back();
-    }
     return model::format_markup_lines(out);
 }
 
@@ -346,10 +325,7 @@ std::string linked_snapshot_markup(const Document& doc, const Deck& deck, int sl
         std::string out;
         bool spaced = false;  // a space before a cue the text has no line for is still owed
         const int n = static_cast<int>(doc.cues.size());
-        for (int c = span.first_cue; c <= span.last_cue && c < n; ++c) {
-            if (c < 0) {
-                continue;
-            }
+        for (int c = std::max(0, span.first_cue); c <= span.last_cue && c < n; ++c) {
             const auto& cue = doc.cues[static_cast<std::size_t>(c)];
             const std::string markup = effective_cue_markup(deck, obj, cue);
             const bool runs_on = continues_line(deck, cue, spaced);
@@ -408,12 +384,17 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     }
     const CueSpan span = *found;
     const std::string plain = markup_plain_joined(display_markup);
+    // Characters [start, end) of ``plain`` become ``cue``'s overlay, unless the
+    // box draws the cue that way anyway.
+    const auto keep = [&](const Cue& cue, std::size_t start, std::size_t end) {
+        std::string overlay = slice_markup_plain_range(display_markup, start, end);
+        if (overlay != box_cue_markup(deck, obj, cue)) {
+            out[cue.id] = std::move(overlay);
+        }
+    };
     std::size_t i = 0;
     const int n = static_cast<int>(doc.cues.size());
-    for (int c = span.first_cue; c <= span.last_cue && c < n; ++c) {
-        if (c < 0) {
-            continue;
-        }
+    for (int c = std::max(0, span.first_cue); c <= span.last_cue && c < n; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         const std::string display = cue_display_markup(deck, cue);
         const std::string need = strip_newlines(markup_plain_joined(display));
@@ -455,10 +436,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
                         return EditResult::fail("linked text no longer matches cues");
                     }
                 }
-                const std::string overlay = slice_markup_plain_range(display_markup, start, end);
-                if (overlay != box_cue_markup(deck, obj, cue)) {
-                    out[cue.id] = overlay;
-                }
+                keep(cue, start, end);
                 continue;
             }
             std::size_t nl_run = 0;
@@ -478,11 +456,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
             if (!next_has_row) {
                 i += (nl_run - 1);
             }
-            const std::size_t end = i;
-            const std::string overlay = slice_markup_plain_range(display_markup, start, end);
-            if (overlay != box_cue_markup(deck, obj, cue)) {
-                out[cue.id] = overlay;
-            }
+            keep(cue, start, i);
             ++i;
         } else {
             while (i < plain.size() && (plain[i] == '\n' || plain[i] == '\r')) {
@@ -491,10 +465,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
             if (i != plain.size()) {
                 return EditResult::fail("linked text no longer matches cues");
             }
-            const std::string overlay = slice_markup_plain_range(display_markup, start, i);
-            if (overlay != box_cue_markup(deck, obj, cue)) {
-                out[cue.id] = overlay;
-            }
+            keep(cue, start, i);
         }
     }
     return EditResult::success();
@@ -675,21 +646,12 @@ void prune_cue_overlays(Document& doc)
             ids.insert(cue.id);
         }
     }
+    const auto cue_is_gone = [&](const auto& kept) { return !ids.contains(kept.first); };
     for (auto& deck : doc.decks) {
         for (auto& slide : deck.slides) {
             for (auto& obj : slide.objects) {
-                std::erase_if(obj.cue_ref_looks,
-                              [&](const auto& look) { return !ids.contains(look.first); });
-                if (obj.cue_overlays.empty()) {
-                    continue;
-                }
-                for (auto it = obj.cue_overlays.begin(); it != obj.cue_overlays.end();) {
-                    if (ids.find(it->first) == ids.end()) {
-                        it = obj.cue_overlays.erase(it);
-                    } else {
-                        ++it;
-                    }
-                }
+                std::erase_if(obj.cue_ref_looks, cue_is_gone);
+                std::erase_if(obj.cue_overlays, cue_is_gone);
             }
         }
     }
