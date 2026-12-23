@@ -242,9 +242,7 @@ QImage coverage_of(const QImage& image)
 {
     QImage out(image.size(), QImage::Format_Grayscale8);
     out.setDevicePixelRatio(image.devicePixelRatio());
-    const QImage src = image.format() == QImage::Format_ARGB32_Premultiplied
-        ? image
-        : image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     for (int y = 0; y < src.height(); ++y) {
         const auto* in = reinterpret_cast<const QRgb*>(src.constScanLine(y));
         uchar* px = out.scanLine(y);
@@ -260,9 +258,7 @@ QImage blurred_coverage(const QImage& coverage, double radius)
     if (coverage.isNull() || radius < k_min_blur) {
         return coverage;
     }
-    QImage src = coverage.format() == QImage::Format_Grayscale8
-        ? coverage
-        : coverage.convertToFormat(QImage::Format_Grayscale8);
+    QImage src = coverage.convertToFormat(QImage::Format_Grayscale8);
     // Three box blurs approximate a Gaussian; their half-width is chosen so
     // the spread is about ``radius``.
     const int w = std::max(1, static_cast<int>(std::lround(radius * 0.6)));
@@ -280,9 +276,7 @@ QImage blurred_coverage(const QImage& coverage, double radius)
 
 QImage tinted_coverage(const QImage& coverage, const QColor& color, double gain)
 {
-    const QImage src = coverage.format() == QImage::Format_Grayscale8
-        ? coverage
-        : coverage.convertToFormat(QImage::Format_Grayscale8);
+    const QImage src = coverage.convertToFormat(QImage::Format_Grayscale8);
     QImage out(src.size(), QImage::Format_ARGB32_Premultiplied);
     out.setDevicePixelRatio(src.devicePixelRatio());
     // One colour per coverage level, looked up.
