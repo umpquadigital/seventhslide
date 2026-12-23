@@ -39,6 +39,8 @@ using seventhslide::model::style_at_offset;
 
 namespace {
 
+constexpr CanvasSize k_canvas{1920, 1080};
+
 struct Point {
     double x = 0;
     double y = 0;
@@ -95,81 +97,77 @@ TEST_CASE("hit_object walks front to back", "[canvas][interact]")
 
 TEST_CASE("clamp_rect keeps a sliver on canvas", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
-    const auto out = clamp_rect(Rect{"", -500, 10, 40, 40}, canvas);
+    const auto out = clamp_rect(Rect{"", -500, 10, 40, 40}, k_canvas);
     REQUIRE(out.x + out.w == Approx(20));
     REQUIRE(out.w == Approx(k_min_width));
 }
 
 TEST_CASE("geometry_from_drag move and west-resize match the JS editor", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     const Rect start{"box", 100, 80, 200, 100};
-    const auto moved = geometry_from_drag(Handle::Move, start, 15, -10, canvas);
+    const auto moved = geometry_from_drag(Handle::Move, start, 15, -10, k_canvas);
     REQUIRE(moved.x == Approx(115));
     REQUIRE(moved.y == Approx(70));
     REQUIRE(moved.w == Approx(200));
 
-    const auto west = geometry_from_drag(Handle::W, start, 30, 0, canvas);
+    const auto west = geometry_from_drag(Handle::W, start, 30, 0, k_canvas);
     REQUIRE(west.x == Approx(130));
     REQUIRE(west.w == Approx(170));
 }
 
 TEST_CASE("A move keeps a small box's size", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     // Thinner and shorter than a resize may make it, as a drawn stroke can be.
     const Rect stroke{"s", 100, 100, 30, 8};
 
-    const auto moved = geometry_from_drag(Handle::Move, stroke, 15, -10, canvas);
+    const auto moved = geometry_from_drag(Handle::Move, stroke, 15, -10, k_canvas);
     CHECK(moved.x == Approx(115));
     CHECK(moved.y == Approx(90));
     CHECK(moved.w == Approx(30));
     CHECK(moved.h == Approx(8));
 
     // Held at the canvas edge, it is still its size.
-    const auto held = geometry_from_drag(Handle::Move, stroke, -5000, 0, canvas);
+    const auto held = geometry_from_drag(Handle::Move, stroke, -5000, 0, k_canvas);
     CHECK(held.x + held.w == Approx(20));
     CHECK(held.w == Approx(30));
     CHECK(held.h == Approx(8));
 
-    const auto snapped = snap_rect(stroke, Handle::Move, AxisTargets{{95}, {}}, canvas, true);
+    const auto snapped = snap_rect(stroke, Handle::Move, AxisTargets{{95}, {}}, k_canvas, true);
     CHECK(snapped.rect.x == Approx(95));
     CHECK(snapped.rect.w == Approx(30));
     CHECK(snapped.rect.h == Approx(8));
-    const auto unsnapped = snap_rect(stroke, Handle::Move, AxisTargets{}, canvas, false);
+    const auto unsnapped = snap_rect(stroke, Handle::Move, AxisTargets{}, k_canvas, false);
     CHECK(unsnapped.rect == stroke);
 }
 
 TEST_CASE("A resize does not stretch a side thinner than the minimum", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     const Rect line{"l", 100, 100, 200, 8};
 
-    const auto wider = geometry_from_drag(Handle::E, line, 50, 0, canvas);
+    const auto wider = geometry_from_drag(Handle::E, line, 50, 0, k_canvas);
     CHECK(wider.w == Approx(250));
     CHECK(wider.h == Approx(8));
-    const auto snapped = snap_rect(wider, Handle::E, AxisTargets{{352}, {}}, canvas, true);
+    const auto snapped = snap_rect(wider, Handle::E, AxisTargets{{352}, {}}, k_canvas, true);
     CHECK(snapped.rect.w == Approx(252));
     CHECK(snapped.rect.h == Approx(8));
 
     // By its corner, the end of a line is dragged along it.
-    const auto corner = geometry_from_drag(Handle::SE, line, 5, 0, canvas);
+    const auto corner = geometry_from_drag(Handle::SE, line, 5, 0, k_canvas);
     CHECK(corner.w == Approx(205));
     CHECK(corner.h == Approx(8));
 
-    const auto taller = geometry_from_drag(Handle::S, line, 0, 4, canvas);
+    const auto taller = geometry_from_drag(Handle::S, line, 0, 4, k_canvas);
     CHECK(taller.w == Approx(200));
     CHECK(taller.h == Approx(12));
     // Made thinner, it stops at what it was.
-    const auto thinner = geometry_from_drag(Handle::N, line, 0, 6, canvas);
+    const auto thinner = geometry_from_drag(Handle::N, line, 0, 6, k_canvas);
     CHECK(thinner.y == Approx(100));
     CHECK(thinner.h == Approx(8));
 
     // A standing stroke dragged down by its corner, its right side near a guide.
     const Rect stroke{"s", 100, 100, 8, 250};
     const auto snapped_corner =
-        snap_rect(stroke, Handle::SE, AxisTargets{{103}, {}}, canvas, true);
+        snap_rect(stroke, Handle::SE, AxisTargets{{103}, {}}, k_canvas, true);
     CHECK(snapped_corner.v_guide == Approx(103));
     CHECK(snapped_corner.rect.x == Approx(100));
     CHECK(snapped_corner.rect.w == Approx(8));
@@ -177,7 +175,6 @@ TEST_CASE("A resize does not stretch a side thinner than the minimum", "[canvas]
 
 TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     // A quarter turn clockwise: its top side faces right on screen, so the
     // handle drawn there is N.
     const Rect box{"r", 400, 300, 100, 50, 90};
@@ -186,7 +183,7 @@ TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
 
     // Dragged 30 to the right, it grows 30 across the screen; its bottom side
     // stays where it was and the top side follows the pointer.
-    const auto grown = geometry_from_drag(Handle::N, box, 30, 0, canvas);
+    const auto grown = geometry_from_drag(Handle::N, box, 30, 0, k_canvas);
     CHECK(grown.w == Approx(100));
     CHECK(grown.h == Approx(80));
     CHECK(grown.rotation == Approx(90));
@@ -194,7 +191,7 @@ TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
     check_same_place(on_screen(grown, 0.5, 0), Point{north.x + 30, north.y});
 
     // Dragged along that side, it keeps its size and place.
-    const auto along = geometry_from_drag(Handle::N, box, 0, 30, canvas);
+    const auto along = geometry_from_drag(Handle::N, box, 0, 30, k_canvas);
     CHECK(along.x == Approx(box.x).margin(1e-9));
     CHECK(along.y == Approx(box.y).margin(1e-9));
     CHECK(along.w == Approx(box.w));
@@ -203,7 +200,7 @@ TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
     // At 45 degrees a corner follows the pointer and the opposite corner stays.
     const Rect tilted{"t", 400, 300, 120, 60, 45};
     const Point se = on_screen(tilted, 1, 1);
-    const auto pulled = geometry_from_drag(Handle::SE, tilted, 20, 10, canvas);
+    const auto pulled = geometry_from_drag(Handle::SE, tilted, 20, 10, k_canvas);
     check_same_place(on_screen(pulled, 0, 0), on_screen(tilted, 0, 0));
     check_same_place(on_screen(pulled, 1, 1), Point{se.x + 20, se.y + 10});
 
@@ -211,7 +208,7 @@ TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
     const Rect slim{"m", 400, 300, 100, 50, 30};
     const double rad = 30 * std::numbers::pi / 180.0;
     const auto pinched =
-        geometry_from_drag(Handle::W, slim, 200 * std::cos(rad), 200 * std::sin(rad), canvas);
+        geometry_from_drag(Handle::W, slim, 200 * std::cos(rad), 200 * std::sin(rad), k_canvas);
     CHECK(pinched.w == Approx(k_min_width));
     CHECK(pinched.h == Approx(50));
     check_same_place(on_screen(pinched, 1, 0.5), on_screen(slim, 1, 0.5));
@@ -219,11 +216,10 @@ TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
 
 TEST_CASE("A rotated box's resize does not snap", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     // Its unturned right and bottom sides (500, 350) are within reach of the
     // guides, but they are not where its sides are on screen.
     const Rect box{"r", 400, 300, 100, 50, 30};
-    const auto s = snap_rect(box, Handle::SE, AxisTargets{{502}, {352}}, canvas, true);
+    const auto s = snap_rect(box, Handle::SE, AxisTargets{{502}, {352}}, k_canvas, true);
     CHECK(s.rect == box);
     CHECK(s.v_guide == Approx(-1));
     CHECK(s.h_guide == Approx(-1));
@@ -231,20 +227,18 @@ TEST_CASE("A rotated box's resize does not snap", "[canvas][interact]")
 
 TEST_CASE("snap_rect move snaps left edge to a sibling", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     const std::vector<Rect> objects{{"a", 40, 10, 80, 40}, {"b", 200, 10, 80, 40}};
-    const auto targets = snap_axis_targets(canvas, objects, {"b"});
+    const auto targets = snap_axis_targets(k_canvas, objects, {"b"});
     Rect moving{"b", 45, 10, 80, 40};
-    const auto snapped = snap_rect(moving, Handle::Move, targets, canvas, true);
+    const auto snapped = snap_rect(moving, Handle::Move, targets, k_canvas, true);
     REQUIRE(snapped.v_guide == Approx(40));
     REQUIRE(snapped.rect.x == Approx(40));
 }
 
 TEST_CASE("snap_axis_targets lists the canvas edges and centre first", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     const std::vector<Rect> objects{{"a", 100, 50, 200, 40}, {"skip", 7, 7, 10, 10}};
-    const auto targets = snap_axis_targets(canvas, objects, {"skip"});
+    const auto targets = snap_axis_targets(k_canvas, objects, {"skip"});
     CHECK(targets.xs == std::vector<double>{0, 960, 1920, 100, 200, 300});
     CHECK(targets.ys == std::vector<double>{0, 540, 1080, 50, 70, 90});
 
@@ -256,8 +250,7 @@ TEST_CASE("snap_axis_targets lists the canvas edges and centre first", "[canvas]
 
 TEST_CASE("snap_rect meets the canvas edges", "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
-    const auto targets = snap_axis_targets(canvas, {}, {});
+    const auto targets = snap_axis_targets(k_canvas, {}, {});
     struct Expect {
         Rect rect;
         Handle handle;
@@ -276,7 +269,7 @@ TEST_CASE("snap_rect meets the canvas edges", "[canvas][interact]")
     };
     for (const auto& c : cases) {
         INFO(to_string(c.handle) << " from x " << c.rect.x << " y " << c.rect.y);
-        const auto s = snap_rect(c.rect, c.handle, targets, canvas, true);
+        const auto s = snap_rect(c.rect, c.handle, targets, k_canvas, true);
         CHECK(s.rect.x == Approx(c.x));
         CHECK(s.rect.y == Approx(c.y));
         CHECK(s.rect.w == Approx(c.w));
@@ -288,12 +281,12 @@ TEST_CASE("snap_rect meets the canvas edges", "[canvas][interact]")
     // A sibling closer than the canvas edge still wins; at an equal distance
     // the canvas edge does.
     const std::vector<Rect> objects{{"a", 8, 400, 80, 40}};
-    const auto with_sibling = snap_axis_targets(canvas, objects, {});
+    const auto with_sibling = snap_axis_targets(k_canvas, objects, {});
     const auto nearer =
-        snap_rect(Rect{"b", 6, 200, 80, 40}, Handle::Move, with_sibling, canvas, true);
+        snap_rect(Rect{"b", 6, 200, 80, 40}, Handle::Move, with_sibling, k_canvas, true);
     CHECK(nearer.v_guide == Approx(8));
     CHECK(nearer.rect.x == Approx(8));
-    const auto tie = snap_rect(Rect{"b", 4, 200, 80, 40}, Handle::Move, with_sibling, canvas, true);
+    const auto tie = snap_rect(Rect{"b", 4, 200, 80, 40}, Handle::Move, with_sibling, k_canvas, true);
     CHECK(tie.v_guide == Approx(0));
     CHECK(tie.rect.x == Approx(0));
 }
@@ -302,7 +295,6 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
 {
     // Edges: left 100, right 300, top 100, bottom 200. Every guide is within
     // the snap distance of one edge.
-    const CanvasSize canvas{1920, 1080};
     const Rect box{"b", 100, 100, 200, 100};
     const AxisTargets targets{{97, 304}, {96, 203}};
     struct Expect {
@@ -324,7 +316,7 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
     };
     for (const auto& c : cases) {
         INFO(to_string(c.handle));
-        const auto s = snap_rect(box, c.handle, targets, canvas, true);
+        const auto s = snap_rect(box, c.handle, targets, k_canvas, true);
         CHECK(s.rect.x == Approx(c.x));
         CHECK(s.rect.y == Approx(c.y));
         CHECK(s.rect.w == Approx(c.w));
@@ -335,15 +327,15 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
 
     // The centre snaps too, and on a tie the earlier edge (start, centre,
     // end) wins.
-    const auto centred = snap_rect(box, Handle::Move, AxisTargets{{198}, {}}, canvas, true);
+    const auto centred = snap_rect(box, Handle::Move, AxisTargets{{198}, {}}, k_canvas, true);
     CHECK(centred.rect.x == Approx(98));
     CHECK(centred.v_guide == Approx(198));
-    const auto tie = snap_rect(box, Handle::Move, AxisTargets{{95, 305}, {}}, canvas, true);
+    const auto tie = snap_rect(box, Handle::Move, AxisTargets{{95, 305}, {}}, k_canvas, true);
     CHECK(tie.rect.x == Approx(95));
     // A resize still keeps its minimum size.
     // Right edge 125 snaps to 118, which would leave 18.
     const Rect thin{"t", 100, 100, 25, 30};
-    const auto pinched = snap_rect(thin, Handle::E, AxisTargets{{118}, {}}, canvas, true,
+    const auto pinched = snap_rect(thin, Handle::E, AxisTargets{{118}, {}}, k_canvas, true,
                                    Limits{.min_w = 20});
     CHECK(pinched.v_guide == Approx(118));
     CHECK(pinched.rect.w == Approx(20));
@@ -352,7 +344,6 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
 TEST_CASE("A west or north edge snapped at the minimum size keeps the opposite edge",
           "[canvas][interact]")
 {
-    const CanvasSize canvas{1920, 1080};
     // At its narrowest and shortest: right edge 140, bottom edge 130. The
     // guides are within the snap distance of the west and north edges, but
     // inside the box's minimum size.
@@ -360,15 +351,15 @@ TEST_CASE("A west or north edge snapped at the minimum size keeps the opposite e
     const Limits limits{.min_w = 40, .min_h = 30};
     const AxisTargets targets{{105}, {104}};
 
-    const auto west = snap_rect(box, Handle::W, targets, canvas, true, limits);
+    const auto west = snap_rect(box, Handle::W, targets, k_canvas, true, limits);
     CHECK(west.rect.x + west.rect.w == Approx(140));
     CHECK(west.rect.w == Approx(40));
 
-    const auto north = snap_rect(box, Handle::N, targets, canvas, true, limits);
+    const auto north = snap_rect(box, Handle::N, targets, k_canvas, true, limits);
     CHECK(north.rect.y + north.rect.h == Approx(130));
     CHECK(north.rect.h == Approx(30));
 
-    const auto corner = snap_rect(box, Handle::NW, targets, canvas, true, limits);
+    const auto corner = snap_rect(box, Handle::NW, targets, k_canvas, true, limits);
     CHECK(corner.rect.x + corner.rect.w == Approx(140));
     CHECK(corner.rect.y + corner.rect.h == Approx(130));
 }
