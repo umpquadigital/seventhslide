@@ -188,6 +188,17 @@ struct Media {
     return words;
 }
 
+/// ``to`` coming in over ``from``, ``progress`` (0 to 1) of the way. Both must
+/// outlive it.
+[[nodiscard]] ScenePresentation change(const SceneFrame& from, const SceneFrame& to,
+                                       double progress = 1.0)
+{
+    ScenePresentation pres = ScenePresentation::still(to);
+    pres.outgoing = &from;
+    pres.content_progress = progress;
+    return pres;
+}
+
 /// ``pres`` painted, with fade scratch or without: the two must agree.
 [[nodiscard]] QImage paint(ScenePresentation pres, const SceneResources& res, bool scratch)
 {
@@ -539,8 +550,7 @@ TEST_CASE("Objects over the media stay over it through a dissolve", "[render][el
         const SceneFrame outgoing = song_frame(0);
         auto incoming = media_frame(SceneMode::Image, 10);
         incoming.objects = {green_shape("te10", 20)};
-        ScenePresentation pres = ScenePresentation::still(incoming);
-        pres.outgoing = &outgoing;
+        ScenePresentation pres = change(outgoing, incoming);
         for (const double progress : {0.5, 1.0}) {
             pres.content_progress = progress;
             INFO("progress " << progress);
@@ -556,9 +566,7 @@ TEST_CASE("Objects over the media stay over it through a dissolve", "[render][el
         outgoing.objects = {green_shape("te10", 20)};
         auto incoming = media_frame(SceneMode::Image, 10, "red");
         incoming.objects = {green_shape("te10", 20)};
-        ScenePresentation pres = ScenePresentation::still(incoming);
-        pres.outgoing = &outgoing;
-        pres.content_progress = 0.5;
+        ScenePresentation pres = change(outgoing, incoming, 0.5);
         const QImage img = paint(pres, media.resources(), scratch);
         CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
         // The pictures cross under it: neither is all there.
@@ -571,9 +579,7 @@ TEST_CASE("Objects over the media stay over it through a dissolve", "[render][el
         auto outgoing = media_frame(SceneMode::Image, 10);
         auto incoming = media_frame(SceneMode::Image, 10);
         incoming.objects = {green_shape("te10", 20)};
-        ScenePresentation pres = ScenePresentation::still(incoming);
-        pres.outgoing = &outgoing;
-        pres.content_progress = 0.5;
+        ScenePresentation pres = change(outgoing, incoming, 0.5);
         const QImage img = paint(pres, media.resources(), scratch);
         CHECK(nearly_rgb(img.pixel(150, 50), 255, 0, 0));
         CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
@@ -592,8 +598,7 @@ TEST_CASE("Objects without ids keep their place around the media through a disso
     auto incoming = media_frame(SceneMode::Image, 10, "red");
     incoming.objects = {green_shape("", 20), green_shape("", 5)};
     incoming.objects[1].object->x = 120;  // under the picture: hidden
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming);
 
     // One scratch for the whole change, as the presenter keeps it: its
     // pictures, two per side, are drawn once and blended on every frame.
@@ -630,10 +635,8 @@ TEST_CASE("Objects over the media stay over it through a moving change",
     incoming.content_transition = {.type = seventhslide::model::TransitionType::Push,
                                    .duration_ms = 500,
                                    .direction = seventhslide::model::TransitionDirection::Right};
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming, 0.5);
     pres.content_type = seventhslide::model::TransitionType::Push;
-    pres.content_progress = 0.5;
     // Pushed in from the right, half way: the incoming slide's left half is
     // the viewport's right half, the shape moving with it.
     const QImage img = paint(pres, media.resources(), scratch);
@@ -650,8 +653,7 @@ TEST_CASE("A change during a change keeps the incoming side's order", "[render][
     const SceneFrame outgoing = song_frame(0);
     QImage carried(k_w, k_h, QImage::Format_ARGB32_Premultiplied);
     carried.fill(QColor(0, 0, 255));
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming);
     pres.outgoing_picture = &carried;
 
     // Half way: the carried picture going under the incoming side, whose
@@ -683,9 +685,7 @@ TEST_CASE("An object building in over the media builds over it", "[render][eleme
     auto& build = incoming.objects[0].builds.emplace_back();
     build.effect = seventhslide::canvas::AnimationEffect::Appear;
     build.start_ms = 0;
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
-    pres.content_progress = 1.0;
+    ScenePresentation pres = change(outgoing, incoming);
     pres.elapsed_ms = 100;
     const QImage img = paint(pres, media.resources(), true);
     CHECK(nearly_rgb(img.pixel(k_spot_x, k_spot_y), 0, 255, 0));
@@ -700,8 +700,7 @@ TEST_CASE("The lyrics keep their place among the objects through a dissolve",
 
     auto outgoing = song_frame(10);
     auto incoming = song_frame(10);
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming);
     for (const double progress : {0.5, 1.0}) {
         pres.content_progress = progress;
         INFO("progress " << progress);
@@ -726,9 +725,7 @@ TEST_CASE("A side's own shape over its lyrics hides them through a dissolve",
     auto outgoing = song_frame(10);
     outgoing.objects = {green_shape("", 20)};
     auto incoming = outgoing;
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
-    pres.content_progress = 0.5;
+    ScenePresentation pres = change(outgoing, incoming, 0.5);
     const QImage live = paint(pres, {}, false);
     const QImage cached = paint(pres, {}, true);
     CHECK(words_on_shape(live) == 0);
@@ -750,9 +747,7 @@ TEST_CASE("Each side of a moving change keeps its order, the outgoing too",
     outgoing.objects = {at_x(green_shape("under", 5), 20), at_x(green_shape("over", 20), 120)};
     auto incoming = media_frame(SceneMode::Image, 10, "red");
     incoming.objects = {at_x(green_shape("te10", 20), 120)};
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
-    pres.content_progress = 0.5;
+    ScenePresentation pres = change(outgoing, incoming, 0.5);
 
     SECTION("push: the outgoing slide leaves to the left with its shape over it")
     {
@@ -790,8 +785,7 @@ TEST_CASE("Title boxes keep their place among the objects through a dissolve",
     outgoing.text.reset();
     outgoing.overlay.boxes.push_back(title_box(10));
     auto incoming = outgoing;
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming);
     for (const double progress : {0.5, 1.0}) {
         pres.content_progress = progress;
         INFO("progress " << progress);
@@ -819,8 +813,7 @@ TEST_CASE("A change keeps at most a few pictures, and draws the rest anew",
     outgoing.objects = {at_x(green_shape("a", 2), 10), at_x(green_shape("b", 4), 140)};
     auto incoming = outgoing;
     incoming.objects[1].object->fill.color = "#ff00ff";
-    ScenePresentation pres = ScenePresentation::still(incoming);
-    pres.outgoing = &outgoing;
+    ScenePresentation pres = change(outgoing, incoming);
 
     SceneFadeLayers layers;
     for (const double progress : {0.25, 0.5, 0.75, 1.0}) {
