@@ -11,13 +11,11 @@
 // SessionFacade owns one and exposes it as `session.bibles`.
 
 #include "library_models.hpp"
-#include "off_gui.hpp"
 #include "shipped_bibles.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/parse/bible.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -123,9 +121,8 @@ public:
     Q_INVOKABLE QString deleteBible(qint64 bible_id);
 
     /// Import one Zefania/OSIS/OpenSong bible XML, read and written off the
-    /// window's thread (a library held only in memory is written here).
-    /// Returns a request id at once; ``bibleImported`` tells {id, name,
-    /// verseCount} or {error}.
+    /// window's thread. Returns a request id at once; ``bibleImported``
+    /// tells {id, name, verseCount} or {error}.
     Q_INVOKABLE qint64 importBible(const QString& local_path);
 
     [[nodiscard]] BibleListModel* bibles() noexcept { return &bible_model_; }
@@ -174,9 +171,6 @@ private:
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
     /// A shipped Bible is in the library ``generation`` was, or all are.
     void took_shipped_bible(std::uint64_t generation);
-    /// ``bible`` read for the library ``generation`` was, written here (a
-    /// library held only in memory): ``bibleImported``' result.
-    QVariantMap insert_bible(const OffGui<parse::ParsedBible>& bible, std::uint64_t generation);
     /// Tell ``bibleImported`` for request ``id`` after this call returns.
     qint64 refuse_bible(qint64 id, const QString& why);
 
