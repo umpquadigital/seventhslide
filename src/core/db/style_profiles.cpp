@@ -237,8 +237,8 @@ bool StyleProfileService::activate(std::int64_t target_id)
         db::Transaction tx(profiles_.database());
         capture_active();
         apply_snapshot(prof->data);
-        set_active_profile_id(target_id);
-        persist_active_and_outputs();
+        config_.set_setting(k_active_profile_setting, target_id);
+        config_.save_outputs(outputs_);
         tx.commit();
     } catch (...) {
         outputs_ = outputs_before;
@@ -271,8 +271,8 @@ void StyleProfileService::ensure_seeded()
     const auto profs = profiles_.list_summaries();
     if (profs.empty()) {
         const auto pid = profiles_.create("Default", snapshot_live());
-        set_active_profile_id(pid);
-        persist_active_and_outputs();
+        config_.set_setting(k_active_profile_setting, pid);
+        config_.save_outputs(outputs_);
         return;
     }
     const auto active = active_profile_id();
@@ -282,8 +282,9 @@ void StyleProfileService::ensure_seeded()
     if (!valid) {
         // Repairing a stale id does NOT apply the blob, so the live tables do not
         // mirror the newly chosen profile - capturing here would clobber it.
-        set_active_profile_id(profs.front().id);
-        persist_active_and_outputs();
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
+        config_.set_setting(k_active_profile_setting, *profs.front().id);
+        config_.save_outputs(outputs_);
     }
 }
 
@@ -325,26 +326,7 @@ std::optional<std::int64_t> StyleProfileService::active_profile_id() const
     if (raw->is_number_integer()) {
         return raw->get<std::int64_t>();
     }
-    if (raw->is_number_unsigned()) {
-        return static_cast<std::int64_t>(raw->get<std::uint64_t>());
-    }
     return std::nullopt;
-}
-
-void StyleProfileService::set_active_profile_id(std::optional<std::int64_t> id)
-{
-    if (id) {
-        config_.set_setting(k_active_profile_setting, *id);
-    } else {
-        config_.set_setting(k_active_profile_setting, nullptr);
-    }
-}
-
-void StyleProfileService::persist_active_and_outputs()
-{
-    // active_profile_id already written via set_active_profile_id when needed;
-    // always flush outputs so category_defaults land with the profile switch.
-    config_.save_outputs(outputs_);
 }
 
 } // namespace seventhslide::db
