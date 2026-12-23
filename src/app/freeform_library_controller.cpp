@@ -122,14 +122,13 @@ constexpr std::string_view k_drawn_without = "+missing";
     return want;
 }
 
-/// Slide ``slide_index`` of ``doc`` as ``oc`` paints it, fitted into ``box``,
+/// The first slide of ``doc`` as ``oc`` paints it, fitted into ``box``,
 /// ready to paint; nothing when it has no slides. Lays out that output only,
 /// from what it is given: any thread.
 [[nodiscard]] std::optional<render::StillPaint> freeform_document_still(
     const freeform::Document& doc,
     const model::OutputConfig& oc,
     const std::vector<std::string>& theme_priority,
-    int slide_index,
     const QSize& box,
     PreviewResources& previews)
 {
@@ -141,9 +140,8 @@ constexpr std::string_view k_drawn_without = "+missing";
     if (rt.slide_count() <= 0) {
         return std::nullopt;
     }
-    const int resolved = slide_index >= 0 && slide_index < rt.slide_count() ? slide_index : 0;
     const auto canvas = model::output_canvas(oc);
-    return freeform_slide_still(rt, canvas, resolved,
+    return freeform_slide_still(rt, canvas, 0,
                                 fit_freeform_thumb_size(canvas.width, canvas.height, box),
                                 previews);
 }
@@ -469,7 +467,7 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
         return refusal::freeform_gone();
     }
     for (const auto id : removed) {
-        remove_freeform_library_thumbs(id);
+        remove_freeform_thumbs(library_.media_root(), id);
     }
     if (!folders.empty()) {
         // The items the folders held, as deleting each would.
@@ -531,20 +529,14 @@ std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 
     return items;
 }
 
-void FreeformLibraryController::remove_freeform_library_thumbs(std::int64_t freeform_id)
-{
-    remove_freeform_thumbs(library_.media_root(), freeform_id);
-}
-
 PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, const QSize& size)
 {
     if (freeform_id < 0) {
         return {};
     }
-    const std::int64_t id = freeform_id;
     const auto root = library_.media_root();
-    const auto from_disk = [root, id, size](const QImage&) {
-        return load_freeform_thumb_fitted(root, id, size);
+    const auto from_disk = [root, freeform_id, size](const QImage&) {
+        return load_freeform_thumb_fitted(root, freeform_id, size);
     };
 
     // Rendering needs the library and the outputs, which only the GUI thread may
@@ -556,7 +548,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
         return {.then = from_disk};
     }
 
-    const auto item = repo_->get_item(id);
+    const auto item = repo_->get_item(freeform_id);
     if (!item) {
         return {};
     }
@@ -576,7 +568,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     const auto [cw, ch] = model::output_canvas(show_.outputs(), ref->output_id);
     auto key = library_thumb_identity(ref->preview_key, cw, ch);
     auto themes = theme_identity(show_);
-    if (freeform_thumb_fresh(root, id, key, themes, previews_.fonts())) {
+    if (freeform_thumb_fresh(root, freeform_id, key, themes, previews_.fonts())) {
         return {.then = from_disk};
     }
     // A deck for an output that is gone draws on the first output instead.
@@ -610,12 +602,11 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
             }
             // 512x512 is a bounding box; the JPEG keeps the output canvas aspect.
             return freeform_document_still(
-                doc, oc, priority, 0, QSize(k_media_thumb_tier_lg, k_media_thumb_tier_lg),
-                *previews);
+                doc, oc, priority, QSize(k_media_thumb_tier_lg, k_media_thumb_tier_lg), *previews);
         },
-        .then = [root, id, size, key = std::move(key), themes = std::move(themes),
+        .then = [root, freeform_id, size, key = std::move(key), themes = std::move(themes),
                  families = std::move(families), drawn = std::move(drawn),
-                 seen = freeform_thumb_stamp(root, id), previews = &previews_,
+                 seen = freeform_thumb_stamp(root, freeform_id), previews = &previews_,
                  misses_before](QImage img) {
             if (!img.isNull()) {
                 const auto* cache = previews->image_cache();
@@ -623,10 +614,10 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
                                    && drawn.files_here
                                    && previews->fonts().drawn_with(families).key == drawn.key;
                 write_freeform_thumbs_unless_changed(
-                    root, id, seen, key, whole ? themes : themes + std::string(k_drawn_without),
+                    root, freeform_id, seen, key, whole ? themes : themes + std::string(k_drawn_without),
                     freeform_thumb_fonts(families, drawn.key), img);
             }
-            return load_freeform_thumb_fitted(root, id, size);
+            return load_freeform_thumb_fitted(root, freeform_id, size);
         },
     };
 }

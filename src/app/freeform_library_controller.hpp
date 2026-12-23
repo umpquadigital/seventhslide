@@ -137,7 +137,6 @@ protected:
                        const std::vector<std::int64_t>& ids) override;
 
 private:
-    void remove_freeform_library_thumbs(std::int64_t freeform_id);
     /// The uids of every item.
     [[nodiscard]] std::set<std::string> item_uids();
 
