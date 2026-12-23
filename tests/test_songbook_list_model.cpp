@@ -78,7 +78,7 @@ TEST_CASE("SongbookListModel removes rows", "[app][songbooks]")
     CHECK(names(model) == QStringList{QStringLiteral("A"), QStringLiteral("C")});
     model.remove(7);
     CHECK(model.count() == 2);
-    model.clear();
+    model.load({});
     CHECK(model.count() == 0);
 }
 

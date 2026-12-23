@@ -224,15 +224,12 @@ QtObject {
         state.songId = -1
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadThemeMap(data)
-        state.clearDetails()
+        state.loadDetails({})
         // A service's copy edits its words and how it plays (its key and
         // capo), not its details; the Key field says what the key moves from.
         state.keyText = data.key ? String(data.key) : ""
         state.loadPlay(data)
-        state.error.clear()
-        state.tab = "lyrics"
-        state.loadedForm = state.savedForm()
-        state.open = true
+        state.showLoaded()
     }
 
     /// Open on library song ``id``.
@@ -249,10 +246,7 @@ QtObject {
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadDetails(data)
         state.loadThemeMap(data)
-        state.error.clear()
-        state.tab = "lyrics"
-        state.loadedForm = state.savedForm()
-        state.open = true
+        state.showLoaded()
     }
 
     /// Open on a new, empty library song.
@@ -264,8 +258,13 @@ QtObject {
         state.itemId = -1
         state.songId = -1
         state.loadFields("", "", "")
-        state.clearDetails()
-        state.loadThemeMap(null)
+        state.loadDetails({})
+        state.loadThemeMap({})
+        state.showLoaded()
+    }
+
+    /// Open on what was just loaded.
+    function showLoaded() {
         state.error.clear()
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
@@ -284,39 +283,25 @@ QtObject {
         state.syncRawToGuided()
     }
 
-    function clearDetails() {
-        state.authorModel.clear()
-        state.songbookModel.clear()
-        state.copyrightText = ""
-        state.ccliSongNumber = ""
-        state.keyText = ""
-        state.transposeSteps = 0
-        state.capoFret = 0
-        state.playSpelling = ""
-        state.meterText = ""
-        state.showCopyright = false
-        state.topics = []
-        state.commentsText = ""
-    }
-
+    /// Details from song ``data``; none of them from {}.
     function loadDetails(data) {
-        state.authorModel.load((data && data.authors) ? data.authors : [])
-        state.songbookModel.load((data && data.songbooks) ? data.songbooks : [])
-        state.copyrightText = (data && data.copyright) ? String(data.copyright) : ""
-        state.ccliSongNumber = (data && data.ccliSongNumber) ? String(data.ccliSongNumber) : ""
-        state.keyText = (data && data.key) ? String(data.key) : ""
+        state.authorModel.load(data.authors || [])
+        state.songbookModel.load(data.songbooks || [])
+        state.copyrightText = String(data.copyright || "")
+        state.ccliSongNumber = String(data.ccliSongNumber || "")
+        state.keyText = String(data.key || "")
         state.loadPlay(data)
-        state.meterText = (data && data.meter) ? String(data.meter) : ""
-        state.showCopyright = !!(data && data.showCopyright)
-        state.topics = (data && data.topics) ? data.topics.map(String) : []
-        state.commentsText = (data && data.comments) ? String(data.comments) : ""
+        state.meterText = String(data.meter || "")
+        state.showCopyright = !!data.showCopyright
+        state.topics = (data.topics || []).map(String)
+        state.commentsText = String(data.comments || "")
     }
 
     /// How ``data`` (a song, or a service's copy of one) is played.
     function loadPlay(data) {
-        state.transposeSteps = (data && data.transpose) ? Number(data.transpose) : 0
-        state.capoFret = (data && data.capo) ? Number(data.capo) : 0
-        state.playSpelling = (data && data.playSpelling) ? String(data.playSpelling) : ""
+        state.transposeSteps = Number(data.transpose || 0)
+        state.capoFret = Number(data.capo || 0)
+        state.playSpelling = String(data.playSpelling || "")
     }
 
     /// Add topic ``text``, unless the song has it already (in any case): as a
@@ -337,8 +322,7 @@ QtObject {
 
     function loadThemeMap(data) {
         state.themeChipOpen = false
-        const unpacked = SongText.unpackThemeMap((data && data.themeMap) || {},
-                                                 state.orderChips.join(" "))
+        const unpacked = SongText.unpackThemeMap(data.themeMap || {}, state.orderChips.join(" "))
         state.arrangements = unpacked.arrangements
         state.activeArrangementId = unpacked.active
         const cur = state.findArrangement(unpacked.active)
