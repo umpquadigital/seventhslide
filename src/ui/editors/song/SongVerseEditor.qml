@@ -111,7 +111,6 @@ WellPane {
             }
 
             Item {
-                id: chordPaint
                 x: selectedEdit.x
                 y: selectedEdit.y
                 width: selectedEdit.width

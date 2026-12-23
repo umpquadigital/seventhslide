@@ -94,7 +94,6 @@ ModalWindow {
     }
 
     WindowShell {
-        id: modalBox
         anchors.centerIn: parent
         width: Math.min(Style.songWindowW, parent.width - 40)
         height: Math.min(Style.songWindowH, parent.height - 40)
@@ -146,7 +145,6 @@ ModalWindow {
     // chips. Over the whole window; its position is in this item's
     // coordinates (the lyrics panel's ghostLayer).
     Rectangle {
-        id: verseOrderGhost
         visible: songEditState.orderGhostActive
         z: 2
         width: ghostLabel.implicitWidth + 14
