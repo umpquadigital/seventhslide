@@ -346,16 +346,12 @@ void AppUpdater::on_releases(QNetworkReply* reply)
         return;
     }
     reply_ = nullptr;
-    const auto fail = [this](const QString& message) {
-        report(false, message);
-        emit checked(false, message);
-    };
     if (reply->error() != QNetworkReply::NoError) {
         if (github_limited(*reply)) {
-            fail(tr("GitHub is not answering checks from this network for now. SeventhSlide "
-                    "will try again later."));
+            fail_check(tr("GitHub is not answering checks from this network for now. SeventhSlide "
+                          "will try again later."));
         } else {
-            fail(tr("Could not reach GitHub: %1").arg(reply->errorString()));
+            fail_check(tr("Could not reach GitHub: %1").arg(reply->errorString()));
         }
         return;
     }
@@ -363,7 +359,7 @@ void AppUpdater::on_releases(QNetworkReply* reply)
     auto releases = update::parse_releases(
         std::string_view{body.constData(), static_cast<std::size_t>(body.size())}, repository());
     if (!releases) {
-        fail(tr("GitHub’s list of releases could not be read."));
+        fail_check(tr("GitHub’s list of releases could not be read."));
         return;
     }
     // The newest release on each channel that is newer than this one: what
