@@ -81,6 +81,29 @@ QVariantMap info_map(const media::YtdlpInfo& info)
     };
 }
 
+/// A look-up that found nothing and ``why``, as ``lookupFinished`` tells it:
+/// ``missing`` for want of yt-dlp, ``update_suggested`` when a newer one may
+/// do.
+QVariantMap lookup_failure(const QString& why, bool missing = false, bool update_suggested = false)
+{
+    return {{QStringLiteral("ok"), false},
+            {QStringLiteral("error"), why},
+            {QStringLiteral("missing"), missing},
+            {QStringLiteral("updateSuggested"), update_suggested}};
+}
+
+/// What came of a download, as ``downloadFinished`` tells it: ok when there
+/// is no error.
+QVariantMap download_result(const QStringList& filenames, const QStringList& errors,
+                            bool update_suggested)
+{
+    return {{QStringLiteral("ok"), errors.isEmpty()},
+            {QStringLiteral("count"), filenames.size()},
+            {QStringLiteral("filenames"), filenames},
+            {QStringLiteral("errors"), errors},
+            {QStringLiteral("updateSuggested"), update_suggested}};
+}
+
 /// ``path`` sits directly in ``dir``: yt-dlp prints the paths it wrote, and
 /// only those the app asked for are taken in.
 bool directly_in(const fs::path& path, const fs::path& dir)
@@ -139,12 +162,7 @@ void DownloadController::refuse_lookup(qint64 id, const QString& why, bool missi
 {
     QMetaObject::invokeMethod(
         this,
-        [this, id, why, missing] {
-            emit lookupFinished(id, {{QStringLiteral("ok"), false},
-                                     {QStringLiteral("error"), why},
-                                     {QStringLiteral("missing"), missing},
-                                     {QStringLiteral("updateSuggested"), false}});
-        },
+        [this, id, why, missing] { emit lookupFinished(id, lookup_failure(why, missing)); },
         Qt::QueuedConnection);
 }
 
@@ -183,24 +201,18 @@ qint64 DownloadController::lookupUrl(const QString& url)
                 return;
             }
             if (job.state != ToolJobState::Done) {
+                const QString why =
+                    job.state == ToolJobState::Cancelled ? tr("Stopped") : error_of(job.error);
                 emit self->lookupFinished(
-                    id, {{QStringLiteral("ok"), false},
-                         {QStringLiteral("error"), job.state == ToolJobState::Cancelled
-                                                       ? tr("Stopped")
-                                                       : error_of(job.error)},
-                         {QStringLiteral("missing"), false},
-                         {QStringLiteral("updateSuggested"),
-                          managed && media::ytdlp_error_suggests_update(job.error)}});
+                    id, lookup_failure(why, false,
+                                       managed && media::ytdlp_error_suggests_update(job.error)));
                 return;
             }
             const auto info = media::parse_ytdlp_info(job.output);
             if (!info) {
-                emit self->lookupFinished(id, {{QStringLiteral("ok"), false},
-                                               {QStringLiteral("error"),
-                                                tr("yt-dlp said nothing about this link that "
-                                                   "SeventhSlide could read.")},
-                                               {QStringLiteral("missing"), false},
-                                               {QStringLiteral("updateSuggested"), false}});
+                emit self->lookupFinished(
+                    id, lookup_failure(tr("yt-dlp said nothing about this link that "
+                                          "SeventhSlide could read.")));
                 return;
             }
             emit self->lookupFinished(id, info_map(*info));
@@ -214,13 +226,7 @@ qint64 DownloadController::refuse_download(const QString& why)
     const qint64 id = ++last_id_;
     QMetaObject::invokeMethod(
         this,
-        [this, id, why] {
-            emit downloadFinished(id, {{QStringLiteral("ok"), false},
-                                       {QStringLiteral("count"), 0},
-                                       {QStringLiteral("filenames"), QStringList{}},
-                                       {QStringLiteral("errors"), QStringList{why}},
-                                       {QStringLiteral("updateSuggested"), false}});
-        },
+        [this, id, why] { emit downloadFinished(id, download_result({}, {why}, false)); },
         Qt::QueuedConnection);
     return id;
 }
@@ -386,15 +392,8 @@ void DownloadController::finish(qint64 id,
     // Whatever yt-dlp left: its parts, and a file the library did not take.
     std::error_code ec;
     fs::remove_all(done->staging, ec);
-    const QVariantMap result{
-        {QStringLiteral("ok"), errors.isEmpty()},
-        {QStringLiteral("count"), filenames.size()},
-        {QStringLiteral("filenames"), filenames},
-        {QStringLiteral("errors"), errors},
-        {QStringLiteral("updateSuggested"), update_suggested},
-    };
     emit jobsChanged();
-    emit downloadFinished(id, result);
+    emit downloadFinished(id, download_result(filenames, errors, update_suggested));
 }
 
 void DownloadController::cancelDownload(qint64 id)
