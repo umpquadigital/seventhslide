@@ -177,10 +177,6 @@ struct Fixture {
     sc::SceneFrame frame;
 };
 
-}  // namespace
-
-namespace {
-
 /// The largest difference in any channel of any pixel.
 int max_channel_delta(const QImage& a, const QImage& b)
 {
