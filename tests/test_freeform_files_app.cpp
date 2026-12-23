@@ -49,11 +49,12 @@
 
 namespace fs = std::filesystem;
 
-using seventhslide::app::ExportController;
 using seventhslide::app::FreeformImportController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::read_file;
+using seventhslide::test::wait_for_export;
+using seventhslide::test::wait_for_reply;
 using seventhslide::test::write_file;
 namespace ff = seventhslide::freeform;
 namespace model = seventhslide::model;
@@ -65,55 +66,14 @@ namespace {
     return QUrl::fromLocalFile(QString::fromStdString(path.string())).toString();
 }
 
-[[nodiscard]] QVariantMap wait_for_export(ExportController& exporter, qint64 id)
-{
-    QVariantMap result;
-    bool done = false;
-    const auto c = QObject::connect(&exporter, &ExportController::exportFinished,
-                                    [&](qint64 request, const QVariantMap& r) {
-                                        if (request == id) {
-                                            result = r;
-                                            done = true;
-                                        }
-                                    });
-    (void)QTest::qWaitFor([&] { return done; }, 60000);
-    QObject::disconnect(c);
-    REQUIRE(done);
-    return result;
-}
-
 [[nodiscard]] QVariantMap wait_for_read(FreeformImportController& import, qint64 id)
 {
-    QVariantMap result;
-    bool done = false;
-    const auto c = QObject::connect(&import, &FreeformImportController::fileRead,
-                                    [&](qint64 request, const QVariantMap& r) {
-                                        if (request == id) {
-                                            result = r;
-                                            done = true;
-                                        }
-                                    });
-    (void)QTest::qWaitFor([&] { return done; }, 60000);
-    QObject::disconnect(c);
-    REQUIRE(done);
-    return result;
+    return wait_for_reply<QVariantMap>(import, &FreeformImportController::fileRead, id, 60000);
 }
 
 [[nodiscard]] QVariantMap wait_for_import(FreeformImportController& import, qint64 id)
 {
-    QVariantMap result;
-    bool done = false;
-    const auto c = QObject::connect(&import, &FreeformImportController::importFinished,
-                                    [&](qint64 request, const QVariantMap& r) {
-                                        if (request == id) {
-                                            result = r;
-                                            done = true;
-                                        }
-                                    });
-    (void)QTest::qWaitFor([&] { return done; }, 60000);
-    QObject::disconnect(c);
-    REQUIRE(done);
-    return result;
+    return wait_for_reply<QVariantMap>(import, &FreeformImportController::importFinished, id, 60000);
 }
 
 [[nodiscard]] std::string png_bytes(QColor colour)

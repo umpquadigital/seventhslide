@@ -6,6 +6,7 @@
 #include "file_test_helpers.hpp"
 #include "refusals.hpp"
 #include "media_controller.hpp"
+#include "media_import_helpers.hpp"
 #include "qvariant_json.hpp"
 #include "theme_controller.hpp"
 #include "test_qt_app.hpp"
@@ -63,20 +64,8 @@ QString bg_image(ThemeController& themes, const QString& theme_id, const QString
 /// Run the event loop until ``request_id`` reports; its error.
 QString wait_for_upload(ThemeController& themes, qint64 request_id)
 {
-    QString error;
-    bool done = false;
-    const auto connection = QObject::connect(
-        &themes, &ThemeController::assetUploadFinished,
-        [&](qint64 id, const QString& e) {
-            if (id == request_id) {
-                error = e;
-                done = true;
-            }
-        });
-    (void)QTest::qWaitFor([&] { return done; }, 30000);
-    QObject::disconnect(connection);
-    REQUIRE(done);
-    return error;
+    return seventhslide::test::wait_for_reply<QString>(themes, &ThemeController::assetUploadFinished, request_id,
+                                                       30000);
 }
 
 std::vector<fs::path> files_in(const fs::path& dir)
