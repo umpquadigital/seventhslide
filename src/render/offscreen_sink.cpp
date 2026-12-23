@@ -57,9 +57,7 @@ OffscreenSink::~OffscreenSink()
 {
     // Subclasses call stop() from their own destructor; on_stop() cannot be
     // dispatched from here. Just make sure the timer is quiet.
-    if (timer_ != nullptr) {
-        timer_->stop();
-    }
+    timer_->stop();
 }
 
 void OffscreenSink::set_presenter(ScenePresenter* presenter)
@@ -150,9 +148,7 @@ void OffscreenSink::set_max_height(int max_height)
     }
     max_height_ = max_height;
     follow_size();
-    if (live_) {
-        tick();
-    }
+    tick();
 }
 
 void OffscreenSink::set_view(const OutputView& view)
@@ -164,9 +160,7 @@ void OffscreenSink::set_view(const OutputView& view)
     view_ = drawn;
     mark_dirty();
     follow_size();
-    if (live_) {
-        tick();
-    }
+    tick();
 }
 
 void OffscreenSink::set_video_enabled(bool on)
@@ -181,15 +175,15 @@ void OffscreenSink::set_video_enabled(bool on)
         // is no picture to key.
         seat_.reset();
         set_solid_key(false);
-    } else if (live_) {
+        return;
+    }
+    if (live_) {
         seat_ = presenter_->seat(period());
     }
-    if (on) {
-        // Back to the current picture, at the size it has now.
-        mark_dirty();
-        follow_size();
-        tick();
-    }
+    // Back to the current picture, at the size it has now.
+    mark_dirty();
+    follow_size();
+    tick();
 }
 
 bool OffscreenSink::start(const QString& target, QSize size)
@@ -220,9 +214,7 @@ bool OffscreenSink::start(const QString& target, QSize size)
 
 void OffscreenSink::stop()
 {
-    if (timer_ != nullptr) {
-        timer_->stop();
-    }
+    timer_->stop();
     on_stop();
     live_ = false;
     solid_key_ = false;
@@ -254,17 +246,13 @@ void OffscreenSink::presentation_changed()
         full_size_ = QSize(frame->canvas_width, frame->canvas_height);
         follow_size();
     }
-    if (live_) {
-        tick();
-    }
+    tick();
 }
 
 void OffscreenSink::set_fade_progress_for_test(double t)
 {
     presenter_->set_fade_progress_for_test(t);
-    if (live_) {
-        tick();
-    }
+    tick();
 }
 
 void OffscreenSink::set_source_frames(const SourceFrames& frames)
