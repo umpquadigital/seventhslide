@@ -41,7 +41,7 @@ TEST_CASE("A computer's key is made once and kept for its user alone", "[library
     {
         for (const std::string bytes : {"not a key", ""}) {
             write_file_bytes(file, bytes);
-            check_refused("is damaged");
+            check_refused("is damaged: it holds no key");
             CHECK(file_bytes(file) == bytes);
         }
     }

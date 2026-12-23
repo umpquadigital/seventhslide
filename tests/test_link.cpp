@@ -2321,20 +2321,17 @@ struct SnapshotToPass {
         return parts_wanted(raw);
     }
     /// Send each part ``raw`` is asked for, not ``sent`` already, from the
-    /// church's store, until ``done`` or 10 seconds pass.
-    void send_parts_asked(RawPeer& raw, std::set<std::string>& sent, const std::function<bool()>& done)
+    /// church's store, until ``done``: whether it came to be (``run_until``).
+    bool send_parts_asked(RawPeer& raw, std::set<std::string>& sent, const std::function<bool()>& done)
     {
-        // As long as a slow computer takes: done() ends it.
-        QElapsedTimer timer;
-        timer.start();
-        while (!done() && timer.elapsed() < seventhslide::test::scaled(10000)) {
+        return run_until(raw, [&] {
             for (const auto& sha256 : parts_wanted(raw)) {
                 if (sent.insert(sha256).second) {
                     send_part(raw, church.uid, sha256, church.store.read_part(sha256));
                 }
             }
-            raw.run({&laptop}, 100);
-        }
+            return done();
+        });
     }
     /// Whether the laptop holds snapshot ``which``, or the snapshot.
     [[nodiscard]] bool stored(const seventhslide::sync::SnapshotName& which)
@@ -2425,17 +2422,9 @@ TEST_CASE("A snapshot is stored once its parts are; a bad part is blamed on its 
     // Another has it: only the parts still missing are asked of it.
     RawPeer good("pew");
     s.offer(good);
-    s.parts_asked(good);
     std::set<std::string> sent;
-    for (int round = 0; round < 100 && s.laptop.store.snapshots().empty(); ++round) {
-        for (const auto& sha256 : parts_wanted(good)) {
-            CHECK(sha256 != asked[0]);
-            if (sent.insert(sha256).second) {
-                send_part(good, s.church.uid, sha256, s.church.store.read_part(sha256));
-            }
-        }
-        good.run({&s.laptop}, 100);
-    }
+    CHECK(s.send_parts_asked(good, sent, [&] { return s.stored(); }));
+    CHECK_FALSE(sent.contains(asked[0]));
     CHECK(s.laptop.store.snapshots() == std::vector<seventhslide::sync::SnapshotName>{s.name});
     CHECK(parts_in(s.laptop.store).size() == s.parts.size());
     CHECK(s.laptop.refused.size() == 1);
@@ -2494,14 +2483,7 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
               {"files", s.name.files},
               {"text", s.index}});
     std::set<std::string> sent;
-    for (int round = 0; round < 100 && s.laptop.store.snapshots().empty(); ++round) {
-        for (const auto& sha256 : parts_wanted(raw)) {
-            if (sent.insert(sha256).second) {
-                send_part(raw, s.church.uid, sha256, text(sha256));
-            }
-        }
-        raw.run({&s.laptop}, 100);
-    }
+    CHECK(s.send_parts_asked(raw, sent, [&] { return s.stored(); }));
     CHECK(sent.contains(*big));
     INFO(s.laptop.refused.back().toStdString());
     CHECK(s.laptop.refused.size() == 1);
@@ -2741,12 +2723,7 @@ TEST_CASE("A part not of the size its snapshot names is blamed on its sender", "
     REQUIRE(sent.contains(lied));
     // The laptop reads the part through and checks it before it refuses,
     // which on a busy computer can take longer than a moment.
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            raw.read();
-            return !s.laptop.refused.empty();
-        },
-        10000));
+    REQUIRE(run_until(raw, [&] { return !s.laptop.refused.empty(); }));
     CHECK_THAT(s.laptop.refused.back().toStdString(), ContainsSubstring("not of the size its snapshot names"));
     // Nor kept a while after.
     raw.run({&s.laptop}, 1000);
@@ -2803,7 +2780,7 @@ TEST_CASE("A part two connections' snapshots share comes once, and is not missed
     pew.run({&s.laptop});
     const auto asked_before = parts_wanted(pew).size();
     std::set<std::string> answered;
-    for (int round = 0; round < 100 && !s.stored(second); ++round) {
+    const auto came = run_until(pew, [&] {
         for (const auto& sha256 : parts_wanted(pew)) {
             if (!answered.insert(sha256).second) {
                 continue;
@@ -2814,11 +2791,11 @@ TEST_CASE("A part two connections' snapshots share comes once, and is not missed
                 send_part(pew, s.church.uid, sha256, s.church.store.read_part(sha256));
             }
         }
-        pew.run({&s.laptop}, 100);
-    }
+        return s.stored(second);
+    });
     INFO("laptop: " << why(s.laptop));
     CHECK(s.laptop.refused.empty());
-    CHECK(s.stored(second));
+    CHECK(came);
     const auto asked = parts_wanted(pew);
     for (auto i = asked_before; i < asked.size(); ++i) {
         CHECK_FALSE(shared.contains(asked[i]));
