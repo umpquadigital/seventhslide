@@ -69,9 +69,9 @@ test('a wrong PIN makes the device wait before the next', async ({ remotePage: r
     const res = await answer;
     statuses.push(res.status());
     if (res.status() === 429) {
-      const { retryAfter } = await res.json();
-      expect(retryAfter).toBeGreaterThan(0);
-      await expect(remote.gateError).toHaveText(`Too many attempts. Try again in ${retryAfter}s.`);
+      const { retryAfterSec } = await res.json();
+      expect(retryAfterSec).toBeGreaterThan(0);
+      await expect(remote.gateError).toHaveText(`Too many attempts. Try again in ${retryAfterSec}s.`);
     } else {
       await expect(remote.gateError).toHaveText(/incorrect pin/i);
     }

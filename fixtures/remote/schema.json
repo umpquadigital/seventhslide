@@ -208,7 +208,7 @@
     {
       "args": [
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -221,7 +221,7 @@
     {
       "args": [
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -278,7 +278,7 @@
           "type": "string"
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -297,7 +297,7 @@
           "type": "string"
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -335,7 +335,7 @@
           "type": "string"
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -354,7 +354,7 @@
           "type": "string"
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -421,7 +421,7 @@
           ]
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -440,7 +440,7 @@
           "type": "string"
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -459,10 +459,21 @@
           "type": "string"
         },
         {
-          "description": "cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, the theme's.",
+          "description": "How it comes in. Without it, the theme's way.",
           "name": "transition",
           "required": false,
-          "type": "string"
+          "type": "string",
+          "values": [
+            "cut",
+            "fade",
+            "fade_through_black",
+            "push",
+            "wipe",
+            "split",
+            "zoom",
+            "cover",
+            "reveal"
+          ]
         },
         {
           "description": "How long transition takes, in milliseconds: 500 without it, at most 60000.",
@@ -471,16 +482,26 @@
           "type": "int"
         },
         {
-          "description": "Where transition comes from: right (the default), left, up or down.",
+          "description": "Where transition comes from: right without it.",
           "name": "direction",
           "required": false,
-          "type": "string"
+          "type": "string",
+          "values": [
+            "right",
+            "left",
+            "up",
+            "down"
+          ]
         },
         {
-          "description": "How transition moves: ease_in_out (the default) or linear.",
+          "description": "How transition moves: ease_in_out without it.",
           "name": "easing",
           "required": false,
-          "type": "string"
+          "type": "string",
+          "values": [
+            "ease_in_out",
+            "linear"
+          ]
         }
       ],
       "description": "Take what is cued live. What was live goes back to the Preview.",
@@ -590,7 +611,7 @@
           ]
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -619,7 +640,7 @@
           ]
         },
         {
-          "description": "On or off. Without it, the other of what it is.",
+          "description": "On or off. Without it, it changes to the other.",
           "name": "on",
           "required": false,
           "type": "bool"
@@ -1296,6 +1317,118 @@
     {
       "args": [
         {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Return a web page's details.",
+      "name": "webPage.get",
+      "scope": "read"
+    },
+    {
+      "args": [
+        {
+          "description": "Its address, http or https.",
+          "name": "url",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its name. Empty for its site's.",
+          "name": "name",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How wide it is drawn, in pixels, 160 to 7680.",
+          "name": "width",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How high it is drawn, in pixels, 160 to 7680.",
+          "name": "height",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How large what is on it is drawn, 0.25 to 5; 1 is as it is.",
+          "name": "zoom",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "description": "The folder's id. Without it, the top level.",
+          "name": "folder",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "description": "Add a web page to the library.",
+      "name": "webPage.create",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its address, http or https.",
+          "name": "url",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Its name. Empty for its site's.",
+          "name": "name",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "How wide it is drawn, in pixels, 160 to 7680.",
+          "name": "width",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How high it is drawn, in pixels, 160 to 7680.",
+          "name": "height",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "How large what is on it is drawn, 0.25 to 5; 1 is as it is.",
+          "name": "zoom",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "description": "Change a web page of the library. What is left out stays as it is.",
+      "name": "webPage.update",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
+          "description": "The web page's id.",
+          "name": "page",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a web page from the library.",
+      "name": "webPage.delete",
+      "scope": "library"
+    },
+    {
+      "args": [
+        {
           "description": "The service's id.",
           "name": "service",
           "required": true,
@@ -1372,9 +1505,9 @@
           "type": "string"
         },
         {
-          "description": "When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the service has no date.",
+          "description": "When it is held, as 2026-12-24T19:00:00, in this computer's time. Empty for no date.",
           "name": "serviceAt",
-          "required": false,
+          "required": true,
           "type": "string"
         }
       ],
@@ -1963,9 +2096,9 @@
           "type": "string"
         },
         {
-          "description": "The stack's id. Without it, the item goes by its type.",
+          "description": "The stack's id. Empty for the one its type plays on.",
           "name": "stack",
-          "required": false,
+          "required": true,
           "type": "string"
         }
       ],
@@ -2478,7 +2611,7 @@
                   "type": "bool"
                 },
                 {
-                  "description": "How it is doing: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped.",
+                  "description": "Its state: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped.",
                   "name": "state",
                   "nullable": false,
                   "type": "string"
@@ -2816,7 +2949,7 @@
           "type": "object"
         },
         {
-          "description": "The same of the slide after it; null on the last.",
+          "description": "The next slide's, in the same way; null on the last.",
           "fields": [
             {
               "description": "The slide's lines, a newline between them.",
@@ -3092,7 +3225,7 @@
           "type": "object"
         },
         {
-          "description": "The same of the slide after it; null on the last.",
+          "description": "The next slide's, in the same way; null on the last.",
           "fields": [
             {
               "description": "The slide's lines, a newline between them.",

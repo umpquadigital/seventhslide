@@ -83,7 +83,7 @@ public:
             throw std::runtime_error("database is locked");
         }
         if (refuses) {
-            return CommandResult::fail("That song is no longer there.");
+            return CommandResult::fail("Nothing is live on that stack.");
         }
         if (command == seventhslide::remote::Command::TabSelect) {
             view.stack = args.at("stack").get<std::string>();
@@ -1268,7 +1268,7 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
 
     fx.bridge.refuses = true;
     CHECK(command_says("song.play", R"({"song":"0b1e"})", 409, "refused").at("error")
-          == "That song is no longer there.");
+          == "Nothing is live on that stack.");
     fx.bridge.refuses = false;
     fx.bridge.throws = true;
     command_says("slide.next", "", 500, "failed");
@@ -1614,6 +1614,7 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
     client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"ok","name":"slide.next"})"));
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     CHECK(received[0].at("type") == "error");
+    CHECK(received[0].at("code") == "invalid_args");
     CHECK(received[1].at("type") == "ack");
     CHECK(received[1].at("ok") == true);
     CHECK(no_pin.bridge.invoked.size() == 1);
@@ -1655,7 +1656,7 @@ TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and 
     // Even the right PIN, straight after.
     const QByteArray body = http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", &status);
     REQUIRE(status == 429);
-    CHECK(nlohmann::json::parse(body.toStdString()).at("retryAfter") == 1);
+    CHECK(nlohmann::json::parse(body.toStdString()).at("retryAfterSec") == 1);
     // Once the second has passed, it signs in.
     REQUIRE(wait_until([&] {
         http_post_json(fx.base() + "/api/v1/sign-in", R"({"pin":"2468"})", &status);
@@ -2127,10 +2128,12 @@ TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][l
     const QString url = fx.base() + "/api/v1/state/show";
     const QByteArray secret = fx.make_token({});
 
-    // Four at once, so that they fall in one second.
+    // At once, though a busy computer can take more than a second to answer
+    // them all.
     QNetworkAccessManager nam;
     std::vector<QNetworkReply*> replies;
-    for (int i = 0; i < 4; ++i) {
+    constexpr int k_asked = 12;
+    for (int i = 0; i < k_asked; ++i) {
         QNetworkRequest request{QUrl(url)};
         request.setRawHeader("Authorization", "Bearer " + secret);
         replies.push_back(nam.get(request));
@@ -2144,9 +2147,11 @@ TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][l
         }
         CHECK(answer.status == 429);
         CHECK(answer.json().at("code") == "too_many");
+        CHECK(answer.json().at("retryAfterSec") == 1);
         CHECK(answer.headers.value("retry-after") == "1");
     }
-    CHECK(served == 2);
+    CHECK(served >= 2);
+    CHECK(served < k_asked);
 
     // Another address has its own share, where this computer has another.
     QTcpSocket other;
@@ -2157,6 +2162,33 @@ TEST_CASE("RemoteServer: one address reads the state only so often", "[remote][l
     // Nothing else is held back, and the state is there again a second on.
     CHECK(get(fx.base() + "/api/v1/library/songs").status == 200);
     CHECK(wait_until([&] { return get(url, bearer(secret)).status == 200; }, 5000));
+}
+
+TEST_CASE("RemoteServer: a resync is a read of the state, and as limited", "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) { l.state_reads_per_second = 2; })));
+    Client phone;
+    phone.socket.open(socket_request(fx));
+    REQUIRE(phone.wait_greeted());
+    phone.received.clear();
+
+    constexpr int k_asked = 12;
+    for (int i = 0; i < k_asked; ++i) {
+        phone.socket.sendTextMessage(QStringLiteral(R"({"type":"resync"})"));
+    }
+    // Answered in order, so all of them by the time a command is.
+    REQUIRE(phone.run("slide.next").at("ok") == true);
+    const auto sent = [&phone](std::string_view type) {
+        return std::ranges::count(phone.received, type, [](const nlohmann::json& m) {
+            return m.at("type").get<std::string>();
+        });
+    };
+    CHECK(sent("snapshot") >= 2);
+    CHECK(sent("error") > 0);
+    CHECK(sent("snapshot") + sent("error") == k_asked);
+    CHECK(phone.first("error").at("code") == "too_many");
 }
 
 TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][limits]")

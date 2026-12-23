@@ -291,12 +291,9 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
                      [] { seventhslide::app::g_gui_calls_closed = true; });
 
-    // The API, and the web remote it serves. Owns its own lifecycle from app
-    // settings; when the API is off this binds nothing and listens on no
-    // port.
+    // The API, and the web remote it serves. It follows the app settings, and
+    // listens on no port while the API is off.
     seventhslide::app::RemoteController remote_controller(session);
-    // When each token was last used is kept in memory as it is used, and
-    // written once, here.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &remote_controller,
                      [&remote_controller] { remote_controller.save_last_used(); });
 

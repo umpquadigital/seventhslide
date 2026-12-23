@@ -6,7 +6,7 @@
 // The show is read as a few keys (ShowKeys) after each change, and the events
 // are what differs from the keys before it (events_between). Each event's
 // data is read from the show as the change left it (SessionRemoteBridge::
-// event_data), records named by uid. While no one listens, nothing is read.
+// event_data), records named by uid.
 
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/session/stack_runtime.hpp>

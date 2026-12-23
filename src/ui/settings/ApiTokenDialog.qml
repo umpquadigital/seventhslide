@@ -1,12 +1,13 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
 // New token, from the Remote & API page (``SettingsRemoteState.newTokenAsked``):
 // the name of the program that will use it and what it may do; then the token
-// made, shown this once to copy into that program. Only its digest is kept,
-// so once the card closes the token is nowhere on this computer, this card
-// included.
+// made, to copy into that program. Only its digest is kept, so it cannot be
+// shown again.
 AppDialog {
     id: card
 
@@ -15,14 +16,29 @@ AppDialog {
     property string secret: ""
     /// Why the last Make was refused.
     property string problem: ""
+    /// What a token may be given besides reading, as the store names it.
+    readonly property var scopes: [
+        { name: "control", label: qsTr("Control"),
+          hint: qsTr("Run the show: slides, media, sound, blank and freeze.") },
+        { name: "rundown", label: qsTr("Rundown"),
+          hint: qsTr("Change services and what is in them.") },
+        { name: "library", label: qsTr("Library"),
+          hint: qsTr("Make, edit and delete songs and web pages.") },
+        { name: "setup", label: qsTr("Setup"),
+          hint: qsTr("Turn outputs, their destinations and Live on and off.") }
+    ]
+    /// The names of those switched on.
+    property var granted: []
+
+    function toggleScope(name) {
+        card.granted = card.granted.includes(name) ? card.granted.filter(n => n !== name)
+                                                   : card.granted.concat(name)
+    }
 
     /// Open on a new token, nothing typed or picked.
     function ask() {
         nameField.text = ""
-        control.checked = false
-        rundown.checked = false
-        library.checked = false
-        setup.checked = false
+        card.granted = []
         card.secret = ""
         card.problem = ""
         card.open = true
@@ -51,8 +67,7 @@ AppDialog {
     acknowledge: card.secret.length > 0
     cardWidth: Style.modalWideW
     onAccepted: {
-        const made = card.dialog.makeToken(nameField.text, control.checked, rundown.checked,
-                                           library.checked, setup.checked)
+        const made = card.dialog.remote.makeToken(nameField.text, card.granted)
         card.problem = made.error || ""
         card.secret = made.secret || ""
     }
@@ -78,52 +93,26 @@ AppDialog {
         Layout.fillWidth: true
         visible: !card.secret.length
         label: qsTr("Read")
-        hint: qsTr("See the show, the services and the library. Every token may.")
+        hint: qsTr("Every token can see the show, the services and the library.")
         ToggleSwitch {
             checked: true
             enabled: false
         }
     }
-    FormRow {
-        Layout.fillWidth: true
-        visible: !card.secret.length
-        label: qsTr("Control")
-        hint: qsTr("Run the show: slides, media, sound, blank and freeze.")
-        ToggleSwitch {
-            id: control
-            onToggled: control.checked = !control.checked
-        }
-    }
-    FormRow {
-        Layout.fillWidth: true
-        visible: !card.secret.length
-        label: qsTr("Rundown")
-        hint: qsTr("Change services and what is in them.")
-        ToggleSwitch {
-            id: rundown
-            onToggled: rundown.checked = !rundown.checked
-        }
-    }
-    FormRow {
-        Layout.fillWidth: true
-        visible: !card.secret.length
-        label: qsTr("Library")
-        hint: qsTr("Make, edit and delete songs.")
-        ToggleSwitch {
-            id: library
-            objectName: "tokenLibrary"
-            onToggled: library.checked = !library.checked
-        }
-    }
-    FormRow {
-        Layout.fillWidth: true
-        visible: !card.secret.length
-        label: qsTr("Setup")
-        hint: qsTr("Turn outputs, their destinations and Live on and off.")
-        ToggleSwitch {
-            id: setup
-            objectName: "tokenSetup"
-            onToggled: setup.checked = !setup.checked
+    Repeater {
+        model: card.scopes
+        delegate: FormRow {
+            id: scopeRow
+            required property var modelData
+            Layout.fillWidth: true
+            visible: !card.secret.length
+            label: scopeRow.modelData.label
+            hint: scopeRow.modelData.hint
+            ToggleSwitch {
+                objectName: "tokenScope-" + scopeRow.modelData.name
+                checked: card.granted.includes(scopeRow.modelData.name)
+                onToggled: card.toggleScope(scopeRow.modelData.name)
+            }
         }
     }
     Text {

@@ -92,8 +92,8 @@ ScrollPage {
         topPadding: 12
         wrapMode: Text.WordWrap
         text: qsTr("The API is served over plain HTTP on your local network. A program uses it with "
-                   + "a token, and the web remote with the PIN, if one is set. Neither encrypts "
-                   + "anything.")
+                   + "a token, and the web remote with the PIN, if one is set. Nothing is "
+                   + "encrypted.")
         color: Style.noteInk
         font.pixelSize: Style.fontSmall
     }
@@ -104,8 +104,8 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        // Off and still while the API is off, which serves it; its own
-        // value is kept for when the API is on again.
+        // The API serves it, so it shows off while the API is. Its own value
+        // is kept.
         SettingRow {
             label: qsTr("Enabled")
             hint: panel.dialog.remoteOn ? "" : qsTr("Turn the API on to use the web remote.")

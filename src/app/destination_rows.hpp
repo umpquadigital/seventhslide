@@ -97,7 +97,7 @@ struct BmdKeying {
 [[nodiscard]] QVariantList destination_rows(const render::OutputWindowHost& host,
                                             const QString& output_id = {});
 
-/// A destination, and how it is doing, for a client of the API.
+/// A destination and its state.
 struct DestinationState {
     QString id;
     QString output_id;

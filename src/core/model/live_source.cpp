@@ -170,4 +170,11 @@ std::string live_source_key(const LiveSource& source)
     return source.empty() ? std::string() : source.kind + ":" + source.name;
 }
 
+std::string live_source_id(const LiveSource& source)
+{
+    const auto shown = stream_display_name(source.url);
+    return shown == source.url ? live_source_key(source)
+                               : source.kind + ":" + shown + "#" + source.name;
+}
+
 } // namespace seventhslide::model

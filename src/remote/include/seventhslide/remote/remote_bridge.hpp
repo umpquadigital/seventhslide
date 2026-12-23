@@ -28,7 +28,7 @@ enum class Section {
     Show,         ///< what is true of the whole show: every output's blank and freeze
     Stacks,       ///< every stack, and what it holds
     Outputs,      ///< the outputs that are on: their blank and freeze, and the primary
-    Destinations, ///< Live, and every output with where it goes and how that is doing
+    Destinations, ///< Live, and every output with where it goes and its state
     Rundown,      ///< the open service and its items
     AutoAdvance,  ///< per-stack auto-advance settings
     Mixer,        ///< the Audio Mixer: each stack's and output's level, mute and Listen
@@ -133,6 +133,11 @@ enum class Command {
     SongCreate,
     SongUpdate,
     SongDelete,
+    // The library's web pages: read and change
+    WebPageGet,
+    WebPageCreate,
+    WebPageUpdate,
+    WebPageDelete,
     // Services
     ServiceOpen,
     ServiceClose,
@@ -188,8 +193,8 @@ enum class ErrorCode {
     /// does not have it, the web remote is off, or the address, host or
     /// origin is not one the server answers.
     Forbidden,
-    Refused,         ///< the command ran and said no, and why
-    NotFound,        ///< nothing of that name
+    Refused,         ///< the command cannot be done now, and why
+    NotFound,        ///< what was named, by id or in the path, is not there
     TooLarge,
     TooMany,         ///< asked again too soon
     Busy,
@@ -198,8 +203,7 @@ enum class ErrorCode {
 
 [[nodiscard]] std::string_view error_name(ErrorCode code) noexcept;
 
-/// Outcome of one command. ``data`` carries a result payload for the few
-/// commands that answer a question (bible reference resolution, book lookup).
+/// Outcome of one command. ``data`` is what the command answers, if anything.
 struct CommandResult {
     bool ok = true;
     std::string error;

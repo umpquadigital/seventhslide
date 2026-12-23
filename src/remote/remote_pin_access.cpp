@@ -1,12 +1,8 @@
 // What the web remote may do, and the one check of what anyone may.
 //
-// The list is what the bundled client (src/remote/web/js) does, and no more:
-// a phone signed in with the PIN, or any device on the network when no PIN
-// is set, holds no scopes, so a command, argument or section added to the API
-// later is a token's until it is added here. tests/remote_web/commands.mjs
-// holds the commands to the client's source, and a test holds the list to
-// fixtures/remote/pin_access.json, so a change to what the PIN grants shows
-// in review.
+// The list is what the bundled client (src/remote/web/js) does, and no more.
+// tests/remote_web/commands.mjs holds the commands to the client's source, and
+// a test holds the list to fixtures/remote/pin_access.json.
 
 #include <seventhslide/remote/remote_access.hpp>
 

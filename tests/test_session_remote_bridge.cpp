@@ -1647,9 +1647,7 @@ TEST_CASE("Bridge: a stale Freeform tile is painted and stored on the worker",
 
 TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][remote][bridge]")
 {
-    // The compiler holds the bridge to a handler for every Command. This runs
-    // each one with ids, names and indexes that match nothing, as a remote
-    // can send, and needs each to come back with an answer.
+    // Each command, with ids, names and indexes that match nothing.
     namespace protocol = seventhslide::remote::protocol;
     LiveFixture fx;
     const std::string live = fx.bridge.tab();
@@ -1684,17 +1682,12 @@ TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][re
                 args["stack"] = stack;
             }
             INFO("command " << spec.name << " on " << stack);
-            try {
-                const auto result = fx.bridge.invoke(spec.command, args);
-                REQUIRE((result.ok || !result.error.empty()));
-                // What a switch with a default says of a command it left out.
-                CHECK(result.error != "SeventhSlide does not know that command.");
-                if (names_a_stack && stack != live) {
-                    CHECK_FALSE(result.ok);
-                    CHECK(result.error == seventhslide::app::refusal::stack_gone().toStdString());
-                }
-            } catch (const std::exception&) {
-                // A handler that refuses these arguments by throwing still exists.
+            const auto result = fx.bridge.invoke(spec.command, args);
+            REQUIRE((result.ok || !result.error.empty()));
+            CHECK(result.error != seventhslide::app::refusal::unknown_command().toStdString());
+            if (names_a_stack && stack != live) {
+                CHECK_FALSE(result.ok);
+                CHECK(result.error == seventhslide::app::refusal::stack_gone().toStdString());
             }
         }
     }
@@ -1789,6 +1782,18 @@ struct SampleFixture {
         return result.ok;
     }
 };
+
+/// The row of ``rows`` whose ``key`` is ``value``; fails the test when none is.
+nlohmann::json row_where(const nlohmann::json& rows, const char* key, std::string_view value)
+{
+    for (const auto& row : rows) {
+        if (row.contains(key) && row[key] == std::string(value)) {
+            return row;
+        }
+    }
+    FAIL("no row with " << key << " " << value);
+    return {};
+}
 
 }  // namespace
 
@@ -2008,8 +2013,10 @@ TEST_CASE("Bridge: an add answers the ids of the items it made, in order",
     CHECK_FALSE(refused(Command::RundownAddLiveSource, {{"source", "no key"}}).empty());
     CHECK(ids() == full);
     REQUIRE(fx.run(Command::ServiceClose));
-    CHECK(refused(Command::RundownAddDivider, {{"title", "A"}})
-          == refusal::no_service_open().toStdString());
+    const std::string none_open = refusal::no_service_open().toStdString();
+    CHECK(refused(Command::RundownAddDivider, {{"title", "A"}}) == none_open);
+    CHECK(refused(Command::RundownPlay, {{"item", full.front()}}) == none_open);
+    CHECK(refused(Command::RundownReorder, {{"items", full}}) == none_open);
 }
 
 TEST_CASE("Bridge: a divider keeps what a change to it leaves out",
@@ -2107,7 +2114,7 @@ TEST_CASE("Bridge: section.play plays the items under a divider, and section.sto
 
     // Past a Preview: its first item goes live on Main.
     REQUIRE(fx.run(Command::SectionStop, {{"item", divider}}));
-    REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}}));
+    REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
     REQUIRE(fx.run(Command::SectionPlay, {{"item", divider}}));
     CHECK(on(main) == reading);
 
@@ -2341,7 +2348,7 @@ TEST_CASE("Bridge: a service made or copied does not open, and is dated and tagg
     CHECK(row_of(eve)["serviceAt"] == "2026-12-24T19:00:00");
     CHECK_FALSE(refused(Command::ServiceSetDate, {{"service", eve}, {"serviceAt", "Christmas"}}).empty());
     CHECK(row_of(eve)["serviceAt"] == "2026-12-24T19:00:00");
-    REQUIRE(fx.run(Command::ServiceSetDate, {{"service", eve}}));
+    REQUIRE(fx.run(Command::ServiceSetDate, {{"service", eve}, {"serviceAt", ""}}));
     CHECK(row_of(eve)["serviceAt"] == nullptr);
 
     REQUIRE(fx.run(Command::ServiceSetTags, {{"service", eve}, {"tags", {"Advent", " advent", "Youth"}}}));
@@ -2351,7 +2358,7 @@ TEST_CASE("Bridge: a service made or copied does not open, and is dated and tagg
 
     const std::string gone = refusal::service_gone().toStdString();
     CHECK(refused(Command::ServiceDuplicate, {{"service", k_unknown_uid}, {"name", "A"}}) == gone);
-    CHECK(refused(Command::ServiceSetDate, {{"service", k_unknown_uid}}) == gone);
+    CHECK(refused(Command::ServiceSetDate, {{"service", k_unknown_uid}, {"serviceAt", ""}}) == gone);
     CHECK(refused(Command::ServiceSetTags, {{"service", k_unknown_uid}, {"tags", {"A"}}}) == gone);
     const std::string unnamed = refusal::name_required().toStdString();
     CHECK(refused(Command::ServiceCreate, {{"name", "  "}}) == unnamed);
@@ -2527,6 +2534,118 @@ TEST_CASE("Bridge: song.update changes what it is sent, and leaves the rest",
     }
 }
 
+TEST_CASE("Bridge: a web page is made where it is asked for, read, changed and deleted",
+          "[app][remote][bridge][other-clients][web]")
+{
+    namespace refusal = seventhslide::app::refusal;
+    SampleFixture fx;
+    auto* web = fx.facade.webLibrary();
+    seventhslide::remote::LibraryQuery q;
+    q.kind = "web-pages";
+    const auto folder = row_where(fx.bridge.library_page(q)["rows"], "name", "Announcements")["id"];
+    const auto read = [&fx](const nlohmann::json& page) {
+        const auto result = fx.bridge.invoke(Command::WebPageGet, {{"page", page}});
+        INFO(result.error);
+        REQUIRE(result.ok);
+        return result.data;
+    };
+    const auto make = [&fx](const nlohmann::json& args) {
+        const auto result = fx.bridge.invoke(Command::WebPageCreate, args);
+        INFO(result.error);
+        REQUIRE(result.ok);
+        return result.data.at("page");
+    };
+
+    // An address alone: the site's name, the usual size, and the top level,
+    // whatever folder the console shows.
+    const auto inside = web->repo()->folders().children(std::nullopt).front().id.value();
+    web->setFolder(inside);
+    const auto plain = make({{"url", " example.com/clock "}});
+    CHECK(read(plain)
+          == nlohmann::json{{"page", plain}, {"name", "example.com"},
+                            {"url", "https://example.com/clock"},
+                            {"width", 1920}, {"height", 1080}, {"zoom", 1.0}});
+    CHECK(row_where(fx.bridge.library_page(q)["rows"], "name", "example.com")["id"] == plain);
+
+    // All of it, in a folder, each number brought to the nearest it may be.
+    const auto wall = make({{"url", "http://10.0.0.5:8080/wall"}, {"name", "Wall"},
+                            {"width", 100000}, {"height", 1}, {"zoom", 9},
+                            {"folder", folder}});
+    CHECK(read(wall)
+          == nlohmann::json{{"page", wall}, {"name", "Wall"}, {"url", "http://10.0.0.5:8080/wall"},
+                            {"width", 7680}, {"height", 160}, {"zoom", 5.0}});
+    q.folder = folder.get<std::string>();
+    CHECK(row_where(fx.bridge.library_page(q)["rows"], "name", "Wall")["id"] == wall);
+    q.folder.clear();
+
+    // What is not sent stays.
+    REQUIRE(fx.run(Command::WebPageUpdate, {{"page", wall}, {"height", 720}, {"name", nullptr}}));
+    auto changed = read(wall);
+    CHECK(changed["height"] == 720);
+    CHECK(changed["name"] == "Wall");
+    CHECK(changed["zoom"] == 5.0);
+    CHECK(changed["url"] == "http://10.0.0.5:8080/wall");
+    REQUIRE(fx.run(Command::WebPageUpdate, {{"page", wall}, {"url", "10.0.0.6/new"}}));
+    changed["url"] = "https://10.0.0.6/new";
+    CHECK(read(wall) == changed);
+    // An empty name is the site's again.
+    REQUIRE(fx.run(Command::WebPageUpdate, {{"page", wall}, {"name", ""}, {"zoom", 1.5}}));
+    CHECK(read(wall)["name"] == "10.0.0.6");
+    CHECK(read(wall)["zoom"] == 1.5);
+
+    REQUIRE(fx.run(Command::WebPageDelete, {{"page", wall}}));
+    for (const auto command :
+         {Command::WebPageGet, Command::WebPageUpdate, Command::WebPageDelete}) {
+        const auto gone = fx.bridge.invoke(command, {{"page", wall}});
+        CHECK_FALSE(gone.ok);
+        CHECK(gone.error == refusal::web_page_gone().toStdString());
+    }
+    const auto nowhere =
+        fx.bridge.invoke(Command::WebPageCreate, {{"url", "example.com"}, {"folder", k_unknown_uid}});
+    CHECK_FALSE(nowhere.ok);
+    CHECK(nowhere.error == refusal::folder_gone().toStdString());
+}
+
+TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
+          "[app][remote][bridge][other-clients][web]")
+{
+    // It could then read the file from the page's picture.
+    namespace refusal = seventhslide::app::refusal;
+    SampleFixture fx;
+    auto* web = fx.facade.webLibrary();
+    const auto page = record_uid(
+        fx.facade, "web_pages",
+        web->savePage(-1, {{QStringLiteral("url"), QStringLiteral("/srv/wall.html")}})
+            .value(QStringLiteral("id")).toLongLong());
+    const auto pages = web->repo()->all_items();
+    for (const char* file : {"file:///etc/passwd", " FILE://localhost/etc/passwd", "/etc/passwd",
+                             "C:\\Users\\me\\notes.txt", "c:/notes.txt",
+                             "\\\\server\\share\\notes.txt"}) {
+        INFO(file);
+        for (const auto& result :
+             {fx.bridge.invoke(Command::WebPageCreate, {{"url", file}}),
+              fx.bridge.invoke(Command::WebPageUpdate, {{"page", page}, {"url", file}})}) {
+            CHECK_FALSE(result.ok);
+            CHECK(result.error
+                  == "A page added by another program must be on a website, not a file.");
+        }
+    }
+    for (const char* none : {"", "two words", "javascript:alert(1)", "ftp://example.com/a"}) {
+        INFO(none);
+        CHECK_FALSE(fx.bridge.invoke(Command::WebPageCreate, {{"url", none}}).ok);
+        CHECK_FALSE(fx.bridge.invoke(Command::WebPageUpdate, {{"page", page}, {"url", none}}).ok);
+    }
+    CHECK(web->repo()->all_items() == pages);
+
+    // One the console made of a file keeps it: what is read can be sent back.
+    auto read = fx.bridge.invoke(Command::WebPageGet, {{"page", page}});
+    REQUIRE(read.ok);
+    CHECK(read.data["url"] == "file:///srv/wall.html");
+    read.data["name"] = "Wall";
+    REQUIRE(fx.run(Command::WebPageUpdate, read.data));
+    CHECK(fx.bridge.invoke(Command::WebPageGet, {{"page", page}}).data == read.data);
+}
+
 TEST_CASE("Bridge: a song item's own copy is read and changed, live or not",
           "[app][remote][bridge][other-clients][songs]")
 {
@@ -2597,11 +2716,8 @@ TEST_CASE("Bridge: items are pinned to a stack and linked to play together",
     REQUIRE(fx.run(Command::RundownUnlink, {{"item", grace}}));
     CHECK(fx.items()[0]["alsoPlay"].empty());
 
-    // Back to its type's stack: with none named. "" names one, and there is
-    // no such stack.
-    CHECK_FALSE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
-    CHECK(fx.items()[3]["stack"] == lower);
-    REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}}));
+    // Back to its type's stack.
+    REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
     CHECK(fx.items()[3]["stack"] == nullptr);
 }
 
@@ -2845,21 +2961,22 @@ TEST_CASE("Bridge: rundown.play starts an item at the line asked for",
 
 // --- records named by uid -------------------------------------------------
 
-namespace {
-
-/// The row of ``rows`` whose ``key`` is ``value``; fails the test when none is.
-nlohmann::json row_where(const nlohmann::json& rows, const char* key, std::string_view value)
+TEST_CASE("Bridge: reading and changing the library from another tab leaves the console alone",
+          "[app][remote][bridge][other-clients]")
 {
-    for (const auto& row : rows) {
-        if (row.contains(key) && row[key] == std::string(value)) {
-            return row;
-        }
-    }
-    FAIL("no row with " << key << " " << value);
-    return {};
-}
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::TabSelect, {{"stack", fx.add_stack("Lower thirds")}}));
+    const auto song = record_uid(fx.facade, "songs", fx.lib.first_song);
+    const auto bible = record_uid(fx.facade, "bibles", fx.lib.bible);
 
-}  // namespace
+    const QSignalSpy focused(&fx.facade.library_show(), &ShowConsole::focusedStackChanged);
+    REQUIRE(fx.run(Command::SongGet, {{"song", song}}));
+    REQUIRE(fx.run(Command::BibleResolve, {{"reference", "John 3:16"}, {"bible", bible}}));
+    REQUIRE(fx.run(Command::BibleSuggestBooks, {{"reference", "Jo"}, {"bible", bible}}));
+    REQUIRE(fx.run(Command::RundownGetSong, {{"item", fx.item_id("Amazing Grace")}}));
+    REQUIRE(fx.run(Command::SongUpdate, {{"song", song}, {"copyright", "Public domain"}}));
+    CHECK(focused.isEmpty());
+}
 
 TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
           "[app][remote][bridge]")
@@ -2873,6 +2990,7 @@ TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
         const auto refused = [&fx](Command c, const nlohmann::json& args) {
             const auto result = fx.bridge.invoke(c, args);
             CHECK_FALSE(result.ok);
+            CHECK(result.code == seventhslide::remote::ErrorCode::NotFound);
             return result.error;
         };
         CHECK(refused(Command::SongPlay, {{"song", uid}}) == refusal::song_gone().toStdString());
@@ -2887,15 +3005,21 @@ TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
         CHECK(refused(Command::ServiceDelete, {{"service", uid}})
               == refusal::service_gone().toStdString());
         CHECK(refused(Command::RundownRemove, {{"item", uid}})
-              == refusal::items_gone().toStdString());
+              == refusal::service_item_gone().toStdString());
         CHECK(refused(Command::RundownPlay, {{"item", uid}})
               == refusal::service_item_gone().toStdString());
         CHECK(refused(Command::RundownMove, {{"item", uid}, {"index", 0}})
               == refusal::service_item_gone().toStdString());
-        CHECK(refused(Command::RundownSetStack, {{"item", uid}})
-              == refusal::items_gone().toStdString());
+        CHECK(refused(Command::RundownSetStack, {{"item", uid}, {"stack", ""}})
+              == refusal::service_item_gone().toStdString());
         CHECK(refused(Command::BibleResolve, {{"reference", "John 3:16"}, {"bible", uid}})
-              == refusal::no_bible_chosen().toStdString());
+              == refusal::bible_gone().toStdString());
+        CHECK(refused(Command::VideoPlay, {{"filename", uid}})
+              == refusal::media_file_gone().toStdString());
+        CHECK(refused(Command::LiveSourcePlay, {{"source", uid}})
+              == refusal::live_source_gone().toStdString());
+        CHECK(refused(Command::OutputBlank, {{"output", uid}})
+              == refusal::output_gone().toStdString());
     }
     // A uid is one table's: a Bible's names no song.
     const auto bible = record_uid(fx.facade, "bibles", fx.lib.bible);
@@ -2926,7 +3050,12 @@ TEST_CASE("Bridge: a list of items with one uid no item has is refused whole",
     for (const auto& item : fx.items()) {
         reversed.insert(reversed.begin(), item["id"].get<std::string>());
     }
-    reversed.back() = k_unknown_uid;
+    // One that names no item, one named twice, and one left out.
+    for (const auto& last : {std::string(k_unknown_uid), reversed.front()}) {
+        reversed.back() = last;
+        CHECK_FALSE(fx.run(Command::RundownReorder, {{"items", reversed}}));
+    }
+    reversed.pop_back();
     CHECK_FALSE(fx.run(Command::RundownReorder, {{"items", reversed}}));
     CHECK(fx.titles() == start);
 }
@@ -2978,9 +3107,9 @@ TEST_CASE("Bridge: an item of a service that is not open is refused as gone",
         return result.error;
     };
     CHECK(refused(Command::RundownRemove, {{"item", grace}})
-          == refusal::items_gone().toStdString());
+          == refusal::service_item_gone().toStdString());
     CHECK(refused(Command::RundownSetStack, {{"item", grace}, {"stack", lower}})
-          == refusal::items_gone().toStdString());
+          == refusal::service_item_gone().toStdString());
     CHECK(refused(Command::RundownUnlink, {{"item", grace}})
           == refusal::service_item_gone().toStdString());
     CHECK(refused(Command::RundownLink, {{"items", {own, reading}}})
@@ -3280,6 +3409,42 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
     // One not on the network now plays, as the console plays a saved one:
     // it shows when it comes.
     CHECK(run(Command::LiveSourcePlay, {{"source", "ndi:STAGE (Camera 2)"}}));
+}
+
+TEST_CASE("Bridge: a stream's passphrase is never sent, and its id still names it",
+          "[app][remote][bridge][live]")
+{
+    SampleFixture fx;
+    seventhslide::test::FakeLiveReceivers receivers;
+    fx.facade.set_live_receiver_factory(receivers.factory());
+    auto* live = fx.facade.liveLibrary();
+    live->set_finder([] { return std::vector<seventhslide::model::LiveSource>{}; });
+    const std::string address = "srt://stage.local:9000?passphrase=first-phrase";
+    // Two that differ by their passphrase alone.
+    REQUIRE(live->saveStream({}, QStringLiteral("Hall"), QString::fromStdString(address))
+                .contains(QStringLiteral("key")));
+    REQUIRE(live->saveStream({}, QStringLiteral("Lobby"),
+                             QStringLiteral("srt://stage.local:9000?passphrase=second-phrase"))
+                .contains(QStringLiteral("key")));
+
+    seventhslide::remote::LibraryQuery q;
+    q.kind = "live-sources";
+    const auto page = fx.bridge.library_page(q);
+    CHECK(page.dump().find("-phrase") == std::string::npos);
+    const auto hall = row_where(page["rows"], "name", "Hall");
+    const auto lobby = row_where(page["rows"], "name", "Lobby");
+    CHECK(hall["id"] != lobby["id"]);
+
+    REQUIRE(fx.run(Command::LiveSourcePlay, {{"source", hall["id"]}}));
+    REQUIRE(receivers.last() != nullptr);
+    CHECK(receivers.last()->source_.url == address);
+    REQUIRE(fx.run(Command::RundownAddLiveSource, {{"source", hall["id"]}}));
+    CHECK(fx.titles().back() == "Hall");
+    for (const Section s : seventhslide::remote::all_sections()) {
+        CHECK(fx.bridge.section(s).dump().find("-phrase") == std::string::npos);
+    }
+    // One nobody saved is no source, though the address is right.
+    CHECK_FALSE(fx.run(Command::LiveSourcePlay, {{"source", "stream:srt://stage.local:9001"}}));
 }
 
 TEST_CASE("Bridge: a live source's still and a web page's are thumbnails",

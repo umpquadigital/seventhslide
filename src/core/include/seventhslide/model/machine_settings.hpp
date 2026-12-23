@@ -19,7 +19,7 @@
 namespace seventhslide::model {
 
 /// Whether the API listens (default off): the web remote and every program
-/// with a token. The key is from when the web remote was all it served.
+/// with a token.
 inline constexpr std::string_view k_setting_remote_enabled = "remote_enabled";
 /// Whether the API serves the web remote too (default on): its page, PIN
 /// sign-in, and a device with no token. Tokens work either way.

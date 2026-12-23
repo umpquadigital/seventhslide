@@ -29,10 +29,8 @@ using namespace bridge_internal;
 
 namespace {
 
-/// Whether switching ``dest`` to ``on`` would do anything for it. On again
-/// starts it anew, which on one that sends is a break in the picture, and one
-/// whose screen is away would go to another. One that should send and does
-/// not is started again: when it cannot be, setEnabled says why.
+/// Whether to switch ``dest`` to ``on``. One that is on is left alone, as
+/// starting it again breaks its picture, unless it should send and does not.
 bool switch_acts(const DestinationState& dest, bool on)
 {
     return dest.on != on
@@ -83,7 +81,7 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
         const auto* output = model::find_output_by_id(show.session().outputs(),
                                                       qs(a, "output").toStdString());
         if (output == nullptr) {
-            return refused(refusal::output_gone());
+            return not_found(refusal::output_gone());
         }
         return from_error(
             show.outputSettings()->setOutputOn(QString::fromStdString(output->name), on));
@@ -97,11 +95,14 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
         destinations->setLiveOn(on);
         return CommandResult::good();
     }
+    if (command != Command::DestinationSetOn) {
+        return refused(refusal::unknown_command());
+    }
     const QString id = qs(a, "destination");
     const auto states = destinations->states();
     const auto* dest = util::find_by(states, id, &DestinationState::id);
     if (dest == nullptr) {
-        return refused(refusal::destination_gone());
+        return not_found(refusal::destination_gone());
     }
     return switch_acts(*dest, on) ? from_error(destinations->setEnabled(id, on))
                                   : CommandResult::good();

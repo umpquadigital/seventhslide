@@ -58,21 +58,6 @@ QtObject {
         state.selectedTokenId = ""
     }
 
-    /// Make a token named ``name``, which may also run the show (``control``),
-    /// change services (``rundown``), change songs (``library``) and turn
-    /// outputs on and off (``setup``): ``{secret}`` or ``{error}``.
-    function makeToken(name, control, rundown, library, setup) {
-        const scopes = []
-        if (control)
-            scopes.push("control")
-        if (rundown)
-            scopes.push("rundown")
-        if (library)
-            scopes.push("library")
-        if (setup)
-            scopes.push("setup")
-        return state.remote.makeToken(name, scopes)
-    }
     function revokeSelected() {
         if (state.canRevokeSelected)
             state.revokeAsked(qsTr("Revoke “%1”? The program that uses it can no longer use the API, "

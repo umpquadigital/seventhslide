@@ -1370,6 +1370,10 @@ TEST_CASE("Streams are added by hand, kept with the library, edited and forgotte
     // the list and the service.
     const QString secret = QStringLiteral("rtsp://admin:hunter2@192.168.1.60/main");
     REQUIRE(live->saveStream({}, {}, secret).contains(QStringLiteral("key")));
+    // Another by the same name, which only its password tells apart.
+    const QString other = QStringLiteral("rtsp://admin:hunter3@192.168.1.60/main");
+    CHECK(live->saveStream({}, {}, other).contains(QStringLiteral("error")));
+    CHECK(live->saveStream({}, QStringLiteral("Other"), other).contains(QStringLiteral("key")));
     REQUIRE(add_live_source(*facade.library_show().rundown(), QStringLiteral("stream"), secret));
     CHECK_FALSE(rundown_titles(facade).last().contains(QStringLiteral("hunter2")));
     for (const auto& v : live->sources()) {

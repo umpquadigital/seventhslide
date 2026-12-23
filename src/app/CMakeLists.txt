@@ -167,10 +167,12 @@ set(SEVENTHSLIDE_APP_SOURCES
     qr_code.cpp
     qvariant_json.cpp
     session_remote_bridge.cpp
+    session_remote_bridge_library.cpp
     session_remote_bridge_mixer.cpp
     session_remote_bridge_outputs.cpp
     session_remote_bridge_services.cpp
     session_remote_bridge_songs.cpp
+    session_remote_bridge_web_pages.cpp
     show_events.cpp
     remote_controller.cpp
     sync_controller.cpp

@@ -127,30 +127,12 @@ TEST_CASE("Protocol: a command is a noun and a verb, and no argument has two nam
 
 TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
 {
-    // The scope boundary is the security boundary. These all exist on
-    // SessionFacade; none may be reachable from a phone on the LAN, by that
-    // name or by one made as this API's are.
-    for (const char* forbidden : {
-             "output.create", "output.delete", "output.update", "stack.create", "stack.delete",
-             "theme.update", "freeform.save", "webPage.goTo", "settings.update",
-             "deleteLibrarySong", "updateLibrarySong", "createLibrarySong",
-             "updateAppSettings", "createOutput", "deleteOutput",
-             "updateOutputSettings", "createTheme", "updateTheme", "deleteTheme",
-             "beginFreeformEdit", "saveFreeformEdit", "deleteItem",
-             "switchLibrary", "removeLibrary", "importSongs", "importBible",
-             "readSongFiles", "importReadSongs",
-             "createService", "setServiceTags", "renameServiceGroup", "deleteServiceGroup",
-             "deleteMediaFolder", "renameMediaFolder", "sendOutput",
-             "destination.create", "destination.delete", "destination.update",
-             // Every library tab's folder calls (FolderLibrary).
-             "createFolder", "renameFolder", "deleteFolder", "moveFolder", "moveItems",
-             "reorderItems", "reorderFolders", "deleteItem", "deleteItems", "duplicateItem",
-             "deleteSongs",
-             // The Browser and Live tabs are played, not edited; an address
-             // is typed on the console.
-             "savePage", "saveStream", "deleteStream", "addSourceToService", "webGoTo",
-         }) {
-        INFO("must not be whitelisted: " << forbidden);
+    // What the API leaves to the console, whatever a token's scopes.
+    for (const char* forbidden :
+         {"output.create", "output.delete", "output.update", "destination.create",
+          "destination.delete", "destination.update", "stack.create", "stack.delete",
+          "theme.update", "freeform.update", "settings.update", "webPage.goTo"}) {
+        INFO(forbidden);
         REQUIRE_FALSE(table_has(forbidden));
     }
 }
@@ -210,6 +192,8 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
     {
         CHECK(refused("slide.next", {{"side", "either"}})
               == "argument 'side' must be one of 'program', 'preview'");
+        CHECK(refused("stack.take", {{"stack", "main"}, {"transition", "cut"}, {"easing", "slow"}})
+              == "argument 'easing' must be one of 'ease_in_out', 'linear'");
         CHECK(refused("stack.clear", {{"stack", "main"}, {"side", "both"}})
               == "argument 'side' must be one of 'program', 'preview', 'either'");
         REQUIRE(protocol::dispatch(bridge, "stack.clear", {{"stack", "main"}, {"side", "either"}},
@@ -400,11 +384,8 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
     FakeBridge bridge;
 
     const auto hello = protocol::hello_frame("1a2b", std::chrono::seconds(10));
-    REQUIRE(hello.at("type") == "hello");
-    REQUIRE(hello.at("version") == 1);
-    REQUIRE(hello.at("boot") == "1a2b");
-    REQUIRE(hello.at("tickSec") == 10);
-    REQUIRE(hello.at("caps") == nlohmann::json::array());
+    REQUIRE(hello
+            == nlohmann::json{{"type", "hello"}, {"version", 1}, {"boot", "1a2b"}, {"tickSec", 10.0}});
     REQUIRE(protocol::tick_frame() == nlohmann::json{{"type", "tick"}});
 
     const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections(), 42);
@@ -428,6 +409,10 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
                               {"ok", false},
                               {"error", "nope"},
                               {"code", "refused"}});
+    CHECK(protocol::error_frame(ErrorCode::InvalidArgs, "malformed message")
+          == nlohmann::json{{"type", "error"},
+                            {"code", "invalid_args"},
+                            {"error", "malformed message"}});
 }
 
 TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")

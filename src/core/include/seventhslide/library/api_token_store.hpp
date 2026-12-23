@@ -16,10 +16,9 @@
 // each time it is asked about, so the tokens work once it is put right or
 // moved aside.
 //
-// When a token was last used changes in memory only (``note_used``) and is
-// written by ``save_last_used``, when the app quits, and with every make and
-// revoke: a program that sends a command a second would otherwise write the
-// file a second.
+// When a token was last used changes in memory only (``note_used``), and is
+// written when the app quits (``save_last_used``) and with every make and
+// revoke: a busy program would otherwise have the file written all the time.
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
@@ -58,8 +57,7 @@ struct ApiToken {
     /// characters, every one seen where it stands (``util::is_printable``:
     /// no control characters), and no other token's, whatever its case.
     std::string name;
-    /// ``read`` first, then those given of ``control``, ``rundown`` and
-    /// ``library``, in that order.
+    /// ``read``, then those given of the others, in the order above.
     std::vector<std::string> scopes;
     /// When it was made and last used, ISO 8601 in UTC; ``last_used`` empty
     /// when never.
@@ -99,11 +97,10 @@ public:
     /// one is, but not called damaged. Empty for any other.
     [[nodiscard]] const std::string& newer_refusal() const;
 
-    /// Make a token named ``name`` that may do ``scopes`` (any of
-    /// ``control`` and ``rundown``; ``read`` is always given), made at
-    /// ``now`` (ISO 8601, UTC), and write it. None when the name is not
-    /// one a token may have (``name_problem``), a scope is not one of these,
-    /// the file is refused or held, or the write fails.
+    /// Make a token named ``name`` that may do ``scopes`` (``read`` is
+    /// always given), made at ``now`` (ISO 8601, UTC), and write it. None
+    /// when the name is not one a token may have (``name_problem``), a scope
+    /// is not one of these, the file is refused or held, or the write fails.
     [[nodiscard]] std::optional<MadeToken> make(std::string_view name,
                                                 const std::vector<std::string>& scopes,
                                                 std::string now);

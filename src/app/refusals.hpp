@@ -113,6 +113,12 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That file is no longer in the library.");
 }
 
+/// An NDI source, a capture device or a saved stream.
+[[nodiscard]] inline QString live_source_gone()
+{
+    return QCoreApplication::translate("Refusal", "That live source is no longer there.");
+}
+
 /// A folder of one of the library's lists (songs, media, Freeform, pages).
 [[nodiscard]] inline QString folder_gone()
 {
@@ -189,6 +195,12 @@ namespace seventhslide::app::refusal {
 {
     return QCoreApplication::translate("Refusal",
                                        "That is not a place in a theme for a picture or a video.");
+}
+
+/// A command of the API that nothing here handles.
+[[nodiscard]] inline QString unknown_command()
+{
+    return QCoreApplication::translate("Refusal", "SeventhSlide does not know that command.");
 }
 
 /// A command given ids, of rows that are not all there any more.

@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -28,9 +29,8 @@ namespace seventhslide::remote::protocol {
 /// changing what it means, makes the next version.
 inline constexpr int k_api_version = 1;
 
-/// The largest message, frame or request body a client may send. The bundled
-/// client's largest is a few hundred bytes; the largest command any client
-/// may send is an array of uids, 35 bytes for each row of a service.
+/// The largest message, frame or request body a client may send: room for a
+/// long song's lyrics, or for the uid of every item of a long service.
 inline constexpr std::size_t k_max_client_message = std::size_t{64} * 1024;
 
 /// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
@@ -49,7 +49,7 @@ enum class Scope {
     Read,     ///< answers a question, or moves only the client's own tab
     Control,  ///< runs the show
     Rundown,  ///< changes services and their rundowns
-    Library,  ///< changes the library's songs
+    Library,  ///< changes the library's songs and web pages
     Setup,    ///< turns outputs, their destinations and Live on and off
 };
 
@@ -150,12 +150,19 @@ struct EventSpec {
 /// /api/v1/schema answers and docs/API.md's tables are generated from.
 [[nodiscard]] nlohmann::json schema();
 
-/// Look up, validate, and run one command. Rejects unknown names. Never
-/// throws: a bridge that throws is reported as a failed command.
+/// Why whoever sent this command, with these valid arguments, may not run it;
+/// empty when they may.
+using Refusal = std::function<std::string(const CommandSpec& spec, const nlohmann::json& args)>;
+
+/// Run one command. In order: a name the table lacks is ``unknown_command``,
+/// arguments the command does not take ``invalid_args``, and what ``refusal``
+/// turns down ``forbidden``. Never throws: a bridge that throws is reported as
+/// a failed command.
 [[nodiscard]] Dispatch dispatch(IRemoteBridge& bridge,
                                 std::string_view name,
                                 const nlohmann::json& args,
-                                View& view);
+                                View& view,
+                                const Refusal& refusal = {});
 
 // --- client -> server frames ---
 
@@ -222,7 +229,8 @@ struct Subscription {
 [[nodiscard]] nlohmann::json result_body(const CommandResult& result);
 /// The same, as the answer to the cmd message ``id``.
 [[nodiscard]] nlohmann::json ack_frame(const std::string& id, const CommandResult& result);
-[[nodiscard]] nlohmann::json error_frame(std::string_view text);
+/// What the client sent is no message to act on: ``code``, and ``why``.
+[[nodiscard]] nlohmann::json error_frame(ErrorCode code, std::string_view why);
 /// ``event``, raised with ``data``, as a client that listens for it hears it.
 [[nodiscard]] nlohmann::json event_frame(Event event, const nlohmann::json& data);
 

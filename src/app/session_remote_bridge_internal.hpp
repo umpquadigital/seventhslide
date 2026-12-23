@@ -4,13 +4,13 @@
 // read, how an answer is given, and the names records have on the wire.
 // Included by session_remote_bridge*.cpp alone.
 
+#include "live_library_controller.hpp"
 #include "session_facade.hpp"
 
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/live_source.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <nlohmann/json.hpp>
@@ -165,32 +165,28 @@ inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
     return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
 }
 
-/// Whether the library has a file of ``kind`` named ``args["filename"]``. The
-/// controllers play or add any name, for the console only names files it
-/// lists.
-inline bool in_library(SessionFacade& facade, db::MediaKind kind, const nlohmann::json& args)
+/// The live source the API names ``id`` (model::live_source_id); none for what
+/// is no id, or a stream that is not saved. Any other kind need not be there
+/// now: it shows when it comes.
+inline std::optional<model::LiveSource> source_named(SessionFacade& facade, std::string_view id)
 {
-    auto* repo = facade.media_repo();
-    return repo != nullptr && repo->get_file(kind, qs(args, "filename").toStdString()).has_value();
-}
-
-/// A live source as the controllers know it.
-struct LiveSourceName {
-    QString kind;
-    QString name;  ///< or a stream's address
-};
-
-/// The live source ``args["source"]`` names by its key
-/// (model::live_source_key): the kind, a colon, and the name. None for what is
-/// no key.
-inline std::optional<LiveSourceName> source_arg(const nlohmann::json& args)
-{
-    const QString key = qs(args, "source");
-    const auto colon = key.indexOf(QLatin1Char(':'));
-    if (colon <= 0) {
+    const auto colon = id.find(':');
+    if (colon == std::string_view::npos) {
         return std::nullopt;
     }
-    return LiveSourceName{key.left(colon), key.mid(colon + 1)};
+    if (id.substr(0, colon) == model::k_live_kind_stream) {
+        return facade.liveLibrary()->stream_by_id(id);
+    }
+    // Empty for a kind there is not.
+    auto source = model::live_source_from_item_data(model::live_item_data(
+        {std::string(id.substr(0, colon)), std::string(id.substr(colon + 1)), {}}));
+    return source.empty() ? std::nullopt : std::optional(std::move(source));
+}
+
+/// ``source``'s name as the controllers take it: a stream's is its address.
+inline QString controller_name(const model::LiveSource& source)
+{
+    return QString::fromStdString(source.url.empty() ? source.name : source.url);
 }
 
 /// A command the remote refused, and why (the phone shows it as it is).
@@ -199,11 +195,18 @@ inline CommandResult refused(const QString& why)
     return CommandResult::fail(why.toStdString());
 }
 
-/// Facade calls that answer bool: false means "the session refused", for
-/// ``why``.
-inline CommandResult from_bool(bool ok, const QString& why)
+/// A command that named something that is not there.
+inline CommandResult not_found(const QString& why)
 {
-    return ok ? CommandResult::good() : refused(why);
+    return CommandResult::fail(why.toStdString(), remote::ErrorCode::NotFound);
+}
+
+/// Facade calls that answer bool: false means "the session refused", for
+/// ``why``, or something went wrong (``code``).
+inline CommandResult from_bool(bool ok, const QString& why,
+                               remote::ErrorCode code = remote::ErrorCode::Refused)
+{
+    return ok ? CommandResult::good() : CommandResult::fail(why.toStdString(), code);
 }
 
 /// Facade calls that answer an error string, empty on success.

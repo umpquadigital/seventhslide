@@ -84,16 +84,18 @@ public:
     /// go of those no longer here.
     void refresh_songs(const std::set<std::string>& uids);
 
-    /// Create a service dated now, which opens (``serviceCreated``) unless
-    /// ``open`` is false: then no show changes. Its id
+    /// Create a service dated now, which opens (``serviceCreated``). Its id
     /// once it is made, even if it could not then be opened; -1 when it could
     /// not be made: no library, a blank name, or a failure, which
     /// ``errorOccurred`` reports.
-    Q_INVOKABLE qint64 createService(const QString& name, bool open = true);
+    Q_INVOKABLE qint64 createService(const QString& name);
+    /// Create a service dated now, and do not open it. Its id; -1 with no
+    /// library or a blank name. Throws when it cannot be written.
+    [[nodiscard]] qint64 create_service(const QString& name);
 
     /// Make a copy of service ``service_id`` called ``name``, dated now, with
-    /// everything it holds. It does not open. Its id; -1 when there is no
-    /// such service or it could not be made, which ``errorOccurred`` reports.
+    /// everything it holds, and do not open it. Its id; -1 when there is no
+    /// such service. Throws when it cannot be written.
     [[nodiscard]] qint64 duplicate_service(qint64 service_id, const QString& name);
 
     /// Change service ``service_id``: ``change`` holds any of ``name`` (not

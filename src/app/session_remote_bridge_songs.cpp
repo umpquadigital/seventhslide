@@ -144,15 +144,8 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
     case Command::RundownUpdateSong: {
         auto& show = facade_.library_show();
         auto* rundown = show.rundown();
-        if (!rundown->is_open()) {
-            return refused(refusal::no_service_open());
-        }
         const auto& items = show.session().service_items();
-        const int row = item_row(ids, items, a);
-        if (row < 0) {
-            return refused(refusal::service_item_gone());
-        }
-        const auto& item = items[static_cast<std::size_t>(row)];
+        const auto& item = items[static_cast<std::size_t>(item_row(ids, items, a))];
         if (item.item_type != model::k_item_type_song) {
             return refused(refusal::not_a_song());
         }
@@ -169,7 +162,7 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
     }
 
     default:
-        return refused(tr("SeventhSlide does not know that command."));
+        return refused(refusal::unknown_command());
     }
 }
 

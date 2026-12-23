@@ -138,6 +138,9 @@ public:
     /// names no source.
     [[nodiscard]] std::optional<nlohmann::json> item_data(const QString& kind,
                                                           const QString& name) const;
+    /// The saved stream the API names ``id`` (model::live_source_id); none for
+    /// one that is not saved.
+    [[nodiscard]] std::optional<model::LiveSource> stream_by_id(std::string_view id) const;
 
     // --- streams added by hand ---
     /// The address ``text`` stands for, as it would be saved; empty when it
