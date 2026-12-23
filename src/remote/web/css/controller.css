@@ -21,8 +21,7 @@
 }
 .ctrl-head-tools { flex-shrink: 0; display: flex; align-items: center; gap: 6px; position: relative; }
 .ctrl-menu { top: calc(100% + 4px); right: 0; min-width: 240px; }
-.ctrl-menu input[type="number"] {
-  width: 52px;
+.ctrl-menu input[type="number"], .stepper input[type="number"] {
   height: var(--control-h);
   border: 1px solid var(--control-edge);
   border-radius: var(--radius-small);
@@ -31,7 +30,11 @@
   font-size: var(--font-body);
   text-align: center;
 }
-.ctrl-menu input[type="number"]:focus { outline: none; border-color: var(--focus-edge); }
+.ctrl-menu input[type="number"]:focus, .stepper input[type="number"]:focus {
+  outline: none;
+  border-color: var(--focus-edge);
+}
+.ctrl-menu input[type="number"] { width: 52px; }
 .menu-unit { color: var(--text-faint); font-size: var(--font-small); }
 
 /* --- Stack strip ------------------------------------------------------------
@@ -68,7 +71,7 @@
   font-size: var(--font-small);
   white-space: nowrap;
 }
-.stack-tab.is-active {
+.stack-tab.is-active, .stack-more-btn.is-lit {
   background: linear-gradient(var(--btn-neutral-top), var(--btn-neutral-bot));
   border-color: var(--btn-edge);
   color: var(--text-strong);
@@ -111,12 +114,6 @@
 .stack-more { position: relative; flex-shrink: 0; display: flex; }
 .stack-more-btn { justify-content: center; width: 80px; gap: 5px; color: var(--glyph-ink); }
 .stack-more-btn .ic { width: 10px; height: 10px; }
-.stack-more-btn.is-lit {
-  background: linear-gradient(var(--btn-neutral-top), var(--btn-neutral-bot));
-  border-color: var(--btn-edge);
-  color: var(--text-strong);
-  font-weight: 600;
-}
 .stack-more-btn.is-lit::after {
   content: '';
   position: absolute;
@@ -190,20 +187,9 @@
 /* The Fade's length: typed, or a tenth of a second at a time. */
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper .btn { width: 28px; padding: 0; font-size: var(--font-ui); }
-.stepper input[type="number"] {
-  width: 56px;
-  height: var(--control-h);
-  border: 1px solid var(--control-edge);
-  border-radius: var(--radius-small);
-  background: var(--field-face);
-  color: var(--search-ink);
-  font-size: var(--font-body);
-  text-align: center;
-  -moz-appearance: textfield;
-}
+.stepper input[type="number"] { width: 56px; -moz-appearance: textfield; }
 .stepper input[type="number"]::-webkit-inner-spin-button,
 .stepper input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.stepper input[type="number"]:focus { outline: none; border-color: var(--focus-edge); }
 /* The take will not show: the stack is frozen. Under Transition, which it
    does not move. */
 .take-held {
