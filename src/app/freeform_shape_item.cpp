@@ -23,50 +23,13 @@ FreeformShapeItem::FreeformShapeItem(QQuickItem* parent)
     setAntialiasing(true);
     // Shapes are decoration; clicks belong to the canvas' hit-testing layer.
     setAcceptedMouseButtons(Qt::NoButton);
-}
-
-template <typename T>
-void FreeformShapeItem::assign(T& slot, const T& value)
-{
-    if (slot == value) {
-        return;
-    }
-    slot = value;
-    emit shapeChanged();
-    update();
+    connect(this, &FreeformShapeItem::shapeChanged, this, [this] { update(); });
 }
 
 void FreeformShapeItem::connect_session(SessionFacade& session)
 {
     keep(connect(session.media(), &MediaController::filesArrived, this, [this] { update(); }));
 }
-
-void FreeformShapeItem::setKind(const QString& kind) { assign(kind_, kind); }
-void FreeformShapeItem::setFillPictureFile(const QString& file) { assign(fill_picture_file_, file); }
-void FreeformShapeItem::setFillPictureFit(const QString& fit) { assign(fill_picture_fit_, fit); }
-void FreeformShapeItem::setFill(const QString& fill) { assign(fill_, fill); }
-void FreeformShapeItem::setFillKind(const QString& kind) { assign(fill_kind_, kind); }
-void FreeformShapeItem::setStroke(const QString& stroke) { assign(stroke_, stroke); }
-void FreeformShapeItem::setDash(const QString& dash) { assign(dash_, dash); }
-void FreeformShapeItem::setEffects(const QVariantMap& effects) { assign(effects_, effects); }
-void FreeformShapeItem::setStrokeWidth(qreal width) { assign(stroke_width_, width); }
-void FreeformShapeItem::setScaleFactor(qreal factor) { assign(scale_factor_, factor); }
-void FreeformShapeItem::setCorner(qreal value) { assign(corner_, value); }
-void FreeformShapeItem::setPoints(int value) { assign(points_, value); }
-void FreeformShapeItem::setInner(qreal value) { assign(inner_, value); }
-void FreeformShapeItem::setHead(qreal value) { assign(head_, value); }
-void FreeformShapeItem::setThickness(qreal value) { assign(thickness_, value); }
-void FreeformShapeItem::setPadding(qreal value) { assign(padding_, value); }
-void FreeformShapeItem::setGradientKind(const QString& value) { assign(gradient_kind_, value); }
-void FreeformShapeItem::setGradientAngle(qreal value) { assign(gradient_angle_, value); }
-void FreeformShapeItem::setGradientCenterX(qreal value) { assign(gradient_center_x_, value); }
-void FreeformShapeItem::setGradientCenterY(qreal value) { assign(gradient_center_y_, value); }
-void FreeformShapeItem::setGradientFrom(const QString& value) { assign(gradient_from_, value); }
-void FreeformShapeItem::setGradientTo(const QString& value) { assign(gradient_to_, value); }
-void FreeformShapeItem::setPath(const QVariantList& value) { assign(path_, value); }
-void FreeformShapeItem::setClosed(bool value) { assign(closed_, value); }
-void FreeformShapeItem::setLineStart(const QString& value) { assign(line_start_, value); }
-void FreeformShapeItem::setLineEnd(const QString& value) { assign(line_end_, value); }
 
 void FreeformShapeItem::paint(QPainter* painter)
 {

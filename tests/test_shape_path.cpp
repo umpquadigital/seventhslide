@@ -352,9 +352,9 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(100);
     item.setHeight(100);
-    item.setKind(QStringLiteral("ellipse"));
-    item.setFill(QStringLiteral("rgba(255,0,0,1)"));
-    item.setStrokeWidth(0);
+    REQUIRE(item.setProperty("kind", QStringLiteral("ellipse")));
+    REQUIRE(item.setProperty("fill", QStringLiteral("rgba(255,0,0,1)")));
+    REQUIRE(item.setProperty("strokeWidth", 0));
 
     QImage img(100, 100, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::black);
@@ -367,7 +367,7 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
     REQUIRE(qRed(img.pixel(2, 2)) < 40);
 
     // A rectangle of the same box covers the corner the ellipse missed.
-    item.setKind(QStringLiteral("rectangle"));
+    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
     img.fill(Qt::black);
     {
         QPainter painter(&img);
@@ -383,11 +383,11 @@ TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(200);
     item.setHeight(100);
-    item.setKind(QStringLiteral("rectangle"));
-    item.setFill(QStringLiteral("#0000ff"));
-    item.setStroke(QStringLiteral("#ff0000"));
-    item.setStrokeWidth(6);
-    item.setPadding(10);
+    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
+    REQUIRE(item.setProperty("fill", QStringLiteral("#0000ff")));
+    REQUIRE(item.setProperty("stroke", QStringLiteral("#ff0000")));
+    REQUIRE(item.setProperty("strokeWidth", 6));
+    REQUIRE(item.setProperty("padding", 10));
 
     const auto painted = [&item] {
         QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
@@ -410,11 +410,11 @@ TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][
     CHECK(red_along_top(painted()) == 160);
 
     // None: the colour stays on the item, nothing fills.
-    item.setFillKind(QStringLiteral("none"));
+    REQUIRE(item.setProperty("fillKind", QStringLiteral("none")));
     CHECK(qBlue(painted().pixel(100, 50)) < 40);
-    CHECK(item.fill() == QStringLiteral("#0000ff"));
+    CHECK(item.property("fill").toString() == QStringLiteral("#0000ff"));
 
-    item.setDash(QStringLiteral("dash"));
+    REQUIRE(item.setProperty("dash", QStringLiteral("dash")));
     const int dashed = red_along_top(painted());
     CHECK(dashed > 40);
     CHECK(dashed < 150);
@@ -427,10 +427,10 @@ TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]
     seventhslide::app::FreeformShapeItem item;
     item.setWidth(120);
     item.setHeight(120);
-    item.setKind(QStringLiteral("rectangle"));
-    item.setFill(QStringLiteral("#ff0000"));
-    item.setStrokeWidth(0);
-    item.setPadding(10);
+    REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
+    REQUIRE(item.setProperty("fill", QStringLiteral("#ff0000")));
+    REQUIRE(item.setProperty("strokeWidth", 0));
+    REQUIRE(item.setProperty("padding", 10));
 
     QImage img(120, 120, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::black);
@@ -452,11 +452,11 @@ TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shap
         seventhslide::app::FreeformShapeItem item;
         item.setWidth(200);
         item.setHeight(200);
-        item.setKind(QStringLiteral("rectangle"));
-        item.setFill(QStringLiteral("none"));
-        item.setStroke(QStringLiteral("#ff0000"));
-        item.setStrokeWidth(20);
-        item.setScaleFactor(scale);
+        REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
+        REQUIRE(item.setProperty("fill", QStringLiteral("none")));
+        REQUIRE(item.setProperty("stroke", QStringLiteral("#ff0000")));
+        REQUIRE(item.setProperty("strokeWidth", 20));
+        REQUIRE(item.setProperty("scaleFactor", scale));
 
         QImage img(200, 200, QImage::Format_ARGB32_Premultiplied);
         img.fill(Qt::black);

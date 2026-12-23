@@ -644,8 +644,8 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
     window.setColor(Qt::black);
     auto* picture = new CountedPicture(window.contentItem());
     picture->setSize(QSizeF(64, 36));
-    picture->setFit(QStringLiteral("fill"));
-    picture->setFilename(QStringLiteral("late.png"));
+    REQUIRE(picture->setProperty("fit", QStringLiteral("fill")));
+    REQUIRE(picture->setProperty("filename", QStringLiteral("late.png")));
     window.show();
     const auto shown = [&] {
         const QImage image = window.grabWindow();
