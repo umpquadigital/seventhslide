@@ -24,33 +24,24 @@ void shift_map_insert_slide(Deck& deck, int index)
 
 void shift_map_delete_slide(Deck& deck, int index)
 {
-    const int last = std::max(0, deck.slide_count() - 1);
     for (int& v : deck.line_to_slide) {
         if (v == index) {
             v = std::max(0, index - 1);
         } else if (v > index) {
             --v;
         }
-        if (v > last) {
-            v = last;
-        }
     }
 }
 
+/// Put the cues in ``new_order``, which holds each one's index once.
 void permute_cues(Document& doc, const std::vector<int>& new_order)
 {
     const int n = static_cast<int>(doc.cues.size());
-    if (static_cast<int>(new_order.size()) != n) {
-        return;
-    }
     // Each cue's section where it was.
     const auto sections = cue_sections(doc.cues).cue_section;
     std::vector<Cue> next(static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i) {
         const int old = new_order[static_cast<std::size_t>(i)];
-        if (old < 0 || old >= n) {
-            return;
-        }
         next[static_cast<std::size_t>(i)] = std::move(doc.cues[static_cast<std::size_t>(old)]);
     }
     doc.cues = std::move(next);

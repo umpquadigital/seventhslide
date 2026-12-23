@@ -337,28 +337,15 @@ OverlayScene build_overlay_scene(
             }
             model::RichLine out;
             out.reserve(ln.size());
-            std::string joined;
             for (const auto& sp : ln) {
                 model::TextSpan run = sp;
                 if (run.style.size_pct <= 0) {
                     run.style.size_pct = 100;
                 }
-                const auto first = out.size();
                 append_filled(out, run, token_values);
-                for (auto i = first; i < out.size(); ++i) {
-                    joined += out[i].text;
-                }
             }
-            if (!value_nonempty(joined)) {
+            if (!value_nonempty(model::plain_text(out))) {
                 continue;
-            }
-            if (out.empty()) {
-                model::TextSpan run;
-                run.text = joined;
-                if (!ln.empty()) {
-                    run.style = ln.front().style;
-                }
-                out.push_back(std::move(run));
             }
             ob.lines.push_back(std::move(out));
         }
