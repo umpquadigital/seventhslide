@@ -341,9 +341,10 @@ bool FetchTable::stopped(const std::string& library, Owner by, const std::string
     if (a == nullptr) {
         return false;
     }
+    const auto all_stop = flag(Said::Refused) | (in_turn ? 0U : flag(Said::NotYet));
     bool missing = false;
     for (auto it = a->said.lower_bound(prefix); it != a->said.end() && it->first.starts_with(prefix); ++it) {
-        if ((it->second & (flag(Said::Refused) | flag(Said::NotYet))) != 0) {
+        if ((it->second & all_stop) != 0) {
             return true;
         }
         missing = missing || (it->second & (flag(Said::Missing) | flag(Said::Unanswered))) != 0;

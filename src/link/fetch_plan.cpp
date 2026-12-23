@@ -119,7 +119,14 @@ WantPlan plan(const PlanAsk& ask)
                 from = std::max(from, ask.there.let_go(machine) + 1);
             }
             for (auto n = from; n <= last && !full(); ++n) {
-                if ((mine != nullptr && std::ranges::binary_search(*mine, n)) || skip(item(key, machine, n))) {
+                if (mine != nullptr && std::ranges::binary_search(*mine, n)) {
+                    continue;
+                }
+                const auto name = item(key, machine, n);
+                if (in_turn && (table.said(uid, ask.by, name) & FetchTable::flag(FetchTable::Said::NotYet)) != 0) {
+                    break;  // nor any after it, till it is let in
+                }
+                if (skip(name)) {
                     continue;
                 }
                 if (kind == sync::Numbered::Changes && !ask.may_count(machine, n)) {

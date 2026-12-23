@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <system_error>
 #include <utility>
 
@@ -83,6 +84,22 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
     }
 }
 
+void Peer::not_let_in(const std::string& uid, const std::string& name, const sync::MemberList& by)
+{
+    const auto* lib = library(uid);
+    if (lib == nullptr) {
+        return;
+    }
+    const auto read = members(*lib);
+    if (read.now() == nullptr) {
+        // Not known whether it is still that one: nothing is recorded, and
+        // it is asked for again once the list can be read.
+        undecide(uid);
+    } else if (by.now() != nullptr && by.entries() == read.entries()) {
+        fetches_.say(uid, this, name, FetchTable::Said::NotYet);
+    }
+}
+
 void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
                       std::function<void(sync::SyncStore&)> keep, bool shared_log)
 {
@@ -95,15 +112,20 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
     // long, or pauses: the link's once it is gone (``FetchTable::release_all``).
     fetches_.move(lib.uid, name, this, FetchTable::Stage::Storing, shared_.now());
     // Gated by the list as the worker reads it: by every entry put before
-    // this one, through any connection.
+    // this one, through any connection. ``by``: that list.
+    auto by = std::make_shared<sync::MemberList>();
     lib.files->put(
         [uid = lib.uid, machine = lib.machine, vouches = lib.vouches, check = std::move(check),
-         keep = std::move(keep)](sync::SyncStore& store) {
-            return put([&] { return gate_of(machine, vouches.get(), sync::member_list(store, uid)); }, check,
-                       [&](const sync::Gate&) { keep(store); });
+         keep = std::move(keep), by](sync::SyncStore& store) {
+            return put(
+                [&] {
+                    *by = sync::member_list(store, uid);
+                    return gate_of(machine, vouches.get(), *by);
+                },
+                check, [&](const sync::Gate&) { keep(store); });
         },
         &shared_.context,
-        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log](const Taken& taken) {
+        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log, by](const Taken& taken) {
             shared->fetches.stored(uid, name);
             // This connection is gone, or shares the library no more.
             if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
@@ -126,6 +148,8 @@ void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::fu
                     } else {
                         store_changed(uid);
                     }
+                } else if (taken.put == Put::NotYet) {
+                    not_let_in(uid, name, *by);
                 } else {
                     not_taken(uid, name, taken);
                 }
