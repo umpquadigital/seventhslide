@@ -24,7 +24,8 @@
 //
 // Tests hold the schema to these lists: every table is in ``k_sync_tables``,
 // every ``Record`` table has its uid, every table that syncs marks the outbox,
-// and every foreign key is in ``k_sync_references``. A new table or reference
+// every foreign key is in ``k_sync_references``, and every column that holds
+// JSON is in ``k_sync_json_columns``. A new table, reference or JSON column
 // therefore has to say how it syncs.
 //
 // The same Bible imported on two computers is two records, as anything
@@ -139,6 +140,10 @@ struct SyncReference {
     /// in it ("data.songs"), or the setting's key.
     std::string_view field;
     std::string_view target;
+    /// The row goes with the row it names, its *owner*: it is shown only where
+    /// its owner is, and deleting the owner takes it too. Every reference in a
+    /// column of its own is one; a reference inside JSON only names.
+    bool owner = false;
     /// Anywhere but a column of its own: no foreign key guards it, and only
     /// the rows the note names hold it.
     RefIn in = RefIn::Column;
@@ -147,31 +152,31 @@ struct SyncReference {
 
 inline constexpr std::array k_sync_references = {
     // Foreign keys.
-    SyncReference{"service_items", "service_id", "services"},
-    SyncReference{"freeform_folders", "parent_id", "freeform_folders"},
-    SyncReference{"freeform_items", "folder_id", "freeform_folders"},
-    SyncReference{"web_folders", "parent_id", "web_folders"},
-    SyncReference{"web_pages", "folder_id", "web_folders"},
-    SyncReference{"image_folders", "parent_id", "image_folders"},
-    SyncReference{"image_folder_items", "folder_id", "image_folders"},
-    SyncReference{"video_folders", "parent_id", "video_folders"},
-    SyncReference{"video_folder_items", "folder_id", "video_folders"},
-    SyncReference{"audio_folders", "parent_id", "audio_folders"},
-    SyncReference{"audio_folder_items", "folder_id", "audio_folders"},
-    SyncReference{"verses", "bible_id", "bibles"},
-    SyncReference{"signage_outputs", "program_id", "signage_programs"},
-    SyncReference{"signage_entries", "program_id", "signage_programs"},
-    SyncReference{"signage_routes", "program_id", "signage_programs"},
-    SyncReference{"signage_routes", "output_id", "signage_outputs"},
-    SyncReference{"signage_sources", "program_id", "signage_programs"},
+    SyncReference{"service_items", "service_id", "services", true},
+    SyncReference{"freeform_folders", "parent_id", "freeform_folders", true},
+    SyncReference{"freeform_items", "folder_id", "freeform_folders", true},
+    SyncReference{"web_folders", "parent_id", "web_folders", true},
+    SyncReference{"web_pages", "folder_id", "web_folders", true},
+    SyncReference{"image_folders", "parent_id", "image_folders", true},
+    SyncReference{"image_folder_items", "folder_id", "image_folders", true},
+    SyncReference{"video_folders", "parent_id", "video_folders", true},
+    SyncReference{"video_folder_items", "folder_id", "video_folders", true},
+    SyncReference{"audio_folders", "parent_id", "audio_folders", true},
+    SyncReference{"audio_folder_items", "folder_id", "audio_folders", true},
+    SyncReference{"verses", "bible_id", "bibles", true},
+    SyncReference{"signage_outputs", "program_id", "signage_programs", true},
+    SyncReference{"signage_entries", "program_id", "signage_programs", true},
+    SyncReference{"signage_routes", "program_id", "signage_programs", true},
+    SyncReference{"signage_routes", "output_id", "signage_outputs", true},
+    SyncReference{"signage_sources", "program_id", "signage_programs", true},
     // Inside JSON.
-    SyncReference{"service_items", "data.also_play", "service_items", RefIn::JsonList,
+    SyncReference{"service_items", "data.also_play", "service_items", false, RefIn::JsonList,
                   "the rows that go live with it (model::service_item_also_play)"},
-    SyncReference{"style_profiles", "data.songs", "songs", RefIn::JsonKeys,
+    SyncReference{"style_profiles", "data.songs", "songs", false, RefIn::JsonKeys,
                   "each song's theme map, keyed by song id (style_profiles.cpp)"},
-    SyncReference{"style_profiles", "data.song_verse_orders", "songs", RefIn::JsonKeys,
+    SyncReference{"style_profiles", "data.song_verse_orders", "songs", false, RefIn::JsonKeys,
                   "each song's verse order, keyed by song id (style_profiles.cpp)"},
-    SyncReference{"app_settings", "active_profile_id", "style_profiles", RefIn::Setting,
+    SyncReference{"app_settings", "active_profile_id", "style_profiles", false, RefIn::Setting,
                   "the value of that setting (k_active_profile_setting)"},
 };
 
@@ -274,6 +279,41 @@ inline constexpr std::array k_sync_word_lists = {
     SyncWordList{"services", "tags"},
     SyncWordList{"freeform_items", "tags"},
     SyncWordList{"songs", "topics"},
+};
+
+/// A column whose text is JSON, as every list of words (``k_sync_word_lists``)
+/// is too. Written another way (a space, the order of an object's members) it
+/// says the same, so two values are the same when their JSON is; one that does
+/// not parse is compared as text. The schema says only TEXT: a test fills every
+/// text column through the repositories and holds this list to what it finds.
+struct SyncJsonColumn {
+    std::string_view table;
+    std::string_view column;
+};
+
+inline constexpr std::array k_sync_json_columns = {
+    SyncJsonColumn{"songs", "authors"},
+    SyncJsonColumn{"songs", "songbooks"},
+    SyncJsonColumn{"songs", "theme_map"},
+    SyncJsonColumn{"services", "theme_map"},
+    SyncJsonColumn{"services", "audio_fades"},
+    SyncJsonColumn{"service_items", "data"},
+    SyncJsonColumn{"freeform_items", "document"},
+    SyncJsonColumn{"style_profiles", "data"},
+    SyncJsonColumn{"app_settings", "value"},
+    SyncJsonColumn{"outputs", "data"},
+    SyncJsonColumn{"audio_files", "audio_fades"},
+    SyncJsonColumn{"signage_programs", "stacks"},
+    SyncJsonColumn{"signage_programs", "stack_type_defaults"},
+    SyncJsonColumn{"signage_programs", "stack_loops"},
+    SyncJsonColumn{"signage_programs", "theme_priority"},
+    SyncJsonColumn{"signage_programs", "mix"},
+    SyncJsonColumn{"signage_outputs", "data"},
+    SyncJsonColumn{"signage_entries", "data"},
+    SyncJsonColumn{"signage_machines", "hardware"},
+    SyncJsonColumn{"signage_destinations", "data"},
+    SyncJsonColumn{"signage_sources", "data"},
+    SyncJsonColumn{"signage_sends", "edition"},
 };
 
 /// A table whose records keep both versions when changed differently on two
@@ -512,7 +552,9 @@ inline constexpr auto k_sync_parts = [] {
 /// The tables whose records name no other: what they hold is a copy, not a
 /// use. A Send holds the program it sent as it was then; were its uids names,
 /// a program, output or entry deleted would come back with any Send of it
-/// (``SyncEngine::bring_back_used``).
+/// (``SyncEngine::bring_back_used``). A record of one is also never edited,
+/// belongs to no other, is named by none, and has a uid no other record ever
+/// takes: once deleted, nothing can bring it back.
 inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signage_sends"};
 
 /// Whether ``table``'s records name others (``db::names_in``).
@@ -546,6 +588,18 @@ inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signag
         }
     }
     return false;
+}
+
+/// Whether ``table``'s ``column`` holds JSON (``k_sync_json_columns``), a list
+/// of words included.
+[[nodiscard]] constexpr bool is_json_column(std::string_view table, std::string_view column)
+{
+    for (const auto& j : k_sync_json_columns) {
+        if (j.table == table && j.column == column) {
+            return true;
+        }
+    }
+    return is_word_list(table, column);
 }
 
 /// Whether ``table``'s ``field``, changed on two computers at once, takes the
