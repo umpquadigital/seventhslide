@@ -65,6 +65,31 @@ constexpr ShapeKind k_box_kinds[] = {
     return n;
 }
 
+/// ``item`` painted at its own size, on black.
+[[nodiscard]] QImage painted(seventhslide::app::FreeformShapeItem& item)
+{
+    QImage img(static_cast<int>(item.width()), static_cast<int>(item.height()),
+               QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::black);
+    {
+        QPainter painter(&img);
+        item.paint(&painter);
+    }
+    return img;
+}
+
+/// How many pixels are red, and how many not, along the top edge of a 180x80
+/// box set 10 in from the image's corner, but for 10 at each end.
+[[nodiscard]] std::pair<int, int> red_along_top(const QImage& img)
+{
+    int lit = 0;
+    int dark = 0;
+    for (int x = 20; x < 180; ++x) {
+        (qRed(img.pixel(x, 10)) > 128 ? lit : dark) += 1;
+    }
+    return {lit, dark};
+}
+
 } // namespace
 
 TEST_CASE("shape kind ids round-trip", "[geom][shape]")
@@ -265,14 +290,6 @@ TEST_CASE("A fill of kind none paints only the line, and a dashed line leaves ga
                                                   line);
         return img;
     };
-    const auto red_along_top = [](const QImage& img) {
-        int lit = 0;
-        int dark = 0;
-        for (int x = 20; x < 180; ++x) {
-            (qRed(img.pixel(x, 10)) > 128 ? lit : dark) += 1;
-        }
-        return std::pair{lit, dark};
-    };
 
     Fill fill;
     fill.color = "#0000ff";
@@ -356,24 +373,14 @@ TEST_CASE("FreeformShapeItem paints the selected kind", "[app][shape]")
     REQUIRE(item.setProperty("fill", QStringLiteral("rgba(255,0,0,1)")));
     REQUIRE(item.setProperty("strokeWidth", 0));
 
-    QImage img(100, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    {
-        QPainter painter(&img);
-        item.paint(&painter);
-    }
-    REQUIRE(qRed(img.pixel(50, 50)) > 200);
+    const QImage ellipse = painted(item);
+    REQUIRE(qRed(ellipse.pixel(50, 50)) > 200);
     // Outside the ellipse, inside the box.
-    REQUIRE(qRed(img.pixel(2, 2)) < 40);
+    REQUIRE(qRed(ellipse.pixel(2, 2)) < 40);
 
     // A rectangle of the same box covers the corner the ellipse missed.
     REQUIRE(item.setProperty("kind", QStringLiteral("rectangle")));
-    img.fill(Qt::black);
-    {
-        QPainter painter(&img);
-        item.paint(&painter);
-    }
-    REQUIRE(qRed(img.pixel(2, 2)) > 200);
+    REQUIRE(qRed(painted(item).pixel(2, 2)) > 200);
 }
 
 TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][shape]")
@@ -389,33 +396,16 @@ TEST_CASE("FreeformShapeItem takes the fill's kind and the line's dash", "[app][
     REQUIRE(item.setProperty("strokeWidth", 6));
     REQUIRE(item.setProperty("padding", 10));
 
-    const auto painted = [&item] {
-        QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        item.paint(&painter);
-        return img;
-    };
-    const auto red_along_top = [](const QImage& img) {
-        int lit = 0;
-        for (int x = 20; x < 180; ++x) {
-            if (qRed(img.pixel(x, 10)) > 128) {
-                ++lit;
-            }
-        }
-        return lit;
-    };
-
-    CHECK(qBlue(painted().pixel(100, 50)) > 200);
-    CHECK(red_along_top(painted()) == 160);
+    CHECK(qBlue(painted(item).pixel(100, 50)) > 200);
+    CHECK(red_along_top(painted(item)).first == 160);
 
     // None: the colour stays on the item, nothing fills.
     REQUIRE(item.setProperty("fillKind", QStringLiteral("none")));
-    CHECK(qBlue(painted().pixel(100, 50)) < 40);
+    CHECK(qBlue(painted(item).pixel(100, 50)) < 40);
     CHECK(item.property("fill").toString() == QStringLiteral("#0000ff"));
 
     REQUIRE(item.setProperty("dash", QStringLiteral("dash")));
-    const int dashed = red_along_top(painted());
+    const int dashed = red_along_top(painted(item)).first;
     CHECK(dashed > 40);
     CHECK(dashed < 150);
 }
@@ -432,12 +422,7 @@ TEST_CASE("FreeformShapeItem insets the shape box by its padding", "[app][shape]
     REQUIRE(item.setProperty("strokeWidth", 0));
     REQUIRE(item.setProperty("padding", 10));
 
-    QImage img(120, 120, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    {
-        QPainter painter(&img);
-        item.paint(&painter);
-    }
+    const QImage img = painted(item);
     // The padding band stays background; the inset box is filled.
     REQUIRE(qRed(img.pixel(4, 4)) < 40);
     REQUIRE(qRed(img.pixel(60, 60)) > 200);
@@ -458,12 +443,7 @@ TEST_CASE("FreeformShapeItem scales the border with the stage zoom", "[app][shap
         REQUIRE(item.setProperty("strokeWidth", 20));
         REQUIRE(item.setProperty("scaleFactor", scale));
 
-        QImage img(200, 200, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        {
-            QPainter painter(&img);
-            item.paint(&painter);
-        }
+        const QImage img = painted(item);
         // Walk in from the mid-left edge until the border ends.
         int px = 0;
         for (int x = 0; x < 100; ++x) {
