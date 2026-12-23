@@ -61,12 +61,6 @@ const model::ThemeEntry* find_theme(const std::vector<model::ThemeEntry>& themes
 }
 
 const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
-                                            const ThemeSelection& sel)
-{
-    return resolve_text_theme(oc, sel, resolve_theme_ids(oc, sel));
-}
-
-const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
                                             const ThemeSelection& sel,
                                             const ThemeIds& ids)
 {

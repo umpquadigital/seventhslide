@@ -262,11 +262,11 @@ TEST_CASE("FreeformSlideListModel thumb URLs follow visual keys", "[freeform][ed
     Editor ed;
     ed.load(make_document("Deck", {"out-main"}), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("Hello"));
+    REQUIRE(ed.set_text(ed.selected_id(), "Hello", false, false, false));
     REQUIRE(ed.insert_slide());
     ed.select_slide(1);
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("Other"));
+    REQUIRE(ed.set_text(ed.selected_id(), "Other", false, false, false));
 
     FreeformSlideListModel model;
     model.reload(ed);
@@ -329,7 +329,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     Editor ed;
     ed.load(make_document("Deck", {"out-main"}), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("{title}\n{-subtitle}"));
+    REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}", false, false, false));
 
     FreeformFieldListModel model;
     model.reload(ed);
@@ -358,7 +358,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
 
     // Using it in a text box changes that row alone.
     ModelSignals used(model);
-    REQUIRE(ed.set_text("{title}\n{-subtitle}\n{speaker}"));
+    REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}\n{speaker}", false, false, false));
     model.reload(ed);
     CHECK(used.resets == 0);
     CHECK(used.inserts == 0);
@@ -389,7 +389,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     REQUIRE(model.data(model.index(3), FreeformFieldListModel::NameRole).toString()
             == QStringLiteral("date"));
     ModelSignals moved(model);
-    REQUIRE(ed.set_text("{date}\n{title}\n{-subtitle}\n{host}"));
+    REQUIRE(ed.set_text(ed.selected_id(), "{date}\n{title}\n{-subtitle}\n{host}", false, false, false));
     model.reload(ed);
     CHECK(moved.resets == 0);
     CHECK(moved.removes == 1);

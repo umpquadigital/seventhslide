@@ -107,7 +107,7 @@ TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
         REQUIRE(ids.theme_id == c.at("theme_ids").at("theme").get<std::string>());
         REQUIRE(ids.bg_id == c.at("theme_ids").at("bg").get<std::string>());
 
-        const auto* text_theme = seventhslide::theme::resolve_text_theme(oc, sel);
+        const auto* text_theme = seventhslide::theme::resolve_text_theme(oc, sel, ids);
         if (c.at("text_theme_id").is_null()) {
             REQUIRE(text_theme == nullptr);
         } else {

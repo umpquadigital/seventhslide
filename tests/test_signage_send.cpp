@@ -33,6 +33,7 @@
 
 #include <QBuffer>
 #include <QCursor>
+#include <QDateTime>
 #include <QImage>
 #include <QSignalSpy>
 #include <QTest>
@@ -539,8 +540,9 @@ TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of 
 
     // One dated hours ahead of the machine's clock waits: no computer with a
     // wrong clock holds it to its Send.
+    const QDateTime in_three_hours = QDateTime::currentDateTimeUtc().addSecs(3LL * 60 * 60);
     const auto ahead = send_of(net, nullptr, net.church.me.machine,
-                               seventhslide::signage::send_time_from_now(3LL * 60 * 60 * 1000));
+                               in_three_hours.toString(Qt::ISODateWithMs).toStdString());
     offer(*from_server, net.uid(), ahead, net.church.me.key, nullptr);
     seventhslide::test::run_events_for(1500);
     CHECK(net.machine->playing().has_value());
