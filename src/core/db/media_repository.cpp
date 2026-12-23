@@ -230,14 +230,11 @@ std::vector<std::string> MediaRepository::unlist_files(
                                 QStringLiteral("DELETE FROM %1 WHERE filename = ?")
                                     .arg(QLatin1String(media_tables(kind).items)),
                                 "unlink filename");
-    auto registered = prepare(db_, in_files(kind, "SELECT 1 FROM %1 WHERE filename = ?"),
-                              "get media file");
-    auto add = prepare(db_,
-                       in_files(kind, "INSERT INTO %1 (filename, display_name, library_visible) "
-                                      "VALUES (?, ?, 1) ON CONFLICT(filename) DO UPDATE SET "
-                                      "display_name = excluded.display_name"),
-                       "register media file");
-    auto hide = prepare(db_, in_files(kind, "UPDATE %1 SET library_visible = 0 WHERE filename = ?"),
+    // One not registered yet is added hidden, under its filename.
+    auto hide = prepare(db_,
+                        in_files(kind, "INSERT INTO %1 (filename, display_name, library_visible) "
+                                       "VALUES (?, ?, 0) ON CONFLICT(filename) DO UPDATE SET "
+                                       "library_visible = 0"),
                         "set media file visible");
     auto drop = prepare(db_, in_files(kind, "DELETE FROM %1 WHERE filename = ?"),
                         "remove media file");
@@ -249,13 +246,7 @@ std::vector<std::string> MediaRepository::unlist_files(
             removed.push_back(name);
             continue;
         }
-        exec(registered, {text}, "get media file");
-        const bool known = registered.next();
-        registered.finish();
-        if (!known) {
-            exec(add, {text, text}, "register media file");
-        }
-        exec(hide, {text}, "set media file visible");
+        exec(hide, {text, text}, "set media file visible");
     }
     tx.commit();
     return removed;
@@ -413,9 +404,6 @@ std::unordered_map<std::int64_t, int> MediaRepository::folder_item_counts(MediaK
                   {}, "folder item counts");
     std::unordered_map<std::int64_t, int> out;
     while (q.next()) {
-        if (q.value(0).isNull()) {
-            continue;
-        }
         out[q.value(0).toLongLong()] = q.value(1).toInt();
     }
     return out;
