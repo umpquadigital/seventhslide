@@ -1229,42 +1229,23 @@ namespace {
     return {};
 }
 
-/// What every Freeform file and package begins with: the outputs and how
-/// they theme, and who made it, read off the session and the library.
-struct BundleHeader {
-    std::vector<model::OutputConfig> outputs;
-    std::vector<std::string> theme_priority;
-    std::string ccli_licence_number;
-    std::string made_by;
-    std::string made_at;
-    std::string source_library;
-
-    BundleHeader(const session::Session& session, OpenLibrary& library)
-        : outputs(session.outputs())
-        , theme_priority(session.theme_priority())
-        , ccli_licence_number(session.ccli_licence_number())
-        , made_by("SeventhSlide " + std::string(version_string()))
-        , made_at(QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString())
-    {
-        if (auto* db = library.database()) {
-            source_library = db::library_uid(*db);
-        }
+/// What every Freeform file and package begins with, into ``job``: the
+/// outputs and how they theme, and who made it, read off the session and
+/// the library.
+void fill_header(BundleJob& job, const session::Session& session, OpenLibrary& library)
+{
+    job.outputs = session.outputs();
+    job.theme_priority = session.theme_priority();
+    job.ccli_licence_number = session.ccli_licence_number();
+    job.source.made_by = "SeventhSlide " + std::string(version_string());
+    job.source.made_at = QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
+    if (auto* db = library.database()) {
+        job.source.source_library = db::library_uid(*db);
     }
-
-    /// Into ``job``: its outputs and themes, and its file's header.
-    void fill(BundleJob& job) const
-    {
-        job.outputs = outputs;
-        job.theme_priority = theme_priority;
-        job.ccli_licence_number = ccli_licence_number;
-        job.source.made_by = made_by;
-        job.source.made_at = made_at;
-        job.source.source_library = source_library;
-        for (const auto& oc : outputs) {
-            job.source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
-        }
+    for (const auto& oc : job.outputs) {
+        job.source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
     }
-};
+}
 
 }  // namespace
 
@@ -1289,11 +1270,10 @@ try {
     }
     auto job = std::make_shared<BundleJob>();
     job->file = *path;
-    const BundleHeader header(session_, open_library_);
-    if (header.outputs.empty()) {
+    fill_header(*job, session_, open_library_);
+    if (job->outputs.empty()) {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
-    header.fill(*job);
     auto& source = job->source;
     const auto ids = output_ids(job->outputs);
     const auto index = media_index(open_library_, media_);
@@ -1426,11 +1406,10 @@ try {
     }
     auto job = std::make_shared<PackageJob>();
     job->file = *path;
-    const BundleHeader header(session_, open_library_);
-    if (header.outputs.empty()) {
+    fill_header(*job, session_, open_library_);
+    if (job->outputs.empty()) {
         return refuse(tr("There are no outputs for the slides to go to."));
     }
-    header.fill(*job);
     // The picks being edited when the dialog passes them, else the stored ones.
     job->service_themes = theme::service_themes_from_json(
         themeMap.isValid() && !themeMap.isNull() ? to_json(themeMap) : service->theme_map);
