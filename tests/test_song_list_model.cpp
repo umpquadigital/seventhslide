@@ -8,6 +8,7 @@
 #include <QAbstractItemModel>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <algorithm>
 #include <cstdint>
@@ -34,6 +35,15 @@ Song make_song(std::int64_t id, std::string title,
 QString title_at(const SongListModel& model, int row)
 {
     return model.data(model.index(row), SongListModel::TitleRole).toString();
+}
+
+QStringList titles(const SongListModel& model)
+{
+    QStringList out;
+    for (int r = 0; r < model.rowCount(); ++r) {
+        out.push_back(title_at(model, r));
+    }
+    return out;
 }
 
 } // namespace
@@ -310,33 +320,26 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
         with(make_song(3, "Be Thou My Vision", {}, {{"Psalter", "450", {}}}), "", {"Devotion"}, "Eb"),
         with(make_song(4, "Here I Am Lord", {}, {{"Hymnal", "45a", {}}}), "", {}, "F#m"),
     });
-    const auto titles = [&] {
-        QStringList out;
-        for (int r = 0; r < model.rowCount(); ++r) {
-            out.push_back(title_at(model, r));
-        }
-        return out;
-    };
 
     // A number whole: 45 and 45a, not 145 or 450.
     model.setFilter(QStringLiteral("45"));
-    CHECK(titles() == QStringList{"Here I Am Lord", "Joy to the World"});
+    CHECK(titles(model) == QStringList{"Here I Am Lord", "Joy to the World"});
     model.setFilter(QStringLiteral("hymnal #145"));
-    CHECK(titles() == QStringList{"Silent Night"});
+    CHECK(titles(model) == QStringList{"Silent Night"});
     model.setFilter(QStringLiteral("psalter"));
-    CHECK(titles() == QStringList{"Be Thou My Vision"});
+    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
 
     model.setFilter(QStringLiteral("christmas"));
-    CHECK(titles() == QStringList{"Joy to the World", "Silent Night"});
+    CHECK(titles(model) == QStringList{"Joy to the World", "Silent Night"});
 
     // A key whole, with or without "key", flats and sharps either way.
     model.setFilter(QStringLiteral("key bb"));
-    CHECK(titles() == QStringList{"Silent Night"});
+    CHECK(titles(model) == QStringList{"Silent Night"});
     // A key alone lists the songs in it first, then titles with the letter.
     model.setFilter(QStringLiteral("B\u266d"));
-    CHECK(titles() == QStringList{"Silent Night", "Be Thou My Vision"});
+    CHECK(titles(model) == QStringList{"Silent Night", "Be Thou My Vision"});
     model.setFilter(QStringLiteral("key: f#m"));
-    CHECK(titles() == QStringList{"Here I Am Lord"});
+    CHECK(titles(model) == QStringList{"Here I Am Lord"});
     // No song is in E: E-flat is not E.
     model.setFilter(QStringLiteral("key e"));
     CHECK(model.rowCount() == 0);
@@ -361,28 +364,21 @@ TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]
         // No Key field: the key its chords suggest is never searched.
         with(played(make_song(7, "Glory Be"), "", 5), "[D]Glory [G]be"),
     });
-    const auto titles = [&] {
-        QStringList out;
-        for (int r = 0; r < model.rowCount(); ++r) {
-            out.push_back(title_at(model, r));
-        }
-        return out;
-    };
 
     // Played in E-flat: as written, or moved up from D; A# sounds the same
     // and is a key of two names.
     model.setFilter(QStringLiteral("key Eb"));
-    CHECK(titles() == QStringList{"Abide With Me", "Blessed Assurance"});
+    CHECK(titles(model) == QStringList{"Abide With Me", "Blessed Assurance"});
     model.setFilter(QStringLiteral("key a#"));
-    CHECK(titles() == QStringList{"Crown Him"});
+    CHECK(titles(model) == QStringList{"Crown Him"});
     model.setFilter(QStringLiteral("key bb"));
-    CHECK(titles() == QStringList{"Crown Him"});
+    CHECK(titles(model) == QStringList{"Crown Him"});
     // The songs played in D, then one written in D but played in E-flat.
     model.setFilter(QStringLiteral("key D"));
-    CHECK(titles() == QStringList{"Fairest Lord Jesus", "Blessed Assurance"});
+    CHECK(titles(model) == QStringList{"Fairest Lord Jesus", "Blessed Assurance"});
     // A bare letter too, before the titles that hold it.
     model.setFilter(QStringLiteral("d"));
-    CHECK(titles()
+    CHECK(titles(model)
           == QStringList{"Fairest Lord Jesus", "Blessed Assurance", "Abide With Me", "Down to the River"});
     model.setFilter(QStringLiteral("key g"));
     CHECK(model.rowCount() == 0);
@@ -390,7 +386,7 @@ TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]
     model.setFilter(QStringLiteral("key e"));
     CHECK(model.rowCount() == 0);
     model.setFilter(QStringLiteral("key em"));
-    CHECK(titles() == QStringList{"Down to the River"});
+    CHECK(titles(model) == QStringList{"Down to the River"});
 }
 
 TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "[app][songs]")
@@ -402,27 +398,20 @@ TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "
                   {{"Hymnal", "12", "Slane"}, {"Psalter", "450", "Old 100th"}}),
         make_song(2, "Crown Him", {}, {{"Hymnal", "450", "Diadem"}}),
     });
-    const auto titles = [&] {
-        QStringList out;
-        for (int r = 0; r < model.rowCount(); ++r) {
-            out.push_back(title_at(model, r));
-        }
-        return out;
-    };
 
     // The second book's number finds the song as the first's does.
     model.setFilter(QStringLiteral("12"));
-    CHECK(titles() == QStringList{"Be Thou My Vision"});
+    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
     model.setFilter(QStringLiteral("450"));
-    CHECK(titles() == QStringList{"Be Thou My Vision", "Crown Him"});
+    CHECK(titles(model) == QStringList{"Be Thou My Vision", "Crown Him"});
     // So does a tune.
     model.setFilter(QStringLiteral("slane"));
-    CHECK(titles() == QStringList{"Be Thou My Vision"});
+    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
     model.setFilter(QStringLiteral("diadem"));
-    CHECK(titles() == QStringList{"Crown Him"});
+    CHECK(titles(model) == QStringList{"Crown Him"});
     // A book and a number match within one songbook, not across two.
     model.setFilter(QStringLiteral("hymnal 450"));
-    CHECK(titles() == QStringList{"Crown Him"});
+    CHECK(titles(model) == QStringList{"Crown Him"});
 }
 
 TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app][songs]")
