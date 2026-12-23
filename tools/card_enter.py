@@ -39,7 +39,6 @@ def built_on(roots: dict[str, str], bases: set[str]) -> set[str]:
 
 def main() -> int:
     files = {rel: blank(text) for rel, text in source_files(["src/ui"], {".qml"})}
-    texts = dict(source_files(["src/ui"], {".qml"}))
     roots = {}
     says_enter = set()
     for rel, code in files.items():
@@ -71,7 +70,7 @@ def main() -> int:
                 own = own_text(code, f.end() - 1)
                 if SUBMITS.search(own) or (no_accept and COMMITS.search(own)):
                     continue
-                n = line_of(texts[rel], f.start())
+                n = line_of(code, f.start())
                 problems.append(f"{rel}:{n}: a card's field that does nothing on Enter "
                                 "(onSubmitted: the card's submit())")
     return report("card enter", problems)
