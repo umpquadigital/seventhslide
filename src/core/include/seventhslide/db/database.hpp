@@ -78,7 +78,7 @@ public:
 
     [[nodiscard]] QSqlDatabase handle() const;
 
-    /// Execute a statement that returns no rows. Throws ``std::runtime_error`` on failure.
+    /// Execute a statement that returns no rows. Throws DatabaseError on failure.
     void exec(std::string_view sql);
 
 
