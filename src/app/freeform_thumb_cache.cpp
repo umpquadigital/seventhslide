@@ -59,63 +59,10 @@ namespace {
     return families;
 }
 
-/// Held by every write and removal: the GUI thread stores a tile on save, the
-/// image providers and the remote's encode pool store stale ones, and a stamp
-/// must never end up describing another writer's tiers.
+/// Held by every write and removal: the image providers and the remote's
+/// encode pool store tiles, the GUI thread removes them, and a stamp must
+/// never end up describing another writer's tiers.
 std::mutex g_write_mutex;
-
-[[nodiscard]] std::optional<std::string> read_stamp(const std::filesystem::path& media_dir,
-                                                    std::int64_t freeform_id)
-{
-    const auto stamp = stamp_path(media_dir, freeform_id);
-    if (stamp.empty()) {
-        return std::nullopt;
-    }
-    QFile f(QString::fromStdString(stamp.string()));
-    if (!f.open(QIODevice::ReadOnly)) {
-        return std::nullopt;
-    }
-    return f.readAll().toStdString();
-}
-
-bool write_locked(const std::filesystem::path& media_dir,
-                  std::int64_t freeform_id,
-                  std::string_view preview_key,
-                  std::string_view theme_identity,
-                  std::string_view tile_fonts,
-                  const QImage& image)
-{
-    if (media_dir.empty() || freeform_id < 0 || image.isNull()) {
-        return false;
-    }
-
-    bool ok = true;
-    for (const int tier : k_media_thumb_tiers) {
-        const auto dest = freeform_thumb_path(media_dir, freeform_id, tier);
-        if (dest.empty()) {
-            ok = false;
-            continue;
-        }
-        if (!write_thumb_jpeg(image, tier, dest)) {
-            ok = false;
-        }
-    }
-
-    // The stamp says every tier is current, so it goes last and only when
-    // they all are; after a failed tier, drop it so the next look re-renders.
-    const auto stamp = stamp_path(media_dir, freeform_id);
-    if (!stamp.empty()) {
-        std::error_code ec;
-        if (!ok) {
-            std::filesystem::remove(stamp, ec);
-        } else if (!util::write_cache_file(
-                       stamp, stamp_head(preview_key, theme_identity) + std::string(tile_fonts))) {
-            ok = false;
-        }
-    }
-
-    return ok;
-}
 
 } // namespace
 
@@ -143,7 +90,7 @@ bool freeform_thumb_fresh(const std::filesystem::path& media_dir,
                           std::string_view theme_identity,
                           const fonts::FontRegistry& fonts)
 {
-    const auto stamp = read_stamp(media_dir, freeform_id);
+    const auto stamp = freeform_thumb_stamp(media_dir, freeform_id);
     const auto head = stamp_head(preview_key, theme_identity);
     if (!stamp || !stamp->starts_with(head)) {
         return false;
@@ -163,22 +110,11 @@ bool freeform_thumb_fresh(const std::filesystem::path& media_dir,
     std::error_code ec;
     for (const int tier : k_media_thumb_tiers) {
         const auto dest = freeform_thumb_path(media_dir, freeform_id, tier);
-        if (dest.empty() || !std::filesystem::is_regular_file(dest, ec) || ec) {
+        if (!std::filesystem::is_regular_file(dest, ec) || ec) {
             return false;
         }
     }
     return true;
-}
-
-bool write_freeform_thumbs(const std::filesystem::path& media_dir,
-                           std::int64_t freeform_id,
-                           std::string_view preview_key,
-                           std::string_view theme_identity,
-                           std::string_view tile_fonts,
-                           const QImage& image)
-{
-    const std::lock_guard lock(g_write_mutex);
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image);
 }
 
 std::optional<std::string> freeform_thumb_stamp(const std::filesystem::path& media_dir,
@@ -187,7 +123,15 @@ std::optional<std::string> freeform_thumb_stamp(const std::filesystem::path& med
     // No lock: a stamp is replaced whole (written aside, then renamed), so a
     // read sees one stamp or another, and the GUI thread preparing a tile
     // never waits on a worker's encode.
-    return read_stamp(media_dir, freeform_id);
+    const auto stamp = stamp_path(media_dir, freeform_id);
+    if (stamp.empty()) {
+        return std::nullopt;
+    }
+    QFile f(QString::fromStdString(stamp.string()));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    return f.readAll().toStdString();
 }
 
 bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir,
@@ -198,11 +142,31 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
                                           std::string_view tile_fonts,
                                           const QImage& image)
 {
-    const std::lock_guard lock(g_write_mutex);
-    if (read_stamp(media_dir, freeform_id) != seen) {
+    if (media_dir.empty() || freeform_id < 0 || image.isNull()) {
         return false;
     }
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image);
+    const std::lock_guard lock(g_write_mutex);
+    if (freeform_thumb_stamp(media_dir, freeform_id) != seen) {
+        return false;
+    }
+
+    bool ok = true;
+    for (const int tier : k_media_thumb_tiers) {
+        if (!write_thumb_jpeg(image, tier, freeform_thumb_path(media_dir, freeform_id, tier))) {
+            ok = false;
+        }
+    }
+
+    // The stamp says every tier is current, so it goes last and only when
+    // they all are; after a failed tier, drop it so the next look re-renders.
+    const auto stamp = stamp_path(media_dir, freeform_id);
+    if (!ok) {
+        std::error_code ec;
+        std::filesystem::remove(stamp, ec);
+        return false;
+    }
+    return util::write_cache_file(
+        stamp, stamp_head(preview_key, theme_identity) + std::string(tile_fonts));
 }
 
 QImage load_freeform_thumb(const std::filesystem::path& media_dir,
@@ -244,15 +208,9 @@ void remove_freeform_thumbs(const std::filesystem::path& media_dir, std::int64_t
     const std::lock_guard lock(g_write_mutex);
     std::error_code ec;
     for (const int tier : k_media_thumb_tiers) {
-        const auto path = freeform_thumb_path(media_dir, freeform_id, tier);
-        if (!path.empty()) {
-            std::filesystem::remove(path, ec);
-        }
+        std::filesystem::remove(freeform_thumb_path(media_dir, freeform_id, tier), ec);
     }
-    const auto stamp = stamp_path(media_dir, freeform_id);
-    if (!stamp.empty()) {
-        std::filesystem::remove(stamp, ec);
-    }
+    std::filesystem::remove(stamp_path(media_dir, freeform_id), ec);
 }
 
 } // namespace seventhslide::app
