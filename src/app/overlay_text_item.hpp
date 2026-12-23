@@ -22,100 +22,51 @@ class OverlayTextItem : public SessionBoundPaintedItem {
     Q_OBJECT
     QML_ELEMENT
     /// Inline markup, ``[chord]`` markers and all.
-    Q_PROPERTY(QString markup READ markup WRITE setMarkup NOTIFY textChanged)
+    Q_PROPERTY(QString markup MEMBER markup_ NOTIFY textChanged)
     /// Item px per design px: the box is laid out at design size and drawn
     /// scaled, so it wraps exactly as the output does.
-    Q_PROPERTY(qreal designScale READ designScale WRITE setDesignScale NOTIFY textChanged)
+    Q_PROPERTY(qreal designScale MEMBER design_scale_ NOTIFY textChanged)
     // The box's type, in design px (see canvas::BoxType).
-    Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY textChanged)
-    Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY textChanged)
-    Q_PROPERTY(QString fontColor READ fontColor WRITE setFontColor NOTIFY textChanged)
-    Q_PROPERTY(bool bold READ bold WRITE setBold NOTIFY textChanged)
-    Q_PROPERTY(bool italic READ italic WRITE setItalic NOTIFY textChanged)
-    Q_PROPERTY(bool underline READ underline WRITE setUnderline NOTIFY textChanged)
-    Q_PROPERTY(QString textAlign READ textAlign WRITE setTextAlign NOTIFY textChanged)
-    Q_PROPERTY(QString verticalAlign READ verticalAlign WRITE setVerticalAlign NOTIFY textChanged)
-    Q_PROPERTY(qreal lineHeight READ lineHeight WRITE setLineHeight NOTIFY textChanged)
-    Q_PROPERTY(int lineGap READ lineGap WRITE setLineGap NOTIFY textChanged)
+    Q_PROPERTY(QString fontFamily MEMBER font_family_ NOTIFY textChanged)
+    Q_PROPERTY(int fontSize MEMBER font_size_ NOTIFY textChanged)
+    Q_PROPERTY(QString fontColor MEMBER font_color_ NOTIFY textChanged)
+    Q_PROPERTY(bool bold MEMBER bold_ NOTIFY textChanged)
+    Q_PROPERTY(bool italic MEMBER italic_ NOTIFY textChanged)
+    Q_PROPERTY(bool underline MEMBER underline_ NOTIFY textChanged)
+    Q_PROPERTY(QString textAlign MEMBER text_align_ NOTIFY textChanged)
+    Q_PROPERTY(QString verticalAlign MEMBER vertical_align_ NOTIFY textChanged)
+    Q_PROPERTY(qreal lineHeight MEMBER line_height_ NOTIFY textChanged)
+    Q_PROPERTY(int lineGap MEMBER line_gap_ NOTIFY textChanged)
     /// Room above each line, in design pixels: what a linked box's text does not hold.
-    Q_PROPERTY(QVariantList gapsAbove READ gapsAbove WRITE setGapsAbove NOTIFY textChanged)
-    Q_PROPERTY(qreal letterSpacing READ letterSpacing WRITE setLetterSpacing NOTIFY textChanged)
+    Q_PROPERTY(QVariantList gapsAbove MEMBER gaps_above_ NOTIFY textChanged)
+    Q_PROPERTY(qreal letterSpacing MEMBER letter_spacing_ NOTIFY textChanged)
     /// none | upper | lower (canvas::TextCase's stored names).
-    Q_PROPERTY(QString textCase READ textCase WRITE setTextCase NOTIFY textChanged)
+    Q_PROPERTY(QString textCase MEMBER text_case_ NOTIFY textChanged)
     // Chords: shown over their words when on, in this style.
-    Q_PROPERTY(bool showChords READ showChords WRITE setShowChords NOTIFY textChanged)
-    Q_PROPERTY(int chordSizePct READ chordSizePct WRITE setChordSizePct NOTIFY textChanged)
-    Q_PROPERTY(int chordGapPct READ chordGapPct WRITE setChordGapPct NOTIFY textChanged)
-    Q_PROPERTY(QString chordColor READ chordColor WRITE setChordColor NOTIFY textChanged)
+    Q_PROPERTY(bool showChords MEMBER show_chords_ NOTIFY textChanged)
+    Q_PROPERTY(int chordSizePct MEMBER chord_size_pct_ NOTIFY textChanged)
+    Q_PROPERTY(int chordGapPct MEMBER chord_gap_pct_ NOTIFY textChanged)
+    Q_PROPERTY(QString chordColor MEMBER chord_color_ NOTIFY textChanged)
     /// The effects on the words (an outline, a text shadow), as the selection
     /// map carries them (``effects``: canvas::Effects' stored form).
-    Q_PROPERTY(QVariantMap effects READ effects WRITE setEffects NOTIFY textChanged)
+    Q_PROPERTY(QVariantMap effects MEMBER effects_ NOTIFY textChanged)
     /// The box's paragraphs (bullets, spacing, indent, margins, fitting), as
     /// the selection map carries them (``paragraph``: canvas::Paragraph's
     /// stored form).
-    Q_PROPERTY(QVariantMap paragraph READ paragraph WRITE setParagraph NOTIFY textChanged)
+    Q_PROPERTY(QVariantMap paragraph MEMBER paragraph_ NOTIFY textChanged)
     /// Item px the box is inset inside this item: room for the words' shadow,
     /// which a painted item clips at its own bounds.
-    Q_PROPERTY(qreal padding READ padding WRITE setPadding NOTIFY textChanged)
+    Q_PROPERTY(qreal padding MEMBER padding_ NOTIFY textChanged)
 
 public:
     explicit OverlayTextItem(QQuickItem* parent = nullptr);
 
     void paint(QPainter* painter) override;
 
-    [[nodiscard]] QString markup() const { return markup_; }
-    void setMarkup(const QString& markup);
-    [[nodiscard]] qreal designScale() const { return design_scale_; }
-    void setDesignScale(qreal scale);
-    [[nodiscard]] QString fontFamily() const { return font_family_; }
-    void setFontFamily(const QString& family);
-    [[nodiscard]] int fontSize() const { return font_size_; }
-    void setFontSize(int size);
-    [[nodiscard]] QString fontColor() const { return font_color_; }
-    void setFontColor(const QString& color);
-    [[nodiscard]] bool bold() const { return bold_; }
-    void setBold(bool on);
-    [[nodiscard]] bool italic() const { return italic_; }
-    void setItalic(bool on);
-    [[nodiscard]] bool underline() const { return underline_; }
-    void setUnderline(bool on);
-    [[nodiscard]] QString textAlign() const { return text_align_; }
-    void setTextAlign(const QString& align);
-    [[nodiscard]] QString verticalAlign() const { return vertical_align_; }
-    void setVerticalAlign(const QString& align);
-    [[nodiscard]] qreal lineHeight() const { return line_height_; }
-    void setLineHeight(qreal factor);
-    [[nodiscard]] int lineGap() const { return line_gap_; }
-    void setLineGap(int gap);
-    [[nodiscard]] QVariantList gapsAbove() const { return gaps_above_; }
-    void setGapsAbove(const QVariantList& gaps);
-    [[nodiscard]] qreal letterSpacing() const { return letter_spacing_; }
-    void setLetterSpacing(qreal spacing);
-    [[nodiscard]] QString textCase() const { return text_case_; }
-    void setTextCase(const QString& text_case);
-    [[nodiscard]] bool showChords() const { return show_chords_; }
-    void setShowChords(bool on);
-    [[nodiscard]] int chordSizePct() const { return chord_size_pct_; }
-    void setChordSizePct(int pct);
-    [[nodiscard]] int chordGapPct() const { return chord_gap_pct_; }
-    void setChordGapPct(int pct);
-    [[nodiscard]] QString chordColor() const { return chord_color_; }
-    void setChordColor(const QString& color);
-    [[nodiscard]] QVariantMap effects() const { return effects_; }
-    void setEffects(const QVariantMap& effects);
-    [[nodiscard]] qreal padding() const { return padding_; }
-    void setPadding(qreal padding);
-    [[nodiscard]] QVariantMap paragraph() const { return paragraph_; }
-    void setParagraph(const QVariantMap& paragraph);
-
 signals:
     void textChanged();
 
 private:
-    /// Assign + repaint only when the value actually moved.
-    template <typename T>
-    void assign(T& slot, const T& value);
-
     QString markup_;
     qreal design_scale_ = 1.0;
     QString font_family_;

@@ -25,16 +25,6 @@ OverlayTextItem::OverlayTextItem(QQuickItem* parent)
     connect(this, &QQuickItem::heightChanged, this, [this] { update(); });
 }
 
-template <typename T>
-void OverlayTextItem::assign(T& slot, const T& value)
-{
-    if (slot == value) {
-        return;
-    }
-    slot = value;
-    emit textChanged();
-}
-
 void OverlayTextItem::paint(QPainter* painter)
 {
     SessionFacade* facade = session();
@@ -87,28 +77,5 @@ void OverlayTextItem::paint(QPainter* painter)
     render::paint_overlay_box(*painter, box, {.faces = &measurer.faces()});
     painter->restore();
 }
-
-void OverlayTextItem::setMarkup(const QString& markup) { assign(markup_, markup); }
-void OverlayTextItem::setDesignScale(qreal scale) { assign(design_scale_, scale); }
-void OverlayTextItem::setFontFamily(const QString& family) { assign(font_family_, family); }
-void OverlayTextItem::setFontSize(int size) { assign(font_size_, size); }
-void OverlayTextItem::setFontColor(const QString& color) { assign(font_color_, color); }
-void OverlayTextItem::setBold(bool on) { assign(bold_, on); }
-void OverlayTextItem::setItalic(bool on) { assign(italic_, on); }
-void OverlayTextItem::setUnderline(bool on) { assign(underline_, on); }
-void OverlayTextItem::setTextAlign(const QString& align) { assign(text_align_, align); }
-void OverlayTextItem::setVerticalAlign(const QString& align) { assign(vertical_align_, align); }
-void OverlayTextItem::setLineHeight(qreal factor) { assign(line_height_, factor); }
-void OverlayTextItem::setLineGap(int gap) { assign(line_gap_, gap); }
-void OverlayTextItem::setGapsAbove(const QVariantList& gaps) { assign(gaps_above_, gaps); }
-void OverlayTextItem::setLetterSpacing(qreal spacing) { assign(letter_spacing_, spacing); }
-void OverlayTextItem::setTextCase(const QString& text_case) { assign(text_case_, text_case); }
-void OverlayTextItem::setShowChords(bool on) { assign(show_chords_, on); }
-void OverlayTextItem::setChordSizePct(int pct) { assign(chord_size_pct_, pct); }
-void OverlayTextItem::setChordGapPct(int pct) { assign(chord_gap_pct_, pct); }
-void OverlayTextItem::setChordColor(const QString& color) { assign(chord_color_, color); }
-void OverlayTextItem::setEffects(const QVariantMap& effects) { assign(effects_, effects); }
-void OverlayTextItem::setPadding(qreal padding) { assign(padding_, padding); }
-void OverlayTextItem::setParagraph(const QVariantMap& paragraph) { assign(paragraph_, paragraph); }
 
 }  // namespace seventhslide::app
