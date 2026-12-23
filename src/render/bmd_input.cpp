@@ -18,24 +18,7 @@ namespace seventhslide::render {
 
 std::vector<BmdDeviceInfo> bmd_list_input_devices()
 {
-    std::vector<BmdDeviceInfo> out;
-    if (!bmd_runtime_available()) {
-        return out;
-    }
-    bmd::ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
-    if (!it) {
-        return out;
-    }
-    IDeckLink* raw = nullptr;
-    while (it->Next(&raw) == S_OK && raw != nullptr) {
-        bmd::ComRef<IDeckLink> device(raw);
-        raw = nullptr;
-        BmdDeviceInfo info = bmd::describe(device.get());
-        if (info.can_capture) {
-            out.push_back(std::move(info));
-        }
-    }
-    return out;
+    return bmd::list_devices(&BmdDeviceInfo::can_capture);
 }
 
 /// The input and the callback the driver calls with its frames.
@@ -182,27 +165,17 @@ BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::Stream
         return;
     }
     // By name, as the Live tab lists it.
-    bmd::ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
-    IDeckLink* raw = nullptr;
-    bmd::ComRef<IDeckLink> device;
-    while (it && it->Next(&raw) == S_OK && raw != nullptr) {
-        bmd::ComRef<IDeckLink> candidate(raw);
-        raw = nullptr;
-        const auto info = bmd::describe(candidate.get());
-        if (info.can_capture && info.name == impl_->name) {
-            device = std::move(candidate);
-            break;
-        }
-    }
+    const auto device = bmd::first_device([this](const BmdDeviceInfo& info) {
+        return info.can_capture && info.name == impl_->name;
+    });
     if (!device) {
         impl_->problem = QCoreApplication::translate("BmdReceiver",
                                                      "Waiting for “%1” to be connected.")
                              .arg(impl_->name);
         return;
     }
-    if (device->QueryInterface(IID_IDeckLinkInput, reinterpret_cast<void**>(impl_->input.receive()))
-            != S_OK
-        || !impl_->input) {
+    impl_->input = bmd::query<IDeckLinkInput>(device.get(), IID_IDeckLinkInput);
+    if (!impl_->input) {
         impl_->problem = QCoreApplication::translate("BmdReceiver", "“%1” has no input.")
                              .arg(impl_->name);
         return;

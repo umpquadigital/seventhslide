@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::render::bmd {
 
@@ -62,6 +63,17 @@ public:
 private:
     T* p_ = nullptr;
 };
+
+/// ``from`` as the interface ``iid`` names; null when it has none.
+template <typename T>
+[[nodiscard]] ComRef<T> query(IUnknown* from, REFIID iid)
+{
+    ComRef<T> out;
+    if (from->QueryInterface(iid, reinterpret_cast<void**>(out.receive())) != S_OK) {
+        return {};
+    }
+    return out;
+}
 
 /**
  * A frame's pixels, for the CPU, for as long as this lives.
@@ -255,13 +267,10 @@ template <typename Mode = BMDDisplayMode>
 /// error: older devices simply do not carry all of them.
 inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)
 {
-    IDeckLinkProfileAttributes* raw = nullptr;
-    if (device->QueryInterface(IID_IDeckLinkProfileAttributes, reinterpret_cast<void**>(&raw))
-            != S_OK
-        || raw == nullptr) {
+    const auto attrs = query<IDeckLinkProfileAttributes>(device, IID_IDeckLinkProfileAttributes);
+    if (!attrs) {
         return;
     }
-    ComRef<IDeckLinkProfileAttributes> attrs(raw);
 
     int64_t io = 0;
     if (attrs->GetInt(BMDDeckLinkVideoIOSupport, &io) == S_OK) {
@@ -307,22 +316,8 @@ inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)
 
     // Some devices report no IO-support attribute at all. Fall back to the
     // question we actually care about: can this thing be an output?
-    if (!info.can_output) {
-        IDeckLinkOutput* output = nullptr;
-        if (device->QueryInterface(IID_IDeckLinkOutput, reinterpret_cast<void**>(&output)) == S_OK
-            && output != nullptr) {
-            info.can_output = true;
-            output->Release();
-        }
-    }
-    if (!info.can_capture) {
-        IDeckLinkInput* input = nullptr;
-        if (device->QueryInterface(IID_IDeckLinkInput, reinterpret_cast<void**>(&input)) == S_OK
-            && input != nullptr) {
-            info.can_capture = true;
-            input->Release();
-        }
-    }
+    info.can_output = info.can_output || query<IDeckLinkOutput>(device, IID_IDeckLinkOutput);
+    info.can_capture = info.can_capture || query<IDeckLinkInput>(device, IID_IDeckLinkInput);
     if (info.name.isEmpty()) {
         info.name = info.model;
     }
@@ -335,27 +330,44 @@ inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)
     return info;
 }
 
-/// The device whose identity matches ``device_id``, still AddRef'd. Null when
-/// it is gone - an unplugged card, or a profile change that took the
-/// sub-device away.
+/// The first device ``wanted`` says yes to, of those attached; null when it
+/// says yes to none.
+template <class Wanted>
+[[nodiscard]] ComRef<IDeckLink> first_device(const Wanted& wanted)
+{
+    const ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
+    ComRef<IDeckLink> device;
+    while (it && it->Next(device.receive()) == S_OK && device) {
+        if (wanted(describe(device.get()))) {
+            return device;
+        }
+    }
+    return {};
+}
+
+/// Those attached that ``can`` (output, or capture). None without the driver.
+[[nodiscard]] inline std::vector<BmdDeviceInfo> list_devices(bool BmdDeviceInfo::*can)
+{
+    std::vector<BmdDeviceInfo> out;
+    if (bmd_runtime_available()) {
+        (void)first_device([&](const BmdDeviceInfo& info) {
+            if (info.*can) {
+                out.push_back(info);
+            }
+            return false;
+        });
+    }
+    return out;
+}
+
+/// The device whose identity matches ``device_id``. Null when it is gone - an
+/// unplugged card, or a profile change that took the sub-device away.
 [[nodiscard]] inline ComRef<IDeckLink> find_device(const QString& device_id)
 {
     if (device_id.isEmpty()) {
         return {};
     }
-    ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
-    if (!it) {
-        return {};
-    }
-    IDeckLink* raw = nullptr;
-    while (it->Next(&raw) == S_OK && raw != nullptr) {
-        ComRef<IDeckLink> device(raw);
-        raw = nullptr;
-        if (describe(device.get()).id == device_id) {
-            return device;
-        }
-    }
-    return {};
+    return first_device([&](const BmdDeviceInfo& info) { return info.id == device_id; });
 }
 
 }  // namespace seventhslide::render::bmd
