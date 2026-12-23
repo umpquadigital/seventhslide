@@ -689,7 +689,6 @@ Rectangle {
                     }
                     stage.dialog.textEditDraft = plain
                     stage.dialog.richEdit.reconcile(plain)
-                    stage.dialog.editLines = stage.dialog.richEdit.lines
                 }
                 onSelectionStartChanged: stageEdit.syncSelectionToRoot()
                 onSelectionEndChanged: stageEdit.syncSelectionToRoot()
