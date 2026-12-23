@@ -138,7 +138,6 @@ private:
     void launch(Entry& entry);
     /// Whole lines from ``channel``; the parser and the tail read them.
     void read(Entry& entry, QProcess::ProcessChannel channel);
-    void take_lines(Entry& entry, QProcess::ProcessChannel channel, std::string_view chunk);
     void on_line(Entry& entry, QProcess::ProcessChannel channel, std::string_view line);
     void on_finished(Entry& entry, int exit_code, QProcess::ExitStatus status);
     void on_error(Entry& entry, QProcess::ProcessError error);

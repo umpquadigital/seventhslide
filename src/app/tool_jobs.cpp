@@ -191,15 +191,10 @@ void ToolJobs::launch(Entry& entry)
 
 void ToolJobs::read(Entry& entry, QProcess::ProcessChannel channel)
 {
-    const QByteArray chunk = channel == QProcess::StandardOutput
+    const QByteArray bytes = channel == QProcess::StandardOutput
                                  ? entry.process->readAllStandardOutput()
                                  : entry.process->readAllStandardError();
-    take_lines(entry, channel, std::string_view{chunk.constData(),
-                                                static_cast<std::size_t>(chunk.size())});
-}
-
-void ToolJobs::take_lines(Entry& entry, QProcess::ProcessChannel channel, std::string_view chunk)
-{
+    const std::string_view chunk{bytes.constData(), static_cast<std::size_t>(bytes.size())};
     std::string& partial = channel == QProcess::StandardOutput ? entry.stdout_partial
                                                                 : entry.stderr_partial;
     if (channel == QProcess::StandardOutput && entry.spec.capture_stdout) {
@@ -262,18 +257,14 @@ void ToolJobs::on_finished(Entry& entry, int exit_code, QProcess::ExitStatus sta
         report(entry, ToolJobState::Cancelled);
         return;
     }
-    if (status != QProcess::NormalExit) {
-        std::string error = error_tail(entry);
-        report(entry, ToolJobState::Failed,
-               error.empty() ? std::string{"The program stopped unexpectedly."}
-                             : std::move(error));
-        return;
-    }
-    if (exit_code != 0) {
-        std::string error = error_tail(entry);
-        report(entry, ToolJobState::Failed,
-               error.empty() ? "Exited with code " + std::to_string(exit_code)
-                             : std::move(error));
+    if (status != QProcess::NormalExit || exit_code != 0) {
+        std::string tail = error_tail(entry);
+        if (tail.empty()) {
+            tail = status != QProcess::NormalExit
+                       ? "The program stopped unexpectedly."
+                       : "Exited with code " + std::to_string(exit_code);
+        }
+        report(entry, ToolJobState::Failed, std::move(tail));
         return;
     }
     entry.job.progress = 1.0;
