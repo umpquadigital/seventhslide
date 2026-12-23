@@ -328,8 +328,8 @@ LibraryTab {
             Text {
                 id: verseNumLabel
                 x: Style.listRowInset
-                // At least two digits wide, so verses 1 to 99 line up.
-                width: Math.max(twoDigits.width, Math.ceil(contentWidth))
+                // Verses 1 to 99 are all as wide as two digits, so their words line up.
+                width: Math.ceil(verseRow.verseNum < 100 ? twoDigits.width : contentWidth)
                 horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(verseRow.verseNum)
