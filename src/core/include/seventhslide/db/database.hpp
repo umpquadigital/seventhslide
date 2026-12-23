@@ -92,7 +92,7 @@ public:
     [[nodiscard]] std::int64_t last_insert_id();
 
     /// ``table``'s columns, in order; none for a table that is not there.
-    /// Read once per table: the schema is made in one step (``create_schema``,
+    /// Read once per table: the schema is made in one step (``ensure_schema``,
     /// which calls ``forget_columns``) and does not change while it is open.
     [[nodiscard]] const std::vector<TableColumn>& table_columns(std::string_view table);
     /// The schema changed: read each table's columns again when next asked.

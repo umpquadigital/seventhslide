@@ -529,6 +529,18 @@ CREATE TABLE sync_media (
     return db.query_int("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'", 0) > 0;
 }
 
+/// Create the schema in an empty database, at ``k_schema_version``.
+void create_schema(Database& db)
+{
+    Transaction tx(db);
+    create_content_tables(db);
+    create_sync_tables(db);
+    // PRAGMA takes no bound parameters; the value is a constant.
+    db.exec("PRAGMA user_version = " + std::to_string(k_schema_version));
+    tx.commit();
+    db.forget_columns();
+}
+
 }  // namespace
 
 int schema_version(Database& db)
@@ -559,17 +571,6 @@ void set_library_flag(Database& db, std::string_view key)
          QStringLiteral("INSERT INTO library_meta (key, value) VALUES (?, '1') "
                         "ON CONFLICT(key) DO NOTHING"),
          {sql_text(key)}, "set the library's " + std::string(key));
-}
-
-void create_schema(Database& db)
-{
-    Transaction tx(db);
-    create_content_tables(db);
-    create_sync_tables(db);
-    // PRAGMA takes no bound parameters; the value is a constant.
-    db.exec("PRAGMA user_version = " + std::to_string(k_schema_version));
-    tx.commit();
-    db.forget_columns();
 }
 
 bool ensure_schema(Database& db)

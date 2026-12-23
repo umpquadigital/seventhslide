@@ -53,9 +53,6 @@ inline constexpr std::string_view k_bundled_bibles_key = "bundled_bibles_taken";
 /// Set flag ``key``; one already set is left as it is.
 void set_library_flag(Database& db, std::string_view key);
 
-/// Create the schema in an empty database, at ``k_schema_version``.
-void create_schema(Database& db);
-
 /**
  * Make ``db`` ready to use: create the schema in an empty database, or check
  * that an existing library is at ``k_schema_version``. True when it created
