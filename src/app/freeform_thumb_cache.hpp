@@ -41,26 +41,17 @@ namespace seventhslide::app {
                                         std::string_view theme_identity,
                                         const fonts::FontRegistry& fonts);
 
-/// Write sm/md/lg JPEGs from ``image`` (already rendered; scaled per tier).
-/// ``tile_fonts`` is ``freeform_thumb_fonts`` from before it was laid out.
-/// Writes and removals never interleave: the stamp always describes the
-/// tiers beside it.
-bool write_freeform_thumbs(const std::filesystem::path& media_dir,
-                           std::int64_t freeform_id,
-                           std::string_view preview_key,
-                           std::string_view theme_identity,
-                           std::string_view tile_fonts,
-                           const QImage& image);
-
 /// The stamp on disk now; nullopt with none.
 [[nodiscard]] std::optional<std::string> freeform_thumb_stamp(
     const std::filesystem::path& media_dir,
     std::int64_t freeform_id);
 
-/// ``write_freeform_thumbs`` for a tile painted away from the GUI thread from
-/// a document read when the stamp was ``seen`` (``freeform_thumb_stamp``).
-/// Skipped, returning false, when the stamp has changed since: a save stored
-/// a newer picture, another worker stored this one, or the item was removed.
+/// Write sm/md/lg JPEGs from ``image``, painted from a document read when the
+/// stamp was ``seen`` (``freeform_thumb_stamp``). Skipped, returning false,
+/// when the stamp has changed since: another worker stored a tile, or the item
+/// was removed. ``tile_fonts`` is ``freeform_thumb_fonts`` from before it was
+/// laid out. Writes and removals never interleave: the stamp always describes
+/// the tiers beside it.
 bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir,
                                           std::int64_t freeform_id,
                                           const std::optional<std::string>& seen,

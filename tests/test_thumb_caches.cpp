@@ -32,12 +32,14 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace fs = std::filesystem;
 
@@ -66,6 +68,14 @@ fs::path write_source_image(const fs::path& dir, const std::string& name, int w,
 std::string tile_fonts(const FontRegistry& fonts, const std::set<std::string>& families)
 {
     return freeform_thumb_fonts(families, fonts.drawn_with(families).key);
+}
+
+/// Store ``image`` as item ``id``'s tile, over whatever is there now.
+bool store_tile(const fs::path& root, std::int64_t id, std::string_view key,
+                std::string_view theme, std::string_view fonts, const QImage& image)
+{
+    return write_freeform_thumbs_unless_changed(root, id, freeform_thumb_stamp(root, id), key,
+                                                theme, fonts, image);
 }
 
 /// ``family``'s one face, its file at ``path``.
@@ -454,7 +464,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
 
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
-    REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, rendered));
+    REQUIRE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
     // A different deck revision invalidates.
@@ -478,7 +488,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     fs::remove(freeform_thumb_path(root, 7, k_media_thumb_tier_md));
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
-    REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, rendered));
+    REQUIRE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
     // A tier that cannot be written leaves no stamp: the old one would call
@@ -486,13 +496,13 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     const auto md = freeform_thumb_path(root, 7, k_media_thumb_tier_md);
     fs::remove(md);
     fs::create_directories(md);
-    REQUIRE_FALSE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, rendered));
+    REQUIRE_FALSE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     fs::remove(md);
-    REQUIRE(write_freeform_thumbs(root, 7, "key-c", "t1", tile, rendered));
+    REQUIRE(store_tile(root, 7, "key-c", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-c", "t1", fonts));
     fs::remove(md);
     fs::create_directories(md);
-    REQUIRE_FALSE(write_freeform_thumbs(root, 7, "key-c", "t1", tile, rendered));
+    REQUIRE_FALSE(store_tile(root, 7, "key-c", "t1", tile, rendered));
     fs::remove(md);
     REQUIRE(write_thumb_jpeg(rendered, k_media_thumb_tier_md, md));
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-c", "t1", fonts));
@@ -528,7 +538,7 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
 
     SECTION("a stale stamp, unchanged since: replaced")
     {
-        REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, old_pic));
+        REQUIRE(store_tile(root, 7, "key-a", "t1", tile, old_pic));
         const auto seen = freeform_thumb_stamp(root, 7);
         REQUIRE(seen.has_value());
         CHECK(write_freeform_thumbs_unless_changed(root, 7, seen, "key-b", "t1", tile, new_pic));
@@ -537,9 +547,9 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
 
     SECTION("a save stored a newer tile since: kept")
     {
-        REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, old_pic));
+        REQUIRE(store_tile(root, 7, "key-a", "t1", tile, old_pic));
         const auto seen = freeform_thumb_stamp(root, 7);
-        REQUIRE(write_freeform_thumbs(root, 7, "key-b", "t1", tile, new_pic));  // the save
+        REQUIRE(store_tile(root, 7, "key-b", "t1", tile, new_pic));  // the save
         CHECK_FALSE(write_freeform_thumbs_unless_changed(root, 7, seen, "key-a", "t1", tile, old_pic));
         CHECK(freeform_thumb_fresh(root, 7, "key-b", "t1", fonts));
         const QImage kept = load_freeform_thumb(root, 7, k_media_thumb_tier_lg);
@@ -549,7 +559,7 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
 
     SECTION("the item was removed since: nothing comes back")
     {
-        REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, old_pic));
+        REQUIRE(store_tile(root, 7, "key-a", "t1", tile, old_pic));
         const auto seen = freeform_thumb_stamp(root, 7);
         remove_freeform_thumbs(root, 7);
         CHECK_FALSE(write_freeform_thumbs_unless_changed(root, 7, seen, "key-b", "t1", tile, new_pic));
@@ -557,7 +567,7 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
     }
 }
 
-TEST_CASE("write_freeform_thumbs refuses a null image", "[app][thumbs]")
+TEST_CASE("A null image is not stored as a Freeform tile", "[app][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
@@ -565,7 +575,7 @@ TEST_CASE("write_freeform_thumbs refuses a null image", "[app][thumbs]")
     const FontRegistry fonts;
     const auto tile = tile_fonts(fonts, {});
 
-    REQUIRE_FALSE(write_freeform_thumbs(root, 1, "k", "t0", tile, QImage()));
+    REQUIRE_FALSE(store_tile(root, 1, "k", "t0", tile, QImage()));
 
     // A failed render must leave no stamp behind, or the empty result would be
     // treated as cached.
@@ -573,8 +583,8 @@ TEST_CASE("write_freeform_thumbs refuses a null image", "[app][thumbs]")
 
     QImage ok(10, 10, QImage::Format_RGB32);
     ok.fill(Qt::white);
-    REQUIRE_FALSE(write_freeform_thumbs(root, -1, "k", "t0", tile, ok));
-    REQUIRE_FALSE(write_freeform_thumbs({}, 1, "k", "t0", tile, ok));
+    REQUIRE_FALSE(store_tile(root, -1, "k", "t0", tile, ok));
+    REQUIRE_FALSE(store_tile({}, 1, "k", "t0", tile, ok));
 }
 
 TEST_CASE("A tile drawn without its font is stale once the font comes, and not for another",
@@ -591,8 +601,7 @@ TEST_CASE("A tile drawn without its font is stale once the font comes, and not f
     // Drawn while the library has no font of the family it names: the stand-in.
     FontRegistry fonts;
     const std::set<std::string> families{"ssfixture wide", "liberation sans"};
-    REQUIRE(write_freeform_thumbs(root, 7, "key", "t1", tile_fonts(fonts, families),
-                                  rendered));
+    REQUIRE(store_tile(root, 7, "key", "t1", tile_fonts(fonts, families), rendered));
     CHECK(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
 
     // Another family comes: the tile is as it was.
@@ -604,8 +613,7 @@ TEST_CASE("A tile drawn without its font is stale once the font comes, and not f
     both.merge(one_family("ssfixture wide", tmp.path / "wide.ttf"));
     fonts.set_library_fonts(both);
     CHECK_FALSE(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
-    REQUIRE(write_freeform_thumbs(root, 7, "key", "t1", tile_fonts(fonts, families),
-                                  rendered));
+    REQUIRE(store_tile(root, 7, "key", "t1", tile_fonts(fonts, families), rendered));
     CHECK(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
 
     // And again once it goes.
@@ -626,16 +634,14 @@ TEST_CASE("A tile drawn while its font's file was not here is not kept as curren
     FontRegistry fonts;
     fonts.set_library_fonts(one_family("ssfixture wide", tmp.path / "wide.ttf"));
     const std::set<std::string> families{"ssfixture wide"};
-    REQUIRE(write_freeform_thumbs(root, 7, "key", "t1", tile_fonts(fonts, families),
-                                  rendered));
+    REQUIRE(store_tile(root, 7, "key", "t1", tile_fonts(fonts, families), rendered));
     CHECK_FALSE(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
 
     // The file comes: the tile is drawn again.
     std::ofstream(tmp.path / "wide.ttf") << "wide";
     fonts.files_arrived();
     CHECK_FALSE(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
-    REQUIRE(write_freeform_thumbs(root, 7, "key", "t1", tile_fonts(fonts, families),
-                                  rendered));
+    REQUIRE(store_tile(root, 7, "key", "t1", tile_fonts(fonts, families), rendered));
     CHECK(freeform_thumb_fresh(root, 7, "key", "t1", fonts));
 }
 

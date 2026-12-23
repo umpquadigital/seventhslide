@@ -588,8 +588,8 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     auto families = thumb_font_families({&item->document, &output});
     auto drawn = previews_.fonts().drawn_with(families);
     // Laid out and painted by whoever finishes the job, from copies. Stored
-    // only if nothing else has stored a tile since this document was read: a
-    // save made while this one paints holds the newer picture. With no slide
+    // only if nothing else has stored a tile since this document was read:
+    // one made from a later save holds the newer picture. With no slide
     // to show, whatever is on disk is served. A picture missing meanwhile (one
     // still on its way from another computer) marks the tile to be drawn
     // again; another preview missing one at the same moment only costs that.
