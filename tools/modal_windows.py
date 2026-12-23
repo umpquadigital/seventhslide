@@ -27,7 +27,7 @@ BASE = "src/ui/controls/ModalWindow.qml"
 # File: why it covers the window itself.
 ALLOWED = {
     "src/ui/dialogs/AppDialog.qml": "a card: a message or a question over whatever asked it",
-    "src/ui/controls/ColorPicker.qml": "the colour sheet, a card over the field it edits",
+    "src/ui/controls/ColorPicker.qml": "the colour sheet, a card over the swatch that opened it",
     "src/ui/editors/slide/SlideEditorWindow.qml": "the slide editor fills the window with no scrim, "
                                                   "and its stage margin is a click of its own",
     "src/ui/controls/DragGhost.qml": "a dragged row's ghost, over every panel",
