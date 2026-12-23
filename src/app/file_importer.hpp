@@ -84,6 +84,8 @@ public:
     /// place or removes them.
     using Finished = std::function<void(ImportBatch)>;
 
+    /// ``on_progress`` runs on the GUI thread whenever ``busy`` or
+    /// ``progress`` may have moved.
     explicit FileImporter(std::function<void()> on_progress, QObject* parent = nullptr);
     /// Cancels everything and waits for the worker. The running copy stops
     /// within one chunk, so this does not wait for a large file to finish.
@@ -119,6 +121,10 @@ private:
 
     /// Worker thread.
     void copy_batch(ImportBatch& batch, const CancelFlag& cancelled);
+    /// Worker thread. Copy ``file`` to a staging name in ``dir``; its
+    /// ``error`` says why when it is not copied.
+    void copy_one(ImportFile& file, const std::filesystem::path& dir, std::uintmax_t max_bytes,
+                  const CancelFlag& cancelled);
     /// GUI thread.
     void file_progress(double fraction);
     void file_done();
