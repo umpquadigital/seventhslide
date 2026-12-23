@@ -225,6 +225,58 @@ ListView {
     CHECK(num("farBelow") == 4);
 }
 
+TEST_CASE("Reorder.js: the slot under the pointer in a horizontal list", "[ui][reorder]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* probe = scene.create(R"(
+import QtQuick
+import "Reorder.js" as Reorder
+ListView {
+    id: view
+    width: 400
+    height: 100
+    orientation: ListView.Horizontal
+    // 3 cards 20, 60 and 20 wide, 4 apart: at 0, 24 and 88; the last ends at
+    // 108. The second is shorter than the list.
+    model: [20, 60, 20]
+    spacing: 4
+    delegate: Rectangle {
+        required property int modelData
+        required property int index
+        width: modelData
+        height: index === 1 ? 30 : 100
+    }
+    function run() {
+        view.forceLayout()
+        return {
+            count: view.count,
+            before: Reorder.slotInView(view, -5),
+            firstHalf: Reorder.slotInView(view, 5),
+            secondHalf: Reorder.slotInView(view, 15),
+            firstGap: Reorder.slotInView(view, 22),
+            shortFirstHalf: Reorder.slotInView(view, 50),
+            shortSecondHalf: Reorder.slotInView(view, 60),
+            lastCard: Reorder.slotInView(view, 105),
+            farAfter: Reorder.slotInView(view, 300)
+        }
+    }
+}
+)",
+                                  probe_url());
+    const QVariantMap r = run(probe);
+    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
+
+    REQUIRE(num("count") == 3);
+    CHECK(num("before") == 0);
+    CHECK(num("firstHalf") == 0);
+    CHECK(num("secondHalf") == 1);
+    CHECK(num("firstGap") == 1);
+    CHECK(num("shortFirstHalf") == 1);
+    CHECK(num("shortSecondHalf") == 2);
+    CHECK(num("lastCard") == 3);
+    CHECK(num("farAfter") == 3);
+}
+
 // A list scrolled far places its rows by their sizes as it learns them, so
 // back at its start its first row may stand past 0 (the rundown's stood at
 // 13). Above that row drops before it, whether the row is made or only the
@@ -253,7 +305,6 @@ QtObject {
             spacing: 4,
             originY: origin,
             itemAtIndex: i => (i === 0 && !firstMade) ? null : rows[i],
-            itemAt: (x, y) => at(y) < 0 ? null : rows[at(y)],
             indexAt: (x, y) => at(y)
         }
     }

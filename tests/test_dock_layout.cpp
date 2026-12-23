@@ -335,3 +335,46 @@ TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]
     }
     forget_layout();
 }
+
+TEST_CASE("The Outputs and the Audio Mixer are made horizontal where they are, and kept so",
+          "[app][dock]")
+{
+    auto s = DockState::defaults();
+    const auto before = s.layout(1400, 800, {});
+    REQUIRE(s.set_horizontal("outputs", true));
+    CHECK_FALSE(s.set_horizontal("outputs", true));
+    CHECK(s.describe()
+          == "row(column(service,library),controller,column(outputs:horizontal,mixer))");
+    // No panel moves or changes size.
+    const auto after = s.layout(1400, 800, {});
+    REQUIRE(after.places.size() == before.places.size());
+    for (const auto& was : before.places) {
+        CHECK(place(after, was.id) == was.rect);
+    }
+
+    // The others have no such choice, saved or not.
+    CHECK_FALSE(s.set_horizontal("service", true));
+    CHECK_FALSE(s.set_horizontal("controller", true));
+    CHECK(DockState::from_json(s.to_json()) == s);
+    auto saved = s.to_json();
+    saved["root"]["children"][0]["children"][0]["horizontal"] = true;
+    CHECK(DockState::from_json(saved) == s);
+
+    // Moved, a panel stays horizontal.
+    REQUIRE(s.move("outputs", "", Edge::Bottom));
+    CHECK(s.find("outputs")->horizontal);
+
+    forget_layout();
+    {
+        DockLayout layout;
+        const QSignalSpy places(&layout, &DockLayout::placesChanged);
+        layout.setHorizontal(QStringLiteral("mixer"), true);
+        CHECK(places.count() == 1);
+        CHECK(layout.horizontal() == QStringList{QStringLiteral("mixer")});
+    }
+    DockLayout again;
+    CHECK(again.horizontal() == QStringList{QStringLiteral("mixer")});
+    again.reset();
+    CHECK(again.horizontal().isEmpty());
+    forget_layout();
+}

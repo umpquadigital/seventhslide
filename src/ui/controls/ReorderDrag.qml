@@ -15,7 +15,7 @@ QtObject {
     property int count: 0
     property real rowHeight: Style.listRowH
     /// The list, for rows that differ in height: the slot under the pointer
-    /// is the view's (Reorder.slotInView), and ``follow``'s ``y`` is in its
+    /// is the view's (Reorder.slotInView), and ``follow``'s ``along`` is in its
     /// content. Null for equal rows (``rowHeight``).
     property ListView view: null
 
@@ -52,11 +52,12 @@ QtObject {
         drag.grabY = grabY
     }
 
-    /// The pointer is at ``y`` in the rows' coordinates, and at (x, y) in ``item``.
-    function follow(y, item, itemX, itemY) {
+    /// The pointer is at ``along`` down the rows (across, in a horizontal
+    /// ``view``), and at (x, y) in ``item``.
+    function follow(along, item, itemX, itemY) {
         drag.insertBefore = drag.view
-                ? Reorder.slotInView(drag.view, y)
-                : Reorder.slotByPitch(drag.count, drag.rowHeight, 0, y)
+                ? Reorder.slotInView(drag.view, along)
+                : Reorder.slotByPitch(drag.count, drag.rowHeight, 0, along)
         drag.ghostMoved(item, itemX, itemY)
     }
 

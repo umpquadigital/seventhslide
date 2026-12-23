@@ -21,6 +21,9 @@ Rectangle {
     required property ShowConsole show
     /// The card whose number was just pressed, waiting for B or F; -1 for none.
     property int armedIndex: -1
+    /// The cards stand side by side and scroll sideways, not one under
+    /// another (Layout ▾).
+    property bool horizontal: false
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
     /// Output ``name``'s gear: open its settings.
@@ -73,6 +76,7 @@ Rectangle {
             clip: true
             model: root.show ? root.show.outputsOn : null
             spacing: 8
+            orientation: root.horizontal ? ListView.Horizontal : ListView.Vertical
             interactive: !outputList.dragActive
             boundsBehavior: Flickable.StopAtBounds
             // The current card is only the one a press holds: a view keeps
@@ -84,6 +88,19 @@ Rectangle {
             // A model given once the view is made makes its first card current.
             onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
+            ScrollBar.horizontal: AppScrollBar {}
+
+            // A wheel that only rolls up and down scrolls them sideways.
+            WheelHandler {
+                enabled: root.horizontal && outputList.interactive
+                         && outputList.contentWidth > outputList.width
+                onWheel: function (event) {
+                    const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
+                    const most = outputList.originX + outputList.contentWidth - outputList.width
+                    outputList.contentX = Math.max(outputList.originX,
+                                                   Math.min(most, outputList.contentX - delta / 2))
+                }
+            }
 
             /// The card held by its title, the slot it would drop into, and
             /// its name on the ghost.
@@ -110,7 +127,8 @@ Rectangle {
                 /// Its number (1 to 9) was just pressed: the next B or F is this output's.
                 readonly property bool armed: root.armedIndex === cardShell.index
 
-                width: outputList.width - Style.scrollGutter(outputList)
+                width: root.horizontal ? cardShell.horizontalCardW
+                                       : outputList.width - Style.scrollGutter(outputList)
                 // Topbar + preview - chrome stays outside the well.
                 readonly property int topbarH: 28
                 // The card's edge, kept clear on every side so the well cannot
@@ -120,32 +138,44 @@ Rectangle {
                 // preview is black. Its icon's box is not: an open output's
                 // green is the same on every card.
                 readonly property real dim: cardShell.isBlank ? 0.7 : 1
-                // The preview has the output's shape, the well's width wide
-                // and no taller than that: a portrait output's stands in the
-                // middle of a square well. AppScrollBar keeps the gutter
-                // sticky so the height following the width cannot toggle
-                // overflow on/off.
+                // The preview has the output's shape. In a vertical list it
+                // is the well's width wide and no taller than that: a
+                // portrait output's stands in the middle of a square well.
+                // AppScrollBar keeps the gutter sticky so the height
+                // following the width cannot toggle overflow on/off.
                 readonly property real previewAspect: cardShell.aspect > 0 ? cardShell.aspect : 16 / 9
+                // 26px title band + 1px hairline + frame on top/bottom.
+                readonly property int chromeH: (topbarH - 2) + 1 + 2 * frameW
+                // In a horizontal list the preview takes the height there is.
+                // The scroll bar's room is always kept: a card's width
+                // follows its height, so giving the room back would widen the
+                // cards and bring the bar back.
+                readonly property int previewRoomH:
+                    Math.max(24, outputList.height - Style.scrollSize - Style.scrollGap - chromeH)
+                // As wide as the shape is at that height, with room for the
+                // name and buttons, and no wider than the list.
+                readonly property int horizontalCardW:
+                    Math.min(outputList.width,
+                             Math.max(170, Math.round(previewRoomH * previewAspect) + 2 * frameW))
                 // The well is inside the frame.
                 readonly property int wellW: width - 2 * cardShell.frameW
-                readonly property int previewH:
-                    Math.max(72, Math.round(Math.min(cardShell.wellW,
+                readonly property int previewH: root.horizontal
+                    ? Math.min(previewRoomH, Math.round(cardShell.wellW / cardShell.previewAspect))
+                    : Math.max(72, Math.round(Math.min(cardShell.wellW,
                                                      cardShell.wellW / cardShell.previewAspect)))
                 readonly property int previewW:
                     Math.round(Math.min(cardShell.wellW, cardShell.previewH * cardShell.previewAspect))
-                // 26px title band + 1px hairline + well + frame on top/bottom.
-                readonly property int cardH: (topbarH - 2) + 1 + previewH + 2 * frameW
+                readonly property int cardH: previewH + chromeH
                 height: cardH
                 readonly property bool isDragging: outputList.reorder.from === cardShell.index
                                                   && outputList.dragActive
                 opacity: cardShell.isDragging ? 0.4 : 1
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.topMargin: -2
-                    height: 3
+                    x: root.horizontal ? -2 : 0
+                    y: root.horizontal ? 0 : -2
+                    width: root.horizontal ? 3 : parent.width
+                    height: root.horizontal ? parent.height : 3
                     radius: 1
                     color: Style.dropIndicator
                     z: 30
@@ -153,11 +183,10 @@ Rectangle {
                              && outputList.reorder.insertBefore === cardShell.index
                 }
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1
-                    height: 3
+                    x: root.horizontal ? parent.width - 4 : 0
+                    y: root.horizontal ? 0 : parent.height - 4
+                    width: root.horizontal ? 3 : parent.width
+                    height: root.horizontal ? parent.height : 3
                     radius: 1
                     color: Style.dropIndicator
                     z: 30
@@ -243,35 +272,41 @@ Rectangle {
                                          : (containsMouse ? Qt.OpenHandCursor : Qt.ArrowCursor)
                             preventStealing: true
                             property bool dragging: false
-                            property real pressContentY: 0
+                            property real pressAlong: 0
                             property real pressLocalX: 0
                             property real pressLocalY: 0
+
+                            /// Where ``mouse`` is along the list, in its content.
+                            function along(mouse) {
+                                const p = titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y)
+                                return root.horizontal ? p.x : p.y
+                            }
 
                             onPressed: function (mouse) {
                                 root.interacted()
                                 titleDrag.dragging = false
                                 titleDrag.pressLocalX = mouse.x
                                 titleDrag.pressLocalY = mouse.y
-                                titleDrag.pressContentY =
-                                        titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y).y
+                                titleDrag.pressAlong = titleDrag.along(mouse)
                                 outputList.currentIndex = cardShell.index
                                 outputList.reorder.press(cardShell.index)
                             }
                             onPositionChanged: function (mouse) {
                                 if (!pressed)
                                     return
-                                const cy = titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y).y
+                                const at = titleDrag.along(mouse)
                                 if (!titleDrag.dragging
-                                        && Math.abs(cy - titleDrag.pressContentY) > Style.dragStart) {
+                                        && Math.abs(at - titleDrag.pressAlong) > Style.dragStart) {
                                     titleDrag.dragging = true
                                     outputList.reorder.start(cardShell.name, "", 0,
                                                              titleDrag.pressLocalX,
                                                              titleDrag.pressLocalY)
                                 }
                                 if (titleDrag.dragging) {
-                                    outputList.reorder.follow(cy, titleDrag, mouse.x, mouse.y)
-                                    const viewY = titleDrag.mapToItem(outputList, mouse.x, mouse.y).y
-                                    MultiSelect.autoScrollView(outputList, viewY, 28, 14)
+                                    outputList.reorder.follow(at, titleDrag, mouse.x, mouse.y)
+                                    const p = titleDrag.mapToItem(outputList, mouse.x, mouse.y)
+                                    MultiSelect.autoScrollView(outputList, root.horizontal ? p.x : p.y,
+                                                               28, 14, root.horizontal)
                                 }
                             }
                             onReleased: function (mouse) {
@@ -350,7 +385,7 @@ Rectangle {
 
             EmptyListNote {
                 x: 16
-                width: Math.max(0, parent.width - 32)
+                width: Math.max(0, outputList.width - 32)
                 topPadding: 24
                 visible: outputList.count === 0
                 title: qsTr("No outputs yet")

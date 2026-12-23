@@ -53,6 +53,9 @@ struct DockState {
         /// A leaf's: down to its title bar along its split (a bar in a
         /// column, a strip in a row); the others take its room.
         bool collapsed = false;
+        /// A leaf's, for the Outputs and the Audio Mixer: its cards stand side
+        /// by side, its faders run left to right.
+        bool horizontal = false;
 
         [[nodiscard]] bool is_leaf() const noexcept { return !id.empty(); }
         [[nodiscard]] bool operator==(const Node&) const = default;
@@ -140,7 +143,8 @@ struct DockState {
 
     [[nodiscard]] const Node* find(std::string_view id) const;
     /// The tree in short, for tests and logs: a split is "row(...)" or
-    /// "column(...)", a leaf its id with ":hidden" or ":collapsed" after.
+    /// "column(...)", a leaf its id with ":hidden" or ":collapsed" after,
+    /// then ":horizontal".
     [[nodiscard]] std::string describe() const;
 
     /// Move panel ``id`` to ``edge`` of leaf ``target`` (a panel shown, or
@@ -149,6 +153,9 @@ struct DockState {
     bool move(std::string_view id, std::string_view target, Edge edge);
     bool set_shown(std::string_view id, bool shown);
     bool set_collapsed(std::string_view id, bool collapsed);
+    /// The panel stays where it is, at its size. False when nothing
+    /// changed, or for a panel other than the Outputs and the Audio Mixer.
+    bool set_horizontal(std::string_view id, bool horizontal);
     /// Move the line between children ``before`` and ``after`` of the split
     /// at ``path`` (see Geometry::Line): ``before`` takes ``before_px`` of the
     /// ``total_px`` they share. False when there is no such pair, or either is
@@ -158,8 +165,8 @@ struct DockState {
     [[nodiscard]] Geometry layout(int width, int height, const Metrics& metrics) const;
 
     [[nodiscard]] bool operator==(const DockState&) const = default;
-    /// The same panels in the same places, shown and collapsed alike, sizes
-    /// aside.
+    /// The same panels in the same places, shown, collapsed and horizontal
+    /// alike, sizes aside.
     [[nodiscard]] bool same_places(const DockState& other) const;
 };
 
@@ -174,6 +181,8 @@ class DockLayout : public QObject {
     Q_PROPERTY(QStringList hidden READ hidden NOTIFY placesChanged)
     /// The panels collapsed to their title bars, shown or not.
     Q_PROPERTY(QStringList collapsed READ collapsed NOTIFY placesChanged)
+    /// The panels laid out horizontally, shown or not.
+    Q_PROPERTY(QStringList horizontal READ horizontal NOTIFY placesChanged)
     /// The lines between children, each { key, path, before, after,
     /// vertical }; geometry() says where each key is drawn.
     Q_PROPERTY(QVariantList lines READ lines NOTIFY placesChanged)
@@ -196,6 +205,7 @@ public:
 
     [[nodiscard]] QStringList hidden() const;
     [[nodiscard]] QStringList collapsed() const;
+    [[nodiscard]] QStringList horizontal() const;
     [[nodiscard]] QVariantList lines() const;
     [[nodiscard]] int revision() const noexcept { return revision_; }
     [[nodiscard]] bool editMode() const noexcept { return edit_mode_; }
@@ -213,13 +223,16 @@ public:
     Q_INVOKABLE void movePanel(const QString& id, const QString& target, const QString& edge);
     Q_INVOKABLE void setShown(const QString& id, bool shown);
     Q_INVOKABLE void setCollapsed(const QString& id, bool collapsed);
+    Q_INVOKABLE void setHorizontal(const QString& id, bool horizontal);
     Q_INVOKABLE void resizeLine(const QString& path, int before, int after, int beforePx,
                                 int totalPx);
-    /// Every panel back in its default place, shown, at the default sizes.
+    /// Every panel back in its default place, shown and vertical, at the
+    /// default sizes.
     Q_INVOKABLE void reset();
 
 signals:
-    /// A panel moved, was hidden or shown, or collapsed or opened.
+    /// A panel moved, was hidden or shown, collapsed or opened, or made
+    /// horizontal or vertical.
     void placesChanged();
     /// Anything changed.
     void changed();

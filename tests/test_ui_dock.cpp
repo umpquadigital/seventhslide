@@ -14,11 +14,15 @@
 #include "ui_test_helpers.hpp"
 
 #include <QJSValue>
+#include <QPointingDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QString>
 #include <QTest>
+
+#include <string>
+#include <utility>
 
 using seventhslide::app::DockLayout;
 using seventhslide::app::DockState;
@@ -28,6 +32,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::wheel;
 
 namespace {
 
@@ -117,6 +122,158 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Reset layout")));
     CHECK(layout->hidden().isEmpty());
     CHECK(library->isVisible());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and vertical",
+          "[ui][dock]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    DockLayout* layout = ui.dock_layout();
+    REQUIRE(layout != nullptr);
+    const auto choice = [&ui](const char* label) {
+        return visible_text_under(ui.window()->contentItem(), QString::fromUtf8(label));
+    };
+    const auto rest_on = [&](const char* panel) {
+        QTest::mouseMove(ui.window(), layout_menu_item(ui, QString::fromUtf8(panel)));
+    };
+
+    for (const auto& [label, id] :
+         {std::pair{"Outputs", "outputs"}, std::pair{"Audio Mixer", "mixer"}}) {
+        INFO("panel " << label);
+        QQuickItem* panel = dock_panel(ui, QString::fromUtf8(id));
+        const QRectF where(panel->position(), panel->size());
+        open_layout_menu(ui);
+        CHECK(choice("Horizontal") == nullptr);
+        rest_on(label);
+        REQUIRE(QTest::qWaitFor([&] { return choice("Horizontal") != nullptr; }, 5000));
+
+        // Picked: the panel turns where it is, and stays shown.
+        click(ui.window(), centre_of(choice("Horizontal")));
+        CHECK(layout->horizontal() == QStringList{QString::fromUtf8(id)});
+        CHECK(QRectF(panel->position(), panel->size()) == where);
+        CHECK(layout->hidden().isEmpty());
+        REQUIRE(choice("Vertical") != nullptr);
+        click(ui.window(), centre_of(choice("Vertical")));
+        CHECK(layout->horizontal().isEmpty());
+
+        // Off to a row with no such choice, it closes; the menu stays.
+        rest_on("Library");
+        REQUIRE(QTest::qWaitFor([&] { return choice("Horizontal") == nullptr; }, 5000));
+
+        // Escape closes the menu and the choices with it.
+        rest_on(label);
+        REQUIRE(QTest::qWaitFor([&] { return choice("Horizontal") != nullptr; }, 5000));
+        QTest::keyClick(ui.window(), Qt::Key_Escape);
+        REQUIRE(QTest::qWaitFor([&] { return choice("Horizontal") == nullptr; }, 5000));
+        CHECK(choice("Reset layout") == nullptr);
+    }
+
+    // Tapped, a row's arrow opens it, and it waits there for the choice: a
+    // finger lifted leaves no pointer on the row.
+    static QPointingDevice* const finger = QTest::createTouchDevice();
+    const auto tap = [&](QPoint at) {
+        QTest::touchEvent(ui.window(), finger).press(0, at);
+        QTest::touchEvent(ui.window(), finger).release(0, at);
+    };
+    open_layout_menu(ui);
+    const auto* rows = ui.window()
+                           ->findChild<QObject*>(QStringLiteral("layoutMenu"))
+                           ->property("contentItem")
+                           .value<QQuickItem*>();
+    tap({qRound(rows->mapToScene(QPointF(rows->width() - 14, 0)).x()),
+         layout_menu_item(ui, QStringLiteral("Outputs")).y()});
+    CHECK(layout->hidden().isEmpty());
+    QTest::qWait(300);  // past the 200 ms the submenu waits before closing
+    REQUIRE(choice("Horizontal") != nullptr);
+    tap(centre_of(choice("Horizontal")));
+    CHECK(layout->horizontal() == QStringList{QStringLiteral("outputs")});
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor([&] { return choice("Horizontal") == nullptr; }, 5000));
+
+    // A click on the row itself still hides the panel.
+    open_layout_menu(ui);
+    click(ui.window(), layout_menu_item(ui, QStringLiteral("Outputs")));
+    CHECK(layout->hidden() == QStringList{QStringLiteral("outputs")});
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder across",
+          "[ui][dock]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto outputs = facade.library_show().session().outputs();
+    outputs.resize(1);
+    for (const char* name : {"Stage", "Lobby"}) {
+        auto output = outputs.front();
+        output.id = name;
+        output.name = name;
+        outputs.push_back(output);
+    }
+    const std::string first = outputs.front().name;
+    facade.set_outputs(outputs);
+    OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    DockLayout* layout = ui.dock_layout();
+    REQUIRE(layout != nullptr);
+    layout->movePanel(QStringLiteral("outputs"), QString(), QStringLiteral("bottom"));
+    layout->setHorizontal(QStringLiteral("outputs"), true);
+    seventhslide::test::laid_out(ui.window());
+
+    QQuickItem* panel = dock_panel(ui, QStringLiteral("outputs"));
+    const auto card = [&](const std::string& name) {
+        QQuickItem* title = visible_text_under(panel, QString::fromStdString(name));
+        INFO("card " << name);
+        REQUIRE(title != nullptr);
+        return centre_of(title);
+    };
+    CHECK(card(first).y() == card("Stage").y());
+    CHECK(card(first).x() < card("Stage").x());
+    CHECK(card("Stage").x() < card("Lobby").x());
+
+    // The first dropped past the middle of the second: after it.
+    drag(ui.window(), card(first), card("Stage") + QPoint(200, 0));
+    const auto& now = facade.library_show().session().outputs();
+    REQUIRE(now.size() == 3);
+    CHECK(now[0].name == "Stage");
+    CHECK(now[1].name == first);
+    CHECK(now[2].name == "Lobby");
+
+    // In a low panel the cards are lower, not cut off at its foot.
+    QQuickItem* list =
+        seventhslide::test::list_view_of(ui.window(), facade.library_show().outputsOn());
+    REQUIRE(list != nullptr);
+    const int total = static_cast<int>(panel->parentItem()->height()) - 1;
+    layout->resizeLine(QString(), 0, 1, total - 120, total);
+    seventhslide::test::laid_out(ui.window());
+    REQUIRE(panel->height() == 120);
+    CHECK(seventhslide::test::row_of(list, 0)->height() <= list->height());
+
+    // In a narrow one the wheel scrolls them, no further than the last; made
+    // vertical again, the list is back at its start.
+    layout->movePanel(QStringLiteral("outputs"), QStringLiteral("mixer"), QStringLiteral("top"));
+    seventhslide::test::laid_out(ui.window());
+    const qreal end = list->property("contentWidth").toReal() - list->width();
+    REQUIRE(end > 60);
+    wheel(ui.window(), centre_of(list), -120);
+    CHECK(list->property("contentX").toReal() == 60);
+    wheel(ui.window(), centre_of(list), -120 * 100);
+    CHECK(list->property("contentX").toReal() == end);
+    layout->setHorizontal(QStringLiteral("outputs"), false);
+    seventhslide::test::laid_out(ui.window());
+    CHECK(list->property("contentX").toReal() == 0);
+    CHECK(list->property("contentY").toReal() == 0);
+    CHECK(card("Stage").y() < card(first).y());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

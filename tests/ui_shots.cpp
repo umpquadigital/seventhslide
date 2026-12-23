@@ -1143,6 +1143,55 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(menu != nullptr);
                      call(menu, "openAt");
                  }});
+    // The choices beside a panel of the menu that can be horizontal.
+    s.push_back({"main_layout_flyout", [](F&, OperatorUi& ui, const L&) {
+                     Shooter::settle(*ui.window());
+                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("layoutMenu"));
+                     REQUIRE(menu != nullptr);
+                     call(menu, "openAt");
+                     Shooter::settle(*ui.window());
+                     QQuickItem* row = seventhslide::test::visible_text_under(
+                         menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("Outputs"));
+                     REQUIRE(row != nullptr);
+                     QTest::mouseMove(ui.window(), seventhslide::test::centre_of(row));
+                     REQUIRE(QTest::qWaitFor(
+                         [&ui] {
+                             return seventhslide::test::visible_text_under(
+                                        ui.window()->contentItem(), QStringLiteral("Horizontal"))
+                                    != nullptr;
+                         },
+                         5000));
+                 }});
+    // Both panels horizontal, with one portrait output: in their default
+    // column, then along the bottom.
+    for (const bool below : {false, true}) {
+        s.push_back({below ? "main_horizontal_below" : "main_horizontal_in_column",
+                     [below](F& facade, OperatorUi& ui, const L&) {
+                         auto outputs = facade.library_show().session().outputs();
+                         for (const char* name : {"Lobby", "Stage"}) {
+                             auto output = outputs.front();
+                             output.id = name;
+                             output.name = name;
+                             outputs.push_back(output);
+                         }
+                         outputs[1].canvas_width = 1080;
+                         outputs[1].canvas_height = 1920;
+                         facade.set_outputs(outputs);
+                         for (const char* name : {"Walk-in Music", "Countdown"}) {
+                             REQUIRE(facade.library_show().stacks()
+                                         ->addStack(QString::fromUtf8(name), QStringLiteral("audio"))
+                                         .isEmpty());
+                         }
+                         auto* dock = ui.dock_layout();
+                         if (below) {
+                             dock->movePanel(QStringLiteral("outputs"), {}, QStringLiteral("bottom"));
+                             dock->movePanel(QStringLiteral("mixer"), QStringLiteral("outputs"),
+                                             QStringLiteral("right"));
+                         }
+                         dock->setHorizontal(QStringLiteral("outputs"), true);
+                         dock->setHorizontal(QStringLiteral("mixer"), true);
+                     }});
+    }
     // An audio file's Edit: its name and the fades it sets for itself, one
     // set and the rest left to the service and the outputs.
     s.push_back({"main_audio_file_edit", [](F& facade, OperatorUi& ui, const L&) {

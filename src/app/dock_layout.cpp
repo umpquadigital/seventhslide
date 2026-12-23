@@ -17,6 +17,8 @@ using Edge = DockState::Edge;
 
 /// Every panel, in the order defaults() places them.
 constexpr std::string_view k_panels[] = {"service", "library", "outputs", "mixer"};
+/// The panels that can be horizontal or vertical.
+constexpr std::string_view k_orientable_panels[] = {"outputs", "mixer"};
 constexpr int k_default_left_width = 360;
 constexpr int k_default_right_width = 290;
 
@@ -215,6 +217,7 @@ void insert(Node& root, Node node, std::string_view target, Edge edge)
 bool same_places(const Node& a, const Node& b)
 {
     if (a.id != b.id || a.shown != b.shown || a.collapsed != b.collapsed
+        || a.horizontal != b.horizontal
         || a.children.size() != b.children.size()) {
         return false;
     }
@@ -237,6 +240,9 @@ void describe(const Node& n, std::string& out)
             out += ":hidden";
         } else if (n.collapsed) {
             out += ":collapsed";
+        }
+        if (n.horizontal) {
+            out += ":horizontal";
         }
         return;
     }
@@ -291,6 +297,11 @@ bool read_bool(const nlohmann::json& entry, const char* key, bool fallback)
     return it != entry.end() && it->is_boolean() ? it->get<bool>() : fallback;
 }
 
+bool orientable(std::string_view id)
+{
+    return std::ranges::find(k_orientable_panels, id) != std::end(k_orientable_panels);
+}
+
 bool known_leaf(std::string_view id)
 {
     return id == DockState::k_controller || std::ranges::find(k_panels, id) != std::end(k_panels);
@@ -319,6 +330,7 @@ std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::s
         if (n.id != DockState::k_controller) {
             n.shown = read_bool(j, "shown", true);
             n.collapsed = read_bool(j, "collapsed", false);
+            n.horizontal = orientable(n.id) && read_bool(j, "horizontal", false);
         }
         return n;
     }
@@ -347,6 +359,7 @@ nlohmann::json node_json(const Node& n)
         j["id"] = n.id;
         j["shown"] = n.shown;
         j["collapsed"] = n.collapsed;
+        j["horizontal"] = n.horizontal;
         return j;
     }
     j["axis"] = n.axis == Axis::Row ? "row" : "column";
@@ -643,6 +656,16 @@ bool DockState::set_collapsed(std::string_view id, bool collapsed)
     return true;
 }
 
+bool DockState::set_horizontal(std::string_view id, bool horizontal)
+{
+    Node* n = find_leaf(root, id);
+    if (n == nullptr || !orientable(id) || n->horizontal == horizontal) {
+        return false;
+    }
+    n->horizontal = horizontal;
+    return true;
+}
+
 bool DockState::resize_line(std::string_view path, int before, int after, int before_px,
                             int total_px)
 {
@@ -720,6 +743,17 @@ QStringList DockLayout::collapsed() const
     return to_qt(out);
 }
 
+QStringList DockLayout::horizontal() const
+{
+    std::vector<std::string> out;
+    for (const auto& id : DockState::panel_ids()) {
+        if (const auto* n = state_.find(id); n && n->horizontal) {
+            out.push_back(id);
+        }
+    }
+    return to_qt(out);
+}
+
 QVariantList DockLayout::lines() const
 {
     QVariantList out;
@@ -787,6 +821,14 @@ void DockLayout::setCollapsed(const QString& id, bool collapsed)
 {
     DockState next = state_;
     if (next.set_collapsed(id.toStdString(), collapsed)) {
+        apply(next);
+    }
+}
+
+void DockLayout::setHorizontal(const QString& id, bool horizontal)
+{
+    DockState next = state_;
+    if (next.set_horizontal(id.toStdString(), horizontal)) {
         apply(next);
     }
 }

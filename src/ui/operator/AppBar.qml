@@ -10,10 +10,10 @@ import SeventhSlide
 // ignore it), how many fonts the library is missing (opens Settings › Fonts),
 // a ring while media imports, exports, converts or downloads, or a library
 // joined here is still coming (opens the list of them); then Layout ▾ (Edit
-// mode, which panels show, Reset layout), Collaboration (while the open
-// library syncs, a dot on its icon for a message not read yet), Update
-// available (while a newer SeventhSlide is out; opens Settings › Updates &
-// Tools) and Settings.
+// mode, which panels show and which way they run, Reset layout), Collaboration
+// (while the open library syncs, a dot on its icon for a message not read
+// yet), Update available (while a newer SeventhSlide is out; opens Settings ›
+// Updates & Tools) and Settings.
 // An output's state is its card's coloured border, not here.
 Rectangle {
     id: bar
@@ -152,12 +152,13 @@ Rectangle {
         interval: 1200
     }
 
-    /// The panels Layout ▾ shows and hides, in the order it lists them.
+    /// The panels Layout ▾ shows and hides, in the order it lists them;
+    /// ``orientable``, one that can be horizontal or vertical.
     readonly property var panelChoices: [
         { id: "service", label: qsTr("Service") },
         { id: "library", label: qsTr("Library") },
-        { id: "outputs", label: qsTr("Outputs") },
-        { id: "mixer", label: qsTr("Audio Mixer") }
+        { id: "outputs", label: qsTr("Outputs"), orientable: true },
+        { id: "mixer", label: qsTr("Audio Mixer"), orientable: true }
     ]
 
     implicitHeight: Style.appBarH
@@ -522,13 +523,7 @@ Rectangle {
         }
         Repeater {
             model: bar.panelChoices
-            delegate: MenuItemRow {
-                required property var modelData
-                checkable: true
-                checked: bar.layout.hidden.indexOf(modelData.id) < 0
-                label: modelData.label
-                onTriggered: bar.layout.setShown(modelData.id, !checked)
-            }
+            delegate: PanelRow {}
         }
         MenuRule {}
         MenuItemRow {
@@ -539,6 +534,37 @@ Rectangle {
                 bar.layout.reset()
             }
         }
+    }
+
+    MenuFlyout {
+        id: orientationFlyout
+        readonly property string panelId: orientationFlyout.row
+                                          ? (orientationFlyout.row as PanelRow).modelData.id : ""
+        readonly property bool horizontal: bar.layout.horizontal.indexOf(orientationFlyout.panelId) >= 0
+
+        MenuItemRow {
+            checkable: true
+            checked: orientationFlyout.horizontal
+            label: qsTr("Horizontal")
+            onTriggered: bar.layout.setHorizontal(orientationFlyout.panelId, true)
+        }
+        MenuItemRow {
+            checkable: true
+            checked: !orientationFlyout.horizontal
+            label: qsTr("Vertical")
+            onTriggered: bar.layout.setHorizontal(orientationFlyout.panelId, false)
+        }
+    }
+
+    // A panel in Layout ▾ (one of ``panelChoices``).
+    component PanelRow: MenuItemRow {
+        id: panelRow
+        required property var modelData
+        checkable: true
+        checked: bar.layout.hidden.indexOf(panelRow.modelData.id) < 0
+        label: panelRow.modelData.label
+        flyout: panelRow.modelData.orientable ? orientationFlyout : null
+        onTriggered: bar.layout.setShown(panelRow.modelData.id, !panelRow.checked)
     }
 
     // A flat button for the bar: an icon, ``label``, what is declared inside,

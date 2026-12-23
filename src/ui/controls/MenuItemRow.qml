@@ -8,7 +8,8 @@ import SeventhSlide
 // ``checkSlot`` off, only while checked, so a list of names stays at the
 // left and the one picked moves over for its check). ``danger`` is
 // red. A ``detail`` goes on a second line (a disabled item says why there);
-// the check and icon stay level with the label, not the pair.
+// the check and icon stay level with the label, not the pair. A row with a
+// ``flyout`` ends in an arrow, and opens it while the pointer rests on the row.
 Rectangle {
     id: entry
     property string icon: ""
@@ -24,9 +25,17 @@ Rectangle {
     /// Lit as under the pointer: the row the keys are on, in a list a search
     /// field steps through. (A menu's own keys give their row the focus.)
     property bool current: false
+    /// A submenu that opens beside the row; rows may share one.
+    property MenuFlyout flyout: null
     readonly property bool hovered: area.containsMouse
     readonly property bool _lit: area.containsMouse || entry.current || ring.shown
+                                 || (!!entry.flyout && entry.flyout.visible && entry.flyout.row === entry)
     signal triggered()
+
+    onHoveredChanged: {
+        if (entry.flyout)
+            entry.flyout.follow(entry, entry.hovered)
+    }
 
     Accessible.role: Accessible.MenuItem
     Accessible.name: entry.label
@@ -124,12 +133,30 @@ Rectangle {
             color: Style.textFaint
             font.pixelSize: Style.fontSmall
         }
+        Image {
+            id: arrow
+            visible: !!entry.flyout
+            Layout.preferredWidth: 10
+            Layout.preferredHeight: 10
+            Layout.leftMargin: 8
+            Layout.alignment: Qt.AlignVCenter
+            source: visible ? Icons.url("chevronRight", entry._glyphInk, 2.5) : ""
+            sourceSize: Qt.size(10, 10)
+        }
     }
     MouseArea {
         id: area
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: entry.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: if (entry.enabled) entry.triggered()
+        onClicked: function (mouse) {
+            if (!entry.enabled)
+                return
+            // A press meant for the arrow must not trigger the row.
+            if (entry.flyout && mouse.x >= layout.x + arrow.x - 6)
+                entry.flyout.openBeside(entry, mouse.source !== Qt.MouseEventNotSynthesized)
+            else
+                entry.triggered()
+        }
     }
 }
