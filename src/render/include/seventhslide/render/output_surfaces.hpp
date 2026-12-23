@@ -187,6 +187,9 @@ private:
     /// Live offscreen sinks with a picture whose destination feeds
     /// ``output_id``.
     [[nodiscard]] QVector<OffscreenSink*> live_sinks(const QString& output_id) const;
+    /// Take the new window ``win`` as ``dest``'s: draw its output, in its
+    /// format, and make it, not shown yet.
+    void add_window(OutputWindow* win, const Destination& dest);
     /// Stop ``win`` drawing and delete it once control is back in the event
     /// loop (see the definition for why never at once).
     void retire_window(OutputWindow* win);
