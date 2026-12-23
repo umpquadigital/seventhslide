@@ -204,22 +204,9 @@ Rectangle {
                 : ""
     }
 
-    function selectionIds() {
-        return root.selectedItemIds.slice()
-    }
-
     function selectionLinkableIds() {
-        const src = root.selectionIds()
-        const out = []
-        for (let i = 0; i < src.length; ++i) {
-            const id = Number(src[i])
-            if (id < 0)
-                continue
-            if (root.itemTypeForId(id) === "divider")
-                continue
-            out.push(id)
-        }
-        return out
+        return root.selectedItemIds.map(Number)
+                   .filter(id => id >= 0 && root.itemTypeForId(id) !== "divider")
     }
 
     function linkSelectedItems() {
@@ -235,33 +222,15 @@ Rectangle {
     }
 
     function selectionStackPin() {
-        const ids = root.stackMenuIds
-        if (!ids || !ids.length)
-            return { mixed: false, pin: "" }
-        let pin = null
-        for (let i = 0; i < ids.length; ++i) {
-            const sid = root.stackIdForItemId(ids[i])
-            if (pin === null)
-                pin = sid
-            else if (pin !== sid)
-                return { mixed: true, pin: "" }
-        }
-        return { mixed: false, pin: pin || "" }
+        const pins = root.stackMenuIds.map(id => root.stackIdForItemId(id))
+        return pins.every(pin => pin === pins[0]) ? { mixed: false, pin: pins[0] ?? "" }
+                                                  : { mixed: true, pin: "" }
     }
 
     function selectionTypeDefaultLabel() {
-        const ids = root.stackMenuIds
-        if (!ids || !ids.length)
-            return qsTr("Type default")
-        let typ = ""
-        for (let i = 0; i < ids.length; ++i) {
-            const t = root.itemTypeForId(ids[i])
-            if (!typ)
-                typ = t
-            else if (typ !== t)
-                return qsTr("Type default")
-        }
-        return root.typeDefaultLabel(typ)
+        const types = root.stackMenuIds.map(id => root.itemTypeForId(id))
+        return types.length && types.every(type => type === types[0])
+               ? root.typeDefaultLabel(types[0]) : qsTr("Type default")
     }
 
     function applyStackToMenuIds(stackId) {
@@ -275,8 +244,6 @@ Rectangle {
         if (!root.stackMenuIds.length)
             return
         root.stackMenuAnchor = anchor
-        if (stackMenu.opened)
-            stackMenu.close()
         stackMenu.openAt()
     }
 
@@ -581,16 +548,9 @@ Rectangle {
         const fromId = from >= 0 ? root.serviceItemIdAtRow(from) : -1
         const sel = root.selectedItemIds
         const moveGroup = sel.length > 1 && fromId >= 0 && MultiSelect.containsId(sel, fromId)
-        const movingIds = []
-        if (moveGroup) {
-            for (let r = 0; r < n; ++r) {
-                const id = root.serviceItemIdAtRow(r)
-                if (MultiSelect.containsId(sel, id))
-                    movingIds.push(id)
-            }
-        } else if (fromId >= 0) {
-            movingIds.push(fromId)
-        }
+        const ids = Array.from({ length: n }, (_, row) => root.serviceItemIdAtRow(row))
+        const movingIds = moveGroup ? ids.filter(id => MultiSelect.containsId(sel, id))
+                        : fromId >= 0 ? [fromId] : []
         if (!movingIds.length)
             return
         if (movingIds.length === 1) {
@@ -599,22 +559,9 @@ Rectangle {
                 root.show.rundown.moveItemTo(from, to)
             return
         }
-        const ids = []
-        for (let r = 0; r < n; ++r)
-            ids.push(root.serviceItemIdAtRow(r))
         const next = Reorder.movedBlock(ids, movingIds, insertBefore)
-        if (!next || next.length !== n)
-            return
-        let unchanged = true
-        for (let i = 0; i < n; ++i) {
-            if (Number(next[i]) !== Number(root.serviceItemIdAtRow(i))) {
-                unchanged = false
-                break
-            }
-        }
-        if (unchanged)
-            return
-        root.show.rundown.reorderItems(next)
+        if (next.some((id, i) => id !== ids[i]))
+            root.show.rundown.reorderItems(next)
     }
 
     ColumnLayout {
@@ -669,8 +616,6 @@ Rectangle {
         live: itemList.dragActive && itemList.dragIsLive
         divider: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
     }
-
-    // A service toolbar button. Pressing one ends a library search edit.
 
     // The Services window, a song's editor and the service's settings,
     // each made the first time it is asked for.
