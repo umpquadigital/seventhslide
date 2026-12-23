@@ -247,6 +247,16 @@ try {
 
 namespace {
 
+/// What an import of ``count`` songs tells QML: {ok, count, errors,
+/// warnings}; ok when there is no error.
+QVariantMap import_result(int count, const QStringList& errors, const QStringList& warnings = {})
+{
+    return {{QStringLiteral("ok"), errors.isEmpty()},
+            {QStringLiteral("count"), count},
+            {QStringLiteral("errors"), errors},
+            {QStringLiteral("warnings"), warnings}};
+}
+
 /// The song file at ``raw``. The user is told a file is damaged; what the
 /// parser said of it stays in the log.
 parse::SongFile read_song_file_logged(const QString& raw)
@@ -292,21 +302,14 @@ qint64 LibraryController::importSongs(const QStringList& local_paths)
 QVariantMap LibraryController::save_song_files(OffGui<std::vector<parse::SongFile>> files,
                                                std::uint64_t generation)
 try {
-    QVariantMap out;
-    const auto failed = [&out](const QString& why) {
-        out.insert(QStringLiteral("ok"), false);
-        out.insert(QStringLiteral("count"), 0);
-        out.insert(QStringLiteral("errors"), QStringList{why});
-        return out;
-    };
     if (files.error) {
-        return failed(files.error_text("importSongs"));
+        return import_result(0, {files.error_text("importSongs")});
     }
     if (generation != generation_) {
-        return failed(library_changed());
+        return import_result(0, {library_changed()});
     }
     if (!song_repo_ || !files.value) {
-        return failed(refusal::no_library());
+        return import_result(0, {refusal::no_library()});
     }
     QStringList errors;
     QStringList warnings;
@@ -340,17 +343,9 @@ try {
         tx.commit();
     }
     refresh_songs();
-    out.insert(QStringLiteral("ok"), errors.isEmpty());
-    out.insert(QStringLiteral("count"), count);
-    out.insert(QStringLiteral("errors"), errors);
-    out.insert(QStringLiteral("warnings"), warnings);
-    return out;
+    return import_result(count, errors, warnings);
 } catch (const std::exception& ex) {
-    QVariantMap out;
-    out.insert(QStringLiteral("ok"), false);
-    out.insert(QStringLiteral("count"), 0);
-    out.insert(QStringLiteral("errors"), QStringList{app::report_entry_error("importSongs", ex)});
-    return out;
+    return import_result(0, {report_entry_error("importSongs", ex)});
 }
 
 qint64 LibraryController::readSongFiles(const QStringList& local_paths)
@@ -421,12 +416,8 @@ try {
 
 QVariantMap LibraryController::importReadSongs(const QVariantList& rows)
 try {
-    QVariantMap out;
     if (!song_repo_) {
-        out.insert(QStringLiteral("ok"), false);
-        out.insert(QStringLiteral("count"), 0);
-        out.insert(QStringLiteral("errors"), QStringList{refusal::no_library()});
-        return out;
+        return import_result(0, {refusal::no_library()});
     }
     auto songs = std::exchange(read_songs_, {});
     int count = 0;
@@ -442,16 +433,9 @@ try {
         tx.commit();
     }
     refresh_songs();
-    out.insert(QStringLiteral("ok"), true);
-    out.insert(QStringLiteral("count"), count);
-    out.insert(QStringLiteral("errors"), QStringList{});
-    return out;
+    return import_result(count, {});
 } catch (const std::exception& ex) {
-    QVariantMap out;
-    out.insert(QStringLiteral("ok"), false);
-    out.insert(QStringLiteral("count"), 0);
-    out.insert(QStringLiteral("errors"), QStringList{app::report_entry_error(__func__, ex)});
-    return out;
+    return import_result(0, {report_entry_error(__func__, ex)});
 }
 
 void LibraryController::discardReadSongs()
