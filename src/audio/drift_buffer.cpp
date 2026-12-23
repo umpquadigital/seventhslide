@@ -278,11 +278,6 @@ std::uint64_t DriftBuffer::overruns() const
 void DriftBuffer::reset()
 {
     std::lock_guard lock(mu_);
-    reset_locked();
-}
-
-void DriftBuffer::reset_locked()
-{
     ring_.clear();
     primed_ = false;
     phase_ = 0.0;
