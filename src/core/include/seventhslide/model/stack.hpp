@@ -57,7 +57,7 @@ struct StackDef {
     static StackDef from_json(const nlohmann::json& j);
 };
 
-/// Content-type -> stack id. Empty / unknown ids are remapped by ``normalize_stacks``.
+/// Content-type -> stack id. Empty / unknown ids are remapped by ``normalize_type_defaults``.
 /// The stack each content type plays on unless something says otherwise.
 class StackTypeDefaults {
 public:

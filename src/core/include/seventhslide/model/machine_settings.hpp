@@ -88,7 +88,7 @@ enum class NdiTransport {
 };
 
 /// ``"auto"`` / ``"rudp"`` / ``"udp"`` / ``"multi_tcp"`` / ``"tcp"``, as
-/// stored. ``"tcp"`` is Single TCP, the one TCP there was at first.
+/// stored. ``"tcp"`` is Single TCP: one connection per receiver.
 [[nodiscard]] std::string_view ndi_transport_key(NdiTransport transport) noexcept;
 /// The transport ``key`` names; anything else reads as Automatic.
 [[nodiscard]] NdiTransport ndi_transport_from_key(std::string_view key) noexcept;
