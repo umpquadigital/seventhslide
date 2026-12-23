@@ -63,14 +63,6 @@ namespace {
     return out;
 }
 
-[[nodiscard]] canvas::Limits limits_of(const CanvasInteract& self)
-{
-    canvas::Limits lim;
-    lim.snap_threshold = self.snapThreshold();
-    lim.handle_hit = self.handleHit();
-    return lim;
-}
-
 } // namespace
 
 CanvasInteract::CanvasInteract(QObject* parent)
@@ -98,38 +90,10 @@ void CanvasInteract::setCanvasHeight(int h)
     emit canvasChanged();
 }
 
-void CanvasInteract::setSnapThreshold(qreal v)
-{
-    if (snap_threshold_ == v) {
-        return;
-    }
-    snap_threshold_ = v;
-    emit canvasChanged();
-}
-
-void CanvasInteract::setHandleHit(qreal v)
-{
-    if (handle_hit_ == v) {
-        return;
-    }
-    handle_hit_ = v;
-    emit canvasChanged();
-}
-
-void CanvasInteract::setObjects(const QVariantList& objects)
-{
-    if (objects_ == objects) {
-        return;
-    }
-    objects_ = objects;
-    emit objectsChanged();
-}
-
 QString CanvasInteract::hitHandle(qreal stageX, qreal stageY, const QVariantMap& rect,
                                   qreal scale) const
 {
-    const auto handle =
-        canvas::hit_handle(stageX, stageY, rect_from_map(rect), scale, handle_hit_);
+    const auto handle = canvas::hit_handle(stageX, stageY, rect_from_map(rect), scale);
     return QString::fromUtf8(canvas::to_string(handle));
 }
 
@@ -165,8 +129,8 @@ QVariantList CanvasInteract::geometryFromDragMany(const QString& mode, const QVa
                                                   qreal dx, qreal dy) const
 {
     const auto handle = canvas::handle_from_string(mode.toStdString());
-    return list_from_rects(canvas::geometry_from_drag_many(
-        handle, rects_from_list(start), dx, dy, {canvas_w_, canvas_h_}, limits_of(*this)));
+    return list_from_rects(canvas::geometry_from_drag_many(handle, rects_from_list(start), dx, dy,
+                                                           {canvas_w_, canvas_h_}));
 }
 
 QVariantMap CanvasInteract::snapGeometryMany(const QVariantList& rects, const QString& mode,
@@ -177,7 +141,7 @@ QVariantMap CanvasInteract::snapGeometryMany(const QVariantList& rects, const QS
     const auto targets = canvas::snap_axis_targets(canvas, objects, ids_from_list(excludeIds));
     const auto handle = canvas::handle_from_string(mode.toStdString());
     const auto snapped =
-        canvas::snap_many(rects_from_list(rects), handle, targets, canvas, enabled, limits_of(*this));
+        canvas::snap_many(rects_from_list(rects), handle, targets, canvas, enabled);
     QVariantMap m;
     m.insert(QStringLiteral("rects"), list_from_rects(snapped.rects));
     m.insert(QStringLiteral("vGuide"), snapped.v_guide);
