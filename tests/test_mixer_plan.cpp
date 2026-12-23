@@ -21,7 +21,6 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -29,7 +28,6 @@
 #include <string>
 #include <thread>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace audio = seventhslide::audio;
@@ -679,141 +677,6 @@ std::vector<audio::Routing> routings()
     };
 }
 
-/// One change from the window's thread, or a look at a meter and strip.
-struct SetRouting {
-    std::size_t routing;
-};
-struct AddSource {
-    std::size_t source;
-    std::string stack;
-    std::string type;
-};
-struct RemoveSource {
-    std::size_t source;
-};
-struct MoveSource {
-    std::size_t source;
-    std::string stack;
-};
-struct AddSink {
-    std::size_t sink;
-    std::string output;
-};
-struct RemoveSink {
-    std::size_t sink;
-};
-struct SetStrip {
-    audio::StripKind kind;
-    std::string id;
-    library::ChannelMix mix;
-};
-struct Look {
-    audio::StripKind kind;
-    std::string id;
-};
-/// ``output`` empty for the level of outputs not named.
-struct FadeSource {
-    std::size_t source;
-    std::string output;
-    float target;
-    std::chrono::milliseconds over;
-};
-struct SetSourceLevel {
-    std::size_t source;
-    float level;
-};
-struct ReadSourceLevel {
-    std::size_t source;
-    std::string output;
-};
-using Step = std::variant<SetRouting, AddSource, RemoveSource, MoveSource, AddSink, RemoveSink, SetStrip,
-                          Look, FadeSource, SetSourceLevel, ReadSourceLevel>;
-
-/// ``steps`` steps from ``seed``, as an operator and the app might make them:
-/// changes of every kind, in any order, then every source and sink removed.
-std::vector<Step> script(std::uint32_t seed, int steps)
-{
-    std::mt19937 random(seed);
-    const auto pick = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
-    const auto routing_count = routings().size();
-    std::array<bool, k_sources> placed{};
-    std::array<bool, k_sinks> joined{};
-    const std::array<double, 6> gains = {0.0, -6.0, -20.5, -std::numeric_limits<double>::infinity(),
-                                         -95.0, 3.0};
-    std::vector<Step> out;
-    for (int i = 0; i < steps; ++i) {
-        const auto roll = pick(60);
-        if (roll < 7) {
-            out.emplace_back(SetRouting{pick(routing_count)});
-        } else if (roll < 15) {
-            const auto s = pick(k_sources);
-            if (!placed[s]) {
-                placed[s] = true;
-                out.emplace_back(AddSource{s, stack_ids()[pick(stack_ids().size())], types()[pick(types().size())]});
-            }
-        } else if (roll < 23) {
-            // Now and then one that is not there.
-            const auto s = pick(k_sources);
-            placed[s] = false;
-            out.emplace_back(RemoveSource{s});
-        } else if (roll < 27) {
-            out.emplace_back(MoveSource{pick(k_sources), stack_ids()[pick(stack_ids().size())]});
-        } else if (roll < 31) {
-            const auto s = pick(k_sinks);
-            if (!joined[s]) {
-                joined[s] = true;
-                out.emplace_back(AddSink{s, output_ids()[pick(output_ids().size())]});
-            }
-        } else if (roll < 34) {
-            const auto s = pick(k_sinks);
-            joined[s] = false;
-            out.emplace_back(RemoveSink{s});
-        } else if (roll < 40) {
-            const bool stack = pick(2) == 0;
-            // A strip never seen, now and then.
-            auto id = stack ? stack_ids()[pick(stack_ids().size())] : output_ids()[pick(output_ids().size())];
-            if (pick(10) == 0) {
-                id += std::to_string(i);
-            }
-            out.emplace_back(SetStrip{stack ? audio::StripKind::Stack : audio::StripKind::Output, id,
-                                      library::ChannelMix{gains[pick(gains.size())], pick(4) == 0,
-                                                          pick(3) == 0}});
-        } else if (roll < 45) {
-            const bool stack = pick(2) == 0;
-            out.emplace_back(Look{stack ? audio::StripKind::Stack : audio::StripKind::Output,
-                                  stack ? stack_ids()[pick(stack_ids().size())]
-                                        : output_ids()[pick(output_ids().size())]});
-        } else if (roll < 52) {
-            // On an output routed or not, now and then one never seen (which
-            // plans), or the outputs not named; at once or over a few blocks.
-            std::string output;
-            if (const auto which = pick(output_ids().size() + 2); which < output_ids().size()) {
-                output = output_ids()[which];
-            } else if (which == output_ids().size()) {
-                output = "faded" + std::to_string(i % 7);
-            }
-            out.emplace_back(FadeSource{pick(k_sources), output, static_cast<float>(pick(5)) / 4.0f,
-                                        std::chrono::milliseconds(pick(3) == 0 ? 0 : 10 * pick(30))});
-        } else if (roll < 55) {
-            out.emplace_back(SetSourceLevel{pick(k_sources), static_cast<float>(pick(3)) / 2.0f});
-        } else {
-            std::string output;
-            if (const auto which = pick(output_ids().size() + 1); which < output_ids().size()) {
-                output = output_ids()[which];
-            }
-            out.emplace_back(ReadSourceLevel{pick(k_sources), output});
-        }
-    }
-    // Everything leaves at the end, as the app's sources and sinks do.
-    for (std::size_t s = 0; s < k_sources; ++s) {
-        out.emplace_back(RemoveSource{s});
-    }
-    for (std::size_t s = 0; s < k_sinks; ++s) {
-        out.emplace_back(RemoveSink{s});
-    }
-    return out;
-}
-
 } // namespace
 
 TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
@@ -848,61 +711,124 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
         }
     });
 
-    const auto steps = script(99, 9000);
     const auto routing = routings();
+    const std::array<double, 6> gains = {0.0, -6.0, -20.5, -std::numeric_limits<double>::infinity(),
+                                         -95.0, 3.0};
     std::array<bool, k_sources> added{};
+    std::array<bool, k_sinks> joined{};
     std::size_t levels_read = 0;
-    for (const auto& step : steps) {
-        std::visit(
-            [&](const auto& s) {
-                using S = std::decay_t<decltype(s)>;
-                if constexpr (std::is_same_v<S, SetRouting>) {
-                    mixer.set_routing(routing[s.routing]);
-                } else if constexpr (std::is_same_v<S, AddSource>) {
-                    sources[s.source]->gone = false;
-                    mixer.add_source(s.stack, sources[s.source].get(), s.type);
-                    added[s.source] = true;
-                } else if constexpr (std::is_same_v<S, RemoveSource>) {
-                    mixer.remove_source(sources[s.source].get());
-                    sources[s.source]->gone = true;
-                    added[s.source] = false;
-                } else if constexpr (std::is_same_v<S, MoveSource>) {
-                    mixer.move_source(sources[s.source].get(), s.stack);
-                } else if constexpr (std::is_same_v<S, AddSink>) {
-                    sinks[s.sink]->gone = false;
-                    mixer.add_sink(s.output, sinks[s.sink].get());
-                } else if constexpr (std::is_same_v<S, RemoveSink>) {
-                    mixer.remove_sink(sinks[s.sink].get());
-                    sinks[s.sink]->gone = true;
-                } else if constexpr (std::is_same_v<S, SetStrip>) {
-                    mixer.set_strip(s.kind, s.id, s.mix);
-                } else if constexpr (std::is_same_v<S, Look>) {
-                    (void)mixer.meter(s.kind, s.id);
-                    (void)mixer.strip(s.kind, s.id);
-                } else if constexpr (std::is_same_v<S, FadeSource>) {
-                    auto* source = sources[s.source].get();
-                    mixer.fade_source(source, s.output, s.target, s.over);
-                    if (added[s.source] && !s.output.empty() && s.over.count() == 0) {
-                        REQUIRE(mixer.source_level(source, s.output) == s.target);
-                    }
-                } else if constexpr (std::is_same_v<S, SetSourceLevel>) {
-                    auto* source = sources[s.source].get();
-                    mixer.set_source_level(source, s.level);
-                    if (added[s.source]) {
-                        REQUIRE(mixer.source_level(source, "o1") == s.level);
-                        REQUIRE(mixer.source_level(source, {}) == s.level);
-                    }
-                } else {
-                    const auto level = mixer.source_level(sources[s.source].get(), s.output);
-                    REQUIRE(level.has_value() == added[s.source]);
-                    if (level) {
-                        REQUIRE(*level >= 0.0f);
-                        REQUIRE(*level <= 1.0f);
-                        ++levels_read;
-                    }
-                }
-            },
-            step);
+
+    // The changes are the same on every compiler: a call's arguments may be
+    // worked out in any order, so no two of them each make a pick.
+    std::mt19937 random(99);
+    const auto pick = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
+    const auto any = [&](const auto& list) -> const auto& { return list[pick(list.size())]; };
+    const auto any_strip = [&] {
+        const bool stack = pick(2) == 0;
+        return std::pair{stack ? audio::StripKind::Stack : audio::StripKind::Output,
+                         stack ? any(stack_ids()) : any(output_ids())};
+    };
+    const auto remove_source = [&](std::size_t s) {
+        mixer.remove_source(sources[s].get());
+        sources[s]->gone = true;
+        added[s] = false;
+    };
+    const auto remove_sink = [&](std::size_t s) {
+        mixer.remove_sink(sinks[s].get());
+        sinks[s]->gone = true;
+        joined[s] = false;
+    };
+    for (int i = 0; i < 9000; ++i) {
+        const auto roll = pick(60);
+        CAPTURE(i, roll);
+        if (roll < 7) {
+            mixer.set_routing(any(routing));
+        } else if (roll < 15) {
+            const auto s = pick(k_sources);
+            if (!added[s]) {
+                const auto& stack = any(stack_ids());
+                const auto& type = any(types());
+                sources[s]->gone = false;
+                mixer.add_source(stack, sources[s].get(), type);
+                added[s] = true;
+            }
+        } else if (roll < 23) {
+            // Now and then one that is not there.
+            remove_source(pick(k_sources));
+        } else if (roll < 27) {
+            const auto s = pick(k_sources);
+            const auto& stack = any(stack_ids());
+            mixer.move_source(sources[s].get(), stack);
+        } else if (roll < 31) {
+            const auto s = pick(k_sinks);
+            if (!joined[s]) {
+                const auto& output = any(output_ids());
+                sinks[s]->gone = false;
+                mixer.add_sink(output, sinks[s].get());
+                joined[s] = true;
+            }
+        } else if (roll < 34) {
+            remove_sink(pick(k_sinks));
+        } else if (roll < 40) {
+            auto [kind, id] = any_strip();
+            // A strip never seen, now and then.
+            if (pick(10) == 0) {
+                id += std::to_string(i);
+            }
+            const auto gain = any(gains);
+            const bool muted = pick(4) == 0;
+            const bool listen = pick(3) == 0;
+            mixer.set_strip(kind, id, library::ChannelMix{gain, muted, listen});
+        } else if (roll < 45) {
+            const auto [kind, id] = any_strip();
+            (void)mixer.meter(kind, id);
+            (void)mixer.strip(kind, id);
+        } else if (roll < 52) {
+            // On an output routed or not, now and then one never seen (which
+            // plans), or the outputs not named; at once or over a few blocks.
+            std::string output;
+            if (const auto which = pick(output_ids().size() + 2); which < output_ids().size()) {
+                output = output_ids()[which];
+            } else if (which == output_ids().size()) {
+                output = "faded" + std::to_string(i % 7);
+            }
+            const auto s = pick(k_sources);
+            const float target = static_cast<float>(pick(5)) / 4.0f;
+            const std::chrono::milliseconds over(pick(3) == 0 ? 0 : 10 * pick(30));
+            mixer.fade_source(sources[s].get(), output, target, over);
+            if (added[s] && !output.empty() && over.count() == 0) {
+                REQUIRE(mixer.source_level(sources[s].get(), output) == target);
+            }
+        } else if (roll < 55) {
+            const auto s = pick(k_sources);
+            const float level = static_cast<float>(pick(3)) / 2.0f;
+            mixer.set_source_level(sources[s].get(), level);
+            if (added[s]) {
+                REQUIRE(mixer.source_level(sources[s].get(), "o1") == level);
+                REQUIRE(mixer.source_level(sources[s].get(), {}) == level);
+            }
+        } else {
+            // On an output, or the level of outputs not named.
+            std::string output;
+            if (const auto which = pick(output_ids().size() + 1); which < output_ids().size()) {
+                output = output_ids()[which];
+            }
+            const auto s = pick(k_sources);
+            const auto level = mixer.source_level(sources[s].get(), output);
+            REQUIRE(level.has_value() == added[s]);
+            if (level) {
+                REQUIRE(*level >= 0.0f);
+                REQUIRE(*level <= 1.0f);
+                ++levels_read;
+            }
+        }
+    }
+    // Everything leaves at the end, as the app's sources and sinks do.
+    for (std::size_t s = 0; s < k_sources; ++s) {
+        remove_source(s);
+    }
+    for (std::size_t s = 0; s < k_sinks; ++s) {
+        remove_sink(s);
     }
     const long at_end = blocks.load();
     REQUIRE(wait_until([&] { return blocks.load() > at_end + 10; }));
@@ -915,6 +841,6 @@ TEST_CASE("Mixer: changes on the window's thread while the audio thread mixes",
         REQUIRE(sink->late_pushes == 0);
     }
     REQUIRE(blocks.load() > 10);
-    // The script reads levels of sources it has added.
+    // Levels were read of sources that were added.
     REQUIRE(levels_read > 100);
 }
