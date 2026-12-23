@@ -55,11 +55,6 @@ std::string slot_url(const nlohmann::json& style, const AssetSlot& slot)
     return json::str_or(style, slot.url_key.data());
 }
 
-std::filesystem::path theme_bg_dir(const std::filesystem::path& media_dir)
-{
-    return media_dir / model::k_theme_backgrounds_subdir;
-}
-
 std::string theme_bg_key(std::string_view theme_id)
 {
     bool safe = !theme_id.empty();
@@ -116,7 +111,7 @@ std::optional<std::string> link_to_owned(const std::filesystem::path& src,
 {
     auto filename = new_owned_asset_name(theme_id, slot, src.extension().string());
     std::error_code ec;
-    std::filesystem::create_hard_link(src, theme_bg_dir(media_dir) / filename, ec);
+    std::filesystem::create_hard_link(src, theme_assets_dir(media_dir) / filename, ec);
     if (ec) {
         return std::nullopt;
     }
@@ -129,7 +124,7 @@ void remove_owned_files(const std::filesystem::path& media_dir,
                         const std::vector<std::string>& prefixes,
                         std::string_view keep)
 {
-    const auto dir = theme_bg_dir(media_dir);
+    const auto dir = theme_assets_dir(media_dir);
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
         return;
@@ -180,11 +175,6 @@ void prune_theme_owned_files(std::string_view theme_id,
     remove_owned_files(media_dir, {owned_prefix(theme_id, slot)}, keep_filename);
 }
 
-void apply_tags(model::ThemeEntry& theme, const nlohmann::json& tags_in)
-{
-    theme.tags = normalize_theme_tags(tags_in);
-}
-
 std::string default_theme_name(std::string_view name)
 {
     std::string n = util::trim(name);
@@ -204,11 +194,6 @@ std::string now_iso_local()
     std::ostringstream oss;
     oss << std::put_time(&tm, "%Y-%m-%dT%H:%M:%S");
     return oss.str();
-}
-
-void stamp_created_at(model::ThemeEntry& theme)
-{
-    theme.created_at = now_iso_local();
 }
 
 } // namespace
@@ -335,7 +320,7 @@ bool seed_default_themes(model::OutputConfig& oc)
         if (kind != ThemeKind::Bg) {
             use_stock_design(kind, t.style, model::output_canvas(oc));
         }
-        stamp_created_at(t);
+        t.created_at = now_iso_local();
         themes.push_back(std::move(t));
         changed = true;
     }
@@ -403,7 +388,6 @@ ThemeMutationResult create_theme(model::OutputConfig& oc,
                                  const nlohmann::json& tags_in,
                                  std::string_view duplicate_from_id)
 {
-    ThemeMutationResult r;
     model::ThemeEntry theme;
     theme.id = new_theme_id();
     theme.name = default_theme_name(name);
@@ -411,8 +395,7 @@ ThemeMutationResult create_theme(model::OutputConfig& oc,
     if (!duplicate_from_id.empty()) {
         const auto* src = find_theme(oc, kind, duplicate_from_id);
         if (src == nullptr) {
-            r.message = "Source theme not found";
-            return r;
+            return ThemeMutationResult::fail("Source theme not found");
         }
         theme.style = filter_theme_style(kind, src->style);
         theme.tags = src->tags;
@@ -427,14 +410,15 @@ ThemeMutationResult create_theme(model::OutputConfig& oc,
     }
 
     if (!tags_in.is_null()) {
-        apply_tags(theme, tags_in);
+        theme.tags = normalize_theme_tags(tags_in);
     }
     if (kind != ThemeKind::Bg && !has_elements(theme.style)) {
         use_stock_design(kind, theme.style, model::output_canvas(oc));
     }
-    stamp_created_at(theme);
+    theme.created_at = now_iso_local();
 
     theme_list(oc, kind).push_back(theme);
+    ThemeMutationResult r;
     r.ok = true;
     r.theme = theme_list(oc, kind).back();
     return r;
@@ -448,22 +432,20 @@ ThemeMutationResult update_theme(model::OutputConfig& oc,
                                  const nlohmann::json& tags_in,
                                  bool apply_tags_flag)
 {
-    ThemeMutationResult r;
     if (theme_id.empty()) {
-        r.message = "Missing theme id";
-        return r;
+        return ThemeMutationResult::fail("Missing theme id");
     }
     auto* theme = find_theme(oc, kind, theme_id);
     if (theme == nullptr) {
-        r.message = "Theme not found";
-        return r;
+        return ThemeMutationResult::fail("Theme not found");
     }
     theme->name = default_theme_name(name);
     theme->style = filter_theme_style(kind, style_in);
     set_elements_canvas(theme->style, model::output_canvas(oc));
     if (apply_tags_flag) {
-        apply_tags(*theme, tags_in);
+        theme->tags = normalize_theme_tags(tags_in);
     }
+    ThemeMutationResult r;
     r.ok = true;
     r.theme = *theme;
     return r;
@@ -473,21 +455,17 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
                                  ThemeKind kind,
                                  std::string_view theme_id)
 {
-    ThemeMutationResult r;
     if (theme_id.empty()) {
-        r.message = "Missing theme id";
-        return r;
+        return ThemeMutationResult::fail("Missing theme id");
     }
     auto& list = theme_list(oc, kind);
     const auto it = std::find_if(
         list.begin(), list.end(), [&](const model::ThemeEntry& t) { return t.id == theme_id; });
     if (it == list.end()) {
-        r.message = "Theme not found";
-        return r;
+        return ThemeMutationResult::fail("Theme not found");
     }
     if (list.size() <= 1) {
-        r.message = "Cannot delete the last theme of this type";
-        return r;
+        return ThemeMutationResult::fail("Cannot delete the last theme of this type");
     }
     list.erase(it);
 
@@ -502,6 +480,7 @@ ThemeMutationResult delete_theme(model::OutputConfig& oc,
     }
     oc.category_defaults = defaults.to_json();
 
+    ThemeMutationResult r;
     r.ok = true;
     return r;
 }
@@ -511,58 +490,47 @@ ThemeMutationResult set_category_default(model::OutputConfig& oc,
                                          std::string_view field,
                                          std::string_view theme_id)
 {
-    ThemeMutationResult r;
     const auto theme_category = theme_category_from_string(category);
     if (!theme_category) {
-        r.message = "Invalid category";
-        return r;
+        return ThemeMutationResult::fail("Invalid category");
     }
     const auto theme_field = theme_field_from_string(field);
     if (!theme_field) {
-        r.message = "Invalid field";
-        return r;
+        return ThemeMutationResult::fail("Invalid field");
     }
     if (theme_id.empty()) {
-        r.message = "Missing theme id";
-        return r;
+        return ThemeMutationResult::fail("Missing theme id");
     }
     const auto kind =
         *theme_field == ThemeField::Theme ? text_kind_of(*theme_category) : ThemeKind::Bg;
     if (find_theme(oc, kind, theme_id) == nullptr) {
-        r.message = "Theme not found";
-        return r;
+        return ThemeMutationResult::fail("Theme not found");
     }
     auto defaults = ThemePicks::from_json(oc.category_defaults, CategorySet::all());
     if (!defaults.set(*theme_category, *theme_field, std::string(theme_id))) {
-        r.message = "This category has no background";
-        return r;
+        return ThemeMutationResult::fail("This category has no background");
     }
     oc.category_defaults = defaults.to_json();
+    ThemeMutationResult r;
     r.ok = true;
     return r;
 }
 
-void delete_theme_owned_files(std::string_view theme_id,
-                              const std::filesystem::path& media_dir,
-                              std::string_view slot)
+void delete_theme_owned_files(std::string_view theme_id, const std::filesystem::path& media_dir)
 {
     if (media_dir.empty() || theme_id.empty()) {
         return;
     }
     std::vector<std::string> prefixes;
-    if (!slot.empty()) {
-        prefixes.push_back(owned_prefix(theme_id, slot));
-    } else {
-        for (const auto& s : k_slots) {
-            prefixes.push_back(owned_prefix(theme_id, s.name));
-        }
+    for (const auto& slot : k_slots) {
+        prefixes.push_back(owned_prefix(theme_id, slot.name));
     }
     remove_owned_files(media_dir, prefixes, {});
 }
 
 std::filesystem::path theme_assets_dir(const std::filesystem::path& media_dir)
 {
-    return theme_bg_dir(media_dir);
+    return media_dir / model::k_theme_backgrounds_subdir;
 }
 
 bool is_theme_asset_slot(std::string_view slot) noexcept
@@ -590,19 +558,15 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
                                           std::string_view slot,
                                           std::string_view filename)
 {
-    ThemeMutationResult r;
     const auto* info = find_slot(slot);
     if (info == nullptr) {
-        r.message = "Invalid asset slot";
-        return r;
+        return ThemeMutationResult::fail("Invalid asset slot");
     }
     if (theme.id.empty()) {
-        r.message = "Missing theme id";
-        return r;
+        return ThemeMutationResult::fail("Missing theme id");
     }
     if (!filename.starts_with(owned_prefix(theme.id, slot))) {
-        r.message = "Not an owned asset of this theme";
-        return r;
+        return ThemeMutationResult::fail("Not an owned asset of this theme");
     }
 
     if (!theme.style.is_object()) {
@@ -611,6 +575,7 @@ ThemeMutationResult set_owned_theme_asset(model::ThemeEntry& theme,
     theme.style[std::string(info->url_key)] = theme_bg_url(filename);
     theme.style[std::string(info->type_key)] = info->is_video ? "video" : "image";
 
+    ThemeMutationResult r;
     r.ok = true;
     r.theme = theme;
     return r;
