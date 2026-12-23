@@ -70,7 +70,6 @@ struct Library {
                 spec.tool = std::string(powerpoint::k_tool);
                 spec.program = program;
                 spec.args = {source.string(), out_dir.string()};
-                spec.display = source.filename().string();
                 return std::optional(spec);
             });
     }

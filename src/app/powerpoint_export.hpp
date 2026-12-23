@@ -45,11 +45,10 @@ inline constexpr int k_slide_box_height = 1080;
 [[nodiscard]] QString file_patterns();
 
 /// The job that has PowerPoint write ``source``'s slides into ``out_dir``
-/// (which exists), titled ``display`` in the list of jobs; its progress is
-/// read with ``progress_of``. Nullopt where there is no PowerPoint to ask.
+/// (which exists); its progress is read with ``progress_of``. Nullopt where
+/// there is no PowerPoint to ask.
 [[nodiscard]] std::optional<ToolJobSpec> export_job(const std::filesystem::path& source,
-                                                    const std::filesystem::path& out_dir,
-                                                    std::string_view display);
+                                                    const std::filesystem::path& out_dir);
 
 /// How far an export job is, from one line it printed on stdout:
 /// ``SSSLIDE <i> <n>``.

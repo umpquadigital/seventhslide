@@ -40,14 +40,9 @@ struct ToolJobSpec {
     std::string tool;
     std::filesystem::path program;
     std::vector<std::string> args;
-    /// What the UI calls it: the file converted, the link downloaded.
-    std::string display;
-    /// Reads one line of the program's output; the job's progress, 0 to 1,
-    /// when the line says how far it is. Unset for a job with no progress.
+    /// Reads one line the program prints on stdout; the job's progress, 0 to
+    /// 1, when the line says how far it is. Unset for a job with no progress.
     std::function<std::optional<double>(std::string_view line)> progress;
-    /// Which output ``progress`` reads: ffmpeg's ``-progress pipe:1`` and
-    /// yt-dlp print theirs on stdout.
-    QProcess::ProcessChannel progress_channel = QProcess::StandardOutput;
     /// Keep everything the program prints on stdout (ffprobe's JSON, yt-dlp's
     /// listing). Off, stdout is read only for progress.
     bool capture_stdout = false;
@@ -61,7 +56,6 @@ enum class ToolJobState { Queued, Running, Done, Failed, Cancelled };
 struct ToolJob {
     qint64 id = 0;
     std::string tool;
-    std::string display;
     ToolJobState state = ToolJobState::Queued;
     /// 0 to 1; 1 once Done.
     double progress = 0.0;

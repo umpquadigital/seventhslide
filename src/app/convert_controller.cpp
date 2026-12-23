@@ -202,7 +202,6 @@ qint64 ConvertController::probeMedia(MediaKindQml::Kind kind, const QString& fil
     spec.tool = std::string(platform::k_tool_ffprobe);
     spec.program = ffprobe->path;
     spec.args = media::ffprobe_args(source);
-    spec.display = filename.toStdString();
     spec.capture_stdout = true;
     const bool video = *mk == db::MediaKind::Video;
     tools_.jobs().start(std::move(spec), [self = QPointer(this), id, source,
@@ -254,7 +253,6 @@ void ConvertController::grab_frame(qint64 id,
     // long one.
     const double at = probe.duration_s > 0.0 ? std::min(probe.duration_s / 3.0, 10.0) : 0.0;
     spec.args = media::frame_args(source, at, 180, dest);
-    spec.display = source.filename().string();
     tools_.jobs().start(std::move(spec), [self = QPointer(this), id, dest,
                                           result](const ToolJob& job) mutable {
         if (!self) {
@@ -340,7 +338,6 @@ void ConvertController::start_probe(Conversion& conversion, const std::filesyste
     spec.tool = std::string(platform::k_tool_ffprobe);
     spec.program = ffprobe;
     spec.args = media::ffprobe_args(source_path(conversion.kind, conversion.filename));
-    spec.display = conversion.source_title;
     spec.capture_stdout = true;
     const qint64 id = conversion.id;
     conversion.job_id = tools_.jobs().start(std::move(spec),
@@ -415,7 +412,6 @@ qint64 ConvertController::start_encoders_job(const std::filesystem::path& ffmpeg
     spec.tool = "encoders";
     spec.program = ffmpeg;
     spec.args = media::encoders_args();
-    spec.display = "ffmpeg";
     spec.capture_stdout = true;
     return tools_.jobs().start(std::move(spec),
                                [self = QPointer(this), on_finished = std::move(on_finished)](
@@ -520,7 +516,6 @@ void ConvertController::write(qint64 conversion_id)
     spec.args = media::ffmpeg_args(conversion->choice, probe,
                                    source_path(conversion->kind, conversion->filename),
                                    conversion->staged);
-    spec.display = conversion->title;
     const double duration = probe.duration_s;
     spec.progress = [duration](std::string_view line) {
         return media::ffmpeg_progress(line, duration);

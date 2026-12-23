@@ -193,7 +193,6 @@ qint64 DownloadController::lookupUrl(const QString& url)
         spec.tool = std::string(platform::k_tool_ytdlp);
         spec.program = ytdlp->path;
         spec.args = media::ytdlp_lookup_args(link.toStdString());
-        spec.display = link.toStdString();
         spec.capture_stdout = true;
         const bool managed = ytdlp->source == platform::ToolSource::Managed;
         self->tools_.jobs().start(std::move(spec), [self, id, managed](const ToolJob& job) {
@@ -308,7 +307,6 @@ void DownloadController::start(qint64 id)
     spec.program = ytdlp->path;
     spec.args = media::ytdlp_download_args(download->url, download->choice, download->staging,
                                            ffmpeg ? ffmpeg->path : fs::path{});
-    spec.display = download->title;
     spec.capture_stdout = true;
     auto progress = std::make_shared<media::YtdlpProgress>();
     spec.progress = [progress](std::string_view line) { return progress->read(line); };

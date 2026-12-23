@@ -102,7 +102,6 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     int changes = 0;
     FakeJob fake("echo progress=0.25\necho hello\necho progress=0.5\nprintf 'progress=1.0'\n");
     QObject::connect(&fake.jobs, &ToolJobs::changed, [&changes] { ++changes; });
-    fake.spec.display = "A job";
     fake.spec.progress = parse_progress;
     fake.spec.capture_stdout = true;
     const qint64 id = fake.start();
@@ -111,7 +110,6 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     CHECK_FALSE(fake.report.delivered);
     REQUIRE(fake.jobs.jobs().size() == 1);
     CHECK(fake.jobs.jobs()[0].state == ToolJobState::Running);
-    CHECK(fake.jobs.jobs()[0].display == "A job");
     CHECK(fake.jobs.running("fake").has_value());
 
     REQUIRE(wait_delivered(fake.report));

@@ -150,7 +150,7 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
         return refuse(tr("Could not write to the library’s media folder"));
     }
     auto spec = export_for_tests_ ? export_for_tests_(import->source, import->staging)
-                                  : powerpoint::export_job(import->source, import->staging, import->title);
+                                  : powerpoint::export_job(import->source, import->staging);
     if (!spec) {
         remove_quietly(import->staging);
         return refuse(tr("PowerPoint is not installed on this computer."));
