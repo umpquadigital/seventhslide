@@ -46,7 +46,6 @@ struct CommandSpec {
 
 /// The whitelist: one entry per Command, in Command order.
 [[nodiscard]] const std::vector<CommandSpec>& command_table();
-[[nodiscard]] const CommandSpec& command_spec(Command command);
 /// Null when ``name`` is not whitelisted.
 [[nodiscard]] const CommandSpec* find_command(std::string_view name);
 

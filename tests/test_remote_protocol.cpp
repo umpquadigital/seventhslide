@@ -39,7 +39,8 @@ public:
                                        const nlohmann::json& args,
                                        View&) override
     {
-        calls.push_back({std::string(protocol::command_spec(command).name), args});
+        const auto& spec = protocol::command_table().at(static_cast<std::size_t>(command));
+        calls.push_back({std::string(spec.name), args});
         if (throws) {
             throw std::runtime_error("database is locked");
         }
@@ -72,7 +73,6 @@ TEST_CASE("Protocol: the table has one entry per command, in order", "[remote]")
     for (std::size_t i = 0; i < table.size(); ++i) {
         INFO("entry " << i << " " << table[i].name);
         REQUIRE(static_cast<std::size_t>(table[i].command) == i);
-        REQUIRE(&protocol::command_spec(table[i].command) == &table[i]);
         REQUIRE(protocol::find_command(table[i].name) == &table[i]);
     }
 }
