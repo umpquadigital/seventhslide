@@ -28,6 +28,21 @@ using seventhslide::app::verse_chord_marks;
 using seventhslide::app::verse_document_markup;
 using seventhslide::app::verse_has_format;
 
+namespace {
+
+/// The guided editor's document, with verses put in and read out as markup.
+struct VerseDoc : private seventhslide::test::QtBootstrap, public QTextDocument {
+    VerseDoc() { setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12)); }
+
+    void load(const QString& verse)
+    {
+        load_verse_document(this, verse, QStringLiteral("Slide break"));
+    }
+    [[nodiscard]] QString markup() const { return verse_document_markup(this); }
+};
+
+}  // namespace
+
 TEST_CASE("plain_lyric_preview strips tags, chords, and breaks", "[app][verse_editor]")
 {
     REQUIRE(plain_lyric_preview(QString()) == QString());
@@ -48,22 +63,20 @@ TEST_CASE("plain_lyric_preview strips tags, chords, and breaks", "[app][verse_ed
 
 TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    VerseDoc doc;
 
     SECTION("bold italic underline")
     {
         const QString src = QStringLiteral("<b>Bold</b> <i>em</i> <u>under</u>");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == src);
+        doc.load(src);
+        REQUIRE(doc.markup() == src);
     }
 
     SECTION("chords stay attached")
     {
         const QString src = QStringLiteral("[G]Amazing [C]grace");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == src);
+        doc.load(src);
+        REQUIRE(doc.markup() == src);
         REQUIRE(verse_chord_at(&doc, 0) == QStringLiteral("G"));
         apply_verse_editor_spacing(&doc, 400);
         const auto marks = verse_chord_marks(&doc);
@@ -78,8 +91,7 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
 
     SECTION("later chord lines keep a compact top margin")
     {
-        load_verse_document(&doc, QStringLiteral("[G]Hello\n[C]World"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("[G]Hello\n[C]World"));
         apply_verse_editor_spacing(&doc, 400);
         REQUIRE(doc.begin().blockFormat().topMargin() == 0);
         REQUIRE(doc.begin().next().blockFormat().topMargin() >= 12);
@@ -88,8 +100,7 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
 
     SECTION("second-line chord does not pad the first block")
     {
-        load_verse_document(&doc, QStringLiteral("Amazing grace\n[G]How sweet"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Amazing grace\n[G]How sweet"));
         apply_verse_editor_spacing(&doc, 400);
         REQUIRE(doc.begin().blockFormat().topMargin() == 0);
         REQUIRE(doc.begin().next().blockFormat().topMargin() >= 12);
@@ -98,28 +109,26 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
 
     SECTION("leading chord does not insert a space")
     {
-        load_verse_document(&doc, QStringLiteral("[G] Amazing"), QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == QStringLiteral("[G]Amazing"));
-        REQUIRE(plain_lyric_preview(verse_document_markup(&doc)) == QStringLiteral("Amazing"));
+        doc.load(QStringLiteral("[G] Amazing"));
+        REQUIRE(doc.markup() == QStringLiteral("[G]Amazing"));
+        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("Amazing"));
     }
 
     SECTION("mid-line spaces after chords are kept")
     {
         const QString src =
             QStringLiteral("[D/F#] Fullness of[G] God in[Em7] helpless[D] babe!");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
+        doc.load(src);
         REQUIRE(doc.toPlainText() == QStringLiteral("Fullness of God in helpless babe!"));
-        REQUIRE(plain_lyric_preview(verse_document_markup(&doc))
+        REQUIRE(plain_lyric_preview(doc.markup())
                 == QStringLiteral("Fullness of God in helpless babe!"));
     }
 
     SECTION("mid-line spaces survive across style spans")
     {
-        load_verse_document(&doc, QStringLiteral("<b>of</b>[G] God"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("<b>of</b>[G] God"));
         REQUIRE(doc.toPlainText() == QStringLiteral("of God"));
-        REQUIRE(plain_lyric_preview(verse_document_markup(&doc))
-                == QStringLiteral("of God"));
+        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("of God"));
     }
 
     SECTION("a chord with no word after it is kept")
@@ -128,24 +137,21 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
                                   QStringLiteral("[Am7][D]Lord"),
                                   QStringLiteral("[G] [D] [Em7] [Cmaj7]"),
                                   QStringLiteral("Hello\n[G]\nWorld")}) {
-            load_verse_document(&doc, src, QStringLiteral("Slide break"));
-            REQUIRE(verse_document_markup(&doc) == src);
+            doc.load(src);
+            REQUIRE(doc.markup() == src);
         }
-        REQUIRE(plain_lyric_preview(verse_document_markup(&doc))
-                == QStringLiteral("Hello\nWorld"));
+        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("Hello\nWorld"));
     }
 
     SECTION("a chord between spaces goes on the next word without doubling a space")
     {
-        load_verse_document(&doc, QStringLiteral("love[E/G#] for [A2] us,"),
-                            QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == QStringLiteral("love [E/G#]for [A2]us,"));
+        doc.load(QStringLiteral("love[E/G#] for [A2] us,"));
+        REQUIRE(doc.markup() == QStringLiteral("love [E/G#]for [A2]us,"));
     }
 
     SECTION("a chord before a styled word goes on it")
     {
-        load_verse_document(&doc, QStringLiteral("[G]<b>Amazing</b> grace"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("[G]<b>Amazing</b> grace"));
         REQUIRE(doc.toPlainText() == QStringLiteral("Amazing grace"));
         REQUIRE(verse_chord_at(&doc, 0) == QStringLiteral("G"));
     }
@@ -154,13 +160,13 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
     {
         // A '[' with no ']' after it used to stop the loader in its tracks.
         const QString src = QStringLiteral("[G]a [b and c");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == src);
+        doc.load(src);
+        REQUIRE(doc.markup() == src);
     }
 
     SECTION("chords with no word are marked bare, labels show accidentals")
     {
-        load_verse_document(&doc, QStringLiteral("[F#m7]word[Bb]"), QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("[F#m7]word[Bb]"));
         const auto marks = verse_chord_marks(&doc);
         REQUIRE(marks.size() == 2);
         REQUIRE(marks[0].toMap().value(QStringLiteral("label")).toString()
@@ -176,10 +182,9 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
     SECTION("forced break")
     {
         const QString src = QStringLiteral("Hello\n[---][---]\nWorld");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == src);
-        REQUIRE(plain_lyric_preview(verse_document_markup(&doc))
-                == QStringLiteral("Hello\nWorld"));
+        doc.load(src);
+        REQUIRE(doc.markup() == src);
+        REQUIRE(plain_lyric_preview(doc.markup()) == QStringLiteral("Hello\nWorld"));
         QTextBlock brk = doc.begin().next();
         REQUIRE(brk.blockFormat().alignment() == Qt::AlignLeft);
         REQUIRE(seventhslide::app::verse_pos_in_break(&doc, brk.position()));
@@ -188,7 +193,7 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         cur.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
         cur.insertText(QStringLiteral("Sli"));
         seventhslide::app::sanitize_verse_breaks(&doc, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == QStringLiteral("Hello\nWorld"));
+        REQUIRE(doc.markup() == QStringLiteral("Hello\nWorld"));
     }
 
     SECTION("font, raise, gap and paragraph settings")
@@ -204,8 +209,8 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
               QStringLiteral("<font=Georgia>[G]Amazing</font> [C]grace"),
               QStringLiteral("<color=#336699><font=Georgia><size=80><super><b>1</b></super>"
                              "</size></font></color>Amazing")}) {
-            load_verse_document(&doc, src, QStringLiteral("Slide break"));
-            REQUIRE(verse_document_markup(&doc) == src);
+            doc.load(src);
+            REQUIRE(doc.markup() == src);
         }
     }
 
@@ -215,27 +220,25 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
              {QStringLiteral("<p=align:center>Amazing\ngrace"),
               QStringLiteral("Amazing\n<p=align:center>grace\nhow sweet"),
               QStringLiteral("<p=align:center>Amazing\n[---][---]\ngrace")}) {
-            load_verse_document(&doc, src, QStringLiteral("Slide break"));
-            REQUIRE(verse_document_markup(&doc) == src);
+            doc.load(src);
+            REQUIRE(doc.markup() == src);
         }
         // A line with no text has none: Enter after a line with settings
         // gives the new line them, and left empty it stays a blank line.
-        load_verse_document(&doc, QStringLiteral("<p=align:center>"), QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc).isEmpty());
-        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing\ngrace"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("<p=align:center>"));
+        REQUIRE(doc.markup().isEmpty());
+        doc.load(QStringLiteral("<p=align:center>Amazing\ngrace"));
         QTextCursor enter(&doc);
         enter.setPosition(doc.begin().length() - 1);
         enter.insertBlock();
-        REQUIRE(verse_document_markup(&doc) == QStringLiteral("<p=align:center>Amazing\n\ngrace"));
+        REQUIRE(doc.markup() == QStringLiteral("<p=align:center>Amazing\n\ngrace"));
         enter.insertText(QStringLiteral("how sweet"));
-        REQUIRE(verse_document_markup(&doc)
+        REQUIRE(doc.markup()
                 == QStringLiteral("<p=align:center>Amazing\n<p=align:center>how sweet\ngrace"));
         // The next verse loaded into the same editor has none of them.
-        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing"),
-                            QStringLiteral("Slide break"));
-        load_verse_document(&doc, QStringLiteral("grace"), QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc) == QStringLiteral("grace"));
+        doc.load(QStringLiteral("<p=align:center>Amazing"));
+        doc.load(QStringLiteral("grace"));
+        REQUIRE(doc.markup() == QStringLiteral("grace"));
     }
 }
 
@@ -246,9 +249,7 @@ TEST_CASE("The guided verse editor carries every field of a text style", "[app][
 {
     using seventhslide::model::TextSpan;
     using seventhslide::model::TextStyle;
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    VerseDoc doc;
 
     TextStyle every;
     auto& [s_bold, s_italic, s_underline, s_size_pct, s_size_px, s_rise_pct, s_color, s_font,
@@ -277,34 +278,32 @@ TEST_CASE("The guided verse editor carries every field of a text style", "[app][
     plain.line = every.line;
     const seventhslide::model::RichLine line{TextSpan{"Amazing", every}, TextSpan{" grace", plain}};
     const std::string src = seventhslide::model::format_inline_markup(line);
-    load_verse_document(&doc, QString::fromStdString(src), QStringLiteral("Slide break"));
-    const std::string back = verse_document_markup(&doc).toStdString();
+    doc.load(QString::fromStdString(src));
+    const std::string back = doc.markup().toStdString();
     CHECK(back == src);
     CHECK(seventhslide::model::parse_inline_markup(back) == line);
 }
 
 TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("Hello world"), QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("Hello world"));
 
     toggle_verse_format(&doc, 0, 5, QStringLiteral("b"));
     REQUIRE(verse_has_format(&doc, 0, 5, QStringLiteral("b")));
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
 
     set_verse_chord(&doc, 6, 11, QStringLiteral("G"));
     REQUIRE(verse_chord_at(&doc, 6) == QStringLiteral("G"));
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> [G]world"));
+    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> [G]world"));
 
     set_verse_chord(&doc, 6, 11, QString());
     REQUIRE(verse_chord_at(&doc, 6).isEmpty());
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
     REQUIRE(verse_has_format(&doc, 0, 5, QStringLiteral("b")));
 
     insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
-    const QString out = verse_document_markup(&doc);
+    const QString out = doc.markup();
     REQUIRE(out.contains(QStringLiteral("[---][---]")));
 }
 
@@ -312,62 +311,50 @@ TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
 // the rest stay as they were, whatever the text before it looks like.
 TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("Amazing <b><font=Georgia>grace</font></b>"),
-                        QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("Amazing <b><font=Georgia>grace</font></b>"));
     set_verse_chord(&doc, 8, 13, QStringLiteral("G"));
-    REQUIRE(verse_document_markup(&doc)
-            == QStringLiteral("Amazing <font=Georgia><b>[G]grace</b></font>"));
+    REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>[G]grace</b></font>"));
     set_verse_chord(&doc, 8, 13, QString());
-    REQUIRE(verse_document_markup(&doc)
-            == QStringLiteral("Amazing <font=Georgia><b>grace</b></font>"));
+    REQUIRE(doc.markup() == QStringLiteral("Amazing <font=Georgia><b>grace</b></font>"));
 
     // A word whose runs differ keeps each run's own formatting.
-    load_verse_document(&doc, QStringLiteral("gr<b>ace</b>"), QStringLiteral("Slide break"));
+    doc.load(QStringLiteral("gr<b>ace</b>"));
     set_verse_chord(&doc, 0, 5, QStringLiteral("C"));
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("[C]gr<b>ace</b>"));
+    REQUIRE(doc.markup() == QStringLiteral("[C]gr<b>ace</b>"));
 }
 
 // A slide break put inside a line with its own paragraph settings leaves them
 // on the text either side of it, and the break has none.
 TEST_CASE("A slide break inside a line keeps the line's paragraph settings", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing grace"),
-                        QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("<p=align:center>Amazing grace"));
     insert_verse_break(&doc, 8, QStringLiteral("Slide break"));
-    REQUIRE(verse_document_markup(&doc)
+    REQUIRE(doc.markup()
             == QStringLiteral("<p=align:center>Amazing \n[---][---]\n<p=align:center>grace"));
 }
 
 TEST_CASE("the chord field changes a chord with no word", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("word[E]"), QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("word[E]"));
 
     // "word" then the holder: the cursor at the line's end is just after it.
     REQUIRE(verse_chord_at(&doc, 5) == QStringLiteral("E"));
     set_verse_chord(&doc, 5, 5, QStringLiteral("F#"));
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("word[F#]"));
+    REQUIRE(doc.markup() == QStringLiteral("word[F#]"));
 
     // Before the holder (the end of "word") it is still the chord shown.
     REQUIRE(verse_chord_at(&doc, 4) == QStringLiteral("F#"));
     set_verse_chord(&doc, 4, 4, QString());
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("word"));
+    REQUIRE(doc.markup() == QStringLiteral("word"));
     REQUIRE(doc.toPlainText() == QStringLiteral("word"));
 }
 
 TEST_CASE("insert verse break does not add a blank line after the break", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    VerseDoc doc;
     const auto empty_blocks = [](const QTextDocument& d) {
         int n = 0;
         for (QTextBlock b = d.begin(); b.isValid(); b = b.next()) {
@@ -380,59 +367,49 @@ TEST_CASE("insert verse break does not add a blank line after the break", "[app]
 
     SECTION("between two lyric lines at end of first")
     {
-        load_verse_document(&doc, QStringLiteral("Hello\nWorld"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Hello\nWorld"));
         const QTextBlock first = doc.begin();
         insert_verse_break(&doc, first.position() + first.length() - 1,
                            QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc)
-                == QStringLiteral("Hello\n[---][---]\nWorld"));
+        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
         REQUIRE(empty_blocks(doc) == 0);
     }
 
     SECTION("at the start of the next lyric line")
     {
-        load_verse_document(&doc, QStringLiteral("Hello\nWorld"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Hello\nWorld"));
         insert_verse_break(&doc, doc.begin().next().position(),
                            QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc)
-                == QStringLiteral("Hello\n[---][---]\nWorld"));
+        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
         REQUIRE(empty_blocks(doc) == 0);
     }
 
     SECTION("on a blank line between lyrics")
     {
-        load_verse_document(&doc, QStringLiteral("Hello\n\nWorld"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Hello\n\nWorld"));
         insert_verse_break(&doc, doc.begin().next().position(),
                            QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc)
-                == QStringLiteral("Hello\n[---][---]\nWorld"));
+        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\nWorld"));
         REQUIRE(empty_blocks(doc) == 0);
     }
 
     SECTION("mid-line remainder stays on the following block")
     {
-        load_verse_document(&doc, QStringLiteral("Hello world"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Hello world"));
         insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
-        REQUIRE(verse_document_markup(&doc)
-                == QStringLiteral("Hello\n[---][---]\n world"));
+        REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\n world"));
         REQUIRE(empty_blocks(doc) == 0);
     }
 }
 
 TEST_CASE("verse format reads and toggles over the range, the caret, and breaks", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("Hello world"), QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("Hello world"));
     const QString b = QStringLiteral("b");
 
     toggle_verse_format(&doc, 5, 0, b);  // either way round
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
     CHECK(verse_has_format(&doc, 0, 5, b));
     CHECK(verse_has_format(&doc, 5, 0, b));
     CHECK_FALSE(verse_has_format(&doc, 0, 11, b));   // only part of it
@@ -441,36 +418,36 @@ TEST_CASE("verse format reads and toggles over the range, the caret, and breaks"
     CHECK(verse_has_format(&doc, 2, 2, b));
     CHECK_FALSE(verse_has_format(&doc, 8, 8, b));
     toggle_verse_format(&doc, 3, 3, b);
-    CHECK(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    CHECK(doc.markup() == QStringLiteral("<b>Hello</b> world"));
     // An unknown tag changes nothing and reads as off.
     toggle_verse_format(&doc, 0, 11, QStringLiteral("x"));
-    CHECK(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    CHECK(doc.markup() == QStringLiteral("<b>Hello</b> world"));
     CHECK_FALSE(verse_has_format(&doc, 0, 5, QStringLiteral("x")));
 
     // A fragment that only touches an end of the range is outside it: bold
     // " world" alone, then read ranges that start or stop at its edge.
     toggle_verse_format(&doc, 0, 5, b);
     toggle_verse_format(&doc, 5, 11, b);
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("Hello<b> world</b>"));
+    REQUIRE(doc.markup() == QStringLiteral("Hello<b> world</b>"));
     CHECK(verse_has_format(&doc, 5, 11, b));        // "Hello" ends at 5
     CHECK_FALSE(verse_has_format(&doc, 0, 5, b));   // " world" starts at 5
     toggle_verse_format(&doc, 5, 11, b);
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("Hello world"));
+    REQUIRE(doc.markup() == QStringLiteral("Hello world"));
     toggle_verse_format(&doc, 0, 5, b);
-    REQUIRE(verse_document_markup(&doc) == QStringLiteral("<b>Hello</b> world"));
+    REQUIRE(doc.markup() == QStringLiteral("<b>Hello</b> world"));
 
     // Partly on turns all of it on; all on turns it off.
     toggle_verse_format(&doc, 0, 11, b);
-    CHECK(verse_document_markup(&doc) == QStringLiteral("<b>Hello world</b>"));
+    CHECK(doc.markup() == QStringLiteral("<b>Hello world</b>"));
     toggle_verse_format(&doc, 11, 0, b);
-    CHECK(verse_document_markup(&doc) == QStringLiteral("Hello world"));
+    CHECK(doc.markup() == QStringLiteral("Hello world"));
 
     // A slide break inside the range is passed over.
     insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
     const int end = doc.characterCount() - 1;
     toggle_verse_format(&doc, 0, end, QStringLiteral("i"));
     CHECK(verse_has_format(&doc, 0, end, QStringLiteral("i")));
-    const QString marked = verse_document_markup(&doc);
+    const QString marked = doc.markup();
     CHECK(marked.contains(QStringLiteral("[---]")));
     CHECK(marked.contains(QStringLiteral("<i>Hello</i>")));
 }
@@ -479,13 +456,11 @@ TEST_CASE("verse format reads and toggles over the range, the caret, and breaks"
 // which the editor draws as a new line; it is made one, so it is saved as one.
 TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    VerseDoc doc;
 
     SECTION("a pasted verse keeps its lines")
     {
-        load_verse_document(&doc, QString(), QStringLiteral("Slide break"));
+        doc.load(QString());
         QTextCursor paste(&doc);
         paste.insertFragment(QTextDocumentFragment::fromHtml(
             QStringLiteral("<p>'Tis almost time,<br>I hear the <b>people</b> say,<br>"
@@ -496,7 +471,7 @@ TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_e
         caret.setPosition(static_cast<int>(doc.toPlainText().indexOf(QStringLiteral("I hear"))));
         split_verse_soft_breaks(&doc);
         REQUIRE(doc.blockCount() == 3);
-        REQUIRE(verse_document_markup(&doc)
+        REQUIRE(doc.markup()
                 == QStringLiteral("'Tis almost time,\nI hear the <b>people</b> say,\n"
                                   "The stars are growing dim"));
         // It stays at the start of that line, now a line of its own.
@@ -506,20 +481,18 @@ TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_e
 
     SECTION("Shift+Enter in a line with its own settings gives both halves them")
     {
-        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing grace"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("<p=align:center>Amazing grace"));
         QTextCursor enter(&doc);
         enter.setPosition(7);
         enter.deleteChar();  // the space
         enter.insertText(QString(QChar::LineSeparator));
         split_verse_soft_breaks(&doc);
-        REQUIRE(verse_document_markup(&doc)
-                == QStringLiteral("<p=align:center>Amazing\n<p=align:center>grace"));
+        REQUIRE(doc.markup() == QStringLiteral("<p=align:center>Amazing\n<p=align:center>grace"));
     }
 
     SECTION("a document with none is left alone")
     {
-        load_verse_document(&doc, QStringLiteral("Amazing\ngrace"), QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("Amazing\ngrace"));
         int changes = 0;
         QObject::connect(&doc, &QTextDocument::contentsChanged, [&changes] { ++changes; });
         split_verse_soft_breaks(&doc);
@@ -532,9 +505,7 @@ TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_e
 // loaded into the same editor took it on too.
 TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    VerseDoc doc;
     const auto plain_layout = [](const QTextBlock& block) {
         const QTextBlockFormat f = block.blockFormat();
         return f.leftMargin() == 0 && f.rightMargin() == 0 && f.indent() == 0
@@ -550,7 +521,7 @@ TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][ve
         return true;
     };
     const auto paste = [&](const QString& html) {
-        load_verse_document(&doc, QString(), QStringLiteral("Slide break"));
+        doc.load(QString());
         QTextCursor cursor(&doc);
         cursor.insertFragment(QTextDocumentFragment::fromHtml(html));
     };
@@ -567,24 +538,23 @@ TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][ve
             REQUIRE_FALSE(all_plain(doc));
             apply_verse_editor_spacing(&doc, 400);
             CHECK(all_plain(doc));
-            CHECK(verse_document_markup(&doc) == QStringLiteral("Amazing grace\nhow sweet"));
+            CHECK(doc.markup() == QStringLiteral("Amazing grace\nhow sweet"));
         }
     }
 
     SECTION("the next verse loaded starts with none of it")
     {
         paste(QStringLiteral("<blockquote><p>Amazing grace</p></blockquote>"));
-        load_verse_document(&doc, QStringLiteral("O say\ncan you see"),
-                            QStringLiteral("Slide break"));
+        doc.load(QStringLiteral("O say\ncan you see"));
         CHECK(all_plain(doc));
     }
 
     SECTION("a line's own settings and a slide break stay")
     {
         const QString src = QStringLiteral("<p=align:center,indent:100>Amazing\n[---][---]\ngrace");
-        load_verse_document(&doc, src, QStringLiteral("Slide break"));
+        doc.load(src);
         apply_verse_editor_spacing(&doc, 400);
-        CHECK(verse_document_markup(&doc) == src);
+        CHECK(doc.markup() == src);
         const QTextBlock brk = doc.begin().next();
         CHECK(seventhslide::app::verse_pos_in_break(&doc, brk.position()));
         CHECK(brk.blockFormat().background().color() == QColor(36, 32, 24));
@@ -595,10 +565,8 @@ TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][ve
 // label's italic, which what is typed or pasted on it would be saved in.
 TEST_CASE("Words after a slide break at the end are not italic", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    load_verse_document(&doc, QStringLiteral("Hello\n[---][---]"), QStringLiteral("Slide break"));
+    VerseDoc doc;
+    doc.load(QStringLiteral("Hello\n[---][---]"));
     const QTextBlock brk = doc.begin().next();
     REQUIRE(seventhslide::app::verse_pos_in_break(&doc, brk.position()));
 
@@ -607,56 +575,49 @@ TEST_CASE("Words after a slide break at the end are not italic", "[app][verse_ed
     typing.setPosition(pos);
     CHECK_FALSE(typing.charFormat().fontItalic());
     typing.insertText(QStringLiteral("world"));
-    CHECK(verse_document_markup(&doc) == QStringLiteral("Hello\n[---][---]\nworld"));
+    CHECK(doc.markup() == QStringLiteral("Hello\n[---][---]\nworld"));
 
     // Between two breaks: a new line, and the second break stays whole.
-    load_verse_document(&doc, QStringLiteral("Hello\n[---][---]\n[---][---]\nend"),
-                        QStringLiteral("Slide break"));
+    doc.load(QStringLiteral("Hello\n[---][---]\n[---][---]\nend"));
     const int between =
         seventhslide::app::place_after_verse_break(&doc, doc.begin().next().position());
     typing.setPosition(between);
     CHECK_FALSE(typing.charFormat().fontItalic());
     typing.insertText(QStringLiteral("world"));
-    CHECK(verse_document_markup(&doc)
-          == QStringLiteral("Hello\n[---][---]\nworld\n[---][---]\nend"));
+    CHECK(doc.markup() == QStringLiteral("Hello\n[---][---]\nworld\n[---][---]\nend"));
 }
 
 // Ctrl+V puts the clipboard's words in as if typed.
 TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTextDocument doc;
-    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
-    const QString label = QStringLiteral("Slide break");
+    VerseDoc doc;
 
     SECTION("each line a line: Windows line ends and Word's line breaks")
     {
-        load_verse_document(&doc, QString(), label);
+        doc.load(QString());
         const QString text = QStringLiteral("'Tis almost time,\r\nI hear the people say,\r\n");
         const int after = insert_verse_plain_text(&doc, 0, 0, text);
-        CHECK(verse_document_markup(&doc)
-              == QStringLiteral("'Tis almost time,\nI hear the people say,"));
+        CHECK(doc.markup() == QStringLiteral("'Tis almost time,\nI hear the people say,"));
         CHECK(doc.blockCount() == 3);
         CHECK(after == doc.characterCount() - 1);
 
-        load_verse_document(&doc, QString(), label);
+        doc.load(QString());
         static_cast<void>(insert_verse_plain_text(
             &doc, 0, 0, QStringLiteral("'Tis almost time,\vI hear the people say,")));
-        CHECK(verse_document_markup(&doc)
-              == QStringLiteral("'Tis almost time,\nI hear the people say,"));
+        CHECK(doc.markup() == QStringLiteral("'Tis almost time,\nI hear the people say,"));
     }
 
     SECTION("in place of the selection, in the format of the text before it")
     {
-        load_verse_document(&doc, QStringLiteral("<b>Amazing</b> grace"), label);
+        doc.load(QStringLiteral("<b>Amazing</b> grace"));
         const int after = insert_verse_plain_text(&doc, 7, 13, QStringLiteral("ly"));
-        CHECK(verse_document_markup(&doc) == QStringLiteral("<b>Amazingly</b>"));
+        CHECK(doc.markup() == QStringLiteral("<b>Amazingly</b>"));
         CHECK(after == 9);
     }
 
     SECTION("not on the chord of the word before")
     {
-        load_verse_document(&doc, QStringLiteral("[G]Amazing"), label);
+        doc.load(QStringLiteral("[G]Amazing"));
         static_cast<void>(insert_verse_plain_text(&doc, 7, 7, QStringLiteral(" grace")));
         CHECK(verse_chord_at(&doc, 3) == QStringLiteral("G"));
         CHECK(verse_chord_at(&doc, 10).isEmpty());
@@ -664,13 +625,12 @@ TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]
 
     SECTION("lines it starts lose their leading spaces and tabs")
     {
-        load_verse_document(&doc, QStringLiteral("Amazing"), label);
+        doc.load(QStringLiteral("Amazing"));
         static_cast<void>(insert_verse_plain_text(
             &doc, 7, 7, QStringLiteral(" grace,\n\t\thow\tsweet\n    the sound")));
-        CHECK(verse_document_markup(&doc)
-              == QStringLiteral("Amazing grace,\nhow sweet\nthe sound"));
-        load_verse_document(&doc, QString(), label);
+        CHECK(doc.markup() == QStringLiteral("Amazing grace,\nhow sweet\nthe sound"));
+        doc.load(QString());
         static_cast<void>(insert_verse_plain_text(&doc, 0, 0, QStringLiteral("  Amazing")));
-        CHECK(verse_document_markup(&doc) == QStringLiteral("Amazing"));
+        CHECK(doc.markup() == QStringLiteral("Amazing"));
     }
 }
