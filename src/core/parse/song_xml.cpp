@@ -204,19 +204,6 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
     return out;
 }
 
-/// Lyric blocks separated by one blank line.
-[[nodiscard]] std::string join_paragraphs(const std::vector<std::string>& parts)
-{
-    std::string out;
-    for (std::size_t i = 0; i < parts.size(); ++i) {
-        if (i > 0) {
-            out += "\n\n";
-        }
-        out += parts[i];
-    }
-    return out;
-}
-
 [[nodiscard]] std::string clean_inner_xml(std::string_view inner)
 {
     // Normalize the imported markup, then trim surrounding whitespace.
@@ -228,24 +215,13 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
 [[nodiscard]] std::string clean_lines(std::string_view inner)
 {
     const auto text = model::normalize_imported_markup(inner);
-    std::string out;
-    std::size_t start = 0;
-    while (start <= text.size()) {
-        const auto nl = text.find('\n', start);
-        const auto end = nl == std::string::npos ? text.size() : nl;
-        if (const auto line = util::trim_view(std::string_view(text).substr(start, end - start));
-            !line.empty()) {
-            if (!out.empty()) {
-                out.push_back('\n');
-            }
-            out += line;
+    std::vector<std::string_view> lines;
+    for (const auto line : util::split(text, "\n")) {
+        if (const auto trimmed = util::trim_view(line); !trimmed.empty()) {
+            lines.push_back(trimmed);
         }
-        if (nl == std::string::npos) {
-            break;
-        }
-        start = nl + 1;
     }
-    return out;
+    return util::join(lines, "\n");
 }
 
 void collect_by_local_name(pugi::xml_node root,
@@ -362,14 +338,7 @@ void collect_by_local_name(pugi::xml_node root,
             lines.push_back(util::trim(model::normalize_imported_markup(flat)));
         }
     }
-    std::string joined;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        if (i) {
-            joined.push_back('\n');
-        }
-        joined += lines[i];
-    }
-    return joined;
+    return util::join(lines, "\n");
 }
 
 [[nodiscard]] std::string strip_verse_part_suffix(std::string rest)
@@ -630,7 +599,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
             lyrics_parts.push_back(clean_inner_xml(inner_xml_of(ln, read)));
         }
     }
-    song.lyrics = join_paragraphs(lyrics_parts);
+    song.lyrics = util::join(lyrics_parts, "\n\n");
     if (!left_out.empty()) {
         std::string list;
         for (const auto& language : left_out) {
@@ -741,9 +710,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     }
     note_extra_properties(s, comments);
     comments.insert(comments.end(), lyric_notes.begin(), lyric_notes.end());
-    for (std::size_t i = 0; i < comments.size(); ++i) {
-        song.comments += (i > 0 ? "\n" : "") + comments[i];
-    }
+    song.comments = util::join(comments, "\n");
     return imported;
 }
 
@@ -784,7 +751,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     for (auto ln : find_all_local(root, "lines")) {
         parts.push_back(clean_inner_xml(inner_xml_of(ln, read)));
     }
-    song.lyrics = join_paragraphs(parts);
+    song.lyrics = util::join(parts, "\n\n");
     return {std::move(imported)};
 }
 

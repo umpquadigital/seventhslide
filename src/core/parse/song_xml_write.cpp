@@ -195,20 +195,12 @@ void keep_inline(pugi::xml_node node)
 [[nodiscard]] std::vector<std::vector<std::string_view>> verse_parts(std::string_view content)
 {
     std::vector<std::vector<std::string_view>> parts(1);
-    std::size_t start = 0;
-    while (start <= content.size()) {
-        const auto nl = content.find('\n', start);
-        const auto end = nl == std::string_view::npos ? content.size() : nl;
-        const auto line = content.substr(start, end - start);
+    for (const auto line : util::split(content, "\n")) {
         if (model::is_forced_split_marker(util::trim_view(line))) {
             parts.emplace_back();
         } else {
             parts.back().push_back(line);
         }
-        if (nl == std::string_view::npos) {
-            break;
-        }
-        start = nl + 1;
     }
     std::erase_if(parts, [](const auto& lines) { return lines.empty(); });
     return parts;
@@ -275,11 +267,8 @@ void append_text_child(pugi::xml_node parent, const char* name, const std::strin
 /// ``lang`` as XML Schema's ``language`` takes it (``es``, ``pt-BR``).
 [[nodiscard]] bool is_language_tag(std::string_view lang)
 {
-    std::size_t start = 0;
     bool first = true;
-    while (true) {
-        const auto dash = lang.find('-', start);
-        const auto part = lang.substr(start, dash == std::string_view::npos ? lang.npos : dash - start);
+    for (const auto part : util::split(lang, "-")) {
         if (part.empty() || part.size() > 8) {
             return false;
         }
@@ -288,12 +277,9 @@ void append_text_child(pugi::xml_node parent, const char* name, const std::strin
                 return false;
             }
         }
-        if (dash == std::string_view::npos) {
-            return true;
-        }
         first = false;
-        start = dash + 1;
     }
+    return true;
 }
 
 void write_authors(pugi::xml_node properties, const std::vector<model::Author>& authors)

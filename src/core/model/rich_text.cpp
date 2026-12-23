@@ -13,10 +13,10 @@
 #include <algorithm>
 #include <charconv>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <sstream>
 #include <utility>
 
 namespace seventhslide::model {
@@ -575,28 +575,15 @@ std::vector<RichLine> parse_markup_lines(std::string_view text)
     // Every newline ends a line, so a trailing one leaves an empty last line
     // and empty text is one empty line.
     std::vector<RichLine> lines;
-    std::size_t start = 0;
-    while (true) {
-        const std::size_t nl = text.find('\n', start);
-        if (nl == std::string_view::npos) {
-            lines.push_back(parse_inline_markup(text.substr(start)));
-            return lines;
-        }
-        lines.push_back(parse_inline_markup(text.substr(start, nl - start)));
-        start = nl + 1;
+    for (const auto line : util::split(text, "\n")) {
+        lines.push_back(parse_inline_markup(line));
     }
+    return lines;
 }
 
 std::string format_markup_lines(const std::vector<RichLine>& lines)
 {
-    std::ostringstream oss;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        if (i > 0) {
-            oss << '\n';
-        }
-        oss << format_inline_markup(lines[i]);
-    }
-    return oss.str();
+    return util::join(lines | std::views::transform(format_inline_markup), "\n");
 }
 
 std::string plain_text(const RichLine& line)
@@ -640,14 +627,7 @@ bool is_forced_break_line(const RichLine& line)
 
 std::string plain_text_lines(const std::vector<RichLine>& lines)
 {
-    std::string out;
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        if (i > 0) {
-            out.push_back('\n');
-        }
-        out += plain_text(lines[i]);
-    }
-    return out;
+    return util::join(lines | std::views::transform(plain_text), "\n");
 }
 
 } // namespace seventhslide::model

@@ -124,18 +124,11 @@ std::string tool_file_name(std::string_view name, std::string_view platform_id)
 
 std::vector<fs::path> split_path_env(std::string_view value, std::string_view platform_id)
 {
-    const char separator = platform_id == k_windows ? ';' : ':';
     std::vector<fs::path> dirs;
-    while (!value.empty()) {
-        const auto end = value.find(separator);
-        const std::string_view entry = value.substr(0, end);
+    for (const auto entry : util::split(value, platform_id == k_windows ? ";" : ":")) {
         if (is_absolute_dir(entry, platform_id)) {
             dirs.emplace_back(std::string{entry});
         }
-        if (end == std::string_view::npos) {
-            break;
-        }
-        value.remove_prefix(end + 1);
     }
     return dirs;
 }

@@ -15,20 +15,6 @@
 namespace seventhslide::update {
 namespace {
 
-/// The parts of ``s`` between each ``sep``, empty ones included.
-std::vector<std::string_view> split(std::string_view s, char sep)
-{
-    std::vector<std::string_view> out;
-    while (true) {
-        const auto at = s.find(sep);
-        out.push_back(s.substr(0, at));
-        if (at == std::string_view::npos) {
-            return out;
-        }
-        s.remove_prefix(at + 1);
-    }
-}
-
 bool all_digits(std::string_view s) noexcept
 {
     return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return util::is_digit(c); });
@@ -243,7 +229,7 @@ std::string shorten_links(std::string_view text, const Repository& repo)
             --end;
         }
         const std::string_view url = text.substr(at, end - at);
-        const auto parts = split(url.substr(host.size()), '/');
+        const auto parts = util::split(url.substr(host.size()), "/");
         std::string shown{url};
         if (parts.size() == 4 && util::iequals(parts[0], repo.owner)
             && util::iequals(parts[1], repo.name)) {
@@ -322,14 +308,14 @@ std::optional<Version> parse_version(std::string_view text)
         text.remove_prefix(1);
     }
     if (const auto plus = text.find('+'); plus != std::string_view::npos) {
-        const auto build = split(text.substr(plus + 1), '.');
+        const auto build = util::split(text.substr(plus + 1), ".");
         if (!std::all_of(build.begin(), build.end(), is_identifier)) {
             return std::nullopt;
         }
         text = text.substr(0, plus);
     }
     const auto dash = text.find('-');
-    const auto numbers = split(text.substr(0, dash), '.');
+    const auto numbers = util::split(text.substr(0, dash), ".");
     if (numbers.size() != 3) {
         return std::nullopt;
     }
@@ -341,7 +327,7 @@ std::optional<Version> parse_version(std::string_view text)
     }
     Version v{*major, *minor, *patch, {}};
     if (dash != std::string_view::npos) {
-        for (const auto part : split(text.substr(dash + 1), '.')) {
+        for (const auto part : util::split(text.substr(dash + 1), ".")) {
             // A number in a label may be any size, but has no leading zero.
             if (!is_identifier(part) || (all_digits(part) && part.size() > 1 && part.front() == '0')) {
                 return std::nullopt;
@@ -365,7 +351,7 @@ bool is_release_url(std::string_view url, const Repository& repo)
     if (repo.owner.empty() || repo.name.empty() || !url.starts_with(host)) {
         return false;
     }
-    const auto parts = split(url.substr(host.size()), '/');
+    const auto parts = util::split(url.substr(host.size()), "/");
     // owner / name / releases / at least one more part.
     if (parts.size() < 4 || !util::iequals(parts[0], repo.owner) || !util::iequals(parts[1], repo.name)
         || parts[2] != "releases") {
@@ -552,7 +538,7 @@ std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository
     // How far each list item around the next line is indented, outermost
     // first: an item indented past one is inside it, however far.
     std::vector<int> items;
-    for (auto line : split(text, '\n')) {
+    for (auto line : util::split(text, "\n")) {
         if (line.ends_with('\r')) {
             line.remove_suffix(1);
         }

@@ -311,9 +311,7 @@ public:
         }
         song.topics = model::normalize_song_topics(topics_);
         notes_.insert(notes_.begin(), info_.begin(), info_.end());
-        for (std::size_t i = 0; i < notes_.size(); ++i) {
-            song.comments += (i > 0 ? "\n" : "") + notes_[i];
-        }
+        song.comments = util::join(notes_, "\n");
         return std::move(imported_);
     }
 

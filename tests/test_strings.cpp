@@ -85,6 +85,19 @@ TEST_CASE("util::split_ws drops empty pieces", "[util][strings]")
     REQUIRE(util::split_words("a  b") == std::vector<std::string>{"a", "b"});
 }
 
+TEST_CASE("util::split keeps empty parts, and util::join puts them back", "[util][strings]")
+{
+    using Parts = std::vector<std::string_view>;
+    CHECK(util::split("a,b,c", ",") == Parts{"a", "b", "c"});
+    CHECK(util::split("", ",") == Parts{""});
+    CHECK(util::split(",a,,", ",") == Parts{"", "a", "", ""});
+    CHECK(util::split("a||b|||c", "||") == Parts{"a", "b", "|c"});
+
+    CHECK(util::join(Parts{}, ", ").empty());
+    CHECK(util::join(std::vector<std::string>{"a"}, ", ") == "a");
+    CHECK(util::join(util::split(",a,,", ","), "\n") == "\na\n\n");
+}
+
 TEST_CASE("util::utf8_length counts code points", "[util][strings]")
 {
     REQUIRE(util::utf8_length("") == 0);

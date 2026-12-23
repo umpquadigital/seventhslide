@@ -1195,15 +1195,7 @@ std::string converted_title(std::string_view source_title,
     std::string title{title_stem(source_title)};
     title += " (";
     const auto tags = convert_tags(choice, source, source_extension);
-    if (tags.empty()) {
-        title += "converted";
-    }
-    for (std::size_t i = 0; i < tags.size(); ++i) {
-        if (i > 0) {
-            title += ", ";
-        }
-        title += tags[i];
-    }
+    title += tags.empty() ? "converted" : util::join(tags, ", ");
     title += ")";
     title += extension_of(choice);
     return title;
