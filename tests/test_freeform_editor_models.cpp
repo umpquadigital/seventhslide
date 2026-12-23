@@ -30,28 +30,15 @@ using seventhslide::test::RowSignals;
 
 namespace {
 
-QStringList slide_ids(const FreeformSlideListModel& model)
-{
-    QStringList ids;
-    for (int i = 0; i < model.rowCount(); ++i) {
-        const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() != QStringLiteral("slide")) {
-            continue;
-        }
-        ids.push_back(model.data(idx, FreeformSlideListModel::SlideIdRole).toString());
-    }
-    return ids;
-}
-
-QStringList labels(const FreeformSlideListModel& model)
+/// What each slide's own row, not its cues', holds for ``role``.
+QStringList slide_values(const FreeformSlideListModel& model, int role)
 {
     QStringList out;
     for (int i = 0; i < model.rowCount(); ++i) {
         const auto idx = model.index(i);
-        if (model.data(idx, FreeformSlideListModel::KindRole).toString() != QStringLiteral("slide")) {
-            continue;
+        if (model.data(idx, FreeformSlideListModel::KindRole).toString() == QStringLiteral("slide")) {
+            out.push_back(model.data(idx, role).toString());
         }
-        out.push_back(model.data(idx, FreeformSlideListModel::LabelRole).toString());
     }
     return out;
 }
@@ -86,7 +73,7 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = slide_ids(model);
+    const auto before = slide_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
 
     ed.select_slide(1);
@@ -100,9 +87,10 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
     REQUIRE(spy.removes == 1);
     REQUIRE(spy.inserts == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(slide_ids(model) == QStringList() << before[0] << before[2] << before[3]);
-    REQUIRE(labels(model) == QStringList() << QStringLiteral("1") << QStringLiteral("2")
-                                          << QStringLiteral("3"));
+    REQUIRE(slide_values(model, FreeformSlideListModel::SlideIdRole)
+            == QStringList() << before[0] << before[2] << before[3]);
+    REQUIRE(slide_values(model, FreeformSlideListModel::LabelRole)
+            == QStringList() << QStringLiteral("1") << QStringLiteral("2") << QStringLiteral("3"));
 }
 
 TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freeform][editor][models]")
@@ -124,8 +112,8 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
     REQUIRE(spy.inserts == 1);
     REQUIRE(spy.removes == 0);
     REQUIRE(model.rowCount() == 3);
-    REQUIRE(labels(model) == QStringList() << QStringLiteral("1") << QStringLiteral("2")
-                                          << QStringLiteral("3"));
+    REQUIRE(slide_values(model, FreeformSlideListModel::LabelRole)
+            == QStringList() << QStringLiteral("1") << QStringLiteral("2") << QStringLiteral("3"));
 }
 
 TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[freeform][editor][models]")
@@ -139,7 +127,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
 
     FreeformSlideListModel model;
     model.reload(ed);
-    const auto before = slide_ids(model);
+    const auto before = slide_values(model, FreeformSlideListModel::SlideIdRole);
     REQUIRE(before.size() == 4);
     int first_row = -1;
     for (int i = 0; i < model.rowCount(); ++i) {
@@ -159,7 +147,8 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     CHECK(spy.removes == 0);
     CHECK(spy.inserts == 0);
     CHECK(spy.moves >= 1);
-    CHECK(slide_ids(model) == QStringList() << before[1] << before[2] << before[3] << before[0]);
+    CHECK(slide_values(model, FreeformSlideListModel::SlideIdRole)
+          == QStringList() << before[1] << before[2] << before[3] << before[0]);
     // Its row followed it: a view keeps its thumbnail.
     REQUIRE(held.isValid());
     CHECK(model.data(held, FreeformSlideListModel::SlideIdRole).toString() == before[0]);

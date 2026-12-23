@@ -113,15 +113,9 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         {"align", [&] { return objects->align(CanvasAlignQml::Left); }},
         {"flip", [&] { return objects->flip(CanvasFlipQml::Horizontal); }},
         {"setGeometries", [&] {
-             const auto obj = objects->canvasObjects().front().toMap();
-             QVariantMap g;
-             g.insert(QStringLiteral("id"), obj.value(QStringLiteral("id")));
-             g.insert(QStringLiteral("x"), 333.0);
-             g.insert(QStringLiteral("y"), 222.0);
-             g.insert(QStringLiteral("w"), 500.0);
-             g.insert(QStringLiteral("h"), 120.0);
-             g.insert(QStringLiteral("rotation"), 0.0);
-             return objects->setGeometries({g});
+             const auto first = objects->canvasObjects().front().toMap();
+             const auto id = first.value(QStringLiteral("id")).toString();
+             return objects->setGeometries(seventhslide::test::geometry(id, 333, 222, 500, 120));
          }},
     };
     for (const auto& [name, run] : edits) {
