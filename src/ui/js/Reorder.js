@@ -15,23 +15,28 @@ function slotByPitch(count, rowHeight, gap, y) {
     return y > i * pitch + rowHeight / 2 ? i + 1 : i
 }
 
-/// The slot under ``contentY`` in ``view``, a ListView whose rows may differ
-/// in height. The spacing between two rows drops between them; above the
-/// first row is before it, and below the last row after it. The first row
-/// need not start at 0: a view scrolled far places its rows by their sizes as
-/// it learns them.
-function slotInView(view, contentY) {
+/// The slot under ``along`` in ``view``, a ListView whose rows may differ in
+/// length: a place in its content, down it, or across it where it is
+/// horizontal. The spacing between two rows drops between them; before the
+/// first row is before it, and past the last row after it. The first row need
+/// not start at 0: a view scrolled far places its rows by their sizes as it
+/// learns them.
+function slotInView(view, along) {
+    const across = view.orientation === Qt.Horizontal
+    const start = row => across ? row.x : row.y
     const first = view.count > 0 ? view.itemAtIndex(0) : null
-    if (view.count <= 0 || contentY <= (first ? first.y : view.originY))
+    const origin = across ? view.originX : view.originY
+    if (view.count <= 0 || along <= (first ? start(first) : origin))
         return 0
-    const x = view.width / 2
-    const row = view.itemAt(x, contentY)
-    if (!row) {
-        const above = view.indexAt(x, contentY - view.spacing)
-        return above < 0 ? view.count : above + 1
+    // Across, at the top: cards may be shorter than the list.
+    const indexAt = at => across ? view.indexAt(at, 1) : view.indexAt(view.width / 2, at)
+    const i = indexAt(along)
+    if (i < 0) {
+        const before = indexAt(along - view.spacing)
+        return before < 0 ? view.count : before + 1
     }
-    const i = view.indexAt(x, contentY)
-    return contentY - row.y > row.height / 2 ? i + 1 : i
+    const row = view.itemAtIndex(i)
+    return along - start(row) > (across ? row.width : row.height) / 2 ? i + 1 : i
 }
 
 /// The index row ``from`` ends up at when dropped in slot ``insertBefore``,

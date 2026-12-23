@@ -157,8 +157,9 @@ ALLOWED = {
     "test_ui_destinations.cpp": (1170, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
-    "test_ui_dock.cpp": (760, 0, "settles after clicks, keys and drags, its own and the click and "
-                                 "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
+    "test_ui_dock.cpp": (1150, 0, "settles after clicks, keys and drags, its own and the click and "
+                                  "drag helpers' (ui_test_helpers.hpp), a window let draw, and the "
+                                  "time a submenu waits before it closes"),
     "test_ui_far_drags.cpp": (1230, 0, "settles after clicks, keys and drags, its own and the click "
                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                        "draw"),
@@ -172,7 +173,7 @@ ALLOWED = {
                                         "(ui_test_helpers.hpp)"),
     "test_ui_loads.cpp": (2430, 0, "settles after clicks, keys and drags, its own and the click and "
                                    "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_mixer.cpp": (390, 0, "settles after clicks, keys and drags, its own and the click and "
+    "test_ui_mixer.cpp": (470, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
     "test_ui_output_general.cpp": (120, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "

@@ -232,6 +232,7 @@ qt_add_qml_module(seventhslide_ui
         controls/WellList.qml
         controls/TickList.qml
         controls/ReleaseNotesWell.qml
+        controls/MenuFlyout.qml
         controls/MenuHeading.qml
         controls/MenuItemRow.qml
         controls/MenuRule.qml
@@ -240,6 +241,10 @@ qt_add_qml_module(seventhslide_ui
         operator/AudioMixerPanel.qml
         dialogs/CollaborationWindow.qml
         dialogs/CollaborationPanel.qml
+        operator/MixerButtons.qml
+        operator/MixerChannel.qml
+        operator/MixerLevels.qml
+        operator/MixerRow.qml
         operator/MixerStrip.qml
         operator/VerticalFader.qml
         controls/OptionField.qml

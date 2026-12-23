@@ -16,6 +16,8 @@ Item {
     property real step: 0.02
     /// What it lets through is held back (Mute): the groove is lit grey.
     property bool dimmed: false
+    /// The wheel steps it. Off, the wheel scrolls the list it stands in.
+    property bool wheelSteps: true
     signal moved(real position)
     signal reset()
 
@@ -84,7 +86,7 @@ Item {
         id: area
         anchors.fill: parent
         hoverEnabled: true
-        // In a list that scrolls sideways, a drag here is the fader's.
+        // A drag here is the fader's, not a scroll of the list it stands in.
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         /// Where on the handle it was taken, so it does not jump.
@@ -102,6 +104,10 @@ Item {
         }
         onDoubleClicked: fader.reset()
         onWheel: function (wheel) {
+            if (!fader.wheelSteps) {
+                wheel.accepted = false
+                return
+            }
             // With natural scrolling (macOS's default, a trackpad's) the
             // system turns the delta round; turned back, a swipe up raises
             // the fader as a scroll wheel rolled up does.

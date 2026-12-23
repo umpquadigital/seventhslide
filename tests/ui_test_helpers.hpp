@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
@@ -17,6 +18,7 @@
 #include <QSizeF>
 #include <QString>
 #include <QTest>
+#include <QWheelEvent>
 #include <QtQuickTest/quicktest.h>
 
 #include <algorithm>
@@ -238,6 +240,14 @@ inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifie
 {
     QTest::mouseClick(window, button, modifiers, at);
     QTest::qWait(10);
+}
+
+/// Roll the wheel over ``at``: 120 is a notch up, -120 one down.
+inline void wheel(QQuickWindow* window, QPointF at, int delta)
+{
+    QWheelEvent event(at, window->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton,
+                      Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(window, &event);
 }
 
 /// Press at ``from`` with ``press_modifiers`` held, move to ``to`` in steps

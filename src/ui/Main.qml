@@ -278,6 +278,7 @@ Window {
                         anchors.fill: parent
                         show: root.show
                         armedIndex: root.armedOutput
+                        horizontal: dockLayout.horizontal.indexOf("outputs") >= 0
                         onInteracted: root.blurFields()
                         onOutputSettingsRequested: name => root.outputEditor().openFor(root.show, name)
                     }
@@ -290,6 +291,7 @@ Window {
 
                     AudioMixerPanel {
                         anchors.fill: parent
+                        horizontal: dockLayout.horizontal.indexOf("mixer") >= 0
                         session: root.session
                         show: root.show
                         onFailed: message => operationErrorDialog.ask(message)

@@ -7,15 +7,18 @@ import SeventhSlide
 
 // The Audio Mixer panel, after OBS's vertical audio mixer: a Stacks tab with a
 // strip per stack and an Outputs tab with a strip per output, side by side
-// and scrolling sideways. Listen plays on the sound device Settings' General
-// page chooses, and a line under the strips says which, or that it is off or
-// not connected. Every change is kept on this computer for the open library
-// as it is made (see mixer_controller.hpp); there is nothing to save. The
-// panel's frame and title are DockPanel's.
+// and scrolling sideways; or ``horizontal``, a row for each, one under another
+// and scrolling down. Listen plays on the sound device Settings' General page
+// chooses, and a line under the strips says which, or that it is off or not
+// connected. Every change is kept on this computer for the open library as it
+// is made (see mixer_controller.hpp); there is nothing to save. The panel's
+// frame and title are DockPanel's.
 Item {
     id: root
     required property SessionFacade session
     required property ShowConsole show
+    /// The faders run left to right (Layout ▾).
+    property bool horizontal: false
     /// A change the mixer refused.
     signal failed(string message)
 
@@ -59,7 +62,7 @@ Item {
             ListView {
                 id: strips
                 anchors.fill: parent
-                orientation: ListView.Horizontal
+                orientation: root.horizontal ? ListView.Vertical : ListView.Horizontal
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 model: !root.mixer ? null : (root.outputsTab ? root.mixer.outputs : root.mixer.stacks)
@@ -70,12 +73,30 @@ Item {
                 ScrollBar.horizontal: AppScrollBar {
                     contentGap: 0
                 }
-                // The strip's other properties are the model's roles.
-                delegate: MixerStrip {
-                    height: strips.height - Style.scrollGutterH(strips)
-                    mixer: root.mixer
-                    kind: root.outputsTab ? "output" : "stack"
-                    onFailed: message => root.failed(message)
+                ScrollBar.vertical: AppScrollBar {
+                    contentGap: 0
+                    stickyGutter: false
+                }
+                delegate: root.horizontal ? rowDelegate : stripDelegate
+
+                // The channels' other properties are the model's roles.
+                Component {
+                    id: stripDelegate
+                    MixerStrip {
+                        height: strips.height - Style.scrollGutterH(strips)
+                        mixer: root.mixer
+                        kind: root.outputsTab ? "output" : "stack"
+                        onFailed: message => root.failed(message)
+                    }
+                }
+                Component {
+                    id: rowDelegate
+                    MixerRow {
+                        width: strips.width - Style.scrollGutter(strips)
+                        mixer: root.mixer
+                        kind: root.outputsTab ? "output" : "stack"
+                        onFailed: message => root.failed(message)
+                    }
                 }
             }
         }
