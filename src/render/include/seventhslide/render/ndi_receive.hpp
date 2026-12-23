@@ -61,8 +61,6 @@ public:
         /// As the source declares it; 0 before the first picture.
         double frame_rate = 0.0;
         std::uint64_t frames = 0;
-        /// A source is connected (-1: this runtime cannot say).
-        int connections = -1;
     };
 
     /// What is asked of the source: all of it, or the small preview stream
@@ -76,7 +74,6 @@ public:
     NdiReceiver& operator=(const NdiReceiver&) = delete;
 
     [[nodiscard]] bool available() const noexcept { return receiver_ != nullptr; }
-    [[nodiscard]] const std::string& source_name() const noexcept { return name_; }
     /// The latest picture (premultiplied ARGB32 or RGB32); null before one.
     [[nodiscard]] QImage frame() const;
     [[nodiscard]] Stats stats() const;

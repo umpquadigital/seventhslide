@@ -40,7 +40,6 @@ TEST_CASE("NDI runtime probe is safe with no runtime installed", "[render][ndi]"
         REQUIRE(api->is_supported_CPU != nullptr);
         REQUIRE(api->send_create != nullptr);
         REQUIRE(api->send_destroy != nullptr);
-        REQUIRE(api->send_send_video_v2 != nullptr);
         REQUIRE(api->send_send_video_async_v2 != nullptr);
         REQUIRE_FALSE(ndi_runtime_version().isEmpty());
         REQUIRE_FALSE(ndi_runtime_path().isEmpty());
@@ -120,7 +119,6 @@ TEST_CASE("NDI fourcc packing matches the wire order", "[render][ndi]")
     REQUIRE(ndi::fourcc('B', 'G', 'R', 'A') == 0x41524742);
     REQUIRE(ndi::k_fourcc_bgra == 0x41524742);
     REQUIRE(ndi::k_fourcc_bgrx == 0x58524742);
-    REQUIRE(ndi::k_fourcc_uyvy == 0x59565955);
     REQUIRE(ndi::k_fourcc_bgra != ndi::k_fourcc_bgrx);
 }
 

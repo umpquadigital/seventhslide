@@ -93,17 +93,10 @@ static_assert(offsetof(ss::tally_t, on_preview) == offsetof(NDIlib_tally_t, on_p
 // ---------------------------------------------------------------------------
 static_assert(ss::k_fourcc_bgra == static_cast<std::int32_t>(NDIlib_FourCC_video_type_BGRA));
 static_assert(ss::k_fourcc_bgrx == static_cast<std::int32_t>(NDIlib_FourCC_video_type_BGRX));
-static_assert(ss::k_fourcc_rgba == static_cast<std::int32_t>(NDIlib_FourCC_video_type_RGBA));
-static_assert(ss::k_fourcc_rgbx == static_cast<std::int32_t>(NDIlib_FourCC_video_type_RGBX));
-static_assert(ss::k_fourcc_uyvy == static_cast<std::int32_t>(NDIlib_FourCC_video_type_UYVY));
 static_assert(ss::k_fourcc_fltp == static_cast<std::int32_t>(NDIlib_FourCC_audio_type_FLTP));
 
 static_assert(ss::k_format_progressive
               == static_cast<std::int32_t>(NDIlib_frame_format_type_progressive));
-static_assert(ss::k_format_interleaved
-              == static_cast<std::int32_t>(NDIlib_frame_format_type_interleaved));
-static_assert(ss::k_format_field_0 == static_cast<std::int32_t>(NDIlib_frame_format_type_field_0));
-static_assert(ss::k_format_field_1 == static_cast<std::int32_t>(NDIlib_frame_format_type_field_1));
 
 static_assert(ss::k_timecode_synthesize == NDIlib_send_timecode_synthesize);
 
@@ -178,8 +171,6 @@ static_assert(std::is_same_v<decltype(ss::Api::send_create),
                              normalized_fn_t<decltype(&NDIlib_send_create)>>);
 static_assert(std::is_same_v<decltype(ss::Api::send_destroy),
                              normalized_fn_t<decltype(&NDIlib_send_destroy)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_send_video_v2),
-                             normalized_fn_t<decltype(&NDIlib_send_send_video_v2)>>);
 static_assert(std::is_same_v<decltype(ss::Api::send_send_video_async_v2),
                              normalized_fn_t<decltype(&NDIlib_send_send_video_async_v2)>>);
 static_assert(std::is_same_v<decltype(ss::Api::send_get_no_connections),
@@ -220,19 +211,9 @@ static_assert(ss::k_recv_color_bgrx_bgra == NDIlib_recv_color_format_BGRX_BGRA);
 static_assert(ss::k_recv_bandwidth_lowest == NDIlib_recv_bandwidth_lowest);
 static_assert(ss::k_recv_bandwidth_highest == NDIlib_recv_bandwidth_highest);
 
-static_assert(sizeof(ss::metadata_frame_t) == sizeof(NDIlib_metadata_frame_t),
-              "metadata_frame_t size drifted from the SDK");
-static_assert(offsetof(ss::metadata_frame_t, length) == offsetof(NDIlib_metadata_frame_t, length));
-static_assert(offsetof(ss::metadata_frame_t, timecode)
-              == offsetof(NDIlib_metadata_frame_t, timecode));
-static_assert(offsetof(ss::metadata_frame_t, p_data) == offsetof(NDIlib_metadata_frame_t, p_data));
-
-static_assert(ss::k_frame_none == NDIlib_frame_type_none);
 static_assert(ss::k_frame_video == NDIlib_frame_type_video);
 static_assert(ss::k_frame_audio == NDIlib_frame_type_audio);
-static_assert(ss::k_frame_metadata == NDIlib_frame_type_metadata);
 static_assert(ss::k_frame_error == NDIlib_frame_type_error);
-static_assert(ss::k_frame_status_change == NDIlib_frame_type_status_change);
 
 static_assert(std::is_same_v<decltype(&NDIlib_find_create_v2),
                              NDIlib_find_instance_t (*)(const NDIlib_find_create_t*)>);
