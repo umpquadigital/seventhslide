@@ -77,7 +77,7 @@ public:
 /// Each block gets ``FixedHeight = ceil(max_font_px * factor)`` - Qt's unitless
 /// CSS ``line-height`` is ProportionalHeight (font leading), which is taller than
 /// the painter's ``size_px * factor`` and makes upcoming lines overflow the box.
-/// ``css_factor`` is unitless (1.15); values >= 10 are treated as percent (115 -> 1.15).
+/// ``css_factor`` is unitless (1.15).
 /// ``document_margin`` < 0 leaves the margin unchanged; 0 matches QQuickText.
 /// ``fallback_pixel_size`` is used when a block has no explicit px size (TextEdit font).
 void apply_text_edit_line_height(QTextDocument* doc, qreal css_factor,
