@@ -40,22 +40,6 @@ struct ComScope {
     ComScope& operator=(const ComScope&) = delete;
 };
 
-/// Pick a mode when the operator has not chosen one: the most ordinary
-/// progressive 1080 the card offers, else the first mode it lists.
-[[nodiscard]] std::optional<BmdDisplayModeInfo> default_mode(
-    const std::vector<BmdDisplayModeInfo>& modes)
-{
-    if (modes.empty()) {
-        return std::nullopt;
-    }
-    for (const auto& m : modes) {
-        if (m.width == 1920 && m.height == 1080 && !m.interlaced) {
-            return m;
-        }
-    }
-    return modes.front();
-}
-
 /// Write ``image`` into a card frame of ``rows`` rows of ``stride`` bytes, as
 /// BGRA (its alpha as ``alpha`` says) or as 8-bit 4:2:2 over black in the
 /// matrix of a picture ``rows`` high. False when it could not.
@@ -140,10 +124,9 @@ struct BmdSink::Impl {
     /// External keying's fill is premultiplied (shaped), else straight.
     std::atomic<bool> premultiplied{true};
 
-    // Resolved mode, cached against the device + key it was resolved for.
+    // The mode found for ``mode_key``, and the device it was found on.
     mutable std::optional<BmdDisplayModeInfo> mode_cache;
     mutable QString cache_device;
-    mutable QString cache_key;
 
     // Published by the worker once the device is open, read by the GUI thread
     // (``deliver`` sends nothing before).
@@ -335,48 +318,34 @@ QColor BmdSink::letterbox_color() const
     return d_->keys(d_->external) ? QColor(Qt::transparent) : QColor(Qt::black);
 }
 
-BmdDisplayModeInfo BmdSink::resolve_mode() const
-{
-    const QString device = target();
-    if (d_->mode_cache && d_->cache_device == device && d_->cache_key == d_->mode_key) {
-        return *d_->mode_cache;
-    }
-    BmdDisplayModeInfo chosen;
-    const auto modes = bmd_list_display_modes(device);
-    if (!modes.empty()) {
-        bool found = false;
-        if (!d_->mode_key.isEmpty()) {
-            for (const auto& m : modes) {
-                if (m.key == d_->mode_key) {
-                    chosen = m;
-                    found = true;
-                    break;
-                }
-            }
-        }
-        if (!found) {
-            // A persisted mode the card no longer offers (profile change, or a
-            // different card in the same slot) falls back rather than failing:
-            // better a running output in a sane mode than a dark one.
-            if (const auto fallback = default_mode(modes)) {
-                chosen = *fallback;
-            }
-        }
-    }
-    d_->mode_cache = chosen;
-    d_->cache_device = device;
-    d_->cache_key = d_->mode_key;
-    return chosen;
-}
-
 BmdDisplayModeInfo BmdSink::active_mode() const
 {
-    return resolve_mode();
+    const QString device = target();
+    if (d_->mode_cache && d_->cache_device == device) {
+        return *d_->mode_cache;
+    }
+    const auto modes = bmd_list_display_modes(device);
+    auto chosen = std::ranges::find(modes, d_->mode_key, &BmdDisplayModeInfo::key);
+    if (chosen == modes.end()) {
+        // None chosen, or a persisted mode the card no longer offers (profile
+        // change, or a different card in the same slot): the most ordinary
+        // progressive 1080 it has, else the first mode it lists. Better a
+        // running output in a sane mode than a dark one.
+        chosen = std::ranges::find_if(modes, [](const BmdDisplayModeInfo& m) {
+            return m.width == 1920 && m.height == 1080 && !m.interlaced;
+        });
+    }
+    if (chosen == modes.end()) {
+        chosen = modes.begin();
+    }
+    d_->mode_cache = chosen != modes.end() ? *chosen : BmdDisplayModeInfo{};
+    d_->cache_device = device;
+    return *d_->mode_cache;
 }
 
 QSize BmdSink::negotiate_size(QSize want) const
 {
-    const BmdDisplayModeInfo mode = resolve_mode();
+    const BmdDisplayModeInfo mode = active_mode();
     if (mode.width > 0 && mode.height > 0) {
         return {mode.width, mode.height};
     }
@@ -387,7 +356,7 @@ QSize BmdSink::negotiate_size(QSize want) const
 
 std::chrono::nanoseconds BmdSink::tick_interval() const
 {
-    const BmdDisplayModeInfo mode = resolve_mode();
+    const BmdDisplayModeInfo mode = active_mode();
     if (mode.time_scale > 0 && mode.frame_duration > 0) {
         return mode.tick_interval();
     }
@@ -414,7 +383,7 @@ bool BmdSink::on_start(QSize size)
         set_last_error(bmd_no_device_message());
         return false;
     }
-    const BmdDisplayModeInfo mode = resolve_mode();
+    const BmdDisplayModeInfo mode = active_mode();
     if (mode.width <= 0 || mode.height <= 0) {
         set_last_error(bmd_no_device_message());
         return false;
