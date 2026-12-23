@@ -156,6 +156,7 @@ TEST_CASE("to_json maps strings and string lists", "[app][qvariant_json]")
 
     REQUIRE(to_json(QVariant(QStringList{})).is_array());
     REQUIRE(to_json(QVariant(QStringList{})).empty());
+    REQUIRE(to_json(QVariant(QStringList{QString()})) == nlohmann::json::array({""}));
 }
 
 TEST_CASE("to_json recurses through lists and maps", "[app][qvariant_json]")
