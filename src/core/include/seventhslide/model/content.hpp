@@ -3,6 +3,7 @@
 // Content DTOs: Song, Service, ServiceItem, BiblePassage, StyleProfile.
 // Plain C++20 + nlohmann/json (no Qt).
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/model/author.hpp"
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/songbook.hpp"
@@ -10,6 +11,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -143,46 +145,37 @@ struct ServiceItem {
     [[nodiscard]] Song song() const;
     /// What the rundown calls the row; never empty.
     [[nodiscard]] std::string title() const;
-    /// The row's own theme choices (none for Freeform, whose document has them).
-    [[nodiscard]] nlohmann::json theme_map() const;
 };
 
 [[nodiscard]] inline std::string service_item_stack_id(const ServiceItem& item)
 {
-    if (item.data.is_object() && item.data.contains("stack_id") && item.data["stack_id"].is_string()) {
-        return item.data["stack_id"].get<std::string>();
+    return json::str_or(item.data, "stack_id");
+}
+
+/// ``ids`` without negative ones and repeats, in their order.
+[[nodiscard]] inline std::vector<std::int64_t> distinct_ids(const std::vector<std::int64_t>& ids)
+{
+    std::vector<std::int64_t> out;
+    for (const auto id : ids) {
+        if (id >= 0 && std::ranges::find(out, id) == out.end()) {
+            out.push_back(id);
+        }
     }
-    return {};
+    return out;
 }
 
 /// Other rundown rows that go live with this item, each on its own stack.
 [[nodiscard]] inline std::vector<std::int64_t> service_item_also_play(const ServiceItem& item)
 {
     std::vector<std::int64_t> ids;
-    if (!item.data.is_object() || !item.data.contains("also_play")) {
-        return ids;
-    }
-    const auto& v = item.data["also_play"];
-    auto push = [&](std::int64_t id) {
-        if (id < 0) {
-            return;
-        }
-        for (auto existing : ids) {
-            if (existing == id) {
-                return;
+    if (const auto* rows = json::find(item.data, "also_play"); rows != nullptr && rows->is_array()) {
+        for (const auto& row : *rows) {
+            if (row.is_number_integer()) {
+                ids.push_back(row.get<std::int64_t>());
             }
         }
-        ids.push_back(id);
-    };
-    if (!v.is_array()) {
-        return ids;
     }
-    for (const auto& e : v) {
-        if (e.is_number_integer()) {
-            push(e.get<std::int64_t>());
-        }
-    }
-    return ids;
+    return distinct_ids(ids);
 }
 
 inline void set_service_item_also_play(ServiceItem& item, std::vector<std::int64_t> ids)
@@ -190,23 +183,7 @@ inline void set_service_item_also_play(ServiceItem& item, std::vector<std::int64
     if (!item.data.is_object()) {
         item.data = nlohmann::json::object();
     }
-    std::vector<std::int64_t> unique;
-    unique.reserve(ids.size());
-    for (auto id : ids) {
-        if (id < 0) {
-            continue;
-        }
-        bool seen = false;
-        for (auto existing : unique) {
-            if (existing == id) {
-                seen = true;
-                break;
-            }
-        }
-        if (!seen) {
-            unique.push_back(id);
-        }
-    }
+    auto unique = distinct_ids(ids);
     if (unique.empty()) {
         item.data.erase("also_play");
     } else {
