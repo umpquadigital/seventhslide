@@ -112,8 +112,6 @@ QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
         return row.cue_chords;
     case CuePlainRole:
         return row.cue_plain;
-    case PreviewKeyRole:
-        return row.preview_key;
     case ThumbUrlRole:
         return row.thumb_url;
     default:
@@ -136,7 +134,6 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
         {CueIndicatorRole, "cueIndicator"},
         {CueChordsRole, "cueChords"},
         {CuePlainRole, "cuePlain"},
-        {PreviewKeyRole, "previewKey"},
         {ThumbUrlRole, "thumbUrl"},
     };
 }
@@ -226,7 +223,7 @@ void FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int s
                                        key, std::max(1, canvas_w), std::max(1, canvas_h),
                                        theme_rev);
         const auto idx = index(static_cast<int>(i));
-        emit dataChanged(idx, idx, {PreviewKeyRole, ThumbUrlRole});
+        emit dataChanged(idx, idx, {ThumbUrlRole});
         return;
     }
 }

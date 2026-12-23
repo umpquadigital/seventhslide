@@ -44,7 +44,6 @@ public:
         CueChordsRole,
         /// The cue's words as its row shows them: tags read, entities decoded.
         CuePlainRole,
-        PreviewKeyRole,
         ThumbUrlRole,
     };
 

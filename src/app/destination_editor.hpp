@@ -112,7 +112,7 @@ public:
     /// hardware}); empty until known, then ``streamCodecsReady``.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList streamCodecs() const = 0;
     /// What SRT destination ``dest_id`` streams at for a picture ``width``
-    /// x ``height``: {auto (kb/s), latencyMs}.
+    /// x ``height``: {auto (kb/s)}.
     Q_INVOKABLE [[nodiscard]] virtual QVariantMap streamRates(const QString& dest_id, int width,
                                                               int height) const = 0;
     /// The sizes a destination of an output ``width`` x ``height`` can be
@@ -132,7 +132,7 @@ public:
     /// display's or window's none first; a sound device destination's only
     /// devices.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList soundDevices(const QString& dest_id) const = 0;
-    /// What sends NDI: {available, version, path, message}.
+    /// What sends NDI: {available, version, message}.
     Q_INVOKABLE [[nodiscard]] virtual QVariantMap ndiRuntimeInfo() const = 0;
     /// Look for it again (installed since).
     Q_INVOKABLE virtual QVariantMap refreshNdiRuntime() = 0;
@@ -145,8 +145,8 @@ public:
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicDevices() const = 0;
     /// The video modes ``device_id`` sends ({key, name, canKey}).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicModes(const QString& device_id) const = 0;
-    /// What sends to DeckLink devices: {available, version, path,
-    /// deviceCount, message}, looked for again.
+    /// What sends to DeckLink devices: {available, installed, message},
+    /// looked for again.
     Q_INVOKABLE virtual QVariantMap refreshBmdRuntime() = 0;
 
 signals:

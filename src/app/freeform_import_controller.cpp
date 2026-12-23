@@ -304,7 +304,7 @@ qint64 FreeformImportController::readFile(const QString& url)
     return id;
 }
 
-/// ``{fileName, defaultFolderName, kind, items: [{index, name, folder, preview,
+/// ``{defaultFolderName, kind, items: [{index, name, folder, preview,
 /// refusal}], outputs: [{index, id, name, size, shape, choices: [{id, name,
 /// label}], suggested}], pictures, videos, bytes (and bytesText, as people
 /// read a size: "4.8 MB"), fonts, notIncluded,
@@ -317,7 +317,6 @@ QVariantMap FreeformImportController::summary() const
         return out;
     }
     const auto& m = read_->manifest;
-    out.insert(QStringLiteral("fileName"), q(read_name_));
     out.insert(QStringLiteral("kind"), read_->package ? QStringLiteral("package")
                                        : m.items.size() == 1 ? QStringLiteral("item")
                                                              : QStringLiteral("bundle"));
