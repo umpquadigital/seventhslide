@@ -76,19 +76,13 @@ std::vector<BmdDeviceInfo> bmd_list_input_devices()
     return {};
 }
 
-struct BmdReceiver::Impl {
-    audio::StreamSource own_sound;
-    audio::StreamSource* sound = &own_sound;
-};
+struct BmdReceiver::Impl {};
 
-BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource* sound)
-    : impl_(std::make_unique<Impl>())
+BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound)
 {
     Q_UNUSED(device_name);
     Q_UNUSED(on_frame);
-    if (sound != nullptr) {
-        impl_->sound = sound;
-    }
+    Q_UNUSED(sound);
 }
 
 BmdReceiver::~BmdReceiver() = default;
@@ -111,11 +105,6 @@ QImage BmdReceiver::frame() const
 BmdReceiver::Stats BmdReceiver::stats() const
 {
     return {};
-}
-
-audio::StreamSource& BmdReceiver::sound() noexcept
-{
-    return *impl_->sound;
 }
 
 struct BmdSink::Impl {

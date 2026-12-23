@@ -15,6 +15,7 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_output.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
@@ -33,6 +34,7 @@
 #include <cstdint>
 #include <string>
 
+using seventhslide::audio::StreamSource;
 using seventhslide::render::BmdDriverState;
 using seventhslide::render::BmdReceiver;
 using seventhslide::render::BmdSink;
@@ -187,7 +189,8 @@ void check_unusable(const FakeDriver& fake, BmdDriverState state, const QString&
     BmdSink sink;
     CHECK_FALSE(sink.start(k_device, QSize(1920, 1080)));
     CHECK(sink.last_error() == reason);
-    const BmdReceiver receiver(k_name, {});
+    StreamSource sound;
+    const BmdReceiver receiver(k_name, {}, sound);
     CHECK_FALSE(receiver.available());
     CHECK(receiver.problem() == reason);
 
@@ -672,7 +675,8 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
 
     {
         std::atomic<int> arrived{0};
-        BmdReceiver receiver(k_name, [&arrived] { ++arrived; });
+        StreamSource sound;
+        BmdReceiver receiver(k_name, [&arrived] { ++arrived; }, sound);
         REQUIRE(receiver.available());
         CHECK(receiver.problem() == QStringLiteral("Waiting for a signal on “%1”.").arg(k_name));
         auto log = fake.log();
@@ -691,7 +695,7 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
         REQUIRE_FALSE(white.isNull());
         CHECK(near(white.pixelColor(0, 0), 255, 255, 255));
         // Its sound went to the source the mixer reads.
-        CHECK(receiver.sound().buffer().fill() > 0);
+        CHECK(sound.buffer().fill() > 0);
 
         // The signal turns to 1080p59.94 in RGB: the input follows it.
         REQUIRE(fake.signal(k_1080p5994, 1) == 1);
