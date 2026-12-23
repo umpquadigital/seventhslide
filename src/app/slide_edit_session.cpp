@@ -4,49 +4,20 @@
 
 #include "slide_edit_session.hpp"
 
-#include "slide_edit_internal.hpp"
 #include "background_theme_copier.hpp"
-#include "canvas_rich_edit.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
-#include "freeform_slide_render.hpp"
 #include "media_controller.hpp"
 #include "media_importer.hpp"
-#include "qvariant_json.hpp"
-#include "requested_size.hpp"
-#include "rich_line_variant.hpp"
 #include "schedule_controller.hpp"
-#include "text_offsets.hpp"
 #include "theme_controller.hpp"
 
-#include <seventhslide/canvas/layout.hpp>
 #include <seventhslide/db/media_kind.hpp>
-#include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/freeform/object_properties.hpp>
-#include <seventhslide/freeform/paint.hpp>
-#include <seventhslide/freeform/tokens.hpp>
-#include <seventhslide/geom/shape_path.hpp>
-#include <seventhslide/layout/background_fill.hpp>
-#include <seventhslide/layout/chords.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/output_library.hpp>
-#include <seventhslide/model/rich_text.hpp>
-#include <seventhslide/model/transition.hpp>
-#include <seventhslide/parse/lyrics_blocks.hpp>
-#include <seventhslide/scene/chrome_text.hpp>
-#include <seventhslide/render/scene_presenter.hpp>
-#include <seventhslide/scene/scene_builder.hpp>
-#include <seventhslide/theme/element_properties.hpp>
-#include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
-#include <QTime>
-#include <QTimer>
-
-#include <tuple>
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
