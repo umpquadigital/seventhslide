@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // General page of Service Settings: the service's title, when it is held,

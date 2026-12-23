@@ -76,7 +76,6 @@ Rectangle {
             clip: true
 
             Image {
-                id: slotThumb
                 anchors.fill: parent
                 anchors.margins: 1
                 visible: slot.shownId.length > 0 && !slot.isUnknown
@@ -84,7 +83,6 @@ Rectangle {
                 opacity: slot.isInherit ? Style.inheritedOpacity : 1
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: true
                 sourceSize: Qt.size(slot.thumbW * 2, slot.thumbH * 2)
                 source: slot.thumbUrl
             }

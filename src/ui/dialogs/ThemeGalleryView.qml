@@ -342,7 +342,6 @@ Item {
                                     topLeftRadius: Style.radiusLarge
                                     topRightRadius: Style.radiusLarge
                                     RoundedImage {
-                                        id: thumb
                                         objectName: "themeThumb"
                                         anchors.fill: parent
                                         topLeftRadius: Style.radiusLarge
@@ -350,7 +349,6 @@ Item {
                                         visible: !card.isInherit
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
-                                        cache: true
                                         sourceSize: Qt.size(Math.max(160, grid.cellW), Math.max(90, grid.thumbH))
                                         source: card.isInherit || !card.wantsThumb
                                                 ? "" : view.thumbUrl(card.themeId)

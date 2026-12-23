@@ -36,7 +36,6 @@ Item {
             source: cell.url
             fillMode: Image.PreserveAspectFit
             asynchronous: true
-            cache: true
             sourceSize: Qt.size(cell.thumbW * 2, cell.thumbH * 2)
         }
         Image {
