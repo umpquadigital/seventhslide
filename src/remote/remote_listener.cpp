@@ -68,9 +68,6 @@ public:
 
     ~Guard() override { leave(); }
 
-    Guard(const Guard&) = delete;
-    Guard& operator=(const Guard&) = delete;
-
     [[nodiscard]] const QString& address() const { return address_; }
     [[nodiscard]] quint16 port() const { return port_; }
 

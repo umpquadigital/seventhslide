@@ -32,8 +32,6 @@ public:
     /// says: not a palette (``QImage::Format_Indexed8``), whose colours do.
     explicit PictureTexture(QImage picture);
     ~PictureTexture() override;
-    PictureTexture(const PictureTexture&) = delete;
-    PictureTexture& operator=(const PictureTexture&) = delete;
 
     /// Whether ``picture`` can go into this texture: the same size and
     /// format as the first.

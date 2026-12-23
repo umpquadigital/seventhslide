@@ -87,11 +87,6 @@ public:
     /// AudioEngine.
     ~ShowEngine() override;
 
-    ShowEngine(const ShowEngine&) = delete;
-    ShowEngine& operator=(const ShowEngine&) = delete;
-    ShowEngine(ShowEngine&&) = delete;
-    ShowEngine& operator=(ShowEngine&&) = delete;
-
     [[nodiscard]] session::Session& session() noexcept { return session_; }
     [[nodiscard]] const session::Session& session() const noexcept { return session_; }
     [[nodiscard]] IShowSetup& setup() noexcept { return setup_; }

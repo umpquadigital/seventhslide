@@ -61,11 +61,6 @@ public:
                        QObject* parent = nullptr);
     ~DownloadController() override;
 
-    DownloadController(const DownloadController&) = delete;
-    DownloadController& operator=(const DownloadController&) = delete;
-    DownloadController(DownloadController&&) = delete;
-    DownloadController& operator=(DownloadController&&) = delete;
-
     /// What ``url`` holds. Returns a request id; ``lookupFinished`` reports
     /// it once, from the event loop: ``{ok, error, missing (no yt-dlp),
     /// updateSuggested, playlist, title, uploader, duration, thumbnail,

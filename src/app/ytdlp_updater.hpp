@@ -103,11 +103,6 @@ public:
     YtdlpUpdater(ToolsController& tools, QObject* parent = nullptr);
     ~YtdlpUpdater() override;
 
-    YtdlpUpdater(const YtdlpUpdater&) = delete;
-    YtdlpUpdater& operator=(const YtdlpUpdater&) = delete;
-    YtdlpUpdater(YtdlpUpdater&&) = delete;
-    YtdlpUpdater& operator=(YtdlpUpdater&&) = delete;
-
     /// Fetch releases from ``base`` (a folder URL, ending in /) instead (tests).
     void set_release_base(const QUrl& base);
     /// The build for ``platform_id`` on ``arch`` instead of this computer's

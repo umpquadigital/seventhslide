@@ -74,11 +74,6 @@ public:
                       QObject* parent = nullptr);
     ~ConvertController() override;
 
-    ConvertController(const ConvertController&) = delete;
-    ConvertController& operator=(const ConvertController&) = delete;
-    ConvertController(ConvertController&&) = delete;
-    ConvertController& operator=(ConvertController&&) = delete;
-
     /// Read library file ``filename`` of ``kind`` for the dialog. Returns a
     /// request id; ``probeFinished`` reports it once, from the event loop:
     /// ``{ok, error, width, height, fps, duration, size, hasVideo, hasAudio,

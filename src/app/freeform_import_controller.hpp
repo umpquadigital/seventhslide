@@ -72,11 +72,6 @@ public:
                              QObject* parent = nullptr);
     ~FreeformImportController() override;
 
-    FreeformImportController(const FreeformImportController&) = delete;
-    FreeformImportController& operator=(const FreeformImportController&) = delete;
-    FreeformImportController(FreeformImportController&&) = delete;
-    FreeformImportController& operator=(FreeformImportController&&) = delete;
-
     /// Read the file at ``url`` (a path or file:// URL). ``fileRead`` reports
     /// it under the id returned: ``{error}`` when it cannot be imported, else
     /// what it holds (see the .cpp's ``summary``).

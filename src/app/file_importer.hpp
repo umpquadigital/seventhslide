@@ -91,11 +91,6 @@ public:
     /// within one chunk, so this does not wait for a large file to finish.
     ~FileImporter() override;
 
-    FileImporter(const FileImporter&) = delete;
-    FileImporter& operator=(const FileImporter&) = delete;
-    FileImporter(FileImporter&&) = delete;
-    FileImporter& operator=(FileImporter&&) = delete;
-
     /// Queue ``batch`` behind any batch already started. ``on_finished`` runs
     /// once, on the GUI thread, unless this importer is destroyed first.
     void start(ImportBatch batch, Finished on_finished);

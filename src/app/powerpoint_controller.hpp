@@ -63,11 +63,6 @@ public:
                          QObject* parent = nullptr);
     ~PowerPointController() override;
 
-    PowerPointController(const PowerPointController&) = delete;
-    PowerPointController& operator=(const PowerPointController&) = delete;
-    PowerPointController(PowerPointController&&) = delete;
-    PowerPointController& operator=(PowerPointController&&) = delete;
-
     /// Bring presentation ``file`` (a path or file URL) in as a new image
     /// folder inside ``folderId`` (-1: the top), named for the file. Returns
     /// a request id; ``importFinished`` reports it once, from the event loop:

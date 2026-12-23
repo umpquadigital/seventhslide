@@ -51,10 +51,6 @@ public:
     /// Plays ``show``'s rundown, the schedule, whose parts outlive it.
     explicit SchedulePlayer(Show show, QObject* parent = nullptr);
     ~SchedulePlayer() override;
-    SchedulePlayer(const SchedulePlayer&) = delete;
-    SchedulePlayer& operator=(const SchedulePlayer&) = delete;
-    SchedulePlayer(SchedulePlayer&&) = delete;
-    SchedulePlayer& operator=(SchedulePlayer&&) = delete;
 
     /// The schedule: ``entries`` (as the rundown has them, by id), their
     /// times read in ``zone``, the stacks with Loop on, and the entries

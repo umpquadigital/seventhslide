@@ -124,11 +124,6 @@ public:
     /// at its next slide or file chunk.
     ~ExportController() override;
 
-    ExportController(const ExportController&) = delete;
-    ExportController& operator=(const ExportController&) = delete;
-    ExportController(ExportController&&) = delete;
-    ExportController& operator=(ExportController&&) = delete;
-
     // Every export returns a request id at once; ``exportFinished`` reports
     // it once: ``{ok, count, skipped, errors, path}``, ``ok`` when nothing
     // failed, ``path`` the archive or folder written to. ``outputId`` names

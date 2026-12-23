@@ -147,11 +147,6 @@ public:
                 QObject* parent = nullptr);
     ~ShowConsole() override;
 
-    ShowConsole(const ShowConsole&) = delete;
-    ShowConsole& operator=(const ShowConsole&) = delete;
-    ShowConsole(ShowConsole&&) = delete;
-    ShowConsole& operator=(ShowConsole&&) = delete;
-
     [[nodiscard]] QString id() const { return id_; }
     [[nodiscard]] ShowEngine& engine() noexcept { return engine_; }
     [[nodiscard]] const ShowEngine& engine() const noexcept { return engine_; }

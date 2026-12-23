@@ -140,11 +140,6 @@ public:
     explicit AppUpdater(QObject* parent = nullptr);
     ~AppUpdater() override;
 
-    AppUpdater(const AppUpdater&) = delete;
-    AppUpdater& operator=(const AppUpdater&) = delete;
-    AppUpdater(AppUpdater&&) = delete;
-    AppUpdater& operator=(AppUpdater&&) = delete;
-
     /// Remove what an earlier run downloaded; then check ``first`` after
     /// this call (if ``autoCheck`` is on), and again whenever a day has
     /// passed since the last check, looking every ``every``. The app's own
