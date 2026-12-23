@@ -129,13 +129,6 @@ QtObject {
     readonly property EditorError error: EditorError {
         id: editorError
     }
-    /// What the session refuses on its own: a theme-wide edit, an upload.
-    readonly property Connections editWatch: Connections {
-        target: state.edit
-        function onErrorOccurred(message) {
-            state.report(message)
-        }
-    }
     readonly property alias errorText: editorError.text
     property string nameDraft: ""
     property bool nameSuppress: false
@@ -312,11 +305,15 @@ QtObject {
                                                        state.editUpcoming, state.editCues))
             return
         }
+        state.keepRichText(state.textEditId)
+    }
+
+    /// Object ``id`` takes the text ``richEdit`` holds, as one undo step.
+    function keepRichText(id) {
         const formatted = state.richEdit.objectFlags()
         state.edit.objects.beginGesture()
-        state.report(state.edit.objects.setText(state.textEditId, formatted.text || "",
-                                                !!formatted.bold, !!formatted.italic,
-                                                !!formatted.underline))
+        state.report(state.edit.objects.setText(id, formatted.text || "", !!formatted.bold,
+                                                !!formatted.italic, !!formatted.underline))
         state.edit.objects.endGesture()
     }
 
@@ -388,9 +385,6 @@ QtObject {
         return state.richEdit.styleAt(offset, state.sel.font_size, String(state.sel.font_color),
                                       String(state.sel.font_family))
     }
-    function styleAtSelectionStart() {
-        return state.styleAtOffset(Math.min(state.editSelStart, state.editSelEnd))
-    }
     /// The type at the start of the typed range while text is open, read
     /// once for all the controls that show it; empty otherwise.
     readonly property var caretStyle: {
@@ -398,20 +392,24 @@ QtObject {
         // away, and the style would not follow the edits.
         if (!state.textEditing || state.editSelTick < 0)
             return ({})
-        return state.styleAtSelectionStart()
+        return state.styleAtOffset(Math.min(state.editSelStart, state.editSelEnd))
+    }
+    /// Change the text being edited with ``change()``, a richEdit call, and
+    /// show it. Returns true: the text took it.
+    function editRich(change) {
+        state.richEdit.reconcile(state.textEditDraft)
+        state.textEditDraft = state.richEdit.plain
+        change()
+        state.editSelTick = state.editSelTick + 1
+        state.refreshEditHtml()
+        return true
     }
     function applySelectionFormat(attrs) {
         const a = Math.min(state.editSelStart, state.editSelEnd)
         const b = Math.max(state.editSelStart, state.editSelEnd)
         if (b <= a)
             return false
-        state.richEdit.reconcile(state.textEditDraft)
-        state.textEditDraft = state.richEdit.plain
-        if (!state.richEdit.applySelection(a, b, attrs))
-            return false
-        state.editSelTick = state.editSelTick + 1
-        state.refreshEditHtml()
-        return true
+        return state.editRich(() => state.richEdit.applySelection(a, b, attrs))
     }
     /// The typed range at ``absPx``, as a share of the box's size (the rich
     /// text holds the share to its range).
@@ -441,19 +439,11 @@ QtObject {
             return state.setProp(name, value)
         const attrs = {}
         attrs[state.paragraphKeys[name]] = value
-        state.richEdit.reconcile(state.textEditDraft)
-        state.textEditDraft = state.richEdit.plain
-        state.richEdit.applyParagraph(state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size))
-        state.editSelTick = state.editSelTick + 1
-        state.refreshEditHtml()
-        return true
+        return state.editRich(() => state.richEdit.applyParagraph(
+                                  state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size)))
     }
     function applyAllFormat(attrs) {
-        state.richEdit.reconcile(state.textEditDraft)
-        state.richEdit.applyAll(attrs)
-        state.textEditDraft = state.richEdit.plain
-        state.editSelTick = state.editSelTick + 1
-        state.refreshEditHtml()
+        state.editRich(() => state.richEdit.applyAll(attrs))
     }
     /// Whether ``key`` (bold, italic, underline) is on: at the start of the
     /// typed range while text is open, else on the object.
@@ -527,12 +517,7 @@ QtObject {
             state.report(state.edit.cues.setLinkedStyle(state.richEdit.markup()))
             return
         }
-        const formatted = state.richEdit.objectFlags()
-        state.edit.objects.beginGesture()
-        state.report(state.edit.objects.setText(String(state.sel.id), formatted.text || "",
-                                                !!formatted.bold, !!formatted.italic,
-                                                !!formatted.underline))
-        state.edit.objects.endGesture()
+        state.keepRichText(String(state.sel.id))
     }
     /// The size the ribbon's field commits, held to the selection's
     /// ``font_size`` range there.
@@ -548,13 +533,9 @@ QtObject {
     }
     function commitFontColor(v) {
         state.applyTextStyle({ color: v }, function () { state.setProp("font_color", v) })
-        if (state.textEditing)
-            state.refreshEditHtml()
     }
     function commitFontFamily(v) {
         state.applyTextStyle({ fontFamily: v }, function () { state.setProp("font_family", v) })
-        if (state.textEditing)
-            state.refreshEditHtml()
     }
 
     // ---- inserting -------------------------------------------------------
@@ -901,10 +882,7 @@ QtObject {
         state.endTextEdit(true)
     }
     function cancel() {
-        // Dropped first: the edit ending would otherwise use what it held.
-        state.imports.clear()
-        state.endTextEdit(false)
-        state.cancelCueInlineRename()
+        state.end()
         if (state.edit)
             state.edit.cancel()
     }
@@ -922,6 +900,8 @@ QtObject {
     }
     readonly property Connections editorWatch: Connections {
         target: state.edit
+        /// What the session refuses on its own: a theme-wide edit, an upload.
+        function onErrorOccurred(message) { state.report(message) }
         function onDocumentChanged() {
             if (state.textEditing)
                 state.refreshEditHtml()
