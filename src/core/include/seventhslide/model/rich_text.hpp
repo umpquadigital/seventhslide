@@ -214,17 +214,6 @@ struct LineFormatAttrs {
 [[nodiscard]] LineFormat line_format_at_offset(const std::vector<RichLine>& lines,
                                                std::size_t offset);
 
-/// Caret / selection sample at a UTF-8 byte offset into ``plain_text_lines``.
-struct RunStyle {
-    int size_pct = 100;
-    bool bold = false;
-    bool italic = false;
-    bool underline = false;
-    std::string color;
-    std::string font_family;
-    int baseline_rise_pct = 0;
-};
-
 /// Append ``text`` in ``style`` to ``line``, extending the last run when its
 /// style matches, so a line built this way never has two neighbouring runs of
 /// one style. Empty text adds nothing. Inline: the wrapper calls it per word.
@@ -249,7 +238,8 @@ inline void append_styled(RichLine& line, std::string_view text, const TextStyle
                                                              std::size_t start, std::size_t end,
                                                              const SpanAttrs& attrs);
 
-[[nodiscard]] RunStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset);
+/// The style of the run a caret at UTF-8 ``offset`` of ``plain_text_lines`` is in.
+[[nodiscard]] TextStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset);
 
 /// Parse markup for an in-canvas editor. When the markup has no inline style,
 /// every run takes ``box_*`` so the caret inherits the object's flags.
