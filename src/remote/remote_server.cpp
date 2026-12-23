@@ -160,11 +160,9 @@ void RemoteServer::stop()
     beat_timer_.stop();
     dirty_.clear();
     for (Client& c : clients_) {
-        if (c.socket != nullptr) {
-            c.socket->disconnect(this);
-            c.socket->close();
-            c.socket->deleteLater();
-        }
+        c.socket->disconnect(this);
+        c.socket->close();
+        c.socket->deleteLater();
     }
     clients_.clear();
     admitted_tokens_.clear();
@@ -183,9 +181,7 @@ void RemoteServer::stop()
 
 int RemoteServer::client_count() const
 {
-    return static_cast<int>(std::count_if(
-        clients_.begin(), clients_.end(),
-        [](const Client& c) { return c.socket != nullptr; }));
+    return static_cast<int>(clients_.size());
 }
 
 void RemoteServer::set_pin(const QString& pin)
@@ -262,7 +258,7 @@ void RemoteServer::broadcast_dirty()
     std::map<std::pair<int, std::string>, Read> read;
     bool sent = false;
     for (Client& c : clients_) {
-        if (c.socket == nullptr || !c.greeted) {
+        if (!c.greeted) {
             continue;
         }
         bridge_.settle(c.view);
@@ -306,11 +302,7 @@ void RemoteServer::broadcast_dirty()
 void RemoteServer::on_new_web_socket_connection()
 {
     while (http_ && http_->hasPendingWebSocketConnections()) {
-        std::unique_ptr<QWebSocket> owned = http_->nextPendingWebSocketConnection();
-        if (!owned) {
-            break;
-        }
-        QWebSocket* socket = owned.release();
+        QWebSocket* socket = http_->nextPendingWebSocketConnection().release();
         socket->setParent(this);
         const QString token =
             admitted_tokens_.take(peer_key(socket->peerAddress(), socket->peerPort()));
@@ -357,7 +349,7 @@ bool RemoteServer::room_for_socket(const QHostAddress& address) const
 {
     const QString key = http::address_key(address);
     const auto from_there = std::count_if(clients_.begin(), clients_.end(), [&](const Client& c) {
-        return c.socket != nullptr && http::address_key(c.socket->peerAddress()) == key;
+        return http::address_key(c.socket->peerAddress()) == key;
     });
     return std::cmp_less(clients_.size(), cfg_.limits.sockets)
            && from_there < cfg_.limits.sockets_per_address;
@@ -388,9 +380,6 @@ void RemoteServer::beat()
     // clients_.
     std::vector<QPointer<QWebSocket>> gone;
     for (Client& c : clients_) {
-        if (c.socket == nullptr) {
-            continue;
-        }
         if (c.unanswered >= cfg_.limits.unanswered_pings) {
             gone.emplace_back(c.socket);
             continue;
@@ -454,9 +443,6 @@ void RemoteServer::send_snapshot(Client& c)
 
 void RemoteServer::send_json(QWebSocket* socket, const nlohmann::json& msg)
 {
-    if (socket == nullptr) {
-        return;
-    }
     socket->sendTextMessage(QString::fromStdString(msg.dump()));
 }
 
