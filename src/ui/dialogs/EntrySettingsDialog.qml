@@ -27,19 +27,6 @@ ModalWindow {
     property string draftSeconds: ""
     /// Until it ends, or To the end: no time.
     property bool draftUntilEnd: false
-    /// It starts at a time typed below, not Now; its day, month, year and
-    /// time as typed.
-    property bool startsSet: false
-    property string startsDay: ""
-    property string startsMonth: ""
-    property string startsYear: ""
-    property string startsTime: ""
-    /// It ends at a time typed below, not Forever.
-    property bool endsSet: false
-    property string endsDay: ""
-    property string endsMonth: ""
-    property string endsYear: ""
-    property string endsTime: ""
 
     readonly property string pace: String(root.saved.pace || "")
     /// The speed as it would be kept, in milliseconds; -1 for what is not a
@@ -50,19 +37,9 @@ ModalWindow {
         const text = root.draftSeconds.trim()
         return /^\d+$/.test(text) ? Number(text) * 1000 : -1
     }
-    /// The start and end as the entry keeps them: "" for Now and Forever,
-    /// null for what is not a date and time.
-    readonly property var draftStartsAt: root.startsSet
-                                         ? root.timeOf(root.startsDay, root.startsMonth,
-                                                       root.startsYear, root.startsTime)
-                                         : ""
-    readonly property var draftEndsAt: root.endsSet
-                                       ? root.timeOf(root.endsDay, root.endsMonth, root.endsYear,
-                                                     root.endsTime)
-                                       : ""
     /// What would be kept: a failure to keep it is said until it changes.
-    readonly property string draftKey: [root.draftStack, root.draftSpeedMs, root.draftStartsAt,
-                                        root.draftEndsAt].join("|")
+    readonly property string draftKey: [root.draftStack, root.draftSpeedMs, root.starts.at,
+                                        root.ends.at].join("|")
     onDraftKeyChanged: root.errorText = ""
     /// Why what is typed cannot be kept, as it is typed; empty when it can.
     readonly property string refusal: {
@@ -73,19 +50,8 @@ ModalWindow {
         const speed = root.schedule.speedRefusal(String(root.saved.itemType), root.draftSpeedMs)
         if (speed.length)
             return speed
-        if (root.startsSet) {
-            const why = root.whenRefusal(root.startsDay, root.startsMonth, root.startsYear,
-                                         root.startsTime, true)
-            if (why.length)
-                return why
-        }
-        if (root.endsSet) {
-            const why = root.whenRefusal(root.endsDay, root.endsMonth, root.endsYear,
-                                         root.endsTime, false)
-            if (why.length)
-                return why
-        }
-        return root.schedule.timesRefusal(root.draftStartsAt || "", root.draftEndsAt || "")
+        return root.starts.refusal || root.ends.refusal
+            || root.schedule.timesRefusal(root.starts.at || "", root.ends.at || "")
     }
 
     /// The window closed, saved or not.
@@ -94,100 +60,85 @@ ModalWindow {
     // Another show shown: its entry is not this one's to set.
     onShowChanged: root.close()
 
-    /// ``day``, ``month``, ``year`` and ``time`` as typed, as the entry keeps
-    /// a time (``yyyy-MM-ddTHH:mm:ss``); null for what is not a date and time.
-    function timeOf(day, month, year, time) {
-        const date = DateText.dateOf(day, month, year)
-        const at = DateText.parseTime(time)
-        return date && at ? date + "T" + at + ":00" : null
+    /// Today in the program's time zone, as DateText.partsOf gives it.
+    function today() {
+        return DateText.partsOf(root.schedule ? root.schedule.today() : "")
     }
 
-    /// Why ``day``, ``month``, ``year`` and ``time`` are not when it
-    /// ``starts`` (or ends); empty when they are.
-    function whenRefusal(day, month, year, time, starts) {
-        const order = DateText.dateOrder
-        const separator = DateText.dateSeparator
-        const date = DateText.dateOf(day, month, year)
-        if (date === "")
-            return starts ? qsTr("Say what day it starts.") : qsTr("Say what day it ends.")
-        if (date === null)
-            return qsTr("“%1” is not a date.").arg(DateText.typedDate(day, month, year, order,
-                                                                      separator))
-        const at = DateText.parseTime(time)
-        if (at === "")
-            return starts ? qsTr("Say what time it starts, such as %1.").arg(root.example(true))
-                          : qsTr("Say what time it ends, such as %1.").arg(root.example(false))
-        if (at === null)
-            return qsTr("“%1” is not a time. Try %2.").arg(time.trim()).arg(root.example(starts))
-        return ""
-    }
+    /// When it starts or ends: not ``set``, Now or Forever; else at the day,
+    /// month, year and time as typed.
+    component When: QtObject {
+        id: when
+        /// Its time field's example, and what a time just chosen starts as.
+        required property string example
+        /// What a day or a time left out is refused with.
+        required property string noDay
+        required property string noTime
+        property bool set: false
+        property string day: ""
+        property string month: ""
+        property string year: ""
+        property string time: ""
+        readonly property var _date: DateText.dateOf(when.day, when.month, when.year)
+        readonly property var _time: DateText.parseTime(when.time)
+        /// As the entry keeps it (``yyyy-MM-ddTHH:mm:ss``): "" for not set,
+        /// null for what is not a date and time.
+        readonly property var at: !when.set ? ""
+                                  : when._date && when._time ? when._date + "T" + when._time + ":00" : null
+        /// Why what is typed is not a date and time; empty when it is.
+        readonly property string refusal: {
+            if (!when.set)
+                return ""
+            if (when._date === "")
+                return when.noDay
+            if (when._date === null)
+                return qsTr("“%1” is not a date.").arg(DateText.typedDate(
+                            when.day, when.month, when.year, DateText.dateOrder, DateText.dateSeparator))
+            if (when._time === "")
+                return when.noTime
+            if (when._time === null)
+                return qsTr("“%1” is not a time. Try %2.").arg(when.time.trim()).arg(when.example)
+            return ""
+        }
 
-    /// A time for a field's example: nine in the morning for a start, five
-    /// in the afternoon for an end, as this computer writes them.
-    function example(starts) {
-        return DateText.timeExample(starts ? 9 : 17, 0)
-    }
-
-    /// Set when it starts (``starts``) or ends to ``at`` as kept: "" for Now
-    /// or Forever.
-    function loadWhen(at, starts) {
-        const kept = String(at || "")
-        const parts = DateText.partsOf(kept.slice(0, 10))
-        const time = DateText.timeText(kept.slice(11, 16))
-        if (starts) {
-            root.startsSet = kept.length > 0
-            root.startsDay = parts.D
-            root.startsMonth = parts.M
-            root.startsYear = parts.Y
-            root.startsTime = time
-        } else {
-            root.endsSet = kept.length > 0
-            root.endsDay = parts.D
-            root.endsMonth = parts.M
-            root.endsYear = parts.Y
-            root.endsTime = time
+        /// ``at`` as kept: "" for Now or Forever.
+        function load(at) {
+            const kept = String(at || "")
+            when.set = kept.length > 0
+            when._fill(DateText.partsOf(kept.slice(0, 10)), DateText.timeText(kept.slice(11, 16)))
+        }
+        /// At a time (``on``), not Now or Forever: ``today`` (as DateText.partsOf
+        /// gives it) at the example's time, until something else is typed.
+        function choose(on, today) {
+            when.set = on
+            if (on && !when.year.length)
+                when._fill(today, when.example)
+        }
+        function _fill(parts, time) {
+            when.day = parts.D
+            when.month = parts.M
+            when.year = parts.Y
+            when.time = time
+        }
+        /// Part ``part`` ("D", "M" or "Y") of the day is now ``text``.
+        function setPart(part, text) {
+            if (part === "D")
+                when.day = text
+            else if (part === "M")
+                when.month = text
+            else
+                when.year = text
         }
     }
-
-    /// It starts (``starts``) or ends at a time, not Now or Forever: today in
-    /// the program's time zone, at the example's time, until something else
-    /// is typed.
-    function setWhen(starts, on) {
-        const today = DateText.partsOf(root.schedule ? root.schedule.today() : "")
-        if (starts) {
-            root.startsSet = on
-            if (on && !root.startsYear.length) {
-                root.startsDay = today.D
-                root.startsMonth = today.M
-                root.startsYear = today.Y
-                root.startsTime = root.example(true)
-            }
-        } else {
-            root.endsSet = on
-            if (on && !root.endsYear.length) {
-                root.endsDay = today.D
-                root.endsMonth = today.M
-                root.endsYear = today.Y
-                root.endsTime = root.example(false)
-            }
-        }
+    readonly property When starts: When {
+        example: DateText.timeExample(9, 0)
+        noDay: qsTr("Say what day it starts.")
+        noTime: qsTr("Say what time it starts, such as %1.").arg(example)
     }
-
-    /// Part ``part`` ("D", "M" or "Y") of when it starts (``starts``) or ends
-    /// is now ``text``.
-    function setPart(starts, part, text) {
-        if (starts && part === "D")
-            root.startsDay = text
-        else if (starts && part === "M")
-            root.startsMonth = text
-        else if (starts)
-            root.startsYear = text
-        else if (part === "D")
-            root.endsDay = text
-        else if (part === "M")
-            root.endsMonth = text
-        else
-            root.endsYear = text
+    readonly property When ends: When {
+        example: DateText.timeExample(17, 0)
+        noDay: qsTr("Say what day it ends.")
+        noTime: qsTr("Say what time it ends, such as %1.").arg(example)
     }
 
     /// Entry ``which``'s settings.
@@ -204,8 +155,8 @@ ModalWindow {
         root.draftSeconds = root.draftUntilEnd
                             ? String(entry.pace === "media" ? 30 : 10)
                             : String(Math.round(Number(entry.speedMs) / 1000))
-        root.loadWhen(entry.startsAt, true)
-        root.loadWhen(entry.endsAt, false)
+        root.starts.load(entry.startsAt)
+        root.ends.load(entry.endsAt)
         root.errorText = ""
         root.open = true
         root.forceActiveFocus()
@@ -223,8 +174,8 @@ ModalWindow {
     function hasChanges() {
         return root.open && (root.draftStack !== String(root.saved.stackId)
                              || root.draftSpeedMs !== Number(root.saved.speedMs)
-                             || root.draftStartsAt !== String(root.saved.startsAt)
-                             || root.draftEndsAt !== String(root.saved.endsAt))
+                             || root.starts.at !== String(root.saved.startsAt)
+                             || root.ends.at !== String(root.saved.endsAt))
     }
 
     function save() {
@@ -232,7 +183,7 @@ ModalWindow {
         if (!root.schedule || root.entryId < 0 || root.refusal.length)
             return
         const err = root.schedule.setEntry(root.entryId, root.draftStack, root.draftSpeedMs,
-                                           root.draftStartsAt, root.draftEndsAt)
+                                           root.starts.at, root.ends.at)
         if (err.length) {
             root.errorText = err
             return
@@ -331,30 +282,30 @@ ModalWindow {
                     SegmentedControl {
                         objectName: "entryStartsChoice"
                         options: [qsTr("Now"), qsTr("At a time")]
-                        current: root.startsSet ? 1 : 0
-                        onChosen: function (index) { root.setWhen(true, index === 1) }
+                        current: root.starts.set ? 1 : 0
+                        onChosen: function (index) { root.starts.choose(index === 1, root.today()) }
                     }
                 }
                 SettingRow {
-                    visible: root.startsSet
+                    visible: root.starts.set
                     label: qsTr("On")
                     DateParts {
                         namePrefix: "entryStarts"
-                        day: root.startsDay
-                        month: root.startsMonth
-                        year: root.startsYear
-                        onPartEdited: function (part, text) { root.setPart(true, part, text) }
+                        day: root.starts.day
+                        month: root.starts.month
+                        year: root.starts.year
+                        onPartEdited: function (part, text) { root.starts.setPart(part, text) }
                     }
                 }
                 SettingRow {
-                    visible: root.startsSet
+                    visible: root.starts.set
                     label: qsTr("At")
                     DialogField {
                         objectName: "entryStartsTime"
                         implicitWidth: Style.fieldShortW
-                        text: root.startsTime
-                        placeholder: root.example(true)
-                        onEdited: function (v) { root.startsTime = v }
+                        text: root.starts.time
+                        placeholder: root.starts.example
+                        onEdited: function (v) { root.starts.time = v }
                         onSubmitted: root.save()
                     }
                 }
@@ -363,30 +314,30 @@ ModalWindow {
                     SegmentedControl {
                         objectName: "entryEndsChoice"
                         options: [qsTr("Forever"), qsTr("At a time")]
-                        current: root.endsSet ? 1 : 0
-                        onChosen: function (index) { root.setWhen(false, index === 1) }
+                        current: root.ends.set ? 1 : 0
+                        onChosen: function (index) { root.ends.choose(index === 1, root.today()) }
                     }
                 }
                 SettingRow {
-                    visible: root.endsSet
+                    visible: root.ends.set
                     label: qsTr("On")
                     DateParts {
                         namePrefix: "entryEnds"
-                        day: root.endsDay
-                        month: root.endsMonth
-                        year: root.endsYear
-                        onPartEdited: function (part, text) { root.setPart(false, part, text) }
+                        day: root.ends.day
+                        month: root.ends.month
+                        year: root.ends.year
+                        onPartEdited: function (part, text) { root.ends.setPart(part, text) }
                     }
                 }
                 SettingRow {
-                    visible: root.endsSet
+                    visible: root.ends.set
                     label: qsTr("At")
                     DialogField {
                         objectName: "entryEndsTime"
                         implicitWidth: Style.fieldShortW
-                        text: root.endsTime
-                        placeholder: root.example(false)
-                        onEdited: function (v) { root.endsTime = v }
+                        text: root.ends.time
+                        placeholder: root.ends.example
+                        onEdited: function (v) { root.ends.time = v }
                         onSubmitted: root.save()
                     }
                 }
