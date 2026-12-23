@@ -406,13 +406,8 @@ std::optional<Release> release_of(const nlohmann::json& el, const Repository& re
         return std::nullopt;
     }
     r.version = *version;
-    r.title = json::str_or(el, "name");
-    if (util::trim_view(r.title).empty()) {
-        r.title = r.tag;
-    }
     r.beta = json::bool_or(el, "prerelease", false) || version->is_beta();
     r.notes = json::str_or(el, "body");
-    r.published_at = json::str_or(el, "published_at");
     for (const auto& asset : json::array_or_empty(el, "assets")) {
         ReleaseFile f;
         f.name = json::str_or(asset, "name");

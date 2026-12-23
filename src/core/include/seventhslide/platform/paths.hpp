@@ -54,7 +54,7 @@ public:
     [[nodiscard]] std::filesystem::path data_dir() const;
 
     /// Like ``data_dir()``, then ``create_directories``. Returns false on failure.
-    [[nodiscard]] bool ensure_data_dir(std::filesystem::path* out = nullptr) const;
+    [[nodiscard]] bool ensure_data_dir() const;
 
     /// ``data_dir() / k_tools_dirname``. Does not create it.
     [[nodiscard]] std::filesystem::path tools_dir() const;

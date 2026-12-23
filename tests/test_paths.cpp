@@ -116,8 +116,8 @@ TEST_CASE("ensure_data_dir creates override directory", "[paths]")
                          "/home/test",
                          "linux")};
 
-    fs::path out;
-    REQUIRE(paths.ensure_data_dir(&out));
+    REQUIRE(paths.ensure_data_dir());
+    const fs::path out = paths.data_dir();
     REQUIRE(out == fs::absolute(target));
     REQUIRE(fs::is_directory(out));
 }

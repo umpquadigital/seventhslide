@@ -75,12 +75,8 @@ ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
     search.tools_dir = paths.tools_dir();
     search.app_dir = std::move(app_dir);
     search.platform_id = paths.env().platform_id;
-    if (paths.env().get_env) {
-        search.path_env = paths.env().get_env("PATH");
-    }
-    if (paths.env().home_dir) {
-        search.extra_dirs = default_extra_dirs(search.platform_id, paths.env().home_dir());
-    }
+    search.path_env = paths.env().get_env("PATH");
+    search.extra_dirs = default_extra_dirs(search.platform_id, paths.env().home_dir());
     return search;
 }
 

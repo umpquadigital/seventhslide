@@ -77,8 +77,6 @@ struct ReleaseFile {
 struct Release {
     Version version;
     std::string tag;
-    /// The release's title on GitHub; the tag when it has none.
-    std::string title;
     /// GitHub marks it as a beta ("prerelease" in its reply), or its
     /// version has a label.
     bool beta = false;
@@ -87,8 +85,6 @@ struct Release {
     /// The release notes, as written (Markdown). Shown through
     /// ``notes_blocks``.
     std::string notes;
-    /// When it was published, as GitHub writes it (``2026-11-27T18:04:11Z``).
-    std::string published_at;
     std::vector<ReleaseFile> files;
 
     /// The file called ``name``, or nullptr.
