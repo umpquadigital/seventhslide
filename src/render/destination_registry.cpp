@@ -235,13 +235,7 @@ void DestinationRegistry::choose_target(Destination& dest)
 
 bool DestinationRegistry::remove(const QString& dest_id)
 {
-    for (int i = 0; i < destinations_.size(); ++i) {
-        if (destinations_[i].id == dest_id) {
-            destinations_.removeAt(i);
-            return true;
-        }
-    }
-    return false;
+    return destinations_.removeIf([&](const Destination& d) { return d.id == dest_id; }) > 0;
 }
 
 bool DestinationRegistry::move(const QString& dest_id, int step)
@@ -269,16 +263,12 @@ bool DestinationRegistry::move(const QString& dest_id, int step)
 QStringList DestinationRegistry::remove_output(const QString& output_id)
 {
     QStringList removed;
-    QVector<Destination> kept;
-    kept.reserve(destinations_.size());
-    for (auto& d : destinations_) {
+    for (const auto& d : destinations_) {
         if (d.output_id == output_id) {
             removed.push_back(d.id);
-            continue;
         }
-        kept.push_back(std::move(d));
     }
-    destinations_ = std::move(kept);
+    destinations_.removeIf([&](const Destination& d) { return d.output_id == output_id; });
     return removed;
 }
 
@@ -300,16 +290,8 @@ QStringList DestinationRegistry::others_on_target(DestinationKind kind,
 
 QString DestinationRegistry::conflict_output(const Destination& d) const
 {
-    if (d.target_key.isEmpty()) {
-        return {};
-    }
-    for (const auto& other : destinations_) {
-        if (other.id != d.id && other.enabled && other.kind == d.kind
-            && other.target_key == d.target_key) {
-            return output_label(other.output_id);
-        }
-    }
-    return {};
+    const QStringList others = others_on_target(d.kind, d.target_key, d.id);
+    return others.isEmpty() ? QString() : output_label(find(others.front())->output_id);
 }
 
 QStringList DestinationRegistry::titles() const
@@ -349,14 +331,21 @@ QString DestinationRegistry::unique_title(DestinationKind kind, const QString& o
     return unique_destination_title(kind, taken);
 }
 
-QString DestinationRegistry::unused_screen_key() const
+QSet<QString> DestinationRegistry::claimed_targets(DestinationKind kind, bool enabled_only) const
 {
     QSet<QString> claimed;
     for (const auto& d : destinations_) {
-        if (d.kind == DestinationKind::Display && !d.target_key.isEmpty()) {
+        if (d.kind == kind && !d.target_key.isEmpty() && (d.enabled || !enabled_only)) {
             claimed.insert(d.target_key);
         }
     }
+    return claimed;
+}
+
+QString DestinationRegistry::unused_screen_key() const
+{
+    // One switched off has its screen too, for when it is on again.
+    const QSet<QString> claimed = claimed_targets(DestinationKind::Display, false);
     // A screen the operator is not on first: an output opened over the
     // operator's own window hides what they work in.
     QList<QScreen*> screens = QGuiApplication::screens();
@@ -377,12 +366,7 @@ QString DestinationRegistry::unused_screen_key() const
 
 QString DestinationRegistry::unused_camera_key() const
 {
-    QSet<QString> claimed;
-    for (const auto& d : destinations_) {
-        if (d.kind == DestinationKind::Vcam && !d.target_key.isEmpty() && d.enabled) {
-            claimed.insert(d.target_key);
-        }
-    }
+    const QSet<QString> claimed = claimed_targets(DestinationKind::Vcam, true);
     QString fallback;
     for (const auto& info : list_virtual_camera_devices()) {
         if (claimed.contains(info.path)) {
@@ -424,22 +408,13 @@ QString DestinationRegistry::unused_ndi_name(const QString& output_id,
 
 QString DestinationRegistry::unused_bmd_device() const
 {
-    QSet<QString> claimed;
-    for (const auto& d : destinations_) {
-        if (d.kind == DestinationKind::Bmd && !d.target_key.isEmpty() && d.enabled) {
-            claimed.insert(d.target_key);
-        }
-    }
-    QString fallback;
+    const QSet<QString> claimed = claimed_targets(DestinationKind::Bmd, true);
     for (const auto& info : bmd_list_devices()) {
-        if (claimed.contains(info.id)) {
-            continue;
-        }
-        if (fallback.isEmpty()) {
-            fallback = info.id;
+        if (!claimed.contains(info.id)) {
+            return info.id;
         }
     }
-    return fallback;
+    return {};
 }
 
 int DestinationRegistry::unused_srt_port() const
@@ -459,15 +434,10 @@ int DestinationRegistry::unused_srt_port() const
 
 bool DestinationRegistry::ndi_name_taken(const QString& name, const QString& dest_id) const
 {
-    for (const auto& other : destinations_) {
-        if (other.id == dest_id || other.kind != DestinationKind::Ndi) {
-            continue;
-        }
-        if (other.target_key.compare(name, Qt::CaseInsensitive) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(destinations_, [&](const Destination& other) {
+        return other.id != dest_id && other.kind == DestinationKind::Ndi
+               && other.target_key.compare(name, Qt::CaseInsensitive) == 0;
+    });
 }
 
 nlohmann::json DestinationRegistry::records() const
