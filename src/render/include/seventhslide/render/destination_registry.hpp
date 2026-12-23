@@ -10,6 +10,7 @@
 #include "seventhslide/render/destination.hpp"
 
 #include <QHash>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -82,6 +83,9 @@ public:
     void replace(const nlohmann::json& records);
 
 private:
+    /// Every target the destinations of ``kind`` have, of the enabled ones
+    /// alone with ``enabled_only``.
+    [[nodiscard]] QSet<QString> claimed_targets(DestinationKind kind, bool enabled_only) const;
     [[nodiscard]] QString unused_screen_key() const;
     /// Operator title for a new dest: "Display 1", "Display 2", "NDI 1", ...
     [[nodiscard]] QString unique_title(DestinationKind kind, const QString& output_id,
