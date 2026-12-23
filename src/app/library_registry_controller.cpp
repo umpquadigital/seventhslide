@@ -16,7 +16,6 @@
 #include <chrono>
 #include <exception>
 #include <filesystem>
-#include <optional>
 #include <system_error>
 
 namespace seventhslide::app {
@@ -233,32 +232,22 @@ try {
     }
     // The library is gone either way; what this computer kept for it would
     // only come back if a new library took the same id.
-    const auto report = [this](const std::optional<QString>& why) {
-        if (why) {
+    const auto clear = [&](auto* store, const QString& could_not) {
+        if (store == nullptr || store->remove_library(id.toStdString())) {
+            return;
+        }
+        if (const auto why = store_write_failure(
+                *store, could_not.arg(QString::fromStdString(store->file().string())))) {
             emit errorOccurred(*why);
         }
     };
-    auto* destinations = library_.destination_store();
-    if (destinations != nullptr && !destinations->remove_library(id.toStdString())) {
-        report(store_write_failure(
-            *destinations,
-            tr("The library was removed, but its output destinations could not be cleared from %1")
-                .arg(QString::fromStdString(destinations->file().string()))));
-    }
-    auto* console = library_.console_store();
-    if (console != nullptr && !console->remove_library(id.toStdString())) {
-        report(store_write_failure(*console,
-                                   tr("The library was removed, but which of its stacks have a "
-                                      "Preview could not be cleared from %1")
-                                       .arg(QString::fromStdString(console->file().string()))));
-    }
-    auto* mixes = library_.audio_mix_store();
-    if (mixes != nullptr && !mixes->remove_library(id.toStdString())) {
-        report(store_write_failure(
-            *mixes, tr("The library was removed, but its Audio Mixer levels could not be cleared "
-                       "from %1")
-                        .arg(QString::fromStdString(mixes->file().string()))));
-    }
+    clear(library_.destination_store(),
+          tr("The library was removed, but its output destinations could not be cleared from %1"));
+    clear(library_.console_store(),
+          tr("The library was removed, but which of its stacks have a Preview could not be cleared "
+             "from %1"));
+    clear(library_.audio_mix_store(),
+          tr("The library was removed, but its Audio Mixer levels could not be cleared from %1"));
     emit librariesChanged();
     return {};
 } catch (const std::exception& ex) {
