@@ -38,7 +38,7 @@ Rectangle {
     /// How far a move has taken the lifted layer, in stage px, whole device
     /// pixels so the words stay sharp.
     readonly property point liftShift: {
-        const p = canvasStage.preview
+        const p = canvasStage.previewRects[0]
         if (!stage.liftedMove || !p)
             return Qt.point(0, 0)
         const from = stage.dialog.objectById(p.id)
@@ -71,9 +71,6 @@ Rectangle {
         const previewed = obj ? canvasStage.previewById[obj.id] : undefined
         if (previewed)
             return previewed
-        const preview = canvasStage.preview
-        if (preview && obj && preview.id === obj.id)
-            return preview
         return { x: obj.x, y: obj.y, w: obj.width, h: obj.height, rotation: obj.rotation }
     }
     /// Zoom by ``factor`` about ``scenePoint`` (in the window): the part of
@@ -891,7 +888,7 @@ Rectangle {
                     // not published yet when ``dragging`` turns on.
                     if (canvasStage.dragging)
                         stage.dialog.dragBegan(canvasStage.handle === "move",
-                                               canvasStage.effectiveSelectedIds())
+                                               canvasStage.selectedIds)
                 }
                 onDoubleClicked: function (objectId) {
                     const obj = stage.dialog.objectById(objectId)
