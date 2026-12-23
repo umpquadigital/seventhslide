@@ -55,6 +55,36 @@ namespace {
     return frame;
 }
 
+/// A host that plays output out-main's sound on the null backend, and a
+/// device of that backend.
+struct SoundHost {
+    SoundHost()
+    {
+        using Backend = seventhslide::audio::AudioEngine::Backend;
+        const auto devices = seventhslide::audio::playback_devices(Backend::Null);
+        REQUIRE_FALSE(devices.empty());
+        device = QString::fromStdString(devices.front().id);
+        mixer.set_routing({{"main"}, {{"out-main", {"main"}}}});
+        host.set_sound_backend(Backend::Null);
+        host.set_audio_mixer(&mixer);
+    }
+
+    [[nodiscard]] bool playing(const QString& id) const { return host.sound_state(id).playing; }
+
+    [[nodiscard]] seventhslide::render::Destination find(const QString& id) const
+    {
+        const auto* d = host.registry().find(id);
+        REQUIRE(d != nullptr);
+        return *d;
+    }
+
+    seventhslide::test::QtBootstrap qt;
+    QString device;
+    /// Before the host, which plays from it for as long as it lives.
+    seventhslide::audio::Mixer mixer;
+    OutputWindowHost host;
+};
+
 }  // namespace
 
 TEST_CASE("OutputWindowHost lists screens and opens/closes windows", "[render]")
@@ -818,29 +848,20 @@ TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[rende
 TEST_CASE("OutputWindowHost plays a display's sound on its device while its window is open",
           "[render][audio]")
 {
-    using Backend = seventhslide::audio::AudioEngine::Backend;
-    seventhslide::test::ensure_qt_application();
-    const auto devices = seventhslide::audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
-    const QString device = QString::fromStdString(devices.front().id);
-
-    seventhslide::audio::Mixer mixer;
-    mixer.set_routing({{"main"}, {{"out-main", {"main"}}}});
-    OutputWindowHost host;
-    host.set_sound_backend(Backend::Null);
-    host.set_audio_mixer(&mixer);
+    SoundHost sound;
+    auto& host = sound.host;
+    const QString device = sound.device;
     const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE_FALSE(d.isEmpty());
-    const auto playing = [&host](const QString& id) { return host.sound_state(id).playing; };
     // No device until one is chosen.
     CHECK(seventhslide::app::destination_rows(host).front().toMap()
               .value(QStringLiteral("audioDevice")).toString().isEmpty());
     REQUIRE(host.set_destination_audio_device(d, device));
     // Chosen, but the window is not open: silent.
-    CHECK_FALSE(playing(d));
+    CHECK_FALSE(sound.playing(d));
 
     REQUIRE(host.set_destination_enabled(d, true));
-    CHECK(playing(d));
+    CHECK(sound.playing(d));
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
     const auto row = seventhslide::app::destination_rows(host).front().toMap();
     CHECK(row.value(QStringLiteral("audioDevice")).toString() == device);
@@ -848,25 +869,25 @@ TEST_CASE("OutputWindowHost plays a display's sound on its device while its wind
 
     // A device that is not there stays silent; back to one that is, it plays.
     REQUIRE(host.set_destination_audio_device(d, QStringLiteral("unplugged-projector")));
-    CHECK_FALSE(playing(d));
+    CHECK_FALSE(sound.playing(d));
     CHECK(host.outputs_sending_audio().isEmpty());
     REQUIRE(host.set_destination_audio_device(d, device));
-    CHECK(playing(d));
+    CHECK(sound.playing(d));
     // None.
     REQUIRE(host.set_destination_audio_device(d, {}));
-    CHECK_FALSE(playing(d));
+    CHECK_FALSE(sound.playing(d));
     REQUIRE(host.set_destination_audio_device(d, device));
 
     // The window closed, and open again.
     REQUIRE(host.set_destination_enabled(d, false));
-    CHECK_FALSE(playing(d));
+    CHECK_FALSE(sound.playing(d));
     REQUIRE(host.set_destination_enabled(d, true));
-    CHECK(playing(d));
+    CHECK(sound.playing(d));
     // The mixer taken back, and given again.
     host.set_audio_mixer(nullptr);
-    CHECK_FALSE(playing(d));
-    host.set_audio_mixer(&mixer);
-    CHECK(playing(d));
+    CHECK_FALSE(sound.playing(d));
+    host.set_audio_mixer(&sound.mixer);
+    CHECK(sound.playing(d));
 
     // Kept with the destination.
     OutputWindowHost reloaded;
@@ -880,7 +901,7 @@ TEST_CASE("OutputWindowHost plays a display's sound on its device while its wind
     CHECK_FALSE(host.set_destination_audio_device(QStringLiteral("nope"), device));
 
     host.shutdown();
-    CHECK_FALSE(playing(d));
+    CHECK_FALSE(sound.playing(d));
 }
 
 TEST_CASE("A display's sound devices list the likeliest first", "[render][audio]")
@@ -931,32 +952,23 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
         std::chrono::milliseconds(10));
     REQUIRE(wait_until([&watch] { return watch.generation() > 0; }));
 
-    seventhslide::audio::Mixer mixer;
-    mixer.set_routing({{"main"}, {{"out-main", {"main"}}}});
-    OutputWindowHost host;
-    host.set_sound_backend(Backend::Null);
-    host.set_audio_mixer(&mixer);
+    SoundHost sound;
+    auto& host = sound.host;
     host.set_device_watch(&watch);
-    const auto find = [&host](const QString& id) {
-        const auto* d = host.registry().find(id);
-        REQUIRE(d != nullptr);
-        return *d;
-    };
     const auto row = [&host] { return seventhslide::app::destination_rows(host).front().toMap(); };
-    const auto playing = [&host](const QString& id) { return host.sound_state(id).playing; };
 
     // Added, it is given a device none plays on, of those plugged in.
     const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
     REQUIRE_FALSE(a.isEmpty());
-    CHECK(find(a).target_key == device);
-    CHECK_FALSE(find(a).video);
-    CHECK(find(a).audio);
+    CHECK(sound.find(a).target_key == device);
+    CHECK_FALSE(sound.find(a).video);
+    CHECK(sound.find(a).audio);
     CHECK(row().value(QStringLiteral("screenLabel")).toString()
           == QString::fromStdString(devices.front().name));
-    CHECK_FALSE(playing(a));
+    CHECK_FALSE(sound.playing(a));
 
     REQUIRE(host.set_destination_enabled(a, true));
-    CHECK(playing(a));
+    CHECK(sound.playing(a));
     CHECK(host.is_open(QStringLiteral("out-main")));
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
     CHECK(row().value(QStringLiteral("soundPlaying")).toBool());
@@ -968,28 +980,28 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     late.channels = 1;
     late.delay_ms = 40;
     REQUIRE(host.set_destination_sound_layout(a, late));
-    CHECK(find(a).sound == late);
-    CHECK(playing(a));
+    CHECK(sound.find(a).sound == late);
+    CHECK(sound.playing(a));
 
     // Unplugged, it stays on, silent, and is said to be missing.
     const auto seen = watch.generation();
     plugged = false;
     host.stop_sound_devices_for_tests();
-    REQUIRE(wait_until([&] { return watch.generation() > seen && !playing(a); }));
-    CHECK(find(a).enabled);
+    REQUIRE(wait_until([&] { return watch.generation() > seen && !sound.playing(a); }));
+    CHECK(sound.find(a).enabled);
     CHECK(row().value(QStringLiteral("missing")).toBool());
     CHECK(host.outputs_sending_audio().isEmpty());
     // Back, and tried again: it plays.
     plugged = true;
     REQUIRE(wait_until([&] { return watch.find(device.toStdString()).has_value(); }));
     host.retry_sounds();
-    CHECK(playing(a));
+    CHECK(sound.playing(a));
     CHECK_FALSE(row().value(QStringLiteral("missing")).toBool());
 
     // It always has a device, and its sound is always on.
     CHECK_FALSE(host.set_destination_sound_device(a, {}));
     CHECK_FALSE(host.last_error().isEmpty());
-    CHECK(find(a).target_key == device);
+    CHECK(sound.find(a).target_key == device);
     CHECK_FALSE(host.set_destination_audio(a, false));
     CHECK_FALSE(host.set_destination_sound_device(QStringLiteral("nope"), device));
 
@@ -1002,105 +1014,82 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     CHECK(kept->sound == late);
 
     host.shutdown();
-    CHECK_FALSE(playing(a));
+    CHECK_FALSE(sound.playing(a));
 }
 
 TEST_CASE("A sound device plays one destination's sound, whatever its kind",
           "[render][audio][destinations]")
 {
-    using Backend = seventhslide::audio::AudioEngine::Backend;
-    seventhslide::test::ensure_qt_application();
-    const auto devices = seventhslide::audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
-    const QString device = QString::fromStdString(devices.front().id);
-
-    seventhslide::audio::Mixer mixer;
-    mixer.set_routing({{"main"}, {{"out-main", {"main"}}}});
-    OutputWindowHost host;
-    host.set_sound_backend(Backend::Null);
-    host.set_audio_mixer(&mixer);
-    const auto find = [&host](const QString& id) {
-        const auto* d = host.registry().find(id);
-        REQUIRE(d != nullptr);
-        return *d;
-    };
-    const auto playing = [&host](const QString& id) { return host.sound_state(id).playing; };
+    SoundHost sound;
+    auto& host = sound.host;
+    const QString device = sound.device;
 
     // With no watch, none is picked for it: with no device it plays nowhere.
     const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
     const QString b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
     REQUIRE_FALSE(a.isEmpty());
     REQUIRE_FALSE(b.isEmpty());
-    CHECK(find(a).target_key.isEmpty());
+    CHECK(sound.find(a).target_key.isEmpty());
     CHECK_FALSE(host.set_destination_enabled(a, true));
     CHECK_FALSE(host.last_error().isEmpty());
-    CHECK_FALSE(find(a).enabled);
+    CHECK_FALSE(sound.find(a).enabled);
 
     // Two on one device: the one switched on last plays.
     REQUIRE(host.set_destination_sound_device(a, device));
     REQUIRE(host.set_destination_sound_device(b, device));
     REQUIRE(host.set_destination_enabled(a, true));
     REQUIRE(host.set_destination_enabled(b, true));
-    CHECK_FALSE(find(a).enabled);
-    CHECK(find(b).enabled);
-    CHECK_FALSE(playing(a));
-    CHECK(playing(b));
+    CHECK_FALSE(sound.find(a).enabled);
+    CHECK(sound.find(b).enabled);
+    CHECK_FALSE(sound.playing(a));
+    CHECK(sound.playing(b));
 
     // A display's Sound takes it from a sound device destination...
     const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE_FALSE(d.isEmpty());
     REQUIRE(host.set_destination_audio_device(d, device));
-    CHECK_FALSE(find(b).enabled);
-    CHECK_FALSE(playing(b));
-    CHECK(find(d).audio_device == device);
+    CHECK_FALSE(sound.find(b).enabled);
+    CHECK_FALSE(sound.playing(b));
+    CHECK(sound.find(d).audio_device == device);
     // ...a window's from a display's, which is then none...
     const QString w = host.add_destination(QStringLiteral("out-main"), QStringLiteral("window"));
     REQUIRE_FALSE(w.isEmpty());
     REQUIRE(host.set_destination_audio_device(w, device));
-    CHECK(find(d).audio_device.isEmpty());
-    CHECK(find(w).audio_device == device);
+    CHECK(sound.find(d).audio_device.isEmpty());
+    CHECK(sound.find(w).audio_device == device);
     // ...and a sound device destination switched on takes it back.
     REQUIRE(host.set_destination_enabled(a, true));
-    CHECK(find(a).enabled);
-    CHECK(find(w).audio_device.isEmpty());
-    CHECK(playing(a));
+    CHECK(sound.find(a).enabled);
+    CHECK(sound.find(w).audio_device.isEmpty());
+    CHECK(sound.playing(a));
     CHECK(host.last_error().isEmpty());
 }
 
 TEST_CASE("A display's sound comes back with its window when its screen does, as it was laid out",
           "[render][audio][window]")
 {
-    using Backend = seventhslide::audio::AudioEngine::Backend;
-    seventhslide::test::ensure_qt_application();
+    SoundHost sound;
+    auto& host = sound.host;
     QScreen* screen = QGuiApplication::primaryScreen();
     REQUIRE(screen != nullptr);
-    const auto devices = seventhslide::audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
-    const QString device = QString::fromStdString(devices.front().id);
-
-    seventhslide::audio::Mixer mixer;
-    mixer.set_routing({{"main"}, {{"out-main", {"main"}}}});
-    OutputWindowHost host;
-    host.set_sound_backend(Backend::Null);
-    host.set_audio_mixer(&mixer);
     const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE_FALSE(d.isEmpty());
-    REQUIRE(host.set_destination_audio_device(d, device));
+    REQUIRE(host.set_destination_audio_device(d, sound.device));
     seventhslide::audio::SoundLayout layout;
     layout.mono = true;
     layout.delay_ms = 120;
     REQUIRE(host.set_destination_sound_layout(d, layout));
     REQUIRE(host.set_destination_enabled(d, true));
-    REQUIRE(host.sound_state(d).playing);
+    REQUIRE(sound.playing(d));
 
     // Its screen unplugged: the window closes, and its sound with it.
     REQUIRE(QMetaObject::invokeMethod(&host, "on_screen_removed", Qt::DirectConnection,
                                       Q_ARG(QScreen*, screen)));
-    CHECK_FALSE(host.sound_state(d).playing);
+    CHECK_FALSE(sound.playing(d));
     // Back: the window opens again, and its sound plays, laid out as before.
     REQUIRE(QMetaObject::invokeMethod(&host, "on_screen_added", Qt::DirectConnection,
                                       Q_ARG(QScreen*, screen)));
-    CHECK(host.sound_state(d).playing);
+    CHECK(sound.playing(d));
     CHECK(host.registry().find(d)->sound == layout.normalized());
     host.shutdown();
 }
