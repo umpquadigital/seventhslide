@@ -165,20 +165,12 @@ class SessionFacade : public QObject,
     /// True while ``ndiTransport`` waits for the app to start again: the NDI
     /// runtime, once loaded, keeps what it loaded with.
     Q_PROPERTY(bool ndiTransportPending READ ndiTransportPending NOTIFY appSettingsChanged)
-    /// Listen (the Audio Mixer's headphones) plays nowhere, as this
-    /// computer's settings say.
-    Q_PROPERTY(bool listenOff READ listenOff NOTIFY appSettingsChanged)
-    /// Where Listen may play, for the Settings page: ``{key, label}`` for the
-    /// system's default device (key ""), each sound device found on this
-    /// computer, the device chosen when it is not there, and last Off
-    /// (``off`` true). Read from what the device watch last found: never a
-    /// listing.
+    /// Where Listen (the Audio Mixer's headphones) may play, for the Settings
+    /// page: ``{key, label}`` for the system's default device (key ""), each
+    /// sound device found on this computer, the device chosen when it is not
+    /// there, and last Off (``off`` true). Read from what the device watch
+    /// last found: never a listing.
     Q_PROPERTY(QVariantList listenDevices READ listenDevices NOTIFY listenDevicesChanged)
-    /// The device Listen plays on now; empty while it plays on none.
-    Q_PROPERTY(QString listenDeviceName READ listenDeviceName NOTIFY listenChanged)
-    /// A device plays Listen now: off, its device not there or gone quiet,
-    /// or the mixer on its timer (tests), it is false.
-    Q_PROPERTY(bool listenPlaying READ listenPlaying NOTIFY listenChanged)
     /// The device Listen is set to play on, as a sound device's key: the one
     /// chosen, or the system's default as the device watch last found it;
     /// empty while Listen is off or the default is not known. A destination
@@ -469,13 +461,7 @@ public:
     /// Persist settings map. Empty return = ok. Where Listen plays changes
     /// at once.
     Q_INVOKABLE QString updateAppSettings(const QVariantMap& fields);
-    [[nodiscard]] bool listenOff() const noexcept
-    {
-        return open_library_.machine_settings().listen_off;
-    }
     [[nodiscard]] QVariantList listenDevices() const;
-    [[nodiscard]] const QString& listenDeviceName() const noexcept { return listen_device_name_; }
-    [[nodiscard]] bool listenPlaying() const noexcept { return listen_playing_; }
     [[nodiscard]] QString listenDeviceKey() const;
     [[nodiscard]] QString ndiTransport() const;
     [[nodiscard]] bool ndiTransportPending() const;
@@ -512,8 +498,6 @@ signals:
     void syncOffChanged();
     void appSettingsChanged();
     void shownShowChanged();
-    /// ``listenDeviceName`` or ``listenPlaying`` changed.
-    void listenChanged();
     /// The sound devices changed, or the device Listen is set to did.
     void listenDevicesChanged();
     /// An entry point failed and has no return value to carry the reason (its
@@ -594,9 +578,6 @@ private:
     /// The sound devices changed (told by ``device_watch_``, on this thread):
     /// what plays on a device and has gone quiet opens it again.
     void on_sound_devices_changed();
-    /// Read again where Listen plays now, and say so when it changed. Cheap:
-    /// the engine keeps whether its device plays.
-    void refresh_listen();
 
     /// Before the shows, which measure with ``previews_``; the controllers
     /// below borrow both.
@@ -661,8 +642,6 @@ private:
     /// does the mixer keeps to its timer and opens no device, whatever the
     /// settings say.
     bool listen_on_device_ = false;
-    QString listen_device_name_;
-    bool listen_playing_ = false;
 };
 
 } // namespace seventhslide::app

@@ -84,21 +84,22 @@ public:
     /// changes at once and the outputs' sound carries on; stopped, it does
     /// nothing (``start`` names the device).
     void set_listen_device(const ListenDevice& listen);
-    /// A device plays Listen: open, and its callback ran lately. False once
-    /// it is unplugged or its sound server has gone.
-    [[nodiscard]] bool listen_playing() const;
     /// Open the wanted device again when it is not playing (it came back,
     /// its sound server restarted), unless Listen is off or the engine
     /// stopped. True when a device plays.
     bool retry_listen_device();
 
-    /// Stop the device as the system would when it is unplugged, leaving the
-    /// engine started. Tests only.
-    void stop_device_for_tests();
-
     /// Without a clock: mix ``frames`` frames into ``listen`` as the device
     /// would. For tests and tools; not while started.
     void render(float* listen, std::size_t frames);
+
+    // ---- For tests ----
+    /// A device plays Listen: open, and its callback ran lately. False once
+    /// it is unplugged or its sound server has gone.
+    [[nodiscard]] bool listen_playing() const;
+    /// Stop the device as the system would when it is unplugged, leaving the
+    /// engine started.
+    void stop_device_for_tests();
 
 private:
     struct Impl;

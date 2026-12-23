@@ -9,13 +9,11 @@ import SeventhSlide
 // strip per stack and an Outputs tab with a strip per output, side by side
 // and scrolling sideways; or ``horizontal``, a row for each, one under another
 // and scrolling down. Listen plays on the sound device Settings' General page
-// chooses, and a line under the strips says which, or that it is off or not
-// connected. Every change is kept on this computer for the open library as it
+// chooses. Every change is kept on this computer for the open library as it
 // is made (see mixer_controller.hpp); there is nothing to save. The panel's
 // frame and title are DockPanel's.
 Item {
     id: root
-    required property SessionFacade session
     required property ShowConsole show
     /// The faders run left to right (Layout ▾).
     property bool horizontal: false
@@ -24,14 +22,6 @@ Item {
 
     readonly property MixerController mixer: root.show ? root.show.mixer : null
     readonly property bool outputsTab: !!root.mixer && root.mixer.shownTab === "outputs"
-    /// Where Listen plays now.
-    readonly property string listenCaption: {
-        if (root.session.listenOff)
-            return qsTr("Listen: off")
-        if (!root.session.listenPlaying)
-            return qsTr("Listen: not connected")
-        return qsTr("Listen: %1").arg(root.session.listenDeviceName)
-    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -99,25 +89,6 @@ Item {
                     }
                 }
             }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Style.border
-        }
-
-        Text {
-            objectName: "listenCaption"
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
-            text: root.listenCaption
-            color: Style.textCaption
-            font.pixelSize: Style.fontCaption
-            elide: Text.ElideRight
         }
     }
 }
