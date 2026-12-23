@@ -17,7 +17,7 @@ namespace seventhslide::test {
 /// A sink with no transport: it just keeps whatever the base class hands it.
 /// The base asks for each picture without waiting, so every read below first
 /// waits for the picture asked for to be delivered.
-class RecordingSink final : public render::OffscreenSink {
+class RecordingSink : public render::OffscreenSink {
 public:
     RecordingSink() = default;
     ~RecordingSink() override { stop(); }

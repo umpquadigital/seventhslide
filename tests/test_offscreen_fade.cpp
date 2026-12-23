@@ -51,6 +51,11 @@ namespace {
 constexpr int k_canvas_w = 200;
 constexpr int k_canvas_h = 100;
 
+/// A sink already sending the test canvas at its own size.
+struct StartedSink : private seventhslide::test::QtBootstrap, public RecordingSink {
+    StartedSink() { REQUIRE(start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h))); }
+};
+
 /// A frame whose only content is one big word in ``color``. Two frames that
 /// differ just in colour paint the same glyphs in the same place, so a single
 /// pixel tells us cleanly what is on screen.
@@ -158,10 +163,7 @@ int blue_of(QRgb px) { return qBlue(px); }
 
 TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
 
     sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
     REQUIRE_FALSE(sink.is_fading());  // first present has nothing to fade from
@@ -191,10 +193,7 @@ TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render]
 
 TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
 
     sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
     const Probe glyph = brightest(sink.last(), red_of);
@@ -216,10 +215,7 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
 
 TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
 
     SECTION("fade disabled")
     {
@@ -271,10 +267,7 @@ TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[re
 
 TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
     sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
 
     const int settled_changed = sink.changed_deliveries();
@@ -339,10 +332,7 @@ TEST_CASE("offscreen sinks of one rate tick together, whenever each started", "[
 
 TEST_CASE("re-presenting an identical frame is not a new picture", "[render][offscreen][fade]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
     sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 500)));
 
     const int settled_changed = sink.changed_deliveries();
@@ -548,10 +538,7 @@ TEST_CASE("an output repaints only for the video pictures it paints", "[render][
 
 TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render][offscreen][video]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
     SceneFrame showing = make_frame("video", "#ff0000", false, 0);
     show_video(showing);
     sink.present(seventhslide::scene::share_frame(showing));
@@ -679,10 +666,7 @@ TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-throug
 
 TEST_CASE("an offscreen sink dissolves the background independently", "[render][offscreen][fade][transition]")
 {
-    seventhslide::test::ensure_qt_application();
-
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    StartedSink sink;
 
     auto with_bg_fade = [](SceneFrame frame) {
         frame.background_transition = seventhslide::model::transition_from_fade(true, 500);
