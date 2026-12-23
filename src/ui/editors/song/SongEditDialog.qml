@@ -158,8 +158,8 @@ ModalWindow {
         x: lyricsPanel.orderGhostX - Math.min(12, width / 2)
         y: lyricsPanel.orderGhostY - height / 2
         radius: Style.radiusSmall
-        color: songEditState.chipDragActive && songEditState.chipDragTheme ? Style.chipThemeBg
-             : (songEditState.chipDragActive && songEditState.chipDragTitle ? Style.chipTitleBg : Style.chipVerseBg)
+        color: SongText.isThemeCode(songEditState.chipDragCode) ? Style.chipThemeBg
+             : (SongText.isTitleCode(songEditState.chipDragCode) ? Style.chipTitleBg : Style.chipVerseBg)
         border.color: Style.accent
         opacity: 0.95
 
@@ -169,8 +169,8 @@ ModalWindow {
             text: songEditState.chipDragActive
                   ? songEditState.chipLabel(songEditState.chipDragCode)
                   : songEditState.verseDragCode
-            color: songEditState.chipDragActive && songEditState.chipDragTheme ? Style.chipThemeInk
-                 : (songEditState.chipDragActive && songEditState.chipDragTitle ? Style.chipTitleInk : Style.chipVerseInk)
+            color: SongText.isThemeCode(songEditState.chipDragCode) ? Style.chipThemeInk
+                 : (SongText.isTitleCode(songEditState.chipDragCode) ? Style.chipTitleInk : Style.chipVerseInk)
             font.pixelSize: Style.fontSmall
             font.bold: true
         }

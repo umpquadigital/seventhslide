@@ -32,8 +32,7 @@ WellPane {
             id: selectedFlick
             anchors.fill: parent
             anchors.margins: 6
-            visible: verseEditor.dialog.selectedVerse >= 0
-                     && verseEditor.dialog.selectedVerse < verseEditor.dialog.verses.length
+            visible: verseEditor.dialog.hasVerseSelection
             contentWidth: width - Style.scrollGutter(selectedFlick)
             // The words' own height: the editor below is at least the pane's
             // height, to click anywhere in, but only the words scroll.
