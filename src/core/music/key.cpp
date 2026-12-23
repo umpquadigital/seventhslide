@@ -2,6 +2,7 @@
 
 #include "seventhslide/music/key.hpp"
 
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <array>
@@ -9,6 +10,12 @@
 
 namespace seventhslide::music {
 namespace {
+
+constexpr util::Named<Spelling> k_spelling_names[] = {
+    {Spelling::Auto, ""},
+    {Spelling::Sharps, "sharps"},
+    {Spelling::Flats, "flats"},
+};
 
 /// Sound ``pitch`` spelled as the step of the scale it is from ``tonic``:
 /// 1, b2, 2, b3, 3, 4, #4, 5, b6, 6, b7, 7.
@@ -118,26 +125,12 @@ bool reads_well(Note note, int signature) noexcept
 
 std::string_view spelling_name(Spelling spelling) noexcept
 {
-    switch (spelling) {
-    case Spelling::Sharps:
-        return "sharps";
-    case Spelling::Flats:
-        return "flats";
-    case Spelling::Auto:
-        break;
-    }
-    return "";
+    return util::name_of(k_spelling_names, spelling);
 }
 
 Spelling spelling_named(std::string_view name) noexcept
 {
-    if (name == spelling_name(Spelling::Sharps)) {
-        return Spelling::Sharps;
-    }
-    if (name == spelling_name(Spelling::Flats)) {
-        return Spelling::Flats;
-    }
-    return Spelling::Auto;
+    return util::value_of(k_spelling_names, name);
 }
 
 std::optional<Key> parse_key(std::string_view text)

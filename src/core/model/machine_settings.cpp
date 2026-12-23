@@ -1,11 +1,23 @@
 #include "seventhslide/model/machine_settings.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 
 namespace seventhslide::model {
+namespace {
+
+constexpr util::Named<NdiTransport> k_ndi_transport_names[] = {
+    {NdiTransport::Automatic, "auto"},
+    {NdiTransport::ReliableUdp, "rudp"},
+    {NdiTransport::Udp, "udp"},
+    {NdiTransport::MultiTcp, "multi_tcp"},
+    {NdiTransport::SingleTcp, "tcp"},
+};
+
+}  // namespace
 
 bool remote_pin_allowed(std::string_view pin) noexcept
 {
@@ -15,30 +27,12 @@ bool remote_pin_allowed(std::string_view pin) noexcept
 
 std::string_view ndi_transport_key(NdiTransport transport) noexcept
 {
-    switch (transport) {
-    case NdiTransport::ReliableUdp:
-        return "rudp";
-    case NdiTransport::Udp:
-        return "udp";
-    case NdiTransport::MultiTcp:
-        return "multi_tcp";
-    case NdiTransport::SingleTcp:
-        return "tcp";
-    case NdiTransport::Automatic:
-        break;
-    }
-    return "auto";
+    return util::name_of(k_ndi_transport_names, transport);
 }
 
 NdiTransport ndi_transport_from_key(std::string_view key) noexcept
 {
-    for (const auto transport : {NdiTransport::ReliableUdp, NdiTransport::Udp,
-                                 NdiTransport::MultiTcp, NdiTransport::SingleTcp}) {
-        if (key == ndi_transport_key(transport)) {
-            return transport;
-        }
-    }
-    return NdiTransport::Automatic;
+    return util::value_of(k_ndi_transport_names, key);
 }
 
 nlohmann::json MachineSettings::to_json() const
