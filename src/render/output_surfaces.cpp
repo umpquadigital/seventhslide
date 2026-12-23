@@ -18,6 +18,27 @@
 #include <utility>
 
 namespace seventhslide::render {
+namespace {
+
+/// Give ``win`` the format ``dest`` has.
+void set_format(OutputWindow& win, const Destination& dest)
+{
+    win.set_max_height(dest.max_height);
+    win.set_frame_rate(dest.frame_rate);
+    win.set_view(dest.view);
+    win.set_keep_aspect(dest.keep_aspect);
+}
+
+/// Give ``sink`` the format ``dest`` has.
+void set_format(OffscreenSink& sink, const Destination& dest)
+{
+    sink.set_max_height(dest.max_height);
+    sink.set_view(dest.view);
+    sink.set_video_enabled(destination_kind_has_picture(dest.kind) && dest.video);
+    sink.set_frame_rate(dest.frame_rate);
+}
+
+}  // namespace
 
 OutputSurfaces::OutputSurfaces(QObject* parent)
     : QObject(parent)
@@ -45,23 +66,12 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
 {
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
-        existing->set_max_height(dest.max_height);
-        existing->set_frame_rate(dest.frame_rate);
-        existing->set_view(dest.view);
+        set_format(*existing, dest);
         existing->move_to_screen(screen);
         return;
     }
     auto* win = new OutputWindow(dest.output_id, output_name, screen, dest.id);
-    win->set_presenter(presenter_for(dest.output_id));
-    win->set_max_height(dest.max_height);
-    win->set_frame_rate(dest.frame_rate);
-    win->set_view(dest.view);
-    if (pointer_hidden_) {
-        win->setCursor(Qt::BlankCursor);
-    }
-    connect(win, &OutputWindow::closeRequested, this, &OutputSurfaces::closeRequested);
-    windows_.insert(dest.id, win);
-    win->create();
+    add_window(win, dest);
     win->show_full_screen();
     win->requestUpdate();
     update_presenting();
@@ -72,29 +82,28 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
 {
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
-        existing->set_max_height(dest.max_height);
-        existing->set_frame_rate(dest.frame_rate);
-        existing->set_view(dest.view);
-        existing->set_keep_aspect(dest.keep_aspect);
+        set_format(*existing, dest);
         return;
     }
     auto* win = new OutputWindow(dest.output_id, output_name, geometry, dest.id);
     // Before its shape: a window fitted to it is kept where it was fitted.
     connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
+    add_window(win, dest);
+    win->show_on_desktop();
+    win->requestUpdate();
+    update_presenting();
+}
+
+void OutputSurfaces::add_window(OutputWindow* win, const Destination& dest)
+{
     win->set_presenter(presenter_for(dest.output_id));
-    win->set_max_height(dest.max_height);
-    win->set_frame_rate(dest.frame_rate);
-    win->set_view(dest.view);
-    win->set_keep_aspect(dest.keep_aspect);
+    set_format(*win, dest);
     if (pointer_hidden_) {
         win->setCursor(Qt::BlankCursor);
     }
     connect(win, &OutputWindow::closeRequested, this, &OutputSurfaces::closeRequested);
     windows_.insert(dest.id, win);
     win->create();
-    win->show_on_desktop();
-    win->requestUpdate();
-    update_presenting();
 }
 
 bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
@@ -109,10 +118,7 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
         sink->set_presenter(presenter_for(dest.output_id));
     }
     // Its format before it opens, so the transport opens at its own size.
-    sink->set_max_height(dest.max_height);
-    sink->set_view(dest.view);
-    sink->set_video_enabled(picture && dest.video);
-    sink->set_frame_rate(dest.frame_rate);
+    set_format(*sink, dest);
     if (!sink->start(dest.target_key, size)) {
         error = sink->last_error();
         delete sink;
@@ -131,16 +137,10 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
 void OutputSurfaces::apply_format(const Destination& dest)
 {
     if (OutputWindow* win = windows_.value(dest.id, nullptr)) {
-        win->set_max_height(dest.max_height);
-        win->set_frame_rate(dest.frame_rate);
-        win->set_view(dest.view);
-        win->set_keep_aspect(dest.keep_aspect);
+        set_format(*win, dest);
     }
     if (OffscreenSink* s = sink(dest.id)) {
-        s->set_max_height(dest.max_height);
-        s->set_view(dest.view);
-        s->set_video_enabled(destination_kind_has_picture(dest.kind) && dest.video);
-        s->set_frame_rate(dest.frame_rate);
+        set_format(*s, dest);
     }
     update_presenting();
 }
