@@ -254,10 +254,7 @@ LibraryTab {
     }
 
     function dragPayload() {
-        const runs = tab.verseRuns()
-        const ranges = []
-        for (let i = 0; i < runs.length; ++i)
-            ranges.push({ verseStart: runs[i].start, verseEnd: runs[i].end })
+        const ranges = tab.verseRuns().map(run => ({ verseStart: run.start, verseEnd: run.end }))
         if (!ranges.length)
             return null
         if (ranges.length === 1)
@@ -280,14 +277,7 @@ LibraryTab {
         if (!runs.length)
             return qsTr("Bible")
         const prefix = book.length ? (book + " " + ch + ":") : ""
-        const parts = []
-        for (let i = 0; i < runs.length; ++i) {
-            if (runs[i].end > runs[i].start)
-                parts.push(runs[i].start + "-" + runs[i].end)
-            else
-                parts.push(String(runs[i].start))
-        }
-        return prefix + parts.join(", ")
+        return prefix + runs.map(run => run.end > run.start ? run.start + "-" + run.end : run.start).join(", ")
     }
 
     LibraryList {

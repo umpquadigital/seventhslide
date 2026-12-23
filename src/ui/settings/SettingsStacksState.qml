@@ -33,13 +33,7 @@ QtObject {
 
     // Core stores stacks back-to-front; the list reads front-to-back (top draws
     // on top), so every display index is the mirror of a core index.
-    readonly property var stackRows: {
-        const list = state.show ? (state.show.stacks.all || []) : []
-        const out = []
-        for (let i = list.length - 1; i >= 0; --i)
-            out.push(list[i])
-        return out
-    }
+    readonly property var stackRows: (state.show ? state.show.stacks.all || [] : []).slice().reverse()
 
     readonly property var typeDefaults: state.show ? state.show.stacks.typeDefaults : ({})
     /// Where a type goes when no other stack takes it.
@@ -51,12 +45,7 @@ QtObject {
     }
 
     function stackDisplayIndex(id) {
-        const rows = state.stackRows
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].id === id)
-                return i
-        }
-        return -1
+        return state.stackRows.findIndex(row => row.id === id)
     }
 
     function stackName(id) {
@@ -67,12 +56,7 @@ QtObject {
     /// The type keys that play on ``stackId``.
     function receivedKeys(stackId) {
         const td = state.typeDefaults || {}
-        const out = []
-        for (const item of state.stackTypeItems) {
-            if (td[item.key] === stackId)
-                out.push(item.key)
-        }
-        return out
+        return state.stackTypeItems.filter(item => td[item.key] === stackId).map(item => item.key)
     }
 
     /// The Receives checklist for ``stackId``: { id, label, glyph, locked }
@@ -197,9 +181,6 @@ QtObject {
             return
         const from = state.stackDisplayIndex(id)
         const rows = Reorder.moved(state.stackRows, from, from + step)
-        const ids = []
-        for (let i = rows.length - 1; i >= 0; --i)
-            ids.push(rows[i].id)
-        state.reported(state.show.stacks.reorderStacks(ids))
+        state.reported(state.show.stacks.reorderStacks(rows.map(row => row.id).reverse()))
     }
 }
