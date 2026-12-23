@@ -17,34 +17,21 @@ class FreeformPictureItem : public SessionBoundPaintedItem {
     Q_OBJECT
     QML_ELEMENT
     /// The library image file (``filename`` of a picture object).
-    Q_PROPERTY(QString filename READ filename WRITE setFilename NOTIFY pictureChanged)
+    Q_PROPERTY(QString filename MEMBER filename_ NOTIFY pictureChanged)
     /// ``contain``, ``cover`` or ``fill``.
-    Q_PROPERTY(QString fit READ fit WRITE setFit NOTIFY pictureChanged)
+    Q_PROPERTY(QString fit MEMBER fit_ NOTIFY pictureChanged)
     /// canvas::Picture's stored form (crop, recolor, tint, transparency).
-    Q_PROPERTY(QVariantMap picture READ picture WRITE setPicture NOTIFY pictureChanged)
+    Q_PROPERTY(QVariantMap picture MEMBER picture_ NOTIFY pictureChanged)
     /// canvas::Effects' stored form; sizes in design px, scaled by ``scaleFactor``.
-    Q_PROPERTY(QVariantMap effects READ effects WRITE setEffects NOTIFY pictureChanged)
-    Q_PROPERTY(qreal scaleFactor READ scaleFactor WRITE setScaleFactor NOTIFY pictureChanged)
+    Q_PROPERTY(QVariantMap effects MEMBER effects_ NOTIFY pictureChanged)
+    Q_PROPERTY(qreal scaleFactor MEMBER scale_factor_ NOTIFY pictureChanged)
     /// Item px the box is inset inside this item: room for the effects.
-    Q_PROPERTY(qreal padding READ padding WRITE setPadding NOTIFY pictureChanged)
+    Q_PROPERTY(qreal padding MEMBER padding_ NOTIFY pictureChanged)
 
 public:
     explicit FreeformPictureItem(QQuickItem* parent = nullptr);
 
     void paint(QPainter* painter) override;
-
-    [[nodiscard]] QString filename() const { return filename_; }
-    void setFilename(const QString& filename);
-    [[nodiscard]] QString fit() const { return fit_; }
-    void setFit(const QString& fit);
-    [[nodiscard]] QVariantMap picture() const { return picture_; }
-    void setPicture(const QVariantMap& picture);
-    [[nodiscard]] QVariantMap effects() const { return effects_; }
-    void setEffects(const QVariantMap& effects);
-    [[nodiscard]] qreal scaleFactor() const { return scale_factor_; }
-    void setScaleFactor(qreal factor);
-    [[nodiscard]] qreal padding() const { return padding_; }
-    void setPadding(qreal padding);
 
 signals:
     void pictureChanged();
@@ -55,9 +42,6 @@ protected:
     void connect_session(SessionFacade& session) override;
 
 private:
-    template <typename T>
-    void assign(T& slot, const T& value);
-
     QString filename_;
     QString fit_ = QStringLiteral("contain");
     QVariantMap picture_;

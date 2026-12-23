@@ -27,27 +27,10 @@ FreeformPictureItem::FreeformPictureItem(QQuickItem* parent)
     connect(this, &QQuickItem::heightChanged, this, [this] { update(); });
 }
 
-template <typename T>
-void FreeformPictureItem::assign(T& slot, const T& value)
-{
-    if (slot == value) {
-        return;
-    }
-    slot = value;
-    emit pictureChanged();
-}
-
 void FreeformPictureItem::connect_session(SessionFacade& session)
 {
     keep(connect(session.media(), &MediaController::filesArrived, this, [this] { update(); }));
 }
-
-void FreeformPictureItem::setFilename(const QString& filename) { assign(filename_, filename); }
-void FreeformPictureItem::setFit(const QString& fit) { assign(fit_, fit); }
-void FreeformPictureItem::setPicture(const QVariantMap& picture) { assign(picture_, picture); }
-void FreeformPictureItem::setEffects(const QVariantMap& effects) { assign(effects_, effects); }
-void FreeformPictureItem::setScaleFactor(qreal factor) { assign(scale_factor_, factor); }
-void FreeformPictureItem::setPadding(qreal padding) { assign(padding_, padding); }
 
 void FreeformPictureItem::paint(QPainter* painter)
 {
