@@ -246,27 +246,6 @@ void MediaController::prune_hidden_files()
     }
 }
 
-std::vector<std::string> MediaController::unlist_library_files(
-    db::MediaKind kind, const std::vector<std::string>& filenames)
-{
-    if (!media_repo_ || filenames.empty()) {
-        return {};
-    }
-    std::vector<std::string> names;
-    names.reserve(filenames.size());
-    for (const auto& raw : filenames) {
-        if (auto fn = util::leaf_filename(raw); !fn.empty()) {
-            names.push_back(std::move(fn));
-        }
-    }
-    if (names.empty()) {
-        return {};
-    }
-    // One still shown or played by a service, a program or a Freeform is
-    // hidden from the library, its file (and the operator's display name) kept.
-    return media_repo_->unlist_files(kind, names, media_repo_->referenced_files(kind, names));
-}
-
 void MediaController::delete_unlisted_files(db::MediaKind kind,
                                             const std::vector<std::string>& removed)
 {
@@ -277,6 +256,10 @@ void MediaController::delete_unlisted_files(db::MediaKind kind,
     const auto k = db::media_index(kind);
     const auto dir = media_dir / db::media_subdir(kind);
     for (const auto& fn : removed) {
+        // A damaged library can name a file outside the folder.
+        if (fn.empty() || util::leaf_filename(fn) != fn) {
+            continue;
+        }
         file_status_[k].erase(fn);
         probing_[k].erase(fn);
         // Windows will not remove a file something has open (the thumbnailer
@@ -338,7 +321,10 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
                 }
             }
         }
-        removed = unlist_library_files(kind, released);
+        // One still shown or played by a service, a program or a Freeform is
+        // hidden from the library, its file (and the operator's display name) kept.
+        removed = media_repo_->unlist_files(kind, released,
+                                            media_repo_->referenced_files(kind, released));
         tx.commit();
     }
     // Off the disk only once the rows are committed.
