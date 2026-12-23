@@ -70,6 +70,15 @@ QString png_url(const std::filesystem::path& path)
 
 namespace {
 
+/// Make a Freeform called ``name`` and open it in the slide editor: its id.
+qint64 new_freeform(SessionFacade& facade, const char* name)
+{
+    const auto id = facade.freeformLibrary()->createFreeform(QString::fromLatin1(name));
+    REQUIRE(id > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(id));
+    return id;
+}
+
 /// The slide editor's window and view-model, open on ``freeform``.
 struct SlideEditor {
     QObject* window = nullptr;
@@ -118,9 +127,7 @@ TEST_CASE("A slide background image is applied once its import finishes", "[ui][
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -145,9 +152,7 @@ TEST_CASE("The slide editor's output picker lists the item's outputs that are on
     SessionFacade facade;
     REQUIRE(facade.init_libraries(dir.path));
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -185,9 +190,7 @@ TEST_CASE("Reopening the slide editor lays out its slide list without a binding 
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Card");
 
     OperatorUi ui(facade);
     REQUIRE(ui.window() != nullptr);
@@ -207,9 +210,7 @@ TEST_CASE("A slide background import that outlives its editor is not applied", "
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -236,9 +237,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Bg");
     auto* slides = facade.slideEdit()->slides();
     const auto bg = [slides](const char* key) {
         return slides->background().value(QString::fromLatin1(key)).toString();
@@ -305,9 +304,7 @@ TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -582,9 +579,7 @@ TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Pic"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Pic");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -669,9 +664,7 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Both"));
-    REQUIRE(freeform > 0);
-    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    const auto freeform = new_freeform(facade, "Both");
 
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
@@ -823,9 +816,7 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
     }
     SECTION("a Freeform item: copy, paste, delete and undo")
     {
-        const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Keys"));
-        REQUIRE(freeform > 0);
-        REQUIRE(facade.slideEdit()->openFreeform(freeform));
+        new_freeform(facade, "Keys");
         auto* objects = facade.slideEdit()->objects();
         OperatorUi ui(facade);
         const auto editor = open_slide_editor(ui);
