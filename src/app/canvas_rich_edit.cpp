@@ -65,8 +65,6 @@ model::SpanAttrs span_attrs_from_qml(const QVariantMap& m)
     model::SpanAttrs a;
     if (m.contains(QStringLiteral("scalePct"))) {
         a.size_pct = m.value(QStringLiteral("scalePct")).toInt();
-    } else if (m.contains(QStringLiteral("scale"))) {
-        a.size_pct = m.value(QStringLiteral("scale")).toInt();
     }
     if (m.contains(QStringLiteral("bold"))) {
         a.bold = m.value(QStringLiteral("bold")).toBool();
@@ -123,15 +121,13 @@ void CanvasRichEdit::reconcile(const QString& plain)
 
 bool CanvasRichEdit::applySelection(int start, int end, const QVariantMap& attrs)
 {
-    int a = std::min(start, end);
-    int b = std::max(start, end);
-    if (b <= a) {
+    if (start == end) {
         return false;
     }
     const QString draft = plain();
     const int n = static_cast<int>(draft.size());
-    a = std::max(0, std::min(a, n));
-    b = std::max(a, std::min(b, n));
+    const int a = std::clamp(std::min(start, end), 0, n);
+    const int b = std::clamp(std::max(start, end), a, n);
     auto lines = rich_lines_from_variant(lines_);
     lines = model::apply_attrs_to_selection(std::move(lines), utf8_offset(draft, a),
                                             utf8_offset(draft, b), span_attrs_from_qml(attrs));
