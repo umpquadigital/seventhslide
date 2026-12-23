@@ -264,7 +264,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
                                          fader->property("handleY").toReal()
                                              + fader->property("handleHeight").toReal() / 2));
     };
-    CHECK(std::abs(mark_x - handle().x()) <= 1.5);
+    CHECK(std::abs(mark_x - handle().x()) <= 1.0);
     const double down = 1.0 - seventhslide::media::fader_position(-20.0);
     const double meter_x = meter->mapToScene(QPointF(0, down * meter->height())).x();
     CHECK(std::abs(mark_x - meter_x) <= 1.5);

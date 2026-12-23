@@ -109,8 +109,8 @@ MixerChannel {
                     // the lane's end.
                     x: Math.max(levels.inset,
                                 Math.min(lanes.width - width,
-                                         Math.round(lanes.width - 1 - levels.inset
-                                                    - levels.travelY(modelData) - width / 2)))
+                                         Math.round(lanes.width - levels.inset
+                                                    - levels.travelY(modelData) - (1 + width) / 2)))
                     // As the row gets shorter -5 is left out, then -40 and -10.
                     visible: {
                         const fits = (low, high) =>
