@@ -4,8 +4,9 @@
 // ``CanvasAlign.Left``, ``CanvasDistribute.Horizontal``,
 // ``CanvasFlip.Vertical``. SlideObjectsSession's reorderSelected, align,
 // distribute and flip take one, so a misspelt choice is a qmllint error
-// rather than a refusal at run time. Each enum is an int underneath, so any
-// number QML passes is a value of it and to_core can refuse the rest.
+// rather than a refusal at run time. Each choice has core's value. Each enum is
+// an int underneath, so any number QML passes is a value of it and core_of can
+// refuse the rest.
 
 #include <seventhslide/canvas/layout.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -21,24 +22,13 @@ namespace CanvasOrderQml {
 Q_NAMESPACE
 QML_NAMED_ELEMENT(CanvasOrder)
 
-enum Order : int { Front, Forward, Backward, Back };
+enum Order : int {
+    Front = int(freeform::ZOrderOp::ToFront),
+    Forward = int(freeform::ZOrderOp::Forward),
+    Backward = int(freeform::ZOrderOp::Backward),
+    Back = int(freeform::ZOrderOp::ToBack),
+};
 Q_ENUM_NS(Order)
-
-/// ``order`` as core's stacking move; nullopt for a value outside the enum.
-[[nodiscard]] constexpr std::optional<freeform::ZOrderOp> to_core(Order order) noexcept
-{
-    switch (order) {
-    case Front:
-        return freeform::ZOrderOp::ToFront;
-    case Forward:
-        return freeform::ZOrderOp::Forward;
-    case Backward:
-        return freeform::ZOrderOp::Backward;
-    case Back:
-        return freeform::ZOrderOp::ToBack;
-    }
-    return std::nullopt;
-}
 
 } // namespace CanvasOrderQml
 
@@ -46,27 +36,15 @@ namespace CanvasAlignQml {
 Q_NAMESPACE
 QML_NAMED_ELEMENT(CanvasAlign)
 
-enum Align : int { Left, Center, Right, Top, Middle, Bottom };
+enum Align : int {
+    Left = int(canvas::Align::Left),
+    Center = int(canvas::Align::Center),
+    Right = int(canvas::Align::Right),
+    Top = int(canvas::Align::Top),
+    Middle = int(canvas::Align::Middle),
+    Bottom = int(canvas::Align::Bottom),
+};
 Q_ENUM_NS(Align)
-
-[[nodiscard]] constexpr std::optional<canvas::Align> to_core(Align align) noexcept
-{
-    switch (align) {
-    case Left:
-        return canvas::Align::Left;
-    case Center:
-        return canvas::Align::Center;
-    case Right:
-        return canvas::Align::Right;
-    case Top:
-        return canvas::Align::Top;
-    case Middle:
-        return canvas::Align::Middle;
-    case Bottom:
-        return canvas::Align::Bottom;
-    }
-    return std::nullopt;
-}
 
 } // namespace CanvasAlignQml
 
@@ -74,19 +52,11 @@ namespace CanvasDistributeQml {
 Q_NAMESPACE
 QML_NAMED_ELEMENT(CanvasDistribute)
 
-enum Distribute : int { Horizontal, Vertical };
+enum Distribute : int {
+    Horizontal = int(canvas::Distribute::Horizontal),
+    Vertical = int(canvas::Distribute::Vertical),
+};
 Q_ENUM_NS(Distribute)
-
-[[nodiscard]] constexpr std::optional<canvas::Distribute> to_core(Distribute dist) noexcept
-{
-    switch (dist) {
-    case Horizontal:
-        return canvas::Distribute::Horizontal;
-    case Vertical:
-        return canvas::Distribute::Vertical;
-    }
-    return std::nullopt;
-}
 
 } // namespace CanvasDistributeQml
 
@@ -94,20 +64,22 @@ namespace CanvasFlipQml {
 Q_NAMESPACE
 QML_NAMED_ELEMENT(CanvasFlip)
 
-enum Axis : int { Horizontal, Vertical };
+enum Axis : int {
+    Horizontal = int(canvas::FlipAxis::Horizontal),
+    Vertical = int(canvas::FlipAxis::Vertical),
+};
 Q_ENUM_NS(Axis)
 
-[[nodiscard]] constexpr std::optional<canvas::FlipAxis> to_core(Axis axis) noexcept
-{
-    switch (axis) {
-    case Horizontal:
-        return canvas::FlipAxis::Horizontal;
-    case Vertical:
-        return canvas::FlipAxis::Vertical;
-    }
-    return std::nullopt;
-}
-
 } // namespace CanvasFlipQml
+
+/// ``choice``, a value of one of these enums, as core's; nullopt for a number
+/// outside it. ``last`` is core's last value.
+template <class Core>
+[[nodiscard]] constexpr std::optional<Core> core_of(int choice, Core last) noexcept
+{
+    return choice >= 0 && choice <= static_cast<int>(last)
+               ? std::optional(static_cast<Core>(choice))
+               : std::nullopt;
+}
 
 } // namespace seventhslide::app

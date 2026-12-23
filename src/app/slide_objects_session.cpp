@@ -475,7 +475,7 @@ QString SlideObjectsSession::deleteSelected()
 
 QString SlideObjectsSession::reorderSelected(CanvasOrderQml::Order order)
 {
-    const auto op = CanvasOrderQml::to_core(order);
+    const auto op = core_of(order, freeform::ZOrderOp::ToBack);
     if (!op) {
         return tr("That is not a way to order objects.");
     }
@@ -532,7 +532,7 @@ QString SlideObjectsSession::setGeometries(const QVariantList& geometries)
 
 QString SlideObjectsSession::align(CanvasAlignQml::Align align)
 {
-    const auto to = CanvasAlignQml::to_core(align);
+    const auto to = core_of(align, canvas::Align::Bottom);
     if (!to) {
         return tr("That is not a way to align objects.");
     }
@@ -541,7 +541,7 @@ QString SlideObjectsSession::align(CanvasAlignQml::Align align)
 
 QString SlideObjectsSession::distribute(CanvasDistributeQml::Distribute dist)
 {
-    const auto along = CanvasDistributeQml::to_core(dist);
+    const auto along = core_of(dist, canvas::Distribute::Vertical);
     if (!along) {
         return tr("That is not a way to space objects out.");
     }
@@ -555,7 +555,7 @@ QString SlideObjectsSession::nudge(double dx, double dy)
 
 QString SlideObjectsSession::flip(CanvasFlipQml::Axis axis)
 {
-    const auto across = CanvasFlipQml::to_core(axis);
+    const auto across = core_of(axis, canvas::FlipAxis::Vertical);
     if (!across) {
         return tr("That is not a way to flip an object.");
     }
