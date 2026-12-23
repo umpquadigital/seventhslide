@@ -14,14 +14,13 @@ not look inside a function nested in another (a callback passed to `map` or
 ids: `name.member` or `typeof name`, where the file does not declare `name` in
 any way (an id, a property, a function, a variable, a parameter).
 
-    python3 tools/qml_stray_ids.py $(find src/ui -name '*.qml')
+    python3 tools/qml_stray_ids.py    # exit 1 and list each one found
 """
 import collections
 import pathlib
 import re
-import sys
 
-from _check import blank, line_of
+from _check import blank, line_of, report, source_files
 
 ID_RE = re.compile(r"^\s*id:\s*(\w+)\s*$", re.M)
 
@@ -71,35 +70,27 @@ def text_uses(code: str, name: str):
 
 
 def main() -> int:
-    files = [pathlib.Path(p) for p in sys.argv[1:]]
-    if not files:
-        print(__doc__)
-        return 2
-
-    text = {f: f.read_text(encoding="utf-8") for f in files}
+    text = dict(source_files(["src/ui", "src/signage"], {".qml"}))
     # Comments and the insides of strings blanked, every line and column kept.
     code = {f: blank(t) for f, t in text.items()}
     ids = {f: ids_in(t) for f, t in code.items()}
     # Every id the project declares anywhere, and where.
-    owners: dict[str, set[pathlib.Path]] = collections.defaultdict(set)
+    owners: dict[str, set[str]] = collections.defaultdict(set)
     for f, names in ids.items():
         for n in names:
             owners[n].add(f)
 
-    findings = 0
-    for f in files:
+    problems = []
+    for f in text:
         lines = text[f].split("\n")
         own = declared_in(code[f]) | DELEGATE_NAMES
         found = {(line, name) for name in owners if name not in own
                  for line in text_uses(code[f], name)}
         for line, name in sorted(found):
-            where = ", ".join(sorted(p.name for p in owners[name]))
-            print(f"{f}:{line}: `{name}` is an id in {where}, not here")
-            print(f"    {lines[line - 1].strip()}")
-            findings += 1
-
-    print(f"\n{findings} stray id reference(s)" if findings else "\nno stray id references")
-    return 1 if findings else 0
+            where = ", ".join(sorted(pathlib.PurePath(owner).name for owner in owners[name]))
+            problems.append(f"{f}:{line}: `{name}` is an id in {where}, not here\n"
+                            f"    {lines[line - 1].strip()}")
+    return report("stray ids", problems)
 
 
 if __name__ == "__main__":

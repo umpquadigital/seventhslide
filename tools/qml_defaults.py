@@ -9,27 +9,16 @@ output painted 15). Only a null guard that falls back to nothing (``|| 0``,
 ``|| ""``, ``|| []``, ``|| ({})``) is allowed, and a function's optional
 argument takes a default parameter (``function open(tab = "general")``).
 
-    python3 tools/qml_defaults.py            # every editor (src/ui/editors)
-    python3 tools/qml_defaults.py FILE.qml   # just these
+    python3 tools/qml_defaults.py    # exit 1 and list each one in src/ui/editors
 """
-import os
-import pathlib
 import re
 import sys
 
-from _check import ROOT, blank, report, source_files
+from _check import blank, report, source_files
 
 EDITORS = ["src/ui/editors"]
 # ``|| <number other than 0>`` or ``|| "<anything>"``.
 DEFAULT_RE = re.compile(r'\|\|\s*(?:(?!0\b)\d[\d.]*|"[^"]+")')
-
-
-def shown(path: pathlib.Path) -> str:
-    """``path`` from the repository's root, or as given when it is outside."""
-    try:
-        return path.relative_to(ROOT).as_posix()
-    except ValueError:
-        return os.fspath(path)
 
 
 def check(rel: str, text: str) -> list[str]:
@@ -42,11 +31,7 @@ def check(rel: str, text: str) -> list[str]:
 
 
 def main() -> int:
-    files = [(shown(p), p.read_text(encoding="utf-8"))
-             for p in (pathlib.Path(a).resolve() for a in sys.argv[1:])]
-    if not files:
-        files = list(source_files(EDITORS, {".qml"}))
-    problems = [p for rel, text in files for p in check(rel, text)]
+    problems = [p for rel, text in source_files(EDITORS, {".qml"}) for p in check(rel, text)]
     return report("qml defaults", problems)
 
 

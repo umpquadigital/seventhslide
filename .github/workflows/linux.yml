@@ -225,7 +225,7 @@ jobs:
         run: |
           python3 tools/panel_refs.py
           python3 tools/qml_defaults.py
-          python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
+          python3 tools/qml_stray_ids.py
 
   # The core, media, remote and sync tests, the app's side of the remote and
   # the window with sync on, under AddressSanitizer and UBSan, which find a

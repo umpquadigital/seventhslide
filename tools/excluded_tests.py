@@ -16,7 +16,7 @@ import json
 import re
 import sys
 
-from _check import ROOT, source_files
+from _check import ROOT, report, source_files
 
 # A test case's name: the string literals after TEST_CASE(, joined as C++
 # joins them.
@@ -35,24 +35,21 @@ def test_names() -> set[str]:
 def main() -> int:
     presets = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
     names = test_names()
-    failed = False
+    problems = []
     for preset in presets.get("testPresets", []):
         pattern = preset.get("filter", {}).get("exclude", {}).get("name")
         if pattern is None:
             continue
         whole = re.fullmatch(r"\^\((.*)\)\$", pattern)
         if not whole:
-            failed = True
-            print(f"{preset['name']}: leaves tests out by a pattern, not by whole names: {pattern}")
+            problems.append(f"{preset['name']}: leaves tests out by a pattern, not by whole names: {pattern}")
             continue
         for name in whole.group(1).split("|"):
             if set(name) & set(".^$*+?()[]{}\\"):
-                failed = True
-                print(f"{preset['name']}: leaves out \"{name}\", which is a pattern, not a name written out")
+                problems.append(f"{preset['name']}: leaves out \"{name}\", which is a pattern, not a name written out")
             elif name not in names:
-                failed = True
-                print(f"{preset['name']}: leaves out \"{name}\", which is no test's name")
-    return 1 if failed else 0
+                problems.append(f"{preset['name']}: leaves out \"{name}\", which is no test's name")
+    return report("excluded tests", problems)
 
 
 if __name__ == "__main__":
