@@ -25,8 +25,8 @@ namespace seventhslide::render {
  * Paint ``frame.image`` into the themed image area when mode is Image.
  *
  * Geometry from ``frame.image->area`` (width / height <= 0 -> canvas).
- * Fit from ``image_fit`` (contain/cover/fill). Skips when blank, disabled
- * (``image_enabled`` false), missing URL, or load failure.
+ * Fit from ``frame.image->fit`` (contain/cover/fill). Skips when blank,
+ * disabled (``area.enabled`` false), missing URL, or load failure.
  */
 void paint_image_media(QPainter& painter,
                        const scene::SceneFrame& frame,
