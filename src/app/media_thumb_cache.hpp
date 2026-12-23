@@ -12,7 +12,6 @@
 
 #include <QImage>
 #include <QSize>
-#include <QString>
 
 #include <array>
 #include <filesystem>
@@ -51,8 +50,7 @@ inline constexpr std::array<int, 2> k_image_large_tiers{1024, 1920};
 /// its longest edge exceeds ``max_edge``. Creates the parent directory.
 bool write_thumb_jpeg(const QImage& image,
                       int max_edge,
-                      const std::filesystem::path& dest,
-                      QString* error_out = nullptr);
+                      const std::filesystem::path& dest);
 
 /// The folder every library thumbnail lives under (image tiers, and
 /// ``freeform/`` for the Freeform library's).
@@ -70,14 +68,12 @@ bool write_thumb_jpeg(const QImage& image,
 bool ensure_media_thumb(const std::filesystem::path& media_dir,
                         const std::filesystem::path& source_path,
                         std::string_view image_filename,
-                        int max_edge,
-                        QString* error_out = nullptr);
+                        int max_edge);
 
 /// Write sm/md/lg tiers for one library image.
 bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
                                    const std::filesystem::path& source_path,
-                                   std::string_view image_filename,
-                                   QString* error_out = nullptr);
+                                   std::string_view image_filename);
 
 /// Delete every tier of one library image, the larger ones too.
 void remove_media_thumbs(const std::filesystem::path& media_dir,
@@ -99,8 +95,7 @@ void remove_media_thumbs(const std::filesystem::path& media_dir,
 /// has no picture SeventhSlide can decode.
 bool ensure_video_thumbs(const std::filesystem::path& media_dir,
                          const std::filesystem::path& source_path,
-                         std::string_view video_filename,
-                         QString* error_out = nullptr);
+                         std::string_view video_filename);
 
 void remove_video_thumbs(const std::filesystem::path& media_dir,
                          std::string_view video_filename);

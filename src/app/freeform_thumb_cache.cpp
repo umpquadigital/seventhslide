@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QFile>
+#include <QString>
 
 #include <algorithm>
 #include <mutex>
@@ -82,26 +83,20 @@ bool write_locked(const std::filesystem::path& media_dir,
                   std::string_view preview_key,
                   std::string_view theme_identity,
                   std::string_view tile_fonts,
-                  const QImage& image,
-                  QString* error_out)
+                  const QImage& image)
 {
     if (media_dir.empty() || freeform_id < 0 || image.isNull()) {
-        if (error_out) {
-            *error_out = QStringLiteral("Invalid freeform thumb arguments");
-        }
         return false;
     }
 
     bool ok = true;
-    QString last_err;
     for (const int tier : k_media_thumb_tiers) {
         const auto dest = freeform_thumb_path(media_dir, freeform_id, tier);
         if (dest.empty()) {
             ok = false;
-            last_err = QStringLiteral("Invalid thumb path");
             continue;
         }
-        if (!write_thumb_jpeg(image, tier, dest, &last_err)) {
+        if (!write_thumb_jpeg(image, tier, dest)) {
             ok = false;
         }
     }
@@ -116,13 +111,9 @@ bool write_locked(const std::filesystem::path& media_dir,
         } else if (!util::write_cache_file(
                        stamp, stamp_head(preview_key, theme_identity) + std::string(tile_fonts))) {
             ok = false;
-            last_err = QStringLiteral("Stamp write failed");
         }
     }
 
-    if (!ok && error_out) {
-        *error_out = last_err;
-    }
     return ok;
 }
 
@@ -184,12 +175,10 @@ bool write_freeform_thumbs(const std::filesystem::path& media_dir,
                            std::string_view preview_key,
                            std::string_view theme_identity,
                            std::string_view tile_fonts,
-                           const QImage& image,
-                           QString* error_out)
+                           const QImage& image)
 {
     const std::lock_guard lock(g_write_mutex);
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image,
-                        error_out);
+    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image);
 }
 
 std::optional<std::string> freeform_thumb_stamp(const std::filesystem::path& media_dir,
@@ -213,8 +202,7 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
     if (read_stamp(media_dir, freeform_id) != seen) {
         return false;
     }
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image,
-                        nullptr);
+    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image);
 }
 
 QImage load_freeform_thumb(const std::filesystem::path& media_dir,

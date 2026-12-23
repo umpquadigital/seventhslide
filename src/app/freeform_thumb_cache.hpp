@@ -8,7 +8,6 @@
 // names and what they were drawn with, ``freeform_thumb_fonts``).
 
 #include <QImage>
-#include <QString>
 
 #include <cstdint>
 #include <filesystem>
@@ -51,8 +50,7 @@ bool write_freeform_thumbs(const std::filesystem::path& media_dir,
                            std::string_view preview_key,
                            std::string_view theme_identity,
                            std::string_view tile_fonts,
-                           const QImage& image,
-                           QString* error_out = nullptr);
+                           const QImage& image);
 
 /// The stamp on disk now; nullopt with none.
 [[nodiscard]] std::optional<std::string> freeform_thumb_stamp(

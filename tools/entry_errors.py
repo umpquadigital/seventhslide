@@ -49,13 +49,7 @@ import sys
 from _check import CPP, blank, line_of, problem_at, report, source_files, unused
 
 # Each file whose refusal literals no one is shown, and why.
-ALLOWED = {
-    # The thumbnail caches' error_out is read by tests alone: the image
-    # providers and the media controller pass none, and a thumbnail that
-    # cannot be made is left out and logged (entry_error.hpp).
-    "src/app/media_thumb_cache.cpp": "a thumbnail's error_out, which only tests read",
-    "src/app/freeform_thumb_cache.cpp": "a thumbnail's error_out, which only tests read",
-}
+ALLOWED: dict[str, str] = {}
 
 # --- what() -----------------------------------------------------------------
 
