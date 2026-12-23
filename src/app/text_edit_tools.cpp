@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 namespace seventhslide::app {
 
@@ -76,13 +75,11 @@ QTextDocument* qml_text_document(QObject* edit)
     return wrap->textDocument();
 }
 
+/// Both ends are the cursor's place when nothing is selected.
 void selection_range(QObject* edit, int& start, int& end)
 {
-    start = edit ? edit->property("selectionStart").toInt() : 0;
-    end = edit ? edit->property("selectionEnd").toInt() : 0;
-    if (end < start) {
-        std::swap(start, end);
-    }
+    start = edit->property("selectionStart").toInt();
+    end = edit->property("selectionEnd").toInt();
 }
 
 void layout_verse_edit(QObject* edit)
@@ -231,10 +228,6 @@ bool VerseEditor::hasFormat(QObject* edit, const QString& tag) const
     int start = 0;
     int end = 0;
     selection_range(edit, start, end);
-    if (start == end) {
-        start = edit->property("cursorPosition").toInt();
-        end = start;
-    }
     return verse_has_format(doc, start, end, tag);
 }
 
@@ -269,10 +262,6 @@ void VerseEditor::setChord(QObject* edit, const QString& chord) const
     int start = 0;
     int end = 0;
     selection_range(edit, start, end);
-    if (start == end) {
-        start = edit->property("cursorPosition").toInt();
-        end = start;
-    }
     set_verse_chord(doc, start, end, chord);
     layout_verse_edit(edit);
 }
@@ -299,7 +288,7 @@ bool VerseEditor::breakAt(QObject* edit, int pos) const
 void VerseEditor::selectBreak(QObject* edit) const
 {
     QTextDocument* doc = qml_text_document(edit);
-    if (!doc || !edit) {
+    if (!doc) {
         return;
     }
     int start = 0;
@@ -324,7 +313,7 @@ void VerseEditor::deleteBreak(QObject* edit) const
 void VerseEditor::placeCursorAfterBreak(QObject* edit) const
 {
     QTextDocument* doc = qml_text_document(edit);
-    if (!doc || !edit) {
+    if (!doc) {
         return;
     }
     const int pos = place_after_verse_break(doc, edit->property("cursorPosition").toInt());
@@ -347,11 +336,7 @@ QString VerseEditor::chordAt(QObject* edit) const
     if (!doc) {
         return {};
     }
-    int start = 0;
-    int end = 0;
-    selection_range(edit, start, end);
-    const int pos = (start != end) ? start : edit->property("cursorPosition").toInt();
-    return verse_chord_at(doc, pos);
+    return verse_chord_at(doc, edit->property("selectionStart").toInt());
 }
 
 QVariantList VerseEditor::chordMarks(QObject* edit) const
