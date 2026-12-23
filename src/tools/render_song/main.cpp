@@ -144,7 +144,7 @@ int main(int argc, char* argv[])
     if (line_indices.empty() && all_first_of_slide) {
         std::vector<bool> seen(static_cast<std::size_t>(std::max(1, slide_n)), false);
         for (int li = 0; li < shown.player().total_lines(); ++li) {
-            if (li < 0 || li >= static_cast<int>(rt.line_to_slide.size())) {
+            if (li >= static_cast<int>(rt.line_to_slide.size())) {
                 continue;
             }
             const int si = rt.line_to_slide[static_cast<std::size_t>(li)];
