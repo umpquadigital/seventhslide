@@ -17,9 +17,8 @@ header. A lambda or function pointer used as a deleter is not seen.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files
+from _check import CPP, blank, problem_at, report, source_files
 
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 SOURCE = "src/audio/ffmpeg.cpp"
 HEADER = "src/audio/include/seventhslide/audio/ffmpeg.hpp"
 CALL = re.compile(r"\b(?:av_log_set_level|av_strerror|av_make_error_string)\s*\(")
@@ -28,17 +27,15 @@ DELETER = re.compile(r"\boperator\(\)\s*\(\s*(?:const\s+)?(?:AV|Sws|Swr)\w*\s*(?
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(["src"], SUFFIXES):
+    for rel, text in source_files(["src"], CPP):
         code = blank(text)
-        lines = text.split("\n")
         found = []
         if rel != SOURCE:
             found += [(m.start(), "audio::quiet_ffmpeg or audio::av_error_text") for m in CALL.finditer(code)]
         if rel not in (HEADER, SOURCE):
             found += [(m.start(), "the owners in seventhslide/audio/ffmpeg.hpp") for m in DELETER.finditer(code)]
         for pos, use in sorted(found):
-            n = line_of(text, pos)
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} ({use})")
+            problems.append(f"{problem_at(rel, text, pos)} ({use})")
     return report("ffmpeg shared", problems)
 
 

@@ -14,19 +14,16 @@ breaks its line.
 import re
 import sys
 
-from _check import line_of, report, source_files
+from _check import CPP, problem_at, report, source_files
 
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 SPELLED_OUT = re.compile(r"from(?:Utf8|Latin1|Local8Bit)\([^()]*\.data\(\)\s*[,)]")
 
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(["src"], SUFFIXES):
-        lines = text.split("\n")
+    for rel, text in source_files(["src"], CPP):
         for m in SPELLED_OUT.finditer(text):
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (QString::fromUtf8(view))")
+            problems.append(f"{problem_at(rel, text, m.start())} (QString::fromUtf8(view))")
     return report("qstring views", problems)
 
 

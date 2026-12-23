@@ -16,9 +16,8 @@ wherever the cast breaks its line.
 import re
 import sys
 
-from _check import blank, closing, line_of, report, source_files
+from _check import CPP, blank, closing, problem_at, report, source_files
 
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 INTEGER = r"(?:(?:unsigned|signed)\s+)?(?:int|long(?:\s+long)?|short|char)" \
           r"|std::u?int(?:8|16|32|64)_t|std::size_t|size_t|std::ptrdiff_t|q(?:u)?int(?:8|16|32|64)"
 CAST = re.compile(r"static_cast<\s*(?:" + INTEGER + r")\s*>\s*\(")
@@ -27,13 +26,11 @@ DOUBLE = re.compile(r"get<double>\(\)|\bnum_or\(|\bnumber_or\(|\bnumber_of\(")
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(["src"], SUFFIXES):
+    for rel, text in source_files(["src"], CPP):
         code = blank(text)
-        lines = text.split("\n")
         for m in CAST.finditer(code):
             if DOUBLE.search(code[m.end():closing(code, m.end() - 1)]):
-                n = line_of(text, m.start())
-                problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (json::int_or or util::int_from)")
+                problems.append(f"{problem_at(rel, text, m.start())} (json::int_or or util::int_from)")
     return report("json int casts", problems)
 
 

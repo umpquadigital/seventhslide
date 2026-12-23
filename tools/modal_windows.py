@@ -21,7 +21,7 @@ ALLOWED entries that match nothing fail too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, problem_at, report, source_files, unused
 
 BASE = "src/ui/controls/ModalWindow.qml"
 # File: why it covers the window itself.
@@ -43,24 +43,20 @@ CARD_WIDTH = re.compile(r"^\s*cardWidth\s*:\s*\d", re.M)
 def main() -> int:
     problems, used = [], set()
     for rel, text in source_files(["src/ui"], {".qml"}, skip={BASE}):
-        lines = text.split("\n")
         code = blank(text)
         root = ROOT.search(code)
         if SHELL.search(code) and root and root.group(1) != "ModalWindow":
-            n = line_of(text, root.start(1))
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (a window: make it a ModalWindow)")
+            problems.append(f"{problem_at(rel, text, root.start(1))} (a window: make it a ModalWindow)")
         for m in COVER.finditer(code):
             if rel in ALLOWED:
                 used.add(rel)
                 continue
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (covers the window: a ModalWindow)")
+            problems.append(f"{problem_at(rel, text, m.start())} (covers the window: a ModalWindow)")
         sizes = list(WINDOW_SIZE.finditer(code)) if SHELL.search(code) else []
         if CARD.search(code):
             sizes += CARD_WIDTH.finditer(code)
         for m in sizes:
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (a size: take Style's)")
+            problems.append(f"{problem_at(rel, text, m.start())} (a size: take Style's)")
     problems += unused("modal_windows.py", sorted(set(ALLOWED) - used))
     return report("modal windows", problems)
 

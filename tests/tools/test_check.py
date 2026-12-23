@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "tools"))
 
 import _check  # noqa: E402
-from _check import blank, closing, line_of, own_text, report, source_files, unused  # noqa: E402
+from _check import blank, closing, line_of, own_text, problem_at, report, source_files, unused  # noqa: E402
 
 
 class Blank(unittest.TestCase):
@@ -135,6 +135,12 @@ class LineOf(unittest.TestCase):
         self.assertEqual(line_of(text, 3), 2)
         self.assertEqual(line_of(text, 6), 3)
         self.assertEqual(line_of(text, 7), 4)
+
+
+class At(unittest.TestCase):
+    def test_the_line_and_its_text(self):
+        text = "a;\n    b = 1;\nc;\n"
+        self.assertEqual(problem_at("src/x.cpp", text, text.index("= 1")), "src/x.cpp:2: b = 1;")
 
 
 class Closing(unittest.TestCase):

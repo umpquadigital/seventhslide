@@ -20,7 +20,7 @@ ALLOWED entries that match nothing fail too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, own_text, report, source_files, unused
+from _check import blank, own_text, problem_at, report, source_files, unused
 
 FOOTER = "src/ui/controls/FooterButtons.qml"
 # File: why its Cancel is not a footer's.
@@ -41,7 +41,6 @@ NOT_SAVE = re.compile(r'(?<![\w.])acceptLabel\s*:(?!\s*qsTr\("Save"\)\s*(?:$|;|\
 def main() -> int:
     problems, used = [], set()
     for rel, text in source_files(["src/ui"], {".qml"}, skip={FOOTER}):
-        lines = text.split("\n")
         code = blank(text)
         kept = blank(text, strings=False)
         for m in BUTTON.finditer(code):
@@ -49,17 +48,14 @@ def main() -> int:
                 if rel in ALLOWED:
                     used.add(rel)
                     continue
-                n = line_of(text, m.start())
-                problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (a Cancel: use FooterButtons)")
+                problems.append(f"{problem_at(rel, text, m.start())} (a Cancel: use FooterButtons)")
         for m in DANGER_OFF.finditer(kept):
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (the default: leave it out)")
+            problems.append(f"{problem_at(rel, text, m.start())} (the default: leave it out)")
         if rel.startswith(EDITORS):
             for m in EDITOR_FOOTER.finditer(code):
                 own = own_text(code, m.end() - 1, kept)
                 if not (CLOSE_ONLY.search(own) or NOT_SAVE.search(own) or SAVE_KEY.search(own)):
-                    n = line_of(text, m.start())
-                    problems.append(f"{rel}:{n}: {lines[n - 1].strip()} "
+                    problems.append(f"{problem_at(rel, text, m.start())} "
                                     "(an editor's Save: give it a saveKeyScope for Ctrl+S)")
     problems += unused("footer_buttons.py", sorted(set(ALLOWED) - used))
     return report("footer buttons", problems)
