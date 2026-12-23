@@ -413,10 +413,16 @@ private:
     bool commit(Destination& dest, bool reopen);
     /// The destination list or a destination's settings changed.
     void announce_edit();
+    /// The screens or what is open changed; ``edited``: the destination list
+    /// or a destination's settings too.
+    void announce(bool edited);
     bool open_dest_window(Destination& dest);
     /// Open Window destination ``dest`` where it was left
     /// (``desktop_window_geometry``).
     void open_desktop_window(Destination& dest);
+    /// Hand ``sink`` the output's sound and start it for ``dest`` at the
+    /// size of the output's whole canvas. Takes ownership.
+    [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink);
     bool start_vcam_sink(Destination& dest);
     bool start_ndi_sink(Destination& dest);
     /// Hand ``dest``'s sink, when it has one, the mixer.
