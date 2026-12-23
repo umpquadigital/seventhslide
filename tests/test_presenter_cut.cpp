@@ -87,6 +87,15 @@ void show(ScenePresenter& presenter, const QImage& picture)
     presenter.set_source_frames({{"content 1", {picture, {}}}});
 }
 
+/// A presenter showing the pattern on a 1920x1080 output.
+struct Showing : private seventhslide::test::QtBootstrap, public ScenePresenter {
+    Showing()
+    {
+        present(video_frame(1920, 1080));
+        show(*this, pattern(1920, 1080));
+    }
+};
+
 [[nodiscard]] OutputView part(double left, double top, double right, double bottom)
 {
     OutputView view;
@@ -152,10 +161,7 @@ protected:
 TEST_CASE("a wall of parts composites its output once, and each part is its piece of it",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
 
     const auto before = presenter.composites_painted_for_test();
     std::vector<QImage> parts;
@@ -192,10 +198,7 @@ TEST_CASE("a part is its piece of the output partway through a Push", "[render][
 
 TEST_CASE("a part follows its output onto another canvas", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
     const OutputView top_left = quarters()[0].view;
     (void)presenter.surface(QSize(960, 540), Qt::black, top_left);
 
@@ -216,10 +219,7 @@ TEST_CASE("a part follows its output onto another canvas", "[render][destination
 
 TEST_CASE("every shape a seated destination asks for is kept", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
 
     // Five shapes, one more than are kept while nothing is seated; the last a
     // quarter cut from a 960x540 composite.
@@ -252,10 +252,7 @@ TEST_CASE("every shape a seated destination asks for is kept", "[render][destina
 
 TEST_CASE("a part no seated destination asks for any more is let go", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
     auto a = presenter.seat();
     auto b = presenter.seat();
     QObject context;
@@ -280,10 +277,7 @@ TEST_CASE("a part no seated destination asks for any more is let go", "[render][
 
 TEST_CASE("a part of another shape is letterboxed", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
 
     // The middle half across, all the way down: 960x1080, on 1920x1080.
     const OutputView middle = part(0.25, 0.0, 0.75, 1.0);
@@ -304,10 +298,7 @@ TEST_CASE("a part of another shape is letterboxed", "[render][destinations]")
 
 TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
-    show(presenter, pattern(1920, 1080));
+    Showing presenter;
 
     // A middle projector, blended into both its neighbours: its rising edge
     // starts at its region's left, not the canvas's. Filling its destination,
@@ -358,11 +349,8 @@ TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]
 TEST_CASE("a part's buffer is reused, and a held one is not painted over",
           "[render][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(video_frame(1920, 1080));
+    Showing presenter;
     int salt = 0;
-    show(presenter, pattern(1920, 1080, salt));
     const OutputView view = quarters()[1].view;
     const QSize size(960, 540);
     const auto next_picture = [&] { show(presenter, pattern(1920, 1080, ++salt)); };
