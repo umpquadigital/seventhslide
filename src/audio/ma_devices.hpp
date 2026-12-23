@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +47,9 @@ public:
     bool find(std::string_view key, ma_device_id& out);
 
 private:
+    /// The devices as the sound system lists them, good until it is asked
+    /// again or closed; nothing when the listing fails.
+    [[nodiscard]] std::optional<std::span<const ma_device_info>> devices();
     bool list_ids(std::string_view key, ma_device_id& out, bool& listed);
     void close();
 
