@@ -42,11 +42,7 @@ constexpr auto k_order = " ORDER BY family COLLATE NOCASE, bold, italic, added_a
 
 [[nodiscard]] std::vector<LibraryFont> fonts_from(QSqlQuery q)
 {
-    std::vector<LibraryFont> out;
-    while (q.next()) {
-        out.push_back(font_from(q));
-    }
-    return out;
+    return rows_of(q, font_from);
 }
 
 /// The names in the ``<font=Name>`` tags of rich text, as a slide reads them.

@@ -85,9 +85,7 @@ std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id
                       QStringLiteral("SELECT id FROM %1 WHERE folder_id IN %2")
                           .arg(sql_text(table_), within),
                       {}, "list the " + noun_ + "s of a folder");
-        while (q.next()) {
-            ids.push_back(q.value(0).toLongLong());
-        }
+        ids = rows_of(q, row_id);
     }
     // Rows before folders: ``folder_id`` is ON DELETE SET NULL, so dropping
     // the folders first would strand their rows at the root.

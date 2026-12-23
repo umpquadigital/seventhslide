@@ -62,12 +62,10 @@ std::vector<model::OutputConfig> ConfigRepository::load_outputs()
 {
     auto q = exec(db_, QStringLiteral("SELECT data FROM outputs ORDER BY order_num ASC, id ASC"),
                   {}, "load outputs");
-    std::vector<model::OutputConfig> out;
-    while (q.next()) {
-        out.push_back(model::OutputConfig::from_dict(
-            parse_json_text(q.value(0).toString(), nlohmann::json::object())));
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return model::OutputConfig::from_dict(
+            parse_json_text(row.value(0).toString(), nlohmann::json::object()));
+    });
 }
 
 void ConfigRepository::save_outputs(const std::vector<model::OutputConfig>& outputs)

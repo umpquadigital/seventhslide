@@ -134,11 +134,7 @@ std::vector<model::FreeformItem> FreeformRepository::list_items_in_folder(
         "thumb_output_id, thumb_key, uid "
         "FROM freeform_items WHERE folder_id IS ? ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {sql_id(folder_id)}, "list freeform items in folder");
-    std::vector<model::FreeformItem> out;
-    while (q.next()) {
-        out.push_back(item_from_row(q));
-    }
-    return out;
+    return rows_of(q, item_from_row);
 }
 
 std::vector<model::FreeformItem> FreeformRepository::list_items()
@@ -148,11 +144,7 @@ std::vector<model::FreeformItem> FreeformRepository::list_items()
         "thumb_output_id, thumb_key, uid "
         "FROM freeform_items ORDER BY folder_id, sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {}, "list freeform items");
-    std::vector<model::FreeformItem> out;
-    while (q.next()) {
-        out.push_back(item_from_row(q));
-    }
-    return out;
+    return rows_of(q, item_from_row);
 }
 
 std::vector<FreeformBrowserRow> FreeformRepository::list_browser_rows(
