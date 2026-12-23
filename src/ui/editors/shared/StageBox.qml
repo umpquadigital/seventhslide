@@ -14,7 +14,6 @@ Item {
     property bool editing: false
     property bool resizable: false
     property bool showContent: false
-    property color outlineColor: Style.lyricsOutline
     property string contentHtml: ""
     /// Over a selected stand-in (a theme's media area, a picture not chosen
     /// yet): what kind of box it is, as chrome.
@@ -40,24 +39,21 @@ Item {
     readonly property bool showOutline: selected || editing
 
     visible: selected || showContent || editing
-    clip: false
 
     Rectangle {
         anchors.fill: parent
         visible: root.showOutline
-        z: 0
         color: root.selected
-               ? Qt.rgba(root.outlineColor.r, root.outlineColor.g, root.outlineColor.b, 0.08)
+               ? Qt.alpha(Style.lyricsOutline, 0.08)
                : "transparent"
         border.width: root.editing ? 2 : 1
-        border.color: root.editing ? Style.canvasGuide : root.outlineColor
+        border.color: root.editing ? Style.canvasGuide : Style.lyricsOutline
         radius: 2
     }
 
     Rectangle {
         anchors.fill: parent
         visible: root.selectedTint.a > 0 && root.selected
-        z: 0
         color: root.selectedTint
     }
 
@@ -88,10 +84,7 @@ Item {
             readOnly: true
             enabled: false
             selectByMouse: false
-            persistentSelection: false
             activeFocusOnPress: false
-            cursorVisible: false
-            padding: 0
             textFormat: TextEdit.RichText
             text: root.contentHtml
             color: root.fontColor
@@ -129,16 +122,9 @@ Item {
     }
 
     Repeater {
-        model: root.resizable && root.selected && !root.editing ? [
-            { mode: "nw", dx: 0, dy: 0 },
-            { mode: "n",  dx: 0.5, dy: 0 },
-            { mode: "ne", dx: 1, dy: 0 },
-            { mode: "e",  dx: 1, dy: 0.5 },
-            { mode: "se", dx: 1, dy: 1 },
-            { mode: "s",  dx: 0.5, dy: 1 },
-            { mode: "sw", dx: 0, dy: 1 },
-            { mode: "w",  dx: 0, dy: 0.5 }
-        ] : []
+        model: root.resizable && root.selected && !root.editing
+               ? [Qt.point(0, 0), Qt.point(0.5, 0), Qt.point(1, 0), Qt.point(1, 0.5),
+                  Qt.point(1, 1), Qt.point(0.5, 1), Qt.point(0, 1), Qt.point(0, 0.5)] : []
         delegate: Rectangle {
             required property var modelData
             width: 7
@@ -146,9 +132,8 @@ Item {
             z: 8
             color: Style.handleFill
             border.color: Style.handleEdge
-            border.width: 1
-            x: modelData.dx * root.width - width / 2
-            y: modelData.dy * root.height - height / 2
+            x: modelData.x * root.width - width / 2
+            y: modelData.y * root.height - height / 2
         }
     }
 }
