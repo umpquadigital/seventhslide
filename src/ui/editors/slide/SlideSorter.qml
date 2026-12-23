@@ -446,18 +446,9 @@ Rectangle {
                                     sorterPane.dialog.commitCueInlineRename()
                                 }
                             }
-                            Keys.onReturnPressed: function (event) {
-                                sorterPane.dialog.commitCueInlineRename()
-                                event.accepted = true
-                            }
-                            Keys.onEnterPressed: function (event) {
-                                sorterPane.dialog.commitCueInlineRename()
-                                event.accepted = true
-                            }
-                            Keys.onEscapePressed: function (event) {
-                                sorterPane.dialog.cancelCueInlineRename()
-                                event.accepted = true
-                            }
+                            Keys.onReturnPressed: sorterPane.dialog.commitCueInlineRename()
+                            Keys.onEnterPressed: sorterPane.dialog.commitCueInlineRename()
+                            Keys.onEscapePressed: sorterPane.dialog.cancelCueInlineRename()
                         }
                     }
                 }
