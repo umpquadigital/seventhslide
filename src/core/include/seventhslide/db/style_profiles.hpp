@@ -102,8 +102,6 @@ private:
     void apply_snapshot(const nlohmann::json& data);
     /// Live state the profile owns, read straight from the repositories.
     [[nodiscard]] LiveProfileState read_live_state() const;
-    void set_active_profile_id(std::optional<std::int64_t> id);
-    void persist_active_and_outputs();
     /// Theme priority currently in ``app_settings`` (normalized).
     [[nodiscard]] std::vector<std::string> live_theme_priority() const;
 
