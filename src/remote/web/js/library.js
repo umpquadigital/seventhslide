@@ -276,7 +276,6 @@ async function refreshLive() {
 // --- Drawing -------------------------------------------------------------------
 
 function emptyText() {
-  if ((lib.queries[lib.kind] || '').trim()) return 'Nothing matches your search.';
   const t = tab();
   return lib.folder >= 0 && t.emptyFolder ? t.emptyFolder : t.empty;
 }
@@ -307,9 +306,11 @@ export function renderLibrary({ top = false } = {}) {
     return;
   }
 
-  if (lib.folder >= 0 && !(lib.queries[lib.kind] || '').trim()) list.appendChild(parentRow());
-  if (!lib.rows.length) list.appendChild(emptyNote(emptyText()));
-  else list.append(...lib.rows.map(entryRow));
+  // A search that finds nothing leaves the list empty, with no note.
+  const searching = (lib.queries[lib.kind] || '').trim().length > 0;
+  if (lib.folder >= 0 && !searching) list.appendChild(parentRow());
+  if (!lib.rows.length && !searching) list.appendChild(emptyNote(emptyText()));
+  list.append(...lib.rows.map(entryRow));
 
   // The end of what has been read: in view (or nearly), the next page.
   const end = el('div', 'lib-more');
