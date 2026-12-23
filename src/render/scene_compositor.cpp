@@ -664,10 +664,7 @@ void paint_layer(QPainter& painter,
     if (background_follows_content(layer, res)) {
         // In or out with the side of the change that is not shown clear, at
         // that side's strength: a moving type fades it, as a background does.
-        const auto blend = model::blend_at(model::transition_moves(layer.content_type)
-                                               ? model::TransitionType::Fade
-                                               : layer.content_type,
-                                           layer.content_progress);
+        const auto blend = model::still_blend_at(layer.content_type, layer.content_progress);
         const bool coming = !live_shown_clear(*layer.current, res.source_frames);
         painter.save();
         painter.setOpacity(painter.opacity() * (coming ? blend.incoming : blend.outgoing));
@@ -676,10 +673,7 @@ void paint_layer(QPainter& painter,
         painter.restore();
     } else if (layer.background_fading()) {
         // A background changes where it is: a moving type fades it.
-        const auto blend = model::blend_at(model::transition_moves(layer.background_type)
-                                               ? model::TransitionType::Fade
-                                               : layer.background_type,
-                                           layer.background_progress);
+        const auto blend = model::still_blend_at(layer.background_type, layer.background_progress);
         painter.save();
         painter.setOpacity(painter.opacity() * blend.outgoing);
         paint_background_pass(painter, shown_outgoing_background(layer, res), fit, viewport,

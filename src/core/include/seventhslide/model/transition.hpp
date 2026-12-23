@@ -100,6 +100,9 @@ struct TransitionBlend {
     double incoming = 1.0;
 };
 [[nodiscard]] TransitionBlend blend_at(TransitionType type, double progress) noexcept;
+/// The same for what changes where it is (a background, an object): a moving
+/// ``type`` fades it.
+[[nodiscard]] TransitionBlend still_blend_at(TransitionType type, double progress) noexcept;
 
 /// Stored as ``{type, duration_ms}``, and ``easing`` and ``direction`` when
 /// they are not the defaults, so what was stored before reads and writes

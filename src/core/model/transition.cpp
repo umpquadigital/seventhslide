@@ -104,6 +104,11 @@ TransitionBlend blend_at(TransitionType type, double progress) noexcept
     return {1.0 - p, p};
 }
 
+TransitionBlend still_blend_at(TransitionType type, double progress) noexcept
+{
+    return blend_at(transition_moves(type) ? TransitionType::Fade : type, progress);
+}
+
 double eased(TransitionEasing easing, double linear_t) noexcept
 {
     const double t = std::clamp(linear_t, 0.0, 1.0);
