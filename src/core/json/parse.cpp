@@ -1,5 +1,7 @@
 #include "seventhslide/json/parse.hpp"
 
+#include "seventhslide/util/strings.hpp"
+
 namespace seventhslide::json {
 
 std::optional<nlohmann::json> parse_limited(std::string_view text, int max_depth)
@@ -37,16 +39,8 @@ std::optional<nlohmann::json> parse_limited(std::string_view text, int max_depth
 
 std::string brief(const nlohmann::json& value, std::size_t most)
 {
-    auto text = value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-    if (text.size() <= most) {
-        return text;
-    }
-    // Not within a character.
-    while (most > 0 && (static_cast<unsigned char>(text[most]) & 0xC0) == 0x80) {
-        --most;
-    }
-    text.resize(most);
-    return text + "...";
+    const auto text = value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    return text.size() <= most ? text : std::string(util::utf8_prefix(text, most)) + "...";
 }
 
 }  // namespace seventhslide::json

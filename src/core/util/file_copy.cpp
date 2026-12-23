@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <system_error>
 #include <vector>
 
@@ -38,14 +39,13 @@ void unbuffer(std::FILE* f) noexcept
 }
 
 #if defined(__linux__)
-enum class KernelCopy { Done, Stopped, Failed, Unsupported };
-
 /// The bytes never leave the kernel. Large chunks keep the call count low;
-/// 16 MiB still checks back several times a second at disk speed.
-[[nodiscard]] KernelCopy kernel_copy(std::FILE* in,
-                                     std::FILE* out,
-                                     std::uintmax_t& copied,
-                                     const CopyProgress& progress)
+/// 16 MiB still checks back several times a second at disk speed. nullopt
+/// when the kernel does not copy these two files, with nothing copied.
+[[nodiscard]] std::optional<CopyOutcome> kernel_copy(std::FILE* in,
+                                                     std::FILE* out,
+                                                     std::uintmax_t& copied,
+                                                     const CopyProgress& progress)
 {
     constexpr std::size_t k_chunk = 16u * 1024u * 1024u;
     const int in_fd = fileno(in);
@@ -59,17 +59,23 @@ enum class KernelCopy { Done, Stopped, Failed, Unsupported };
             // Some filesystems (and older kernels across filesystems) refuse
             // outright. That is only safe to fall back from before any byte
             // has moved.
-            return copied == 0 ? KernelCopy::Unsupported : KernelCopy::Failed;
+            if (copied == 0) {
+                return std::nullopt;
+            }
+            return CopyOutcome::Failed;
         }
         if (n == 0) {
             // Some pseudo filesystems report end of file on the first call
             // whatever their size; the plain loop reads them correctly, and
             // an empty file costs it one read.
-            return copied == 0 ? KernelCopy::Unsupported : KernelCopy::Done;
+            if (copied == 0) {
+                return std::nullopt;
+            }
+            return CopyOutcome::Copied;
         }
         copied += static_cast<std::uintmax_t>(n);
         if (progress && !progress(copied)) {
-            return KernelCopy::Stopped;
+            return CopyOutcome::Stopped;
         }
     }
 }
@@ -105,15 +111,8 @@ enum class KernelCopy { Done, Stopped, Failed, Unsupported };
 {
     std::uintmax_t copied = 0;
 #if defined(__linux__)
-    switch (kernel_copy(in, out, copied, progress)) {
-    case KernelCopy::Done:
-        return CopyOutcome::Copied;
-    case KernelCopy::Stopped:
-        return CopyOutcome::Stopped;
-    case KernelCopy::Failed:
-        return CopyOutcome::Failed;
-    case KernelCopy::Unsupported:
-        break;
+    if (const auto done = kernel_copy(in, out, copied, progress)) {
+        return *done;
     }
 #endif
     return buffered_copy(in, out, copied, progress);
