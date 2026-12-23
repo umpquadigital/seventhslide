@@ -61,6 +61,21 @@ Document chord_doc()
     return out;
 }
 
+/// The Freeform document saved from ``in`` as ``built``, named for its song.
+[[nodiscard]] Document saved_from(const seventhslide::build::SlideBuildInput& in,
+                                  const seventhslide::build::SlideBuildResult& built,
+                                  ApproxTextMeasurer& measurer)
+{
+    return seventhslide::scene::document_from_build(built, in.outputs, measurer,
+                                                    {.name = in.song.title});
+}
+
+[[nodiscard]] Document saved_from(const seventhslide::build::SlideBuildInput& in,
+                                  ApproxTextMeasurer& measurer)
+{
+    return saved_from(in, seventhslide::build::build_slides(in, measurer), measurer);
+}
+
 } // namespace
 
 TEST_CASE("A linked box shows its cues' chords only when it shows chords", "[freeform][chords]")
@@ -180,10 +195,8 @@ TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]
     stage.canvas_height = 1080;
     seventhslide::test::set_look(stage, {{"show_chords", true}, {"chord_size_pct", 90}});
     in.outputs.push_back(stage);
-    const auto built = seventhslide::build::build_slides(in, measurer);
 
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "How Deep"});
+    const auto doc = saved_from(in, measurer);
     std::vector<std::string> texts;
     for (const auto& cue : doc.cues) {
         texts.push_back(cue.text);
@@ -226,10 +239,8 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
                                          {"width_px", 400},
                                          {"height_px", 160}});
     in.outputs.push_back(stage);
-    const auto built = seventhslide::build::build_slides(in, measurer);
 
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Amazing Grace"});
+    const auto doc = saved_from(in, measurer);
     std::vector<std::string> texts;
     for (const auto& cue : doc.cues) {
         texts.push_back(cue.text);
@@ -263,9 +274,7 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
                                            {"width_px", 100},
                                            {"height_px", 1000}});
         in.outputs.push_back(out);
-        const auto built = seventhslide::build::build_slides(in, measurer);
-        const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                                  measurer, {.name = "Song"});
+        const auto doc = saved_from(in, measurer);
         bool found = false;
         for (const auto& slide : doc.decks.front().slides) {
             for (const auto& obj : slide.objects) {
@@ -314,6 +323,16 @@ namespace {
     return doc.decks[deck].slides[slide].objects.front();
 }
 
+/// The linked box of the slide deck ``deck`` ends on, compiled.
+[[nodiscard]] seventhslide::layout::OverlayBox last_box(const Document& doc, std::size_t deck,
+                                                        ApproxTextMeasurer& measurer)
+{
+    const auto& of = doc.decks[deck];
+    const int slide = of.line_to_slide.back();
+    return seventhslide::freeform::compile_text_object(
+        doc, of, slide, linked_box(doc, deck, static_cast<std::size_t>(slide)), {}, measurer);
+}
+
 }  // namespace
 
 TEST_CASE("Save as Freeform keeps the active line's size with no line following it",
@@ -325,9 +344,7 @@ TEST_CASE("Save as Freeform keeps the active line's size with no line following 
                                                {"follow_lines", 1},
                                                {"active_line", {{"size", 80}}},
                                                {"highlight_color", "#ff0000"}})});
-    const auto built = seventhslide::build::build_slides(in, measurer);
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
+    const auto doc = saved_from(in, measurer);
     const auto& box = linked_box(doc, 0, doc.decks[0].slides.size() - 1);
     CHECK(box.font_size == 80);
     CHECK(box.font_color == "#ff0000");
@@ -362,8 +379,7 @@ TEST_CASE("Cues keep their slides when a screen hides a row", "[freeform][conver
                             {output_of("stage", {{"show_chords", true}, {"max_lines", 1}}),
                              output_of("main", {{"height_px", 60}, {"font_size", 40}})});
     const auto built = seventhslide::build::build_slides(in, measurer);
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
+    const auto doc = saved_from(in, built, measurer);
     const auto& deck = doc.decks[1];
     const auto& rows = built.player.all_lines;
     REQUIRE(deck.line_to_slide.size() == rows.size());
@@ -398,16 +414,12 @@ TEST_CASE("A line one screen splits and another shows whole wraps as one on the 
     // The title's line, and the song's: in parts on one, whole on the other.
     REQUIRE(built.outputs[0].layout.lines.size() > 2);
     REQUIRE(built.outputs[1].layout.lines.size() == 2);
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
+    const auto doc = saved_from(in, built, measurer);
     CHECK(doc.decks[0].cue_flow.empty());
     CHECK_FALSE(doc.decks[1].cue_flow.empty());
 
     const auto& deck = doc.decks[1];
-    const auto slide = static_cast<std::size_t>(deck.line_to_slide.back());
-    const auto box = seventhslide::freeform::compile_text_object(
-        doc, deck, static_cast<int>(slide), linked_box(doc, 1, slide),
-        std::map<std::string, std::string>{}, measurer);
+    const auto box = last_box(doc, 1, measurer);
     REQUIRE(box.lines.size() == 1);
     CHECK(seventhslide::model::plain_text(box.lines[0])
           == "aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee");
@@ -423,21 +435,14 @@ TEST_CASE("Chords with no words are nothing to a linked box that hides chords",
     const auto in = song_on("---[Verse:1]---\nFirst\n[G] [D]\nSecond",
                             {output_of("stage", {{"show_chords", true}}),
                              output_of("main", {{"font_size", 40}})});
-    const auto built = seventhslide::build::build_slides(in, measurer);
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
-    const auto& deck = doc.decks[1];
-    const auto slide = static_cast<std::size_t>(deck.line_to_slide.back());
-    const auto box = seventhslide::freeform::compile_text_object(
-        doc, deck, static_cast<int>(slide), linked_box(doc, 1, slide),
-        std::map<std::string, std::string>{}, measurer);
+    const auto doc = saved_from(in, measurer);
+    const auto box = last_box(doc, 1, measurer);
     CHECK(plain_lines(box) == std::vector<std::string>{"First", "Second"});
 }
 
 TEST_CASE("Save as Freeform keeps a song's verse gap and balanced breaks", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    const std::map<std::string, std::string> values;
 
     SECTION("the room between verses, when both are shown")
     {
@@ -445,13 +450,8 @@ TEST_CASE("Save as Freeform keeps a song's verse gap and balanced breaks", "[fre
                                 {output_of("out", {{"font_size", 40},
                                                    {"fluid_slides", true},
                                                    {"verse_gap", 30}})});
-        const auto built = seventhslide::build::build_slides(in, measurer);
-        const auto doc = seventhslide::scene::document_from_build(
-            built, in.outputs, measurer, {.name = "Song"});
-        const auto& deck = doc.decks[0];
-        const auto slide = static_cast<std::size_t>(deck.line_to_slide.back());
-        const auto box = seventhslide::freeform::compile_text_object(
-            doc, deck, static_cast<int>(slide), linked_box(doc, 0, slide), values, measurer);
+        const auto doc = saved_from(in, measurer);
+        const auto box = last_box(doc, 0, measurer);
         const auto laid = seventhslide::layout::lay_out_overlay(box, measurer);
         REQUIRE(laid.rows.size() == 2);
         CHECK(laid.rows[1].y == 48.0 + 30.0);
@@ -468,13 +468,8 @@ TEST_CASE("Save as Freeform keeps a song's verse gap and balanced breaks", "[fre
                                                    {"height_px", 900},
                                                    {"balance_wrapped_lines", true},
                                                    {"balance_wrapped_strength", 100}})});
-        const auto built = seventhslide::build::build_slides(in, measurer);
-        const auto doc = seventhslide::scene::document_from_build(
-            built, in.outputs, measurer, {.name = "Song"});
-        const auto& deck = doc.decks[0];
-        const auto slide = static_cast<std::size_t>(deck.line_to_slide.back());
-        const auto box = seventhslide::freeform::compile_text_object(
-            doc, deck, static_cast<int>(slide), linked_box(doc, 0, slide), values, measurer);
+        const auto doc = saved_from(in, measurer);
+        const auto box = last_box(doc, 0, measurer);
         const auto laid = seventhslide::layout::lay_out_overlay(box, measurer);
         REQUIRE(laid.rows.size() == 2);
         CHECK(laid.rows[0].width == laid.rows[1].width);
@@ -498,13 +493,10 @@ TEST_CASE("A row of chords alone inside a line leaves the words' space alone",
                                                 {"height_px", 900}})});
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(std::ranges::find(built.player.all_lines, "") != built.player.all_lines.end());
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
+    const auto doc = saved_from(in, built, measurer);
     const auto& deck = doc.decks[1];
     const auto slide = static_cast<std::size_t>(deck.line_to_slide.back());
-    const auto box = seventhslide::freeform::compile_text_object(
-        doc, deck, static_cast<int>(slide), linked_box(doc, 1, slide),
-        std::map<std::string, std::string>{}, measurer);
+    const auto box = last_box(doc, 1, measurer);
     CHECK(plain_lines(box) == std::vector<std::string>{"foo bar"});
     CHECK(seventhslide::freeform::linked_snapshot_markup(doc, deck, static_cast<int>(slide),
                                                          linked_box(doc, 1, slide))
@@ -530,8 +522,7 @@ TEST_CASE("A line cut for one screen reads as the song's on another that shows i
                                                 {"height_px", 900}})});
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(std::ranges::find(built.player.all_lines, "") != built.player.all_lines.end());
-    const auto doc = seventhslide::scene::document_from_build(built, in.outputs,
-                                                              measurer, {.name = "Song"});
+    const auto doc = saved_from(in, built, measurer);
     const auto& deck = doc.decks[1];
     std::vector<std::string> merged;
     for (std::size_t s = 0; s < deck.slides.size(); ++s) {
@@ -566,9 +557,7 @@ TEST_CASE("Editing a box whose cues run on keeps them one line", "[freeform][con
                              output_of("wide", {{"font_size", 40},
                                                 {"width_px", 800},
                                                 {"height_px", 900}})});
-    const auto built = seventhslide::build::build_slides(in, measurer);
-    const auto saved = seventhslide::scene::document_from_build(built, in.outputs,
-                                                                measurer, {.name = "Song"});
+    const auto saved = saved_from(in, measurer);
     const auto slide = saved.decks[1].line_to_slide.back();
     Editor ed;
     ed.load(saved, saved.decks[1].output_id);
