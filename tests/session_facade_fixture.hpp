@@ -41,6 +41,7 @@
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/session/stack_runtime.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -67,6 +68,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::app::MediaBrowserModel;
@@ -88,6 +90,26 @@ inline OutputConfig make_main()
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     return oc;
+}
+
+/// Main, and a second output like it called Hall.
+inline std::vector<OutputConfig> main_and_hall()
+{
+    auto hall = make_main();
+    hall.id = "out-hall";
+    hall.name = "Hall";
+    return {make_main(), std::move(hall)};
+}
+
+/// What building ``outputs`` takes, with no theme picks and no licence number.
+/// It only refers to the measurer and the outputs.
+inline session::StackBuildContext build_context(layout::ITextMeasurer& measurer,
+                                                const std::vector<OutputConfig>& outputs)
+{
+    static const std::vector<std::string> no_priority;
+    static const std::string no_licence;
+    static const theme::OutputThemeMap no_picks;
+    return {measurer, outputs, no_priority, no_licence, no_picks};
 }
 
 /// Objects on the slide the slide editor is showing.

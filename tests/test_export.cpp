@@ -37,6 +37,8 @@ namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
+using seventhslide::test::facade::build_context;
+using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
 using seventhslide::test::wait_for_export;
 using seventhslide::util::portable_file_name;
@@ -255,16 +257,8 @@ TEST_CASE("still_frames gives a frame per slide, per image, and none for media",
           "[export][session]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    std::vector<seventhslide::model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
-    auto second = outputs.front();
-    second.id = "out-hall";
-    second.name = "Hall";
-    outputs.push_back(second);
-    const std::vector<std::string> priority;
-    const std::string ccli;
-    const seventhslide::theme::OutputThemeMap service_themes;
-    const seventhslide::session::StackBuildContext ctx{measurer, outputs, priority, ccli,
-                                                       service_themes};
+    const auto outputs = main_and_hall();
+    const auto ctx = build_context(measurer, outputs);
 
     const auto song = seventhslide::session::still_frames(two_verse_song(), ctx);
     REQUIRE(song.size() == 2);
@@ -294,16 +288,8 @@ TEST_CASE("first_still_frame gives the first of still_frames on one output",
           "[export][session]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    std::vector<seventhslide::model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
-    auto second = outputs.front();
-    second.id = "out-hall";
-    second.name = "Hall";
-    outputs.push_back(second);
-    const std::vector<std::string> priority;
-    const std::string ccli;
-    const seventhslide::theme::OutputThemeMap service_themes;
-    const seventhslide::session::StackBuildContext ctx{measurer, outputs, priority, ccli,
-                                                       service_themes};
+    const auto outputs = main_and_hall();
+    const auto ctx = build_context(measurer, outputs);
     using seventhslide::session::first_still_frame;
 
     const auto all = seventhslide::session::still_frames(two_verse_song(), ctx);

@@ -52,6 +52,8 @@ namespace fs = std::filesystem;
 using seventhslide::app::FreeformImportController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::facade::build_context;
+using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::wait_for_reply;
@@ -568,15 +570,8 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
-    std::vector<model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
-    auto hall = outputs.front();
-    hall.id = "out-hall";
-    hall.name = "Hall";
-    outputs.push_back(hall);
-    const std::vector<std::string> priority;
-    const std::string ccli;
-    const seventhslide::theme::OutputThemeMap service_themes;
-    const seventhslide::session::StackBuildContext ctx{measurer, outputs, priority, ccli, service_themes};
+    const auto outputs = main_and_hall();
+    const auto ctx = build_context(measurer, outputs);
 
     model::Song song;
     song.title = "Test Song";
@@ -631,10 +626,7 @@ TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its pa
     seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     const std::vector<model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
-    const std::vector<std::string> priority;
-    const std::string ccli;
-    const seventhslide::theme::OutputThemeMap service_themes;
-    const seventhslide::session::StackBuildContext ctx{measurer, outputs, priority, ccli, service_themes};
+    const auto ctx = build_context(measurer, outputs);
 
     // A document with no name of its own takes the row's.
     const auto document = ff::make_document("", {"out-main"}).to_json();
@@ -1027,11 +1019,7 @@ namespace {
                                                const std::string& output_id)
 {
     auto& previews = library.previews();
-    const std::vector<std::string> priority;
-    const std::string ccli;
-    const seventhslide::theme::OutputThemeMap service_themes;
-    const seventhslide::session::StackBuildContext ctx{previews.measurer(), outputs, priority, ccli,
-                                                       service_themes};
+    const auto ctx = build_context(previews.measurer(), outputs);
     auto stills = seventhslide::session::still_frames(source, ctx);
     const auto on = std::ranges::find(stills, output_id, &seventhslide::session::OutputStills::output_id);
     REQUIRE(on != stills.end());
