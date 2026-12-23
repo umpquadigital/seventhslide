@@ -645,16 +645,17 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     // On the left half of C1: before it, and C1 is marked on that side.
     QQuickItem* chorus = row_of(repeater, 2);
     hover_verse(1, chorus->x() + 2);
-    CHECK(chorus->property("dropBefore").toBool());
-    CHECK_FALSE(chorus->property("dropAfter").toBool());
-    CHECK_FALSE(row_of(repeater, 1)->property("dropAfter").toBool());
+    CHECK(chorus->property("dropHere").toBool());
+    CHECK(state->property("chipDropBefore").toBool());
+    CHECK_FALSE(row_of(repeater, 1)->property("dropHere").toBool());
     drop();
     CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1"));
 
     // On the right half of the last chip: after it, at the end.
     QQuickItem* last = row_of(repeater, 4);
     hover_verse(0, last->x() + last->width() - 2);
-    CHECK(last->property("dropAfter").toBool());
+    CHECK(last->property("dropHere").toBool());
+    CHECK_FALSE(state->property("chipDropBefore").toBool());
     drop();
     CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1 V1"));
 
@@ -663,7 +664,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     REQUIRE(QMetaObject::invokeMethod(state, "cancelVerseOrderDrag"));
     CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1 V1"));
     CHECK(prop("chipDropHover") == -1);
-    CHECK_FALSE(row_of(repeater, 0)->property("dropBefore").toBool());
+    CHECK_FALSE(row_of(repeater, 0)->property("dropHere").toBool());
 
     // The second TH1 is picked; a verse added ahead of it keeps that TH1,
     // not the first, as the picked chip and the theme change being edited.
