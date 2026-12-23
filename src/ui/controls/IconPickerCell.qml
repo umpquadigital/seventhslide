@@ -19,7 +19,7 @@ Item {
     signal picked(string id)
 
     function clicked() {
-        grid.visible ? grid.close() : grid.openAt()
+        grid.toggle()
     }
 
     implicitWidth: 40

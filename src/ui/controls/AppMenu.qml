@@ -168,6 +168,14 @@ Popup {
         menu.open()
     }
 
+    /// What a button that opens the menu does: opens it, or closes it when open.
+    function toggle() {
+        if (menu.visible)
+            menu.close()
+        else
+            menu.openAt()
+    }
+
     /// Under the anchor, or over it when it fits only there. One that fits
     /// the window but neither side moves up over its anchor, all of it in
     /// sight, unless ``keepAnchorClear``; one taller than the window, or kept

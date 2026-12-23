@@ -41,7 +41,7 @@ DropdownField {
     text: field._said.length ? field._said : field.noneText
     placeholder: !field._said.length
     open: menu.visible
-    onClicked: menu.visible ? menu.close() : menu.openAt()
+    onClicked: menu.toggle()
 
     AppMenu {
         id: menu

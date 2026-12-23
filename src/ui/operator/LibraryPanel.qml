@@ -221,10 +221,8 @@ Item {
                             const choices = root.activeTab.createChoices
                             if (choices.length === 1 && !root.activeTab.offersNewFolder)
                                 root.activeTab.createChosen(choices[0].id)
-                            else if (createMenu.visible)
-                                createMenu.close()
                             else
-                                createMenu.openAt()
+                                createMenu.toggle()
                         }
 
                         // The tab's ways to create (a new song, or one
@@ -272,10 +270,8 @@ Item {
                             const choices = root.activeTab.exportChoices
                             if (choices.length === 1)
                                 root.activeTab.exportChosen(choices[0].id)
-                            else if (exportMenu.visible)
-                                exportMenu.close()
                             else
-                                exportMenu.openAt()
+                                exportMenu.toggle()
                         }
 
                         // The tab's ways to export what is selected (songs

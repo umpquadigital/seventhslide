@@ -335,10 +335,7 @@ Item {
 
                 onClicked: {
                     stripWrap.column.interacted()
-                    if (moreMenu.opened)
-                        moreMenu.close()
-                    else
-                        moreMenu.openAt()
+                    moreMenu.toggle()
                 }
             }
 

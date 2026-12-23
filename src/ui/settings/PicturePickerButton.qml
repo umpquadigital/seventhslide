@@ -30,8 +30,8 @@ AppButton {
     splitMenu: true
     menuOpen: menu.visible
     minWidth: Style.controlH
-    onClicked: menu.visible ? menu.close() : menu.openAt()
-    onMenuClicked: menu.visible ? menu.close() : menu.openAt()
+    onClicked: menu.toggle()
+    onMenuClicked: menu.toggle()
 
     Avatar {
         x: Math.round((Style.controlH - width) / 2)

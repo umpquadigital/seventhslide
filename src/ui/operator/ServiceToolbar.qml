@@ -111,7 +111,7 @@ Rectangle {
             icon: "more"
             hint: qsTr("More")
             enabled: svcToolbar.panel.serviceOpen
-            onClicked: svcAddMenu.visible ? svcAddMenu.close() : svcAddMenu.openAt()
+            onClicked: svcAddMenu.toggle()
 
             AppMenu {
                 id: svcAddMenu

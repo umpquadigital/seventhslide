@@ -376,10 +376,7 @@ LibraryTab {
                 onPressed: tab.interacted()
                 onClicked: {
                     tab.suggestions = []
-                    if (menu.visible)
-                        menu.close()
-                    else
-                        menu.openAt()
+                    menu.toggle()
                 }
             }
 
