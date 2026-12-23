@@ -62,21 +62,6 @@ namespace {
     return a == "top";
 }
 
-[[nodiscard]] layout::FontStyle make_style(std::string_view family,
-                                           double size_px,
-                                           bool bold,
-                                           bool italic,
-                                           double letter_spacing = 0.0)
-{
-    layout::FontStyle st;
-    st.family = std::string(family);
-    st.size_px = size_px > 0.0 ? size_px : 1.0;
-    st.bold = bold;
-    st.italic = italic;
-    st.letter_spacing = letter_spacing;
-    return st;
-}
-
 /// ``style`` as a paint font: the shared face cache when there is one, else a
 /// plain QFont with the same request.
 [[nodiscard]] layout::ResolvedQtFont resolve_span_font(const layout::QtFontFaces* faces,
@@ -378,8 +363,8 @@ void draw_runs(QPainter& painter,
                const layout::QtFontFaces* faces,
                const layout::FontStyle& box,
                const QColor& color,
-               const canvas::TextOutline* outline = nullptr,
-               bool underline = false)
+               const canvas::TextOutline* outline,
+               bool underline)
 {
     for (std::size_t i = 0; i < runs.size(); ++i) {
         const auto& span = runs[i];
@@ -401,8 +386,8 @@ void draw_chord_line(QPainter& painter,
                      const layout::QtFontFaces* faces,
                      const layout::FontStyle& lyric_box,
                      const QColor& lyric_color,
-                     const canvas::TextOutline* outline = nullptr,
-                     bool underline = false)
+                     const canvas::TextOutline* outline,
+                     bool underline)
 {
     const auto chord_face = resolve_span_font(faces, layout::chord_font(lyric_box, style));
     const QColor chord_color =
@@ -475,13 +460,10 @@ void draw_chord_line(QPainter& painter,
 void paint_text_content_live(QPainter& painter,
                              const scene::SceneTextContent& text,
                              const layout::QtFontFaces* faces,
-                             const QImage* fill_picture = nullptr)
+                             const QImage* picture)
 {
     const auto& box = text.box;
     const QRectF inner(box.x, box.y, box.width, box.height);
-    if (inner.width() <= 0 || inner.height() <= 0) {
-        return;
-    }
 
     // A built frame carries every line's metrics; anything else is measured
     // here, the same way.
@@ -520,7 +502,7 @@ void paint_text_content_live(QPainter& painter,
                                         -std::max(0.0, box.margins.top),
                                         std::max(0.0, box.margins.right),
                                         std::max(0.0, box.margins.bottom));
-    paint_rect_frame(painter, outer, box.fill, box.line, box.effects, fill_picture);
+    paint_rect_frame(painter, outer, box.fill, box.line, box.effects, picture);
 
     const QColor box_color = css_color_or(box.color, QColor(Qt::white));
     const canvas::TextOutline* outline =
@@ -599,9 +581,11 @@ void paint_overlay_box_live(QPainter& painter,
     const QColor color = css_color_or(box.font_color, QColor(Qt::white));
     // Box bold and italic are already on the runs; fitting the box may have
     // scaled the type (the runs carry their own sizes, scaled with it).
-    auto base = make_style(box.font_family, box.font_size * laid_out.font_scale, false, false,
-                           box.letter_spacing * laid_out.font_scale);
-    base.text_case = box.text_case;
+    const double size_px = box.font_size * laid_out.font_scale;
+    const layout::FontStyle base{.family = box.font_family,
+                                 .size_px = size_px > 0.0 ? size_px : 1.0,
+                                 .letter_spacing = box.letter_spacing * laid_out.font_scale,
+                                 .text_case = box.text_case};
 
     double top = rect.top();
     if (is_bottom_align(box.vertical_align)) {
@@ -675,10 +659,7 @@ void paint_text_content(QPainter& painter,
         return;
     }
     const QRectF box_rect = body_bounds(text.box);
-    QImage picture;
-    if (const auto url = canvas::fill_picture_url(text.box.fill); url && ctx.cache != nullptr) {
-        picture = ctx.cache->get(*url);
-    }
+    const QImage picture = fill_picture(text.box.fill, ctx);
     draw_element(painter, ctx.rasters, text, ElementInputs{ctx.faces, picture.cacheKey()},
                  clipped_to(box_rect),
                  [&](QPainter& p) { paint_text_content_live(p, text, ctx.faces, &picture); });
