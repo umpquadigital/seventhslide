@@ -1,18 +1,6 @@
 # SeventhSlide as a server, run by systemd (docs/SERVER.md, "Running as a
 # service"). The deb and the rpm install it, off; installing either restarts
 # it when it runs, so it runs the version installed.
-#
-#   sudo useradd --system --home-dir /var/lib/seventhslide-server --shell /usr/sbin/nologin seventhslide
-#   sudo systemctl enable --now seventhslide-server
-#
-# So the commands find its data folder (as server.json beside this file says):
-#
-#   sudo mkdir -p /etc/seventhslide
-#   echo '{"data": "/var/lib/seventhslide-server"}' | sudo tee /etc/seventhslide/server.json
-#
-# The settings screen and the commands run as the same user:
-#
-#   sudo -u seventhslide seventhslide --server config
 
 [Unit]
 Description=SeventhSlide server: keeps synced libraries and passes them between computers
