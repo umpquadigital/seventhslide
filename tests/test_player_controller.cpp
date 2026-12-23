@@ -143,15 +143,3 @@ TEST_CASE("PlayerController apply_build_result syncs indices and resets the curs
     p.apply_build_result(built);
     REQUIRE(p.line_cursor() == 0);
 }
-
-TEST_CASE("slide_for_line is bounds-safe", "[session]")
-{
-    OutputNavState oc;
-    oc.line_to_slide = {2, 3};
-    REQUIRE(PlayerController::slide_for_line(oc, 0) == 2);
-    REQUIRE(PlayerController::slide_for_line(oc, 1) == 3);
-    REQUIRE(PlayerController::slide_for_line(oc, 2) == 0);
-    REQUIRE(PlayerController::slide_for_line(oc, -1) == 0);
-    OutputNavState empty;
-    REQUIRE(PlayerController::slide_for_line(empty, 0) == 0);
-}

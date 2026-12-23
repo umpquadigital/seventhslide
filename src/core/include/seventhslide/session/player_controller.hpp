@@ -73,9 +73,6 @@ public:
     /// an empty id).
     [[nodiscard]] const OutputNavState* find_output(std::string_view output_id) const noexcept;
 
-    /// Slide index for ``line``, or 0 if out of range / empty map.
-    [[nodiscard]] static int slide_for_line(const OutputNavState& oc, int line) noexcept;
-
     /// Next line where any output's slide differs from ``start`` (dir +/-1), or nullopt.
     [[nodiscard]] std::optional<int> find_next_change_line(int start, int direction) const;
 
@@ -127,7 +124,7 @@ private:
     /// says; one whose slide stays keeps its step.
     void move_to(int line, Arrive arrive);
     /// ``oc``'s slide on ``line``: its map's, or where it is when its map
-    /// does not reach the line (as ``set_line_cursor`` leaves it).
+    /// does not reach the line.
     [[nodiscard]] static int slide_at(const OutputNavState& oc, int line) noexcept;
     [[nodiscard]] static int steps_of(const OutputNavState& oc, int slide) noexcept;
 
