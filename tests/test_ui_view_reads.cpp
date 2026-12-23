@@ -1169,7 +1169,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     QTest::keyClick(ui.window(), Qt::Key_Down);
     CHECK(menu->property("cursor").toInt() == -1);
     CHECK(visible_text_under(chips, QStringLiteral("Clear")) == nullptr);
-    call(state, "clearTags");
+    state->setProperty("filterTags", QStringList{});
     QTest::qWait(30);
     CHECK(menu->property("visible").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Down);
@@ -1183,7 +1183,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
         5000));
     CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
     CHECK(menu->property("cursor").toInt() == -1);
-    call(state, "clearTags");
+    state->setProperty("filterTags", QStringList{});
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
     CHECK_FALSE(menu->property("visible").toBool());
@@ -1192,7 +1192,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     CHECK(state->property("filterTags").toStringList().isEmpty());
     call(state, "toggleTag", QStringLiteral("easter"));
     CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
-    call(state, "clearTags");
+    state->setProperty("filterTags", QStringList{});
     call(state, "toggleTag", QStringLiteral("Easter"));
     REQUIRE(wait_until(
         [&] {

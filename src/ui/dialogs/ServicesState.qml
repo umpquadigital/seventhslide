@@ -109,11 +109,6 @@ QtObject {
             state.filterTags = state.filterTags.concat([String(inUse.name)])
     }
 
-    /// Every service again, whatever its tags.
-    function clearTags() {
-        state.filterTags = []
-    }
-
     /// Order by ``key``: again, the other way. Names go A to Z first,
     /// dates newest first.
     function sortBy(key) {
