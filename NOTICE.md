@@ -80,6 +80,7 @@ notices.
 | Project Nayuki's QR Code generator | MIT |
 | miniaudio | Public domain (Unlicense) or MIT-0 |
 | The shipped fonts (`third_party/fonts`) | SIL Open Font License 1.1 |
+| The shipped Bibles (`third_party/bibles`): King James Version, American Standard Version, Berean Standard Bible | Public domain |
 
 ### Downloaded during the build
 
