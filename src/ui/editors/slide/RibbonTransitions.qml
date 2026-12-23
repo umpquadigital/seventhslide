@@ -28,10 +28,17 @@ Row {
         { value: "cover", label: qsTr("Cover") },
         { value: "reveal", label: qsTr("Reveal") }
     ]
-    readonly property var directions: TransitionKinds.directions
-    /// Whether ``type`` moves, and so has a side it comes from.
-    function moves(type) {
-        return TransitionKinds.moves(type)
+    /// Set the slide's transition to what it is with ``changes`` ({type, ms, all, direction}).
+    function setSlide(changes) {
+        const t = Object.assign({ type: String(tab.bg.slide_transition_type),
+                                  ms: Number(tab.bg.slide_transition_ms), all: false,
+                                  direction: String(tab.bg.slide_transition_direction) }, changes)
+        tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(t.type, t.ms, t.all, t.direction))
+    }
+    /// Set the context's transition to what it is with ``changes`` ({type, ms, direction}).
+    function setContext(changes) {
+        const t = Object.assign({}, tab.dialog.contextTransition, changes)
+        tab.dialog.setContextTransition(String(t.type), Number(t.ms), String(t.direction))
     }
     spacing: 0
     height: parent ? parent.height : implicitHeight
@@ -47,11 +54,7 @@ Row {
                 objectName: "ribbonSlideTransition"
                 options: tab.gallery
                 value: String(tab.bg.slide_transition_type)
-                onPicked: function (v) {
-                    tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(
-                                          v, Number(tab.bg.slide_transition_ms), false,
-                                          String(tab.bg.slide_transition_direction)))
-                }
+                onPicked: v => tab.setSlide({ type: v })
             }
         ]
     }
@@ -63,26 +66,18 @@ Row {
                 objectName: "ribbonSlideTransitionMs"
                 enabled: String(tab.bg.slide_transition_type) !== "cut"
                 value: Number(tab.bg.slide_transition_ms)
-                onCommit: function (n) {
-                    tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(
-                                          String(tab.bg.slide_transition_type), n, false,
-                                          String(tab.bg.slide_transition_direction)))
-                }
+                onCommit: n => tab.setSlide({ ms: n })
             }
         ]
         row2: [
             RibbonDropdown {
                 objectName: "ribbonSlideDirection"
                 label: qsTr("Direction")
-                enabled: tab.moves(tab.bg.slide_transition_type)
+                enabled: TransitionKinds.moves(tab.bg.slide_transition_type)
                 fieldWidth: 114
-                options: tab.directions
+                options: TransitionKinds.directions
                 value: String(tab.bg.slide_transition_direction)
-                onPicked: function (v) {
-                    tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(
-                                          String(tab.bg.slide_transition_type),
-                                          Number(tab.bg.slide_transition_ms), false, v))
-                }
+                onPicked: v => tab.setSlide({ direction: v })
             }
         ]
     }
@@ -120,10 +115,7 @@ Row {
             RibbonButton {
                 objectName: "ribbonSlideTransitionAll"
                 label: qsTr("Apply to all")
-                onClicked: tab.dialog.report(tab.dialog.edit.slides.setSlideTransition(
-                                                 String(tab.bg.slide_transition_type),
-                                                 Number(tab.bg.slide_transition_ms), true,
-                                                 String(tab.bg.slide_transition_direction)))
+                onClicked: tab.setSlide({ all: true })
             }
         ]
     }
@@ -138,11 +130,7 @@ Row {
                 objectName: "ribbonSlideChange"
                 options: tab.gallery
                 value: String(tab.dialog.contextTransition.type)
-                onPicked: function (v) {
-                    tab.dialog.setContextTransition(
-                        v, Number(tab.dialog.contextTransition.ms),
-                        String(tab.dialog.contextTransition.direction))
-                }
+                onPicked: v => tab.setContext({ type: v })
             }
         ]
     }
@@ -155,26 +143,18 @@ Row {
                 objectName: "ribbonSlideChangeMs"
                 enabled: tab.dialog.contextTransition.type !== "cut"
                 value: Number(tab.dialog.contextTransition.ms)
-                onCommit: function (n) {
-                    tab.dialog.setContextTransition(
-                        String(tab.dialog.contextTransition.type), n,
-                        String(tab.dialog.contextTransition.direction))
-                }
+                onCommit: n => tab.setContext({ ms: n })
             }
         ]
         row2: [
             RibbonDropdown {
                 objectName: "ribbonSlideChangeDirection"
                 label: qsTr("Direction")
-                enabled: tab.moves(tab.dialog.contextTransition.type)
+                enabled: TransitionKinds.moves(tab.dialog.contextTransition.type)
                 fieldWidth: 120
-                options: tab.directions
+                options: TransitionKinds.directions
                 value: String(tab.dialog.contextTransition.direction)
-                onPicked: function (v) {
-                    tab.dialog.setContextTransition(
-                        String(tab.dialog.contextTransition.type),
-                        Number(tab.dialog.contextTransition.ms), v)
-                }
+                onPicked: v => tab.setContext({ direction: v })
             }
         ]
     }
