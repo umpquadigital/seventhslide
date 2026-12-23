@@ -53,7 +53,7 @@ export function resetFollow() {
 }
 
 export function renderLive() {
-  const s = state.session || {};
+  const s = state.session;
   $('mobileNavTitle').textContent = s.currentTitle || 'Controller';
 
   const blank = globalBlank();
@@ -83,7 +83,7 @@ const BLANK_BUTTONS = ['btnBlank', 'btnBlankVideo', 'btnBlankWeb'];
 const FREEZE_BUTTONS = ['btnFreeze', 'btnFreezeVideo', 'btnFreezeWeb'];
 
 function renderVideoBar() {
-  const s = state.session || {};
+  const s = state.session;
   $('videoBar').hidden = !s.mediaTransport;
   if (!s.mediaTransport) return;
   $('videoPos').textContent = clock(s.videoPositionSec);
@@ -119,7 +119,7 @@ function patchAdvance(fields) {
 /* Next or previous (``dir``) through what is live. On lines, the line it
    goes to shows at once: the server sends where each line goes. */
 function step(dir) {
-  const s = state.session || {};
+  const s = state.session;
   // A build step on the slide: the line stays, so there is nothing to guess.
   const stepping = dir > 0 ? (s.stepCursor || 0) + 1 < (s.totalSteps || 1)
     : (s.stepCursor || 0) > 0;

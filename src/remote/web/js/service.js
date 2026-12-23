@@ -27,16 +27,16 @@ const TYPE_GLYPH = {
 /* The rundown is named for the service, which the page does not show in
    words: a screen reader says it. */
 function nameRundown() {
-  const s = state.session || {};
+  const s = state.session;
   const name = s.openServiceId > 0 && s.openServiceName;
   $('serviceItems').setAttribute('aria-label', name || 'Service');
 }
 
 export function patchServiceChrome() {
-  const s = state.session || {};
+  const s = state.session;
   nameRundown();
   const liveIndex = s.serviceItemIndex;
-  const imgIndex = (state.images && state.images.active) ? state.images.index : -1;
+  const imgIndex = state.images.active ? state.images.index : -1;
   for (const row of $('serviceItems').querySelectorAll('[data-idx]')) {
     const idx = Number(row.dataset.idx);
     if (row.dataset.imageIndex !== undefined) {
@@ -51,7 +51,7 @@ export function patchServiceChrome() {
 export function renderService() {
   nameRundown();
   const list = $('serviceItems');
-  const items = (state.service && state.service.items) || [];
+  const { items } = state.service;
   const liveIndex = state.session.serviceItemIndex;
   list.textContent = '';
 
@@ -98,7 +98,7 @@ export function renderService() {
     row.appendChild(el('span', 'row-title', item.title || item.itemType));
     if (pictures.length) row.appendChild(el('span', 'row-sub', String(pictures.length)));
     if (linked) row.appendChild(glyph('chain', 'svc-mark'));
-    if (item.stackId && state.stacks && state.stacks.showStackTabs) {
+    if (item.stackId && state.stacks.showStackTabs) {
       const badge = stackBadge(item);
       if (badge) row.appendChild(badge);
     }
@@ -110,7 +110,7 @@ export function renderService() {
         const child = el('div', 'list-item svc-picture');
         child.dataset.idx = String(index);
         child.dataset.imageIndex = String(ii);
-        if (isLive && state.images && state.images.index === ii) child.classList.add('playing');
+        if (isLive && state.images.index === ii) child.classList.add('playing');
         const thumb = picture(`/api/thumb/images/${encodeURIComponent(fn)}?w=160`);
         thumb.loading = 'lazy';
         child.append(el('span', 'row-sub', `${ii + 1}/${pictures.length}`), thumb,
@@ -125,8 +125,7 @@ export function renderService() {
 }
 
 function stackBadge(item) {
-  const defs = (state.stacks && state.stacks.defs) || [];
-  const def = defs.find((d) => d.id === item.stackId);
+  const def = state.stacks.defs.find((d) => d.id === item.stackId);
   const url = def && def.iconUrl;
   if (!url) return null;
   return picture(url, 'svc-mark-img');

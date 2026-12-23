@@ -35,9 +35,9 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   // newer one takes its place.
   const pictureSwap = { at: -Infinity, timer: 0, img: null, src: '' };
 
-  function session() { return sections().session || {}; }
-  function lines() { return sections().lines || {}; }
-  function images() { return sections().images || {}; }
+  function session() { return sections().session; }
+  function lines() { return sections().lines; }
+  function images() { return sections().images; }
 
   function command(name, args) {
     send(name, Object.assign({}, args, sideArgs));
@@ -63,7 +63,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
      Preview's is its current slide on its own deck. */
   function pictureUrl(kind) {
     const s = session();
-    const out = (state.session || {}).primaryOutputId;
+    const out = state.session.primaryOutputId;
     if (!out || !s.hasBuild) return '';
     const rev = s.previewRevision || 0;
     if (!cued) return `/api/preview/${encodeURIComponent(out)}?w=640&r=${state.boot}-${kind}-${rev}`;
@@ -170,17 +170,12 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     }
   }
 
-  function slideMaps() {
-    const l = lines();
-    return Array.isArray(l.slideMaps) ? l.slideMaps : [];
-  }
-
   function slidesAtLine(line) {
-    return slideMaps().map((m) => (m && m[line] !== undefined ? m[line] : 0));
+    return lines().slideMaps.map((m) => (m && m[line] !== undefined ? m[line] : 0));
   }
 
   function currentSlides() {
-    if (cursor() !== session().lineCursor && slideMaps().length) return slidesAtLine(cursor());
+    if (cursor() !== session().lineCursor && lines().slideMaps.length) return slidesAtLine(cursor());
     return session().outputSlides || [];
   }
 
@@ -229,7 +224,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function renderLineMap() {
-    const rows = lines().rows || [];
+    const { rows } = lines();
     const active = cursor();
     if (!rows.length) {
       renderMark();
@@ -305,7 +300,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
 
   function renderImageGallery() {
     const pl = images();
-    const files = pl.images || [];
+    const files = pl.images;
     if (!files.length) {
       if (setMode('empty')) box.replaceChildren(emptyNote('No images'));
       return;
@@ -327,10 +322,10 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function renderFreeformGallery() {
-    const rows = lines().rows || [];
+    const { rows } = lines();
     const active = cursor();
     const s = session();
-    const out = (state.session || {}).primaryOutputId;
+    const out = state.session.primaryOutputId;
     if (!rows.length || !out) {
       renderLineMap();
       return;

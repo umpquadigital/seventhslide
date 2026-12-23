@@ -1,13 +1,13 @@
 // The stack tabs above the controller, and "+N more" when they do not fit.
 
 import { $, el, glyph, picture } from './dom.js';
-import { state } from './state.js';
+import { isAdvancing, state } from './state.js';
 import { send } from './connection.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 export function renderStackTabs() {
   const nav = $('stackTabs');
-  const occupied = (state.stacks && state.stacks.occupied) || [];
+  const { occupied } = state.stacks;
   // A tab for each stack with something live or cued, from the first, as the
   // console's strip.
   if (!occupied.length) {
@@ -17,7 +17,6 @@ export function renderStackTabs() {
     return;
   }
   nav.hidden = false;
-  const advancing = new Set((state.session && state.session.advancingStackIds) || []);
   const focused = state.stacks.focusedStackId;
   const wanted = new Set(occupied.map((s) => s.id));
   const existing = new Map(
@@ -64,7 +63,7 @@ export function renderStackTabs() {
       name.firstChild.textContent = label;
     }
 
-    showDot(btn, 'adv-dot', advancing.has(stack.id));
+    showDot(btn, 'adv-dot', isAdvancing(stack.id));
     next.push(btn);
   }
   for (const [id, el] of existing) {
@@ -131,7 +130,7 @@ function layoutStackTabs() {
     return;
   }
 
-  const occupied = (state.stacks && state.stacks.occupied) || [];
+  const { occupied } = state.stacks;
   const focusedId = state.stacks.focusedStackId;
   const focused = stackOverflowIds.includes(focusedId)
     ? occupied.find((s) => s.id === focusedId) : null;
@@ -140,17 +139,15 @@ function layoutStackTabs() {
   $('stackMoreLabel').textContent = `+${stackOverflowIds.length} more`;
 
   // What the stacks behind it say on their tabs: advancing.
-  const advancing = new Set((state.session && state.session.advancingStackIds) || []);
-  showDot(btn, 'adv-dot', stackOverflowIds.some((id) => advancing.has(id)));
+  showDot(btn, 'adv-dot', stackOverflowIds.some(isAdvancing));
   if (menuOpen($('stackMoreMenu'))) fillStackMoreMenu();
 }
 
 function fillStackMoreMenu() {
   const menu = $('stackMoreMenu');
   menu.textContent = '';
-  const occupied = (state.stacks && state.stacks.occupied) || [];
-  const focusedId = state.stacks && state.stacks.focusedStackId;
-  const advancing = new Set((state.session && state.session.advancingStackIds) || []);
+  const { occupied } = state.stacks;
+  const focusedId = state.stacks.focusedStackId;
   for (const id of stackOverflowIds) {
     const stack = occupied.find((s) => s.id === id);
     if (!stack) continue;
@@ -161,7 +158,7 @@ function fillStackMoreMenu() {
     const iconUrl = chosen ? stack.iconUrlActive : stack.iconUrlIdle;
     item.append(iconUrl ? picture(iconUrl) : glyph('layers'),
       el('span', 'menu-label', stack.name || stack.id));
-    if (advancing.has(id)) item.appendChild(el('span', 'menu-tag', 'Auto'));
+    if (isAdvancing(id)) item.appendChild(el('span', 'menu-tag', 'Auto'));
     if (stack.cued) item.appendChild(el('span', 'menu-tag', 'Cued'));
     if (stack.blank) item.appendChild(el('span', 'menu-tag is-blank', 'Blank'));
     if (stack.frozen) item.appendChild(el('span', 'menu-tag is-frozen', 'Frozen'));
