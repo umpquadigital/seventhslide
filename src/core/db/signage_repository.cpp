@@ -690,29 +690,21 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
     }
     Transaction tx(db_);
     // Each row kept as it is when it is unchanged, so only what changed syncs.
-    {
-        auto q = exec(db_,
-                      QStringLiteral("SELECT r.destination, o.uid FROM signage_routes r "
-                                     "JOIN signage_outputs o ON o.id = r.output_id "
-                                     "WHERE r.program_id = ? AND r.machine_id = ?"),
-                      {static_cast<qint64>(program_id), sql_text(machine_id)}, "load a program's routes");
-        std::vector<std::string> gone;
-        while (q.next()) {
-            const auto destination = q.value(0).toString().toStdString();
-            if (!routes.contains(destination)) {
-                gone.push_back(destination);
-            }
+    std::vector<std::string> gone;
+    for (const auto& [destination, output] : load_routes(program_id, machine_id)) {
+        if (!routes.contains(destination)) {
+            gone.push_back(destination);
         }
-        if (!gone.empty()) {
-            auto clear = prepare(db_,
-                                 QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? "
-                                                "AND machine_id = ? AND destination = ?"),
-                                 "clear a program's route");
-            for (const auto& destination : gone) {
-                exec(clear,
-                     {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination)},
-                     "clear a program's route");
-            }
+    }
+    if (!gone.empty()) {
+        auto clear = prepare(db_,
+                             QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? "
+                                            "AND machine_id = ? AND destination = ?"),
+                             "clear a program's route");
+        for (const auto& destination : gone) {
+            exec(clear,
+                 {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination)},
+                 "clear a program's route");
         }
     }
     auto set = prepare(db_,
