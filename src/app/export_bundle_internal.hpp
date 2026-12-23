@@ -50,6 +50,10 @@ class PreviewResources;
 
 [[nodiscard]] QByteArray png_bytes(const QImage& image);
 
+/// ``title`` as a file's name, without ``extension`` when it ends in it
+/// ("Bake sale.png" and ".png" give "Bake sale").
+[[nodiscard]] std::string title_stem(std::string_view title, std::string_view extension);
+
 // --- Freeform files and service packages (export_bundle.cpp) ------------------
 
 /// What the files a document names are, read off the library on the GUI

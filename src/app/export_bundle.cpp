@@ -62,17 +62,6 @@ constexpr int k_preview_width = 480;
 
 namespace {
 
-/// ``title`` without ``filename``'s extension when it ends in it, as a name
-/// for a file of the package ("Bake sale.png" -> "Bake sale").
-[[nodiscard]] std::string title_stem(std::string_view title, std::string_view filename)
-{
-    const auto ext = fs::path(std::string(filename)).extension().string();
-    if (!ext.empty() && title.size() > ext.size() && util::iequals(title.substr(title.size() - ext.size()), ext)) {
-        title.remove_suffix(ext.size());
-    }
-    return util::portable_file_name(title, "Untitled");
-}
-
 /// Where the file ``ref`` (a library file's name, a document's own file, or
 /// a ``/static/...`` URL) is, what it is called, and its place as sync names
 /// it (``images/<name>``, ``freeform_media/<owner>/<name>``). Its path is left empty when it is not on this
@@ -378,7 +367,7 @@ namespace {
     case model::ContentKind::Audio: {
         const auto filename = text("filename");
         if (const auto path = loose.here(media_kind_of(row.kind), filename)) {
-            row.files = {loose.add(*path, place, title_stem(row.title, filename))};
+            row.files = {loose.add(*path, place, title_stem(row.title, fs::path(filename).extension().string()))};
         } else {
             // The row goes all the same, without its file.
             job.notes.push_back(
@@ -414,7 +403,9 @@ namespace {
             }
             const auto title_it = job.media.picture_titles.find(filename);
             const auto title = title_it != job.media.picture_titles.end() ? title_it->second : filename;
-            row.files.push_back(loose.add(*path, place, title_stem(title, filename), folder, i + 1, count));
+            row.files.push_back(loose.add(*path, place,
+                                          title_stem(title, fs::path(filename).extension().string()),
+                                          folder, i + 1, count));
         }
         if (missing > 0) {
             job.notes.push_back(ExportController::tr("%n of the %1 pictures of “%2” are not on this computer, so they are not in "

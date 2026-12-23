@@ -45,6 +45,7 @@
 #include <QVariantMap>
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -66,11 +67,22 @@ class PreviewResources;
 /// worker thread.
 class ExportProgress {
 public:
-    virtual ~ExportProgress() = default;
+    /// Stopped once ``cancelled`` is true; ``post`` takes what is reported,
+    /// on the thread that reports it.
+    ExportProgress(std::shared_ptr<std::atomic<bool>> cancelled, std::function<void(double)> post);
+
     /// The export was cancelled: stop at the next file or slide.
-    [[nodiscard]] virtual bool stopped() const = 0;
-    /// ``fraction`` (0 to 1) of the export is done. Cheap to call often.
-    virtual void report(double fraction) const = 0;
+    [[nodiscard]] bool stopped() const { return cancelled_->load(); }
+    /// ``fraction`` (0 to 1) of the export is done. Cheap to call often: it
+    /// is passed on at most every ``k_interval``, and always at the end.
+    void report(double fraction) const;
+
+private:
+    static constexpr std::chrono::milliseconds k_interval{100};
+
+    std::shared_ptr<std::atomic<bool>> cancelled_;
+    std::function<void(double)> post_;
+    mutable std::chrono::steady_clock::time_point last_{};
 };
 
 /// What an export did: ``count`` files or images written, ``skipped``
