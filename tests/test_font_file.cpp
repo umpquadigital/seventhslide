@@ -362,6 +362,16 @@ TEST_CASE("A font's names are its English ones, wherever they are in the table",
     CHECK(family_of({{k_mac, 0, 0, 1, "Mac Name"}}) == "Mac Name");
 }
 
+TEST_CASE("A font's name keeps the characters beyond the basic plane", "[fonts]")
+{
+    // U+20000 as UTF-16BE: a surrogate pair.
+    const auto family = utf16be("Foo ") + std::string("\xD8\x40\xDC\x00", 4);
+    const auto read = read_font_file(
+        with_names(fixture("SSFixtureSans-Regular.ttf"), {{k_windows, 1, k_us_english, 1, family}}));
+    REQUIRE(read.faces.size() == 1);
+    CHECK(read.faces.front().family == "Foo \xF0\xA0\x80\x80");
+}
+
 TEST_CASE("A style says bold and italic however it is written, and the family the rest",
           "[fonts]")
 {
