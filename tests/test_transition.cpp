@@ -99,4 +99,8 @@ TEST_CASE("A moving transition has a direction", "[model][transition]")
     // Both pictures stay whole; the motion is where each is.
     REQUIRE(seventhslide::model::blend_at(TransitionType::Push, 0.3).outgoing == 1.0);
     REQUIRE(seventhslide::model::blend_at(TransitionType::Zoom, 0.3).incoming == 0.3);
+    // What stays where it is fades instead.
+    REQUIRE(seventhslide::model::still_blend_at(TransitionType::Push, 0.3).outgoing == 0.7);
+    REQUIRE(seventhslide::model::still_blend_at(TransitionType::Push, 0.3).incoming == 0.3);
+    REQUIRE(seventhslide::model::still_blend_at(TransitionType::FadeThroughBlack, 0.25).outgoing == 0.5);
 }

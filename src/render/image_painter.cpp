@@ -519,8 +519,7 @@ void paint_object_change(QPainter& painter,
     }
     // An object fades where it is; a slide that moves carries its objects
     // with it (the compositor's).
-    const auto blend = model::blend_at(
-        model::transition_moves(spec.type) ? model::TransitionType::Fade : spec.type, progress);
+    const auto blend = model::still_blend_at(spec.type, progress);
     if (out && blend.outgoing > 0.0) {
         painter.save();
         painter.setOpacity(painter.opacity() * blend.outgoing);
