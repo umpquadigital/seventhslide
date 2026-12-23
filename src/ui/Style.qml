@@ -209,7 +209,6 @@ QtObject {
         return hovered ? style.panelRowHover : style.panelRow
     }
     readonly property color dialogControlBorder: style.controlEdge
-    readonly property color dialogControlBorderHover: style.controlEdgeHover
     /// Title ink on dialog cards - a step brighter than body text.
     readonly property color dialogTitle: "#ffffff"
 
@@ -365,8 +364,6 @@ QtObject {
     }
     /// The shadow round a stacked window or dialog (ModalShadow).
     readonly property color shadow: "#000000"
-    /// Behind a colour swatch.
-    readonly property color swatchWell: "#3a3a3a"
     /// Section rules and divider lines.
     readonly property color rule: "#3a3a3a"
 

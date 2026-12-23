@@ -3,12 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import SeventhSlide
-import "../js/RowLabels.js" as RowLabels
 
-// Shared HTML hex field + clickable swatch that opens a GUI color picker.
-// Used by Freeform and the text / background theme designers.
+// The colour picker's card, opened by a RibbonSwatch (``openDialog``).
 //
-// The picker is an in-window overlay (same pattern as AppDialog), not
+// It is an in-window overlay (same pattern as AppDialog), not
 // QtQuick.Dialogs.ColorDialog. That type's native GTK helper is WindowModal
 // and regularly fails to map on QGuiApplication + Wayland/GTK - the operator
 // UI then looks frozen because the grab is held by a dialog that never
@@ -53,11 +51,8 @@ Item {
     id: root
 
     property string value: "#ffffff"
-    property string placeholder: ""
-    property int fieldWidth: 78
-    property int controlHeight: 26
     property string dialogTitle: qsTr("Select color")
-    /// What the card opens under; the picker's own swatch when unset.
+    /// What the card opens under; the picker itself when unset.
     property Item anchorItem: null
     /// Offer an opacity slider. A translucent pick is written ``#aarrggbb``;
     /// without one the pick is opaque.
@@ -65,21 +60,15 @@ Item {
 
     signal edited(string value)
 
-    readonly property int gap: 4
-    readonly property string liveValue: fieldInput.activeFocus ? fieldInput.text : root.value
     readonly property color previewColor: {
-        const hex = CssColor.canonical(root.liveValue)
+        const hex = CssColor.canonical(root.value)
         return hex.length ? hex : Qt.rgba(0, 0, 0, 0)
     }
-
-    implicitWidth: root.fieldWidth + root.gap + root.controlHeight
-    implicitHeight: root.controlHeight
-    opacity: enabled ? 1 : 0.4
 
     function openDialog() {
         if (!root.enabled)
             return
-        const typed = CssColor.canonical(root.liveValue)
+        const typed = CssColor.canonical(root.value)
         sheet.loadColor(typed.length ? typed : "#ffffff")
         sheet.focusBefore = root.Window.activeFocusItem
         sheet.open = true
@@ -93,9 +82,7 @@ Item {
     }
 
     function commitHex(c) {
-        const hex = root.toHtmlHex(c)
-        fieldInput.text = hex
-        root.edited(hex)
+        root.edited(root.toHtmlHex(c))
     }
 
     /// ``c`` as CSS: ``#rrggbb``, or ``#aarrggbb`` when it is translucent and
@@ -121,7 +108,7 @@ Item {
         readonly property int rows: Math.max(1, Math.ceil(board.height / board.cell))
         clip: true
         Repeater {
-            // None while it is not shown: a picker hidden behind a swatch.
+            // None while it is not shown.
             model: board.visible ? board.columns * board.rows : 0
             Rectangle {
                 id: square
@@ -133,114 +120,6 @@ Item {
                 width: board.cell
                 height: board.cell
                 color: (square.column + square.row) % 2 === 0 ? Style.checkerLight : Style.checkerDark
-            }
-        }
-    }
-
-    Row {
-        spacing: root.gap
-        height: root.controlHeight
-
-        Rectangle {
-            id: fieldBox
-            width: root.fieldWidth
-            height: root.controlHeight
-            radius: Style.radiusSmall
-            color: Style.dialogField
-            border.color: fieldInput.activeFocus ? Style.accent
-                        : (fieldHover.containsMouse ? Style.dialogControlBorderHover
-                                                    : Style.dialogControlBorder)
-
-            TextInput {
-                id: fieldInput
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                verticalAlignment: TextInput.AlignVCenter
-                topPadding: 0
-                bottomPadding: 0
-                color: Style.text
-                font.pixelSize: Style.fontUi
-                selectByMouse: true
-                clip: true
-                enabled: root.enabled
-                activeFocusOnTab: Modals.tabReaches(fieldInput)
-                Binding on text {
-                    when: !fieldInput.activeFocus
-                    value: root.value
-                    restoreMode: Binding.RestoreNone
-                }
-                onEditingFinished: {
-                    const stored = CssColor.canonical(text)
-                    if (!stored.length) {
-                        fieldInput.text = root.value
-                        return
-                    }
-                    fieldInput.text = stored
-                    if (stored !== String(root.value))
-                        root.edited(stored)
-                }
-            }
-            Text {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                verticalAlignment: Text.AlignVCenter
-                text: root.placeholder
-                color: Style.textFaint
-                font.pixelSize: Style.fontBody
-                visible: !fieldInput.text.length && !fieldInput.activeFocus
-            }
-            MouseArea {
-                id: fieldHover
-                anchors.fill: parent
-                acceptedButtons: Qt.NoButton
-                hoverEnabled: true
-                cursorShape: Qt.IBeamCursor
-            }
-        }
-
-        Rectangle {
-            id: swatch
-            width: root.controlHeight
-            height: root.controlHeight
-            radius: Style.radiusSmall
-            clip: true
-            color: Style.swatchWell
-            border.color: swatchHover.containsMouse ? Style.dialogControlBorderHover
-                                                    : Style.dialogControlBorder
-            Accessible.role: Accessible.Button
-            Accessible.name: RowLabels.of(root) || root.dialogTitle
-            Accessible.focusable: swatch.activeFocusOnTab
-            Accessible.onPressAction: {
-                if (root.enabled)
-                    root.openDialog()
-            }
-            activeFocusOnTab: Modals.tabReaches(swatch)
-            Keys.forwardTo: [swatchRing]
-
-            FocusRing {
-                id: swatchRing
-                onPressed: root.openDialog()
-            }
-            Checkerboard {
-                anchors.fill: parent
-                anchors.margins: 1
-                cell: Math.ceil(width / 2)
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: root.previewColor
-                }
-            }
-
-            MouseArea {
-                id: swatchHover
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: root.enabled
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.openDialog()
             }
         }
     }
@@ -290,7 +169,7 @@ Item {
                 return
             const ci = win.contentItem
             const gap = 6
-            const under = root.anchorItem || swatch
+            const under = root.anchorItem || root
             const p = under.mapToItem(ci, 0, 0)
             let cx = p.x
             let cy = p.y + under.height + gap
