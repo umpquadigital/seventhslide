@@ -8,18 +8,19 @@ QString search_fold(const QString& text)
     QString out;
     out.reserve(decomposed.size());
     bool space = false;
-    for (const QChar ch : decomposed) {
-        if (ch.isMark()) {
+    // By character: one beyond the basic plane is two QChars, neither a letter.
+    for (const char32_t ch : decomposed.toUcs4()) {
+        if (QChar::isMark(ch)) {
             continue;
         }
-        if (ch.isLetterOrNumber()) {
+        if (QChar::isLetterOrNumber(ch)) {
             if (space && !out.isEmpty()) {
                 out.append(QLatin1Char(' '));
             }
             space = false;
-            out.append(ch.toLower());
-        } else if (ch.isSpace() || ch.category() == QChar::Punctuation_Dash
-                   || ch == QLatin1Char('/')) {
+            out.append(QChar::fromUcs4(QChar::toLower(ch)));
+        } else if (QChar::isSpace(ch) || QChar::category(ch) == QChar::Punctuation_Dash
+                   || ch == U'/') {
             space = true;
         }
     }
