@@ -110,16 +110,8 @@ QtObject {
         state.outputName = name
         state.outputId = ""
         state.error.clear()
-        state.tab = startTab
-        if (state.isThemeTab(state.tab))
-            state.kind = state.tab
-        state.selectedId = ""
-        state.resetGalleryBrowse()
         state.loadGeneral()
-        if (state.tab === "destinations")
-            state.destState.loadDestinations()
-        if (state.onThemeTab)
-            state.reloadThemes()
+        state.switchTab(startTab)
         state.open = true
     }
 
@@ -166,29 +158,15 @@ QtObject {
     }
 
     function stackIsEnabled(id) {
-        const all = state.enabledStackIds
-        if (!all || all.length === 0)
-            return true
-        return all.indexOf(id) >= 0
+        return !state.enabledStackIds.length || state.enabledStackIds.includes(id)
     }
 
     function toggleOutputStack(id) {
-        const defs = state.show ? (state.show.stacks.all || []) : []
-        const ids = []
-        for (let i = 0; i < defs.length; ++i)
-            ids.push(defs[i].id)
-        let cur = (state.enabledStackIds && state.enabledStackIds.length)
-                  ? state.enabledStackIds.slice()
-                  : ids.slice()
-        const ix = cur.indexOf(id)
-        if (ix >= 0)
-            cur.splice(ix, 1)
-        else
-            cur.push(id)
-        if (cur.length === ids.length)
-            state.enabledStackIds = []
-        else
-            state.enabledStackIds = cur
+        const ids = state.show ? state.show.stacks.all.map(s => s.id) : []
+        const was = state.enabledStackIds.length ? state.enabledStackIds : ids
+        const now = was.includes(id) ? was.filter(s => s !== id) : was.concat(id)
+        // Every stack is kept as none named.
+        state.enabledStackIds = now.length === ids.length ? [] : now
     }
 
     /// One of the audio fades, as typed.
@@ -227,10 +205,8 @@ QtObject {
     /// settings, however their items were ticked.
     function generalKey() {
         const form = state.generalForm()
-        for (const key of ["enabledStackIds", "disabledContentTypes"]) {
-            if (Array.isArray(form[key]))
-                form[key] = form[key].slice().sort()
-        }
+        for (const key of ["enabledStackIds", "disabledContentTypes"])
+            form[key] = form[key].slice().sort()
         return JSON.stringify(form)
     }
 
@@ -279,17 +255,8 @@ QtObject {
             return
         state.themes = state.show.themes.list(state.outputName, state.kind) || []
         state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
-        if (state.selectedId) {
-            let found = false
-            for (let i = 0; i < state.themes.length; ++i) {
-                if (state.themes[i].id === state.selectedId) {
-                    found = true
-                    break
-                }
-            }
-            if (!found)
-                state.selectedId = ""
-        }
+        if (!state.themes.some(t => t.id === state.selectedId))
+            state.selectedId = ""
     }
 
     function closeGalleryMenus() {
@@ -301,11 +268,8 @@ QtObject {
     }
 
     function selectedThemeName() {
-        for (let i = 0; i < state.themes.length; ++i) {
-            if (state.themes[i].id === state.selectedId)
-                return state.themes[i].name || qsTr("Untitled")
-        }
-        return qsTr("Untitled")
+        const theme = state.themes.find(t => t.id === state.selectedId)
+        return theme && theme.name || qsTr("Untitled")
     }
 
     function createNew() {
