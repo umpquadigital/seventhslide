@@ -14,7 +14,7 @@ MediaBrowserMove {
     entryList: listView
     entryGrid: iconGrid
 
-    // What the list or the icon view says with nothing to show.
+    // What the list or the icon view says with nothing in it.
     component EmptyNote: EmptyListNote {
         x: 16
         // Below the ".." row a folder keeps.
@@ -22,8 +22,9 @@ MediaBrowserMove {
         width: Math.max(0, parent.width - 32)
         topPadding: 24
         z: 1
-        title: root.emptyText
-        hint: root.search.trim().length > 0 ? "" : qsTr("Use + to add some.")
+        visible: root.showsNothing
+        title: root.atRoot ? root.kindText.emptyRoot : root.kindText.emptyFolder
+        hint: qsTr("Use + to add some.")
     }
 
     entrySelection.view: root.iconsMode ? iconGrid : listView
@@ -53,15 +54,11 @@ MediaBrowserMove {
     /// Rows the view showing has. A view's ``count`` follows the model as it
     /// changes, which a ``rowCount()`` call in a binding does not.
     readonly property int shownCount: root.iconsMode ? iconGrid.count : listView.count
-    /// Nothing to show: no rows, or in a folder only the ".." row (which is
-    /// left out while searching).
-    readonly property bool showsNothing: root.shownCount === 0
-                                         || (root.shownCount === 1 && !root.atRoot
-                                             && !root.search.trim().length)
-    readonly property string emptyText: root.search.trim().length > 0
-                                        ? qsTr("Nothing matches your search.")
-                                        : root.atRoot ? root.kindText.emptyRoot
-                                                      : root.kindText.emptyFolder
+    /// The library, or the folder open, has nothing in it: no rows but a
+    /// folder's "..". A search that finds nothing is not this, and leaves the
+    /// view empty with no note.
+    readonly property bool showsNothing: !root.search.trim().length
+                                         && root.shownCount <= (root.atRoot ? 0 : 1)
 
     Item {
         anchors.fill: parent
@@ -90,9 +87,7 @@ MediaBrowserMove {
             ListInsertGuard {
                 view: listView
             }
-            EmptyNote {
-                visible: root.showsNothing
-            }
+            EmptyNote {}
 
             MarqueeRect {
                 view: listView
@@ -152,9 +147,7 @@ MediaBrowserMove {
             Item {
                 z: 2
                 width: iconGrid.shownW - Style.scrollGutter(iconGrid)
-                EmptyNote {
-                    visible: root.showsNothing
-                }
+                EmptyNote {}
             }
 
             MarqueeRect {

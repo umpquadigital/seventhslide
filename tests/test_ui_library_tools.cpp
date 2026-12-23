@@ -3,6 +3,7 @@
 // the mouse and reads the result from the session.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "fake_ffmpeg.hpp"
 #include "fake_live_receiver.hpp"
@@ -161,6 +162,17 @@ QString sent_to_main(SessionFacade& facade)
 {
     const auto* runtime = sent_runtime(facade);
     return runtime == nullptr ? QString() : facade.library_show().live()->title_of_stack(*runtime);
+}
+
+/// How many notes that a list is empty show under ``root``, once ``ui`` has
+/// laid out what changed: a view tells its count as it lays out.
+qsizetype empty_notes(const OperatorUi& ui, QQuickItem* root)
+{
+    laid_out(ui.window());
+    const auto items = visible_items_of(root, "QQuickItem");
+    return std::ranges::count_if(items, [](const QQuickItem* item) {
+        return seventhslide::test::is_qml_type(item, "EmptyListNote");
+    });
 }
 
 /// The MediaBrowser whose ``is_kind`` flag (isImage, isAudio, isFreeform...) is set.
@@ -2884,12 +2896,13 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("An empty library list says why, whole and inside the list", "[ui][library-tools]")
+TEST_CASE("A library with no songs says so, whole and inside the list, and a search says nothing",
+          "[ui][library-tools]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
-    (void)build(facade, dir.path);
+    REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel != nullptr);
@@ -2898,14 +2911,80 @@ TEST_CASE("An empty library list says why, whole and inside the list", "[ui][lib
     REQUIRE(tab != nullptr);
     QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
     REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == 0);
 
-    REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
-    REQUIRE(wait_until([&] { return list->property("count").toInt() == 0; }, 5000));
     laid_out(ui.window());
-    QQuickItem* note = visible_text_under(list, QStringLiteral("Nothing matches your search."));
-    REQUIRE(note != nullptr);
-    const QRectF shown = note->mapRectToItem(list, QRectF(QPointF(0, 0), note->size()));
-    CHECK(QRectF(QPointF(0, 0), list->size()).contains(shown));
+    for (const auto& text : {QStringLiteral("No songs yet"), QStringLiteral("Use + to write or import one.")}) {
+        INFO(text.toStdString());
+        QQuickItem* line = visible_text_under(list, text);
+        REQUIRE(line != nullptr);
+        const QRectF shown = line->mapRectToItem(list, QRectF(QPointF(0, 0), line->size()));
+        CHECK(QRectF(QPointF(0, 0), list->size()).contains(shown));
+    }
+
+    REQUIRE(empty_notes(ui, list) == 1);
+    REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
+    CHECK(empty_notes(ui, list) == 0);
+
+    // The same with songs there for the search to pass over.
+    seventhslide::model::Song song;
+    song.title = "Alpha";
+    song.lyrics = "[V1]\nLine";
+    (void)facade.song_repo()->insert(song);
+    facade.refresh_library();
+    REQUIRE(tab->setProperty("search", QString()));
+    REQUIRE(list->property("count").toInt() == 1);
+    REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
+    REQUIRE(list->property("count").toInt() == 0);
+    CHECK(empty_notes(ui, list) == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A media tab with nothing in it says so, and a search that finds nothing does not",
+          "[ui][library-tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    const QString mode = GENERATE(QStringLiteral("icons"), QStringLiteral("list"));
+    INFO(mode.toStdString());
+    facade.media()->setMediaViewMode(mode);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    const auto shown = [&](int index, const char* kind) {
+        REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, index)));
+        auto* browser = qobject_cast<QQuickItem*>(browser_of(panel, kind));
+        REQUIRE(browser != nullptr);
+        REQUIRE(active_tab(panel) == browser);
+        return browser;
+    };
+
+    // The library has no audio.
+    QQuickItem* audio = shown(5, "isAudio");
+    CHECK(empty_notes(ui, audio) == 1);
+    REQUIRE(audio->setProperty("search", QStringLiteral("no such file")));
+    CHECK(empty_notes(ui, audio) == 0);
+
+    // It has images.
+    QQuickItem* images = shown(4, "isImage");
+    CHECK(empty_notes(ui, images) == 0);
+    REQUIRE(images->setProperty("search", QStringLiteral("no such file")));
+    REQUIRE(facade.media()->browser(seventhslide::db::MediaKind::Image)->rowCount() == 0);
+    CHECK(empty_notes(ui, images) == 0);
+
+    // A folder with nothing in it but ".." says so.
+    const auto folder = facade.webLibrary()->createFolder(QStringLiteral("Screens"));
+    REQUIRE(folder >= 0);
+    QQuickItem* web = shown(6, "isWeb");
+    CHECK(empty_notes(ui, web) == 0);
+    REQUIRE(QMetaObject::invokeMethod(web, "enterFolder", Q_ARG(QVariant, QVariant::fromValue(folder))));
+    CHECK(empty_notes(ui, web) == 1);
+    CHECK(visible_text_under(web, QStringLiteral("No web pages in this folder")) != nullptr);
+    REQUIRE(web->setProperty("search", QStringLiteral("no such page")));
+    CHECK(empty_notes(ui, web) == 0);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -2937,7 +3016,11 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 2);
 
-    // The search narrows the list.
+    // The search narrows the list; one that finds nothing leaves it empty,
+    // with no note.
+    tab->setProperty("search", QStringLiteral("no such source"));
+    REQUIRE(wait_until([&] { return list->property("count").toInt() == 0; }, 5000));
+    CHECK(empty_notes(ui, list) == 0);
     tab->setProperty("search", QStringLiteral("camera 2"));
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 1; }, 5000));
     CHECK(list->property("count").toInt() == 1);
