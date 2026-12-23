@@ -42,7 +42,6 @@ public:
     /// Every song's id, lowest first.
     [[nodiscard]] std::vector<std::int64_t> list_ids();
 
-    /// Detach service-item snapshots first, then delete the library row.
     /// Returns true if a row was deleted.
     bool remove(std::int64_t id);
 
