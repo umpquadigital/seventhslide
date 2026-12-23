@@ -163,7 +163,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         BackgroundImageCache cache;
         cache.set_static_root(root);
-        REQUIRE(cache.ensure("/static/theme_backgrounds/bg.png"));
+        REQUIRE_FALSE(cache.get("/static/theme_backgrounds/bg.png").isNull());
 
         QImage dest(50, 50, QImage::Format_ARGB32_Premultiplied);
         dest.fill(Qt::black);
@@ -192,7 +192,6 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
         BackgroundImageCache cache;
         cache.set_static_root(root);
-        cache.set_max_edge(200);
         REQUIRE(cache.ensure("/static/images/big.png", 200));
         const QImage loaded = cache.get("/static/images/big.png", 200);
         REQUIRE_FALSE(loaded.isNull());
@@ -381,7 +380,7 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
     REQUIRE(picture.save(QString::fromStdString((root / "images" / "bg.png").string()), "PNG"));
     BackgroundImageCache cache;
     cache.set_static_root(root);
-    REQUIRE(cache.ensure("/static/images/bg.png"));
+    REQUIRE_FALSE(cache.get("/static/images/bg.png").isNull());
 
     // A 16:9 canvas in a taller viewport: 320x180 centred in 320x240, with
     // bars 30 high above and below.
