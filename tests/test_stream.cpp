@@ -22,7 +22,6 @@
 #include <memory>
 #include <mutex>
 #include <numbers>
-#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -35,11 +34,11 @@ using namespace std::chrono_literals;
 namespace {
 
 /// Stream settings for a test, on a free port: H.264 where this computer
-/// encodes it, else whatever it does.
-[[nodiscard]] std::optional<StreamSettings> streamable(SrtMode mode)
+/// encodes it, else whatever it does. Skips the test where it cannot stream.
+[[nodiscard]] StreamSettings streamable(SrtMode mode)
 {
     if (!srt_supported()) {
-        return std::nullopt;
+        SKIP("this FFmpeg cannot send SRT");
     }
     StreamSettings s;
     s.mode = mode;
@@ -51,7 +50,7 @@ namespace {
     } else if (!usable_encoders(VideoCodec::H265).empty()) {
         s.codec = VideoCodec::H265;
     } else {
-        return std::nullopt;
+        SKIP("no H.264/H.265 encoder opens here");
     }
     return s;
 }
@@ -208,17 +207,14 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
           "[stream][live]")
 {
     auto settings = streamable(SrtMode::Listener);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
     // An address kept from sending to a receiver (192.0.2.1 is no one's)
     // is not where it waits: it waits on every address.
-    settings->host = "192.0.2.1";
+    settings.host = "192.0.2.1";
     SrtStreamer streamer;
     std::atomic<int> told{0};
     streamer.set_status_listener([&] { ++told; });
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error));
+    REQUIRE(streamer.start(settings, 320, 180, error));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; }, 5s));
     // The state is set before the listener is told of it.
     CHECK(wait_until([&] { return told > 0; }, 5s));
@@ -229,11 +225,11 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     push_tone(streamer, 4800);
 
     SrtTestReceiver receiver;
-    REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings->port),
+    REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
                           {{"mode", "caller"}}, 15s));
     CHECK(streamer.status().state == StreamState::Sending);
     CHECK_FALSE(streamer.status().encoder.name.empty());
-    CHECK(receiver.info().video_codec == (settings->codec == VideoCodec::H264 ? "h264" : "hevc"));
+    CHECK(receiver.info().video_codec == (settings.codec == VideoCodec::H264 ? "h264" : "hevc"));
     CHECK(receiver.info().width == 320);
     CHECK(receiver.info().height == 180);
     CHECK(receiver.info().audio_codec == "aac");
@@ -288,30 +284,24 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
 TEST_CASE("A stream is sent at its destination's frame rate", "[stream][live]")
 {
     auto settings = streamable(SrtMode::Listener);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
     const double rate = GENERATE(5.0, 29.97, 60.0, 120.0);
     INFO(rate << " a second");
     SrtStreamer streamer;
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error, rate));
+    REQUIRE(streamer.start(settings, 320, 180, error, rate));
     SrtTestReceiver receiver;
-    REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings->port),
+    REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
                           {{"mode", "caller"}}, 15s));
     // 29.97 as NTSC has it, to the last place.
     CHECK(receiver.info().frame_rate
           == Catch::Approx(seventhslide::util::frame_ratio(rate).rate()).epsilon(1e-5));
-    CHECK(streamer.status().bitrate_kbps == bitrate_kbps(*settings, 320, 180, rate));
+    CHECK(streamer.status().bitrate_kbps == bitrate_kbps(settings, 320, 180, rate));
 }
 
 TEST_CASE("A stream calls its receiver, and tries again until it answers",
           "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Caller);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
     // Given up on, and tried again, sooner than a stream is: a handshake on
     // loopback takes far less than a second.
     SrtStreamer::Options quick;
@@ -319,14 +309,14 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     quick.retry_after_ms = 200;
     SrtStreamer streamer(quick);
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error));
+    REQUIRE(streamer.start(settings, 320, 180, error));
     // Nobody there yet: it says so, and keeps trying.
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Retrying; }, 10s));
     CHECK(streamer.status().error.find("srt://127.0.0.1") != std::string::npos);
 
     // The receiver comes up: the next try reaches it.
     SrtTestReceiver receiver;
-    REQUIRE(receiver.open("srt://0.0.0.0:" + std::to_string(settings->port),
+    REQUIRE(receiver.open("srt://0.0.0.0:" + std::to_string(settings.port),
                           {{"mode", "listener"}}, 20s));
     CHECK(wait_until([&] { return streamer.status().state == StreamState::Sending; }, 5s));
     CHECK(receiver.read_until(11, 0, long_enough()).video > 10);
@@ -337,36 +327,30 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
           "[stream][live]")
 {
     auto settings = streamable(SrtMode::Listener);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
-    settings->passphrase = "a passphrase for testing";
+    settings.passphrase = "a passphrase for testing";
     SrtStreamer streamer;
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error));
-    const std::string url = "srt://127.0.0.1:" + std::to_string(settings->port);
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
     {
         SrtTestReceiver wrong;
         CHECK_FALSE(wrong.open(url, {{"mode", "caller"}, {"passphrase", "not the passphrase"}}, 5s));
     }
     SrtTestReceiver right;
-    REQUIRE(right.open(url, {{"mode", "caller"}, {"passphrase", settings->passphrase}}, 15s));
+    REQUIRE(right.open(url, {{"mode", "caller"}, {"passphrase", settings.passphrase}}, 15s));
     CHECK(right.read_until(11, 0, long_enough()).video > 10);
 }
 
 TEST_CASE("A receiver that connects again gets the picture being sent at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
     // Waiting again soon after the first receiver goes.
     SrtStreamer::Options quick;
     quick.retry_after_ms = 200;
     SrtStreamer streamer(quick);
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error));
-    const std::string url = "srt://127.0.0.1:" + std::to_string(settings->port);
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
     // Grey pictures, each handed in once as a still slide is: their luma
     // (BT.709, 16 to 235) tells them from each other and from black (16).
     const auto grey = [&](std::uint8_t level) {
@@ -410,12 +394,9 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
 TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);
-    if (!settings) {
-        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
-    }
     SrtStreamer streamer;
     std::string error;
-    REQUIRE(streamer.start(*settings, 320, 180, error));
+    REQUIRE(streamer.start(settings, 320, 180, error));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; }, 5s));
     const auto before = std::chrono::steady_clock::now();
     streamer.stop();
