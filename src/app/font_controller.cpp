@@ -30,6 +30,12 @@ namespace {
 /// ``FontController::set_takes_shipped_for_tests``.
 bool g_takes_shipped = true;
 
+/// What came of adding ``file``, as ``addFinished`` tells it.
+QVariantMap font_result(const QString& file, bool ok, const QString& text)
+{
+    return {{QStringLiteral("file"), file}, {QStringLiteral("ok"), ok}, {QStringLiteral("text"), text}};
+}
+
 }  // namespace
 
 bool FontController::set_takes_shipped_for_tests(bool takes) noexcept
@@ -94,7 +100,6 @@ void FontController::forget_library()
         discard_waiting();
         adding_waiting_.reset();
         adding_ = false;
-        adding_keeps_ = false;
         // The worker is done with its files; one still reading keeps them
         // until it reports (``finish_adding``).
         adding_hold_.reset();
@@ -570,11 +575,8 @@ void FontController::addFiles(const QStringList& urls)
     if (const auto why = why_not_change(); !why.isEmpty()) {
         QVariantList results;
         for (const auto& url : urls) {
-            results.push_back(QVariantMap{
-                {QStringLiteral("file"),
-                 QString::fromStdString(local_path_from_qml(url).filename().string())},
-                {QStringLiteral("ok"), false},
-                {QStringLiteral("text"), why}});
+            results.push_back(font_result(
+                QString::fromStdString(local_path_from_qml(url).filename().string()), false, why));
         }
         emit addFinished(results, {});
         return;
@@ -644,12 +646,10 @@ void FontController::finish_adding(std::uint64_t generation, std::vector<AddingF
         QVariantList results;
         for (const auto& file : files) {
             FontStore::discard(file.checked);
-            results.push_back(QVariantMap{{QStringLiteral("file"), QString::fromStdString(file.name)},
-                                          {QStringLiteral("ok"), false},
-                                          {QStringLiteral("text"), tr("The library was closed.")}});
+            results.push_back(font_result(QString::fromStdString(file.name), false,
+                                          tr("The library was closed.")));
         }
         adding_ = false;
-        adding_keeps_ = false;
         emit addingChanged();
         emit addFinished(results, {});
         adding_ended();
@@ -674,9 +674,7 @@ void FontController::commit_adding(std::vector<AddingFile> files)
         const auto name = QString::fromStdString(file.name);
         if (!opened) {
             FontStore::discard(file.checked);
-            results.push_back(QVariantMap{{QStringLiteral("file"), name},
-                                          {QStringLiteral("ok"), false},
-                                          {QStringLiteral("text"), why}});
+            results.push_back(font_result(name, false, why));
             continue;
         }
         const auto added = opened->add_checked(file.checked, adding_keeps_);
@@ -712,12 +710,9 @@ void FontController::commit_adding(std::vector<AddingFile> files)
                 files_changed_ = true;
             }
         }
-        results.push_back(QVariantMap{{QStringLiteral("file"), name},
-                                      {QStringLiteral("ok"), added.error.empty()},
-                                      {QStringLiteral("text"), text}});
+        results.push_back(font_result(name, added.error.empty(), text));
     }
     adding_ = false;
-    adding_keeps_ = false;
     emit addingChanged();
     library_fonts_changed();
     emit addFinished(results, import_note_ ? import_note_(titles, bytes) : QString{});
