@@ -46,13 +46,6 @@ constexpr const char* k_psalm23 =
     "pastures: he leadeth me beside the still waters. He restoreth my soul: he "
     "leadeth me in the paths of righteousness for his name's sake.";
 
-/// Bake the load-time fallbacks the way ``OutputConfig::from_dict`` does, so the
-/// config starts in the same state a database-loaded output is in.
-[[nodiscard]] OutputConfig loaded(OutputConfig oc)
-{
-    return oc;
-}
-
 /// Width of one painted row - mirrors ``render::draw_runs`` (per-span size and
 /// right margin), which is what the citation span actually costs.
 [[nodiscard]] double row_width_px(const seventhslide::model::RichLine& runs,
@@ -144,7 +137,7 @@ TEST_CASE("bible verse fits a theme that leaves the verse font on inherit", "[la
                                           {"bible_main_font_family", ""}})}};
     oc.category_defaults = json{{"bible", {{"theme", "t1"}}}};
 
-    const std::vector<OutputConfig> outputs{loaded(oc)};
+    const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;
     const auto built = build_psalm(outputs, measurer);
 
@@ -172,7 +165,7 @@ TEST_CASE("bible chunks fit every output, not just the one with fewest lines", "
     seventhslide::test::set_look(foldback, {{"bible_text_box_width", 420},
                                             {"bible_text_box_height", 400}});
 
-    const std::vector<OutputConfig> outputs{loaded(main), loaded(foldback)};
+    const std::vector<OutputConfig> outputs{main, foldback};
     ApproxTextMeasurer measurer;
     const auto built = build_psalm(outputs, measurer);
     require_every_slide_fits(built, outputs, measurer);
@@ -195,7 +188,7 @@ TEST_CASE("bible verse fits when the theme's citation font is larger than the bo
                                       {"bible_text_box_width", 700},
                                       {"bible_text_box_height", 300}});
 
-    const std::vector<OutputConfig> outputs{loaded(oc)};
+    const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;
     const auto built = build_psalm(outputs, measurer);
     require_every_slide_fits(built, outputs, measurer);
@@ -217,7 +210,7 @@ TEST_CASE("bible verse wraps after the citation instead of fusing it to the firs
                                       {"bible_text_box_width", 270},
                                       {"bible_text_box_height", 400}});
 
-    const std::vector<OutputConfig> outputs{loaded(oc)};
+    const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;
     const auto built = build_psalm(outputs, measurer);
     REQUIRE_FALSE(built.outputs[0].slide_texts.empty());
@@ -247,7 +240,7 @@ TEST_CASE("run-on bible verses fit every output's box", "[layout][bible][fit][fl
     seventhslide::test::set_look(foldback, {{"bible_text_box_width", 420},
                                             {"bible_text_box_height", 400}});
 
-    const std::vector<OutputConfig> outputs{loaded(main), loaded(foldback)};
+    const std::vector<OutputConfig> outputs{main, foldback};
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
     in.selection.kind = ContentKind::Bible;
@@ -281,7 +274,7 @@ TEST_CASE("A word wider than the passage box is cut to fit it", "[layout][bible]
                                         {"bible_main_font_family", "Helvetica"},
                                         {"bible_text_box_width", 200},
                                         {"bible_text_box_height", 400}});
-    const std::vector<OutputConfig> outputs{loaded(main)};
+    const std::vector<OutputConfig> outputs{main};
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
     in.selection.kind = ContentKind::Bible;
@@ -305,7 +298,7 @@ TEST_CASE("A slide counts the rows a word too wide for its box is cut into", "[l
                                         {"bible_main_font_family", "Helvetica"},
                                         {"bible_text_box_width", 200},
                                         {"bible_text_box_height", 200}});
-    const std::vector<OutputConfig> outputs{loaded(main)};
+    const std::vector<OutputConfig> outputs{main};
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
     in.selection.kind = ContentKind::Bible;
@@ -341,7 +334,7 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     in.selection.kind = ContentKind::Bible;
     in.bible.chapter = 3;
     in.bible.verses = {{16, "Understanding comes."}, {17, "Understanding stays."}};
-    in.outputs = {loaded(numbered), loaded(plain)};
+    in.outputs = {numbered, plain};
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(std::ranges::find(built.player.all_lines, "3:16") != built.player.all_lines.end());
@@ -374,7 +367,7 @@ TEST_CASE("A verse number wider than its box stays whole and looks like one",
     in.selection.kind = ContentKind::Bible;
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved."}};
-    in.outputs = {loaded(main)};
+    in.outputs = {main};
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     SceneFrameRequest req{.runtime = built.outputs[0]};
