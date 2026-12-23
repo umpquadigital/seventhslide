@@ -17,8 +17,8 @@ import {
 
 /* Each tab, as the console's LibraryTab: what it is called, what its
    search field and its empty list say, whether it has folders, and how one of its
-   rows is drawn and played (``row`` answers ``{ el, key, play }``). Bibles
-   is bible.js's. The first STRIP_TABS are on the strip; the rest are behind
+   rows is drawn and played (``row`` answers the row's element). Bibles is
+   bible.js's. The first STRIP_TABS are on the strip; the rest are behind
    its arrow. */
 const TABS = [
   { kind: 'songs', label: 'Songs', search: 'Search songs…', empty: 'No songs', row: songRow },
@@ -432,7 +432,7 @@ function thumbBox(name, src, cls) {
 
 function entryRow(row) {
   if (row.folderId !== undefined && row.id === undefined) return folderRow(row);
-  return tab().row(row).el;
+  return tab().row(row);
 }
 
 function folderRow(row) {
@@ -455,63 +455,59 @@ function parentRow() {
   });
 }
 
-function playable(key, play, draw) {
-  return { key, play, el: draw({ key, activate: play }) };
-}
-
 function songRow(row) {
-  const key = `song:${row.id}`;
   // Found by a lyric line, the song says which, as the console's list does.
-  return playable(key, () => send('playSong', { songId: row.id }), (r) => makeRow({
-    ...r,
+  return makeRow({
     cls: 'lib-song',
     title: row.title,
     sub: row.matchedLine || row.authors || '',
     subCls: row.matchedLine ? 'is-lyric' : '',
-  }));
+    key: `song:${row.id}`,
+    activate: () => send('playSong', { songId: row.id }),
+  });
 }
 
 function freeformRow(row) {
-  return playable(`freeform:${row.id}`, () => send('playFreeform', { freeformId: row.id }),
-    (r) => makeRow({
-      ...r,
-      cls: 'lib-media',
-      thumb: thumbBox('freeform', `/api/freeform-thumb/${row.id}?w=160`),
-      title: row.name,
-    }));
+  return makeRow({
+    cls: 'lib-media',
+    thumb: thumbBox('freeform', `/api/freeform-thumb/${row.id}?w=160`),
+    title: row.name,
+    key: `freeform:${row.id}`,
+    activate: () => send('playFreeform', { freeformId: row.id }),
+  });
 }
 
 // Each media kind's glyph while its row has no picture.
 const MEDIA_GLYPHS = { videos: 'video', images: 'image' };
 
 function mediaRow(row, kind, command) {
-  return playable(`${kind}:${row.filename}`, () => send(command, { filename: row.filename }),
-    (r) => makeRow({
-      ...r,
-      cls: 'lib-media',
-      thumb: thumbBox(MEDIA_GLYPHS[kind], `/api/thumb/${kind}/${encodeURIComponent(row.filename)}?w=160`),
-      title: row.title || row.filename,
-    }));
+  return makeRow({
+    cls: 'lib-media',
+    thumb: thumbBox(MEDIA_GLYPHS[kind], `/api/thumb/${kind}/${encodeURIComponent(row.filename)}?w=160`),
+    title: row.title || row.filename,
+    key: `${kind}:${row.filename}`,
+    activate: () => send(command, { filename: row.filename }),
+  });
 }
 
 function audioRow(row) {
-  return playable(`audio:${row.filename}`, () => send('playAudio', { filename: row.filename }),
-    (r) => makeRow({
-      ...r,
-      cls: 'lib-media',
-      thumb: thumbBox('audio', ''),
-      title: row.title || row.filename,
-    }));
+  return makeRow({
+    cls: 'lib-media',
+    thumb: thumbBox('audio', ''),
+    title: row.title || row.filename,
+    key: `audio:${row.filename}`,
+    activate: () => send('playAudio', { filename: row.filename }),
+  });
 }
 
 function webRow(row) {
-  return playable(`web:${row.id}`, () => send('playWebPage', { pageId: row.id }),
-    (r) => makeRow({
-      ...r,
-      cls: 'lib-media',
-      thumb: thumbBox('globe', `/api/web-thumb/${row.id}?w=160&r=${encodeURIComponent(row.thumb || '')}`),
-      title: row.name,
-    }));
+  return makeRow({
+    cls: 'lib-media',
+    thumb: thumbBox('globe', `/api/web-thumb/${row.id}?w=160&r=${encodeURIComponent(row.thumb || '')}`),
+    title: row.name,
+    key: `web:${row.id}`,
+    activate: () => send('playWebPage', { pageId: row.id }),
+  });
 }
 
 // Each kind of live source's glyph while it has no still.
@@ -521,23 +517,21 @@ const LIVE_GLYPHS = { ndi: 'ndi', device: 'video', decklink: 'bmd', stream: 'cas
    stream is called by its address, the rest by name. */
 function liveRow(row) {
   const name = row.kind === 'stream' ? row.url : row.name;
-  return playable(`live:${row.key}`, () => send('playLiveSource', { kind: row.kind, name }),
-    (r) => {
-      const source = makeRow({
-        ...r,
-        cls: 'lib-media lib-live',
-        thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast',
-          `/api/live-thumb/${encodeURIComponent(row.key)}?w=160&r=${state.boot}-${row.thumbRev || 0}`),
-        title: row.name,
-        sub: row.detail || '',
-      });
-      if (row.signal) {
-        const dot = el('span', 'signal-dot' + (row.signal === 'lost' ? ' is-lost' : ''));
-        dot.title = row.signal === 'lost' ? 'No picture' : 'Picture coming';
-        source.querySelector('.row-title').prepend(dot);
-      }
-      return source;
-    });
+  const source = makeRow({
+    cls: 'lib-media lib-live',
+    thumb: thumbBox(LIVE_GLYPHS[row.kind] || 'cast',
+      `/api/live-thumb/${encodeURIComponent(row.key)}?w=160&r=${state.boot}-${row.thumbRev || 0}`),
+    title: row.name,
+    sub: row.detail || '',
+    key: `live:${row.key}`,
+    activate: () => send('playLiveSource', { kind: row.kind, name }),
+  });
+  if (row.signal) {
+    const dot = el('span', 'signal-dot' + (row.signal === 'lost' ? ' is-lost' : ''));
+    dot.title = row.signal === 'lost' ? 'No picture' : 'Picture coming';
+    source.querySelector('.row-title').prepend(dot);
+  }
+  return source;
 }
 
 function paintSelection() {
