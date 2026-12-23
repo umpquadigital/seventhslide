@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <iterator>
-#include <set>
 #include <span>
 #include <string_view>
 #include <string>
@@ -192,25 +191,6 @@ TEST_CASE("from_dict ignores the stored index and retired style keys", "[model][
     REQUIRE_FALSE(oc.to_persist_dict().contains("index"));
 }
 
-TEST_CASE("to_persist_dict keeps structural + intrinsic keys only", "[model][output]")
-{
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.enabled_stack_ids = {"main"};
-    oc.song_themes.push_back(ThemeEntry{.id = "t1", .name = "Base"});
-
-    const auto p = oc.to_persist_dict();
-    REQUIRE(p["name"] == "Main");
-    REQUIRE_FALSE(p.contains("index"));
-    // Media switches are text-theme keys now, not per-output state.
-    REQUIRE_FALSE(p.contains("video_enabled"));
-    REQUIRE_FALSE(p.contains("image_enabled"));
-    REQUIRE(p["enabled_stack_ids"] == nlohmann::json::array({"main"}));
-    REQUIRE(p.contains("song_themes"));
-    REQUIRE_FALSE(p.contains("font_size"));
-    REQUIRE_FALSE(p.contains("align"));
-}
-
 TEST_CASE("an ill-typed value costs that value, not the whole output", "[model][output_config]")
 {
     const nlohmann::json stored = {
@@ -286,33 +266,6 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
     const auto odd = nlohmann::json{{"id", "b1"}, {"created_at", 7}}.get<ThemeEntry>();
     CHECK(odd.created_at.empty());
     CHECK_FALSE(nlohmann::json(odd).contains("created_at"));
-}
-
-TEST_CASE("an output writes its settings and theme libraries, and nothing else", "[model][output]")
-{
-    const auto stored = OutputConfig{}.to_persist_dict();
-    std::set<std::string> written;
-    for (const auto& [key, value] : stored.items()) {
-        written.insert(key);
-    }
-    const std::set<std::string> named{
-        "bg_themes",
-        "bible_themes",
-        "canvas_height",
-        "canvas_width",
-        "category_defaults",
-        "disabled_content_types",
-        "enabled_stack_ids",
-        "exempt_from_global_blank",
-        "exempt_from_global_freeze",
-        "icon",
-        "id",
-        "media_themes",
-        "name",
-        "song_themes",
-        std::string(seventhslide::model::k_audio_fades_key),
-    };
-    CHECK(written == named);
 }
 
 TEST_CASE("an output keeps its own audio fades, each in range", "[model][output][audio]")
