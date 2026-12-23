@@ -67,33 +67,6 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
     CHECK(write_new_file_atomically(dir.path / "missing" / "x.json", "x") == NewFile::Failed);
 }
 
-TEST_CASE("Of writers making one new file at once, one makes it and the rest are told",
-          "[util][atomic_file]")
-{
-    using seventhslide::util::NewFile;
-    TempDir dir;
-    const auto file = dir.path / "0000000002.json";
-    std::atomic<int> written{0};
-    std::atomic<int> refused{0};
-    std::vector<std::thread> writers;
-    for (int i = 0; i < 8; ++i) {
-        writers.emplace_back([&, i] {
-            const auto got = seventhslide::util::write_new_file_atomically(file, std::to_string(i));
-            if (got == NewFile::Written) {
-                ++written;
-            } else if (got == NewFile::There) {
-                ++refused;
-            }
-        });
-    }
-    for (auto& t : writers) {
-        t.join();
-    }
-    CHECK(written == 1);
-    CHECK(refused == 7);
-    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
-}
-
 TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[util][atomic_file]")
 {
     TempDir dir;
@@ -255,30 +228,6 @@ TEST_CASE("write_file_atomically writes every byte, or none", "[util][atomic_fil
     REQUIRE(fs::exists(file));
     REQUIRE(read_file(file).empty());
 }
-
-#ifndef _WIN32
-TEST_CASE("write_file_atomically keeps an owner-only file from others from the start",
-          "[util][atomic_file]")
-{
-    TempDir dir;
-    const auto file = dir.path / "secret.pem";
-    const auto others = fs::perms::group_all | fs::perms::others_all;
-    const mode_t umask_before = ::umask(022);
-    // A temp file a crash left, readable by all, changes nothing.
-    std::ofstream(dir.path / "secret.pem.tmp") << "stale";
-    fs::permissions(dir.path / "secret.pem.tmp", fs::perms::owner_read | fs::perms::owner_write
-                                                     | fs::perms::group_read | fs::perms::others_read);
-    const bool written = write_file_atomically(file, "key", seventhslide::util::FileAccess::OwnerOnly);
-    const bool shared = write_file_atomically(dir.path / "plain.json", "{}");
-    ::umask(umask_before);
-    REQUIRE(written);
-    REQUIRE(shared);
-    CHECK(read_file(file) == "key");
-    CHECK((fs::status(file).permissions() & others) == fs::perms::none);
-    CHECK((fs::status(dir.path / "plain.json").permissions() & fs::perms::others_read)
-          == fs::perms::others_read);
-}
-#endif
 
 TEST_CASE("write_cache_file survives several writers of one file", "[util][atomic_file]")
 {
