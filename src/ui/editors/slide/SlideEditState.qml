@@ -44,23 +44,15 @@ QtObject {
     /// What the Animations tab edits: the one picked, else the selected
     /// object's first; null when the selection has none.
     readonly property var currentAnimation: {
-        const list = state.animationList || []
+        const list = state.animationList
         const id = state.sel ? String(state.sel.id || "") : ""
         if (!id.length)
             return null
         // The one picked, while its object is the one selected.
         const pick = state.selectedAnimation
-        if (pick && pick.objectId === id) {
-            for (let i = 0; i < list.length; ++i) {
-                if (list[i].objectId === pick.objectId && list[i].order === pick.order)
-                    return list[i]
-            }
-        }
-        for (let j = 0; j < list.length; ++j) {
-            if (list[j].objectId === id)
-                return list[j]
-        }
-        return null
+        const picked = pick && pick.objectId === id
+                       && list.find(a => a.objectId === id && a.order === pick.order)
+        return picked || list.find(a => a.objectId === id) || null
     }
     function selectAnimation(entry) {
         if (!entry || !state.edit)
@@ -186,14 +178,7 @@ QtObject {
     readonly property var canvasObjects: state.edit ? state.edit.objects.canvasObjects : []
     readonly property bool editorDirty: !!(state.edit && state.edit.dirty) || state.textEditing
                                         || state.cueInlineRenameIndex >= 0
-    readonly property bool hasClockOnSlide: {
-        const objs = state.canvasObjects || []
-        for (let i = 0; i < objs.length; ++i) {
-            if (objs[i] && objs[i].type === "clock")
-                return true
-        }
-        return false
-    }
+    readonly property bool hasClockOnSlide: state.canvasObjects.some(o => o.type === "clock")
 
     /// Whether the selected object takes the controls ``cap`` names (runs,
     /// font, fill, ...; theme::object_controls): the sidebar's sections and
@@ -218,12 +203,7 @@ QtObject {
         return state.report(state.edit.objects.setSelectedProperty(name, value))
     }
     function objectById(id) {
-        const objs = state.canvasObjects || []
-        for (let i = 0; i < objs.length; ++i) {
-            if (objs[i] && objs[i].id === id)
-                return objs[i]
-        }
-        return null
+        return state.canvasObjects.find(o => o.id === id) || null
     }
 
     // ---- text editing ----------------------------------------------------
@@ -605,12 +585,10 @@ QtObject {
         let type = kindId
         let binding = "static"
         if (state.isTextTheme) {
-            const kinds = state.edit.theme.insertKinds || []
-            for (let i = 0; i < kinds.length; ++i) {
-                if (kinds[i].id === kindId) {
-                    type = kinds[i].type
-                    binding = kinds[i].binding
-                }
+            const kind = state.edit.theme.insertKinds.find(k => k.id === kindId)
+            if (kind) {
+                type = kind.type
+                binding = kind.binding
             }
         }
         // A picture of its own is placed once its file is chosen and brought

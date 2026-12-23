@@ -39,13 +39,7 @@ Row {
     height: parent ? parent.height : implicitHeight
 
     function kindOffered(id) {
-        if (!tab.dialog.isTextTheme)
-            return true
-        for (let i = 0; i < tab.kinds.length; ++i) {
-            if (tab.kinds[i].id === id)
-                return true
-        }
-        return false
+        return !tab.dialog.isTextTheme || tab.kinds.some(k => k.id === id)
     }
 
     RibbonGroup {
