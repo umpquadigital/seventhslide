@@ -295,7 +295,7 @@ int main(int argc, char* argv[])
     // listens on no port while the API is off.
     seventhslide::app::RemoteController remote_controller(session);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &remote_controller,
-                     [&remote_controller] { remote_controller.save_last_used(); });
+                     &seventhslide::app::RemoteController::save_last_used);
 
     QQmlApplicationEngine engine;
     seventhslide::app::add_image_providers(engine, session);

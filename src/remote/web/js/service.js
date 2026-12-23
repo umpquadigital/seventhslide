@@ -23,12 +23,6 @@ const TYPE_GLYPH = {
   divider: 'divider',
 };
 
-/* The rundown is named for the service, which the page does not show in
-   words: a screen reader says it. */
-function nameRundown() {
-  $('serviceItems').setAttribute('aria-label', state.rundown.service?.name || 'Service');
-}
-
 /* Mark the item that is live, without drawing the rows again. */
 export function patchServiceChrome() {
   const { item } = state.program;
@@ -44,9 +38,10 @@ function broughtAlong(items) {
 }
 
 export function renderService() {
-  nameRundown();
   const list = $('serviceItems');
-  const { items } = state.rundown;
+  const { service, items } = state.rundown;
+  // The page does not show the service's name: a screen reader says it.
+  list.setAttribute('aria-label', service?.name || 'Service');
   list.textContent = '';
 
   // No service open, or an empty one: the well stays empty, as the

@@ -32,7 +32,7 @@ void OpenLibrary::load_registry(const std::filesystem::path& data_dir, const std
     // here would not last, and a write here could bring back one it revoked.
     api_token_store_ = std::make_unique<library::ApiTokenStore>(data_dir);
     if (beside_another_) {
-        api_token_store_->hold(beside_another);
+        api_token_store_->hold();
     }
     registry_ = std::make_unique<library::LibraryRegistry>(data_dir);
     registry_->load();

@@ -6,8 +6,7 @@
 
 import { $, clock, setPlayButton } from './dom.js';
 import {
-  advanceFor, cursor, focusedEntry, focusedStackId, globalBlank, globalFreeze, isAdvancing,
-  stackTabsShown, state,
+  advanceFor, cursor, focusedEntry, focusedStackId, isAdvancing, stackTabsShown, state,
 } from './state.js';
 import { send } from './connection.js';
 import { renderStackTabs } from './stacks.js';
@@ -63,10 +62,9 @@ export function renderLive() {
   const { title, playback, web: page } = state.program;
   $('mobileNavTitle').textContent = title || 'Controller';
 
-  const blank = globalBlank();
-  const freeze = globalFreeze();
+  const { blank, frozen } = state.show;
   for (const id of BLANK_BUTTONS) $(id).classList.toggle('is-blank', blank);
-  for (const id of FREEZE_BUTTONS) $(id).classList.toggle('is-freeze', freeze);
+  for (const id of FREEZE_BUTTONS) $(id).classList.toggle('is-freeze', frozen);
 
   renderStackTabs();
   renderVideoBar();
@@ -113,16 +111,6 @@ export function renderAdvance() {
   if (!adv) return;
   if (document.activeElement !== interval) interval.value = String(adv.intervalSec);
   loop.checked = !!adv.loop;
-}
-
-/* ``sendTo(stack)`` for the focused stack, when it has auto-advance. Each
-   sends only the setting the operator changed: the server keeps every one
-   left out, so a change made meanwhile on the console is not written back.
-   The arguments are written where they are sent, so commands.mjs reads
-   them. */
-function patchAdvance(sendTo) {
-  const stack = focusedStackId();
-  if (advanceFor(stack)) sendTo(stack);
 }
 
 /* Next or previous (``dir``) through what is live. On lines, the line it
@@ -200,24 +188,26 @@ export function wireController() {
     send('playback.seek', { positionSec: (Number($('videoSeek').value) / 1000) * dur });
   });
 
+  // Only the setting changed is sent: the server keeps every one left out,
+  // so a change made meanwhile on the console is not written back.
   $('btnAutoAdvance').onclick = () => {
-    const cur = advanceFor(focusedStackId());
-    if (cur) {
-      patchAdvance((stack) => send('stack.setAutoAdvance', { stack, enabled: !cur.enabled }));
-    }
+    const stack = focusedStackId();
+    const cur = advanceFor(stack);
+    if (cur) send('stack.setAutoAdvance', { stack, enabled: !cur.enabled });
   };
   // What is not a number of seconds is not sent, and the field shows the
   // stack's again.
   $('autoAdvanceInterval').onchange = (e) => {
+    const stack = focusedStackId();
+    const cur = advanceFor(stack);
     const sec = Math.floor(Number(e.target.value));
-    if (sec >= 1) {
-      patchAdvance((stack) => send('stack.setAutoAdvance', { stack, intervalSec: sec }));
-    } else {
-      e.target.value = String(advanceFor(focusedStackId())?.intervalSec ?? '');
-    }
+    if (sec < 1 || Number.isNaN(sec)) e.target.value = String(cur?.intervalSec ?? '');
+    else if (cur) send('stack.setAutoAdvance', { stack, intervalSec: sec });
   };
-  $('autoAdvanceLoop').onchange = (e) =>
-    patchAdvance((stack) => send('stack.setAutoAdvance', { stack, loop: e.target.checked }));
+  $('autoAdvanceLoop').onchange = (e) => {
+    const stack = focusedStackId();
+    if (advanceFor(stack)) send('stack.setAutoAdvance', { stack, loop: e.target.checked });
+  };
   $('autoScroll').onchange = (e) => {
     state.autoScroll = e.target.checked;
     if (state.autoScroll) {

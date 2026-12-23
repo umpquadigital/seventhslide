@@ -91,10 +91,6 @@ public:
     /// The tokens this computer has given programs that use the API. Null
     /// until ``load_registry``.
     [[nodiscard]] library::ApiTokenStore* api_token_store() noexcept { return api_token_store_.get(); }
-    [[nodiscard]] const library::ApiTokenStore* api_token_store() const noexcept
-    {
-        return api_token_store_.get();
-    }
 
     // --- the database ------------------------------------------------------
     [[nodiscard]] bool is_open() const noexcept { return db_.has_value(); }

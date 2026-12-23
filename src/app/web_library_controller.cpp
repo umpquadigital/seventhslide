@@ -163,11 +163,8 @@ try {
         }
         page = *stored;
     } else {
-        page.folder_id = folders_.folder();
-        if (const auto folder = fields.constFind(QStringLiteral("folderId")); folder != fields.cend()) {
-            const auto id = folder->toLongLong();
-            page.folder_id = id >= 0 ? std::optional<std::int64_t>(id) : std::nullopt;
-        }
+        const auto folder = fields.constFind(QStringLiteral("folderId"));
+        page.folder_id = folder != fields.cend() ? optional_id(folder->toLongLong()) : folders_.folder();
     }
     page.name = fields.value(QStringLiteral("name")).toString().toStdString();
     page.url = *url;

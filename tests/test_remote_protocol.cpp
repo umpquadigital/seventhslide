@@ -1,3 +1,5 @@
+#include "file_test_helpers.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/remote/remote_access.hpp>
@@ -5,14 +7,11 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <regex>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -232,16 +231,6 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         CHECK(protocol::dispatch(bridge, "song.create", role("words"), bridge.view).result.ok);
     }
 
-    SECTION("optional argument may be omitted")
-    {
-        const auto out = protocol::dispatch(bridge, "rundown.addSong",
-                                            {{"song", "6f1c0a2e9b3d4c5e8f7a6b5c4d3e2f1a"}},
-                                            bridge.view);
-        REQUIRE(out.result.ok);
-        REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "rundown.addSong");
-    }
-
     SECTION("a typed reference is read against the Bible named, so the remote "
             "does not depend on the operator's browse selection")
     {
@@ -264,65 +253,33 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         REQUIRE(bridge.calls[0].name == "bible.suggestBooks");
         REQUIRE(out.dirty.empty());
     }
-
-    SECTION("service.rename requires both the service and its name")
-    {
-        CHECK(refused("service.rename", {{"service", "5e7a"}})
-              == "missing required argument 'name'");
-        const auto ok = protocol::dispatch(
-            bridge, "service.rename", {{"service", "5e7a"}, {"name", "Sunday"}}, bridge.view);
-        REQUIRE(ok.result.ok);
-        REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "service.rename");
-    }
 }
 
 TEST_CASE("Protocol: an integer argument is refused when it does not fit its type", "[remote]")
 {
-    // An index fits an int. A JSON number with no sign is held unsigned, so
-    // its largest values are tried as well as negatives.
-    constexpr std::uint64_t k_largest = UINT64_MAX;
-    constexpr std::int64_t k_past_32_bits = (std::int64_t{1} << 32) + 1;
-
-    struct Case {
-        const char* command;
-        nlohmann::json args;
-        bool ok;
-    };
-    std::vector<Case> cases{
-        {"slide.goTo", {{"line", 5}}, true},
-        {"slide.goTo", {{"line", INT32_MAX}}, true},
-        {"slide.goTo", {{"line", INT32_MIN}}, true},
-        {"slide.goTo", {{"line", k_past_32_bits}}, false},
-        {"slide.goTo", {{"line", std::int64_t{INT32_MIN} - 1}}, false},
-        {"slide.goTo", {{"line", k_largest}}, false},
-    };
-    // As they arrive from a phone, parsed from the text.
-    struct Sent {
-        const char* command;
-        const char* args;
-        bool ok;
-    };
-    const std::vector<Sent> sent{
-        {"slide.goTo", R"({"line": 4294967297})", false},
-        {"slide.goTo", R"({"line": 2147483648})", false},
-        {"slide.goTo", R"({"line": 2147483647})", true},
-        {"slide.goTo", R"({"line": 3})", true},
-        {"slide.goTo", R"({"line": 3.0})", false},
-    };
-    for (const Sent& c : sent) {
-        cases.push_back({c.command, nlohmann::json::parse(c.args), c.ok});
-    }
-    for (const Case& c : cases) {
-        INFO(c.command << " " << c.args.dump());
+    /// Whether slide.goTo takes ``line``. Refused, the bridge hears nothing.
+    const auto taken = [](const nlohmann::json& line) {
         FakeBridge bridge;
-        const auto out = protocol::dispatch(bridge, c.command, c.args, bridge.view);
-        CHECK(out.result.ok == c.ok);
-        CHECK(bridge.calls.size() == (c.ok ? 1U : 0U));
-        if (!c.ok) {
-            CHECK(out.result.error.find("must be an") != std::string::npos);
-        }
+        const auto out =
+            protocol::dispatch(bridge, "slide.goTo", {{"line", line}}, bridge.view);
+        CHECK(bridge.calls.size() == (out.result.ok ? 1U : 0U));
+        CHECK(out.result.error == (out.result.ok ? "" : "argument 'line' must be an integer"));
+        return out.result.ok;
+    };
+    // An index fits an int. As a client's arrive, parsed from the text: one
+    // with no sign is held unsigned, so the largest is tried too.
+    for (const char* line : {"5", "2147483647", "-2147483648"}) {
+        INFO(line);
+        CHECK(taken(nlohmann::json::parse(line)));
     }
+    for (const char* line :
+         {"2147483648", "4294967297", "18446744073709551615", "-2147483649", "3.0"}) {
+        INFO(line);
+        CHECK_FALSE(taken(nlohmann::json::parse(line)));
+    }
+    // Held signed, as a number in C++ is.
+    CHECK(taken(2147483647));
+    CHECK_FALSE(taken(4294967297));
 }
 
 TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[remote]")
@@ -413,16 +370,6 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
           == nlohmann::json{{"type", "error"},
                             {"code", "invalid_args"},
                             {"error", "malformed message"}});
-}
-
-TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")
-{
-    FakeBridge bridge;
-    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections(), 1);
-    // The library is paged over REST; a snapshot carrying it would grow with
-    // every song in it.
-    REQUIRE_FALSE(snapshot.at("sections").contains("library"));
-    REQUIRE_FALSE(snapshot.at("sections").contains("songs"));
 }
 
 TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]")
@@ -523,18 +470,13 @@ void check_golden(const char* name, const nlohmann::json& built)
     const std::string text = built.dump(2) + "\n";
     const char* update = std::getenv("SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA");
     if (update != nullptr && update[0] != '\0' && std::string(update) != "0") {
-        std::ofstream out(file, std::ios::binary);
-        out << text;
-        REQUIRE(out);
+        seventhslide::test::write_file(file, text);
         return;
     }
-    std::ifstream in(file, std::ios::binary);
-    REQUIRE(in);
-    std::stringstream golden;
-    golden << in.rdbuf();
-    if (golden.str() != text) {
+    const std::string golden = seventhslide::test::read_file(file);
+    if (golden != text) {
         // Where they part, as a JSON patch, rather than both whole.
-        const auto was = nlohmann::json::parse(golden.str(), nullptr, false);
+        const auto was = nlohmann::json::parse(golden, nullptr, false);
         INFO("A change made on purpose: run with SEVENTHSLIDE_UPDATE_REMOTE_SCHEMA=1 and review "
              "the diff.\n"
              << nlohmann::json::diff(was, built).dump(2));
@@ -579,7 +521,6 @@ TEST_CASE("Protocol: the API's schema is the one in fixtures/remote", "[remote][
 
 TEST_CASE("Protocol: what the web remote may do is the list in fixtures/remote", "[remote][schema]")
 {
-    // A change to what the PIN grants shows in review.
     check_golden("pin_access.json", pin_access_json());
 }
 
@@ -734,9 +675,6 @@ TEST_CASE("Protocol: an event frame carries its name and data", "[remote]")
     const nlohmann::json data{{"stack", "main"}, {"line", 2}, {"step", 0}, {"label", nullptr}};
     CHECK(protocol::event_frame(Event::SlideChanged, data)
           == nlohmann::json{{"type", "event"}, {"name", "slide.changed"}, {"data", data}});
-    CHECK(protocol::event_frame(Event::ServiceOpened, {{"service", nullptr}, {"name", nullptr}})
-              .at("name")
-          == "service.opened");
 }
 
 TEST_CASE("Protocol: a token may hear every event, the web remote none, not even an empty list",

@@ -13,7 +13,6 @@
 #include <QCoreApplication>
 #include <QObject>
 
-#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -50,8 +49,7 @@ public:
     [[nodiscard]] std::string glyph_sprite() const override;
     [[nodiscard]] remote::PendingThumb thumb(const remote::ThumbRequest& r) const override;
 
-    // The library show's events (ShowEventFeed), apart from IRemoteBridge,
-    // which the server only reads from.
+    // For ShowEventFeed; not part of IRemoteBridge.
     /// The library show's keys, as events compare them.
     [[nodiscard]] ShowKeys show_keys() const;
     /// ``event``'s data as the show is now, records named by uid; null for
@@ -62,10 +60,6 @@ public:
     /// pictureRevision moves while one is on it
     /// (RemoteController calls this at most four times a second).
     void note_source_frame() noexcept { ++source_frames_; }
-
-    /// How long a read of the Live tab keeps sources looked for: the client
-    /// reads it again well within it while its tab shows.
-    static constexpr std::chrono::milliseconds k_live_lease{5000};
 
 private:
     /// The stack ``view`` shows: its tab. When that was left with nothing

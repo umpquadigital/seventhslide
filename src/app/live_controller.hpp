@@ -8,10 +8,10 @@
 // it has one, or with ``live`` straight on the outputs (the operator's
 // Shift+double-click). Each also takes a ``stack_id`` (a row dropped on a
 // stack's tab): empty, the content's own stack; one the session does not
-// have refuses. The library tabs make what plays; this plays it. Moving a
-// stack named by id (the web remote's), and blank / freeze of the outputs (a
-// stack's own are StackController's). What a well shows of the focused stack, and moving
-// within it, is SideView's (``show.program``). Each change announces
+// have refuses. The library tabs make what plays; this plays it. Blank and
+// freeze of the outputs are here too (a stack's own are StackController's).
+// What a well shows of the focused stack, and moving within it, is SideView's
+// (``show.program``). Each change announces
 // liveChanged; the application reloads what follows and repaints. The web
 // remote drives the same calls (session_remote_bridge.cpp), inside
 // ShowConsole::run_in_view.
@@ -75,7 +75,8 @@ public:
     Q_INVOKABLE QString resolvePlannedStack(const QString& item_type,
                                             const QString& item_override = QString()) const;
 
-    /// Blank or freeze every output not exempt (``Session::toggle_global_blank``).
+    /// Blank or freeze every output not exempt, or, when every one already
+    /// is, lift it from all of them.
     Q_INVOKABLE void toggleGlobalBlank();
     Q_INVOKABLE void toggleGlobalFreeze();
     /// Set them, whatever they are now.

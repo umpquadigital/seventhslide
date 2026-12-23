@@ -57,15 +57,6 @@ export function stackTabsShown() {
   return heldStacks().length > 1;
 }
 
-// Blank and Freeze act on every output not exempt from them.
-export function globalBlank() {
-  return state.show.blank;
-}
-
-export function globalFreeze() {
-  return state.show.frozen;
-}
-
 /* A stack's auto-advance settings, every field (the server sends each
    stack's), or null for no stack or before the server has said. */
 export function advanceFor(stackId) {

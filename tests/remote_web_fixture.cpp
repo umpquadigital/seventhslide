@@ -199,12 +199,9 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         {"serviceId", record_uid(facade, "services", lib.service)},
         {"mediaServiceId", record_uid(facade, "services", media_service)},
         {"stageServiceId", record_uid(facade, "services", stage_service)},
-        {"readingItemId", record_uid(facade, "service_items", reading)},
         {"otherServiceId", record_uid(facade, "services", lib.other_service)},
         {"bibleId", record_uid(facade, "bibles", lib.bible)},
-        {"freeformId", record_uid(facade, "freeform_items", lib.freeform)},
         {"threeSlidesId", record_uid(facade, "freeform_items", deck)},
-        {"freeformFolderId", record_uid(facade, "freeform_folders", lib.freeform_folder)},
         {"imageFolderId", record_uid(facade, "image_folders", lib.image_folder)},
     };
 }

@@ -3,8 +3,10 @@
 // builds the sections and the events' data.
 
 #include <seventhslide/remote/remote_protocol.hpp>
+#include <seventhslide/util/enum_names.hpp>
 
-#include <string>
+#include <cstddef>
+#include <iterator>
 #include <utility>
 
 namespace seventhslide::remote::protocol {
@@ -293,43 +295,29 @@ std::vector<EventSpec> build_events()
     };
 }
 
-std::string_view arg_type_name(ArgType type)
-{
-    switch (type) {
-    case ArgType::Int: return "int";
-    case ArgType::Number: return "number";
-    case ArgType::Bool: return "bool";
-    case ArgType::String: return "string";
-    case ArgType::StringArray: return "string[]";
-    case ArgType::ObjectArray: return "object[]";
-    }
-    return "";
-}
+constexpr util::Named<ArgType> k_arg_types[] = {
+    {ArgType::Int, "int"},              {ArgType::Number, "number"},
+    {ArgType::Bool, "bool"},            {ArgType::String, "string"},
+    {ArgType::StringArray, "string[]"}, {ArgType::ObjectArray, "object[]"},
+};
+static_assert(std::size(k_arg_types) == static_cast<std::size_t>(ArgType::ObjectArray) + 1);
 
-std::string_view field_type_name(F type)
-{
-    switch (type) {
-    case F::Int: return "int";
-    case F::Number: return "number";
-    case F::Bool: return "bool";
-    case F::String: return "string";
-    case F::StringArray: return "string[]";
-    case F::IntArray: return "(int or null)[]";
-    case F::Object: return "object";
-    case F::ObjectArray: return "object[]";
-    case F::IntMap: return "map of int";
-    case F::IntArrayMap: return "map of int[]";
-    case F::ObjectMap: return "map of object";
-    }
-    return "";
-}
+constexpr util::Named<F> k_field_types[] = {
+    {F::Int, "int"},                 {F::Number, "number"},
+    {F::Bool, "bool"},               {F::String, "string"},
+    {F::StringArray, "string[]"},    {F::IntArray, "(int or null)[]"},
+    {F::Object, "object"},           {F::ObjectArray, "object[]"},
+    {F::IntMap, "map of int"},       {F::IntArrayMap, "map of int[]"},
+    {F::ObjectMap, "map of object"},
+};
+static_assert(std::size(k_field_types) == static_cast<std::size_t>(F::ObjectMap) + 1);
 
 nlohmann::json args_json(const std::vector<ArgSpec>& args)
 {
     nlohmann::json out = nlohmann::json::array();
     for (const ArgSpec& arg : args) {
         nlohmann::json row{{"name", arg.key},
-                           {"type", arg_type_name(arg.type)},
+                           {"type", util::name_of(k_arg_types, arg.type)},
                            {"required", arg.required},
                            {"description", arg.description}};
         if (!arg.values.empty()) {
@@ -348,7 +336,7 @@ nlohmann::json fields_json(const std::vector<FieldSpec>& fields)
     nlohmann::json out = nlohmann::json::array();
     for (const FieldSpec& field : fields) {
         nlohmann::json row{{"name", field.name},
-                           {"type", field_type_name(field.type)},
+                           {"type", util::name_of(k_field_types, field.type)},
                            {"nullable", field.nullable},
                            {"description", field.description}};
         if (!field.fields.empty()) {

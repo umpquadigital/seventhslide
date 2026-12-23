@@ -11,15 +11,12 @@
 #include <seventhslide/model/web_page.hpp>
 
 #include <QString>
-#include <QVariant>
 #include <QVariantMap>
 
 #include <cstdint>
-#include <string>
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using namespace bridge_internal;
 
 namespace {
@@ -39,7 +36,7 @@ void put_sent(QVariantMap& page, const nlohmann::json& args)
         }
     }
     if (sent(args, "zoom")) {
-        page.insert(QStringLiteral("zoom"), qd(args, "zoom"));
+        page.insert(QStringLiteral("zoom"), json::num_or(args, "zoom", 0.0));
     }
 }
 
@@ -96,12 +93,9 @@ CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command comma
             {"height", page.value(QStringLiteral("height")).toInt()},
             {"zoom", page.value(QStringLiteral("zoom")).toDouble()}});
     }
-    if (command != Command::WebPageUpdate) {
-        return refused(refusal::unknown_command());
-    }
     // A file the console chose stays: what webPage.get answers can be sent
     // back.
-    if (sent(a, "url") && qs(a, "url") != url && names_a_file(qs(a, "url"))) {
+    if (qs(a, "url") != url && names_a_file(qs(a, "url"))) {
         return refused(is_a_file);
     }
     put_sent(page, a);

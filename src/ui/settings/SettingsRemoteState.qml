@@ -65,9 +65,6 @@ QtObject {
     }
     /// The confirm was accepted.
     function performRevoke() {
-        const err = state.remote.revokeToken(state.selectedTokenId)
-        if (!err.length)
-            state.selectedTokenId = ""
-        state.reported(err)
+        state.reported(state.remote.revokeToken(state.selectedTokenId))
     }
 }

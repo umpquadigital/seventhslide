@@ -348,10 +348,8 @@ public:
     // Global is not a third kind: it sets the output toggle of every output
     // on that is not exempt from it, so each output's own toggle is all there
     // is to show for it.
-    /// Blank (or freeze) every output on that is not exempt, or, when every
-    /// one already is, lift it from all of them.
-    void toggle_global_blank();
-    void toggle_global_freeze();
+    /// Blank (or freeze) every output on that is not exempt, or lift it from
+    /// all of them.
     void set_global_blank(bool on);
     void set_global_freeze(bool on);
     /// Every output on that is not exempt is blank (frozen); false when there

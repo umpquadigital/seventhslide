@@ -7,6 +7,7 @@
 #include "live_sources.hpp"
 #include "mixer_channel_model.hpp"
 #include "mixer_controller.hpp"
+#include "qml_ids.hpp"
 #include "session_facade.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
@@ -70,12 +71,6 @@ QString access_text(const std::vector<std::string>& scopes)
     return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 
-/// Why there are no tokens to make or revoke: no registry was loaded.
-QString no_token_store()
-{
-    return RemoteController::tr("Tokens are kept in this computer's data folder, which is not open.");
-}
-
 QVariantMap failed(const QString& error)
 {
     return {{QStringLiteral("error"), error}};
@@ -119,13 +114,8 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
     server_.set_tokens({
         .find = [this](std::string_view secret) -> std::optional<remote::TokenGrant> {
             const auto* store = token_store();
-            if (store == nullptr) {
-                return std::nullopt;
-            }
-            if (const auto token = store->find(secret)) {
-                return grant_of(*token);
-            }
-            return std::nullopt;
+            const auto token = store != nullptr ? store->find(secret) : std::nullopt;
+            return token ? std::optional(grant_of(*token)) : std::nullopt;
         },
         .live = [this](std::string_view id) {
             const auto* store = token_store();
@@ -297,9 +287,8 @@ QVariantList RemoteController::tokens() const
 
 QString RemoteController::tokensHeld() const
 {
-    // The store's reason is the data folder's, which says nothing of tokens.
     const auto* store = token_store();
-    if (store == nullptr || store->held().empty()) {
+    if (store == nullptr || !store->held()) {
         return {};
     }
     return tr("This copy of SeventhSlide was opened while another was running, so tokens "
@@ -310,21 +299,14 @@ QString RemoteController::tokensHeld() const
 QVariantMap RemoteController::makeToken(const QString& name, const QStringList& scopes)
 try {
     auto* store = token_store();
-    if (store == nullptr) {
-        return failed(no_token_store());
-    }
-    if (!store->held().empty()) {
+    if (store == nullptr || store->held()) {
         return failed(tokensHeld());
     }
     const std::string wanted = name.toStdString();
     if (const auto problem = store->name_problem(wanted); !problem.empty()) {
         return failed(QString::fromStdString(problem));
     }
-    std::vector<std::string> granted;
-    for (const QString& scope : scopes) {
-        granted.push_back(scope.toStdString());
-    }
-    const auto made = store->make(wanted, granted, now_text());
+    const auto made = store->make(wanted, ids_from_list(scopes), now_text());
     if (!made) {
         // Asked for just now, so answered each time, not only the first.
         const QString could_not =
@@ -347,10 +329,7 @@ try {
 QString RemoteController::revokeToken(const QString& id)
 try {
     auto* store = token_store();
-    if (store == nullptr) {
-        return no_token_store();
-    }
-    if (!store->held().empty()) {
+    if (store == nullptr || store->held()) {
         return tokensHeld();
     }
     const auto token = store->find_id(id.toStdString());
@@ -374,7 +353,7 @@ void RemoteController::save_last_used()
 {
     auto* store = token_store();
     // Beside another copy, the other writes them.
-    if (store == nullptr || !store->held().empty()) {
+    if (store == nullptr || store->held()) {
         return;
     }
     if (!store->save_last_used()) {

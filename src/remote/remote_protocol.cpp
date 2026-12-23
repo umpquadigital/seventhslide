@@ -86,6 +86,9 @@ std::vector<CommandSpec> build_table()
     const ArgSpec verse_end{"verseEnd", A::Int, true, "The last verse."};
     const ArgSpec page{"page", A::String, true, "The web page's id."};
     const ArgSpec source{"source", A::String, true, "The source's id, as the library lists it."};
+    const ArgSpec freeform{"freeform", A::String, true, "The Freeform item's id."};
+    const ArgSpec divider{"item", A::String, true, "The divider's id, in the open service."};
+    const ArgSpec divider_title{"title", A::String, false, "What the divider says."};
     const ArgSpec section_interval{"intervalSec", A::Int, false,
                                    "How long each slide of its section stays when the section is "
                                    "played, in seconds: 1 to 3600."};
@@ -180,8 +183,7 @@ std::vector<CommandSpec> build_table()
         {C::ShowFreeze, "show.freeze", {on}, Scope::Control,
          "Freeze every output that is not exempt.", k_mask},
         {C::ShowClearBlankFreeze, "show.clearBlankFreeze", {}, Scope::Control,
-         "Lift every blank and freeze, on outputs and stacks.",
-         {S::Show, S::Outputs, S::Stacks}},
+         "Lift every blank and freeze, on outputs and stacks.", k_mask},
         {C::ShowClear, "show.clear", {}, Scope::Control, "Clear every stack.", everything},
         // This computer's, as Transition's menu on the console sets it.
         {C::ShowSetTakeFade, "show.setTakeFade",
@@ -261,8 +263,7 @@ std::vector<CommandSpec> build_table()
         {C::BiblePlay, "bible.play",
          {bible, book, chapter, verse_start, verse_end, to_stack, live}, Scope::Control,
          "Play a Bible passage.", k_live},
-        {C::FreeformPlay, "freeform.play",
-         {{"freeform", A::String, true, "The Freeform item's id."}, to_stack, live}, Scope::Control,
+        {C::FreeformPlay, "freeform.play", {freeform, to_stack, live}, Scope::Control,
          "Play a Freeform item.", k_live},
         {C::ImagePlay, "image.play", {filename, to_stack, live}, Scope::Control,
          "Show an image.", k_live},
@@ -336,12 +337,10 @@ std::vector<CommandSpec> build_table()
          everything},
 
         // ---- a service's section: the items under a divider ----
-        {C::SectionPlay, "section.play",
-         {{"item", A::String, true, "The divider's id, in the open service."}}, Scope::Control,
+        {C::SectionPlay, "section.play", {divider}, Scope::Control,
          "Play the items under a divider, one after another. They go live at once, past a "
          "stack's Preview. A section that plays already plays on.", everything},
-        {C::SectionStop, "section.stop",
-         {{"item", A::String, true, "The divider's id, in the open service."}}, Scope::Control,
+        {C::SectionStop, "section.stop", {divider}, Scope::Control,
          "Stop playing the items under a divider. What is live stays.", everything},
 
         // ---- the open service's rundown ----
@@ -362,8 +361,7 @@ std::vector<CommandSpec> build_table()
         {C::RundownAddBible, "rundown.addBible",
          {bible, book, chapter, verse_start, verse_end, index}, Scope::Rundown,
          "Add a Bible passage.", k_rundown},
-        {C::RundownAddFreeform, "rundown.addFreeform",
-         {{"freeform", A::String, true, "The Freeform item's id."}, index}, Scope::Rundown,
+        {C::RundownAddFreeform, "rundown.addFreeform", {freeform, index}, Scope::Rundown,
          "Add a Freeform item.", k_rundown},
         {C::RundownAddFreeformFolder, "rundown.addFreeformFolder", {folder, index},
          Scope::Rundown, "Add a Freeform folder.", k_rundown},
@@ -386,13 +384,11 @@ std::vector<CommandSpec> build_table()
         {C::RundownAddLiveSource, "rundown.addLiveSource", {source, index}, Scope::Rundown,
          "Add a live source.", k_rundown},
         {C::RundownAddDivider, "rundown.addDivider",
-         {{"title", A::String, false, "What the divider says."}, section_interval, section_loop,
-          index},
-         Scope::Rundown, "Add a divider.", k_rundown},
+         {divider_title, section_interval, section_loop, index}, Scope::Rundown, "Add a divider.",
+         k_rundown},
         {C::RundownSetDivider, "rundown.setDivider",
-         {{"item", A::String, true, "The divider's id, in the open service."},
-          {"title", A::String, false, "What the divider says."}, section_interval, section_loop},
-         Scope::Rundown, "Change a divider. What is left out stays as it is.", k_rundown},
+         {divider, divider_title, section_interval, section_loop}, Scope::Rundown,
+         "Change a divider. What is left out stays as it is.", k_rundown},
         {C::RundownGetSong, "rundown.getSong", {item}, Scope::Read,
          "Return a song item's own copy of its song.", {}},
         {C::RundownUpdateSong, "rundown.updateSong",
@@ -617,10 +613,7 @@ DecodedMessage decode_client_message(std::string_view text)
 
 Subscription read_subscription(const nlohmann::json& names)
 {
-    const bool listed = names.is_array()
-                        && std::all_of(names.begin(), names.end(),
-                                       [](const nlohmann::json& e) { return e.is_string(); });
-    if (!listed) {
+    if (!type_matches(ArgType::StringArray, names)) {
         return {{}, "events must be a list of event names"};
     }
     Subscription out;

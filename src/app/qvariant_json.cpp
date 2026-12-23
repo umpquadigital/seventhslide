@@ -1,6 +1,5 @@
 #include "qvariant_json.hpp"
 
-#include <QAbstractItemModel>
 #include <QJSValue>
 #include <QMetaType>
 #include <QString>
@@ -102,21 +101,6 @@ QVariant to_qvariant(const nlohmann::json& value)
     default:
         return {};
     }
-}
-
-nlohmann::json model_rows(const QAbstractItemModel& model, std::span<const WireField> fields)
-{
-    nlohmann::json rows = nlohmann::json::array();
-    const int count = model.rowCount();
-    for (int r = 0; r < count; ++r) {
-        const QModelIndex idx = model.index(r, 0);
-        nlohmann::json row = nlohmann::json::object();
-        for (const WireField& field : fields) {
-            row[field.key] = to_json(model.data(idx, field.role));
-        }
-        rows.push_back(std::move(row));
-    }
-    return rows;
 }
 
 QVariantMap to_qml_fields(const nlohmann::json& object, std::span<const QmlField> fields)

@@ -9,6 +9,7 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/record_uids.hpp>
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
@@ -37,22 +38,9 @@ inline QString qs(const nlohmann::json& args, const char* key)
         : QString();
 }
 
-inline std::int64_t qi(const nlohmann::json& args, const char* key, std::int64_t fallback = -1)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_number_integer() ? it->get<std::int64_t>() : fallback;
-}
-
 inline bool qb(const nlohmann::json& args, const char* key, bool fallback = false)
 {
-    const auto it = args.find(key);
-    return it != args.end() && it->is_boolean() ? it->get<bool>() : fallback;
-}
-
-inline double qd(const nlohmann::json& args, const char* key, double fallback = 0.0)
-{
-    const auto it = args.find(key);
-    return it != args.end() && it->is_number() ? it->get<double>() : fallback;
+    return json::bool_or(args, key, fallback);
 }
 
 /// ``text``, or null for none: the wire never says "nothing" with "".
@@ -117,14 +105,12 @@ private:
 inline std::int64_t id_arg(WireIds& ids, const nlohmann::json& args, const char* key,
                            std::string_view table)
 {
-    const auto it = args.find(key);
-    return it != args.end() && it->is_string() ? ids.id(table, it->get_ref<const std::string&>())
-                                               : -1;
+    return ids.id(table, json::str_or(args, key));
 }
 
 inline int arg_int(const nlohmann::json& args, const char* key, int fallback = -1)
 {
-    return static_cast<int>(qi(args, key, fallback));
+    return json::int_or(args, key, fallback);
 }
 
 /// ``key`` was sent (the protocol reads a null as not sent).
@@ -134,32 +120,12 @@ inline bool sent(const nlohmann::json& args, const char* key)
     return it != args.end() && !it->is_null();
 }
 
-/// The local id of the open service's item whose uid is ``uid``, ``items``
-/// being the open service's; -1 when no item of it has that uid. An item of
-/// another service is not the open rundown's to change.
-inline std::int64_t open_item_id(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                                 const nlohmann::json& uid)
+/// The row in ``items``, the open service's, of the item whose uid is ``uid``;
+/// -1 when none has it. An item of another service is not the open rundown's
+/// to change.
+inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items, std::string_view uid)
 {
-    const std::int64_t id =
-        uid.is_string() ? ids.id(k_items, uid.get_ref<const std::string&>()) : -1;
-    const bool in_service = std::ranges::any_of(
-        items, [id](const model::ServiceItem& item) { return item.item_id == id; });
-    return id >= 0 && in_service ? id : -1;
-}
-
-/// ``open_item_id`` of ``args[key]``.
-inline std::int64_t item_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                             const nlohmann::json& args, const char* key)
-{
-    const auto it = args.find(key);
-    return it != args.end() ? open_item_id(ids, items, *it) : -1;
-}
-
-/// The rundown row of the item ``args["item"]`` names; -1 for none.
-inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                    const nlohmann::json& args)
-{
-    const std::int64_t id = item_arg(ids, items, args, "item");
+    const std::int64_t id = ids.id(k_items, uid);
     const auto it = std::ranges::find_if(
         items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
     return it != items.end() ? static_cast<int>(it - items.begin()) : -1;

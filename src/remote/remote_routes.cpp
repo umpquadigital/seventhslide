@@ -17,6 +17,7 @@
 
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QDir>
@@ -132,20 +133,6 @@ std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& reques
         return http::json_error(ErrorCode::TooLarge, "request too large");
     }
     return std::nullopt;
-}
-
-/// Why a write without a token is refused, if it is. It must come from this
-/// server's page, as JSON: a browser asks before it sends JSON to another site,
-/// and ``answer_preflight`` does not allow it.
-std::optional<QHttpServerResponse> refused_remote_write(const QHttpServerRequest& request)
-{
-    if (!http::same_origin(request)) {
-        return http::json_error(ErrorCode::Forbidden, "forbidden");
-    }
-    if (!http::is_json(request)) {
-        return http::json_error(ErrorCode::InvalidArgs, "Content-Type must be application/json");
-    }
-    return refused_body(request);
 }
 
 /// The request body as JSON, nested no deeper than any request needs; none
@@ -408,7 +395,6 @@ void RemoteServer::register_api_routes()
             {"version", protocol::k_api_version},
             {"webRemote", cfg_.web_remote},
             {"needsPin", !cfg_.web_remote || !auth_.open_access()},
-            {"signedIn", false},
         };
         // A program sees what its token may do; a wrong token is told so.
         if (http::bearer_token(request)) {
@@ -435,9 +421,18 @@ void RemoteServer::register_api_routes()
         if (http::bearer_token(request)) {
             return forbidden("The PIN is the web remote's: a token needs no sign-in.");
         }
-        // Each wrong PIN makes this device wait, so one from a page on
-        // another site is not looked at.
-        if (auto refused = refused_remote_write(request)) {
+        // A sign-in must come from this server's own page, as JSON: a wrong
+        // PIN makes this device wait, so a page on another site must not be
+        // able to send one. A browser asks before it sends JSON to another
+        // site, and answer_preflight does not allow it.
+        if (!http::same_origin(request)) {
+            return forbidden("forbidden");
+        }
+        if (!http::is_json(request)) {
+            return http::json_error(ErrorCode::InvalidArgs,
+                                    "Content-Type must be application/json");
+        }
+        if (auto refused = refused_body(request)) {
             return std::move(*refused);
         }
         if (!cfg_.web_remote) {
@@ -537,23 +532,17 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, "thumbs/media/<arg>/<arg>", std::move(r));
         });
 
-    add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/freeform/<arg>", Method::Get, preflight,
-        [this](const QString& uid, Request request) {
-            return serve_thumb(request, "thumbs/freeform/<arg>", thumb_request("freeform", uid));
-        });
-
-    add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/web-page/<arg>", Method::Get, preflight,
-        [this](const QString& uid, Request request) {
-            return serve_thumb(request, "thumbs/web-page/<arg>", thumb_request("web-page", uid));
-        });
-
-    add_api_route<const QString&, Request>(
-        *http_, "/api/v1/thumbs/live-source/<arg>", Method::Get, preflight,
-        [this](const QString& id, Request request) {
-            return serve_thumb(request, "thumbs/live-source/<arg>", thumb_request("live-source", id));
-        });
+    for (const auto& [path, route, kind] :
+         {std::tuple{"/api/v1/thumbs/freeform/<arg>", "thumbs/freeform/<arg>", "freeform"},
+          std::tuple{"/api/v1/thumbs/web-page/<arg>", "thumbs/web-page/<arg>", "web-page"},
+          std::tuple{"/api/v1/thumbs/live-source/<arg>", "thumbs/live-source/<arg>",
+                     "live-source"}}) {
+        add_api_route<const QString&, Request>(
+            *http_, path, Method::Get, preflight,
+            [this, route, kind](const QString& id, Request request) {
+                return serve_thumb(request, route, thumb_request(kind, id));
+            });
+    }
 }
 
 QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request,
@@ -577,12 +566,9 @@ QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request
         return http::json_response(
             {{"sections", protocol::section_bodies(bridge_, view, all_sections())}});
     }
-    for (const Section s : all_sections()) {
-        if (section_name(s) == *section) {
-            return http::json_response(bridge_.section(s, view));
-        }
-    }
-    return http::json_error(ErrorCode::NotFound, "no such section");
+    const Section* found = util::find_by(all_sections(), std::string_view(*section), &section_name);
+    return found != nullptr ? http::json_response(bridge_.section(*found, view))
+                            : http::json_error(ErrorCode::NotFound, "no such section");
 }
 
 bool RemoteServer::take_state_read(const QHostAddress& address)

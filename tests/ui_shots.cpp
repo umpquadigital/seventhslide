@@ -2587,9 +2587,9 @@ std::vector<Scene> settings_scenes()
                      QObject* dialog = component(ui, "AppSettingsDialog");
                      call(dialog, "openDialog");
                      set(dialog, "tab", QStringLiteral("remote"));
-                     QObject* card = component(ui, "ApiTokenDialog");
-                     call(card, "ask");
-                     set(card, "secret", QStringLiteral("ss_Q2hvb3NlIGEgbmFtZSBmb3IgZWFjaCBwcm9ncmFt2Xk"));
+                     REQUIRE(QMetaObject::invokeMethod(
+                         component(ui, "ApiTokenDialog"), "made",
+                         Q_ARG(QString, QStringLiteral("ss_Q2hvb3NlIGEgbmFtZSBmb3IgZWFjaCBwcm9ncmFt2Xk"))));
                  }});
     // Rows opened in place: a stack with what it receives and a Preview, and
     // a Bible.

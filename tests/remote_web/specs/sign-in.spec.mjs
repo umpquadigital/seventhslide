@@ -82,12 +82,7 @@ test('a wrong PIN makes the device wait before the next', async ({ remotePage: r
 
 test('signing in again after a refused request leaves one connection', async ({ remote }) => {
   await expect.poll(() => remote.openSockets()).toBe(1);
-  // The token is still good, but one read is refused as though it were not.
-  await remote.page.route(/\/api\/v1\/library\//, (route) => route.fulfill({
-    status: 401, contentType: 'application/json', body: '{"error":"unauthorized","code":"unauthorized"}',
-  }), { times: 1 });
-  await remote.librarySearch.fill('grace');
-  await expect(remote.gate).toBeVisible();
+  await refuseOneRead(remote);
   await expect(remote.gateError).toHaveText('Session expired. Enter the PIN again.');
   // Asking for the PIN closes the connection.
   await expect.poll(() => remote.openSockets()).toBe(0);

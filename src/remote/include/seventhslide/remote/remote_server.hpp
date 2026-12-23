@@ -182,7 +182,8 @@ private:
         bool greeted = false;
         /// Pings sent since it was last heard from.
         int unanswered = 0;
-        /// The events it listens for, by Event (``subscribe``).
+        /// The events it listens for, by Event (``subscribe``). Only a program
+        /// has any, and it was greeted first.
         std::bitset<k_event_count> events;
         /// This device's own stack tab (see IRemoteBridge).
         View view;
@@ -250,7 +251,6 @@ private:
     [[nodiscard]] bool room_to_wait(const QString& sender) const;
     /// The first message of a socket waiting for its token.
     void on_token_message(QWebSocket* socket, const QString& text);
-    void drop_waiting(QWebSocket* socket);
     void on_text_message(QWebSocket* socket, const QString& text);
     /// An ``auth`` message from ``client``; ``may_auth``, as the client's
     /// was before it.
@@ -259,7 +259,8 @@ private:
     /// it listens for from now on, if it may hear them.
     void on_subscribe(Client& client, const protocol::ClientMessage& msg);
     void drop_client(QWebSocket* socket);
-    /// Close every web remote's socket with ``code``; a program's stays.
+    /// Close every web remote's socket with ``code``, and forget those let in
+    /// whose sockets have not arrived; a program's stays.
     void close_remote(QWebSocketProtocol::CloseCode code, const QString& reason);
     /// Close ``socket`` once ``sign_in``, which admitted it, is no longer
     /// valid: at once if it already is not, else when it would end. One
@@ -270,11 +271,9 @@ private:
 
     /// The token whose secret ``secret`` is, sent from ``from``: its use
     /// noted; or none, and a wrong one logged (at most once a minute from
-    /// each address).
+    /// each sender).
     [[nodiscard]] std::optional<TokenGrant> grant_for(std::string_view secret,
                                                       const QHostAddress& from);
-    /// Whether token ``id`` is still one.
-    [[nodiscard]] bool token_live(std::string_view id) const;
 
     /// Ping and tick every client; close those that answer no more.
     void beat();

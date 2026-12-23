@@ -1,10 +1,8 @@
-// QVariant / QAbstractItemModel -> JSON, the serialiser under every remote payload.
+// QVariant -> JSON, the serialiser under the remote's payloads.
 //
-// The design note on qvariant_json.hpp is that the remote reuses the operator
-// UI's models rather than re-deriving their contents, and sends the fields it
-// lists. That only holds if model_rows reads exactly those fields and if to_json
-// never drops a value on the floor - an unhandled type or an invalid QVariant
-// must still produce a key, or the client sees a field that silently vanished.
+// to_json never drops a value on the floor: an unhandled type or an invalid
+// QVariant still produces a value, or the client sees a field that silently
+// vanished.
 
 #include "test_qt_app.hpp"
 
@@ -13,13 +11,9 @@
 #include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 
-#include <QAbstractListModel>
-#include <QByteArray>
 #include <QDateTime>
-#include <QHash>
 #include <QJSEngine>
 #include <QJSValue>
-#include <QModelIndex>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -29,67 +23,10 @@
 #include <QVariantMap>
 
 #include <cstdint>
-#include <iterator>
 #include <limits>
 
-using seventhslide::app::model_rows;
-using seventhslide::app::WireField;
 using seventhslide::app::to_json;
 using seventhslide::app::to_qvariant;
-
-namespace {
-
-/// Two rows, four roles - including one role the model deliberately does not
-/// answer, which is how a real model behaves for a row that lacks the field.
-class FakeRowModel final : public QAbstractListModel {
-public:
-    enum Roles {
-        NameRole = Qt::UserRole + 1,
-        CountRole,
-        FlagRole,
-        UnansweredRole,
-    };
-
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override
-    {
-        return parent.isValid() ? 0 : 2;
-    }
-
-    QVariant data(const QModelIndex& index, int role) const override
-    {
-        if (!index.isValid() || index.row() < 0 || index.row() >= 2) {
-            return {};
-        }
-        const bool first = index.row() == 0;
-        switch (role) {
-        case NameRole:
-            return first ? QStringLiteral("alpha") : QStringLiteral("beta");
-        case CountRole:
-            return first ? 7 : 0;
-        case FlagRole:
-            return first;
-        default:
-            return {};
-        }
-    }
-
-    QHash<int, QByteArray> roleNames() const override
-    {
-        return {{NameRole, "name"},
-                {CountRole, "count"},
-                {FlagRole, "flag"},
-                {UnansweredRole, "unanswered"}};
-    }
-};
-
-class EmptyModel final : public QAbstractListModel {
-public:
-    int rowCount(const QModelIndex&) const override { return 0; }
-    QVariant data(const QModelIndex&, int) const override { return {}; }
-    QHash<int, QByteArray> roleNames() const override { return {{Qt::UserRole + 1, "x"}}; }
-};
-
-} // namespace
 
 TEST_CASE("to_json maps only an invalid QVariant to null", "[app][qvariant_json]")
 {
@@ -261,54 +198,6 @@ TEST_CASE("to_json walks a QVariantHash like a map", "[app][qvariant_json]")
     const auto json = to_json(QVariant::fromValue(hash));
     REQUIRE(json.is_object());
     REQUIRE(json.at("a") == 1);
-}
-
-TEST_CASE("model_rows projects every row through the listed fields", "[app][qvariant_json]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    FakeRowModel model;
-    // Wire names of the caller's choosing; "flag" is not sent.
-    constexpr WireField fields[] = {
-        {"name", FakeRowModel::NameRole},
-        {"total", FakeRowModel::CountRole},
-        {"unanswered", FakeRowModel::UnansweredRole},
-    };
-    const nlohmann::json rows = model_rows(model, fields);
-
-    REQUIRE(rows.is_array());
-    REQUIRE(rows.size() == 2);
-
-    REQUIRE(rows[0]["name"] == "alpha");
-    REQUIRE(rows[0]["total"] == 7);
-    REQUIRE_FALSE(rows[0].contains("count"));
-    REQUIRE_FALSE(rows[0].contains("flag"));
-    REQUIRE(rows[1]["name"] == "beta");
-    REQUIRE(rows[1]["total"] == 0);
-
-    // A role the model does not answer still yields a key, explicitly null.
-    // Dropping the key instead would make the field indistinguishable from one
-    // the client build does not know about.
-    REQUIRE(rows[0].contains("unanswered"));
-    REQUIRE(rows[0]["unanswered"].is_null());
-
-    // Every row carries the same key set.
-    for (const nlohmann::json& row : rows) {
-        REQUIRE(row.size() == std::size(fields));
-    }
-}
-
-TEST_CASE("model_rows on an empty model is an empty array", "[app][qvariant_json]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    EmptyModel model;
-    constexpr WireField fields[] = {{"x", Qt::UserRole + 1}};
-    const nlohmann::json rows = model_rows(model, fields);
-    REQUIRE(rows.is_array());
-    REQUIRE(rows.empty());
-    // An empty array, not null - the client iterates it without a guard.
-    REQUIRE_FALSE(rows.is_null());
 }
 
 TEST_CASE("QML ids and positions use -1 for none", "[app][qml]")

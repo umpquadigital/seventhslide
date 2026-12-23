@@ -80,17 +80,15 @@ public:
     [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// For this run, another running program has the file: nothing is
-    /// written, so neither can undo the other's revoking. ``why`` is for the
-    /// operator (``held``). The file is read again when it has changed (its
-    /// time or size), so a token the other revokes stops working here too.
-    void hold(std::string why);
-    /// Why tokens cannot be made or revoked now, for the operator: the
-    /// ``hold`` reason; empty when they can (a refused file says so through
-    /// the store's problem instead).
-    [[nodiscard]] const std::string& held() const noexcept { return held_; }
+    /// written, so neither can undo the other's revoking. The file is read
+    /// again when it has changed (its time or size), so a token the other
+    /// revokes stops working here too.
+    void hold() noexcept { held_ = true; }
+    /// Whether ``hold`` was called: tokens cannot be made or revoked now. (A
+    /// refused file says so through the store's problem instead.)
+    [[nodiscard]] bool held() const noexcept { return held_; }
 
-    /// The tokens, in the order they were made. A missing, unreadable or
-    /// damaged file reads as none, as does a newer SeventhSlide's.
+    /// The tokens, in the order they were made; none while the file is refused.
     [[nodiscard]] std::vector<ApiToken> list() const;
     /// Why the file is refused, for the operator, when a newer SeventhSlide
     /// wrote it (a version this build does not read): refused as a damaged
@@ -151,7 +149,7 @@ private:
     [[nodiscard]] bool keep(std::vector<Entry> entries);
 
     JsonStoreFile file_;
-    std::string held_;
+    bool held_ = false;
     mutable bool read_ = false;
     /// The file's stamp as it was just before the last read.
     mutable std::optional<Stamp> read_stamp_;

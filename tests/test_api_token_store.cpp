@@ -168,7 +168,7 @@ TEST_CASE("ApiTokenStore writes a token's last use only when asked", "[library][
     CHECK(file_bytes(store.file()) == "{");
 }
 
-TEST_CASE("ApiTokenStore writes the last uses it has with a token made or revoked", "[library][api_tokens]")
+TEST_CASE("ApiTokenStore writes the last uses it has with a token it makes", "[library][api_tokens]")
 {
     const TempDir tmp;
     ApiTokenStore store(tmp.path);
@@ -264,30 +264,14 @@ TEST_CASE("A refused tokens file is read again, and its tokens work once it is p
             SKIP("Every file can be read here (Windows, or root)");
         }
         CHECK_FALSE(store.find(made->secret));
+        // Nor is it written over.
+        CHECK(store.list().empty());
+        CHECK_FALSE(store.make("Captions PC", {}, k_made));
         locked.restore();
+        CHECK(file_bytes(store.file()) == kept);
         CHECK(store.find(made->secret));
         CHECK(store.make("Captions PC", {}, k_made));
     }
-}
-
-TEST_CASE("A tokens file that cannot be read is never written over", "[library][api_tokens]")
-{
-    const TempDir tmp;
-    std::string kept;
-    {
-        ApiTokenStore store(tmp.path);
-        REQUIRE(store.make("Stream Deck", {"control"}, k_made));
-        kept = file_bytes(store.file());
-    }
-    ApiTokenStore store(tmp.path);
-    UnreadableFile locked(store.file());
-    if (!locked.unreadable()) {
-        SKIP("Every file can be read here (Windows, or root)");
-    }
-    CHECK(store.list().empty());
-    CHECK_FALSE(store.make("Captions PC", {}, k_made));
-    locked.restore();
-    CHECK(file_bytes(store.file()) == kept);
 }
 
 TEST_CASE("A tokens file held by another running copy is read and never written", "[library][api_tokens]")
@@ -301,9 +285,9 @@ TEST_CASE("A tokens file held by another running copy is read and never written"
     }
     ApiTokenStore store(tmp.path);
     const std::string bytes = file_bytes(store.file());
-    CHECK(store.held().empty());
-    store.hold("Another copy is running.");
-    CHECK(store.held() == "Another copy is running.");
+    CHECK_FALSE(store.held());
+    store.hold();
+    CHECK(store.held());
 
     // Its tokens still work.
     CHECK(store.find(made->secret));
@@ -321,7 +305,7 @@ TEST_CASE("A held tokens file is read again once the other copy has changed it",
     const auto deck = other.make("Stream Deck", {"control"}, k_made);
     REQUIRE(deck);
     ApiTokenStore store(tmp.path);
-    store.hold("Another copy is running.");
+    store.hold();
     REQUIRE(store.find(deck->secret));
 
     // A token the other copy makes works here, and one it revokes stops.

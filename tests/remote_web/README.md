@@ -33,12 +33,12 @@ as `remote_web_lint`). It finds a name used but never declared or imported,
 which the browser reports only when that line runs. Before ESLint, and
 without anything installed, it checks what no browser reports at all:
 
-- `commands.mjs`: every command the client sends is in the API's schema
-  (`fixtures/remote/schema.json`), with arguments it has, and on the web
-  remote's list (`fixtures/remote/pin_access.json`) with those arguments;
-  the list has nothing the client does not send; every command in the
-  schema is sent by the client or has a bridge test; and every message type
-  the client handles is in `docs/API.md`;
+- `commands.mjs`: every command the client sends is on the web remote's list
+  (`fixtures/remote/pin_access.json`), with those arguments, and has the
+  arguments the API's schema (`fixtures/remote/schema.json`) says it needs;
+  the list has nothing the client does not send; every command in the schema
+  is sent by the client or has a bridge test; and every message type the
+  client handles is in `docs/API.md`;
 - `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
   module looks up exists;

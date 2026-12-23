@@ -314,12 +314,12 @@ TEST_CASE("Global blank lifts only when every output not exempt has it", "[sessi
     CHECK_FALSE(show.session.global_blank());
 
     // One output blank, one not: global blanks the other, not lifts the one.
-    show.session.toggle_global_blank();
+    show.session.set_global_blank(true);
     CHECK(show.session.global_blank());
     CHECK(fully_blank(show.frame(k_projector)));
     CHECK(fully_blank(show.frame(k_stage)));
 
-    show.session.toggle_global_blank();
+    show.session.set_global_blank(false);
     CHECK_FALSE(show.session.global_blank());
     CHECK(lyrics(show.frame(k_projector)) == "Praise");
     CHECK(lyrics(show.frame(k_stage)) == "Praise");
@@ -343,8 +343,8 @@ TEST_CASE("Global blank and freeze leave exempt outputs and outputs off alone", 
     session.set_outputs({projector, stage, lobby});
     REQUIRE(session.set_output_on("out-lobby", false));
 
-    session.toggle_global_blank();
-    session.toggle_global_freeze();
+    session.set_global_blank(true);
+    session.set_global_freeze(true);
     CHECK(session.global_blank());
     CHECK(session.global_freeze());
     CHECK(session.output_is_blank(k_projector));
@@ -362,8 +362,8 @@ TEST_CASE("Global blank and freeze leave exempt outputs and outputs off alone", 
 TEST_CASE("An output's button lifts a global blank or freeze on that output", "[session][display]")
 {
     Show show;
-    show.session.toggle_global_blank();
-    show.session.toggle_global_freeze();
+    show.session.set_global_blank(true);
+    show.session.set_global_freeze(true);
 
     REQUIRE(show.session.toggle_output_blank(k_projector));
     REQUIRE(show.session.toggle_output_freeze(k_projector));
@@ -381,13 +381,13 @@ TEST_CASE("Global blank and freeze lift after a second stack goes live", "[sessi
     // The same key on and off, with content arriving on another stack in
     // between, must leave every output showing it.
     Show show;
-    show.session.toggle_global_blank();
-    show.session.toggle_global_freeze();
+    show.session.set_global_blank(true);
+    show.session.set_global_freeze(true);
     show.show_image_on(show.top);
     CHECK(fully_blank(show.frame(k_projector)));
 
-    show.session.toggle_global_blank();
-    show.session.toggle_global_freeze();
+    show.session.set_global_blank(!show.session.global_blank());
+    show.session.set_global_freeze(!show.session.global_freeze());
     for (const char* output : {k_projector, k_stage}) {
         INFO(output);
         const auto frame = show.frame(output);

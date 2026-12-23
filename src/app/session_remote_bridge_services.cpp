@@ -7,6 +7,7 @@
 
 #include "library_controller.hpp"
 #include "live_controller.hpp"
+#include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
 #include "section_controller.hpp"
@@ -18,7 +19,6 @@
 #include <seventhslide/session/session.hpp>
 
 #include <QString>
-#include <QStringList>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -27,12 +27,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
-#include <vector>
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using namespace bridge_internal;
 
 namespace {
@@ -53,18 +52,13 @@ QVariantList one_item(std::int64_t item)
     return QVariantList{static_cast<qint64>(item)};
 }
 
-/// ``open_item_id`` of each uid in ``args[key]``, an array of strings (the
-/// protocol checked): -1 for each that names no item of the open service,
-/// which makes the controllers refuse the list.
-QVariantList item_list_arg(WireIds& ids, const std::vector<model::ServiceItem>& items,
-                           const nlohmann::json& args, const char* key)
+/// The ids of the items ``args["items"]`` names; invoke() found each in the
+/// open service.
+QVariantList item_list(WireIds& ids, const nlohmann::json& args)
 {
     QVariantList out;
-    const auto it = args.find(key);
-    if (it != args.end() && it->is_array()) {
-        for (const auto& e : *it) {
-            out.push_back(static_cast<qint64>(open_item_id(ids, items, e)));
-        }
+    for (const auto& uid : args.at("items")) {
+        out.push_back(static_cast<qint64>(ids.id(k_items, uid.get_ref<const std::string&>())));
     }
     return out;
 }
@@ -85,18 +79,6 @@ QVariantMap section_args(const nlohmann::json& args)
     return out;
 }
 
-/// ``args[key]``, an array of strings (the protocol checked).
-QStringList strings_arg(const nlohmann::json& args, const char* key)
-{
-    QStringList out;
-    if (const auto it = args.find(key); it != args.end() && it->is_array()) {
-        for (const auto& e : *it) {
-            out.push_back(QString::fromStdString(e.get<std::string>()));
-        }
-    }
-    return out;
-}
-
 } // namespace
 
 CommandResult SessionRemoteBridge::invoke_service_command(remote::Command command,
@@ -113,6 +95,9 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     // The open service's items: the only ones a uid names here.
     const auto& items = session.service_items();
     const int at_index = arg_int(a, "index");
+    const std::int64_t service = id_arg(ids, a, "service", "services");
+    // invoke() found it in the open service.
+    const std::int64_t item = id_arg(ids, a, "item", k_items);
     const QString stack = qs(a, "stack");
     // What is played goes past its stack's Preview.
     const bool at_once = qb(a, "live");
@@ -130,12 +115,21 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
         }
         return CommandResult::good(nlohmann::json{{"items", std::move(made)}});
     };
+    const auto add_file = [&](const char* kind) {
+        return added(library_add(*rundown, kind, "filenames", QVariantList{qs(a, "filename")}, at_index),
+                     tr("The file could not be added to the service."));
+    };
+    const auto add_folder = [&](const char* kind, std::string_view table) {
+        return added(library_add(*rundown, kind, "folderIds", one_item(id_arg(ids, a, "folder", table)),
+                                 at_index),
+                     tr("The folder could not be added to the service."));
+    };
 
     switch (command) {
     // Services
     case Command::ServiceOpen:
-        return from_bool(rundown->openService(id_arg(ids, a, "service", "services")),
-                         tr("The service could not be opened."), remote::ErrorCode::Failed);
+        return from_bool(rundown->openService(service), tr("The service could not be opened."),
+                         remote::ErrorCode::Failed);
     case Command::ServiceClose:
         return from_error(rundown->closeService());
     case Command::ServiceCreate:
@@ -144,45 +138,43 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
         if (name.trimmed().isEmpty()) {
             return refused(refusal::name_required());
         }
-        const auto made =
-            command == Command::ServiceCreate
-                ? library->create_service(name)
-                : library->duplicate_service(id_arg(ids, a, "service", "services"), name);
+        const auto made = command == Command::ServiceCreate
+                              ? library->create_service(name)
+                              : library->duplicate_service(service, name);
         return made < 0
                    ? refused(refusal::no_library())
                    : CommandResult::good(nlohmann::json{{"service", ids.uid("services", made)}});
     }
     case Command::ServiceRename:
-        return from_error(library->updateService(id_arg(ids, a, "service", "services"),
-                                                 {{QStringLiteral("name"), qs(a, "name")}}));
+        return from_error(
+            library->updateService(service, {{QStringLiteral("name"), qs(a, "name")}}));
     case Command::ServiceSetDate:
-        return from_error(library->updateService(id_arg(ids, a, "service", "services"),
-                                                 {{QStringLiteral("at"), qs(a, "serviceAt")}}));
+        return from_error(library->updateService(
+            service, {{QStringLiteral("at"), qs(a, "serviceAt")}}));
     case Command::ServiceSetTags:
-        return from_error(library->updateService(id_arg(ids, a, "service", "services"),
-                                                 {{QStringLiteral("tags"), strings_arg(a, "tags")}}));
+        return from_error(library->updateService(
+            service, {{QStringLiteral("tags"), to_qvariant(a.at("tags"))}}));
     case Command::ServiceDelete:
-        return from_error(library->deleteService(id_arg(ids, a, "service", "services")));
+        return from_error(library->deleteService(service));
 
     // A service's section
     case Command::SectionPlay:
     case Command::SectionStop: {
-        const auto row = static_cast<std::size_t>(item_row(ids, items, a));
+        const auto row = static_cast<std::size_t>(item_row(ids, items, json::str_or(a, "item")));
         if (items[row].item_type != model::k_item_type_divider) {
             return refused(refusal::not_a_divider());
         }
-        return from_error(show.sections()->set_playing(item_arg(ids, items, a, "item"),
-                                                       command == Command::SectionPlay));
+        return from_error(show.sections()->set_playing(item, command == Command::SectionPlay));
     }
 
     // The open service's rundown
     case Command::RundownPlay: {
-        const int row = item_row(ids, items, a);
+        const int row = item_row(ids, items, json::str_or(a, "item"));
         // Played as an item, it would take its stack's picture away.
         if (items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
             return refused(tr("A divider cannot be played."));
         }
-        return played(live->selectServiceItem(row, at_once, stack, arg_int(a, "line", 0)));
+        return played(live->selectServiceItem(row, at_once, stack, arg_int(a, "line")));
     }
     // On from the row the stack shows, played as a double-click plays it.
     case Command::RundownNext:
@@ -218,44 +210,27 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                                  at_index),
                      tr("The item could not be added to the service."));
     case Command::RundownAddFreeformFolder:
-        return added(
-            library_add(*rundown, "freeform_folder", "folderIds",
-                        one_item(id_arg(ids, a, "folder", "freeform_folders")), at_index),
-            tr("The folder could not be added to the service."));
+        return add_folder("freeform_folder", "freeform_folders");
     case Command::RundownAddImage:
-        return added(library_add(*rundown, "image", "filenames", QVariantList{qs(a, "filename")},
-                                 at_index),
-                     tr("The file could not be added to the service."));
+        return add_file("image");
     case Command::RundownAddImageFolder:
-        return added(library_add(*rundown, "image_folder", "folderIds",
-                                 one_item(id_arg(ids, a, "folder", "image_folders")), at_index),
-                     tr("The folder could not be added to the service."));
+        return add_folder("image_folder", "image_folders");
     case Command::RundownAddVideo:
-        return added(library_add(*rundown, "video", "filenames", QVariantList{qs(a, "filename")},
-                                 at_index),
-                     tr("The file could not be added to the service."));
+        return add_file("video");
     case Command::RundownAddVideoFolder:
-        return added(library_add(*rundown, "video_folder", "folderIds",
-                                 one_item(id_arg(ids, a, "folder", "video_folders")), at_index),
-                     tr("The folder could not be added to the service."));
+        return add_folder("video_folder", "video_folders");
     case Command::RundownAddAudio:
-        return added(library_add(*rundown, "audio", "filenames", QVariantList{qs(a, "filename")},
-                                 at_index),
-                     tr("The file could not be added to the service."));
+        return add_file("audio");
     case Command::RundownAddAudioFolder:
-        return added(library_add(*rundown, "audio_folder", "folderIds",
-                                 one_item(id_arg(ids, a, "folder", "audio_folders")), at_index),
-                     tr("The folder could not be added to the service."));
+        return add_folder("audio_folder", "audio_folders");
     case Command::RundownAddWebPage:
         return added(library_add(*rundown, "web", "pageIds",
                                  one_item(id_arg(ids, a, "page", "web_pages")), at_index),
                      tr("The page could not be added to the service."));
     case Command::RundownAddWebPageFolder:
-        return added(library_add(*rundown, "web_folder", "folderIds",
-                                 one_item(id_arg(ids, a, "folder", "web_folders")), at_index),
-                     tr("The folder could not be added to the service."));
+        return add_folder("web_folder", "web_folders");
     case Command::RundownAddLiveSource: {
-        const auto source = source_named(facade_, qs(a, "source").toStdString());
+        const auto source = source_named(facade_, json::str_or(a, "source"));
         return added(source
                          && library_add(*rundown, "live", "sources",
                                         QVariantList{QVariantMap{
@@ -270,30 +245,28 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                      tr("The divider could not be added to the service."));
     // What the arguments leave out stays as it is.
     case Command::RundownSetDivider: {
-        const std::int64_t divider = item_arg(ids, items, a, "item");
         const QString title = sent(a, "title")
                                   ? qs(a, "title")
-                                  : rundown->divider(divider).value(QStringLiteral("title")).toString();
-        return from_error(rundown->setDivider(divider, title, section_args(a)));
+                                  : rundown->divider(item).value(QStringLiteral("title")).toString();
+        return from_error(rundown->setDivider(item, title, section_args(a)));
     }
     case Command::RundownRemove:
-        return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "item"))));
+        return from_error(rundown->removeItems(one_item(item)));
     case Command::RundownMove: {
-        const int row = item_row(ids, items, a);
+        const int row = item_row(ids, items, json::str_or(a, "item"));
         // Where it is already is where it was asked to be.
         return from_bool(row == at_index || rundown->moveItemTo(row, at_index),
                          tr("The item could not be moved."));
     }
     case Command::RundownReorder:
-        return from_bool(rundown->reorderItems(item_list_arg(ids, items, a, "items")),
+        return from_bool(rundown->reorderItems(item_list(ids, a)),
                          tr("The service could not be put in that order."));
     case Command::RundownSetStack:
-        return from_error(
-            rundown->setItemsStack(one_item(item_arg(ids, items, a, "item")), stack));
+        return from_error(rundown->setItemsStack(one_item(item), stack));
     case Command::RundownLink:
-        return from_error(rundown->linkItems(item_list_arg(ids, items, a, "items")));
+        return from_error(rundown->linkItems(item_list(ids, a)));
     case Command::RundownUnlink:
-        return from_error(rundown->unlinkItem(item_arg(ids, items, a, "item")));
+        return from_error(rundown->unlinkItem(item));
     default:
         break;
     }

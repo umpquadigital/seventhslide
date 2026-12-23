@@ -535,9 +535,7 @@ try {
     // Every item, each once.
     if (!ids
         || !std::ranges::is_permutation(*ids, session_.service_items(), {}, {},
-                                        [](const model::ServiceItem& item) {
-                                            return item.item_id.value_or(-1);
-                                        })) {
+                                        &model::ServiceItem::item_id)) {
         return false;
     }
     rows_->reorder(*ids);
