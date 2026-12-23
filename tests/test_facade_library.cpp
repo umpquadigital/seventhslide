@@ -2200,7 +2200,7 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(freeform->deleteItems({id(a), id(b)}, {id(folder)}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(a).has_value());
     CHECK_FALSE(facade.freeform_repo()->get_item(c).has_value());
-    CHECK(freeform->listFoldersFlat().isEmpty());
+    CHECK(facade.freeform_repo()->folders().list().empty());
     CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
     CHECK(freeform->delete_item(-1) == refusal::freeform_gone());
     CHECK(freeform->deleteItems({}, {id(-1)}) == refusal::folder_gone());
@@ -2222,7 +2222,7 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(web->page(one).isEmpty());
     CHECK(web->page(two).isEmpty());
     CHECK(web->page(three).isEmpty());
-    CHECK(web->listFoldersFlat().isEmpty());
+    CHECK(web->browser()->entryIds(QStringLiteral("folder")).isEmpty());
     CHECK(web->deleteItems({id(one)}, {}) == refusal::web_page_gone());
 }
 

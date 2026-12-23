@@ -75,9 +75,6 @@ public:
     /// Put ``parent_id``'s children (-1: the root's) in ``ordered_ids`` order.
     /// False when the list is not a list of ids.
     bool reorder(qint64 parent_id, const QVariantList& ordered_ids);
-    /// ``{id, name, path}`` for every folder, sorted by path: the Move-to
-    /// pickers' list.
-    [[nodiscard]] QVariantList rows() const;
 
     /// The shown folder's children, or nothing with nothing to browse.
     [[nodiscard]] std::vector<model::Folder> children() const;

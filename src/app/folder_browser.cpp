@@ -3,8 +3,6 @@
 #include "refusals.hpp"
 #include "qml_ids.hpp"
 
-#include <QVariantMap>
-
 #include <utility>
 
 namespace seventhslide::app {
@@ -116,22 +114,6 @@ bool FolderBrowser::reorder(qint64 parent_id, const QVariantList& ordered_ids)
     }
     tree_->reorder_children(optional_id(parent_id), *ids);
     return true;
-}
-
-QVariantList FolderBrowser::rows() const
-{
-    QVariantList out;
-    if (!tree_) {
-        return out;
-    }
-    for (const auto& f : model::folder_paths(tree_->list())) {
-        QVariantMap row;
-        row.insert(QStringLiteral("id"), static_cast<qint64>(f.id));
-        row.insert(QStringLiteral("name"), QString::fromStdString(f.name));
-        row.insert(QStringLiteral("path"), QString::fromStdString(f.path));
-        out.push_back(row);
-    }
-    return out;
 }
 
 std::vector<model::Folder> FolderBrowser::children() const

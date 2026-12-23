@@ -187,14 +187,6 @@ try {
     return false;
 }
 
-QVariantList FolderLibrary::listFoldersFlat()
-try {
-    return folders_.rows();
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return {};
-}
-
 void FolderLibrary::setSearch(const QString& query)
 try {
     if (folders_.set_search(query)) {
