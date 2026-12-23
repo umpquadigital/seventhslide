@@ -197,9 +197,10 @@ private:
     [[nodiscard]] bool authorize(const QHttpServerRequest& request);
     /// A cached thumbnail at once; otherwise its pixels are rendered here
     /// (an output's picture and a Freeform item's in turn, render_waiting)
-    /// and encoded on encode_pool_, and the response follows.
+    /// and encoded on encode_pool_, and the response follows. ``r`` says what
+    /// is shown; its width is the request's own (?w=).
     [[nodiscard]] QFuture<QHttpServerResponse> serve_thumb(const QHttpServerRequest& request,
-                                                          const ThumbRequest& r);
+                                                          ThumbRequest r);
     /// Encode ``pending`` on encode_pool_; finish_encode gets the result.
     void start_encode(const std::string& key, const std::string& revision, PendingThumb pending);
     /// Back on the GUI thread: cache ``thumb`` and answer everyone waiting
