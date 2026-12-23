@@ -30,10 +30,10 @@ crypto::SigningKey load_computer_key(const std::filesystem::path& data_dir)
         if (auto key = crypto::SigningKey::from_pem(got.bytes)) {
             return *key;
         }
-        file.found_damaged("not a key");
     }
     throw std::runtime_error(store_file_refusal("The file that keeps this computer's sync key", file.path(), got,
-                                                "this computer must be invited to its libraries again"));
+                                                "this computer must be invited to its libraries again",
+                                                "it holds no key"));
 }
 
 }  // namespace seventhslide::library
