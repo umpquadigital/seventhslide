@@ -17,6 +17,10 @@
 
 #include <filesystem>
 #include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 namespace ex = seventhslide::exchange;
@@ -30,6 +34,18 @@ using seventhslide::test::write_file;
 namespace {
 
 constexpr std::string_view k_sha_a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/// A zip at ``path`` of ``entries``, each a name and its bytes.
+void write_zip(const fs::path& path, const std::vector<std::pair<std::string_view, std::string>>& entries)
+{
+    std::ostringstream out(std::ios::binary);
+    seventhslide::util::ZipWriter zip(out, {});
+    for (const auto& [name, bytes] : entries) {
+        REQUIRE(zip.add(name, bytes));
+    }
+    REQUIRE(zip.finish());
+    write_file(path, out.str());
+}
 
 [[nodiscard]] ex::Manifest sample_manifest()
 {
@@ -447,11 +463,7 @@ TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[fr
     CHECK(opened->package->read(*loose, 100, error) == std::optional<std::string>("video bytes"));
 
     // An archive that is neither.
-    std::ostringstream out(std::ios::binary);
-    seventhslide::util::ZipWriter zip(out, {});
-    REQUIRE(zip.add("readme.txt", "hello"));
-    REQUIRE(zip.finish());
-    write_file(tmp.path / "other.zip", out.str());
+    write_zip(tmp.path / "other.zip", {{"readme.txt", "hello"}});
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "other.zip", refusal));
     CHECK(refusal.find("not a Freeform file") != std::string::npos);
 }
@@ -467,12 +479,9 @@ TEST_CASE("A file whose documents are at another Freeform schema is refused", "[
     m.items[0].folder.clear();
     m.has_rundown = false;
     m.freeform_schema_version = ff::k_schema_version + 1;
-    std::ostringstream out(std::ios::binary);
-    seventhslide::util::ZipWriter zip(out, {});
-    REQUIRE(zip.add(ex::k_manifest_entry, ex::to_json(m).dump()));
-    REQUIRE(zip.add("items/0001.json", ff::make_document("x", {"main"}).to_json().dump()));
-    REQUIRE(zip.finish());
-    write_file(tmp.path / "newer.ssff", out.str());
+    write_zip(tmp.path / "newer.ssff",
+              {{ex::k_manifest_entry, ex::to_json(m).dump()},
+               {"items/0001.json", ff::make_document("x", {"main"}).to_json().dump()}});
     std::string refusal;
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "newer.ssff", refusal));
     CHECK(refusal.find("newer SeventhSlide") != std::string::npos);
@@ -492,14 +501,11 @@ void write_items(const fs::path& path, const std::vector<nlohmann::json>& docume
     for (std::size_t i = 0; i < documents.size(); ++i) {
         m.items.push_back({"items/" + std::to_string(i) + ".json", "", "Item " + std::to_string(i), "", {}});
     }
-    std::ostringstream out(std::ios::binary);
-    seventhslide::util::ZipWriter zip(out, {});
-    REQUIRE(zip.add(ex::k_manifest_entry, ex::to_json(m).dump()));
+    std::vector<std::pair<std::string_view, std::string>> entries{{ex::k_manifest_entry, ex::to_json(m).dump()}};
     for (std::size_t i = 0; i < documents.size(); ++i) {
-        REQUIRE(zip.add(m.items[i].entry, documents[i].dump()));
+        entries.emplace_back(m.items[i].entry, documents[i].dump());
     }
-    REQUIRE(zip.finish());
-    write_file(path, out.str());
+    write_zip(path, entries);
 }
 
 }  // namespace
@@ -709,15 +715,13 @@ TEST_CASE("A file whose entries are not as its manifest says is refused", "[free
     const auto write = [&](const fs::path& path, std::uint64_t media_size, bool with_media) {
         auto copy = m;
         copy.media[0].size = media_size;
-        std::ostringstream out(std::ios::binary);
-        seventhslide::util::ZipWriter zip(out, {});
-        REQUIRE(zip.add(ex::k_manifest_entry, ex::to_json(copy).dump()));
-        REQUIRE(zip.add("items/0001.json", ff::make_document("x", {"main"}).to_json().dump()));
+        std::vector<std::pair<std::string_view, std::string>> entries{
+            {ex::k_manifest_entry, ex::to_json(copy).dump()},
+            {"items/0001.json", ff::make_document("x", {"main"}).to_json().dump()}};
         if (with_media) {
-            REQUIRE(zip.add(copy.media[0].entry, "0123456789"));
+            entries.emplace_back(copy.media[0].entry, "0123456789");
         }
-        REQUIRE(zip.finish());
-        write_file(path, out.str());
+        write_zip(path, entries);
     };
     std::string refusal;
     write(tmp.path / "good.ssfb", 10, true);
@@ -729,18 +733,9 @@ TEST_CASE("A file whose entries are not as its manifest says is refused", "[free
 
     // A package holding two Freeform files, each sound, is not one.
     const auto bundle = read_file(tmp.path / "good.ssfb");
-    std::ostringstream out(std::ios::binary);
-    seventhslide::util::ZipWriter zip(out, {});
-    REQUIRE(zip.add("One.ssfb", bundle));
-    std::ostringstream one(std::ios::binary);
-    seventhslide::util::ZipWriter single(one, {});
-    REQUIRE(single.add("One.ssfb", bundle));
-    REQUIRE(single.finish());
-    write_file(tmp.path / "one.zip", one.str());
+    write_zip(tmp.path / "one.zip", {{"One.ssfb", bundle}});
     REQUIRE(ex::open_freeform_file(tmp.path / "one.zip", refusal));  // one is a package
-    REQUIRE(zip.add("Two.ssfb", bundle));
-    REQUIRE(zip.finish());
-    write_file(tmp.path / "two.zip", out.str());
+    write_zip(tmp.path / "two.zip", {{"One.ssfb", bundle}, {"Two.ssfb", bundle}});
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "two.zip", refusal));
     CHECK(refusal.find("not a Freeform file") != std::string::npos);
 }
