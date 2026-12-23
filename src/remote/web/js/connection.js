@@ -155,7 +155,7 @@ function connect() {
         views.refused();
       }
     } else if (msg.type === 'error') {
-      toast(msg.text, 'error');
+      toast(msg.error, 'error');
     }
   };
 
@@ -260,7 +260,7 @@ export function startConnection(handlers) {
     }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const wait = body.retryAfter;
+      const wait = body.retryAfterSec;
       showGate(wait ? `Too many attempts. Try again in ${wait}s.`
                     : (body.error || 'Incorrect PIN.'));
       return;

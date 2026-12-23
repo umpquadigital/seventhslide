@@ -13,9 +13,7 @@
 //
 // Tokens are made and revoked at once, not with Settings' Save: the server
 // asks the store for each token it is shown, so one revoked stops working
-// there and then, and its connections close. When each was last used is
-// kept in memory as it is used, shown at most once a minute, and written
-// when the app quits (``save_last_used``).
+// there and then, and its connections close.
 
 #include "session_remote_bridge.hpp"
 #include "show_events.hpp"
@@ -65,9 +63,9 @@ public:
     [[nodiscard]] QVariantList tokens() const;
     [[nodiscard]] QString tokensHeld() const;
 
-    /// Make a token named ``name`` that may also do ``scopes`` ("control",
-    /// "rundown", "library"; every token may read): ``{secret}``, the token
-    /// to show once, or ``{error}``.
+    /// Make a token named ``name`` that may also do ``scopes``, as the store
+    /// names them (every token may read): ``{secret}``, the token to show
+    /// once, or ``{error}``.
     Q_INVOKABLE QVariantMap makeToken(const QString& name, const QStringList& scopes);
     /// Revoke token ``id``: it stops working, and its connections close.
     /// The refusal, or "".

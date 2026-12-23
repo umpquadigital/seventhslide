@@ -78,7 +78,7 @@ public:
     /// Blank or freeze every output not exempt (``Session::toggle_global_blank``).
     Q_INVOKABLE void toggleGlobalBlank();
     Q_INVOKABLE void toggleGlobalFreeze();
-    /// The same, or lift it, whatever they are now.
+    /// Set them, whatever they are now.
     void set_global_blank(bool on);
     void set_global_freeze(bool on);
     /// Blank or freeze the output ``output_id``.

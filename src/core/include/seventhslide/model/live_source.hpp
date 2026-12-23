@@ -61,5 +61,9 @@ struct LiveSource {
 /// The key its pictures go by among the outputs' sources: ``ndi:HOST (Cam)``;
 /// a stream's by its address, ``stream:srt://host:9000``.
 [[nodiscard]] std::string live_source_key(const LiveSource& source);
+/// What a client of the API names it by: its key, but for a stream whose
+/// address holds a secret, which has ``stream_display_name`` and its own name
+/// in place of the address (``stream:srt://host:9000?passphrase=•••#Hall``).
+[[nodiscard]] std::string live_source_id(const LiveSource& source);
 
 } // namespace seventhslide::model

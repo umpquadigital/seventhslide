@@ -15,6 +15,7 @@
 #include "library_models.hpp"
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
+#include "remote_controller.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "shipped_fonts.hpp"
@@ -2981,8 +2982,10 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(web_remote->property("checked").toBool());
 
     // A token made is a row at once, with what it may do and no use yet.
-    const QVariantMap made = call(state, "makeToken", QStringLiteral("Lobby captions"), true, false, false,
-                                  false).toMap();
+    auto* remote = state->property("remote").value<seventhslide::app::RemoteController*>();
+    REQUIRE(remote != nullptr);
+    const QVariantMap made =
+        remote->makeToken(QStringLiteral("Lobby captions"), {QStringLiteral("control")});
     CHECK(made.value(QStringLiteral("secret")).toString().startsWith(QStringLiteral("ss_")));
     CHECK_FALSE(made.contains(QStringLiteral("error")));
     REQUIRE(wait_until(
@@ -2991,8 +2994,7 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     CHECK(visible_text_under(sheet, QStringLiteral("Never")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) == nullptr);
     // A second of the same name is refused, in words.
-    const QVariantMap again = call(state, "makeToken", QStringLiteral("lobby captions"), false, false, false,
-                                   false).toMap();
+    const QVariantMap again = remote->makeToken(QStringLiteral("lobby captions"), {});
     CHECK_FALSE(again.value(QStringLiteral("error")).toString().isEmpty());
     CHECK_FALSE(again.contains(QStringLiteral("secret")));
 
@@ -3050,12 +3052,21 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     }
     REQUIRE(wait_until([&] { return card->property("acceptEnabled").toBool(); }, 5000));
     CHECK(name->property("text").toString() == QStringLiteral("Lobby captions"));
-    auto* library = card->findChild<QQuickItem*>(QStringLiteral("tokenLibrary"));
+    const auto scope_switch = [card](const char* scope) -> QQuickItem* {
+        const QString named = QStringLiteral("tokenScope-") + QLatin1String(scope);
+        for (QQuickItem* item : visible_qml_items_of(card, "ToggleSwitch")) {
+            if (item->objectName() == named) {
+                return item;
+            }
+        }
+        return nullptr;
+    };
+    QQuickItem* library = scope_switch("library");
     REQUIRE(library != nullptr);
     CHECK_FALSE(library->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(library, "toggled"));
     CHECK(library->property("checked").toBool());
-    auto* setup = card->findChild<QQuickItem*>(QStringLiteral("tokenSetup"));
+    QQuickItem* setup = scope_switch("setup");
     REQUIRE(setup != nullptr);
     CHECK_FALSE(setup->property("checked").toBool());
     REQUIRE(QMetaObject::invokeMethod(setup, "toggled"));

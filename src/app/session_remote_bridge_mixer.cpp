@@ -14,8 +14,6 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/media/audio_levels.hpp>
-#include <seventhslide/model/output_library.hpp>
-#include <seventhslide/session/session.hpp>
 #include <seventhslide/util/find.hpp>
 
 #include <QString>
@@ -84,10 +82,7 @@ CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,
     if (of_output) {
         strip = util::find_by(mixer->outputs()->rows(), named, &MixerChannelModel::Row::id);
         if (strip == nullptr) {
-            // One switched off on this computer has no strip.
-            return refused(model::find_output_by_id(show.session().outputs(), named) != nullptr
-                               ? tr("That output is switched off.")
-                               : refusal::output_gone());
+            return refused(tr("That output is switched off."));
         }
     } else if (qs(a, "side") == QLatin1String("preview")) {
         strip = cue_strip(*mixer->stacks(), named);
@@ -109,7 +104,10 @@ CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,
     if (command == Command::StackMute || command == Command::OutputMute) {
         return from_error(mixer->setMuted(kind, id, qb(a, "on", !strip->mix.muted)));
     }
-    return from_error(mixer->setListen(kind, id, qb(a, "on", !strip->mix.listen)));
+    if (command == Command::StackListen || command == Command::OutputListen) {
+        return from_error(mixer->setListen(kind, id, qb(a, "on", !strip->mix.listen)));
+    }
+    return refused(refusal::unknown_command());
 }
 
 } // namespace seventhslide::app

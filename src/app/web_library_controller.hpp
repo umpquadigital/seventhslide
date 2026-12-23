@@ -66,7 +66,8 @@ public:
     /// A page as ``{id, name, url, width, height, zoom}``; empty when gone.
     Q_INVOKABLE QVariantMap page(qint64 page_id);
     /// Save ``fields`` (``name``, ``url``, ``width``, ``height``, ``zoom``) as
-    /// a new page in the folder showing, or over page ``page_id`` (>= 0).
+    /// a new page, or over page ``page_id`` (>= 0). A new one goes in folder
+    /// ``folderId`` (-1: the root), or without it in the one showing.
     /// Returns ``{id}``, or ``{error}`` saying why not.
     Q_INVOKABLE QVariantMap savePage(qint64 page_id, const QVariantMap& fields);
     /// The URL ``text`` stands for, as it would be saved; empty when it is not

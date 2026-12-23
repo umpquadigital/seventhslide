@@ -5,12 +5,9 @@
 // in, pages through the library and fetches thumbnails, and one that cannot
 // keep a socket runs single commands and reads the state now and then.
 //
-// A program's request carries its token (``Authorization: Bearer``) and may
-// come from any page by any name of this computer's: a page elsewhere cannot
-// send a token it does not have. Every other request is the web remote's,
-// which only this server's own page may make (the Host, Origin and
-// Sec-Fetch-Site checks), as a page elsewhere could make it with the cookie
-// a browser sends by itself, or with none when no PIN is set.
+// A request with a token (``Authorization: Bearer``) may come from any page. Any
+// other is the web remote's, which only this server's own page may make: a
+// browser would send this device's cookie from any page.
 
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
@@ -137,12 +134,9 @@ std::optional<QHttpServerResponse> refused_body(const QHttpServerRequest& reques
     return std::nullopt;
 }
 
-/// Why a request without a token that changes something may not; none when
-/// it may. A page on another site can send one here through a browser (a form
-/// needs no leave), with this device's cookie or, with no PIN set, needing
-/// none. So it must come from no other page, as JSON, which a browser sends
-/// to another site only after asking it, and it is told yes only for a
-/// request that will carry a token (``answer_preflight``).
+/// Why a write without a token is refused, if it is. It must come from this
+/// server's page, as JSON: a browser asks before it sends JSON to another site,
+/// and ``answer_preflight`` does not allow it.
 std::optional<QHttpServerResponse> refused_remote_write(const QHttpServerRequest& request)
 {
     if (!http::same_origin(request)) {
@@ -271,11 +265,16 @@ QHttpServerResponse forbidden(const std::string& why)
 
 constexpr const char* k_web_remote_off = "The web remote is off.";
 
-void retry_in_a_second(QHttpServerResponse& response)
+/// An error that goes away by itself: ``seconds`` says when to ask again.
+QHttpServerResponse ask_again(ErrorCode code, const std::string& why, qint64 seconds)
 {
+    QHttpServerResponse response = http::json_response(
+        {{"error", why}, {"code", error_name(code)}, {"retryAfterSec", seconds}},
+        http::status_of(code));
     QHttpHeaders headers = response.headers();
-    headers.append(QHttpHeaders::WellKnownHeader::RetryAfter, "1");
+    headers.append(QHttpHeaders::WellKnownHeader::RetryAfter, QByteArray::number(seconds));
     response.setHeaders(std::move(headers));
+    return response;
 }
 
 int int_param(const QUrlQuery& query, const QString& key, int fallback)
@@ -398,10 +397,8 @@ void RemoteServer::register_api_routes()
     const Preflight preflight = [this](Request request) { return answer_preflight(request); };
 
     // Each path is written whole: a test reads them here, and asks every one
-    // with no token. What a route is called in refused_read is its path
-    // without /api/v1/, which the web remote's list (remote_pin_access.cpp)
-    // names too. A library list goes by its own name, as the web remote
-    // shows only some of them.
+    // with no token. refused_read takes a route by its path without /api/v1/,
+    // and a library list by its own name, as the web remote shows only some.
 
     // --- gate ---------------------------------------------------------------
     add_api_route<Request>(*http_, "/api/v1/hello", Method::Get, preflight, [this](Request request) {
@@ -451,11 +448,8 @@ void RemoteServer::register_api_routes()
         }
         const QHostAddress peer = request.remoteAddress();
         if (!auth_.allow_attempt(peer)) {
-            return http::json_response(
-                nlohmann::json{{"error", "too many attempts"},
-                               {"code", error_name(ErrorCode::TooMany)},
-                               {"retryAfter", auth_.lockout_remaining(peer)}},
-                http::status_of(ErrorCode::TooMany));
+            return ask_again(ErrorCode::TooMany, "too many attempts",
+                             auth_.lockout_remaining(peer));
         }
         // A PIN is a string: a number would silently drop leading zeros.
         const QString pin = QString::fromStdString(
@@ -569,10 +563,7 @@ QHttpServerResponse RemoteServer::answer_state(const QHttpServerRequest& request
         return std::move(*refused);
     }
     if (!take_state_read(request.remoteAddress())) {
-        QHttpServerResponse wait =
-            http::json_error(ErrorCode::TooMany, "too many state reads: use the WebSocket");
-        retry_in_a_second(wait);
-        return wait;
+        return ask_again(ErrorCode::TooMany, "too many reads of the state: use the WebSocket", 1);
     }
     View view;
     view.stack = text_param(QUrlQuery(request.query()), QStringLiteral("stack"));
@@ -601,7 +592,7 @@ bool RemoteServer::take_state_read(const QHostAddress& address)
         state_reads_since_ = now;
         state_reads_.clear();
     }
-    return state_reads_[http::address_key(address)]++ < cfg_.limits.state_reads_per_second;
+    return state_reads_[http::sender_key(address)]++ < cfg_.limits.state_reads_per_second;
 }
 
 QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& request,
@@ -630,7 +621,6 @@ QHttpServerResponse RemoteServer::answer_command(const QHttpServerRequest& reque
         if (!body) {
             return answer(CommandResult::fail("the body is not JSON", ErrorCode::InvalidArgs));
         }
-        // A body of ``null`` is not no arguments: it is refused, as an array is.
         if (!body->is_object()) {
             return answer(
                 CommandResult::fail("the body must be a JSON object", ErrorCode::InvalidArgs));
@@ -704,10 +694,8 @@ QHttpServerResponse RemoteServer::answer_preflight(const QHttpServerRequest& req
     // No Private Network Access header: a page on the internet is not meant
     // to reach this computer.
     QHttpServerResponse response(QHttpServerResponse::StatusCode::NoContent);
-    // A request without a token is the web remote's, which only its own page
-    // sends, and that page asks nothing first. A page elsewhere that asks to
-    // send one is told nothing, so its browser does not send it: no JSON, and
-    // no other header it asked for.
+    // Without a token, only this server's own page may send, and its browser
+    // does not ask first.
     if (!asks_to_send_token(request)) {
         return response;
     }
@@ -747,9 +735,7 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     // for the budget and is drawn in turn (render_waiting).
     const bool budgeted = r.kind == "output" || r.kind == "freeform";
     if (budgeted && render_queue_.size() >= cfg_.max_waiting_renders) {
-        QHttpServerResponse busy = http::json_error(ErrorCode::Busy, "busy");
-        retry_in_a_second(busy);
-        return QtFuture::makeReadyValueFuture(std::move(busy));
+        return QtFuture::makeReadyValueFuture(ask_again(ErrorCode::Busy, "busy", 1));
     }
     QFuture<QHttpServerResponse> answer = add_waiter(waiting_[key]);
     if (budgeted) {

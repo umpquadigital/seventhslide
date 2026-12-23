@@ -532,7 +532,12 @@ try {
         return false;
     }
     const auto ids = parse_id_list(ordered_item_ids);
-    if (!ids || ids->size() != session_.service_items().size()) {
+    // Every item, each once.
+    if (!ids
+        || !std::ranges::is_permutation(*ids, session_.service_items(), {}, {},
+                                        [](const model::ServiceItem& item) {
+                                            return item.item_id.value_or(-1);
+                                        })) {
         return false;
     }
     rows_->reorder(*ids);

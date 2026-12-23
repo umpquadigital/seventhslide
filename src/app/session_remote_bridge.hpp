@@ -86,11 +86,15 @@ private:
     /// and a rundown item's (session_remote_bridge_songs.cpp).
     [[nodiscard]] remote::CommandResult invoke_song_command(remote::Command command,
                                                             const nlohmann::json& args);
-    /// ``invoke`` for a strip of the Audio Mixer
+    /// ``invoke_command`` for the library's web pages, read and changed
+    /// (session_remote_bridge_web_pages.cpp).
+    [[nodiscard]] remote::CommandResult invoke_web_page_command(remote::Command command,
+                                                                const nlohmann::json& args);
+    /// ``invoke_command`` for a strip of the Audio Mixer
     /// (session_remote_bridge_mixer.cpp).
     [[nodiscard]] remote::CommandResult invoke_mixer_command(remote::Command command,
                                                              const nlohmann::json& args);
-    /// ``invoke`` for turning an output, a destination or Live on and off
+    /// ``invoke_command`` for turning an output, a destination or Live on and off
     /// (session_remote_bridge_outputs.cpp).
     [[nodiscard]] remote::CommandResult invoke_setup_command(remote::Command command,
                                                              const nlohmann::json& args);

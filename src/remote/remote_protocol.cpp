@@ -4,6 +4,8 @@
 
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/library/api_token_store.hpp>
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -19,6 +21,13 @@ namespace {
 using C = Command;
 using S = Section;
 using A = ArgType;
+
+/// By the names the tokens' file has them by.
+constexpr util::Named<Scope> k_scopes[] = {
+    {Scope::Read, library::k_scope_read},       {Scope::Control, library::k_scope_control},
+    {Scope::Rundown, library::k_scope_rundown}, {Scope::Library, library::k_scope_library},
+    {Scope::Setup, library::k_scope_setup},
+};
 
 /// Navigation inside the current item, on either side.
 const std::vector<S> k_nav{S::Program, S::ProgramImages, S::Preview, S::PreviewImages};
@@ -54,7 +63,7 @@ std::vector<CommandSpec> build_table()
     const ArgSpec side{"side", A::String, false,
                        "What is live (program, the default) or what is cued (preview).",
                        {"program", "preview"}};
-    const ArgSpec on{"on", A::Bool, false, "On or off. Without it, the other of what it is."};
+    const ArgSpec on{"on", A::Bool, false, "On or off. Without it, it changes to the other."};
     const ArgSpec switched{"on", A::Bool, true, "On or off."};
     const ArgSpec output{"output", A::String, true, "The output's id."};
     const ArgSpec gain{"gainDb", A::Number, true,
@@ -123,6 +132,13 @@ std::vector<CommandSpec> build_table()
         {"meter", A::String, false, "Its hymn meter."},
         {"topics", A::StringArray, false, "Words that group songs, all of them."},
         {"comments", A::String, false, "Notes on it, never shown on an output."},
+    };
+    // The rest a web page has.
+    const std::vector<ArgSpec> page_details{
+        {"name", A::String, false, "Its name. Empty for its site's."},
+        {"width", A::Int, false, "How wide it is drawn, in pixels, 160 to 7680."},
+        {"height", A::Int, false, "How high it is drawn, in pixels, 160 to 7680."},
+        {"zoom", A::Number, false, "How large what is on it is drawn, 0.25 to 5; 1 is as it is."},
     };
     const auto with = [](std::vector<ArgSpec> first, const std::vector<ArgSpec>& rest) {
         first.insert(first.end(), rest.begin(), rest.end());
@@ -203,15 +219,15 @@ std::vector<CommandSpec> build_table()
         // The take: by the theme's transition, or by the one named.
         {C::StackTake, "stack.take",
          {stack,
-          {"transition", A::String, false,
-           "cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, "
-           "the theme's."},
+          {"transition", A::String, false, "How it comes in. Without it, the theme's way.",
+           {"cut", "fade", "fade_through_black", "push", "wipe", "split", "zoom", "cover",
+            "reveal"}},
           {"durationMs", A::Int, false,
            "How long transition takes, in milliseconds: 500 without it, at most 60000."},
           {"direction", A::String, false,
-           "Where transition comes from: right (the default), left, up or down."},
-          {"easing", A::String, false,
-           "How transition moves: ease_in_out (the default) or linear."}},
+           "Where transition comes from: right without it.", {"right", "left", "up", "down"}},
+          {"easing", A::String, false, "How transition moves: ease_in_out without it.",
+           {"ease_in_out", "linear"}}},
          Scope::Control,
          "Take what is cued live. What was live goes back to the Preview.", everything},
         {C::StackClear, "stack.clear",
@@ -279,6 +295,18 @@ std::vector<CommandSpec> build_table()
         {C::SongDelete, "song.delete", {song}, Scope::Library, "Delete a song from the library.",
          {}},
 
+        // ---- the library's web pages: read and change ----
+        {C::WebPageGet, "webPage.get", {page}, Scope::Read, "Return a web page's details.", {}},
+        {C::WebPageCreate, "webPage.create",
+         with(with({{"url", A::String, true, "Its address, http or https."}}, page_details),
+              {{"folder", A::String, false, "The folder's id. Without it, the top level."}}),
+         Scope::Library, "Add a web page to the library.", {}},
+        {C::WebPageUpdate, "webPage.update",
+         with({page, {"url", A::String, false, "Its address, http or https."}}, page_details),
+         Scope::Library, "Change a web page of the library. What is left out stays as it is.", {}},
+        {C::WebPageDelete, "webPage.delete", {page}, Scope::Library,
+         "Delete a web page from the library.", {}},
+
         // ---- services ----
         {C::ServiceOpen, "service.open", {service}, Scope::Control, "Open a service.",
          everything},
@@ -297,9 +325,9 @@ std::vector<CommandSpec> build_table()
          "Rename a service.", k_rundown},
         {C::ServiceSetDate, "service.setDate",
          {service,
-          {"serviceAt", A::String, false,
-           "When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the "
-           "service has no date."}},
+          {"serviceAt", A::String, true,
+           "When it is held, as 2026-12-24T19:00:00, in this computer's time. Empty for no "
+           "date."}},
          Scope::Rundown, "Set when a service is held.", {}},
         {C::ServiceSetTags, "service.setTags",
          {service, {"tags", A::StringArray, true, "Every tag it is to have; empty for none."}},
@@ -381,7 +409,7 @@ std::vector<CommandSpec> build_table()
          "Put every item in this order.", k_rundown},
         {C::RundownSetStack, "rundown.setStack",
          {item,
-          {"stack", A::String, false, "The stack's id. Without it, the item goes by its type."}},
+          {"stack", A::String, true, "The stack's id. Empty for the one its type plays on."}},
          Scope::Rundown, "Choose the stack an item plays on.", k_rundown},
         {C::RundownLink, "rundown.link",
          {{"items", A::StringArray, true, "The items' ids."}}, Scope::Rundown,
@@ -491,25 +519,12 @@ std::string object_problem(const std::vector<ArgSpec>& specs, const nlohmann::js
 
 std::string_view scope_name(Scope scope) noexcept
 {
-    switch (scope) {
-    case Scope::Read: return "read";
-    case Scope::Control: return "control";
-    case Scope::Rundown: return "rundown";
-    case Scope::Library: return "library";
-    case Scope::Setup: return "setup";
-    }
-    return "";
+    return util::name_of(k_scopes, scope);
 }
 
 std::optional<Scope> scope_named(std::string_view name) noexcept
 {
-    for (const Scope scope :
-         {Scope::Read, Scope::Control, Scope::Rundown, Scope::Library, Scope::Setup}) {
-        if (scope_name(scope) == name) {
-            return scope;
-        }
-    }
-    return std::nullopt;
+    return util::find_value(k_scopes, name);
 }
 
 const std::vector<CommandSpec>& command_table()
@@ -539,7 +554,8 @@ std::string validate_args(const CommandSpec& spec, const nlohmann::json& args)
 Dispatch dispatch(IRemoteBridge& bridge,
                   std::string_view name,
                   const nlohmann::json& args,
-                  View& view)
+                  View& view,
+                  const Refusal& refusal)
 {
     const CommandSpec* spec = find_command(name);
     if (spec == nullptr) {
@@ -550,6 +566,9 @@ Dispatch dispatch(IRemoteBridge& bridge,
     const nlohmann::json effective = args.is_null() ? nlohmann::json::object() : args;
     if (const std::string problem = validate_args(*spec, effective); !problem.empty()) {
         return {CommandResult::fail(problem, ErrorCode::InvalidArgs), {}};
+    }
+    if (std::string why = refusal ? refusal(*spec, effective) : std::string(); !why.empty()) {
+        return {CommandResult::fail(std::move(why), ErrorCode::Forbidden), {}};
     }
     CommandResult result;
     try {
@@ -626,8 +645,6 @@ nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick
         {"version", k_api_version},
         {"boot", std::string(boot)},
         {"tickSec", static_cast<double>(tick.count()) / 1000.0},
-        // What only some builds can do. Nothing yet.
-        {"caps", nlohmann::json::array()},
     };
 }
 
@@ -674,9 +691,9 @@ nlohmann::json tick_frame()
     return {{"type", "tick"}};
 }
 
-nlohmann::json error_frame(std::string_view text)
+nlohmann::json error_frame(ErrorCode code, std::string_view why)
 {
-    return {{"type", "error"}, {"text", std::string(text)}};
+    return {{"type", "error"}, {"code", error_name(code)}, {"error", why}};
 }
 
 nlohmann::json event_frame(Event event, const nlohmann::json& data)

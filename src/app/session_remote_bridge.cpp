@@ -4,8 +4,6 @@
 
 #include "bible_reference.hpp"
 #include "freeform_library_controller.hpp"
-#include "library_controller.hpp"
-#include "library_models.hpp"
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
@@ -19,7 +17,6 @@
 #include "rundown_controller.hpp"
 #include "section_controller.hpp"
 #include "service_item_model.hpp"
-#include "song_list_model.hpp"
 #include "session_facade.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
@@ -27,13 +24,9 @@
 #include "web_thumbs.hpp"
 #include "glyphs.hpp"
 
-#include <seventhslide/db/search_text.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/bible_lookup.hpp>
 #include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
@@ -41,14 +34,12 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/util/find.hpp>
-#include <seventhslide/util/strings.hpp>
 
 #include <QBuffer>
 #include <QByteArray>
 #include <QImage>
 #include <QSize>
 #include <QString>
-#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 
@@ -57,7 +48,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -156,74 +146,13 @@ constexpr WireField k_rundown_fields[] = {
     {"alsoPlay", ServiceItemModel::AlsoPlayIdsRole},
     {"filename", ServiceItemModel::ImageFileRole},
 };
-// Status only, of the outputs on. Screen assignment and open state are
-// operator concerns, and configuration is out of scope here.
+// Status only, of the outputs on; the destinations section has the rest.
 constexpr WireField k_output_fields[] = {
     {"id", OutputListModel::IdRole},
     {"name", OutputListModel::NameRole},
     {"blank", OutputListModel::IsBlankRole},
     {"frozen", OutputListModel::IsFrozenRole},
 };
-
-/// The rows of one page of a list: every match is counted for the total, and
-/// only those in the window asked for are made.
-class PageRows {
-public:
-    PageRows(int offset, int limit) : offset_(offset), limit_(limit) {}
-
-    /// Count the next match; true when it is in the window, to be added.
-    [[nodiscard]] bool take()
-    {
-        const std::int64_t at = total_++;
-        return at >= offset_ && at < static_cast<std::int64_t>(offset_) + limit_;
-    }
-
-    void add(nlohmann::json row) { rows_.push_back(std::move(row)); }
-
-    /// The window, with the total and the offset it starts at.
-    [[nodiscard]] nlohmann::json page() &&
-    {
-        return {{"total", total_}, {"offset", offset_}, {"rows", std::move(rows_)}};
-    }
-
-private:
-    int offset_;
-    int limit_;
-    int total_ = 0;
-    nlohmann::json rows_ = nlohmann::json::array();
-};
-
-/// The media a library list ``kind`` lists; none for a list of anything else.
-std::optional<db::MediaKind> listed_media(std::string_view kind)
-{
-    if (kind == "images") {
-        return db::MediaKind::Image;
-    }
-    if (kind == "videos") {
-        return db::MediaKind::Video;
-    }
-    if (kind == "audio") {
-        return db::MediaKind::Audio;
-    }
-    return std::nullopt;
-}
-
-/// The table of the folders a library list ``kind`` is browsed by, ``media``
-/// being the media it lists (``listed_media``); empty for a list with no
-/// folders.
-std::string_view folder_table(std::string_view kind, std::optional<db::MediaKind> media)
-{
-    if (media) {
-        return db::media_tables(*media).folders;
-    }
-    if (kind == "freeform") {
-        return "freeform_folders";
-    }
-    if (kind == "web-pages") {
-        return "web_folders";
-    }
-    return {};
-}
 
 /// Resolve a scripture reference against a specific bible without touching the
 /// operator console's browse selection.
@@ -746,9 +675,14 @@ bool to_toggle(const nlohmann::json& args, bool now)
     return qb(args, "on", !now) != now;
 }
 
-/// Whether ``command`` works what one stack is showing: the ``stack`` it
-/// names, else the client's tab.
-bool works_a_stack(remote::Command command)
+/// Where a command runs.
+enum class Where {
+    Tab,      ///< on the client's tab, which follows what it plays elsewhere
+    Stack,    ///< on the ``stack`` it names, else on the client's tab
+    NoStack,  ///< on a record, a level or an output: no tab is worked
+};
+
+Where where_it_runs(remote::Command command)
 {
     using remote::Command;
     switch (command) {
@@ -763,35 +697,134 @@ bool works_a_stack(remote::Command command)
     case Command::WebPageReload:
     case Command::RundownNext:
     case Command::RundownPrevious:
-        return true;
-    default:
-        return false;
-    }
-}
-
-/// Whether ``command`` sets a strip of the Audio Mixer.
-bool works_a_strip(remote::Command command)
-{
-    using remote::Command;
-    switch (command) {
+        return Where::Stack;
+    // Working a tab refreshes the console's, which a level that moves under a
+    // finger, or a program that reads songs, must not do each time.
     case Command::OutputSetGain:
     case Command::OutputMute:
     case Command::OutputListen:
     case Command::StackSetGain:
     case Command::StackMute:
     case Command::StackListen:
-        return true;
+    case Command::ShowSetLive:
+    case Command::OutputSetOn:
+    case Command::DestinationSetOn:
+    case Command::BibleResolve:
+    case Command::BibleSuggestBooks:
+    case Command::SongGet:
+    case Command::SongCreate:
+    case Command::SongUpdate:
+    case Command::SongDelete:
+    case Command::WebPageGet:
+    case Command::WebPageCreate:
+    case Command::WebPageUpdate:
+    case Command::WebPageDelete:
+    case Command::ServiceCreate:
+    case Command::ServiceDuplicate:
+    case Command::ServiceRename:
+    case Command::ServiceSetDate:
+    case Command::ServiceSetTags:
+    case Command::RundownGetSong:
+        return Where::NoStack;
     default:
-        return false;
+        return Where::Tab;
     }
 }
 
-/// Whether ``command`` turns an output, a destination or Live on or off.
-bool sets_up_outputs(remote::Command command)
+/// The table of the folder ``command`` takes; empty for one that takes none.
+std::string_view folder_table(remote::Command command)
 {
     using remote::Command;
-    return command == Command::ShowSetLive || command == Command::OutputSetOn
-           || command == Command::DestinationSetOn;
+    switch (command) {
+    case Command::ImageFolderPlay:
+    case Command::RundownAddImageFolder:
+        return "image_folders";
+    case Command::RundownAddVideoFolder:
+        return "video_folders";
+    case Command::RundownAddAudioFolder:
+        return "audio_folders";
+    case Command::RundownAddFreeformFolder:
+        return "freeform_folders";
+    case Command::RundownAddWebPageFolder:
+    case Command::WebPageCreate:
+        return "web_folders";
+    default:
+        return {};
+    }
+}
+
+/// The kind of the file ``command`` takes; none for one that takes none.
+std::optional<db::MediaKind> file_kind(remote::Command command)
+{
+    using remote::Command;
+    switch (command) {
+    case Command::ImagePlay:
+    case Command::RundownAddImage:
+        return db::MediaKind::Image;
+    case Command::VideoPlay:
+    case Command::RundownAddVideo:
+        return db::MediaKind::Video;
+    case Command::AudioPlay:
+    case Command::RundownAddAudio:
+        return db::MediaKind::Audio;
+    default:
+        return std::nullopt;
+    }
+}
+
+/// Why something ``command`` names in ``args`` is not there; empty when all of
+/// it is. The controllers take any id or file name, for the console names only
+/// what it lists.
+QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohmann::json& args)
+{
+    struct Record {
+        const char* key;
+        std::string_view table;
+        QString (*gone)();
+    };
+    static constexpr Record k_records[] = {
+        {"song", "songs", &refusal::song_gone},
+        {"bible", "bibles", &refusal::bible_gone},
+        {"freeform", "freeform_items", &refusal::freeform_gone},
+        {"page", "web_pages", &refusal::web_page_gone},
+        {"service", "services", &refusal::service_gone},
+    };
+    WireIds ids(facade.open_library().database());
+    for (const Record& record : k_records) {
+        if (sent(args, record.key) && id_arg(ids, args, record.key, record.table) < 0) {
+            return record.gone();
+        }
+    }
+    if (const auto table = folder_table(command);
+        !table.empty() && sent(args, "folder") && id_arg(ids, args, "folder", table) < 0) {
+        return refusal::folder_gone();
+    }
+    if (const auto kind = file_kind(command)) {
+        auto* repo = facade.media_repo();
+        if (repo == nullptr || !repo->get_file(*kind, qs(args, "filename").toStdString())) {
+            return refusal::media_file_gone();
+        }
+    }
+    if (sent(args, "source") && !source_named(facade, qs(args, "source").toStdString())) {
+        return refusal::live_source_gone();
+    }
+    const auto& show = facade.library_show();
+    if (sent(args, "output")
+        && model::find_output_by_id(show.session().outputs(), qs(args, "output").toStdString())
+               == nullptr) {
+        return refusal::output_gone();
+    }
+    const auto& items = show.session().service_items();
+    if (sent(args, "item") && item_arg(ids, items, args, "item") < 0) {
+        return refusal::service_item_gone();
+    }
+    if (sent(args, "items")
+        && std::ranges::any_of(args.at("items"), [&](const nlohmann::json& uid) {
+               return open_item_id(ids, items, uid) < 0;
+           })) {
+        return refusal::items_gone();
+    }
+    return {};
 }
 
 } // namespace
@@ -801,26 +834,31 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
                                           remote::View& view)
 {
     const std::string named = qs(a, "stack").toStdString();
-    if (sent(a, "stack") && facade_.library_show().session().find_stack(named) == nullptr) {
-        return refused(refusal::stack_gone());
+    // Only rundown.setStack takes an empty one: the item goes by its type.
+    const bool by_type = command == remote::Command::RundownSetStack && named.empty();
+    if (sent(a, "stack") && !by_type
+        && facade_.library_show().session().find_stack(named) == nullptr) {
+        return not_found(refusal::stack_gone());
     }
     // Picking a tab changes only the client's own.
     if (command == remote::Command::TabSelect) {
         view.stack = named;
         return CommandResult::good();
     }
-    // A strip of the Audio Mixer is on no tab: its level moves under a finger,
-    // and working a tab refreshes the console's.
-    if (works_a_strip(command)) {
-        return invoke_mixer_command(command, a);
+    // Only the open service has items to name.
+    if ((sent(a, "item") || sent(a, "items")) && !facade_.library_show().rundown()->is_open()) {
+        return refused(refusal::no_service_open());
     }
-    // Nor are the outputs and where they go.
-    if (sets_up_outputs(command)) {
-        return invoke_setup_command(command, a);
+    if (const QString gone = what_is_gone(facade_, command, a); !gone.isEmpty()) {
+        return not_found(gone);
+    }
+    const Where where = where_it_runs(command);
+    if (where == Where::NoStack) {
+        return invoke_command(command, a);
     }
     CommandResult result = CommandResult::good();
     // Another stack named: work that one, and leave the client's tab.
-    if (!named.empty() && works_a_stack(command)) {
+    if (!named.empty() && where == Where::Stack) {
         std::string stack = named;
         facade_.library_show().run_in_view(stack, [&] { result = invoke_command(command, a); });
         return result;
@@ -851,8 +889,12 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     const bool cued = qs(a, "side") == QLatin1String("preview");
     // What is played goes past its stack's Preview.
     const bool at_once = qb(a, "live");
+    // invoke() found what is played; what still fails is told to the operator.
+    const auto played = [](bool ok) {
+        return from_bool(ok, tr("It could not be played."), remote::ErrorCode::Failed);
+    };
     SideView* side = cued ? show.preview() : show.program();
-    if (cued && works_a_stack(command) && !session.focused_stack().preview) {
+    if (cued && where_it_runs(command) == Where::Stack && !session.focused_stack().preview) {
         return refused(refusal::no_preview());
     }
 
@@ -917,9 +959,6 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::OutputFreeze: {
         const QString output = qs(a, "output");
         const std::string output_id = output.toStdString();
-        if (model::find_output_by_id(session.outputs(), output_id) == nullptr) {
-            return refused(refusal::output_gone());
-        }
         if (command == Command::OutputBlank) {
             return from_bool(!to_toggle(a, session.output_is_blank(output_id))
                                  || live->toggleOutputBlank(output),
@@ -971,22 +1010,27 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
 
     // Handled in invoke().
     case Command::TabSelect:
+        break;
+
+    // The Audio Mixer's strips (session_remote_bridge_mixer.cpp).
     case Command::OutputSetGain:
     case Command::OutputMute:
     case Command::OutputListen:
     case Command::StackSetGain:
     case Command::StackMute:
     case Command::StackListen:
+        return invoke_mixer_command(command, a);
+
+    // Outputs, destinations and Live on and off (session_remote_bridge_outputs.cpp).
     case Command::ShowSetLive:
     case Command::OutputSetOn:
     case Command::DestinationSetOn:
-        break;
+        return invoke_setup_command(command, a);
 
     // Library: play only, never change. Each lands where the console would
     // send it, unless it names a stack: cued, on a stack with a Preview.
     case Command::SongPlay:
-        return from_bool(live->playSong(id_arg(ids, a, "song", "songs"), at_once, stack),
-                         refusal::song_gone());
+        return played(live->playSong(id_arg(ids, a, "song", "songs"), at_once, stack));
     case Command::BiblePlay:
         return from_bool(live->play_bible_ref(id_arg(ids, a, "bible", "bibles"), qs(a, "book"),
                                               arg_int(a, "chapter"), arg_int(a, "verseStart"),
@@ -995,48 +1039,32 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
                                               stack_id),
                          refusal::passage_not_found());
     case Command::FreeformPlay:
-        return from_bool(
-            live->playFreeform(id_arg(ids, a, "freeform", "freeform_items"), at_once, stack),
-            refusal::freeform_gone());
+        return played(
+            live->playFreeform(id_arg(ids, a, "freeform", "freeform_items"), at_once, stack));
     case Command::ImagePlay:
-        return from_bool(in_library(facade_, db::MediaKind::Image, a)
-                             && live->playImage(qs(a, "filename"), at_once, stack),
-                         refusal::media_file_gone());
+        return played(live->playImage(qs(a, "filename"), at_once, stack));
     case Command::ImageFolderPlay:
-        return from_bool(live->playImageFolder(id_arg(ids, a, "folder", "image_folders"),
-                                               arg_int(a, "line", 0), at_once, stack),
-                         refusal::folder_gone());
+        return played(live->playImageFolder(id_arg(ids, a, "folder", "image_folders"),
+                                            arg_int(a, "line", 0), at_once, stack));
     case Command::VideoPlay:
-        return from_bool(in_library(facade_, db::MediaKind::Video, a)
-                             && live->playVideo(qs(a, "filename"), qb(a, "loop"), at_once, stack),
-                         refusal::media_file_gone());
+        return played(live->playVideo(qs(a, "filename"), qb(a, "loop"), at_once, stack));
     case Command::AudioPlay:
-        return from_bool(in_library(facade_, db::MediaKind::Audio, a)
-                             && live->playAudio(qs(a, "filename"), qb(a, "loop"), at_once, stack),
-                         refusal::media_file_gone());
+        return played(live->playAudio(qs(a, "filename"), qb(a, "loop"), at_once, stack));
     case Command::WebPagePlay:
-        return from_bool(live->playWebPage(id_arg(ids, a, "page", "web_pages"), at_once, stack),
-                         refusal::web_page_gone());
+        return played(live->playWebPage(id_arg(ids, a, "page", "web_pages"), at_once, stack));
     case Command::LiveSourcePlay: {
-        const auto source = source_arg(a);
-        return from_bool(source && live->playLiveSource(source->kind, source->name, at_once, stack),
-                         tr("That live source is no longer there."));
+        const auto source = source_named(facade_, qs(a, "source").toStdString());
+        return played(source
+                      && live->playLiveSource(QString::fromStdString(source->kind),
+                                              controller_name(*source), at_once, stack));
     }
-    case Command::BibleResolve: {
-        const std::int64_t bible_id = id_arg(ids, a, "bible", "bibles");
-        if (bible_id < 0 || !facade_.bible_repo()) {
-            return refused(refusal::no_bible_chosen());
-        }
+    case Command::BibleResolve:
         // Stateless: a client resolving a passage must not move the
         // operator's own bible browse selection on the console.
-        return resolve_bible_ref(*facade_.bible_repo(), bible_id, qs(a, "bible").toStdString(),
-                                 qs(a, "reference"));
-    }
+        return resolve_bible_ref(*facade_.bible_repo(), id_arg(ids, a, "bible", "bibles"),
+                                 qs(a, "bible").toStdString(), qs(a, "reference"));
     case Command::BibleSuggestBooks: {
         const std::int64_t bible_id = id_arg(ids, a, "bible", "bibles");
-        if (bible_id < 0 || !facade_.bible_repo()) {
-            return refused(refusal::no_bible_chosen());
-        }
         // Each with the reference as picking it makes it, so the phone
         // takes a pick at once, whatever it types meanwhile.
         const QString typed = qs(a, "reference");
@@ -1057,6 +1085,13 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::RundownGetSong:
     case Command::RundownUpdateSong:
         return invoke_song_command(command, a);
+
+    // Web pages read and changed (session_remote_bridge_web_pages.cpp).
+    case Command::WebPageGet:
+    case Command::WebPageCreate:
+    case Command::WebPageUpdate:
+    case Command::WebPageDelete:
+        return invoke_web_page_command(command, a);
 
     // Services, their sections and the rundown (session_remote_bridge_services.cpp).
     case Command::ServiceOpen:
@@ -1095,208 +1130,12 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::RundownUnlink:
         return invoke_service_command(command, a);
     }
-    return refused(tr("SeventhSlide does not know that command."));
+    return refused(refusal::unknown_command());
 }
 
 std::string SessionRemoteBridge::glyph_sprite() const
 {
     return glyphs::sprite().toStdString();
-}
-
-// ----------------------------------------------------------------- library --
-
-std::optional<nlohmann::json> SessionRemoteBridge::library_page(
-    const remote::LibraryQuery& q) const
-{
-    PageRows rows(q.offset, q.limit);
-    // The rule every library search here follows (db::SearchQuery).
-    const db::SearchQuery search(std::string_view(q.query));
-    WireIds ids(facade_.open_library().database());
-    const auto media = listed_media(q.kind);
-    const std::string_view folders = folder_table(q.kind, media);
-    const auto item_row = [](nlohmann::json row) {
-        row["type"] = "item";
-        return row;
-    };
-    const auto folder_row = [&ids, folders](std::int64_t id, const std::string& name) {
-        return nlohmann::json{
-            {"type", "folder"}, {"id", ids.uid(folders, id)}, {"name", name}};
-    };
-    // The folder listed: none for the top level. One that is not here lists
-    // nothing.
-    std::optional<std::int64_t> parent;
-    if (!folders.empty() && !q.folder.empty()) {
-        const std::int64_t id = ids.id(folders, q.folder);
-        if (id < 0) {
-            return std::move(rows).page();
-        }
-        parent = id;
-    }
-
-    // The Bible whose books, chapters or verses are listed; one that is not
-    // here lists nothing.
-    auto* bibles = facade_.bible_repo();
-    const std::int64_t bible = bibles != nullptr ? ids.id("bibles", q.bible) : -1;
-
-    if (q.kind == "songs") {
-        // The console's own search: title, authors, songbooks, topics, key
-        // and lyrics, ranked as its list ranks them; a song found by its
-        // lyrics names the line.
-        const QString query = QString::fromStdString(q.query);
-        for (const auto& song : facade_.library()->songs()->search(query)) {
-            if (!rows.take()) {
-                continue;
-            }
-            rows.add(item_row({{"id", ids.uid("songs", song.id)},
-                               {"title", song.title.toStdString()},
-                               {"authors", or_null(song.authors)},
-                               {"matchedLine", or_null(song.matched_line)}}));
-        }
-    } else if (q.kind == "freeform") {
-        if (auto* repo = facade_.freeform_repo()) {
-            for (const auto& folder : repo->folders().children(parent)) {
-                if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add(folder_row(*folder.id, folder.name));
-                }
-            }
-            // The browser rows: a name needs no document.
-            for (const auto& item : repo->list_browser_rows(parent)) {
-                if (search.matches(std::string_view(item.name)) && rows.take()) {
-                    rows.add(item_row(
-                        {{"id", ids.uid("freeform_items", item.id)}, {"name", item.name}}));
-                }
-            }
-        }
-    } else if (q.kind == "bibles") {
-        if (bibles != nullptr) {
-            for (const auto& row : bibles->list_all()) {
-                // A Bible switched off in Settings is not offered anywhere.
-                if (row.id && row.enabled && search.matches(std::string_view(row.name))
-                    && rows.take()) {
-                    rows.add(item_row({{"id", ids.uid("bibles", row.id)}, {"name", row.name}}));
-                }
-            }
-        }
-    } else if (q.kind == "bible-books") {
-        if (bible >= 0) {
-            for (const auto& book : bibles->list_books(bible)) {
-                if (search.matches(std::string_view(book)) && rows.take()) {
-                    rows.add(item_row({{"book", book}}));
-                }
-            }
-        }
-    } else if (q.kind == "bible-chapters") {
-        if (bible >= 0) {
-            for (const int chapter : bibles->list_chapters(bible, q.book)) {
-                if (rows.take()) {
-                    rows.add(item_row({{"chapter", chapter}}));
-                }
-            }
-        }
-    } else if (q.kind == "bible-verses") {
-        if (bible >= 0 && q.chapter > 0) {
-            for (const auto& verse : bibles->get_chapter(bible, q.book, q.chapter)) {
-                if (rows.take()) {
-                    rows.add(item_row({{"verse", verse.verse_num}, {"text", verse.text}}));
-                }
-            }
-        }
-    } else if (media) {
-        if (auto* repo = facade_.media_repo()) {
-            // Same listing the console browser shows, so the two never drift.
-            const auto listing = db::list_media(*repo, *media, parent, q.query);
-            for (const auto& folder : listing.folders) {
-                if (folder.id && rows.take()) {
-                    rows.add(folder_row(*folder.id, folder.name));
-                }
-            }
-            for (const auto& file : listing.files) {
-                if (rows.take()) {
-                    rows.add(item_row({{"filename", file.filename}, {"title", file.title}}));
-                }
-            }
-        }
-    } else if (q.kind == "web-pages") {
-        auto* web = facade_.webLibrary();
-        if (auto* repo = web->repo()) {
-            for (const auto& folder : repo->folders().children(parent)) {
-                if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
-                    rows.add(folder_row(*folder.id, folder.name));
-                }
-            }
-            for (const auto& page : repo->list_items_in_folder(parent)) {
-                if (page.id && search.matches(std::string_view(page.name)) && rows.take()) {
-                    // The still is named by its look, so it is asked for again
-                    // exactly when the page changes.
-                    rows.add(item_row({{"id", ids.uid("web_pages", page.id)},
-                                       {"name", page.name},
-                                       {"url", page.url},
-                                       {"revision", WebThumbs::key_of(page)}}));
-                }
-            }
-        }
-    } else if (q.kind == "live-sources") {
-        auto* live = facade_.liveLibrary();
-        // Read again while a client shows them; looked for until then.
-        live->keep_searching_for(k_live_lease);
-        const auto thumbs = live->thumbnails_revision();
-        for (const QVariant& entry : live->sources()) {
-            const QVariantMap source = entry.toMap();
-            const auto said = [&source](const char* key) {
-                return source.value(QLatin1String(key)).toString();
-            };
-            if (!search.matches(std::string_view(said("name").toStdString())) || !rows.take()) {
-                continue;
-            }
-            rows.add(item_row({{"id", said("key").toStdString()},
-                               {"kind", said("kind").toStdString()},
-                               {"kindLabel", said("kindLabel").toStdString()},
-                               {"name", said("name").toStdString()},
-                               {"detail", or_null(said("detail"))},
-                               {"signal", or_null(said("signal"))},
-                               {"live", source.value(QStringLiteral("live")).toBool()},
-                               {"url", or_null(said("url"))},
-                               {"revision", thumbs}}));
-        }
-    } else if (q.kind == "services") {
-        if (auto* repo = facade_.service_repo()) {
-            const std::string tag = util::trim(q.tag);
-            const std::int64_t open_id = facade_.library_show().rundown()->serviceId();
-            for (const auto& service : repo->list_services()) {
-                const auto tagged = [&service](const auto& is) {
-                    return std::ranges::any_of(service.tags, is);
-                };
-                if (!service.id
-                    || (!tag.empty()
-                        && !tagged([&tag](const std::string& t) { return util::iequals(t, tag); }))
-                    || (!search.matches(std::string_view(service.name))
-                        && !tagged([&search](const std::string& t) {
-                               return search.matches(std::string_view(t));
-                           }))
-                    || !rows.take()) {
-                    continue;
-                }
-                rows.add(item_row({{"id", ids.uid("services", service.id)},
-                                   {"name", service.name},
-                                   {"serviceAt", or_null(service.service_at)},
-                                   {"createdAt", or_null(service.created_at)},
-                                   {"tags", service.tags},
-                                   {"open", open_id >= 0 && *service.id == open_id}}));
-            }
-        }
-    } else if (q.kind == "service-tags") {
-        if (auto* repo = facade_.service_repo()) {
-            for (const auto& tag : model::service_tag_counts(repo->list_services())) {
-                if (search.matches(std::string_view(tag.name)) && rows.take()) {
-                    rows.add(item_row({{"name", tag.name}, {"count", tag.count}}));
-                }
-            }
-        }
-    } else {
-        return std::nullopt;
-    }
-
-    return std::move(rows).page();
 }
 
 // -------------------------------------------------------------- thumbnails --
@@ -1379,7 +1218,11 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
     }
 
     if (r.kind == "live-source") {
-        const QImage still = facade_.liveLibrary()->thumbnail(QString::fromStdString(r.name));
+        const auto source = source_named(facade_, r.name);
+        const QImage still =
+            source ? facade_.liveLibrary()->thumbnail(
+                QString::fromStdString(model::live_source_key(*source)))
+                   : QImage();
         if (still.isNull()) {
             return {};
         }

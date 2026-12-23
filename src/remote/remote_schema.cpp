@@ -39,7 +39,7 @@ std::vector<FieldSpec> side_fields()
          "The words of the slide the primary output shows, whether or not it is blank. Null for "
          "what has no lines of words, or none on that output.",
          slide_text},
-        {"nextSlideText", F::Object, true, "The same of the slide after it; null on the last.",
+        {"nextSlideText", F::Object, true, "The next slide's, in the same way; null on the last.",
          slide_text},
         {"filename", F::String, true, "The picture showing."},
         {"playback", F::Object, true, "The video or sound.",
@@ -175,7 +175,7 @@ std::vector<SectionSpec> build_sections()
                        {"on", F::Bool, false, "It is switched on."},
                        {"ignoreLive", F::Bool, false, "It sends whether Live is on or off."},
                        {"state", F::String, false,
-                        "How it is doing: off, closed, missing, held, waiting, connecting, "
+                        "Its state: off, closed, missing, held, waiting, connecting, "
                         "sending, retrying, failed or stopped."},
                        {"problem", F::String, true,
                         "What is wrong, in words, where the stream or the card says."},

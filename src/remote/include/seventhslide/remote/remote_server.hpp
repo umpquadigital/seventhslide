@@ -77,9 +77,9 @@ public:
         /// left the network without closing its connection.
         std::chrono::milliseconds ping_interval{10'000};
         int unanswered_pings = 2;
-        /// How often one address may read the state over HTTP: each read is
-        /// built on the GUI thread, and a client that follows the show has
-        /// the WebSocket.
+        /// How often one sender (http::sender_key) may read the whole state,
+        /// over HTTP or by a WebSocket's ``resync``: each read is built on the
+        /// GUI thread, and patches keep a client up to date without any.
         int state_reads_per_second = 5;
         /// How long a socket that is no one yet (no PIN sign-in, no token on
         /// its upgrade) may take to send its token in an ``auth`` message,
@@ -324,16 +324,13 @@ private:
     /// The state, or its section ``section``.
     [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
                                                    const std::optional<std::string>& section);
-    /// Count one read of the state by ``address``; false when it has had its
-    /// share of this second (Limits::state_reads_per_second).
+    /// Count one read of the state by ``address``'s sender; false when it has
+    /// had its share of this second (Limits::state_reads_per_second).
     [[nodiscard]] bool take_state_read(const QHostAddress& address);
     /// Run command ``name`` for a client that keeps no connection.
     [[nodiscard]] QHttpServerResponse answer_command(const QHttpServerRequest& request,
                                                      const std::string& name);
     /// Run a command for ``access`` as ``view``, and mark what it changed.
-    /// Every client is answered in one order: a name the API does not have
-    /// (``unknown_command``), arguments the command does not take
-    /// (``invalid_args``), then what this client may not do (``forbidden``).
     [[nodiscard]] CommandResult run(const Access& access,
                                     std::string_view name,
                                     const nlohmann::json& args,
@@ -414,7 +411,7 @@ private:
     QHash<int, bool> dirty_;
     /// Events raised since the last flush, in the order raised.
     std::vector<PendingEvent> pending_events_;
-    /// Each address's reads of the state since state_reads_since_, which
+    /// Each sender's reads of the state since state_reads_since_, which
     /// starts again each second.
     QHash<QString, int> state_reads_;
     std::chrono::steady_clock::time_point state_reads_since_;

@@ -13,7 +13,6 @@
 #include "session_facade.hpp"
 #include "show_console.hpp"
 
-#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/session/session.hpp>
@@ -117,6 +116,9 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     const QString stack = qs(a, "stack");
     // What is played goes past its stack's Preview.
     const bool at_once = qb(a, "live");
+    const auto played = [](bool ok) {
+        return from_bool(ok, tr("It could not be played."), remote::ErrorCode::Failed);
+    };
     // An add's answer: the ids of the items it made, or ``why`` it made none.
     const auto added = [&](bool ok, const QString& why) {
         if (!ok) {
@@ -133,7 +135,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     // Services
     case Command::ServiceOpen:
         return from_bool(rundown->openService(id_arg(ids, a, "service", "services")),
-                         refusal::service_gone());
+                         tr("The service could not be opened."), remote::ErrorCode::Failed);
     case Command::ServiceClose:
         return from_error(rundown->closeService());
     case Command::ServiceCreate:
@@ -142,19 +144,13 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
         if (name.trimmed().isEmpty()) {
             return refused(refusal::name_required());
         }
-        qint64 made = -1;
-        if (command == Command::ServiceCreate) {
-            made = library->createService(name, false);
-        } else {
-            const std::int64_t from = id_arg(ids, a, "service", "services");
-            if (from < 0) {
-                return refused(refusal::service_gone());
-            }
-            made = library->duplicate_service(from, name);
-        }
-        const std::string uid = ids.uid("services", made);
-        return uid.empty() ? refused(tr("The service could not be made."))
-                           : CommandResult::good(nlohmann::json{{"service", uid}});
+        const auto made =
+            command == Command::ServiceCreate
+                ? library->create_service(name)
+                : library->duplicate_service(id_arg(ids, a, "service", "services"), name);
+        return made < 0
+                   ? refused(refusal::no_library())
+                   : CommandResult::good(nlohmann::json{{"service", ids.uid("services", made)}});
     }
     case Command::ServiceRename:
         return from_error(library->updateService(id_arg(ids, a, "service", "services"),
@@ -171,11 +167,8 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     // A service's section
     case Command::SectionPlay:
     case Command::SectionStop: {
-        const int row = item_row(ids, items, a);
-        if (row < 0) {
-            return refused(refusal::service_item_gone());
-        }
-        if (items[static_cast<std::size_t>(row)].item_type != model::k_item_type_divider) {
+        const auto row = static_cast<std::size_t>(item_row(ids, items, a));
+        if (items[row].item_type != model::k_item_type_divider) {
             return refused(refusal::not_a_divider());
         }
         return from_error(show.sections()->set_playing(item_arg(ids, items, a, "item"),
@@ -186,12 +179,10 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     case Command::RundownPlay: {
         const int row = item_row(ids, items, a);
         // Played as an item, it would take its stack's picture away.
-        if (row >= 0
-            && items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
+        if (items[static_cast<std::size_t>(row)].item_type == model::k_item_type_divider) {
             return refused(tr("A divider cannot be played."));
         }
-        return from_bool(live->selectServiceItem(row, at_once, stack, arg_int(a, "line", 0)),
-                         refusal::service_item_gone());
+        return played(live->selectServiceItem(row, at_once, stack, arg_int(a, "line", 0)));
     }
     // On from the row the stack shows, played as a double-click plays it.
     case Command::RundownNext:
@@ -210,7 +201,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
             return refused(next ? tr("There is no item after this one for that stack.")
                                 : tr("There is no item before this one for that stack."));
         }
-        return from_bool(live->selectServiceItem(*row, at_once), refusal::service_item_gone());
+        return played(live->selectServiceItem(*row, at_once));
     }
     case Command::RundownAddSong:
         return added(library_add(*rundown, "songs", "songIds",
@@ -232,28 +223,25 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                         one_item(id_arg(ids, a, "folder", "freeform_folders")), at_index),
             tr("The folder could not be added to the service."));
     case Command::RundownAddImage:
-        return added(in_library(facade_, db::MediaKind::Image, a)
-                         && library_add(*rundown, "image", "filenames",
-                                        QVariantList{qs(a, "filename")}, at_index),
-                     refusal::media_file_gone());
+        return added(library_add(*rundown, "image", "filenames", QVariantList{qs(a, "filename")},
+                                 at_index),
+                     tr("The file could not be added to the service."));
     case Command::RundownAddImageFolder:
         return added(library_add(*rundown, "image_folder", "folderIds",
                                  one_item(id_arg(ids, a, "folder", "image_folders")), at_index),
                      tr("The folder could not be added to the service."));
     case Command::RundownAddVideo:
-        return added(in_library(facade_, db::MediaKind::Video, a)
-                         && library_add(*rundown, "video", "filenames",
-                                        QVariantList{qs(a, "filename")}, at_index),
-                     refusal::media_file_gone());
+        return added(library_add(*rundown, "video", "filenames", QVariantList{qs(a, "filename")},
+                                 at_index),
+                     tr("The file could not be added to the service."));
     case Command::RundownAddVideoFolder:
         return added(library_add(*rundown, "video_folder", "folderIds",
                                  one_item(id_arg(ids, a, "folder", "video_folders")), at_index),
                      tr("The folder could not be added to the service."));
     case Command::RundownAddAudio:
-        return added(in_library(facade_, db::MediaKind::Audio, a)
-                         && library_add(*rundown, "audio", "filenames",
-                                        QVariantList{qs(a, "filename")}, at_index),
-                     refusal::media_file_gone());
+        return added(library_add(*rundown, "audio", "filenames", QVariantList{qs(a, "filename")},
+                                 at_index),
+                     tr("The file could not be added to the service."));
     case Command::RundownAddAudioFolder:
         return added(library_add(*rundown, "audio_folder", "folderIds",
                                  one_item(id_arg(ids, a, "folder", "audio_folders")), at_index),
@@ -267,12 +255,13 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                                  one_item(id_arg(ids, a, "folder", "web_folders")), at_index),
                      tr("The folder could not be added to the service."));
     case Command::RundownAddLiveSource: {
-        const auto source = source_arg(a);
+        const auto source = source_named(facade_, qs(a, "source").toStdString());
         return added(source
                          && library_add(*rundown, "live", "sources",
                                         QVariantList{QVariantMap{
-                                            {QStringLiteral("kind"), source->kind},
-                                            {QStringLiteral("name"), source->name}}},
+                                            {QStringLiteral("kind"),
+                                             QString::fromStdString(source->kind)},
+                                            {QStringLiteral("name"), controller_name(*source)}}},
                                         at_index),
                      tr("The live source could not be added to the service."));
     }
@@ -291,9 +280,6 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
         return from_error(rundown->removeItems(one_item(item_arg(ids, items, a, "item"))));
     case Command::RundownMove: {
         const int row = item_row(ids, items, a);
-        if (row < 0) {
-            return refused(refusal::service_item_gone());
-        }
         // Where it is already is where it was asked to be.
         return from_bool(row == at_index || rundown->moveItemTo(row, at_index),
                          tr("The item could not be moved."));
@@ -311,7 +297,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     default:
         break;
     }
-    return refused(tr("SeventhSlide does not know that command."));
+    return refused(refusal::unknown_command());
 }
 
 } // namespace seventhslide::app

@@ -621,6 +621,16 @@ std::vector<model::LiveSource> LiveLibraryController::saved_streams() const
     return out;
 }
 
+std::optional<model::LiveSource> LiveLibraryController::stream_by_id(std::string_view id) const
+{
+    for (auto& stream : saved_streams()) {
+        if (model::live_source_id(stream) == id) {
+            return std::move(stream);
+        }
+    }
+    return std::nullopt;
+}
+
 void LiveLibraryController::save_streams(const std::vector<model::LiveSource>& streams)
 {
     auto* config = library_.config();
@@ -659,6 +669,14 @@ try {
     const auto named = name.trimmed().toStdString();
     model::LiveSource stream{std::string(model::k_live_kind_stream),
                              named.empty() ? model::stream_display_name(*address) : named, *address};
+    // The API names a stream by its id, which leaves its secret out.
+    if (std::ranges::any_of(streams, [id = model::live_source_id(stream)](const auto& s) {
+            return model::live_source_id(s) == id;
+        })) {
+        return {{QStringLiteral("error"),
+                 tr("Only the password or key tells this stream from another one. Give it a name "
+                    "of its own.")}};
+    }
     streams.push_back(stream);
     save_streams(streams);
     refresh();

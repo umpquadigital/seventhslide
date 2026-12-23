@@ -15,15 +15,15 @@ With it, a program can:
 - hear what happens as it happens: an item going live, a slide changing,
   media ending;
 - run commands: go to the next slide, play a song, blank an output, mute
-  a stack, change the open service;
-- search the library, and add, change and delete its songs;
+  a stack, change the open service, switch an output on or off;
+- make, change and delete services, songs and web pages;
+- search the library;
 - fetch pictures of slides and media.
 
 It works the show of the library open on that computer. It does not reach
-signage programs or signage machines. Of the library, it can change services
-and songs. It makes, copies, names, dates, tags and deletes services, and
-adds, moves and removes the items of the open one. It makes, edits and
-deletes songs, but not the themes picked for them.
+signage programs or signage machines. It cannot change the other things in
+the library (Bibles, Freeform items, media files, themes), and it switches
+outputs and destinations but does not make them or set them up.
 
 This document describes version 1.
 
@@ -121,7 +121,8 @@ Settings. The API is on while its switch, API, is on in Settings, on the
 Remote & API page.
 
 The server speaks plain HTTP. A token and the PIN keep other people out;
-they do not encrypt what is sent.
+they do not encrypt what is sent. A web page that came over `https://` cannot
+call it: browsers block `http://` and `ws://` from such a page.
 
 There are two ways in:
 
@@ -163,10 +164,10 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 | Scope | In Settings | Grants |
 |---|---|---|
-| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `rundown.getSong`). Every token has it. |
+| `read` | Read | The schema, the state and the WebSocket's sections, the events, the library lists, pictures, and the commands that only answer a question or move your own tab (`tab.select`, `bible.resolve`, `bible.suggestBooks`, `song.get`, `webPage.get`, `rundown.getSong`). Every token has it. |
 | `control` | Control | Running the show: slides, video and sound, blank and freeze, takes and clears, auto-advance, sound levels and mutes, playing anything from the library or the rundown, opening and closing a service. |
 | `rundown` | Rundown | Changing services: making, copying, naming, dating, tagging and deleting them, and adding, moving, linking and removing the open one's items, and editing its copies of songs. |
-| `library` | Library | Making, editing and deleting the library's songs. |
+| `library` | Library | Making, editing and deleting the library's songs and web pages. |
 | `setup` | Setup | Turning outputs, their destinations and the console's Live button on and off. |
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
@@ -222,10 +223,8 @@ it the token's: it is sent `hello` again, now with `scopes`, and a new
 `snapshot`. So a page can always send `auth` first, and start from the
 `hello` that has `scopes`. A wrong token in that first `auth` closes it with
 1008, as for a connection waiting for its token. An `auth` after any other
-message is answered with an `error` message, and changes nothing.
-
-A second `auth`, or one on a connection that already has a token, is
-answered with an `error` message, and changes nothing.
+message, or on a connection that has a token, is answered with an `error`
+message, and changes nothing.
 
 ### The web remote's PIN
 
@@ -234,8 +233,8 @@ PIN, and may do what that page does and no more:
 
 - the commands the page sends, with only the arguments it sends them with,
   and only on the WebSocket;
-- every section on the WebSocket but `destinations` and `mixer`, and no events: a `subscribe`
-  that names events rightly gets `forbidden`;
+- every section on the WebSocket but `destinations` and `mixer`, and no
+  events: a `subscribe` that names some gets `forbidden`;
 - `hello`, `sign-in`, pictures, and the library lists the page shows, over
   HTTP: not services, nor a Bible's books, chapters and verses;
 - not `schema`, `state` or `commands` over HTTP.
@@ -273,8 +272,8 @@ first, and twice as long after each one more, up to 15 minutes. A sender is
 one IPv4 address, or one IPv6 /64 network. It starts over when it signs in,
 or an hour after its last wrong PIN. All senders together get 20 wrong PINs a
 minute and 100 an hour; past that, everyone waits. During a wait, a sign-in
-gets 429, with the seconds left in `retryAfter`, and the PIN is not looked at.
-A body with no `pin` string in it counts as a wrong PIN.
+gets 429, which says how many seconds are left ([Errors](#errors)), and the
+PIN is not looked at. A body with no `pin` string in it counts as a wrong PIN.
 
 ### The switches
 
@@ -305,9 +304,9 @@ saved.
   gets 403, and such a WebSocket waits for its token
   ([A token on the WebSocket](#a-token-on-the-websocket)). A `POST` without a
   token must have `Content-Type: application/json`, even when it has no body.
-  So a web page served from somewhere else cannot use the web remote's sign-in, or the open
-  access of a computer with no PIN. The web remote's own page and files are
-  not checked, so a link to it opens it.
+  So a web page served from somewhere else cannot use the web remote's
+  sign-in, or the open access of a computer with no PIN. The web remote's own
+  page and files are not checked, so a link to it opens it.
 - A request with a token is not checked for `Host`, `Origin`,
   `Sec-Fetch-Site` or its `Content-Type`: a page cannot send a token it does
   not have. So a program may use any name or address for the computer, and a
@@ -360,7 +359,7 @@ of its own carries `Cache-Control: no-store`.
 | Time to send the token in `auth` | 5 seconds |
 | Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
 | A request's body, and a WebSocket message or frame | 64 KiB |
-| Reads of `/api/v1/state` and its sections | 5 a second from one address |
+| Reads of `/api/v1/state` and its sections, and `resync`, together | 5 a second from one IPv4 address or IPv6 /64 network |
 | Rows in one library page | 200 |
 | JSON nested in JSON | 200 levels |
 
@@ -391,8 +390,8 @@ Take ids from the state and the library lists. Do not make them up, or read
 anything into them.
 
 An argument names a thing by its own noun: `song`, `service`, `item`,
-`stack`. The same word is used in the state. A thing's own id is always `id`.
-An item's id names it only while its service is open.
+`stack`. The state and the commands' answers use the same words. In a list, a
+row's own id is `id`. An item's id names it only while its service is open.
 
 ## Stacks, tabs and sides
 
@@ -470,10 +469,6 @@ needs a token, or the web remote's sign-in for the routes it uses
 | `GET /api/v1/thumbs/...` | A picture. See [Pictures](#pictures). |
 | `GET /api/v1/ws` | The WebSocket. See [The WebSocket](#the-websocket). |
 
-A `POST` without a token must have `Content-Type: application/json`, even
-when it has no body. With a token it need not, and its body is read as JSON
-all the same.
-
 Each route also answers `OPTIONS`, for a browser that asks first
 ([Who is answered](#who-is-answered)).
 
@@ -488,9 +483,8 @@ checks of [Who is answered](#who-is-answered), as any request without one
 is: one with another `Host`, or from another site's page, gets 403.
 `webRemote` says whether the web remote is on. `needsPin` says that a phone
 needs the PIN, and `signedIn` that this request may do what the web remote
-may: it carried a good cookie, or no PIN is set. With the web remote off, a
-request without a token is answered `"needsPin": true, "signedIn": false`,
-so a phone's page asks for the PIN and shows why sign-in is refused.
+may: it carried a good cookie, or no PIN is set. What it says with the web
+remote off is in [The switches](#the-switches).
 
 With a good token, `signedIn` is true and the answer also has `scopes`, the
 token's scopes ([Scopes](#scopes)). With a wrong one, it is 401.
@@ -532,9 +526,8 @@ curl -H "Authorization: Bearer $TOKEN" http://192.168.1.20:1844/api/v1/state/sho
 `?stack=<id>` picks the stack, even one with nothing on it. An id that no
 stack has gets 404.
 
-Each read is work for the computer that runs the show, so one address may
-make 5 a second. After that it gets 429, with `Retry-After: 1`. To follow the
-show, use the WebSocket.
+Each read is work for the computer that runs the show, so a program may make
+5 a second, and gets 429 past that. To follow the show, use the WebSocket.
 
 ### `POST /api/v1/commands/<name>`
 
@@ -567,19 +560,20 @@ Test the `code`.
 | `unauthorized` | 401 | The token is wrong or revoked; there is no token and no sign-in; or the PIN was wrong. |
 | `forbidden` | 403 | The token's scopes, or the web remote's list, do not allow it; the web remote is off; or a request without a token came from an address, `Host` or `Origin` the server does not answer, or from another site's page. |
 | `unknown_command` | 404 | No command has that name. |
-| `not_found` | 404 | No section, stack, library list or picture has that name. |
-| `refused` | 409 | The command is right, but cannot be done now. `error` says why: the song is gone, nothing is live there. |
+| `not_found` | 404 | What you named is not there: a song, item, stack, output or file that a command names, or a section, library list or picture. |
+| `refused` | 409 | The command is right, but cannot be done now. `error` says why: no service is open, nothing is live there. |
 | `too_large` | 413 | The body is over 64 KiB. |
-| `too_many` | 429 | You asked again too soon: wrong PINs, or reads of the state. |
+| `too_many` | 429 | You asked again too soon: wrong PINs, reads of the state, or `resync`. |
 | `failed` | 500 | Something went wrong in the app. |
-| `busy` | 503 | Too many pictures are waiting to be drawn. `Retry-After: 1` says when to ask again. |
+| `busy` | 503 | Too many pictures are waiting to be drawn. |
 
 Over HTTP, an error's body is `{"error": "...", "code": "..."}`. A command
-that did not run also has `"ok": false`. A sign-in that must wait also has
-`retryAfter`, in seconds.
+that did not run also has `"ok": false`. A 429 and a 503 say how many seconds
+to wait before you ask again, in `retryAfterSec` and in the `Retry-After`
+header.
 
 On the WebSocket, the `ack` of a command that did not run has `error` and
-`code`. The statuses are HTTP's alone.
+`code`, and so has an `error` message. The statuses are HTTP's alone.
 
 A command is checked in this order. Over HTTP, first who sent it (401, or
 403 for a request the server does not answer); the web remote runs no
@@ -588,7 +582,8 @@ the body: over 64 KiB is 413 `too_large`, and one that is not a JSON object
 is 400 `invalid_args`. `tab.select` then gets 409 `refused`, before its
 arguments are looked at. Then, over HTTP and on the WebSocket alike: the
 command's name (404 `unknown_command`), its arguments (400 `invalid_args`),
-and whether this caller may run it (403 `forbidden`).
+whether this caller may run it (403 `forbidden`), and whether what it names is
+there (404 `not_found`).
 
 A path that has no route, or a route asked with the wrong method, gets a bare
 404 with no JSON. So does a WebSocket opened at any path but `/api/v1/ws`. A
@@ -610,7 +605,7 @@ object with a `type`. Binary messages are not read.
 `hello`, first, and again when an `auth` gives the connection its token:
 
 ```json
-{"type": "hello", "version": 1, "boot": "9c41f2ab77d0e615", "tickSec": 10.0, "caps": []}
+{"type": "hello", "version": 1, "boot": "9c41f2ab77d0e615", "tickSec": 10.0}
 ```
 
 | Field | Meaning |
@@ -618,7 +613,6 @@ object with a `type`. Binary messages are not read.
 | `version` | The API's version. |
 | `boot` | Names this run of the server: another after a restart. See [Pictures](#pictures). |
 | `tickSec` | How often a `tick` is sent, in seconds. |
-| `caps` | What this build can do that others may not. It is empty now. |
 | `scopes` | The scopes of this connection's token ([Scopes](#scopes)). Only on a connection that has one. |
 
 `snapshot`, next, and after each `resync`: every section (for the web remote,
@@ -663,10 +657,11 @@ shows what a command changed can come before its `ack` or after it.
 {"type": "tick"}
 ```
 
-`error`, when what you sent was not a message the server knows:
+`error`, when what you sent was not a message the server knows, or was a
+`resync` too soon after others. `code` is one of those in [Errors](#errors):
 
 ```json
-{"type": "error", "text": "malformed message"}
+{"type": "error", "code": "invalid_args", "error": "malformed message"}
 ```
 
 ### What a client sends
@@ -695,7 +690,8 @@ event there is not (`No event is named "item.lived".`), and then with
 `forbidden` when the connection may not hear them. A refused `subscribe`
 changes nothing.
 
-`resync` asks for a `snapshot`:
+`resync` asks for a `snapshot`. It counts as a read of the state
+([Limits](#limits)):
 
 ```json
 {"type": "resync"}
@@ -716,9 +712,9 @@ by themselves.
 
 When you have heard nothing for two and a half ticks, the connection is gone,
 even if your library still says it is open. Connect again, with your token
-and with `?tab=` to keep your tab, and start from the new `snapshot`. Commands that had no `ack`
-may or may not have run. A new connection hears no events until it
-subscribes again, and is not sent those it missed.
+and with `?tab=` to keep your tab, and start from the new `snapshot`.
+Commands that had no `ack` may or may not have run. A new connection hears no
+events until it subscribes again, and is not sent those it missed.
 
 ## Commands
 
@@ -734,10 +730,7 @@ or exponent: `5`, not `5.0`), `number`, `bool`, `string`, `string[]` (a list
 of strings) and `object[]` (a list of objects). What an object may hold is
 listed under it, by its path: `authors[].name`.
 
-A command's scope says what kind of thing it does: `read` answers a question
-or moves only your own tab, `control` runs the show, `rundown` changes
-services and their items, and `library` changes songs. A token runs the
-commands its scopes allow ([Scopes](#scopes)).
+A token runs the commands its scopes allow ([Scopes](#scopes)).
 
 ### Good to know
 
@@ -752,11 +745,11 @@ A picture has no builds, but takes a `step` of 0, as the state gives it.
 on the stack: the next item of the open service that plays on that stack.
 Dividers, and items that play on other stacks, are passed over. It plays the
 item as `rundown.play` would, so on a stack with a Preview, without `live`, it
-is cued, and until `stack.take` puts it live, sending `rundown.next` again cues the same
-item. `rundown.previous` plays the one before. Both are refused when nothing
-of the service is live on the stack, when there is no such item, and when no
-service is open. Start a service with `rundown.play`. Neither moves between
-slides: that is `slide.next`.
+is cued, and until `stack.take` puts it live, sending `rundown.next` again
+cues the same item. `rundown.previous` plays the one before. Both are refused
+when nothing of the service is live on the stack, when there is no such item,
+and when no service is open. Start a service with `rundown.play`. Neither
+moves between slides: that is `slide.next`.
 
 **Blank and freeze.** An output's blank covers all of that output. A stack's
 blank covers that stack on every output. Freeze works the same way, and holds
@@ -848,12 +841,13 @@ them, but never a stream's passphrase.
 divider's `intervalSec` 1 to 3600 seconds, and `stack.take` 0 to 60000 ms. A
 song's `capo` is 0 to 11. A number outside is brought to the nearest end, not
 refused. A song's `transpose` goes round instead: 12 is a whole octave, so it
-is 0, and 13 is 1.
+is 0, and 13 is 1. A web page's `width` and `height` are 160 to 7680, and its
+`zoom` 0.25 to 5.
 
-**Playing a file, a source or a place in one.** A `filename` the library does
-not have is refused. A live source that is not there now is taken: it shows
-when it comes back. `rundown.play` and `imageFolder.play` start at the
-beginning when `line` is past the end.
+**Playing a source, or a place in an item.** A camera, input or NDI source
+that is not there now is taken: it shows when it comes back. A stream must be
+one of those saved in the library. `rundown.play` and `imageFolder.play` start
+at the beginning when `line` is past the end.
 
 **An item on another stack.** `rundown.play` with a `stack` that is not the
 item's own plays it there alone. The items linked with it do not play, its
@@ -876,9 +870,9 @@ section.
 `service.create` and `service.duplicate` do not open what they make, so they
 change nothing on the screens. `service.delete` cannot be undone.
 `service.setDate` also takes a time with a zone (`2026-12-24T19:00:00Z`), and
-keeps it as the computer's local time. `service.setTags` tidies the tags:
-spaces around them go, a tag given twice in any case is kept once, and a
-service has at most 24, of 40 bytes each.
+keeps it as the computer's local time; `""` leaves the service with no date.
+`service.setTags` tidies the tags: spaces around them go, a tag given twice in
+any case is kept once, and a service has at most 24, of 40 bytes each.
 
 **Songs.** `song.create`, `song.update` and `song.delete` change the library's
 songs, and `song.get` reads one whole. In `song.update`, what is left out,
@@ -930,14 +924,31 @@ A song has at most 24 topics, of 40 bytes each, tidied as tags are.
 When someone has the song open in the song editor on the console, their Save
 writes over what you changed.
 
+**Web pages.** `webPage.create`, `webPage.update` and `webPage.delete` change
+the library's web pages, and `webPage.get` reads one. An address with neither
+`http://` nor `https://` is given `https://`. A file on the computer is
+refused, as any program could then read it from the page's picture; the
+operator can add one on the console. This computer loads the page, with the
+sign-ins that its other web pages have. `width` and `height` are the size the
+page is drawn at, whatever size it is shown at, 1920 by 1080 unless sent, and
+`zoom` makes what is on it larger or smaller. In `webPage.update`, what is
+left out, or sent as `null`, stays as it is. `webPage.delete` cannot be
+undone.
+
+A page added to a service is a copy, and so is one that is live: changing or
+deleting the library's page changes neither. The app makes a new page's
+picture when the console next shows the folder it is in.
+
 **A passage's words.** `bible.resolve` answers a reference with the text of
 its verses, and shows nothing. `GET /api/v1/library/bible-verses` lists a
 chapter's.
 
 **The rundown.** The `rundown.*` commands work the open service, so open one
-first to change it. An `index` past the end adds at the end.
-`rundown.reorder` needs the id of every item. `rundown.link` needs two or
-more.
+first to change it. The commands that add take an `index`; without it, or with
+one past the end, they add at the end. `rundown.move` is refused for an
+`index` that is not in the rundown. `rundown.reorder` needs the id of every
+item, each once. `rundown.link` needs two or more. `rundown.setStack` with
+`""` sends the item back to the stack its type plays on.
 
 ### What commands answer
 
@@ -983,6 +994,20 @@ copy, with the item's id as `item` in place of `song`:
 A text the song does not have is null, but `title` and `lyrics` are always
 strings.
 
+`webPage.create` answers the id of the page it made, and `webPage.get` the
+page:
+
+```json
+{
+  "page": "c41d7e2f9a0b4c8d8e5f6a7b1c2d3e4f",
+  "name": "Countdown",
+  "url": "https://example.com/countdown",
+  "width": 1920,
+  "height": 1080,
+  "zoom": 1.0
+}
+```
+
 Each `rundown.add...` answers the ids of the items it made, in order. A folder
 of videos, sounds, Freeform items or web pages makes one for each it holds:
 
@@ -1006,8 +1031,7 @@ of videos, sounds, Freeform items or web pages makes one for each it holds:
 ```
 
 For one it did not find, the command still succeeds. `data` is
-`{"found": false, "message": "..."}`, with the reason in words. With a `bible`
-that is not in the library, it is refused.
+`{"found": false, "message": "..."}`, with the reason in words.
 
 `bible.suggestBooks`, for a reference being typed, at most 12 books:
 
@@ -1111,7 +1135,7 @@ Blank every output that is not exempt. Scope: `control`.
 
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `show.freeze`
 
@@ -1119,7 +1143,7 @@ Freeze every output that is not exempt. Scope: `control`.
 
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `show.clearBlankFreeze`
 
@@ -1152,7 +1176,7 @@ Blank one output. Scope: `control`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `output` | string | yes | The output's id. |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `output.freeze`
 
@@ -1161,7 +1185,7 @@ Freeze one output. Scope: `control`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `output` | string | yes | The output's id. |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `output.setGain`
 
@@ -1179,7 +1203,7 @@ Mute an output's sound. Scope: `control`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `output` | string | yes | The output's id. |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `output.listen`
 
@@ -1188,7 +1212,7 @@ Hear an output's sound on this computer's Listen. Scope: `control`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `output` | string | yes | The output's id. |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `output.setOn`
 
@@ -1216,7 +1240,7 @@ Blank one stack, or what is cued on it. Scope: `control`.
 | --- | --- | --- | --- |
 | `stack` | string | yes | The stack's id. |
 | `side` | `program` or `preview` | no | What is live (program, the default) or what is cued (preview). |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `stack.freeze`
 
@@ -1225,7 +1249,7 @@ Freeze one stack. Scope: `control`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `stack` | string | yes | The stack's id. |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `stack.take`
 
@@ -1234,10 +1258,10 @@ Take what is cued live. What was live goes back to the Preview. Scope: `control`
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `stack` | string | yes | The stack's id. |
-| `transition` | string | no | cut, fade, fade_through_black, push, wipe, split, zoom, cover or reveal. Without it, the theme's. |
+| `transition` | `cut` or `fade` or `fade_through_black` or `push` or `wipe` or `split` or `zoom` or `cover` or `reveal` | no | How it comes in. Without it, the theme's way. |
 | `durationMs` | int | no | How long transition takes, in milliseconds: 500 without it, at most 60000. |
-| `direction` | string | no | Where transition comes from: right (the default), left, up or down. |
-| `easing` | string | no | How transition moves: ease_in_out (the default) or linear. |
+| `direction` | `right` or `left` or `up` or `down` | no | Where transition comes from: right without it. |
+| `easing` | `ease_in_out` or `linear` | no | How transition moves: ease_in_out without it. |
 
 ### `stack.clear`
 
@@ -1277,7 +1301,7 @@ Mute a stack's sound. Scope: `control`.
 | --- | --- | --- | --- |
 | `stack` | string | yes | The stack's id. |
 | `side` | `program` or `preview` | no | The sound of what is live (program, the default) or of what is cued (preview). |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `stack.listen`
 
@@ -1287,7 +1311,7 @@ Hear a stack's sound on this computer's Listen. Scope: `control`.
 | --- | --- | --- | --- |
 | `stack` | string | yes | The stack's id. |
 | `side` | `program` or `preview` | no | The sound of what is live (program, the default) or of what is cued (preview). |
-| `on` | bool | no | On or off. Without it, the other of what it is. |
+| `on` | bool | no | On or off. Without it, it changes to the other. |
 
 ### `tab.select`
 
@@ -1487,6 +1511,48 @@ Delete a song from the library. Scope: `library`.
 | --- | --- | --- | --- |
 | `song` | string | yes | The song's id. |
 
+### `webPage.get`
+
+Return a web page's details. Scope: `read`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | string | yes | The web page's id. |
+
+### `webPage.create`
+
+Add a web page to the library. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `url` | string | yes | Its address, http or https. |
+| `name` | string | no | Its name. Empty for its site's. |
+| `width` | int | no | How wide it is drawn, in pixels, 160 to 7680. |
+| `height` | int | no | How high it is drawn, in pixels, 160 to 7680. |
+| `zoom` | number | no | How large what is on it is drawn, 0.25 to 5; 1 is as it is. |
+| `folder` | string | no | The folder's id. Without it, the top level. |
+
+### `webPage.update`
+
+Change a web page of the library. What is left out stays as it is. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | string | yes | The web page's id. |
+| `url` | string | no | Its address, http or https. |
+| `name` | string | no | Its name. Empty for its site's. |
+| `width` | int | no | How wide it is drawn, in pixels, 160 to 7680. |
+| `height` | int | no | How high it is drawn, in pixels, 160 to 7680. |
+| `zoom` | number | no | How large what is on it is drawn, 0.25 to 5; 1 is as it is. |
+
+### `webPage.delete`
+
+Delete a web page from the library. Scope: `library`.
+
+| Argument | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | string | yes | The web page's id. |
+
 ### `service.open`
 
 Open a service. Scope: `control`.
@@ -1532,7 +1598,7 @@ Set when a service is held. Scope: `rundown`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `service` | string | yes | The service's id. |
-| `serviceAt` | string | no | When it is held, as 2026-12-24T19:00:00, in this computer's time. Without it, the service has no date. |
+| `serviceAt` | string | yes | When it is held, as 2026-12-24T19:00:00, in this computer's time. Empty for no date. |
 
 ### `service.setTags`
 
@@ -1793,7 +1859,7 @@ Choose the stack an item plays on. Scope: `rundown`.
 | Argument | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `item` | string | yes | The item's id, in the open service. |
-| `stack` | string | no | The stack's id. Without it, the item goes by its type. |
+| `stack` | string | yes | The stack's id. Empty for the one its type plays on. |
 
 ### `rundown.link`
 
@@ -1902,7 +1968,7 @@ Where each output of this computer goes: its destinations, those of the outputs 
 | `outputs[].destinations[].target` | string or null | The screen, device, NDI name or SRT address it sends to; null for a window, and where none is chosen. |
 | `outputs[].destinations[].on` | bool | It is switched on. |
 | `outputs[].destinations[].ignoreLive` | bool | It sends whether Live is on or off. |
-| `outputs[].destinations[].state` | string | How it is doing: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped. |
+| `outputs[].destinations[].state` | string | Its state: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped. |
 | `outputs[].destinations[].problem` | string or null | What is wrong, in words, where the stream or the card says. |
 
 ### `rundown`
@@ -1978,7 +2044,7 @@ What is live on the tab.
 | `slideText` | object or null | The words of the slide the primary output shows, whether or not it is blank. Null for what has no lines of words, or none on that output. |
 | `slideText.text` | string | The slide's lines, a newline between them. |
 | `slideText.label` | string or null | The first line's label, as v1, c2 or 3:16. |
-| `nextSlideText` | object or null | The same of the slide after it; null on the last. |
+| `nextSlideText` | object or null | The next slide's, in the same way; null on the last. |
 | `nextSlideText.text` | string | The slide's lines, a newline between them. |
 | `nextSlideText.label` | string or null | The first line's label, as v1, c2 or 3:16. |
 | `filename` | string or null | The picture showing. |
@@ -2109,11 +2175,12 @@ its Preview: `item.cued` or `stack.cleared`; then `stack.blanked` and
 | The library closed, or another opened | `service.opened`, then the clears |
 
 These raise none: the open service renamed (`rundown` shows its name); the
-rundown read again and found the same (its media files replaced); themes, outputs, fonts or settings
-changed under what is live, unless a line had to move; a tab chosen; play,
-pause and seek; a web page's own navigation; a stack or an output added,
-removed, or switched on or off. A Preview's own blank (`stack.blank` with
-`"side": "preview"`) raises nothing until a take makes it the stack's blank.
+rundown read again and found the same (its media files replaced); themes,
+outputs, fonts or settings changed under what is live, unless a line had to
+move; a tab chosen; play, pause and seek; a web page's own navigation; a stack
+or an output added, removed, or switched on or off. A Preview's own blank
+(`stack.blank` with `"side": "preview"`) raises nothing until a take makes it
+the stack's blank.
 
 **Nothing is kept.** An event goes to the connections that listen for it
 when it is raised, and to no other. One that connects again has missed what
@@ -2276,9 +2343,11 @@ has an empty list. A kind that is not in the table gets 404.
   `kindLabel` is the same in words. `detail` says the size and rate, when they
   are known. `signal` is `ok`, `lost`, or null when it is not known. `live`
   says that it is on a stack. `url` is a stream's address, and null for the
-  others. The app looks for sources only while somebody wants the list, for 5
-  seconds after each read. The first read can be short: read again within that
-  time.
+  others. The passphrase, password or key in it is not sent: `url` and `id`
+  have `•••` in its place, and the `id` still plays the stream. An SRT
+  `streamid` is sent as it is. The app looks for sources only while somebody
+  wants the list, for 5 seconds after each read. The first read can be short:
+  read again within that time.
 - **`services`** has the newest first, by `serviceAt`, and those with no date
   last. `serviceAt` is when the service is held, and can be null. It and
   `createdAt` are the computer's local time, as `2026-12-20T10:00:00`. `tag`
@@ -2357,14 +2426,14 @@ The version is in the path, `/api/v1/`, and in both `hello`s.
 
 In version 1, things are only added. A new release of the app can add
 commands, optional arguments, fields, sections, events, kinds of message,
-library lists and routes, error codes, and entries in `caps`. What is in this document
+library lists and routes, scopes and error codes. What is in this document
 keeps its name and its meaning. Renaming or removing anything, or changing
 what it means, makes version 2.
 
 So a client must:
 
-- ignore fields, sections, kinds of message and `caps` that it does not know
-  (a connection is sent only the events it named);
+- ignore fields, sections and kinds of message that it does not know (a
+  connection is sent only the events it named);
 - allow for a new value where a field names a kind of thing, such as
   `content`, an item's `type` or an error's `code`;
 - test an error by its `code`, not its words.
