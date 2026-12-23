@@ -166,11 +166,8 @@ Item {
     }
 
     function holdsDefault(category, themeId) {
-        for (let i = 0; i < view.defaultSlots.length; ++i) {
-            if (view.defaultSlots[i].category === category)
-                return view._defaultIds[i] === themeId
-        }
-        return false
+        const slot = view.defaultSlots.findIndex(s => s.category === category)
+        return slot >= 0 && view._defaultIds[slot] === themeId
     }
 
     function thumbUrl(themeId) {
