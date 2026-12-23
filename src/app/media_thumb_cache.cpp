@@ -14,6 +14,7 @@
 #include <QByteArray>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QString>
 
 #include <algorithm>
 #include <system_error>
@@ -22,13 +23,6 @@ namespace seventhslide::app {
 namespace {
 
 constexpr int k_thumb_jpeg_quality = 82;
-
-void set_error(QString* error_out, const QString& message)
-{
-    if (error_out) {
-        *error_out = message;
-    }
-}
 
 [[nodiscard]] std::string thumb_stem(std::string_view image_filename)
 {
@@ -156,13 +150,11 @@ QSize clamp_image_thumb_request(const QSize& requested)
 
 bool write_thumb_jpeg(const QImage& image,
                       int max_edge,
-                      const std::filesystem::path& dest,
-                      QString* error_out)
+                      const std::filesystem::path& dest)
 {
     std::error_code ec;
     std::filesystem::create_directories(dest.parent_path(), ec);
     if (ec) {
-        set_error(error_out, QStringLiteral("Cannot create thumbs directory"));
         return false;
     }
     const bool shrink = std::max(image.width(), image.height()) > max_edge;
@@ -178,13 +170,9 @@ bool write_thumb_jpeg(const QImage& image,
     buffer.open(QIODevice::WriteOnly);
     QImageWriter writer(&buffer, "jpeg");
     writer.setQuality(k_thumb_jpeg_quality);
-    if (!writer.write(out)
-        || !util::write_cache_file(dest, std::string_view(bytes.constData(),
-                                                          static_cast<std::size_t>(bytes.size())))) {
-        set_error(error_out, QStringLiteral("Thumb write failed"));
-        return false;
-    }
-    return true;
+    return writer.write(out)
+           && util::write_cache_file(dest, std::string_view(bytes.constData(),
+                                                            static_cast<std::size_t>(bytes.size())));
 }
 
 std::filesystem::path media_thumb_path(const std::filesystem::path& media_dir,
@@ -204,16 +192,13 @@ std::filesystem::path media_thumb_path(const std::filesystem::path& media_dir,
 bool ensure_media_thumb(const std::filesystem::path& media_dir,
                         const std::filesystem::path& source_path,
                         std::string_view image_filename,
-                        int max_edge,
-                        QString* error_out)
+                        int max_edge)
 {
     if (media_dir.empty() || source_path.empty() || max_edge <= 0) {
-        set_error(error_out, QStringLiteral("Invalid thumb arguments"));
         return false;
     }
     const auto dest = media_thumb_path(media_dir, image_filename, max_edge);
     if (dest.empty()) {
-        set_error(error_out, QStringLiteral("Invalid image filename"));
         return false;
     }
     if (thumb_fresh(dest, source_path)) {
@@ -222,30 +207,25 @@ bool ensure_media_thumb(const std::filesystem::path& media_dir,
 
     std::error_code ec;
     if (!std::filesystem::is_regular_file(source_path, ec) || ec) {
-        set_error(error_out, QStringLiteral("Source image missing"));
         return false;
     }
     QImageReader reader(QString::fromStdString(source_path.string()));
     reader.setAutoTransform(true);
     if (!reader.canRead()) {
-        set_error(error_out, QStringLiteral("Cannot read image"));
         return false;
     }
     const QImage img = decode_fitted(reader, max_edge);
     if (img.isNull()) {
-        set_error(error_out, QStringLiteral("Image decode failed"));
         return false;
     }
-    return write_thumb_jpeg(img, max_edge, dest, error_out);
+    return write_thumb_jpeg(img, max_edge, dest);
 }
 
 bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
                                    const std::filesystem::path& source_path,
-                                   std::string_view image_filename,
-                                   QString* error_out)
+                                   std::string_view image_filename)
 {
     if (media_dir.empty() || source_path.empty()) {
-        set_error(error_out, QStringLiteral("Invalid thumb arguments"));
         return false;
     }
     const bool all_fresh =
@@ -260,33 +240,26 @@ bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
     QImageReader reader(QString::fromStdString(source_path.string()));
     reader.setAutoTransform(true);
     if (!reader.canRead()) {
-        set_error(error_out, QStringLiteral("Cannot read image"));
         return false;
     }
     const QImage master = decode_fitted(reader, k_media_thumb_tier_lg);
     if (master.isNull()) {
-        set_error(error_out, QStringLiteral("Image decode failed"));
         return false;
     }
 
     bool ok = true;
-    QString last_err;
     for (const int tier : k_media_thumb_tiers) {
         const auto dest = media_thumb_path(media_dir, image_filename, tier);
         if (dest.empty()) {
             ok = false;
-            last_err = QStringLiteral("Invalid image filename");
             continue;
         }
         if (thumb_fresh(dest, source_path)) {
             continue;
         }
-        if (!write_thumb_jpeg(master, tier, dest, &last_err)) {
+        if (!write_thumb_jpeg(master, tier, dest)) {
             ok = false;
         }
-    }
-    if (!ok) {
-        set_error(error_out, last_err);
     }
     return ok;
 }
@@ -338,15 +311,12 @@ bool video_thumbs_made(const std::filesystem::path& media_dir, std::string_view 
 
 bool ensure_video_thumbs(const std::filesystem::path& media_dir,
                          const std::filesystem::path& source_path,
-                         std::string_view video_filename,
-                         QString* error_out)
+                         std::string_view video_filename)
 {
     if (media_dir.empty() || source_path.empty()) {
-        set_error(error_out, QStringLiteral("Invalid thumb arguments"));
         return false;
     }
     if (video_thumb_path(media_dir, video_filename, k_media_thumb_tier_lg).empty()) {
-        set_error(error_out, QStringLiteral("Invalid video filename"));
         return false;
     }
     const bool all_fresh =
@@ -358,25 +328,18 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
     }
     std::error_code ec;
     if (!std::filesystem::is_regular_file(source_path, ec) || ec) {
-        set_error(error_out, QStringLiteral("Source video missing"));
         return false;
     }
     // One frame at the largest tier; the smaller tiers scale down from it.
     const QImage master = grab_video_frame(source_path, k_media_thumb_tier_lg);
     if (master.isNull()) {
-        set_error(error_out, QStringLiteral("Video has no frame to show"));
         return false;
     }
     bool ok = true;
-    QString last_err;
     for (const int tier : k_media_thumb_tiers) {
-        if (!write_thumb_jpeg(master, tier, video_thumb_path(media_dir, video_filename, tier),
-                              &last_err)) {
+        if (!write_thumb_jpeg(master, tier, video_thumb_path(media_dir, video_filename, tier))) {
             ok = false;
         }
-    }
-    if (!ok) {
-        set_error(error_out, last_err);
     }
     return ok;
 }

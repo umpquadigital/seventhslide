@@ -158,8 +158,7 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
     const fs::path dest = media_thumb_path(root, "pic.png", k_media_thumb_tier_md);
     REQUIRE_FALSE(fs::exists(dest));
 
-    QString error = QStringLiteral("untouched");
-    REQUIRE(ensure_media_thumb(root, source, "pic.png", k_media_thumb_tier_md, &error));
+    REQUIRE(ensure_media_thumb(root, source, "pic.png", k_media_thumb_tier_md));
     REQUIRE(fs::is_regular_file(dest));
 
     // The thumb is a real JPEG, scaled so its longest edge fits the tier.
@@ -188,31 +187,20 @@ TEST_CASE("ensure_media_thumb writes, reuses, and regenerates", "[app][thumbs]")
     REQUIRE(fs::last_write_time(dest) >= fs::last_write_time(source));
 }
 
-TEST_CASE("ensure_media_thumb refuses bad input with a message", "[app][thumbs]")
+TEST_CASE("ensure_media_thumb refuses bad input", "[app][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
     const fs::path root = tmp.path / "media";
     const fs::path source = write_source_image(tmp.path / "media", "pic.png", 40, 40);
 
-    QString error;
-    REQUIRE_FALSE(ensure_media_thumb({}, source, "pic.png", 320, &error));
-    REQUIRE_FALSE(error.isEmpty());
-
-    error.clear();
-    REQUIRE_FALSE(ensure_media_thumb(root, source, "pic.png", 0, &error));
-    REQUIRE_FALSE(error.isEmpty());
+    REQUIRE_FALSE(ensure_media_thumb({}, source, "pic.png", 320));
+    REQUIRE_FALSE(ensure_media_thumb(root, source, "pic.png", 0));
 
     // A row pointing at a file that has since been deleted must fail cleanly
     // rather than write a zero-byte thumb that then looks fresh forever.
-    error.clear();
-    REQUIRE_FALSE(
-        ensure_media_thumb(root, tmp.path / "gone.png", "gone.png", 320, &error));
-    REQUIRE_FALSE(error.isEmpty());
-    REQUIRE_FALSE(fs::exists(media_thumb_path(root, "gone.png", 320)));
-
-    // The error pointer is optional.
     REQUIRE_FALSE(ensure_media_thumb(root, tmp.path / "gone.png", "gone.png", 320));
+    REQUIRE_FALSE(fs::exists(media_thumb_path(root, "gone.png", 320)));
 }
 
 TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]")
@@ -388,8 +376,7 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
     fs::create_directories(source.parent_path());
     fs::copy_file(fixture_video("solid_3366cc_64x36_20s.mp4"), source);
 
-    QString error;
-    REQUIRE(ensure_video_thumbs(root, source, "clip.mp4", &error));
+    REQUIRE(ensure_video_thumbs(root, source, "clip.mp4"));
     for (const int tier : k_media_thumb_tiers) {
         INFO("tier " << tier);
         const QImage img(QString::fromStdString(video_thumb_path(root, "clip.mp4", tier).string()));
@@ -431,9 +418,7 @@ TEST_CASE("ensure_video_thumbs fails cleanly for a file with no picture", "[app]
         std::ofstream junk(source, std::ios::binary);
         junk << "not a video";
     }
-    QString error;
-    REQUIRE_FALSE(ensure_video_thumbs(root, source, "junk.mp4", &error));
-    REQUIRE_FALSE(error.isEmpty());
+    REQUIRE_FALSE(ensure_video_thumbs(root, source, "junk.mp4"));
     // Nothing written that could later look fresh.
     REQUIRE_FALSE(fs::exists(video_thumb_path(root, "junk.mp4", k_media_thumb_tier_sm)));
     REQUIRE_FALSE(ensure_video_thumbs(root, root / "videos" / "gone.mp4", "gone.mp4"));
@@ -469,8 +454,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
 
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
-    QString error;
-    REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, rendered, &error));
+    REQUIRE(write_freeform_thumbs(root, 7, "key-a", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
 
     // A different deck revision invalidates.
@@ -581,9 +565,7 @@ TEST_CASE("write_freeform_thumbs refuses a null image", "[app][thumbs]")
     const FontRegistry fonts;
     const auto tile = tile_fonts(fonts, {});
 
-    QString error;
-    REQUIRE_FALSE(write_freeform_thumbs(root, 1, "k", "t0", tile, QImage(), &error));
-    REQUIRE_FALSE(error.isEmpty());
+    REQUIRE_FALSE(write_freeform_thumbs(root, 1, "k", "t0", tile, QImage()));
 
     // A failed render must leave no stamp behind, or the empty result would be
     // treated as cached.
