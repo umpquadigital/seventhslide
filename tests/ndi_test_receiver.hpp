@@ -4,15 +4,20 @@
 // (ndi_runtime.hpp): enough of the receive side of the NDI C ABI to find a
 // source on this machine and take its audio. Like ndi_abi.hpp it declares
 // the ABI by hand, so the tests need no SDK; the layouts were checked against
-// the SDK's headers the same way (see ndi_abi_check.cpp).
+// the SDK's headers the same way (see ndi_abi_check.cpp). And the tone a test
+// sends, on a mixer of its own.
 
+#include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/render/ndi_abi.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,6 +75,44 @@ static_assert(offsetof(recv_create_v3_t, allow_video_fields) == 24);
 static_assert(offsetof(recv_create_v3_t, p_ndi_recv_name) == 32);
 
 }  // namespace ndi_recv
+
+/// A 1 kHz sine, left at half scale and right at a quarter, so the two
+/// channels can be told apart at the far end.
+class StereoTone final : public audio::AudioSource {
+public:
+    void read(float* out, std::size_t frames) override
+    {
+        for (std::size_t i = 0; i < frames; ++i) {
+            const auto v = static_cast<float>(
+                std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(n_++) / 48000.0));
+            out[2 * i] = 0.5f * v;
+            out[2 * i + 1] = 0.25f * v;
+        }
+    }
+
+private:
+    std::uint64_t n_ = 0;
+};
+
+/// The tone on stack "main", which output "out" carries, in a mixer with no
+/// device: it runs once the test starts its timer or renders its blocks.
+struct ToneEngine {
+    ToneEngine()
+    {
+        engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
+        engine.mixer().add_source("main", &tone);
+    }
+    ~ToneEngine()
+    {
+        engine.stop();
+        engine.mixer().remove_source(&tone);
+    }
+    ToneEngine(const ToneEngine&) = delete;
+    ToneEngine& operator=(const ToneEngine&) = delete;
+
+    audio::AudioEngine engine{audio::AudioEngine::Backend::Null};
+    StereoTone tone;
+};
 
 /// Receives one NDI source on this machine: its sound, and if asked its
 /// pictures.

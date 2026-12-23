@@ -5,7 +5,6 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
-#include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 
 #include <seventhslide/render/ndi_output.hpp>
@@ -29,27 +28,10 @@ using seventhslide::render::NdiSink;
 using seventhslide::render::ndi_default_source_name;
 using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_sanitize_source_name;
+using seventhslide::test::ToneEngine;
 using seventhslide::test::run_events_for;
 
 namespace {
-
-/// A 1 kHz sine, left at half scale and right at a quarter, so the two
-/// channels can be told apart at the far end.
-class StereoTone final : public seventhslide::audio::AudioSource {
-public:
-    void read(float* out, std::size_t frames) override
-    {
-        for (std::size_t i = 0; i < frames; ++i) {
-            const auto v = static_cast<float>(
-                std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(n_++) / 48000.0));
-            out[2 * i] = 0.5f * v;
-            out[2 * i + 1] = 0.25f * v;
-        }
-    }
-
-private:
-    std::uint64_t n_ = 0;
-};
 
 /// The largest magnitude of channel ``channel`` in interleaved stereo.
 float peak(const std::vector<float>& interleaved, int channel)
@@ -192,12 +174,9 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     if (!ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
-    // The mixer on its own timer: a tone on stack "main", which output "out"
-    // carries.
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    StereoTone tone;
-    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
-    engine.mixer().add_source("main", &tone);
+    // The mixer on its own timer.
+    ToneEngine tone;
+    auto& engine = tone.engine;
     engine.start_timer();
 
     NdiSink sink;
@@ -209,7 +188,6 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     seventhslide::test::NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
     if (!receiver.connect("SeventhSlide AudioTest", std::chrono::seconds(10))) {
-        engine.stop();
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     // A receiver's first frames can be from before it settled: take a second
@@ -243,8 +221,6 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     sink.stop();
     CHECK_FALSE(sink.sending_audio());
     run_events_for(50);
-    engine.stop();
-    engine.mixer().remove_source(&tone);
 }
 
 TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
@@ -257,10 +233,8 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
     }
     // The mixer as a busy Listen device drives it: four blocks at once every
     // 40 ms, never one every 10 ms.
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    StereoTone tone;
-    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
-    engine.mixer().add_source("main", &tone);
+    ToneEngine tone;
+    auto& engine = tone.engine;
 
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
@@ -292,7 +266,6 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
     done = true;
     clock.join();
     sink.stop();
-    engine.mixer().remove_source(&tone);
     if (!connected) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
@@ -323,15 +296,12 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
 TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alone",
           "[render][ndi][live][audio]")
 {
-    namespace audio = seventhslide::audio;
     seventhslide::test::ensure_qt_application();
     if (!ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    StereoTone tone;
-    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
-    engine.mixer().add_source("main", &tone);
+    ToneEngine tone;
+    auto& engine = tone.engine;
     engine.start_timer();
 
     NdiSink sink;
@@ -343,9 +313,6 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     seventhslide::test::NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
     if (!receiver.connect("SeventhSlide FormatTest", std::chrono::seconds(10), true)) {
-        sink.stop();
-        engine.stop();
-        engine.mixer().remove_source(&tone);
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     const auto events = [] { QCoreApplication::processEvents(); };
@@ -394,8 +361,6 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
 
     sink.stop();
     run_events_for(50);
-    engine.stop();
-    engine.mixer().remove_source(&tone);
 }
 
 TEST_CASE("NdiSink sends pictures only without a mixer", "[render][ndi][audio]")

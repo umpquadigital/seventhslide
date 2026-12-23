@@ -4,11 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "ndi_test_receiver.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
-#include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <numbers>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -31,23 +31,6 @@ using seventhslide::render::NdiSink;
 namespace {
 
 using seventhslide::test::wait_until;
-
-/// A 1 kHz sine at half scale on both sides.
-class Tone final : public seventhslide::audio::AudioSource {
-public:
-    void read(float* out, std::size_t frames) override
-    {
-        for (std::size_t i = 0; i < frames; ++i) {
-            const auto v = static_cast<float>(
-                0.5 * std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(n_++) / 48000.0));
-            out[2 * i] = v;
-            out[2 * i + 1] = v;
-        }
-    }
-
-private:
-    std::uint64_t n_ = 0;
-};
 
 } // namespace
 
@@ -60,10 +43,8 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
         SKIP("no NDI runtime that receives");
     }
     // Our own output, sending a red frame and a tone.
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
-    Tone tone;
-    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
-    engine.mixer().add_source("main", &tone);
+    seventhslide::test::ToneEngine tone;
+    auto& engine = tone.engine;
     engine.start_timer();
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
@@ -90,9 +71,6 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
         },
         10000);
     if (!found) {
-        sink.stop();
-        engine.stop();
-        engine.mixer().remove_source(&tone);
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
 
@@ -119,24 +97,25 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
         CHECK(preview.stats().frame_rate == stats.frame_rate);
     }
 
-    // And its sound, at its level.
+    // And its sound, each side at its level.
     std::vector<float> block(audio::k_block_frames * audio::k_channels);
-    float loudest = 0.0f;
+    float left = 0.0f;
+    float right = 0.0f;
     REQUIRE(wait_until(
         [&] {
             receiver.sound().read(block.data(), audio::k_block_frames);
-            loudest = 0.0f;
-            for (const float v : block) {
-                loudest = std::max(loudest, std::abs(v));
+            left = right = 0.0f;
+            for (std::size_t i = 0; i < block.size(); i += 2) {
+                left = std::max(left, std::abs(block[i]));
+                right = std::max(right, std::abs(block[i + 1]));
             }
-            return loudest > 0.45f;
+            return left > 0.45f;
         },
         10000));
-    CHECK(loudest < 0.55f);
+    CHECK(left < 0.55f);
+    CHECK(std::abs(right - left / 2.0f) < 0.02f);
 
     sink.stop();
-    engine.stop();
-    engine.mixer().remove_source(&tone);
 }
 
 TEST_CASE("NDI receiving without a runtime that receives finds nothing", "[render][ndi]")
