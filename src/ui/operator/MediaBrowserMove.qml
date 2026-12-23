@@ -15,6 +15,9 @@ MediaBrowserActions {
     /// The view showing.
     readonly property Flickable shownView: root.iconsMode ? root.entryGrid : root.entryList
 
+    /// Where a drop would go: into this entry (a folder's id, or "parent"),
+    /// or beside the sibling that ``dropInsertKey`` names, as
+    /// "kind:id:before" or "kind:id:after".
     property var dropHighlightId: null
     property string dropInsertKey: ""
     /// What a press may drag: ``{files, folders, fileIds, name}``, ``name``
@@ -23,7 +26,6 @@ MediaBrowserActions {
     /// An entry is being dragged (the row press's ``libDragging``).
     readonly property bool dragging: root.libDragging
     property string dragGhostLabel: ""
-    property bool dropApplied: false
     /// Edge auto-scroll while dragging (list + icon grid).
     readonly property real dragScrollEdge: 36
     readonly property real dragScrollStep: 14
@@ -66,9 +68,7 @@ MediaBrowserActions {
                               : ""
         root.holdRow(row)
         root.dragGhostLabel = ""
-        root.dropApplied = false
-        root.dropHighlightId = null
-        root.dropInsertKey = ""
+        root.setDrop(null, "")
         if (kind === "file") {
             if (root.isItemLibrary) {
                 if (!root.isSelected("file", entryId, ""))
@@ -135,14 +135,17 @@ MediaBrowserActions {
         return true
     }
 
+    function setDrop(highlightId, insertKey) {
+        root.dropHighlightId = highlightId
+        root.dropInsertKey = insertKey
+    }
+
     function clearDrag() {
         root.holdRow(-1)
         root.pendingMove = null
-        root.dropHighlightId = null
-        root.dropInsertKey = ""
+        root.setDrop(null, "")
         root.libDragging = false
         root.dragGhostLabel = ""
-        root.dropApplied = false
         root.dragScrollDir = 0
         if (root.serviceHost && root.serviceHost.libAddDragActive)
             root.serviceHost.cancelLibAddDrag()
@@ -200,8 +203,7 @@ MediaBrowserActions {
         root.placeGhost(mx, my)
 
         if (root.hoverServiceAddFrom(root, mx, my, root.dragGhostLabel)) {
-            root.dropHighlightId = null
-            root.dropInsertKey = ""
+            root.setDrop(null, "")
             dragGhost.hide()
             root.dragScrollDir = 0
             return
@@ -211,49 +213,20 @@ MediaBrowserActions {
 
     function updateDropHighlightAt(mapItem, mx, my) {
         const hit = root.hitTestDropTarget(mapItem, mx, my)
-        if (!hit) {
-            root.dropHighlightId = null
-            root.dropInsertKey = ""
-            return
-        }
-        const draggingFolders = !!(root.pendingMove.folders && root.pendingMove.folders.length)
-        const draggingFiles = !!(root.pendingMove.files && root.pendingMove.files.length)
-                           || !!(root.pendingMove.fileIds && root.pendingMove.fileIds.length)
-        if (hit.kind === "parent") {
-            root.dropHighlightId = "parent"
-            root.dropInsertKey = ""
-            return
-        }
-        // Nest into folder when dropping on its body; edge = sibling reorder.
-        if (hit.kind === "folder" && hit.edge === "on" && !draggingFolders) {
-            root.dropHighlightId = hit.entryId
-            root.dropInsertKey = ""
-            return
-        }
-        if (draggingFolders && hit.kind === "folder") {
-            if (hit.edge === "on") {
-                root.dropHighlightId = hit.entryId
-                root.dropInsertKey = ""
-            } else {
-                root.dropHighlightId = null
-                root.dropInsertKey = "folder:" + hit.entryId + ":" + hit.edge
-            }
-            return
-        }
-        if (draggingFiles && hit.kind === "file"
-                && (root.isItemLibrary || root.currentFolderId >= 0)) {
-            root.dropHighlightId = null
-            root.dropInsertKey = "file:" + hit.entryId + ":"
-                    + (hit.edge === "after" ? "after" : "before")
-            return
-        }
-        if (hit.kind === "folder") {
-            root.dropHighlightId = hit.entryId
-            root.dropInsertKey = ""
-            return
-        }
-        root.dropHighlightId = null
-        root.dropInsertKey = ""
+        const move = root.pendingMove
+        if (hit?.kind === "parent")
+            root.setDrop("parent", "")
+        // A folder at another's edge goes beside it; all else over a folder
+        // goes into it.
+        else if (hit?.kind === "folder" && hit.edge !== "on" && move.folders.length)
+            root.setDrop(null, "folder:" + hit.entryId + ":" + hit.edge)
+        else if (hit?.kind === "folder")
+            root.setDrop(hit.entryId, "")
+        else if (hit?.kind === "file" && (move.files.length || move.fileIds.length)
+                 && (root.isItemLibrary || root.currentFolderId >= 0))
+            root.setDrop(null, "file:" + hit.entryId + ":" + (hit.edge === "after" ? "after" : "before"))
+        else
+            root.setDrop(null, "")
     }
 
     /// The entry among ``items`` (tiles or list rows) at ``p``, in their
@@ -297,8 +270,7 @@ MediaBrowserActions {
         root.placeGhost(g.x, g.y)
 
         if (root.hoverServiceAddFrom(mapItem, mx, my, label)) {
-            root.dropHighlightId = null
-            root.dropInsertKey = ""
+            root.setDrop(null, "")
             root.dragScrollDir = 0
             // Hide local ghost while the service host ghost tracks the cursor.
             dragGhost.hide()
@@ -321,50 +293,23 @@ MediaBrowserActions {
     }
 
     function applyReorderDrop(insertKey) {
-        if (!root.session || !root.browserModel || !insertKey || !insertKey.length)
+        if (!root.browserModel)
             return false
-        const parts = String(insertKey).split(":")
-        if (parts.length < 3)
+        const [kind, targetId, edge] = insertKey.split(":")
+        const moving = kind === "folder" ? root.pendingMove.folders : root.pendingMove.fileIds
+        const next = root.reorderIdsMoving(root.browserModel.entryIds(kind), moving, targetId, edge)
+        if (!next)
             return false
-        const kind = parts[0]
-        const targetId = Number(parts[1])
-        const edge = parts[2]
-        if (isNaN(targetId))
-            return false
-
-        if (kind === "folder") {
-            const raw = root.pendingMove.folders ? root.pendingMove.folders : []
-            const moving = []
-            for (let i = 0; i < raw.length; ++i) {
-                const id = Number(raw[i])
-                if (!isNaN(id))
-                    moving.push(id)
-            }
-            const ordered = root.browserModel.entryIds("folder")
-            const next = root.reorderIdsMoving(ordered, moving, targetId, edge)
-            if (!next || next.length !== ordered.length)
-                return false
-            root.dropApplied = true
+        if (kind === "folder")
             root.library.reorderFolders(root.currentFolderId, next)
-            root.clearSelection()
-            return true
-        }
-        if (kind === "file" && (root.isItemLibrary || root.currentFolderId >= 0)) {
-            const movingIds = root.pendingMove.fileIds ? root.pendingMove.fileIds : []
-            const ordered = root.browserModel.entryIds("file")
-            const next = root.reorderIdsMoving(ordered, movingIds, targetId, edge)
-            if (!next || next.length !== ordered.length)
-                return false
-            root.dropApplied = true
+        else
             root.library.reorderItems(root.currentFolderId, next)
-            root.clearSelection()
-            return true
-        }
-        return false
+        root.clearSelection()
+        return true
     }
 
     function applyDropOn(targetKind, targetEntryId) {
-        if (!root.session || root.dropApplied || !root.pendingMove)
+        if (!root.session || !root.pendingMove)
             return
         let dest = -1
         if (targetKind === "parent") {
@@ -377,38 +322,15 @@ MediaBrowserActions {
             return
         }
 
-        const rawFiles = root.pendingMove.files ? root.pendingMove.files : []
-        const rawFileIds = root.pendingMove.fileIds ? root.pendingMove.fileIds : []
-        const rawFolders = root.pendingMove.folders ? root.pendingMove.folders : []
-        const files = []
-        for (let i = 0; i < rawFiles.length; ++i)
-            files.push(String(rawFiles[i]))
-        const fileIds = []
-        for (let i = 0; i < rawFileIds.length; ++i) {
-            const id = Number(rawFileIds[i])
-            if (!isNaN(id) && id >= 0)
-                fileIds.push(id)
-        }
-        const folders = []
-        for (let i = 0; i < rawFolders.length; ++i) {
-            const id = Number(rawFolders[i])
-            if (!isNaN(id))
-                folders.push(id)
-        }
-        if (!files.length && !fileIds.length && !folders.length)
-            return
-        for (let i = 0; i < folders.length; ++i) {
-            if (folders[i] === dest)
-                return
-        }
-
-        root.dropApplied = true
+        const folders = root.pendingMove.folders
         // Each library keys its rows its own way: media files by name.
-        const items = root.isItemLibrary ? fileIds : files
+        const items = root.isItemLibrary ? root.pendingMove.fileIds : root.pendingMove.files
+        if ((!items.length && !folders.length) || folders.includes(dest))
+            return
         if (items.length)
             root.reportActionError(qsTr("Could not move"), root.library.moveItems(items, dest))
-        for (let i = 0; i < folders.length; ++i)
-            root.library.moveFolder(folders[i], dest)
+        for (const id of folders)
+            root.library.moveFolder(id, dest)
         root.clearSelection()
     }
 
@@ -423,14 +345,7 @@ MediaBrowserActions {
         // is over the service list or the tab.
         if (root.serviceHost && root.serviceHost.libAddDragActive) {
             if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
-                root.holdRow(-1)
-                root.pendingMove = null
-                root.dropHighlightId = null
-                root.dropInsertKey = ""
-                root.libDragging = false
-                root.dragGhostLabel = ""
-                root.dropApplied = true
-                root.dragScrollDir = 0
+                root.clearDrag()
                 return
             }
         }
