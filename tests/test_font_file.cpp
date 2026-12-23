@@ -64,18 +64,24 @@ void check_agrees(std::string_view bytes)
     }
 }
 
-/// ``font`` with its ``tag`` table no longer called that.
-std::string without_table(std::string font, std::string_view tag)
+/// Where ``tag``'s record is in the directory of the font at ``base``.
+std::size_t record_of(std::string_view font, std::string_view tag, std::size_t base = 0)
 {
-    const std::size_t count = u16_at(font, 4);
+    const std::size_t count = u16_at(font, base + 4);
     for (std::size_t i = 0; i < count; ++i) {
-        const auto record = 12 + i * 16;
-        if (std::string_view(font).substr(record, 4) == tag) {
-            font[record] = '!';
-            return font;
+        const auto record = base + 12 + i * 16;
+        if (font.substr(record, 4) == tag) {
+            return record;
         }
     }
     FAIL("no such table: " << tag);
+    return 0;
+}
+
+/// ``font`` with its ``tag`` table no longer called that.
+std::string without_table(std::string font, std::string_view tag)
+{
+    font[record_of(font, tag)] = '!';
     return font;
 }
 
@@ -133,20 +139,6 @@ void set_u32(std::string& out, std::size_t at, std::uint32_t value)
     std::string bytes;
     put_u32(bytes, value);
     out.replace(at, 4, bytes);
-}
-
-/// Where ``tag``'s record is in the directory of the font at ``base``.
-std::size_t record_of(std::string_view font, std::string_view tag, std::size_t base = 0)
-{
-    const std::size_t count = u16_at(font, base + 4);
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto record = base + 12 + i * 16;
-        if (font.substr(record, 4) == tag) {
-            return record;
-        }
-    }
-    FAIL("no such table: " << tag);
-    return 0;
 }
 
 constexpr std::uint16_t k_windows = 3;

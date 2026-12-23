@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <string>
+#include <type_traits>
 
 using seventhslide::audio::StreamSource;
 using seventhslide::render::BmdDriverState;
@@ -94,28 +95,20 @@ FakeDriver load_driver(const char* path)
     loaded = path;
     seventhslide::test::ensure_qt_application();
 
+    const auto find = [handle](auto& to, const char* name) {
+        INFO(name);
+        to = reinterpret_cast<std::remove_reference_t<decltype(to)>>(::dlsym(handle, name));
+        REQUIRE(to != nullptr);
+    };
     FakeDriver out;
-    out.log = reinterpret_cast<decltype(out.log)>(::dlsym(handle, "fake_decklink_log"));
-    out.plug = reinterpret_cast<decltype(out.plug)>(::dlsym(handle, "fake_decklink_plug"));
-    out.send_frame =
-        reinterpret_cast<decltype(out.send_frame)>(::dlsym(handle, "fake_decklink_send_frame"));
-    out.signal = reinterpret_cast<decltype(out.signal)>(::dlsym(handle, "fake_decklink_signal"));
-    out.set_keyers =
-        reinterpret_cast<decltype(out.set_keyers)>(::dlsym(handle, "fake_decklink_set_keyers"));
-    out.set_keyable =
-        reinterpret_cast<decltype(out.set_keyable)>(::dlsym(handle, "fake_decklink_set_keyable"));
-    out.refuse_keyer =
-        reinterpret_cast<decltype(out.refuse_keyer)>(::dlsym(handle, "fake_decklink_refuse_keyer"));
-    REQUIRE(out.log != nullptr);
-    REQUIRE(out.plug != nullptr);
-    REQUIRE(out.send_frame != nullptr);
-    REQUIRE(out.signal != nullptr);
-    REQUIRE(out.set_keyers != nullptr);
-    REQUIRE(out.set_keyable != nullptr);
-    out.set_input =
-        reinterpret_cast<decltype(out.set_input)>(::dlsym(handle, "fake_decklink_set_input"));
-    REQUIRE(out.refuse_keyer != nullptr);
-    REQUIRE(out.set_input != nullptr);
+    find(out.log, "fake_decklink_log");
+    find(out.plug, "fake_decklink_plug");
+    find(out.send_frame, "fake_decklink_send_frame");
+    find(out.signal, "fake_decklink_signal");
+    find(out.set_keyers, "fake_decklink_set_keyers");
+    find(out.set_keyable, "fake_decklink_set_keyable");
+    find(out.refuse_keyer, "fake_decklink_refuse_keyer");
+    find(out.set_input, "fake_decklink_set_input");
     return out;
 }
 

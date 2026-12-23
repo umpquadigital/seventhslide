@@ -52,6 +52,15 @@ namespace {
     return extra;
 }
 
+/// The destination ``id`` of ``host``, as it stands now.
+[[nodiscard]] seventhslide::render::Destination destination(const OutputWindowHost& host,
+                                                            const char* id)
+{
+    const auto* d = host.registry().find(QString::fromLatin1(id));
+    REQUIRE(d != nullptr);
+    return *d;
+}
+
 }  // namespace
 
 TEST_CASE("A destination is drawn no taller than its limit, in its full shape",
@@ -184,29 +193,24 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
         record("d", "display"),
         record("b", "bmd"),
     }));
-    const auto find = [&host](const char* id) {
-        const auto* d = host.registry().find(QString::fromLatin1(id));
-        REQUIRE(d != nullptr);
-        return *d;
-    };
     // As the output is, until changed.
-    CHECK(find("n").max_height == 0);
-    CHECK(find("n").video);
+    CHECK(destination(host, "n").max_height == 0);
+    CHECK(destination(host, "n").video);
 
     // Sound alone is the sound: it turns the sound on, and keeps it on.
     REQUIRE(host.set_destination_format(QStringLiteral("n"), 720, false));
-    CHECK(find("n").max_height == 720);
-    CHECK_FALSE(find("n").video);
-    CHECK(find("n").audio);
+    CHECK(destination(host, "n").max_height == 720);
+    CHECK_FALSE(destination(host, "n").video);
+    CHECK(destination(host, "n").audio);
     CHECK_FALSE(host.set_destination_audio(QStringLiteral("n"), false));
     CHECK_FALSE(host.last_error().isEmpty());
-    CHECK(find("n").audio);
+    CHECK(destination(host, "n").audio);
 
     // A display has a size of its own, but its picture is all it sends.
     REQUIRE(host.set_destination_format(QStringLiteral("d"), 720, true));
-    CHECK(find("d").max_height == 720);
+    CHECK(destination(host, "d").max_height == 720);
     CHECK_FALSE(host.set_destination_format(QStringLiteral("d"), 720, false));
-    CHECK(find("d").video);
+    CHECK(destination(host, "d").video);
     // A Blackmagic card's video mode decides its size.
     CHECK_FALSE(host.set_destination_format(QStringLiteral("b"), 720, true));
     CHECK(host.set_destination_format(QStringLiteral("b"), 0, true));
@@ -239,28 +243,23 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
         // A sound device has no picture, and its sound is always on.
         record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720}}),
     }));
-    const auto find = [&host](const char* id) {
-        const auto* d = host.registry().find(QString::fromLatin1(id));
-        REQUIRE(d != nullptr);
-        return *d;
-    };
-    CHECK(find("old").max_height == 0);
-    CHECK(find("old").video);
+    CHECK(destination(host, "old").max_height == 0);
+    CHECK(destination(host, "old").video);
     // Sound alone with its sound off would send nothing.
-    CHECK(find("n").audio);
-    CHECK(find("d").video);
-    CHECK(find("d").max_height == 720);
-    CHECK(find("b").max_height == 0);
-    CHECK(find("neg").max_height == 0);
-    CHECK_FALSE(find("a").video);
-    CHECK(find("a").audio);
-    CHECK(find("a").max_height == 0);
+    CHECK(destination(host, "n").audio);
+    CHECK(destination(host, "d").video);
+    CHECK(destination(host, "d").max_height == 720);
+    CHECK(destination(host, "b").max_height == 0);
+    CHECK(destination(host, "neg").max_height == 0);
+    CHECK_FALSE(destination(host, "a").video);
+    CHECK(destination(host, "a").audio);
+    CHECK(destination(host, "a").max_height == 0);
     // Nor can it be given either.
     CHECK_FALSE(host.set_destination_format(QStringLiteral("a"), 0, true));
     CHECK_FALSE(host.last_error().isEmpty());
     CHECK_FALSE(host.set_destination_audio(QStringLiteral("a"), false));
-    CHECK_FALSE(find("a").video);
-    CHECK(find("a").audio);
+    CHECK_FALSE(destination(host, "a").video);
+    CHECK(destination(host, "a").audio);
 }
 
 TEST_CASE("An audience window draws no taller than its limit, filling its screen",
