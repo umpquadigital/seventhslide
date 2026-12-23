@@ -64,7 +64,7 @@ GroupList {
             open: arrMenu.visible
             onClicked: {
                 group.panel.clearFieldFocus()
-                arrMenu.visible ? arrMenu.close() : arrMenu.openAt()
+                arrMenu.toggle()
             }
 
             AppMenu {
@@ -329,7 +329,7 @@ GroupList {
             iconSource: Icons.url("plus", ink)
             onClicked: {
                 group.panel.clearFieldFocus()
-                addMenu.visible ? addMenu.close() : addMenu.openAt()
+                addMenu.toggle()
             }
 
             AppMenu {

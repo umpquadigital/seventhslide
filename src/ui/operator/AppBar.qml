@@ -306,7 +306,7 @@ Rectangle {
             objectName: "jobsButton"
             visible: bar.working
             on: jobsMenu.visible
-            onClicked: jobsMenu.visible ? jobsMenu.close() : jobsMenu.openAt()
+            onClicked: jobsMenu.toggle()
 
             ProgressRing {
                 anchors.verticalCenter: parent.verticalCenter
@@ -458,7 +458,7 @@ Rectangle {
             label: qsTr("Layout")
             on: bar.layout.editMode
             caret: true
-            onClicked: layoutMenu.visible ? layoutMenu.close() : layoutMenu.openAt()
+            onClicked: layoutMenu.toggle()
         }
         // The open library's shared log, while it syncs.
         BarButton {

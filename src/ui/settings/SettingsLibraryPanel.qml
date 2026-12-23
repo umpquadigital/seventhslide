@@ -127,7 +127,7 @@ Item {
                     id: newLibraryButton
                     visible: panel.onLibraries
                     label: qsTr("New…")
-                    onClicked: newLibraryMenu.visible ? newLibraryMenu.close() : newLibraryMenu.openAt()
+                    onClicked: newLibraryMenu.toggle()
 
                     AppMenu {
                         id: newLibraryMenu

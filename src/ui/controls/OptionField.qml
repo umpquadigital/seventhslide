@@ -21,7 +21,7 @@ DropdownField {
         return ""
     }
     open: menu.visible
-    onClicked: menu.visible ? menu.close() : menu.openAt()
+    onClicked: menu.toggle()
 
     AppMenu {
         id: menu

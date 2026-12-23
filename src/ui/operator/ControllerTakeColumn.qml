@@ -34,10 +34,7 @@ Item {
         onClicked: take.column.take()
         onMenuClicked: {
             take.column.interacted()
-            if (takeMenu.visible)
-                takeMenu.close()
-            else
-                takeMenu.openAt()
+            takeMenu.toggle()
         }
 
         TakeTransitionMenu {

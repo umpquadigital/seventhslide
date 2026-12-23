@@ -84,7 +84,7 @@ ScrollPage {
                     mono: true
                     pickable: addressField.several
                     open: addressMenu.visible
-                    onClicked: addressMenu.visible ? addressMenu.close() : addressMenu.openAt()
+                    onClicked: addressMenu.toggle()
                     AppMenu {
                         id: addressMenu
                         anchorItem: addressField

@@ -16,8 +16,8 @@ AppButton {
     splitMenu: true
     menuOpen: grid.visible
     iconSource: Icons.url(button.current, button.ink, 2)
-    onClicked: grid.visible ? grid.close() : grid.openAt()
-    onMenuClicked: grid.visible ? grid.close() : grid.openAt()
+    onClicked: grid.toggle()
+    onMenuClicked: grid.toggle()
 
     IconGridMenu {
         id: grid

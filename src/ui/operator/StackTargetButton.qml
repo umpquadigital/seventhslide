@@ -33,12 +33,7 @@ Item {
                 return Icons.url(root.armedStack.icon, Style.textStrong, 2)
             return Icons.url("sendTo", Style.iconSoft, 2)
         }
-        onClicked: {
-            if (targetMenu.opened)
-                targetMenu.close()
-            else
-                targetMenu.openAt()
-        }
+        onClicked: targetMenu.toggle()
     }
 
     StackSendMenu {

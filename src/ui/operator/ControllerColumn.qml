@@ -279,12 +279,7 @@ Rectangle {
                 toggled: ctrlMenu.visible
                 iconSource: Icons.url("more", ink)
                 onPressed: root.interacted()
-                onClicked: {
-                    if (ctrlMenu.opened)
-                        ctrlMenu.close()
-                    else
-                        ctrlMenu.openAt()
-                }
+                onClicked: ctrlMenu.toggle()
 
                 ControllerOptionsMenu {
                     id: ctrlMenu
