@@ -44,6 +44,7 @@ add_library(seventhslide_core STATIC
     platform/library_search.cpp
     platform/paths.cpp
     platform/quit_on_signals.cpp
+    platform/since_boot.cpp
     platform/tools.cpp
 
     media/audio_levels.cpp
@@ -78,6 +79,7 @@ add_library(seventhslide_core STATIC
     library/library.cpp
     library/machine_store.cpp
     library/store_file.cpp
+    library/timer_run_store.cpp
 
     update/releases.cpp
     update/signed_release.cpp
@@ -103,6 +105,7 @@ add_library(seventhslide_core STATIC
     model/songbook.cpp
     model/stack.cpp
     model/static_media.cpp
+    model/timer.cpp
     model/transition.cpp
     model/web_page.cpp
 
@@ -124,6 +127,7 @@ add_library(seventhslide_core STATIC
 
     canvas/interact.cpp
     canvas/layout.cpp
+    canvas/clock_timer.cpp
     canvas/object.cpp
     canvas/parts.cpp
 
@@ -196,6 +200,8 @@ add_library(seventhslide_core STATIC
     db/sync_bookkeeping.cpp
     db/sync_outbox.cpp
     db/sync_records.cpp
+    db/timer_names.cpp
+    db/timer_repository.cpp
     db/web_page_repository.cpp
 
     build/bible_layout.cpp
@@ -242,6 +248,7 @@ add_library(seventhslide_core STATIC
     session/session.cpp
     session/stack_runtime.cpp
     session/still_frames.cpp
+    session/timer_board.cpp
 
     signage/copy.cpp
     signage/edition.cpp

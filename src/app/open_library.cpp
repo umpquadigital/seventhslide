@@ -20,6 +20,7 @@ void OpenLibrary::load_registry(const std::filesystem::path& data_dir, const std
     destination_store_ = std::make_unique<library::DestinationStore>(data_dir);
     audio_mix_store_ = std::make_unique<library::AudioMixStore>(data_dir);
     console_store_ = std::make_unique<library::ConsoleStore>(data_dir);
+    timer_run_store_ = std::make_unique<library::TimerRunStore>(data_dir);
     machine_store_ = std::make_unique<library::MachineStore>(data_dir);
     machine_store_->load();
     if (beside_another_) {

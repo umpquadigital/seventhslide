@@ -1007,9 +1007,12 @@ std::vector<SceneObject> build_theme_element_objects(
         }
         case freeform::ObjectType::Clock:
             so.object = freeform::painted_object(o);
-            so.object->clock_mode = el.binding == theme::ElementBinding::Countdown
-                                        ? ClockMode::Countdown
-                                        : ClockMode::WallClock;
+            // A theme's video countdown is told by its binding alone.
+            if (el.binding == theme::ElementBinding::Countdown) {
+                so.object->clock_mode = ClockMode::Countdown;
+            } else if (so.object->clock_mode == ClockMode::Countdown) {
+                so.object->clock_mode = ClockMode::WallClock;
+            }
             break;
         case freeform::ObjectType::Image:
         case freeform::ObjectType::Video: {

@@ -147,7 +147,7 @@ void in_canvas(QPainter& painter, const CanvasFit& fit, Paint&& paint)
 }
 
 /// One frame of a layer as its steps paint it: the frame, and a context whose
-/// countdowns count down that frame's own video.
+/// clocks read that frame's own video and timers.
 struct FrameSide {
     const scene::SceneFrame* frame = nullptr;
     PaintContext ctx;
@@ -157,6 +157,7 @@ struct FrameSide {
 {
     FrameSide side{.frame = &frame, .ctx = res};
     side.ctx.video_clock = video_clock_of(frame, res.source_frames);
+    side.ctx.clock_timers = frame.clock_timers.get();
     return side;
 }
 

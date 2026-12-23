@@ -21,7 +21,7 @@ using Catch::Matchers::WithinAbs;
 namespace {
 
 constexpr const char* k_default =
-    "row(column(service,library),controller,column(outputs,mixer))";
+    "row(column(service,library),controller,column(outputs,mixer,timers:hidden))";
 
 /// Start each test from no saved layout.
 void forget_layout()
@@ -68,13 +68,13 @@ TEST_CASE("A panel moves to any side of another panel, the Controller, or the wi
     SECTION("above a panel in another column")
     {
         REQUIRE(s.move("outputs", "library", Edge::Top));
-        CHECK(s.describe() == "row(column(service,outputs,library),controller,mixer)");
+        CHECK(s.describe() == "row(column(service,outputs,library),controller,column(mixer,timers:hidden))");
     }
     SECTION("beside a panel: the two share its place")
     {
         REQUIRE(s.move("outputs", "library", Edge::Right));
         CHECK(s.describe()
-              == "row(column(service,row(library,outputs)),controller,mixer)");
+              == "row(column(service,row(library,outputs)),controller,column(mixer,timers:hidden))");
         const auto g = s.layout(1400, 800, {});
         CHECK(place(g, "library").y == place(g, "outputs").y);
         CHECK(place(g, "library").width + place(g, "outputs").width + 1
@@ -85,7 +85,7 @@ TEST_CASE("A panel moves to any side of another panel, the Controller, or the wi
         REQUIRE(s.move("mixer", "controller", Edge::Top));
         REQUIRE(s.move("service", "controller", Edge::Bottom));
         CHECK(s.describe()
-              == "row(library,column(mixer,controller,service),outputs)");
+              == "row(library,column(mixer,controller,service),column(outputs,timers:hidden))");
         // Beside the Controller each keeps its default height; the
         // Controller takes the rest.
         const auto g = s.layout(1400, 800, {});
@@ -98,17 +98,17 @@ TEST_CASE("A panel moves to any side of another panel, the Controller, or the wi
     {
         REQUIRE(s.move("mixer", "", Edge::Bottom));
         CHECK(s.describe()
-              == "column(row(column(service,library),controller,outputs),mixer)");
+              == "column(row(column(service,library),controller,column(outputs,timers:hidden)),mixer)");
         const auto g = s.layout(1400, 800, {});
         CHECK(place(g, "mixer") == Rect{0, 800 - 260, 1400, 260});
         REQUIRE(s.move("library", "", Edge::Left));
         CHECK(s.describe()
-              == "row(library,column(row(service,controller,outputs),mixer))");
+              == "row(library,column(row(service,controller,column(outputs,timers:hidden)),mixer))");
     }
     SECTION("within its own column")
     {
         REQUIRE(s.move("library", "service", Edge::Top));
-        CHECK(s.describe() == "row(column(library,service),controller,column(outputs,mixer))");
+        CHECK(s.describe() == "row(column(library,service),controller,column(outputs,mixer,timers:hidden))");
     }
     SECTION("to where it is already")
     {
@@ -121,7 +121,7 @@ TEST_CASE("A panel moves to any side of another panel, the Controller, or the wi
     {
         REQUIRE(s.set_shown("library", false));
         REQUIRE(s.move("library", "outputs", Edge::Top));
-        CHECK(s.describe() == "row(service,controller,column(library,outputs,mixer))");
+        CHECK(s.describe() == "row(service,controller,column(library,outputs,mixer,timers:hidden))");
     }
     CHECK_FALSE(s.move("nothing", "", Edge::Left));
     CHECK_FALSE(s.move("controller", "service", Edge::Left));
@@ -137,7 +137,7 @@ TEST_CASE("A split that goes into its parent leaves its panels the length it had
     REQUIRE(s.move("service", "controller", Edge::Left));
     // Library and Outputs shared the left column, 360 wide, half each; with
     // the Service gone they stand beside the Controller on their own.
-    CHECK(s.describe() == "row(library,outputs,service,controller,mixer)");
+    CHECK(s.describe() == "row(library,outputs,service,controller,column(mixer,timers:hidden))");
     CHECK(s.root.children[0].extent == 180);
     CHECK(s.root.children[1].extent == 180);
     const auto g = s.layout(1400, 800, {});
@@ -189,7 +189,7 @@ TEST_CASE("The lines resize by share among panels, by length beside the Controll
 
     // Two panels beside the Controller both keep a length.
     REQUIRE(s.move("mixer", "controller", Edge::Left));
-    CHECK(s.describe() == "row(column(service,library),mixer,controller,outputs)");
+    CHECK(s.describe() == "row(column(service,library),mixer,controller,column(outputs,timers:hidden))");
     REQUIRE(s.resize_line("", 0, 1, 250, 550));
     CHECK(s.root.children[0].extent == 250);
     CHECK(s.root.children[1].extent == 300);
@@ -221,7 +221,7 @@ TEST_CASE("A collapsed panel is its title bar: a bar in a column, a strip in a r
     CHECK_FALSE(s.set_collapsed("service", true));
     CHECK_FALSE(s.set_collapsed("controller", true));
     CHECK(s.describe()
-          == "row(column(service:collapsed,library),controller,column(outputs,mixer))");
+          == "row(column(service:collapsed,library),controller,column(outputs,mixer,timers:hidden))");
     auto g = s.layout(1400, 800, {});
     CHECK(place(g, "service") == Rect{0, 0, 360, 36});
     CHECK_FALSE(g.find("service")->strip);
@@ -268,7 +268,7 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
                 {"id": "library", "collapsed": true}]}]}})");
     const auto read = DockState::from_json(j);
     CHECK(read.describe()
-          == "row(outputs,controller,column(service:hidden,library:collapsed),mixer)");
+          == "row(outputs,controller,column(service:hidden,library:collapsed),column(mixer,timers:hidden))");
     CHECK_THAT(read.find("outputs")->weight, WithinAbs(1.0, 1e-9));
     CHECK(read.find("outputs")->extent == 400);
     CHECK(read.find("controller")->shown);
@@ -277,6 +277,21 @@ TEST_CASE("A saved layout reads back, and a damaged one as far as it makes sense
     // Without the Controller it is no layout.
     CHECK(DockState::from_json(nlohmann::json::parse(R"({"root": {"id": "service"}})"))
           == DockState::defaults());
+}
+
+TEST_CASE("A layout saved before there were Timers has them hidden, under the Audio Mixer", "[app][dock]")
+{
+    const auto read = DockState::from_json(nlohmann::json::parse(R"({"root": {
+        "axis": "row", "children": [
+            {"axis": "column", "children": [{"id": "service"}, {"id": "library"}]},
+            {"id": "controller"},
+            {"axis": "column", "children": [{"id": "outputs"}, {"id": "mixer"}]}]}})"));
+    CHECK(read.describe() == k_default);
+    auto shown = read;
+    REQUIRE(shown.set_shown("timers", true));
+    CHECK(place(shown.layout(1400, 900, {}), "timers").height > 100);
+    // Turned on, they stay on.
+    CHECK(DockState::from_json(shown.to_json()) == shown);
 }
 
 TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]")
@@ -321,8 +336,8 @@ TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]
         DockLayout again;
         CHECK(again.state().describe()
               == "row(column(service:hidden,library:collapsed),column(outputs,controller),"
-                 "mixer)");
-        CHECK(again.hidden() == QStringList{"service"});
+                 "column(mixer,timers:hidden))");
+        CHECK(again.hidden() == QStringList{"service", "timers"});
         CHECK(again.collapsed() == QStringList{"library"});
         CHECK(again.state().root.children[0].extent == 300);
         CHECK_FALSE(again.editMode());
@@ -344,7 +359,7 @@ TEST_CASE("The Outputs and the Audio Mixer are made horizontal where they are, a
     REQUIRE(s.set_horizontal("outputs", true));
     CHECK_FALSE(s.set_horizontal("outputs", true));
     CHECK(s.describe()
-          == "row(column(service,library),controller,column(outputs:horizontal,mixer))");
+          == "row(column(service,library),controller,column(outputs:horizontal,mixer,timers:hidden))");
     // No panel moves or changes size.
     const auto after = s.layout(1400, 800, {});
     REQUIRE(after.places.size() == before.places.size());

@@ -32,6 +32,7 @@
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/session/timer_board.hpp>
 #include <seventhslide/theme/element_editor.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
 
@@ -110,6 +111,12 @@ class SlideObjectsSession final : public QObject {
     /// canvas px, as the output makes it (layout::chord_row_px); 0 for
     /// anything but a Freeform text box.
     Q_PROPERTY(int chordRoom READ chordRoom NOTIFY selectionChanged)
+    /// What a clock can follow, for a dropdown: [{value, label}], the
+    /// service's start first. It holds what the selected clock follows even
+    /// when no timer is called that now.
+    Q_PROPERTY(QVariantList clockTimers READ clockTimers NOTIFY clockTimersChanged)
+    /// Which of them the selected clock follows.
+    Q_PROPERTY(QString clockTimer READ clockTimer NOTIFY clockTimersChanged)
     /// Every object on the stage, back to front, with the text each shows.
     /// Its own signal, sent once the list is rebuilt: QML hears
     /// documentChanged before the slot that rebuilds it runs.
@@ -179,8 +186,12 @@ public:
     /// style explicit.
     Q_INVOKABLE QVariantList parseRichLines(const QString& text, bool bold, bool italic,
                                             bool underline) const;
-    /// The wall clock as a clock object reads it now.
-    Q_INVOKABLE QString clockText(bool clock_24h, bool show_seconds) const;
+    /// What the clock object ``clock`` (one of ``canvasObjects``) reads now;
+    /// a sample when the timer it follows shows nothing.
+    Q_INVOKABLE QString clockText(const QVariantMap& clock) const;
+    /// Have the selected clock follow ``timer``, one of ``clockTimers``'
+    /// values. One step to undo.
+    Q_INVOKABLE QString followTimer(const QString& timer);
 
     // --- state ----------------------------------------------------------
     [[nodiscard]] QStringList selectedIds() const;
@@ -196,6 +207,10 @@ public:
     [[nodiscard]] QVariantMap supports() const;
     [[nodiscard]] QVariantMap ranges() const;
     [[nodiscard]] int chordRoom() const;
+    [[nodiscard]] QVariantList clockTimers() const;
+    [[nodiscard]] QString clockTimer() const;
+    /// The library's timers, for the clocks; null for none.
+    void set_timers(std::shared_ptr<const session::TimerBoard> timers);
     [[nodiscard]] QVariantList canvasObjects() const { return canvas_objects_; }
     [[nodiscard]] QAbstractListModel* canvasModel() noexcept { return &canvas_model_; }
 
@@ -211,6 +226,8 @@ signals:
     /// SessionFacade forwards it to the shell.
     void errorOccurred(const QString& message);
     void canvasObjectsChanged();
+    /// The timers changed, or the selection.
+    void clockTimersChanged();
 
 private:
     friend class SlideEditSession;
@@ -237,6 +254,7 @@ private:
     /// closed editor has nothing to pick, so it does neither.
     template <class Change>
     void select_while_active(Change change);
+    [[nodiscard]] QString clock_text(const canvas::Object& clock) const;
     /// Built once per document change, for the list and the model both.
     [[nodiscard]] QVariantList build_canvas_objects() const;
 
@@ -245,6 +263,7 @@ private:
     /// The document's revision when the gesture began; none outside one.
     std::optional<int> gesture_revision_;
     QVariantList canvas_objects_;
+    std::shared_ptr<const session::TimerBoard> timers_;
     CanvasObjectModel canvas_model_;
 };
 

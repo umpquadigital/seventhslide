@@ -103,6 +103,10 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ServiceAudioState.qml
         dialogs/ServiceAudioSlot.qml
         dialogs/ServiceAudioDialog.qml
+        dialogs/ServiceTimersPage.qml
+        dialogs/ServiceTimersState.qml
+        dialogs/TimerConfirm.qml
+        dialogs/TimerTable.qml
         dialogs/ServiceExportPage.qml
         dialogs/ServiceExportState.qml
         dialogs/SignageProgramsPage.qml
@@ -173,6 +177,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SidebarPictureSection.qml
         editors/slide/SidebarTableSection.qml
         editors/slide/SidebarVideoSection.qml
+        editors/slide/SidebarClockSection.qml
         editors/slide/SidebarTextSection.qml
         editors/slide/SidebarUpcomingSection.qml
         editors/slide/SidebarLiveSection.qml
@@ -239,6 +244,7 @@ qt_add_qml_module(seventhslide_ui
         controls/PageHeader.qml
         controls/PanelTabStrip.qml
         operator/AudioMixerPanel.qml
+        operator/TimersPanel.qml
         dialogs/CollaborationWindow.qml
         dialogs/CollaborationPanel.qml
         operator/MixerButtons.qml
@@ -270,6 +276,7 @@ qt_add_qml_module(seventhslide_ui
         editors/output/DestinationSoundRows.qml
         settings/AddMachineDialog.qml
         settings/ComputerEditDialog.qml
+        settings/FontResultsDialog.qml
         settings/SettingsGeneralPanel.qml
         settings/SettingsGeneralState.qml
         settings/SettingsLibraryPanel.qml
@@ -292,6 +299,7 @@ qt_add_qml_module(seventhslide_ui
         settings/SettingsFontsPanel.qml
         settings/SettingsFontsState.qml
         settings/SettingsStacksState.qml
+        settings/SettingsTimersPanel.qml
         settings/SettingsToolsPanel.qml
         editors/song/SongLyricsPanel.qml
         editors/song/SongTitleOrder.qml

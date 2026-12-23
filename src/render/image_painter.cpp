@@ -275,8 +275,11 @@ void paint_one_scene_object(QPainter& painter,
             paint_image_object(painter, *obj.object, ctx);
             break;
         case canvas::ObjectType::Clock:
-            paint_box_frame(painter, *obj.object, ctx);
-            paint_clock_object(painter, *obj.object, ctx);
+            // One with nothing to show takes its frame with it.
+            if (const auto face = clock_face(*obj.object, ctx)) {
+                paint_box_frame(painter, *obj.object, ctx);
+                paint_clock_object(painter, *obj.object, *face, ctx);
+            }
             break;
         case canvas::ObjectType::Text:
         case canvas::ObjectType::Indicator:
@@ -564,9 +567,10 @@ void paint_scene_objects(QPainter& painter,
     if (frame.is_blank || frame.objects.empty()) {
         return;
     }
-    // A countdown counts down the video it shows with: this frame's own.
+    // Its clocks read this frame's own video and timers.
     PaintContext own = ctx;
     own.video_clock = video_clock_of(frame, ctx.source_frames);
+    own.clock_timers = frame.clock_timers.get();
     const QRectF canvas(0, 0, frame.canvas_width, frame.canvas_height);
     painter.save();
     painter.setClipRect(canvas, Qt::IntersectClip);

@@ -56,6 +56,8 @@ inline void fill_library(db::Database& db)
             VALUES (1, 1, 'bible', '{"book":"John","chapter":3}'))");
     db.exec(R"(INSERT INTO service_items (service_id, order_num, item_type, data)
             VALUES (1, 2, 'image', '{"title":"Easter","also_play":[1]}'))");
+    db.exec("INSERT INTO timers (name) VALUES ('Offering')");
+    db.exec("INSERT INTO timers (service_id, name, kind, limit_s) VALUES (1, 'Sermon', 'elapsed', 1800)");
     db.exec("INSERT INTO freeform_items (name, folder_id, document) "
             "VALUES ('Sermon slides', 1, '{\"schema_version\":1}')");
     db.exec("INSERT INTO web_folders (id, name) VALUES (1, 'Screens')");

@@ -77,6 +77,7 @@ Q_MOC_INCLUDE("slide_edit_session.hpp")
 Q_MOC_INCLUDE("web_library_controller.hpp")
 Q_MOC_INCLUDE("live_library_controller.hpp")
 Q_MOC_INCLUDE("signage_machines_controller.hpp")
+Q_MOC_INCLUDE("timers_controller.hpp")
 
 namespace seventhslide::db {
 class BibleRepository;
@@ -139,6 +140,7 @@ class ProgramsController;
 class SignageMachinesController;
 class PointerConfinement;
 class ProfileController;
+class TimersController;
 class WebLibraryController;
 class LiveLibraryController;
 
@@ -201,6 +203,8 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::ProgramsController* programs READ programs CONSTANT)
     /// The library's signage machines (see signage_machines_controller.hpp).
     Q_PROPERTY(seventhslide::app::SignageMachinesController* signageMachines READ signageMachines CONSTANT)
+    /// The library's timers and how they run (see timers_controller.hpp).
+    Q_PROPERTY(seventhslide::app::TimersController* timers READ timers CONSTANT)
     /// The signage program open as the second show; -1 while none is.
     Q_PROPERTY(qint64 openProgramId READ openProgramId NOTIFY openProgramChanged)
     /// Its name; empty while none is open.
@@ -403,6 +407,7 @@ public:
                                                  const QString& name);
     [[nodiscard]] SlideEditSession* slideEdit() noexcept { return slide_edit_.get(); }
     [[nodiscard]] ProgramsController* programs() noexcept { return programs_.get(); }
+    [[nodiscard]] TimersController* timers() noexcept { return timers_.get(); }
     [[nodiscard]] SignageMachinesController* signageMachines() noexcept { return signage_machines_.get(); }
     [[nodiscard]] ShowConsole* designedShow() noexcept;
 
@@ -646,6 +651,7 @@ private:
     std::unique_ptr<FreeformImportController> freeform_import_;
     std::unique_ptr<ProgramsController> programs_;
     std::unique_ptr<SignageMachinesController> signage_machines_;
+    std::unique_ptr<TimersController> timers_;
     /// Last: it borrows everything above.
     std::unique_ptr<OtherShow> other_;
 

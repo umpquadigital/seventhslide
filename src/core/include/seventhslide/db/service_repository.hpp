@@ -6,6 +6,8 @@
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/model/content.hpp"
 
+#include <QDateTime>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -13,6 +15,10 @@
 #include <vector>
 
 namespace seventhslide::db {
+
+/// ``service_at``, as a service is held at (``model::Service::service_at``),
+/// in local time; invalid for no date.
+[[nodiscard]] QDateTime service_date(std::string_view service_at);
 
 /// ``text`` as a service is held at (local ``yyyy-MM-ddTHH:mm:ss``), read as
 /// that, as ISO 8601 or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside:
@@ -37,7 +43,7 @@ public:
     void set_service_at(std::int64_t id, std::string_view iso);
     /// Replace the service's tags (normalize_service_tags).
     void set_service_tags(std::int64_t id, const std::vector<std::string>& tags);
-    /// CASCADE deletes items via FK.
+    /// Its items and its own timers go with it (their foreign keys cascade).
     bool delete_service(std::int64_t id);
     [[nodiscard]] std::optional<model::Service> get_service(std::int64_t id);
     /// Newest first by date, then the services with no date.

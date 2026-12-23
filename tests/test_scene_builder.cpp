@@ -170,6 +170,28 @@ TEST_CASE("build_scene_frame resolves the clock per design context", "[scene][cl
     REQUIRE_FALSE(clock_on(SceneMode::Freeform));
 }
 
+TEST_CASE("A theme's clock keeps what it is set to show", "[scene][clock]")
+{
+    using seventhslide::canvas::ClockMode;
+    const auto painted = [](ClockMode mode) {
+        auto oc = make_song_oc();
+        auto design = th::design_of(oc);
+        auto clock = th::clock_element("te_clock");
+        clock.object.clock_mode = mode;
+        clock.object.clock_timer.name = "Sermon";
+        th::add_element(design.song, clock);
+        th::use_design(oc, design);
+        const auto frame = frame_playing(oc, SceneMode::Song);
+        const auto* shown = clock_object(frame);
+        REQUIRE(shown != nullptr);
+        return *shown;
+    };
+    CHECK(painted(ClockMode::Timer).clock_mode == ClockMode::Timer);
+    CHECK(painted(ClockMode::Timer).clock_timer.name == "Sermon");
+    // A video's countdown is an element of its own.
+    CHECK(painted(ClockMode::Countdown).clock_mode == ClockMode::WallClock);
+}
+
 TEST_CASE("A body box's margins keep its words inside the element", "[scene][paragraph][margins]")
 {
     ApproxTextMeasurer measurer;

@@ -6,8 +6,8 @@
 // repositories the application keeps beside the controllers' own (settings,
 // style profiles), the media folder, and the settings read from it. The
 // registry of libraries, the destination store, the Audio Mixer's store, the
-// console store and this computer's own settings (the machine store) outlive
-// any one library.
+// console store, the store of how the timers run and this computer's own
+// settings (the machine store) outlive any one library.
 //
 // SessionFacade owns it and opens and closes it; controllers borrow it for
 // the facts they read (where media lives, the settings, the profile service).
@@ -24,6 +24,7 @@
 #include <seventhslide/library/destination_store.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/library/timer_run_store.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -51,10 +52,11 @@ public:
 
     // --- the registry (for the whole run) ---------------------------------
     /// Load the registry, the destination store, the Audio Mixer's store, the
-    /// console store and the machine store rooted at ``data_dir``, with a
-    /// default library when there is none. ``beside_another`` is why this run
-    /// leaves the library list and this computer's ids to another that has the
-    /// data folder (already_running.hpp); empty when it has the folder itself.
+    /// console store, the timers' store and the machine store rooted at
+    /// ``data_dir``, with a default library when there is none.
+    /// ``beside_another`` is why this run leaves the library list and this
+    /// computer's ids to another that has the data folder
+    /// (already_running.hpp); empty when it has the folder itself.
     void load_registry(const std::filesystem::path& data_dir, const std::string& beside_another = {});
     /// Whether another running copy has the data folder: no file is taken for
     /// one nothing uses, as it may be the other's, except a theme's own files
@@ -78,6 +80,12 @@ public:
     [[nodiscard]] const library::ConsoleStore* console_store() const noexcept
     {
         return console_store_.get();
+    }
+    /// How each library's timers run on this computer. Null until
+    /// ``load_registry``. Only TimersController uses it, one thread at a time.
+    [[nodiscard]] const library::TimerRunStore* timer_run_store() const noexcept
+    {
+        return timer_run_store_.get();
     }
 
     // --- the database ------------------------------------------------------
@@ -166,6 +174,7 @@ private:
     std::unique_ptr<library::DestinationStore> destination_store_;
     std::unique_ptr<library::AudioMixStore> audio_mix_store_;
     std::unique_ptr<library::ConsoleStore> console_store_;
+    std::unique_ptr<library::TimerRunStore> timer_run_store_;
     std::unique_ptr<library::MachineStore> machine_store_;
     std::unique_ptr<library::LibraryRegistry> registry_;
 

@@ -379,6 +379,26 @@ TEST_CASE("A send notes the records people know, by what changed", "[sync][log]"
     CHECK(std::ranges::any_of(more.items, [](const auto& i) { return i.title == "It Is Well" && i.action == "removed"; }));
 }
 
+TEST_CASE("A send notes a service's timers as the service's, and the library's own by name", "[sync][log][timers]")
+{
+    Computer church{"church", "Church PC"};
+    put_online(church);
+    church.db.exec("UPDATE timers SET length_s = 600");
+    const auto edited = seventhslide::sync::change_notes(church.db, church.sync().sent);
+    REQUIRE(edited.items.size() == 2);
+    const auto of = [](const auto& notes, const std::string& kind) {
+        return *std::ranges::find_if(notes.items, [&](const auto& i) { return i.kind == kind; });
+    };
+    CHECK(of(edited, "service").title == "Sabbath");
+    CHECK(of(edited, "service").fields == std::vector<std::string>{"timers"});
+    CHECK(of(edited, "timer").title == "Offering");
+    CHECK(of(edited, "timer").fields == std::vector<std::string>{"length_s"});
+
+    // One of the library's only moved among the others is no news.
+    church.db.exec("UPDATE timers SET sort_order = 5 WHERE service_id IS NULL");
+    CHECK(seventhslide::sync::change_notes(church.db, church.sync().sent).items.empty());
+}
+
 TEST_CASE("A send notes a signage program's outputs and schedule as the program's", "[sync][log][signage]")
 {
     Computer church{"church", "Church PC"};

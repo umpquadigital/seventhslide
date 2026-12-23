@@ -13,6 +13,7 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 
 #include <QSqlQuery>
@@ -302,7 +303,7 @@ public:
 private:
     /// How many kinds ``Today`` draws from, and how many more ``Wider`` does.
     static constexpr int k_today = 15;
-    static constexpr int k_wider = 12;
+    static constexpr int k_wider = 13;
     /// The time every row ``Wider`` makes was made at, and every service is
     /// held at.
     static constexpr const char* k_created = "2026-01-01T09:00:00";
@@ -419,10 +420,53 @@ private:
                 }
             }
             break;
-        default:
+        case 11:
             add_image(db, media);
             break;
+        default:
+            edit_timer(db);
+            break;
         }
+    }
+
+    /// A timer made, for the library or a service, or one edited, deleted or
+    /// put before the others of its list.
+    void edit_timer(db::Database& db)
+    {
+        db::TimerRepository timers(db);
+        const auto id = pick(db, "timers");
+        const auto n = below(100);
+        const int part = below(6);
+        if (!id || part <= 1) {
+            const auto service = below(3) == 0 ? std::nullopt : pick(db, "services");
+            db.exec("INSERT INTO timers (service_id, name, length_s, sort_order, uid) VALUES ("
+                    + (service ? std::to_string(*service) : "NULL") + ", 'new', " + std::to_string(60 + n) + ", "
+                    + std::to_string(below(4)) + ", '" + uid() + "')");
+            return;
+        }
+        if (part == 2 && deletes) {
+            (void)timers.remove(*id);
+            return;
+        }
+        const auto all = timers.list_all();
+        auto timer = *std::ranges::find(all, id, &model::Timer::id);
+        if (part == 3) {
+            std::vector<std::int64_t> ids{*id};
+            for (const auto& other : all) {
+                if (other.service_id == timer.service_id && other.id != id) {
+                    ids.push_back(*other.id);
+                }
+            }
+            timers.reorder(timer.service_id, ids);
+            return;
+        }
+        if (part == 4) {
+            timer.kind = static_cast<model::TimerKind>(below(3));
+        } else {
+            timer.name = "Timer " + std::to_string(n);
+            timer.length_s = 60 + n;
+        }
+        (void)timers.update(timer);
     }
 
     /// ``words`` with one of four added, or taken out when it is there.

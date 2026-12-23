@@ -49,6 +49,7 @@
 #include "stack_controller.hpp"
 #include "store_problems.hpp"
 #include "theme_controller.hpp"
+#include "timers_controller.hpp"
 #include "web_library_controller.hpp"
 #include "live_library_controller.hpp"
 
@@ -153,6 +154,7 @@ SessionFacade::SessionFacade(QObject* parent)
           *library_, this))
     , programs_(std::make_unique<ProgramsController>(open_library_, this))
     , signage_machines_(std::make_unique<SignageMachinesController>(open_library_, this))
+    , timers_(std::make_unique<TimersController>(open_library_, this))
 {
     // The shipped Bibles' calls the sync code makes on the library reach
     // the Bibles.
@@ -397,6 +399,7 @@ ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
     auto& show = opening->console;
     wire_show(show);
     show.set_output_host(&opening->host);
+    show.engine().set_clock_timers(timers_->snapshot());
     show.session().set_outputs(opening->setup->load_outputs());
     show.load_outputs_off();
     apply_library_settings(show);
@@ -581,6 +584,7 @@ void SessionFacade::wire_controllers()
     report_errors(*media_);
     report_errors(*programs_);
     report_errors(*signage_machines_);
+    report_errors(*timers_);
     connect(slide_edit_.get(), &SlideEditSession::documentChanged, this,
             &SessionFacade::designedShowChanged);
     // What a machine was sent is listed by its program.
@@ -617,6 +621,18 @@ void SessionFacade::wire_controllers()
     // let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::profilesChanged, profile_ctl_.get(),
             &ProfileController::profilesChanged);
+    connect(library_reg_.get(), &LibraryRegistryController::libraryRemoved, timers_.get(),
+            &TimersController::library_removed);
+    // Every show's clocks read the library's timers, and so does the editor.
+    const auto show_timers = [this] {
+        const auto timers = timers_->snapshot();
+        for (auto* show : shows()) {
+            show->engine().set_clock_timers(timers);
+        }
+        slide_edit_->objects()->set_timers(timers);
+    };
+    connect(timers_.get(), &TimersController::timersChanged, this, show_timers);
+    connect(timers_.get(), &TimersController::runChanged, this, show_timers);
     // The library tabs touch no show. What changes in the library that a
     // show holds a copy of, or plays, reaches the shows from here.
     // A service made in the library opens in the library show.
@@ -629,13 +645,23 @@ void SessionFacade::wire_controllers()
             show->rundown()->service_changed(service_id);
         }
     });
+    connect(library_.get(), &LibraryController::serviceDateChanged, this, [this, rundown](qint64 service_id) {
+        if (rundown->service_id() == service_id) {
+            timers_->follow_service(service_id);
+        }
+    });
+    connect(library_.get(), &LibraryController::timersChanged, timers_.get(), &TimersController::refresh);
     connect(library_.get(), &LibraryController::serviceDeleted, this, [this](qint64 service_id) {
         for (auto* show : shows()) {
             show->rundown()->service_deleted(service_id);
         }
+        // Its own timers went with it.
+        timers_->refresh();
     });
-    connect(rundown, &RundownController::serviceOpened, this,
-            [this, rundown] { library_->set_open_service(rundown->service_id()); });
+    connect(rundown, &RundownController::serviceOpened, this, [this, rundown] {
+        library_->set_open_service(rundown->service_id());
+        timers_->follow_service(rundown->service_id());
+    });
     connect(media_.get(), &MediaController::audioFileFadesChanged, this, [this] {
         for (auto* show : shows()) {
             show->session().set_audio_file_fades(media_->audio_file_fades());
@@ -819,6 +845,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     refresh_library();
     programs_->refresh();
     signage_machines_->refresh();
+    timers_->library_opened(library_setup_.store_key());
     // The stacks and outputs are the library's now. A database opened with no
     // registry (tests) has no key, and its mixer is not kept.
     show.mixer()->open(&library_setup_);
@@ -865,6 +892,7 @@ void SessionFacade::tell_store_problems()
     add(open_library_.destination_store());
     add(open_library_.console_store());
     add(open_library_.audio_mix_store());
+    add(open_library_.timer_run_store());
     add(open_library_.machine_store());
 }
 
@@ -963,6 +991,7 @@ void SessionFacade::release_library()
     // Its rows are the closing database's.
     close_show();
     library_console_->rundown()->clear();
+    timers_->library_closing();
     open_library_.stop_profiles();
     bibles_->detach();
     library_->detach();
@@ -1086,6 +1115,11 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         if (const auto open = rundown->service_id()) {
             rundown->openService(*open);
         }
+    }
+    // A service deleted takes its own timers with it.
+    if (touched({"services", "timers"})) {
+        timers_->refresh();
+        timers_->follow_service(library_console_->rundown()->service_id());
     }
     library_console_->after_mutation(true);
     if (auto* show = other_show(); show != nullptr && changed.touches("app_settings")) {

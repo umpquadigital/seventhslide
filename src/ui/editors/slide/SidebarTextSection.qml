@@ -259,22 +259,4 @@ SidebarSection {
             step: 0.1
         }
     }
-    SidebarRow {
-        visible: sec.dialog.selSupports("clock")
-        label: qsTr("24-hour")
-        SidebarToggle {
-            objectName: "sideClock24h"
-            dialog: sec.dialog
-            prop: "clock_24h"
-        }
-    }
-    SidebarRow {
-        visible: sec.dialog.selSupports("clock")
-        label: qsTr("Seconds")
-        SidebarToggle {
-            objectName: "sideClockSeconds"
-            dialog: sec.dialog
-            prop: "clock_seconds"
-        }
-    }
 }

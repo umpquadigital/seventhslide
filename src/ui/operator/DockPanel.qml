@@ -1,11 +1,11 @@
 import QtQuick
 import SeventhSlide
 
-// One panel of the operator window (Service, Library, Outputs, Audio Mixer): its title bar
-// and the panel itself below it, placed where its DockArea says. A click on
-// the bar collapses the panel to it, or opens it again; collapsed beside
-// other panels (in a row), the bar stands on end as a strip, its title
-// running down it. Hidden, the panel is not shown at all.
+// One panel of the operator window (Service, Library, Outputs, Audio Mixer,
+// Timers): its title bar and the panel itself below it, placed where its
+// DockArea says. A click on the bar collapses the panel to it, or opens it
+// again; collapsed beside other panels (in a row), the bar stands on end as a
+// strip, its title running down it. Hidden, the panel is not shown at all.
 //
 // In Edit Mode the panel is outlined and moves by its title bar: drag the bar
 // to any side of another panel or the Controller, or to an edge of the
@@ -14,7 +14,8 @@ Item {
     id: panel
 
     required property DockArea area
-    /// The panel's id in DockLayout ("service", "library", "outputs", "mixer").
+    /// The panel's id in DockLayout ("service", "library", "outputs", "mixer",
+    /// "timers").
     required property string dockId
     property string title: ""
     default property alias content: body.data

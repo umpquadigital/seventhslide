@@ -35,6 +35,9 @@ Rectangle {
     /// An editor's window: Ctrl+S is its Save while the keys are in this
     /// item (FooterButtons.saveKeyScope); null, no key.
     property Item saveKeyScope: null
+    /// Save was pressed, and the field being typed in is about to commit: the
+    /// window clears an error it shows, so one that field has now stays.
+    signal accepting()
     signal accepted()
     signal canceled()
 
@@ -43,6 +46,7 @@ Rectangle {
     /// button the keyboard pressed has the keys again.
     function accept() {
         const button = shell.Window.activeFocusItem as AppButton
+        shell.accepting()
         shell.forceActiveFocus()
         shell.accepted()
         if (button && button.enabled && shell.Window.activeFocusItem === shell)

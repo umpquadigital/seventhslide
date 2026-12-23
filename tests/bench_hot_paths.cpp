@@ -371,7 +371,8 @@ TEST_CASE("bench: text paint", "[.bench]")
            }));
     report("clock: paint_clock_object", ms_per_call(200, [&] {
                QPainter p(&target);
-               seventhslide::render::paint_clock_object(p, clock, {.faces = faces, .now = noon});
+               const seventhslide::render::PaintContext ctx{.faces = faces, .now = noon};
+               seventhslide::render::paint_clock_object(p, clock, *seventhslide::render::clock_face(clock, ctx), ctx);
            }));
     report("lyrics box at preview scale 0.2", ms_per_call(200, [&] {
                QPainter p(&target);

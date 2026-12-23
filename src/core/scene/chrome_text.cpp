@@ -3,6 +3,7 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/theme_keys.hpp"
+#include "seventhslide/model/timer.hpp"
 #include "seventhslide/parse/bible.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 
@@ -342,6 +343,53 @@ std::string format_wall_clock_hms(int hour24,
         std::snprintf(buf, sizeof(buf), "%d:%02d", h, minute);
     }
     return std::string(buf) + suffix;
+}
+
+std::string format_timer(std::int64_t seconds)
+{
+    const auto left = seconds < 0 ? -seconds : seconds;
+    const auto hours = left / 3600;
+    const auto minutes = static_cast<int>(left / 60 % 60);
+    const auto rest = static_cast<int>(left % 60);
+    char buf[24];
+    if (hours > 0) {
+        std::snprintf(buf, sizeof(buf), ":%02d:%02d", minutes, rest);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%d:%02d", minutes, rest);
+    }
+    return (seconds < 0 ? "-" : "") + (hours > 0 ? std::to_string(hours) : std::string()) + buf;
+}
+
+std::optional<int> parse_timer(std::string_view text)
+{
+    text = util::trim_view(text);
+    std::vector<int> parts{0};
+    bool typed = false;  // a digit since the last colon
+    for (const char c : text) {
+        if (c == ':' && typed && parts.size() < 3) {
+            parts.push_back(0);
+            typed = false;
+        } else if (util::is_digit(c) && parts.back() <= model::k_timer_max_length_s) {
+            parts.back() = parts.back() * 10 + (c - '0');
+            typed = true;
+        } else {
+            return std::nullopt;
+        }
+    }
+    if (!typed) {
+        return std::nullopt;
+    }
+    if (parts.size() == 1) {
+        parts.push_back(0);  // minutes
+    }
+    std::int64_t seconds = parts.front();
+    for (std::size_t i = 1; i < parts.size(); ++i) {
+        if (parts[i] > 59) {
+            return std::nullopt;
+        }
+        seconds = seconds * 60 + parts[i];
+    }
+    return seconds <= model::k_timer_max_length_s ? std::optional(static_cast<int>(seconds)) : std::nullopt;
 }
 
 }  // namespace seventhslide::scene

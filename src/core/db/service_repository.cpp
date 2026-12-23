@@ -31,9 +31,12 @@ model::ServiceItem item_from_row(QSqlQuery& q)
     return item;
 }
 
+/// How a service's date is held.
+constexpr QLatin1StringView k_service_at{"yyyy-MM-ddTHH:mm:ss"};
+
 QString now_iso()
 {
-    return QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    return QDateTime::currentDateTime().toString(k_service_at);
 }
 
 // The service columns service_from_row reads, in its order.
@@ -57,13 +60,18 @@ model::Service service_from_row(QSqlQuery& q)
 
 }  // namespace
 
+QDateTime service_date(std::string_view service_at)
+{
+    return QDateTime::fromString(sql_text(service_at), k_service_at);
+}
+
 std::optional<std::string> service_at_from_text(std::string_view text)
 {
     const auto trimmed = sql_text(text).trimmed();
     if (trimmed.isEmpty()) {
         return std::string();
     }
-    QDateTime dt = QDateTime::fromString(trimmed, QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    QDateTime dt = QDateTime::fromString(trimmed, k_service_at);
     if (!dt.isValid()) {
         dt = QDateTime::fromString(trimmed, Qt::ISODate);
     }
@@ -73,7 +81,7 @@ std::optional<std::string> service_at_from_text(std::string_view text)
     if (!dt.isValid()) {
         return std::nullopt;
     }
-    return dt.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
+    return dt.toString(k_service_at).toStdString();
 }
 
 std::int64_t ServiceRepository::create_service(std::string_view name)

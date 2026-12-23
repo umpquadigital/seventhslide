@@ -5,8 +5,8 @@ import SeventhSlide
 
 // A panel's tab strip (underline style), a step under its title bar: the
 // tabs choose what the panel shows, so they are part of its heading. The
-// Library's and the Audio Mixer's. A click asks for a tab (``tabClicked``);
-// the panel decides, and sets ``currentIndex``.
+// Library's, the Audio Mixer's and the Timers'. A click asks for a tab
+// (``tabClicked``); the panel decides, and sets ``currentIndex``.
 //
 // Tabs that do not fit are on further pages, however narrow the panel gets: a
 // ``›`` after a page's last tab slides the strip on, and a ``‹`` at its start

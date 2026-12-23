@@ -20,6 +20,7 @@
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/signage/program.hpp>
@@ -113,6 +114,10 @@ void fill_every_text_column(Database& db)
     services.set_service_audio_fades(service, {{"main", {{"fade_in_ms", 500}}}});
     services.set_service_tags(service, {"Easter"});
     (void)services.add_item(service, "song", {{"title", "Amazing Grace"}});
+    model::Timer timer;
+    timer.service_id = service;
+    timer.name = "Welcome";
+    (void)sdb::TimerRepository(db).create(timer);
 
     model::OutputConfig main;
     main.id = "main";

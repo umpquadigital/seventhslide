@@ -12,6 +12,7 @@
 #include "qvariant_json.hpp"
 #include "rich_line_variant.hpp"
 
+#include <seventhslide/db/timer_names.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/object_properties.hpp>
@@ -94,6 +95,7 @@ SlideObjectsSession::SlideObjectsSession(SlideEditSession& owner)
         canvas_model_.apply(canvas_objects_);
         emit canvasObjectsChanged();
     });
+    connect(this, &SlideObjectsSession::selectionChanged, this, &SlideObjectsSession::clockTimersChanged);
 }
 
 QString SlideObjectsSession::draw(const QVariantList& points, bool smooth, bool closed)
@@ -209,11 +211,118 @@ QVariantList SlideObjectsSession::parseRichLines(const QString& text, bool bold,
     return out;
 }
 
-QString SlideObjectsSession::clockText(bool clock_24h, bool show_seconds) const
+QString SlideObjectsSession::clock_text(const canvas::Object& clock) const
 {
-    const QTime now = QTime::currentTime();
+    const auto now = QDateTime::currentDateTime();
+    if (clock.clock_mode == canvas::ClockMode::Timer) {
+        const auto reading =
+            timers_ ? timers_->read_clock(clock.clock_timer, now.toMSecsSinceEpoch()) : std::nullopt;
+        return QString::fromStdString(reading ? reading->text : std::string(scene::k_sample_timer_text));
+    }
+    const QTime time = now.time();
     return QString::fromStdString(scene::format_wall_clock_hms(
-        now.hour(), now.minute(), now.second(), clock_24h, show_seconds));
+        time.hour(), time.minute(), time.second(), clock.clock_24h, clock.clock_seconds));
+}
+
+QString SlideObjectsSession::clockText(const QVariantMap& clock) const
+{
+    const auto text = [&](const char* key) {
+        return clock.value(QLatin1StringView(key)).toString().toStdString();
+    };
+    canvas::Object object;
+    object.type = canvas::ObjectType::Clock;
+    object.clock_mode = canvas::clock_mode_from_string(text("clock_mode"));
+    object.clock_24h = clock.value(QStringLiteral("clock_24h")).toBool();
+    object.clock_seconds = clock.value(QStringLiteral("clock_seconds")).toBool();
+    object.clock_timer.follows = canvas::clock_follows_from_string(text("clock_follows"));
+    object.clock_timer.name = text("clock_timer_name");
+    object.clock_timer.at_end = canvas::clock_end_from_string(text("clock_at_end"));
+    return clock_text(object);
+}
+
+namespace {
+
+/// A timer in ``SlideObjectsSession::clockTimers``: how it is followed, and
+/// its name after a slash (none for the service's start).
+QString timer_choice(canvas::ClockFollows follows, const QString& name)
+{
+    const auto kind = QString::fromUtf8(canvas::to_string(follows));
+    return follows == canvas::ClockFollows::ServiceStart ? kind : kind + QLatin1Char('/') + name;
+}
+
+}  // namespace
+
+QString SlideObjectsSession::clockTimer() const
+{
+    const auto sel = selection();
+    const auto follows =
+        canvas::clock_follows_from_string(sel.value(QStringLiteral("clock_follows")).toString().toStdString());
+    const auto name = sel.value(QStringLiteral("clock_timer_name")).toString();
+    if (timers_ && follows != canvas::ClockFollows::ServiceStart) {
+        // Spelled as the timer is, for the list to have it.
+        const auto key = db::timer_name_key(name.toStdString());
+        for (const auto& timer : timers_->timers()) {
+            if (timer.service_id.has_value() == (follows == canvas::ClockFollows::Service)
+                && db::timer_name_key(timer.name) == key) {
+                return timer_choice(follows, QString::fromStdString(timer.name));
+            }
+        }
+    }
+    return timer_choice(follows, name);
+}
+
+QVariantList SlideObjectsSession::clockTimers() const
+{
+    using canvas::ClockFollows;
+    QVariantList out;
+    QSet<QString> listed;
+    const auto add = [&](ClockFollows follows, const QString& name) {
+        const auto key = timer_choice(follows, db::timer_name_key(name.toStdString()));
+        if (listed.contains(key)) {
+            return;
+        }
+        listed.insert(key);
+        const auto label = follows == ClockFollows::ServiceStart ? tr("To service")
+                           : follows == ClockFollows::Service    ? tr("%1 (service)").arg(name)
+                                                                 : name;
+        out.push_back(QVariantMap{{QStringLiteral("value"), timer_choice(follows, name)}, {QStringLiteral("label"), label}});
+    };
+    add(ClockFollows::ServiceStart, {});
+    // A name once, however many services have a timer called that: the clock
+    // finds the open one's.
+    for (const auto follows : {ClockFollows::Service, ClockFollows::Library}) {
+        if (timers_) {
+            for (const auto& timer : timers_->timers()) {
+                if (timer.service_id.has_value() == (follows == ClockFollows::Service) && !timer.name.empty()) {
+                    add(follows, QString::fromStdString(timer.name));
+                }
+            }
+        }
+    }
+    const auto own = clockTimer();
+    if (const auto slash = own.indexOf(QLatin1Char('/')); slash >= 0 && slash + 1 < own.size()) {
+        add(canvas::clock_follows_from_string(own.first(slash).toStdString()), own.sliced(slash + 1));
+    }
+    return out;
+}
+
+QString SlideObjectsSession::followTimer(const QString& timer)
+{
+    const auto slash = timer.indexOf(QLatin1Char('/'));
+    beginGesture();
+    auto why = setSelectedProperty(QStringLiteral("clock_follows"), slash < 0 ? timer : timer.first(slash));
+    if (why.isEmpty()) {
+        why = setSelectedProperty(QStringLiteral("clock_timer_name"),
+                                  slash < 0 ? QString() : timer.sliced(slash + 1));
+    }
+    endGesture();
+    return why;
+}
+
+void SlideObjectsSession::set_timers(std::shared_ptr<const session::TimerBoard> timers)
+{
+    timers_ = std::move(timers);
+    emit clockTimersChanged();
 }
 
 QVariantMap SlideObjectsSession::selection() const
@@ -361,7 +470,7 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
                 canvas::indicator_look(*obj));
             text = scene::format_indicator_markup(items, obj->indicator_gap);
         } else if (obj->type == freeform::ObjectType::Clock) {
-            text = clockText(obj->clock_24h, obj->clock_seconds).toStdString();
+            text = clock_text(*obj).toStdString();
         } else if (obj->type == freeform::ObjectType::Text && obj->cue_linked && doc.line_control
                    && deck) {
             auto resolved = freeform::resolved_object_text(doc, *deck, slide_index, *obj,

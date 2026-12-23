@@ -46,6 +46,7 @@
 #include "test_wait.hpp"
 #include "wav_fixture.hpp"
 #include "theme_controller.hpp"
+#include "timers_controller.hpp"
 #include "qvariant_json.hpp"
 #include "tools_controller.hpp"
 #include "convert_controller.hpp"
@@ -62,6 +63,7 @@
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/model/signage_program.hpp>
@@ -838,6 +840,43 @@ auto deck_mocker()
     };
 }
 
+/// Three timers in the open service: one over its limit, one as it was made
+/// and one part way; and two of the library's.
+void add_timers(SessionFacade& facade, const Library& lib)
+{
+    using seventhslide::model::Timer;
+    using seventhslide::model::TimerKind;
+    std::vector<Timer> timers{
+        {.service_id = lib.service, .name = "Welcome", .kind = TimerKind::Elapsed, .limit_s = 180},
+        {.service_id = lib.service, .name = "Sermon", .length_s = 2100},
+        {.service_id = lib.service, .name = "Offering", .kind = TimerKind::Elapsed, .limit_s = 480},
+        // Not one to a time of day: it would never hold still.
+        {.name = "Doors", .length_s = 1800},
+        {.name = "Rehearsal", .kind = TimerKind::Elapsed},
+    };
+    seventhslide::db::TimerRepository repo(*facade.open_library().database());
+    for (auto& timer : timers) {
+        (void)repo.create(timer);
+    }
+    facade.timers()->refresh();
+    // By clocks turned by hand: the two run for as long as they are to show,
+    // and stop.
+    auto clocks = std::make_shared<seventhslide::app::TimersController::Clocks>(QDateTime::currentDateTime(), 0);
+    facade.timers()->set_clocks([clocks] { return *clocks; });
+    const auto pass = [&](int seconds) {
+        clocks->now = clocks->now.addSecs(seconds);
+        clocks->since_boot_ms += std::int64_t{seconds} * 1000;
+    };
+    REQUIRE(facade.timers()->start(timers[2].uid));
+    pass(164);
+    REQUIRE(facade.timers()->start(timers[0].uid));
+    pass(220);
+    for (const int ran : {0, 2}) {
+        REQUIRE(facade.timers()->pause(timers[ran].uid));
+    }
+    facade.timers()->serviceList()->pick(QString::fromStdString(timers[2].uid));
+}
+
 /// The operator window: the Library's tabs, the panels and their menus.
 std::vector<Scene> main_window_scenes()
 {
@@ -1130,6 +1169,28 @@ std::vector<Scene> main_window_scenes()
                  }});
     s.push_back({"main_library_hidden", [](F&, OperatorUi& ui, const L&) {
                      ui.dock_layout()->setShown(QStringLiteral("library"), false);
+                 }});
+    // The Timers: one over, one as it was made, one part way. None runs, so the
+    // shot holds still.
+    s.push_back({"main_timers", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_timers(facade, lib);
+                     ui.dock_layout()->setShown(QStringLiteral("mixer"), false);
+                     ui.dock_layout()->setShown(QStringLiteral("timers"), true);
+                 }});
+    // As it stands with the Audio Mixer over it.
+    s.push_back({"main_timers_mixer", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_timers(facade, lib);
+                     ui.dock_layout()->setShown(QStringLiteral("timers"), true);
+                 }});
+    s.push_back({"main_timers_global", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_timers(facade, lib);
+                     facade.timers()->setShownTab(QStringLiteral("global"));
+                     ui.dock_layout()->setShown(QStringLiteral("mixer"), false);
+                     ui.dock_layout()->setShown(QStringLiteral("timers"), true);
+                 }});
+    s.push_back({"main_timers_empty", [](F&, OperatorUi& ui, const L&) {
+                     ui.dock_layout()->setShown(QStringLiteral("mixer"), false);
+                     ui.dock_layout()->setShown(QStringLiteral("timers"), true);
                  }});
     s.push_back({"main_service_collapsed", [](F&, OperatorUi& ui, const L&) {
                      ui.dock_layout()->setCollapsed(QStringLiteral("service"), true);
@@ -1840,6 +1901,15 @@ std::vector<Scene> service_scenes()
                      call(component(ui, "ServiceSettingsDialog"), "openDialog",
                           QStringLiteral("themes"));
                  }});
+    s.push_back({"service_settings_timers", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_timers(facade, lib);
+                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
+                          QStringLiteral("timers"));
+                 }});
+    s.push_back({"service_settings_timers_empty", [](F&, OperatorUi& ui, const L&) {
+                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
+                          QStringLiteral("timers"));
+                 }});
     s.push_back({"service_settings_export", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServiceSettingsDialog"), "openDialog",
                           QStringLiteral("export"));
@@ -2484,6 +2554,11 @@ std::vector<Scene> settings_scenes()
                      REQUIRE(QTest::qWaitFor(
                          [&] { return !state->property("address").toString().isEmpty(); }, 5000));
                  }});
+    // The library's own timers.
+    s.push_back({"settings_timers_open", [](F& facade, OperatorUi& ui, const L& lib) {
+                     add_timers(facade, lib);
+                     call(component(ui, "AppSettingsDialog"), "openPage", QStringLiteral("timers"));
+                 }});
     // Rows opened in place: a stack with what it receives and a Preview, and
     // a Bible.
     s.push_back({"settings_stacks_open", [](F& facade, OperatorUi& ui, const L&) {
@@ -3027,6 +3102,22 @@ std::vector<Scene> freeform_editor_scenes()
                      REQUIRE(fe->objects()
                                  ->setSelectedProperty(QStringLiteral("video_start"), QStringLiteral("on_click"))
                                  .isEmpty());
+                 }});
+    // A clock that counts down to the service: what it follows and what it
+    // does at zero.
+    s.push_back({"freeform_clock_countdown", [](F& facade, OperatorUi& ui, const L& lib) {
+                     auto* fe = facade.slideEdit();
+                     REQUIRE(facade.library()->updateService(lib.service, {{QStringLiteral("at"), QString()}}).isEmpty());
+                     REQUIRE(fe->openFreeform(lib.freeform));
+                     auto* objects = fe->objects();
+                     REQUIRE(objects->insert(QStringLiteral("clock")).isEmpty());
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_mode"), QStringLiteral("timer"))
+                                 .isEmpty());
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_at_end"),
+                                                          QStringLiteral("keep_counting"))
+                                 .isEmpty());
+                     set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
+                         QVariantMap{{QStringLiteral("geometry"), true}});
                  }});
     s.push_back({"freeform_drawn", [](F& facade, OperatorUi&, const L& lib) {
                      auto* fe = facade.slideEdit();

@@ -113,14 +113,14 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
 
     open_layout_menu(ui);
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Library")));
-    CHECK(layout->hidden() == QStringList{QStringLiteral("library")});
+    CHECK(layout->hidden() == QStringList{QStringLiteral("library"), QStringLiteral("timers")});
     CHECK_FALSE(library->isVisible());
     // The Service takes the whole column.
     CHECK(service->height() > shared);
 
     // The menu stays open for the next panel; Reset layout puts all back.
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Reset layout")));
-    CHECK(layout->hidden().isEmpty());
+    CHECK(layout->hidden() == QStringList{QStringLiteral("timers")});
     CHECK(library->isVisible());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -158,7 +158,7 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
         click(ui.window(), centre_of(choice("Horizontal")));
         CHECK(layout->horizontal() == QStringList{QString::fromUtf8(id)});
         CHECK(QRectF(panel->position(), panel->size()) == where);
-        CHECK(layout->hidden().isEmpty());
+        CHECK(layout->hidden() == QStringList{QStringLiteral("timers")});
         REQUIRE(choice("Vertical") != nullptr);
         click(ui.window(), centre_of(choice("Vertical")));
         CHECK(layout->horizontal().isEmpty());
@@ -189,7 +189,7 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
                            .value<QQuickItem*>();
     tap({qRound(rows->mapToScene(QPointF(rows->width() - 14, 0)).x()),
          layout_menu_item(ui, QStringLiteral("Outputs")).y()});
-    CHECK(layout->hidden().isEmpty());
+    CHECK(layout->hidden() == QStringList{QStringLiteral("timers")});
     QTest::qWait(300);  // past the 200 ms the submenu waits before closing
     REQUIRE(choice("Horizontal") != nullptr);
     tap(centre_of(choice("Horizontal")));
@@ -200,7 +200,7 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
     // A click on the row itself still hides the panel.
     open_layout_menu(ui);
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Outputs")));
-    CHECK(layout->hidden() == QStringList{QStringLiteral("outputs")});
+    CHECK(layout->hidden() == QStringList{QStringLiteral("outputs"), QStringLiteral("timers")});
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -375,7 +375,7 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
     const QPoint upper_library =
         library->mapToScene(QPointF(library->width() / 2, library->height() / 4)).toPoint();
     drag(ui.window(), title_of(ui, QStringLiteral("outputs"), title), upper_library);
-    CHECK(layout->state().describe() == "row(column(service,outputs,library),controller,mixer)");
+    CHECK(layout->state().describe() == "row(column(service,outputs,library),controller,column(mixer,timers:hidden))");
     CHECK(layout->collapsed().isEmpty());
     CHECK(outputs->x() == 0);
     INFO(ui.warnings());
@@ -407,7 +407,7 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
                            .toPoint();
     drag(ui.window(), title_of(ui, QStringLiteral("mixer"), QStringLiteral("Audio Mixer")), low);
     CHECK(layout->state().describe()
-          == "row(column(service,library),column(controller,mixer),outputs)");
+          == "row(column(service,library),column(controller,mixer),column(outputs,timers:hidden))");
     CHECK(mixer->x() == controller->x());
     CHECK(mixer->width() == controller->width());
     CHECK(mixer->y() == controller->height() + 1);
@@ -418,7 +418,7 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
     drag(ui.window(), title_of(ui, QStringLiteral("mixer"), QStringLiteral("Audio Mixer")),
          right_of_library);
     CHECK(layout->state().describe()
-          == "row(column(service,row(library,mixer)),controller,outputs)");
+          == "row(column(service,row(library,mixer)),controller,column(outputs,timers:hidden))");
     CHECK(mixer->y() == library->y());
     CHECK(mixer->x() == library->x() + library->width() + 1);
     CHECK(mixer->x() + mixer->width() == service->width());

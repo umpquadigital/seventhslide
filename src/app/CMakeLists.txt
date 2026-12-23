@@ -77,6 +77,9 @@ set(SEVENTHSLIDE_APP_SOURCES
     media_library.cpp
     file_importer.cpp
     tool_jobs.cpp
+    timer_fields.cpp
+    timer_list_model.cpp
+    timers_controller.cpp
     tools_controller.cpp
     convert_text.cpp
     date_text.cpp

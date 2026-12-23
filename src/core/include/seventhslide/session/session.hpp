@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -405,6 +406,14 @@ public:
 
     [[nodiscard]] bool has_build() const noexcept;
 
+    /// The timers its frames' clocks read from here on (null for none).
+    /// Every frame gets the latest, a frozen one's too, so a held clock is
+    /// not left counting a timer since stopped.
+    void set_clock_timers(std::shared_ptr<const scene::ClockTimers> timers) noexcept
+    {
+        clock_timers_ = std::move(timers);
+    }
+
     /// What every output shows: its stacks composited, blank and freeze
     /// applied. One frame per output, an empty one when nothing is live.
     [[nodiscard]] std::vector<scene::SceneFrame> scene_frames() const;
@@ -577,6 +586,7 @@ private:
     /// By stack id.
     std::map<std::string, StackDisplay, std::less<>> stack_display_;
 
+    std::shared_ptr<const scene::ClockTimers> clock_timers_;
     std::optional<std::int64_t> service_id_;
     theme::OutputThemeMap service_themes_;
     nlohmann::json service_audio_fades_ = nlohmann::json::object();

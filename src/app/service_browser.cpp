@@ -3,6 +3,7 @@
 #include "list_model_replace.hpp"
 
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QCollator>
@@ -21,12 +22,6 @@
 namespace seventhslide::app {
 
 namespace {
-
-/// ``iso`` (``yyyy-MM-ddTHH:mm:ss``) as a date-time; invalid when empty.
-QDateTime when(const std::string& iso)
-{
-    return QDateTime::fromString(QString::fromStdString(iso), QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
-}
 
 /// ``s`` carries ``tag``, by the rule that counts tags (service_tag_counts),
 /// so a tag lists the services its count counted.
@@ -265,7 +260,7 @@ void ServiceBrowser::rebuild(Rebuild what)
         std::vector<Shown> shown;
         for (const auto& s : all) {
             if (s.id && has_every_tag(s) && matches(s, query)) {
-                shown.push_back({&s, when(s.service_at), QString::fromStdString(s.name)});
+                shown.push_back({&s, db::service_date(s.service_at), QString::fromStdString(s.name)});
             }
         }
         // By day (newest first unless ascending), earliest time first within

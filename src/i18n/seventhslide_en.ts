@@ -150,6 +150,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%Ln timer(s)</source>
+        <translation>
+            <numerusform>%Ln timer</numerusform>
+            <numerusform>%Ln timers</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%Ln item(s)</source>
         <translation>
             <numerusform>%Ln item</numerusform>
@@ -548,6 +555,16 @@
         <translation>
             <numerusform>%n file the program uses is not on this computer yet: the machine passes over what uses it until it is sent with the program.</numerusform>
             <numerusform>%n files the program uses are not on this computer yet: the machine passes over what uses them until they are sent with it.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>seventhslide::app::TimersController</name>
+    <message numerus="yes">
+        <source>%1 and %n more</source>
+        <translation>
+            <numerusform>%1 and %n more</numerusform>
+            <numerusform>%1 and %n more</numerusform>
         </translation>
     </message>
 </context>

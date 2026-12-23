@@ -192,6 +192,8 @@ ALLOWED = {
     "test_ui_stack_drop.cpp": (650, 0, "settles after clicks, keys and drags, its own and the click "
                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                        "draw"),
+    "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
+                                   "ui_test_helpers.hpp)"),
     "test_ui_unified_controls.cpp": (170, 0, "settles after clicks, keys and drags, its own and the "
                                              "click and drag helpers' (ui_test_helpers.hpp), and a "
                                              "window let draw"),

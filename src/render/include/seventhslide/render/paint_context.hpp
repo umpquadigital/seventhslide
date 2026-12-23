@@ -6,6 +6,7 @@
 // Qt's own fonts, skips images and draws every element live.
 
 #include "seventhslide/render/source_frames.hpp"
+#include "seventhslide/scene/clock_timers.hpp"
 
 #include <QDateTime>
 #include <QImage>
@@ -44,6 +45,10 @@ struct PaintContext {
     /// frame being painted (``video_clock_of`` that frame in
     /// ``source_frames``; the compositor sets it for each frame it paints).
     const SourceClock* video_clock = nullptr;
+    /// What a clock that follows a timer reads: the timers of the frame being
+    /// painted (``SceneFrame::clock_timers``, set with ``video_clock``). Null
+    /// has it show a sample.
+    const scene::ClockTimers* clock_timers = nullptr;
     /// Rasters of elements already drawn, reused while they are unchanged.
     /// Null draws every element live.
     ElementRasterCache* rasters = nullptr;

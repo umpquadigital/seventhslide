@@ -8334,7 +8334,7 @@ TEST_CASE("Computers that delete nothing and change no list of words agree, what
     options.word_lists = false;
     options.steps = 60;
     options.holders = 6;
-    for (const unsigned seed : {9U, 14U}) {
+    for (const unsigned seed : {1U, 9U}) {
         CAPTURE(seed);
         const auto run = run_order_seed(seed, options);
         CHECK(run.counts.split_fields > 0);

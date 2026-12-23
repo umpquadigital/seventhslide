@@ -38,16 +38,17 @@ namespace {
     return a.source == b.source && a.url == b.url && a.loop == b.loop && a.area == b.area;
 }
 
-/// ``a`` and ``b`` differ at most in freeze, the video's playback clock and
-/// the stacks below. The first two do not change what paints, so a playing
-/// video or a freeze toggle is not new content; the stacks below are layers
-/// of their own (the top stack's layer is the output's whole frame).
+/// ``a`` and ``b`` differ at most in freeze, the video's playback clock, the
+/// timers its clocks read and the stacks below. The first three are not new
+/// content: a playing video, a timer started and a freeze toggle fade nothing.
+/// The stacks below are layers of their own (the top stack's layer is the
+/// output's whole frame).
 [[nodiscard]] bool paints_same(const scene::SceneFrame& a, const scene::SceneFrame& b)
 {
     [[maybe_unused]] const auto& [output_id, output_name, canvas_width, canvas_height, mode,
                                   slide_index, stack_id, transition_key, is_blank, is_frozen,
                                   background, text, overlay, objects, image, video, web, live,
-                                  media_stand_in, stacked_below, content_transition,
+                                  media_stand_in, stacked_below, clock_timers, content_transition,
                                   builds_end_ms, background_transition] = a;
     const bool videos_same = a.video.has_value() == b.video.has_value()
                              && (!a.video || same_video(*a.video, *b.video));

@@ -510,6 +510,7 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
         using seventhslide::app::LibraryController;
         QSignalSpy created(&library, &LibraryController::serviceCreated);
         QSignalSpy changed(&library, &LibraryController::serviceChanged);
+        QSignalSpy dated(&library, &LibraryController::serviceDateChanged);
         QSignalSpy deleted(&library, &LibraryController::serviceDeleted);
         const auto svc = library.createService(QStringLiteral("Easter"));
         REQUIRE(svc > 0);
@@ -523,6 +524,7 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
         CHECK(library.updateService(svc, {{QStringLiteral("tags"), QStringList{QStringLiteral("Easter")}}}).isEmpty());
         CHECK(library.updateService(svc, {{QStringLiteral("at"), QStringLiteral("2026-04-05T10:00:00")}}).isEmpty());
         CHECK(changed.count() == 3);
+        CHECK(dated.count() == 1);
 
         CHECK(library.deleteService(svc).isEmpty());
         REQUIRE(deleted.count() == 1);
