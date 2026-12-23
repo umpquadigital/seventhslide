@@ -216,7 +216,6 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_rich_text.cpp
         test_scene_builder.cpp
         test_section_labels.cpp
-        test_scene_dump.cpp
         test_scene_frame.cpp
         test_schema.cpp
         test_section_play.cpp
@@ -263,8 +262,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
 )
 
 # render, audio and stream: painters, outputs, sinks, players. The stream
-# tests' receiver reads through FFmpeg, as OBS would; test_render_smoke.cpp
-# draws as the render_smoke tool does.
+# tests' receiver reads through FFmpeg, as OBS would.
 seventhslide_add_tests(media
     LIBS SeventhSlide::render SeventhSlide::audio SeventhSlide::stream SeventhSlide::devsupport
          SeventhSlide::ffmpeg
@@ -304,7 +302,6 @@ seventhslide_add_tests(media
         test_virtual_camera.cpp
         test_web_painter.cpp
 )
-target_include_directories(seventhslide_tests_media PRIVATE ${CMAKE_SOURCE_DIR}/src/tools/render_smoke)
 # test_picture_texture.cpp drives the window's texture through QRhi, in Qt's
 # GuiPrivate.
 if(TARGET Qt6::GuiPrivate)

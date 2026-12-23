@@ -1,7 +1,7 @@
 #pragma once
 
-// The flat style keys: a compact way for tests, fixtures and developer tools to
-// describe an output's body boxes (``box_x``, ``width_px``, ``font_size``,
+// The flat style keys: a compact way for tests and fixtures to describe an
+// output's body boxes (``box_x``, ``width_px``, ``font_size``,
 // ``bible_text_box_x``, ``video_area_x``, ``show_lyrics``, ...). The app reads
 // element models only; nothing here ships in it.
 
@@ -23,7 +23,7 @@ namespace seventhslide::devsupport {
 /// Give ``oc`` a theme of every kind described by ``flat``, and defaults
 /// naming them. Each text theme holds only its own kind's contexts of the
 /// design, as a stored theme does. The flat keys stay on every theme, so a
-/// tool that adds more later describes the same look. No-op when ``oc``
+/// test that adds more later describes the same look. No-op when ``oc``
 /// already has any theme.
 void install_flat_style(model::OutputConfig& oc, const nlohmann::json& flat);
 

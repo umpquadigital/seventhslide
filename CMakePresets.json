@@ -40,11 +40,7 @@
     {
       "name": "linux-ci",
       "displayName": "Linux CI (Release, warnings are errors)",
-      "description": "With the developer CLIs in src/tools, so CI compiles them and clang-tidy checks them.",
-      "inherits": ["ci", "linux"],
-      "cacheVariables": {
-        "SEVENTHSLIDE_BUILD_TOOLS": "ON"
-      }
+      "inherits": ["ci", "linux"]
     },
     {
       "name": "linux-asan",

@@ -133,7 +133,6 @@ a clean shell.
 | --------------------------------- | ------- | ----------- |
 | `SEVENTHSLIDE_BUILD_APP`          | `ON`    | Build the application. When off, only the test programs that don't need it are built |
 | `SEVENTHSLIDE_BUILD_TESTS`        | `ON`    | Build the tests |
-| `SEVENTHSLIDE_BUILD_TOOLS`        | `OFF`   | Build the developer CLIs in `src/tools` |
 | `SEVENTHSLIDE_WARNINGS_AS_ERRORS` | `OFF`   | Treat warnings as errors (on in the `-ci` presets) |
 | `SEVENTHSLIDE_WEBENGINE`          | `ON`    | Use Qt WebEngine if installed |
 | `SEVENTHSLIDE_REQUIRE_WEBENGINE`  | `OFF`   | Fail configure without Qt WebEngine |

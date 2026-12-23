@@ -36,9 +36,9 @@ DOCS = {"README.md", "OFL.txt"}
 # build the name, so a test that stops iterating stops vouching for them.
 MANIFESTS = {
     "oracle/manifest.json": [
-        # Also test_scene_dump.cpp, test_slide_builder.cpp and the render-smoke tool.
+        # Also test_slide_builder.cpp and test_render_smoke.cpp.
         ("oracle/{}.json", "tests/test_session.cpp", '(id + ".json")'),
-        # The goldens: what the render-smoke tool writes and the test compares.
+        # The goldens: what the test compares, and writes when asked to.
         ("render_smoke/{}_line0.png", "tests/test_render_smoke.cpp", '(id + "_line0.png")'),
     ],
 }

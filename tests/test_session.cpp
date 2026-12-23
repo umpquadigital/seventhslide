@@ -92,12 +92,7 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
                 == oracle.at("player").at("all_lines").get<std::vector<std::string>>());
 
         const auto& rt = session.focused_stack().program.last_build().outputs.at(0);
-        const auto& out = session.outputs()[0];
         const auto serialized = serialize_output_layout(
-            out.name,
-            out.canvas_width,
-            out.canvas_height,
-            rt.theme,
             rt.layout,
             overlay_nonempty_flags(rt),
             bg_override_present_flags(rt),

@@ -21,8 +21,7 @@ src/
   signage/     seventhslide --signage
   app/         the Qt application: SessionFacade, controllers, list models
   ui/          the operator UI (QML)
-  tools/       developer CLIs (layout_dump, render_smoke, render_song)
-  devsupport/  code shared by tests and tools; never linked into the app
+  devsupport/  code shared by the tests; never linked into the app
 tests/         Catch2 tests; tests/remote_web holds the browser tests
 fixtures/      test inputs and golden outputs
 tools/         CI checks and release scripts

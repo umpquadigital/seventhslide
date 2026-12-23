@@ -8,8 +8,8 @@ the same tier are independent of each other.
 
     python3 tools/core_layers.py        # exit 1 and list each wrong include
 
-Core must not include src/devsupport either (that library is for tests and
-tools only).
+Core must not include src/devsupport either (that library is for tests
+only).
 """
 
 # The `str | None` annotations on macOS's own Python 3.9 too.
