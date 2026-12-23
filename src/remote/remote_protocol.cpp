@@ -200,11 +200,6 @@ const std::vector<CommandSpec>& command_table()
     return table;
 }
 
-const CommandSpec& command_spec(Command command)
-{
-    return command_table().at(static_cast<std::size_t>(command));
-}
-
 const CommandSpec* find_command(std::string_view name)
 {
     return util::find_by(command_table(), name, &CommandSpec::name);

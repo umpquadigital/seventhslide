@@ -70,7 +70,8 @@ public:
                                        const nlohmann::json& args,
                                        View& view) override
     {
-        invoked.emplace_back(seventhslide::remote::protocol::command_spec(command).name);
+        const auto& table = seventhslide::remote::protocol::command_table();
+        invoked.emplace_back(table.at(static_cast<std::size_t>(command)).name);
         if (command == seventhslide::remote::Command::SetFocusedStackId) {
             view.stack = args.at("stackId").get<std::string>();
             return CommandResult::good();
