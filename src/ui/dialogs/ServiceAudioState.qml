@@ -7,21 +7,20 @@ import "../js/Fades.js" as Fades
 QtObject {
     id: state
 
-    /// What the service sets, by output id ({"<output id>": {fade_in_ms,
-    /// ...}}, only the fields each sets: LibraryController.serviceDetails'
-    /// audioFades).
-    property var saved: ({})
+    /// ``fadesSet`` when the window opened, to tell whether it changed.
+    property string loaded: ""
     /// As typed (js/Fades.js), by output id: each "" to follow that output's
     /// own. An output not here has all of them "".
     property var draft: ({})
 
-    /// Start again from ``set`` (by output id, as ``saved``).
+    /// Start again from ``set``, what the service sets, by output id
+    /// (LibraryController.serviceDetails' audioFades).
     function load(set) {
-        state.saved = set || {}
         const typed = {}
-        for (const id in state.saved)
-            typed[id] = Fades.typed(state.saved[id])
+        for (const id in set)
+            typed[id] = Fades.typed(set[id])
         state.draft = typed
+        state.loaded = JSON.stringify(state.fadesSet())
     }
 
     /// Output ``outputId``'s fields, all of them, as typed.
@@ -50,17 +49,8 @@ QtObject {
         return out
     }
 
-    /// ``o`` as JSON, its keys (and its objects') in order, to compare.
-    function canon(o) {
-        if (o === null || typeof o !== "object")
-            return JSON.stringify(o)
-        return "{" + Object.keys(o).sort().map(function (k) {
-            return JSON.stringify(k) + ":" + state.canon(o[k])
-        }).join(",") + "}"
-    }
-
     /// Whether anything differs from what was opened.
     function hasChanges() {
-        return state.canon(state.fadesSet()) !== state.canon(state.saved)
+        return JSON.stringify(state.fadesSet()) !== state.loaded
     }
 }
