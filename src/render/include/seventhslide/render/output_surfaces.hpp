@@ -140,10 +140,6 @@ public:
     void prefetch_static_urls(const std::vector<std::string>& urls, int edge);
 
     void set_static_root(std::filesystem::path root);
-    [[nodiscard]] const std::filesystem::path& static_root() const noexcept
-    {
-        return static_root_;
-    }
     /// Pictures arrived: every output drawn without one of them draws again.
     void forget_missing_pictures(const std::vector<std::string>& urls);
     void set_background_video_frame(QImage frame);
@@ -211,7 +207,6 @@ private:
     /// Each provider's pictures, and all of them together.
     std::map<std::string, SourceFrames, std::less<>> provided_frames_;
     SourceFrames last_source_frames_;
-    std::filesystem::path static_root_;
     /// Every output's presenter draws pictures from this one cache, so a
     /// picture shown on several is decoded once.
     std::shared_ptr<BackgroundImageCache> pictures_ = std::make_shared<BackgroundImageCache>();
