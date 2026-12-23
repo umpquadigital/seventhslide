@@ -18,7 +18,6 @@ RowLayout {
     visible: seekRow.well.mediaControls
 
     Text {
-        id: positionLabel
         Layout.preferredWidth: Math.max(40, implicitWidth)
         horizontalAlignment: Text.AlignRight
         text: seekRow.well.formatMediaClock(

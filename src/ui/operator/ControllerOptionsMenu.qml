@@ -60,7 +60,6 @@ AppMenu {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 DialogField {
-                    id: intervalField
                     width: 48
                     horizontalAlignment: TextInput.AlignHCenter
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -90,7 +89,6 @@ AppMenu {
 
     // "Clear stack" acts on the focused stack.
     Column {
-        id: menuStacks
         width: parent.width
         visible: ctrlMenu.column.stackTabsVisible
         spacing: 0

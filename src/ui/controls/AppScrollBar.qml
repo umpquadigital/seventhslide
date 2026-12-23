@@ -187,7 +187,6 @@ ScrollBar {
         visible: control.barShown
 
         Rectangle {
-            id: thumb
             radius: Style.radius
             color: (barDrag.pressed || barDrag.overThumb) ? Style.scrollThumbHover
                                                           : Style.scrollThumb

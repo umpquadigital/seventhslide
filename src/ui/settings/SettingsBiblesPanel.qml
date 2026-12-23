@@ -100,7 +100,6 @@ Item {
             Layout.topMargin: -4
 
             WellPane {
-                id: listPane
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // The columns' names are the well's bar.

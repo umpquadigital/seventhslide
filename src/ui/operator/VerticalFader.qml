@@ -64,7 +64,6 @@ Item {
     }
 
     Rectangle {
-        id: handle
         y: fader.handleY
         width: fader.width
         height: fader.handleHeight

@@ -194,7 +194,6 @@ Item {
 
                     // Always shown, at the width reserved for DemiBold.
                     Text {
-                        id: tabName
                         anchors.verticalCenter: parent.verticalCenter
                         width: stripWrap.nameWidth(stackTab.modelData)
                         text: Stacks.displayName(stackTab.modelData)

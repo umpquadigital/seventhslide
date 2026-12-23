@@ -195,14 +195,12 @@ Rectangle {
         spacing: 10
 
         RowLayout {
-            id: ctrlHeader
             Layout.fillWidth: true
             Layout.preferredHeight: 26
             spacing: 8
 
             // Sized to its text; the stack strip takes the slack.
             Text {
-                id: ctrlTitle
                 text: qsTr("Controller")
                 color: Style.textBright
                 font.pixelSize: Style.fontUi
@@ -235,7 +233,6 @@ Rectangle {
             // Auto-advance; in a signage program, Run schedule in its place:
             // its schedule says what advances.
             AppButton {
-                id: advanceChip
                 visible: !root.scheduled
                 size: "compact"
                 label: qsTr("Auto")

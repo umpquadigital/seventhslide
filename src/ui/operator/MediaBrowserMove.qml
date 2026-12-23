@@ -472,7 +472,6 @@ MediaBrowserActions {
     }
 
     Timer {
-        id: dragScrollTimer
         interval: 16
         repeat: true
         running: root.dragging && root.dragScrollDir !== 0
