@@ -6,7 +6,6 @@
 
 #include <QColor>
 #include <QHash>
-#include <QList>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextBlockFormat>
@@ -47,8 +46,7 @@ const QColor k_break_fg(0x88, 0x88, 0x88);
 // Room for a ~10px chord label + a small gap above the lyric. First-block
 // topMargin is ignored by QTextDocument; the editor uses extra topPadding.
 constexpr int k_chord_top_margin = 14;
-constexpr qreal k_plain_line_height = 118.0;
-constexpr qreal k_chord_line_height = 118.0;
+constexpr qreal k_line_height = 118.0;
 
 [[nodiscard]] QString chord_color_hex(const QString& chord)
 {
@@ -83,9 +81,6 @@ constexpr qreal k_chord_line_height = 118.0;
 
 [[nodiscard]] QString chord_of(const QTextCharFormat& fmt)
 {
-    if (!fmt.hasProperty(k_chord_prop)) {
-        return {};
-    }
     return fmt.stringProperty(k_chord_prop).trimmed();
 }
 
@@ -111,18 +106,10 @@ constexpr qreal k_chord_line_height = 118.0;
     if (fmt.hasProperty(k_size_pct_prop)) {
         st.size_pct = fmt.intProperty(k_size_pct_prop);
     }
-    if (fmt.hasProperty(k_color_prop)) {
-        st.color = fmt.stringProperty(k_color_prop).toStdString();
-    }
-    if (fmt.hasProperty(k_font_family_prop)) {
-        st.font_family = fmt.stringProperty(k_font_family_prop).toStdString();
-    }
-    if (fmt.hasProperty(k_rise_pct_prop)) {
-        st.baseline_rise_pct = fmt.intProperty(k_rise_pct_prop);
-    }
-    if (fmt.hasProperty(k_gap_pct_prop)) {
-        st.margin_right_pct = fmt.intProperty(k_gap_pct_prop);
-    }
+    st.color = fmt.stringProperty(k_color_prop).toStdString();
+    st.font_family = fmt.stringProperty(k_font_family_prop).toStdString();
+    st.baseline_rise_pct = fmt.intProperty(k_rise_pct_prop);
+    st.margin_right_pct = fmt.intProperty(k_gap_pct_prop);
     st.margin_for_space = fmt.boolProperty(k_gap_space_prop);
     return st;
 }
@@ -481,14 +468,8 @@ QString plain_lyric_preview(const QString& markup)
     lines.reserve(raw_lines.size());
     for (QString line : raw_lines) {
         int b = 0;
-        while (b < line.size()) {
-            const QChar c = line[b];
-            if (c == QLatin1Char(' ') || c == QLatin1Char('\t') || c == QChar(0x200B)
-                || c == QChar::Nbsp) {
-                ++b;
-                continue;
-            }
-            break;
+        while (b < line.size() && (line[b] == u' ' || line[b] == u'\t' || line[b] == QChar::Nbsp)) {
+            ++b;
         }
         line = line.mid(b);
         while (line.endsWith(QLatin1Char(' ')) || line.endsWith(QLatin1Char('\t'))) {
@@ -498,12 +479,6 @@ QString plain_lyric_preview(const QString& markup)
             continue;
         }
         lines.push_back(line);
-    }
-    while (!lines.isEmpty() && lines.back().isEmpty()) {
-        lines.removeLast();
-    }
-    while (!lines.isEmpty() && lines.front().isEmpty()) {
-        lines.removeFirst();
     }
     return lines.join(QLatin1Char('\n'));
 }
@@ -813,6 +788,7 @@ void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
         const QTextBlockFormat had = block.blockFormat();
         QTextBlockFormat fmt;
         fmt.setAlignment(Qt::AlignLeft);
+        fmt.setLineHeight(k_line_height, QTextBlockFormat::ProportionalHeight);
         for (const int prop : {k_break_prop, k_line_format_prop}) {
             if (had.hasProperty(prop)) {
                 fmt.setProperty(prop, had.property(prop));
@@ -820,17 +796,14 @@ void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
         }
         if (is_break_block(block)) {
             fmt.setBackground(k_break_bg);
-            fmt.setLineHeight(k_plain_line_height, QTextBlockFormat::ProportionalHeight);
             fmt.setTopMargin(6);
             fmt.setBottomMargin(6);
         } else if (block_has_chord(block)) {
-            fmt.setLineHeight(k_chord_line_height, QTextBlockFormat::ProportionalHeight);
             // First-block topMargin is consumed by QTextDocument; QML adds
             // extra topPadding only when this first line itself has a chord.
             fmt.setTopMargin(first ? 0 : k_chord_top_margin);
             fmt.setBottomMargin(0);
         } else {
-            fmt.setLineHeight(k_plain_line_height, QTextBlockFormat::ProportionalHeight);
             fmt.setTopMargin(0);
             fmt.setBottomMargin(0);
         }
@@ -1002,20 +975,21 @@ QVariantList verse_chord_marks(const QTextDocument* doc)
         QString chord;
         bool bare = true;
     };
-    QList<Run> runs;
-    QString last;
-    int run_pos = -1;
-    int run_len = 0;
-    bool run_bare = true;
+    Run run;
 
-    auto flush = [&]() {
-        if (run_pos >= 0 && run_len > 0 && !last.isEmpty()) {
-            runs.push_back(Run{run_pos, run_len, last, run_bare});
+    const auto flush = [&] {
+        if (run.len > 0) {
+            QVariantMap row;
+            row.insert(QStringLiteral("chord"), run.chord);
+            row.insert(QStringLiteral("label"),
+                       QString::fromStdString(music::chord_label(run.chord.toStdString())));
+            row.insert(QStringLiteral("bare"), run.bare);
+            row.insert(QStringLiteral("color"), chord_color_hex(run.chord));
+            row.insert(QStringLiteral("position"), run.pos);
+            row.insert(QStringLiteral("length"), run.len);
+            out.push_back(row);
         }
-        run_pos = -1;
-        run_len = 0;
-        run_bare = true;
-        last.clear();
+        run = {};
     };
 
     for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
@@ -1039,30 +1013,15 @@ QVariantList verse_chord_marks(const QTextDocument* doc)
                 flush();
                 continue;
             }
-            if (chord == last && run_pos + run_len == frag.position()) {
-                run_len += frag.length();
-                run_bare = run_bare && bare;
+            if (chord == run.chord && run.pos + run.len == frag.position()) {
+                run.len += frag.length();
+                run.bare = run.bare && bare;
                 continue;
             }
             flush();
-            last = chord;
-            run_pos = frag.position();
-            run_len = frag.length();
-            run_bare = bare;
+            run = {frag.position(), frag.length(), chord, bare};
         }
         flush();
-    }
-
-    for (const Run& run : runs) {
-        QVariantMap row;
-        row.insert(QStringLiteral("chord"), run.chord);
-        row.insert(QStringLiteral("label"),
-                   QString::fromStdString(music::chord_label(run.chord.toStdString())));
-        row.insert(QStringLiteral("bare"), run.bare);
-        row.insert(QStringLiteral("color"), chord_color_hex(run.chord));
-        row.insert(QStringLiteral("position"), run.pos);
-        row.insert(QStringLiteral("length"), run.len);
-        out.push_back(row);
     }
     return out;
 }
