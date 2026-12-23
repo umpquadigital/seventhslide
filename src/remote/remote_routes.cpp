@@ -431,7 +431,7 @@ void RemoteServer::register_api_routes()
 bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
 {
     return http::host_is_local(request)
-           && (!cfg_.private_networks_only || http::is_private_address(request.remoteAddress()));
+           && http::is_private_address(request.remoteAddress());
 }
 
 bool RemoteServer::authorize(const QHttpServerRequest& request)

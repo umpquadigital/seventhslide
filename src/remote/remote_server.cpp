@@ -123,11 +123,7 @@ bool RemoteServer::start(const Config& cfg)
 
     // Every route checks the peer again (peer_allowed); this closes a
     // connection from elsewhere before QHttpServer reads any of it.
-    std::function<bool(const QHostAddress&)> admits = [](const QHostAddress&) { return true; };
-    if (cfg_.private_networks_only) {
-        admits = &http::is_private_address;
-    }
-    auto tcp = std::make_unique<Listener>(cfg_.limits.http, std::move(admits));
+    auto tcp = std::make_unique<Listener>(cfg_.limits.http, &http::is_private_address);
     if (!tcp->listen(QHostAddress::Any, cfg.port)) {
         last_error_ = tr("Could not listen on port %1: %2")
                           .arg(cfg.port)

@@ -75,10 +75,6 @@ public:
     struct Config {
         quint16 port = static_cast<quint16>(model::k_default_remote_port);
         QString pin;
-        /// Refuse clients outside RFC1918 / loopback / link-local. A church
-        /// projection system should not answer the open internet because a
-        /// router happened to forward a port.
-        bool private_networks_only = true;
         /// How long a device stays signed in after entering the PIN. When
         /// its token expires its socket closes too, and the PIN is asked
         /// for again.
@@ -188,8 +184,10 @@ private:
     /// once, on the first request.
     [[nodiscard]] QHttpServerResponse index_page();
     /// True when the request comes from a network the remote serves
-    /// (Config::private_networks_only), sent to this computer by a name of
-    /// its own (``http::host_is_local``). Every route checks it.
+    /// (``http::is_private_address``), sent to this computer by a name of
+    /// its own (``http::host_is_local``). Every route checks it: a church's
+    /// projection system does not answer the open internet because a router
+    /// happened to forward a port.
     [[nodiscard]] bool peer_allowed(const QHttpServerRequest& request) const;
     /// True when this request may read operator data: from a network the
     /// remote serves, not made by another site's page (``http::same_origin``),
