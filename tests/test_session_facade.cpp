@@ -1556,9 +1556,8 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
         REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
         facade.open_library().database()->exec("DROP TABLE verses");
         const auto found = facade.bibles()->resolveBibleRef(QStringLiteral("John 3:16"));
-        CHECK_FALSE(found.value(QStringLiteral("success")).toBool());
         // Said once, by the shell, and not again in place.
-        CHECK_FALSE(found.contains(QStringLiteral("message")));
+        CHECK(found == QVariantMap{{QStringLiteral("success"), false}});
         REQUIRE(errors.size() == 1);
         CHECK(errors.front() == QStringLiteral("The library could not do that."));
     }

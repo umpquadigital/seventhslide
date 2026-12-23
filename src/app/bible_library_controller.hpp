@@ -94,12 +94,11 @@ public:
     /// on this computer.
     Q_INVOKABLE bool selectBible(qint64 bible_id);
 
-    /// Resolve free-text ref (``John 3:16``) against the selected bible. On
-    /// success: updates browse selection + verse
-    /// list and returns {success, book, chapter, verse_start, verse_end, ref, ...}.
-    /// Empty / invalid refs clear the verse list and say why in "message". A
-    /// library that cannot be read answers {success: false} and says so by
-    /// ``errorOccurred``.
+    /// Resolve free-text ref (``John 3:16``) against the selected bible:
+    /// {success, verse_start, verse_end}. On success the browse selection and
+    /// the verse list follow it. An empty or invalid ref clears the verse list
+    /// and answers {success: false}; so does a library that cannot be read,
+    /// which ``errorOccurred`` tells of.
     Q_INVOKABLE QVariantMap resolveBibleRef(const QString& reference);
 
     /// The books of the selected bible to offer for the reference being

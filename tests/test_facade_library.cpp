@@ -361,8 +361,8 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
 
     auto hit = facade.bibles()->resolveBibleRef(QStringLiteral("John 3:16-17"));
     REQUIRE(hit.value(QStringLiteral("success")).toBool());
-    REQUIRE(hit.value(QStringLiteral("book")).toString() == QStringLiteral("John"));
-    REQUIRE(hit.value(QStringLiteral("chapter")).toInt() == 3);
+    REQUIRE(facade.bibles()->selectedBibleBook() == QStringLiteral("John"));
+    REQUIRE(facade.bibles()->selectedBibleChapter() == 3);
     REQUIRE(hit.value(QStringLiteral("verse_start")).toInt() == 16);
     REQUIRE(hit.value(QStringLiteral("verse_end")).toInt() == 17);
     REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
@@ -401,7 +401,7 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     // Single-chapter book: bare number is the verse.
     auto jude = facade.bibles()->resolveBibleRef(QStringLiteral("Jude 2"));
     REQUIRE(jude.value(QStringLiteral("success")).toBool());
-    REQUIRE(jude.value(QStringLiteral("chapter")).toInt() == 1);
+    REQUIRE(facade.bibles()->selectedBibleChapter() == 1);
     REQUIRE(jude.value(QStringLiteral("verse_start")).toInt() == 2);
 
     REQUIRE(facade.bibles()->renameBible(static_cast<qint64>(bible_id), QStringLiteral("Authorized")).isEmpty());
