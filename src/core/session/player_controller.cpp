@@ -5,15 +5,6 @@
 
 namespace seventhslide::session {
 
-int PlayerController::slide_for_line(const OutputNavState& oc, int line) noexcept
-{
-    if (oc.line_to_slide.empty() || line < 0
-        || line >= static_cast<int>(oc.line_to_slide.size())) {
-        return 0;
-    }
-    return oc.line_to_slide[static_cast<std::size_t>(line)];
-}
-
 const OutputNavState* PlayerController::find_output(std::string_view output_id) const noexcept
 {
     if (output_id.empty()) {
@@ -30,10 +21,7 @@ void PlayerController::set_line_cursor(int line_index)
 {
     line_cursor_ = line_index;
     for (auto& oc : outputs_) {
-        if (!oc.line_to_slide.empty() && line_index >= 0
-            && line_index < static_cast<int>(oc.line_to_slide.size())) {
-            oc.index = oc.line_to_slide[static_cast<std::size_t>(line_index)];
-        }
+        oc.index = slide_at(oc, line_index);
     }
 }
 
@@ -91,14 +79,14 @@ std::optional<int> PlayerController::find_next_change_line(int start, int direct
     std::vector<int> cur_slides;
     cur_slides.reserve(outputs_.size());
     for (const auto& oc : outputs_) {
-        cur_slides.push_back(slide_for_line(oc, start));
+        cur_slides.push_back(slide_at(oc, start));
     }
 
     int candidate = start + direction;
     while (candidate >= 0 && candidate < total_lines_) {
         bool changed = false;
         for (std::size_t i = 0; i < outputs_.size(); ++i) {
-            if (slide_for_line(outputs_[i], candidate) != cur_slides[i]) {
+            if (slide_at(outputs_[i], candidate) != cur_slides[i]) {
                 changed = true;
                 break;
             }
@@ -152,17 +140,12 @@ int PlayerController::step() const noexcept
 
 void PlayerController::move_to(int line, Arrive arrive)
 {
-    std::vector<int> was;
-    was.reserve(outputs_.size());
-    for (const auto& oc : outputs_) {
-        was.push_back(oc.index);
-    }
-    set_line_cursor(line);
-    for (std::size_t i = 0; i < outputs_.size(); ++i) {
-        auto& oc = outputs_[i];
+    line_cursor_ = line;
+    for (auto& oc : outputs_) {
+        const int was = std::exchange(oc.index, slide_at(oc, line));
         oc.within = false;
         oc.transition.reset();
-        if (oc.index == was[i]) {
+        if (oc.index == was) {
             // Its slide stays: as it was left, nothing playing again.
             oc.animate = false;
             continue;
@@ -265,15 +248,10 @@ bool PlayerController::jump_to_step(int line, int step)
         || step >= steps_at(line)) {
         return false;
     }
-    std::vector<int> was;
-    was.reserve(outputs_.size());
-    for (const auto& oc : outputs_) {
-        was.push_back(oc.index);
-    }
-    set_line_cursor(line);
-    for (std::size_t i = 0; i < outputs_.size(); ++i) {
-        auto& oc = outputs_[i];
-        oc.within = oc.index == was[i];
+    line_cursor_ = line;
+    for (auto& oc : outputs_) {
+        const int was = std::exchange(oc.index, slide_at(oc, line));
+        oc.within = oc.index == was;
         oc.step = std::min(step, steps_of(oc, oc.index) - 1);
         oc.animate = false;
         oc.transition.reset();
