@@ -79,9 +79,6 @@ json MachineHardware::to_json() const
 MachineHardware MachineHardware::from_json(const json& j)
 {
     MachineHardware out;
-    if (!j.is_object()) {
-        return out;
-    }
     if (const auto* list = list_in(j, "displays")) {
         for (const auto& d : *list) {
             if (out.displays.size() == k_most_listed) {

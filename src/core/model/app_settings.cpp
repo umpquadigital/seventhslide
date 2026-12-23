@@ -22,9 +22,6 @@ nlohmann::json AppSettings::to_json() const
 AppSettings AppSettings::from_json(const nlohmann::json& j)
 {
     AppSettings s;
-    if (!j.is_object()) {
-        return s;
-    }
     // The constants name string literals, so ``data()`` is NUL-terminated.
     s.organization_name = util::trim(json::str_or(j, k_setting_organization_name.data()));
     s.ccli_licence_number = util::trim(json::str_or(j, k_setting_ccli_licence.data()));

@@ -1,8 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/build/slide_builder.hpp>
+#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/machine_settings.hpp>
+#include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
@@ -205,6 +209,23 @@ TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
     // A Freeform row's look lives in its document, not in a theme map.
     const auto themed = freeform({{"name", "X"}, {"theme_map", {{"Main", {{"song", {{"bg", "b"}}}}}}}});
     REQUIRE(themed.theme_map().empty());
+}
+
+TEST_CASE("JSON that is not an object reads as each type's defaults", "[model][content]")
+{
+    using namespace seventhslide::model;
+    const nlohmann::json inputs[] = {nullptr, nlohmann::json::array({1, "a"}), "text"};
+    for (const auto& j : inputs) {
+        CAPTURE(j.dump());
+        CHECK(AppSettings::from_json(j).to_json() == AppSettings{}.to_json());
+        CHECK(MachineSettings::from_json(j).to_json() == MachineSettings{}.to_json());
+        CHECK(Song::from_json(j) == Song{});
+        CHECK(BiblePassage::from_json(j).to_json() == BiblePassage{}.to_json());
+        CHECK(StackDef::from_json(j) == StackDef{});
+        CHECK(StackTypeDefaults::from_json(j).to_json() == StackTypeDefaults{}.to_json());
+        CHECK(nlohmann::json(j.get<ThemeEntry>()) == nlohmann::json(ThemeEntry{}));
+        CHECK(OutputConfig::from_dict(j).to_persist_dict() == OutputConfig{}.to_persist_dict());
+    }
 }
 
 TEST_CASE("BiblePassage JSON round-trips its verses", "[model][content]")

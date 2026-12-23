@@ -80,9 +80,6 @@ nlohmann::json StackDef::to_json() const
 StackDef StackDef::from_json(const nlohmann::json& j)
 {
     StackDef s;
-    if (!j.is_object()) {
-        return s;
-    }
     s.id = str_or(j, "id");
     s.name = str_or(j, "name");
     s.icon = normalize_stack_icon(str_or(j, "icon", k_default_stack_icon));
@@ -149,9 +146,6 @@ nlohmann::json StackTypeDefaults::to_json() const
 StackTypeDefaults StackTypeDefaults::from_json(const nlohmann::json& j)
 {
     StackTypeDefaults d;
-    if (!j.is_object()) {
-        return d;
-    }
     for (std::size_t i = 0; i < d.ids_.size(); ++i) {
         d.ids_[i] = str_or(j, k_stack_type_keys[i].data(), k_default_stack_id);
     }
