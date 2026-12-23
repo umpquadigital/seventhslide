@@ -35,10 +35,7 @@ Item {
             mediaFileDialog.forWhat = forWhat
             mediaFileDialog.open()
         }
-        onSlideThemeAsked: {
-            slideThemePicker.titleText = qsTr("Select Background Theme")
-            slideThemePicker.openFor(root.edit.output, "bg", "")
-        }
+        onSlideThemeAsked: slideThemePicker.openFor(root.edit.output, "bg", "")
         onAssetAsked: function (slot, video) {
             assetDialog.slot = slot
             assetDialog.video = video
@@ -552,7 +549,6 @@ Item {
         id: slideThemePicker
         onOpenChanged: if (!open) root.forceActiveFocus()
         show: root.show
-        inheritTiles: []
         onAccepted: function (themeId) {
             if (!root.edit)
                 return

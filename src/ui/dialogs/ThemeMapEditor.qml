@@ -124,11 +124,7 @@ QtObject {
     function openPicker(outputId, outputName, slot) {
         editor._pickerOutputId = outputId
         editor._pickerSlot = slot
-        editor.picker.titleText = ""
-        editor.picker.inheritTiles = editor.inheritChoices.map(function (choice) {
-            return { id: choice.id, label: choice.label, icon: choice.icon,
-                     caption: choice.caption }
-        })
+        editor.picker.inheritTiles = editor.inheritChoices
         editor.picker.openFor(outputName, slot.kind,
                               editor.themeId(outputId, slot.category, slot.field))
     }

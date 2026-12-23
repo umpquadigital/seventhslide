@@ -20,8 +20,7 @@ ModalWindow {
     /// The tiles that lead the gallery for no theme of its own, each
     /// ``{id, label, icon, caption}`` (ThemeGalleryView.inheritTiles): what a
     /// pick of one hands back, the words or glyph in its frame and its name.
-    property var inheritTiles: [{ id: "", label: qsTr("Inherit"), caption: qsTr("Inherit") }]
-    property string titleText: ""
+    property var inheritTiles: []
     property int galleryRevision: 0
     property var defaults: ({})
 
@@ -73,8 +72,6 @@ ModalWindow {
     )
 
     readonly property string resolvedTitle: {
-        if (root.titleText.length)
-            return root.titleText
         switch (root.kind) {
         case "bg":
             return qsTr("Select Background Theme")
