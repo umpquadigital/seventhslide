@@ -133,8 +133,9 @@ private:
                                  std::int64_t id,
                                  Instant now,
                                  const Probe& probe);
-    /// Put entry ``id`` live on stack ``stack_id``. False when it has no row.
-    bool land(const std::string& stack_id, std::int64_t id);
+    /// Put entry ``id`` live on stack ``stack_id``. It is one the plan picked,
+    /// so it has a row and a timing.
+    void land(const std::string& stack_id, std::int64_t id);
     void clear(const std::string& stack_id);
     /// The nearest entry before ``id`` as last planned that ``entries`` still
     /// has; none when no entry before it is left.

@@ -137,25 +137,18 @@ bool Runner::turn_over(const std::string& stack_id,
     return false;
 }
 
-bool Runner::land(const std::string& stack_id, std::int64_t id)
+void Runner::land(const std::string& stack_id, std::int64_t id)
 {
     const auto row = row_of(id);
-    const auto* t = timing(id);
-    if (row < 0 || t == nullptr) {
-        return false;
-    }
-    if (!session_.select_service_item(row, false, session::Land::Live)) {
-        return false;
-    }
+    (void)session_.select_service_item(row, false, session::Land::Live);
     const auto& type = session_.service_items()[static_cast<std::size_t>(row)].item_type;
     advance_before_.try_emplace(stack_id, session_.auto_advance(stack_id));
-    session_.set_auto_advance(stack_id, pacing(type, t->speed_ms));
+    session_.set_auto_advance(stack_id, pacing(type, timings_.at(id).speed_ms));
     timer_.came_in(stack_id);
     trouble_since_.erase(stack_id);
     if (const auto it = problems_.find(id); it != problems_.end() && it->second == EntryProblem::Failed) {
         problems_.erase(it);
     }
-    return true;
 }
 
 void Runner::clear(const std::string& stack_id)
@@ -223,15 +216,9 @@ Runner::Outcome Runner::run(Instant now, const Probe& probe)
             continue;
         }
         out.changed = true;
-        if (is && land(stack_id, *is)) {
-            continue;
-        }
         if (is) {
-            // Planned, and its row would not play: as good as failed.
-            problems_.insert_or_assign(*is, EntryProblem::Failed);
-            after->second.playing.reset();
-        }
-        if (was) {
+            land(stack_id, *is);
+        } else {
             clear(stack_id);
         }
     }
