@@ -162,12 +162,6 @@ std::string ServiceItem::title() const
     return out.empty() ? item_type : out;
 }
 
-nlohmann::json ServiceItem::theme_map() const
-{
-    return kind() == ContentKind::Freeform ? nlohmann::json::object()
-                                           : object_or_empty(data, "theme_map");
-}
-
 nlohmann::json image_item_data(std::string_view filename, std::string_view title)
 {
     return {{"filename", filename}, {"title", title.empty() ? filename : title}};

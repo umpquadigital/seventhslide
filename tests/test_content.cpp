@@ -159,7 +159,6 @@ TEST_CASE("A song row plays exactly the song it was copied from", "[model][conte
     it.data = song.to_json();
     REQUIRE(it.song() == song);
     REQUIRE(it.title() == "Holy Holy");
-    REQUIRE(it.theme_map() == song.theme_map);
 
     // What the row shows follows the stored data, with nothing to refresh.
     it.data["title"] = "Renamed";
@@ -205,10 +204,6 @@ TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
     // Angle brackets that are not a tag are part of the name.
     REQUIRE(freeform({{"name", "Kids <3 VBS"}}).title() == "Kids <3 VBS");
     REQUIRE(freeform({{"name", "Cue card"}}).title() == "Cue card");
-
-    // A Freeform row's look lives in its document, not in a theme map.
-    const auto themed = freeform({{"name", "X"}, {"theme_map", {{"Main", {{"song", {{"bg", "b"}}}}}}}});
-    REQUIRE(themed.theme_map().empty());
 }
 
 TEST_CASE("JSON that is not an object reads as each type's defaults", "[model][content]")
