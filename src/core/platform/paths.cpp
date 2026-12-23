@@ -128,12 +128,9 @@ fs::path Paths::tools_dir() const
     return data_dir() / k_tools_dirname;
 }
 
-bool Paths::ensure_data_dir(std::filesystem::path* out) const
+bool Paths::ensure_data_dir() const
 {
     const fs::path dir = data_dir();
-    if (out) {
-        *out = dir;
-    }
     std::error_code ec;
     fs::create_directories(dir, ec);
     return !ec || fs::is_directory(dir);

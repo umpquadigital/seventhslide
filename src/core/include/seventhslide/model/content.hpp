@@ -45,7 +45,7 @@ struct Song {
     /// ``transpose``, not by rewriting them.
     std::string key;
     /// How many semitones up (down when negative) the chords are played from
-    /// how they are written, within ``music::k_max_transpose`` either way.
+    /// how they are written, within 11 either way.
     int transpose = 0;
     /// The fret a guitarist puts a capo on, 0 for none: the shapes they play
     /// are that many semitones below the chords that sound. At most

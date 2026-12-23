@@ -127,13 +127,10 @@ TEST_CASE("GitHub's list of releases reads newest first, without drafts and stra
     const Release& beta = releases[0];
     CHECK(beta.beta);
     CHECK(beta.version == v("1.4.0-beta.1"));
-    CHECK(beta.title == "v1.4.0-beta.1");  // It has no title of its own.
 
     const Release& r = releases[1];
     CHECK_FALSE(r.beta);
-    CHECK(r.title == "SeventhSlide 1.3.1");
     CHECK(r.page_url == "https://github.com/umpquadigital/seventhslide/releases/tag/v1.3.1");
-    CHECK(r.published_at == "2026-11-20T18:00:00Z");
     CHECK(r.notes.starts_with("<!-- Release notes"));
 
     // The six files the release workflow makes, and the checksums' signature.

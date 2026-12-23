@@ -14,16 +14,12 @@
 
 namespace seventhslide::music {
 
-/// The furthest a song is moved either way: one semitone short of an
-/// octave, as a move of an octave plays the same chords.
-inline constexpr int k_max_transpose = k_pitch_classes - 1;
-
 /// The highest fret a capo is put on.
 inline constexpr int k_max_capo = k_pitch_classes - 1;
 
-/// A move of ``semitones`` as a song keeps it: the same chords, within
-/// ``k_max_transpose`` either way, in the direction it was made (13 is 1,
-/// -14 is -2, 12 is 0).
+/// A move of ``semitones`` as a song keeps it: the same chords, within 11
+/// semitones either way, in the direction it was made (13 is 1, -14 is -2,
+/// 12 is 0).
 [[nodiscard]] constexpr int transpose_amount(int semitones) noexcept
 {
     return semitones % k_pitch_classes;
