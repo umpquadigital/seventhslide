@@ -466,11 +466,9 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
     {
         std::ofstream{f.updater.downloaded_path(), std::ios::binary} << "something else";
     }
-    QSignalSpy finished(&f.updater, &AppUpdater::installFinished);
     f.updater.install();
-    REQUIRE(finished.size() == 1);
-    CHECK_FALSE(finished[0][0].toBool());
-    CHECK(finished[0][1].toString().contains(QStringLiteral("changed since it was checked")));
+    CHECK(f.updater.failed());
+    CHECK(f.updater.status().contains(QStringLiteral("changed since it was checked")));
     CHECK_FALSE(f.updater.downloaded());
     CHECK_FALSE(f.updater.busy());
     CHECK(fs::is_empty(f.tmp.path / "updates"));

@@ -68,9 +68,6 @@ public:
 
     Q_INVOKABLE qint64 duplicateItem(qint64 freeform_id);
 
-    /// Item ``freeform_id``, its thumbnails and its own files (deleteItems).
-    QString delete_item(qint64 freeform_id);
-
     /// The data a rundown row of item ``freeform_id`` carries; nullopt when
     /// there is no such item.
     [[nodiscard]] std::optional<nlohmann::json> item_data(qint64 freeform_id) const;

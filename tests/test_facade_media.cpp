@@ -232,7 +232,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     REQUIRE(facade.media()->mediaFileDisplayName(MediaKindQml::Image, QStringLiteral("nested.png"))
             == QStringLiteral("Deep Dive.png"));
 
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteFolder(made).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {made}).isEmpty());
     REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
 }
 
@@ -302,7 +302,7 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
         facade.media_repo()->upsert_file(MediaKind::Video, "gone.mp4", "gone.mp4");
         const auto doomed = facade.media_repo()->folders(MediaKind::Video).create("Doomed");
         (void)facade.media_repo()->add_folder_item(MediaKind::Video, doomed, "gone.mp4");
-        REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(static_cast<qint64>(doomed))
+        REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(doomed)})
                     .isEmpty());
         REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "gone.mp4"));
         REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, "gone.mp4"));
@@ -413,7 +413,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     REQUIRE_FALSE(rows().contains(QStringLiteral("file:Beta.wav")));
 
     // Delete the folder: its files and its subfolder go too.
-    REQUIRE(media.library(kind)->deleteFolder(hymns).isEmpty());
+    REQUIRE(media.library(kind)->deleteItems({}, {hymns}).isEmpty());
     REQUIRE_FALSE(std::filesystem::exists(audio / "a.mp3"));
     REQUIRE_FALSE(std::filesystem::exists(audio / "c.flac"));
     REQUIRE(std::filesystem::exists(audio / "loose.flac"));
@@ -458,7 +458,7 @@ TEST_CASE("A video or an audio file a service plays is hidden when deleted, alon
     CHECK(hidden(MediaKind::Audio, "hymn.mp3"));
 
     // A folder's: the one played is hidden, the one beside it goes.
-    CHECK(videos->deleteFolder(folder).isEmpty());
+    CHECK(videos->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
     CHECK(repo->folders(MediaKind::Video).list().empty());
     CHECK(hidden(MediaKind::Video, "used.mp4"));
     CHECK_FALSE(repo->get_file(MediaKind::Video, "spare.mp4").has_value());
@@ -519,7 +519,7 @@ TEST_CASE("A media folder whose files cannot be taken out is not deleted either"
         "CREATE TEMP TRIGGER refuse BEFORE DELETE ON video_files "
         "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
     auto* videos = facade.media()->library(MediaKindQml::Video);
-    CHECK_FALSE(videos->deleteFolder(static_cast<qint64>(folder)).isEmpty());
+    CHECK_FALSE(videos->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
 
     // Nothing went: the folders, the file's place in them, and the file.
     CHECK(repo->folders(MediaKind::Video).children(std::nullopt).size() == 1);

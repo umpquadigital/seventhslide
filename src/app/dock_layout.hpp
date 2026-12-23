@@ -221,8 +221,6 @@ public:
 signals:
     /// A panel moved, was hidden or shown, or collapsed or opened.
     void placesChanged();
-    /// A panel's size changed, and nothing moved.
-    void sizesChanged();
     /// Anything changed.
     void changed();
     void editModeChanged();

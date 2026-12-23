@@ -224,11 +224,6 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-QString LibraryController::delete_song(qint64 song_id)
-{
-    return deleteSongs({song_id});
-}
-
 QString LibraryController::deleteSongs(const QVariantList& song_ids)
 try {
     if (!song_repo_) {

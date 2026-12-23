@@ -286,7 +286,6 @@ TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]
         DockLayout layout;
         CHECK(layout.state().describe() == k_default);
         QSignalSpy places(&layout, &DockLayout::placesChanged);
-        QSignalSpy sizes(&layout, &DockLayout::sizesChanged);
         QSignalSpy changed(&layout, &DockLayout::changed);
         layout.movePanel(QStringLiteral("outputs"), QStringLiteral("controller"),
                          QStringLiteral("top"));
@@ -295,11 +294,9 @@ TEST_CASE("The dock layout is kept on this computer as it changes", "[app][dock]
         // Collapsing changes what is drawn where, not the sizes kept.
         layout.setCollapsed(QStringLiteral("library"), true);
         CHECK(places.size() == 3);
-        CHECK(sizes.size() == 0);
-        // A resize says so apart from where the panels are.
+        // A resize is no change of place.
         layout.resizeLine(QStringLiteral(""), 0, 1, 300, 1000);
         CHECK(places.size() == 3);
-        CHECK(sizes.size() == 1);
         CHECK(changed.size() == 4);
         CHECK(layout.revision() == 4);
         layout.setShown(QStringLiteral("service"), false);  // no change, no signal

@@ -379,7 +379,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
 
     SECTION("folder delete")
     {
-        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteFolder(folder).isEmpty());
+        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
         REQUIRE(media->folders(MediaKind::Image).list().empty());
         // Used by the image-folder rundown item: kept on disk, hidden, name kept.
         REQUIRE(std::filesystem::exists(root / "images" / "in-folder-item.png"));
@@ -441,7 +441,7 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
     REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("used.mp4")));
 
     // The folders go; the video the service plays stays on disk, hidden.
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(folder).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
     REQUIRE(media->folders(MediaKind::Video).list().empty());
     REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
     REQUIRE_FALSE(media->get_file(MediaKind::Video, "used.mp4")->library_visible);
@@ -522,7 +522,7 @@ TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a s
         CHECK_FALSE(kept->library_visible);
     }
     // So is a video it plays.
-    CHECK(facade.media()->library(MediaKindQml::Video)->deleteFolder(clips).isEmpty());
+    CHECK(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(clips)}).isEmpty());
     CHECK(std::filesystem::exists(root / "videos" / "loop.mp4"));
     REQUIRE(media->get_file(MediaKind::Video, "loop.mp4"));
     CHECK_FALSE(media->get_file(MediaKind::Video, "loop.mp4")->library_visible);

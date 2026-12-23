@@ -100,7 +100,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
                 == QStringLiteral("Newer");
     }
     CHECK(listed);
-    REQUIRE(facade.freeformLibrary()->delete_item(id).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(id).has_value());
 }
 
@@ -120,7 +120,7 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(dup != created);
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 2);
-    REQUIRE(facade.freeformLibrary()->delete_item(created).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({created}, {}).isEmpty());
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
 
@@ -195,7 +195,7 @@ TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
     freeform->setFolder(inner);
     REQUIRE(freeform->folderId() == inner);
     QSignalSpy freeform_changed(freeform, &seventhslide::app::FreeformLibraryController::changed);
-    REQUIRE(freeform->deleteFolder(outer).isEmpty());
+    REQUIRE(freeform->deleteItems({}, {outer}).isEmpty());
     REQUIRE(freeform->folderId() == -1);
     REQUIRE(freeform_changed.count() >= 1);
 
@@ -207,7 +207,7 @@ TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
     media->library(image)->setFolder(media_inner);
     REQUIRE(media->folder_id(seventhslide::db::MediaKind::Image) == media_inner);
     QSignalSpy media_changed(media, &seventhslide::app::MediaController::changed);
-    REQUIRE(media->library(image)->deleteFolder(media_outer).isEmpty());
+    REQUIRE(media->library(image)->deleteItems({}, {media_outer}).isEmpty());
     REQUIRE(media->folder_id(seventhslide::db::MediaKind::Image) == -1);
     REQUIRE(media_changed.count() >= 1);
 }
@@ -272,7 +272,7 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     REQUIRE(add_freeform_folder(*facade.library_show().rundown(), folder));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
 
-    REQUIRE(facade.freeformLibrary()->deleteFolder(folder).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({}, {folder}).isEmpty());
     REQUIRE_FALSE(facade.freeform_repo()->get_item(static_cast<std::int64_t>(nested)));
     facade.freeformLibrary()->setFolder(-1);
     found_root = false;

@@ -816,8 +816,6 @@ void DockLayout::apply(const DockState& next)
     settings_.setValue(settings_key(), QByteArray::fromStdString(state_.to_json().dump()));
     if (places) {
         emit placesChanged();
-    } else {
-        emit sizesChanged();
     }
     emit changed();
 }

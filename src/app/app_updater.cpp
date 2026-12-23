@@ -305,12 +305,6 @@ void AppUpdater::report(bool ok, const QString& message)
     emit stateChanged();
 }
 
-void AppUpdater::finish_install(bool ok, const QString& message)
-{
-    report(ok, message);
-    emit installFinished(ok, message);
-}
-
 void AppUpdater::clearStatus()
 {
     if (busy() || (status_.isEmpty() && !failed_)) {
@@ -611,8 +605,8 @@ void AppUpdater::install()
         std::filesystem::remove(downloaded_path_, ec);
         downloaded_.reset();
         downloaded_path_.clear();
-        finish_install(false, tr("The downloaded file has changed since it was checked, so it "
-                                 "was not installed. Download it again."));
+        report(false, tr("The downloaded file has changed since it was checked, so it "
+                         "was not installed. Download it again."));
         return;
     }
     const update::Installer kind = update::installer_for(package_file_);
@@ -622,19 +616,19 @@ void AppUpdater::install()
         // installer as an administrator, which starting it directly would
         // not, and the Finder mounts the disk image.
         if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
-            finish_install(false, tr("Could not open %1.").arg(path));
+            report(false, tr("Could not open %1.").arg(path));
             return;
         }
-        finish_install(true, kind == update::Installer::windows_setup
-                                 ? tr("The installer is open.")
-                                 : tr("The disk image is open."));
+        report(true, kind == update::Installer::windows_setup
+                         ? tr("The installer is open.")
+                         : tr("The disk image is open."));
         emit quitForInstall();
         return;
     }
     const std::vector<std::string> command =
         update::install_command(kind, downloaded_path_.string(), target.sha256);
     if (command.empty()) {
-        finish_install(false, tr("SeventhSlide cannot install %1 itself.").arg(path));
+        report(false, tr("SeventhSlide cannot install %1 itself.").arg(path));
         return;
     }
     QStringList args;
@@ -670,13 +664,13 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
         std::filesystem::remove(log, ec);
         downloaded_.reset();
         downloaded_path_.clear();
-        finish_install(true, tr("SeventhSlide %1 is installed. Restart SeventhSlide to use it.")
-                                 .arg(version));
+        report(true, tr("SeventhSlide %1 is installed. Restart SeventhSlide to use it.")
+                         .arg(version));
         return;
     }
     // pkexec exits 126 when the password dialog is dismissed.
     if (how == QProcess::NormalExit && exit_code == 126) {
-        finish_install(false, tr("The installation was cancelled."));
+        report(false, tr("The installation was cancelled."));
         return;
     }
     QFile file(path_text(log));
@@ -684,9 +678,9 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
                                   ? QString::fromLocal8Bit(file.readAll())
                                         .split(QLatin1Char('\n'), Qt::SkipEmptyParts)
                                   : QStringList{};
-    finish_install(false, lines.isEmpty()
-                              ? tr("The installation failed.")
-                              : tr("The installation failed: %1").arg(lines.last().trimmed()));
+    report(false, lines.isEmpty()
+                      ? tr("The installation failed.")
+                      : tr("The installation failed: %1").arg(lines.last().trimmed()));
 }
 
 void AppUpdater::on_installer_error(QProcess::ProcessError error)
@@ -700,7 +694,7 @@ void AppUpdater::on_installer_error(QProcess::ProcessError error)
     process->deleteLater();
     // The package needs pkexec: nothing else checks it as root before it is
     // installed.
-    finish_install(false, tr("Could not start the installation: %1").arg(process->errorString()));
+    report(false, tr("Could not start the installation: %1").arg(process->errorString()));
 }
 
 void AppUpdater::restart()

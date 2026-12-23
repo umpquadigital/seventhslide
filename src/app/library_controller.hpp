@@ -152,8 +152,6 @@ public:
                                           const QString& verse_order,
                                           const QVariantMap& meta = {});
 
-    /// Delete library song (deleteSongs). Empty return = ok.
-    QString delete_song(qint64 song_id);
     /// Delete library songs ``song_ids``, all or none. One already gone is
     /// passed over; with none left to delete, that is the answer. Empty
     /// return = ok.
