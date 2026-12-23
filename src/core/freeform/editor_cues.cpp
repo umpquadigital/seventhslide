@@ -6,9 +6,18 @@
 
 #include <algorithm>
 #include <map>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace seventhslide::freeform {
+namespace {
+
+/// The error for naming a field after a section token.
+constexpr std::string_view k_section_token_taken = "that name shows the verse playing";
+
+}  // namespace
+
 EditResult Editor::set_linked_style(std::string markup)
 {
     const auto target = linked_text_target();
@@ -161,6 +170,9 @@ EditResult Editor::set_field(std::string name, std::string value)
     if (!is_valid_field_name(name)) {
         return EditResult::fail("invalid field name");
     }
+    if (is_section_token(doc_, name)) {
+        return EditResult::fail(std::string(k_section_token_taken));
+    }
     return commit_document([&](Document& doc) {
         doc.fields[std::move(name)] = std::move(value);
         return EditResult::success();
@@ -174,6 +186,9 @@ EditResult Editor::add_field(std::string name)
     }
     if (doc_.fields.contains(name)) {
         return EditResult::fail("field already exists");
+    }
+    if (is_section_token(doc_, name)) {
+        return EditResult::fail(std::string(k_section_token_taken));
     }
     return commit_document([&](Document& doc) {
         doc.fields[std::move(name)] = std::string{};
@@ -191,6 +206,9 @@ EditResult Editor::rename_field(std::string from, std::string to)
     }
     if (doc_.fields.contains(to)) {
         return EditResult::fail("field already exists");
+    }
+    if (is_section_token(doc_, to)) {
+        return EditResult::fail(std::string(k_section_token_taken));
     }
     return commit_document([&](Document& doc) {
         std::string value;

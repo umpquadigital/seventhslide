@@ -512,6 +512,9 @@ public:
     /// The token that shows field ``name``: ``{name}``, or with ``hide``
     /// ``{-name}``, which hides its line while the field is empty.
     Q_INVOKABLE [[nodiscard]] static QString tokenFor(const QString& name, bool hide = false);
+    /// The tokens for the verse playing (``parse::k_section_tokens``), each
+    /// ``{name, example}``. The examples are for verse 1 with verse 2 next.
+    Q_INVOKABLE [[nodiscard]] static QVariantList verseTokens();
     /// How many places use ``{name}`` or ``{-name}``.
     Q_INVOKABLE int usage(const QString& name) const;
     /// A text theme's tokens: what a service fills in (``song-title``,

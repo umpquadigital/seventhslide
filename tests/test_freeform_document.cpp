@@ -772,6 +772,34 @@ TEST_CASE("indicator gap is stored only when set and read back in range", "[free
     CHECK_FALSE(stored_object(json, 1).contains("indicator_gap"));
 }
 
+TEST_CASE("What an indicator shows is stored only when set", "[freeform][document]")
+{
+    using seventhslide::canvas::IndicatorLabel;
+    using seventhslide::canvas::IndicatorShows;
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(add_object(doc, "out-main", 0, make_indicator_object(doc, {1920, 1080})));
+    auto json = doc.to_json();
+    auto* stored = &json.at("decks").at(0).at("slides").at(0).at("objects").at(0);
+    CHECK_FALSE(stored->contains("indicator_shows"));
+    CHECK_FALSE(stored->contains("indicator_label"));
+
+    auto& obj = doc.decks[0].slides[0].objects[0];
+    obj.indicator_shows = IndicatorShows::Next;
+    obj.indicator_label = IndicatorLabel::Name;
+    json = doc.to_json();
+    stored = &json.at("decks").at(0).at("slides").at(0).at("objects").at(0);
+    CHECK(stored->at("indicator_shows") == "next");
+    CHECK(stored->at("indicator_label") == "name");
+    const auto again = Document::from_json(json).decks[0].slides[0].objects[0];
+    CHECK(again.indicator_shows == IndicatorShows::Next);
+    CHECK(again.indicator_label == IndicatorLabel::Name);
+
+    // A name from a later version reads as the default.
+    (*stored)["indicator_shows"] = "someday";
+    CHECK(Document::from_json(json).decks[0].slides[0].objects[0].indicator_shows
+          == IndicatorShows::All);
+}
+
 TEST_CASE("A box's case is stored only when set, by a text box, an indicator and a clock",
           "[freeform][document]")
 {
@@ -927,6 +955,16 @@ TEST_CASE("count_field_usage counts every occurrence", "[freeform][tokens]")
     REQUIRE(count_field_usage(doc, "name") == 3);
     doc.line_control = true;
     REQUIRE(count_field_usage(doc, "name") == 4);
+}
+
+TEST_CASE("Section tokens are no fields", "[freeform][tokens]")
+{
+    auto doc = doc_with_text("{current-verse} {title} {-next-verse}");
+    CHECK(collect_field_names(doc) == std::vector<std::string>{"title"});
+    CHECK(seventhslide::freeform::uses_section_tokens(doc, doc.decks[0].slides[0].objects[0]));
+    // A document that already has a field of that name keeps it.
+    doc.fields["current-verse"] = "Mine";
+    CHECK(collect_field_names(doc) == std::vector<std::string>{"current-verse", "title"});
 }
 
 TEST_CASE("collect_document_tokens reports the hide form", "[freeform][tokens]")

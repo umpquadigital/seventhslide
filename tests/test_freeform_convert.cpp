@@ -7,6 +7,7 @@
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
+#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
@@ -1231,6 +1232,37 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
     REQUIRE(indicator_slides >= 1);
 }
 
+TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freeform][convert]")
+{
+    ApproxTextMeasurer measurer;
+    auto in = song_input();
+    in.song.title = "Hymn";
+    in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
+    in.song.verse_order = "v1 c1";
+    auto design = th::design_of(in.outputs[0]);
+    auto text = th::title_text_element();
+    text.object.id = "te_verse";
+    text.object.text = "{song-title}: {current-verse}\n{-next-verse} next";
+    text.object.bold = false;
+    th::add_element(design.song, text);
+    th::use_design(in.outputs[0], design);
+    const auto built = build_slides(in, measurer);
+    FreeformConvertOptions opts;
+    opts.copyright_vars = {{"song-title", "Hymn"}};
+    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    REQUIRE_FALSE(doc.decks.empty());
+    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    for (const auto& slide : doc.decks[0].slides) {
+        std::vector<std::string> texts;
+        for (const auto& obj : slide.objects) {
+            texts.push_back(obj.text);
+        }
+        CAPTURE(texts);
+        CHECK(std::ranges::find(texts, "Hymn: {current-verse}\n{-next-verse} next") != texts.end());
+    }
+    CHECK(seventhslide::freeform::collect_field_names(doc).empty());
+}
+
 TEST_CASE("document_from_build keeps a verse played twice running two sections", "[freeform][convert][sections]")
 {
     ApproxTextMeasurer measurer;
@@ -1248,7 +1280,7 @@ TEST_CASE("document_from_build keeps a verse played twice running two sections",
     CHECK_FALSE(doc.cues[1].section_start);
 }
 
-TEST_CASE("document_from_build keeps a theme indicator's label gap", "[freeform][convert]")
+TEST_CASE("document_from_build keeps what a theme indicator shows and its label gap", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
     auto in = song_input();
@@ -1257,6 +1289,8 @@ TEST_CASE("document_from_build keeps a theme indicator's label gap", "[freeform]
     auto design = th::design_of(in.outputs[0]);
     auto indicator = th::indicator_element();
     indicator.object.indicator_gap = 0.4;
+    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Remaining;
+    indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
     th::add_element(design.song, indicator);
     th::use_design(in.outputs[0], design);
     const auto built = build_slides(in, measurer);
@@ -1269,6 +1303,8 @@ TEST_CASE("document_from_build keeps a theme indicator's label gap", "[freeform]
             if (obj.type == ObjectType::Indicator) {
                 ++indicators;
                 CHECK(obj.indicator_gap == 0.4);
+                CHECK(obj.indicator_shows == seventhslide::canvas::IndicatorShows::Remaining);
+                CHECK(obj.indicator_label == seventhslide::canvas::IndicatorLabel::Name);
             }
         }
     }

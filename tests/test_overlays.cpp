@@ -251,6 +251,14 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "copyright",
         "ccli-number",
         "ccli-license",
+        "current-verse",
+        "current-verse-num",
+        "current-verse-type",
+        "current-verse-type-s",
+        "next-verse",
+        "next-verse-num",
+        "next-verse-type",
+        "next-verse-type-s",
     };
     CHECK(names == expected);
     CHECK(seventhslide::layout::template_token_names({}).size()

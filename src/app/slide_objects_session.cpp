@@ -380,14 +380,14 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
                  .line_section = sections.cue_section,
                  .line_to_slide = line_to_slide},
                 cue_index, slide_index, slide_count,
-                obj->indicator_fallback == freeform::IndicatorFallback::Blank);
+                canvas::indicator_look(*obj));
             text = scene::format_indicator_markup(items, obj->indicator_gap);
         } else if (obj->type == freeform::ObjectType::Clock) {
             text = clockText(obj->clock_24h, obj->clock_seconds).toStdString();
         } else if (obj->type == freeform::ObjectType::Text && obj->cue_linked && doc.line_control
                    && deck) {
             auto resolved = freeform::resolved_object_text(doc, *deck, slide_index, *obj,
-                                                           owner_.previews_.measurer());
+                                                           owner_.previews_.measurer(), cue_index);
             text = std::move(resolved.markup);
             if (std::ranges::any_of(resolved.gaps_above, [](int gap) { return gap > 0; })) {
                 QVariantList gaps;

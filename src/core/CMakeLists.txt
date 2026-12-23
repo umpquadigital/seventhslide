@@ -109,6 +109,7 @@ add_library(seventhslide_core STATIC
     parse/bible.cpp
     parse/bible_osis.cpp
     parse/lyrics_blocks.cpp
+    parse/section_labels.cpp
     parse/song_chordpro.cpp
     parse/song_import.cpp
     parse/song_opensong.cpp

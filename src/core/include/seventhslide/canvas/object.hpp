@@ -18,6 +18,7 @@
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/model/transition.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -49,6 +50,30 @@ enum class IndicatorFallback {
 
 [[nodiscard]] std::string_view to_string(IndicatorFallback fallback) noexcept;
 [[nodiscard]] IndicatorFallback indicator_fallback_from_string(std::string_view s) noexcept;
+
+/// Which sections of the play order an indicator shows.
+enum class IndicatorShows {
+    All,          ///< every one, the current one picked out
+    Current,      ///< the current one alone
+    Next,         ///< the one after it; nothing at the end
+    CurrentNext,  ///< the current one through the next
+    Remaining,    ///< the current one and all still to come
+    SlideNumber,  ///< no section: slide ``n/N``
+};
+
+[[nodiscard]] std::string_view to_string(IndicatorShows shows) noexcept;
+[[nodiscard]] IndicatorShows indicator_shows_from_string(std::string_view s) noexcept;
+
+/// How an indicator writes a section.
+using IndicatorLabel = parse::SectionLabel;
+
+/// What an indicator says: ``Object``'s ``indicator_shows``,
+/// ``indicator_label`` and ``indicator_fallback``.
+struct IndicatorLook {
+    IndicatorShows shows = IndicatorShows::All;
+    IndicatorLabel label = IndicatorLabel::Code;
+    IndicatorFallback fallback = IndicatorFallback::Slide;
+};
 
 /// The gap between an indicator's labels, in spaces of its font: one space
 /// unless the object says otherwise.
@@ -108,6 +133,9 @@ struct Object : BoxFrame, BoxType {
 
     Table table;
 
+    /// Indicator only. Which sections it shows, and how each is written.
+    IndicatorShows indicator_shows = IndicatorShows::All;
+    IndicatorLabel indicator_label = IndicatorLabel::Code;
     /// Indicator only. Default: ``n/N`` when the current cue has no verse.
     IndicatorFallback indicator_fallback = IndicatorFallback::Slide;
     /// Indicator only. The gap between labels, in spaces of the box font
@@ -125,6 +153,11 @@ struct Object : BoxFrame, BoxType {
 
     [[nodiscard]] bool operator==(const Object&) const noexcept = default;
 };
+
+[[nodiscard]] inline IndicatorLook indicator_look(const Object& obj) noexcept
+{
+    return {obj.indicator_shows, obj.indicator_label, obj.indicator_fallback};
+}
 
 /// Whether ``obj`` paints a frame behind its words: a text box, an indicator
 /// or a clock with a fill or a line. (A shape's fill and line are its outline,

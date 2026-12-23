@@ -1136,6 +1136,37 @@ TEST_CASE("The sidebar sets a theme indicator's label gap", "[ui][slide-editor]"
     CHECK_THAT(w.shown("sideIndicatorGap").toDouble(), WithinAbs(2.5, 1e-9));
 }
 
+TEST_CASE("The sidebar sets which verses an indicator shows and how", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_theme("song");
+    // Text options starts folded.
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "insert", Q_ARG(QVariant, QStringLiteral("indicator")),
+                                      Q_ARG(QVariant, QString())));
+    const auto pick = [&](const char* control, const char* value) {
+        REQUIRE(QMetaObject::invokeMethod(w.control(control), "picked",
+                                          Q_ARG(QVariant, QString::fromLatin1(value))));
+    };
+    CHECK(w.control("sideIndicatorShows")->property("value").toString() == QStringLiteral("all"));
+    CHECK(w.control("sideIndicatorGap")->property("visible").toBool());
+    // A theme set to All verses has no use for it.
+    QObject* fallback = w.control("sideIndicatorFallback");
+    CHECK_FALSE(fallback->property("visible").toBool());
+
+    pick("sideIndicatorShows", "next");
+    CHECK(fallback->property("visible").toBool());
+    pick("sideIndicatorLabel", "name");
+    CHECK(w.selection().value(QStringLiteral("indicator_shows")).toString() == QStringLiteral("next"));
+    CHECK(w.selection().value(QStringLiteral("indicator_label")).toString() == QStringLiteral("name"));
+    // One verse has no gap to set.
+    CHECK_FALSE(w.control("sideIndicatorGap")->property("visible").toBool());
+
+    pick("sideIndicatorShows", "slide_number");
+    CHECK_FALSE(w.control("sideIndicatorLabel")->property("visible").toBool());
+    CHECK_FALSE(fallback->property("visible").toBool());
+}
+
 TEST_CASE("The Fields window types a token at the caret and makes a field of a selection",
           "[ui][slide-editor][fields]")
 {
@@ -1179,20 +1210,27 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
                                       Q_ARG(QVariant, true)));
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome{speaker}{-speaker}"));
 
+    // The Verse menu inserts at the caret too, and adds no field.
+    CHECK(w.control("fieldsVerse")->property("enabled").toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.control("fieldsNextVerseHidden"), "triggered"));
+    CHECK(w.state->property("textEditDraft").toString()
+          == QStringLiteral("Welcome{speaker}{-speaker}{-next-verse}"));
+
     // From selection: the words selected become a field, their token in their place.
     REQUIRE(QMetaObject::invokeMethod(text_edit, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
     REQUIRE(w.control("fieldsFromSelection")->property("enabled").toBool());
     REQUIRE(QMetaObject::invokeMethod(w.control("fieldsFromSelection"), "clicked"));
     CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
     CHECK(w.edit()->fields()->list()->rowCount() == 2);
-    CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{field-1}{speaker}{-speaker}"));
+    CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
     CHECK(fields->property("selectedName").toString() == QStringLiteral("field-1"));
 
     // Saved, the box keeps the tokens and the field has the words.
     REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
-    CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{field-1}{speaker}{-speaker}"));
+    CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{field-1}{speaker}{-speaker}{-next-verse}"));
     CHECK(w.edit()->fields()->usage(QStringLiteral("speaker")) == 2);
     CHECK(w.edit()->fields()->usage(QStringLiteral("field-1")) == 1);
+    CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
 }
 
 TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui][slide-editor][fields]")

@@ -395,6 +395,26 @@ TEST_CASE("slide_preview_key tracks painted content only", "[freeform][compile][
     REQUIRE(slide_preview_key(doc, deck, 1) == k1);
 }
 
+TEST_CASE("A preview key holds an indicator's slide number and a table's field values",
+          "[freeform][compile][preview]")
+{
+    auto doc = make_document("Deck", {"out-main"});
+    auto& deck = doc.decks[0];
+    deck.slides[0].objects.push_back(make_indicator_object(doc, deck.canvas));
+    const auto alone = slide_preview_key(doc, deck, 0);
+    REQUIRE(insert_slide(doc, 1));  // 1/1 is now 1/2
+    CHECK(slide_preview_key(doc, deck, 0) != alone);
+    deck.slides[1].objects = deck.slides[0].objects;
+    CHECK(slide_preview_key(doc, deck, 0) != slide_preview_key(doc, deck, 1));
+
+    auto table = seventhslide::freeform::make_table_object(doc, 1, 1, deck.canvas);
+    table.table.cells = {"{title}"};
+    deck.slides[1].objects = {table};
+    const auto blank = slide_preview_key(doc, deck, 1);
+    doc.fields["title"] = "Sunday";
+    CHECK(slide_preview_key(doc, deck, 1) != blank);
+}
+
 TEST_CASE("Remembered preview keys match the keys worked out afresh", "[freeform][compile][preview]")
 {
     auto doc = make_document("Deck", {"out-main"});
@@ -423,6 +443,10 @@ TEST_CASE("Remembered preview keys match the keys worked out afresh", "[freeform
     same();
     REQUIRE(set_line_control(doc, true));  // the cues the indicator shows
     REQUIRE(set_cue_verse(doc, 0, "Verse", 2));
+    same();
+    deck.slides[2].objects.push_back(text_object("{current-verse}"));  // a section token
+    same();
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 3));
     same();
     std::swap(deck.slides[0], deck.slides[2]);  // slides that change places
     same();
@@ -631,7 +655,7 @@ TEST_CASE("compile keeps indicator placeholders without baking verse text", "[fr
     REQUIRE(built.decks[0].slides[0].objects.size() == 1);
     REQUIRE(built.decks[0].slides[0].objects[0].indicator);
     REQUIRE_FALSE(built.decks[0].slides[0].objects[0].text);
-    REQUIRE(built.decks[0].slides[0].objects[0].indicator->fallback == IndicatorFallback::Slide);
+    REQUIRE(built.decks[0].slides[0].objects[0].indicator->look.fallback == IndicatorFallback::Slide);
 }
 
 TEST_CASE("compile keeps clock placeholders without baking the time", "[freeform][compile]")
@@ -798,6 +822,125 @@ TEST_CASE("scene frame sets a Freeform indicator's labels its gap apart", "[free
     REQUIRE(frame.objects.back().text.has_value());
     CHECK(frame.objects.back().text->lines.front()
           == seventhslide::scene::indicator_line({{"V1", true}, {"C1", false}}, 0.5));
+}
+
+TEST_CASE("Freeform text names the verse of the current cue", "[freeform][compile][scene]")
+{
+    // Two sections on one slide: the text changes as the cues step through it.
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(set_line_control(doc, true));
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
+    REQUIRE(insert_cue(doc, 1, "chorus line"));
+    REQUIRE(set_cue_verse(doc, 1, "Chorus", 1));
+    auto obj = make_text_object(doc, {1920, 1080});
+    obj.text = "{current-verse}\n{-next-verse}";
+    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    const auto key = slide_preview_key(doc, doc.decks[0], 0);
+
+    ApproxTextMeasurer measurer;
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    SlideBuildInput in;
+    in.kind = BuildKind::Freeform;
+    in.selection.kind = ContentKind::Freeform;
+    in.freeform.document = doc;
+    in.outputs = {oc};
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs[0].line_to_slide == std::vector<int>{0, 0});
+    const auto lines_at = [&](int line) {
+        seventhslide::scene::SceneFrameRequest req{
+            built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, 0, {}, &measurer,
+            line,
+        };
+        const auto frame = seventhslide::scene::build_scene_frame(req);
+        std::vector<std::string> out;
+        for (const auto& ln : frame.objects.at(0).text->lines) {
+            out.push_back(seventhslide::model::plain_text(ln));
+        }
+        return out;
+    };
+    CHECK(lines_at(0) == std::vector<std::string>{"Verse 1", "Chorus 1"});
+    CHECK(lines_at(1) == std::vector<std::string>{"Chorus 1"});
+    CHECK(lines_at(-1) == lines_at(0));
+
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 2));
+    CHECK(slide_preview_key(doc, doc.decks[0], 0) != key);
+}
+
+namespace {
+
+/// A document of one slide with a cue for each of ``count`` verses.
+[[nodiscard]] Document verses_on_one_slide(int count)
+{
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(set_line_control(doc, true));
+    REQUIRE(set_cue_verse(doc, 0, "Verse", 1));
+    for (int i = 1; i < count; ++i) {
+        REQUIRE(insert_cue(doc, i, "line"));
+        REQUIRE(set_cue_verse(doc, i, "Verse", i + 1));
+    }
+    return doc;
+}
+
+}  // namespace
+
+TEST_CASE("A table's cells and a linked box name the verse of the current cue",
+          "[freeform][compile]")
+{
+    auto doc = verses_on_one_slide(2);
+    auto table = seventhslide::freeform::make_table_object(doc, 1, 2, {1920, 1080});
+    table.table.cells = {"Now {current-verse}", "{next-verse}"};
+    REQUIRE(add_object(doc, "out-main", 0, std::move(table)));
+    auto linked = make_text_object(doc, {1920, 1080});
+    linked.cue_linked = true;
+    REQUIRE(add_object(doc, "out-main", 0, std::move(linked)));
+    REQUIRE(rename_cue(doc, 0, "{current-verse-type-s}"));
+
+    const auto built = compile(doc);
+    const auto& objects = built.decks[0].slides[0].objects;
+    REQUIRE(objects.size() == 2);
+    using Cells = std::vector<std::string>;
+    REQUIRE(objects[0].by_section.size() == 2);
+    CHECK(objects[0].by_section.at(0).object->table.cells == Cells{"Now Verse 1", "Verse 2"});
+    CHECK(objects[0].by_section.at(1).object->table.cells == Cells{"Now Verse 2", ""});
+    CHECK(objects[0].object->table.cells == Cells{"Now Verse 1", "Verse 2"});
+    REQUIRE(objects[1].by_section.size() == 2);
+    CHECK(seventhslide::model::plain_text(objects[1].by_section.at(1).text->lines.at(0)) == "V");
+}
+
+TEST_CASE("A long text on a slide of many verses is not copied without end", "[freeform][compile]")
+{
+    auto doc = verses_on_one_slide(40);
+    auto obj = make_text_object(doc, {1920, 1080});
+    obj.text = "{current-verse}\n" + std::string(std::size_t{1} << 20, 'x');
+    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    auto small = make_text_object(doc, {1920, 1080});
+    small.text = "{current-verse}";
+    REQUIRE(add_object(doc, "out-main", 0, std::move(small)));
+
+    // Past k_max_section_copies, a box shows what the first cue does.
+    const auto built = compile(doc);
+    for (const auto& compiled : built.decks[0].slides[0].objects) {
+        CHECK(compiled.by_section.empty());
+        REQUIRE(compiled.text);
+        CHECK(seventhslide::model::plain_text(compiled.text->lines.at(0)) == "Verse 1");
+    }
+    // Without the long text, every verse has its copy.
+    doc.decks[0].slides[0].objects.erase(doc.decks[0].slides[0].objects.begin());
+    CHECK(compile(doc).decks[0].slides[0].objects.at(0).by_section.size() == 40);
+}
+
+TEST_CASE("Section tokens are blank without line control", "[freeform][compile]")
+{
+    auto doc = make_document("x", {"out-main"});
+    auto obj = make_text_object(doc, {1920, 1080});
+    obj.text = "Now: {current-verse}.";
+    REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
+    const auto built = compile(doc);
+    REQUIRE(built.decks[0].slides[0].objects[0].text);
+    CHECK(seventhslide::model::plain_text(built.decks[0].slides[0].objects[0].text->lines[0])
+          == "Now: .");
 }
 
 TEST_CASE("slide_preview_key tracks indicator cue verses", "[freeform][compile][preview]")

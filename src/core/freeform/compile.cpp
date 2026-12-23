@@ -8,6 +8,7 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/hash.hpp"
 
 #include <nlohmann/json.hpp>
@@ -17,8 +18,10 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::freeform {
 namespace {
@@ -306,18 +309,87 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     return model::format_markup_lines(box.lines);
 }
 
-[[nodiscard]] CompiledObject compile_object(const Object& obj, const Document& doc, const Deck& deck,
-                                            int slide_index,
-                                            const std::map<std::string, std::string>& values,
-                                            layout::ITextMeasurer& measurer)
+/// Set ``values``' section tokens for section ``current`` of ``codes`` (-1 for
+/// none). One that is a field of ``doc`` keeps its value.
+void set_section(std::map<std::string, std::string>& values, const Document& doc,
+                 std::span<const std::string> codes, int current)
 {
-    CompiledObject out;
-    out.z = obj.z;
-    out.id = obj.id;
-    out.transition = obj.transition;
+    const int next = current >= 0 ? parse::next_labelled_section(codes, current) : -1;
+    for (auto& [name, value] : parse::section_token_values(codes, current, next)) {
+        if (is_section_token(doc, name)) {
+            values.insert_or_assign(name, std::move(value));
+        }
+    }
+}
+
+/// The sections slide ``slide_index``'s cues are in, in play order; ``-1``
+/// alone when it has none.
+[[nodiscard]] std::vector<int> sections_on_slide(std::span<const int> cue_section,
+                                                 std::span<const int> line_to_slide,
+                                                 int slide_index)
+{
+    std::vector<int> out;
+    for (std::size_t i = 0; i < line_to_slide.size() && i < cue_section.size(); ++i) {
+        if (line_to_slide[i] == slide_index && (out.empty() || out.back() != cue_section[i])) {
+            out.push_back(cue_section[i]);
+        }
+    }
+    if (out.empty()) {
+        out.push_back(-1);
+    }
+    return out;
+}
+
+/// ``values`` with the section tokens filled for ``cue``, or for the first cue
+/// of ``slide_index`` when ``cue`` is on another slide.
+[[nodiscard]] std::map<std::string, std::string> slide_values(
+    const Document& doc, const Deck& deck, int slide_index,
+    std::map<std::string, std::string> values, int cue = -1)
+{
+    const auto sections = doc.line_control ? cue_sections(doc.cues) : CueSections{};
+    const auto at = static_cast<std::size_t>(cue);
+    const bool own = cue >= 0 && at < deck.line_to_slide.size() && at < sections.cue_section.size()
+                     && deck.line_to_slide[at] == slide_index;
+    set_section(values, doc, sections.codes,
+                own ? sections.cue_section[at]
+                    : sections_on_slide(sections.cue_section, deck.line_to_slide, slide_index)
+                          .front());
+    return values;
+}
+
+void fill_cells(std::vector<std::string>& cells, const std::map<std::string, std::string>& values)
+{
+    for (auto& cell : cells) {
+        cell = substitute_fields(cell, values);
+    }
+}
+
+/// What ``compile_object`` reads besides the object.
+struct SlideCompile {
+    const Document& doc;
+    const Deck& deck;
+    int slide_index = 0;
+    /// The document's sections, and which of them the slide's cues are in
+    /// (``sections_on_slide``).
+    std::span<const std::string> codes;
+    std::vector<int> sections;
+    /// The document's fields, and the section tokens of whichever section is
+    /// being compiled.
+    std::map<std::string, std::string>& values;
+    /// What is left of ``k_max_section_copies``.
+    std::size_t& copies_left;
+    layout::ITextMeasurer& measurer;
+};
+
+/// What ``obj`` paints, a slide's indicator aside, with its tokens filled from
+/// ``at.values``.
+[[nodiscard]] CompiledWords compile_words(const Object& obj, const SlideCompile& at)
+{
+    CompiledWords out;
     switch (obj.type) {
     case ObjectType::Text: {
-        auto box = compile_text_object(doc, deck, slide_index, obj, values, measurer);
+        auto box =
+            compile_text_object(at.doc, at.deck, at.slide_index, obj, at.values, at.measurer);
         box.id = obj.id;
         if (!box.lines.empty()) {
             out.text = std::move(box);
@@ -336,20 +408,79 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
         out.object = painted_object(obj);
         break;
     case ObjectType::Indicator:
-        out.indicator = CompiledIndicator{.box = indicator_box(obj),
-                                          .fallback = obj.indicator_fallback,
-                                          .gap = obj.indicator_gap};
         if (canvas::paints_frame(obj)) {
             out.object = painted_object(obj);
         }
         break;
     case ObjectType::Table:
         out.object = painted_object(obj);
-        for (auto& cell : out.object->table.cells) {
-            cell = substitute_fields(cell, values);
-        }
+        fill_cells(out.object->table.cells, at.values);
         break;
     }
+    return out;
+}
+
+/// Roughly how many bytes ``words`` takes, plus the text of ``obj`` read to
+/// make it: what ``k_max_section_copies`` counts.
+[[nodiscard]] std::size_t copy_size(const Object& obj, const CompiledWords& words)
+{
+    std::size_t size = sizeof(CompiledWords) + obj.text.size();
+    if (words.text) {
+        for (const auto& line : words.text->lines) {
+            size += sizeof(line);
+            for (const auto& span : line) {
+                size += sizeof(span) + span.text.size();
+            }
+        }
+    }
+    if (words.object) {
+        for (const auto& cell : words.object->table.cells) {
+            size += sizeof(cell) + cell.size();
+        }
+    }
+    return size;
+}
+
+[[nodiscard]] CompiledObject compile_object(const Object& obj, SlideCompile& at)
+{
+    CompiledObject out;
+    out.z = obj.z;
+    out.id = obj.id;
+    out.transition = obj.transition;
+    if (obj.type == ObjectType::Indicator) {
+        out.indicator = CompiledIndicator{.box = indicator_box(obj),
+                                          .look = canvas::indicator_look(obj),
+                                          .gap = obj.indicator_gap};
+    }
+    const bool names_section = uses_section_tokens(at.doc, obj);
+    if (names_section) {
+        set_section(at.values, at.doc, at.codes, at.sections.front());
+    }
+    auto first = compile_words(obj, at);
+    if (names_section && at.sections.size() > 1) {
+        for (const int section : at.sections) {
+            if (out.by_section.contains(section)) {
+                continue;
+            }
+            CompiledWords words;
+            if (section == at.sections.front()) {
+                words = first;
+            } else {
+                set_section(at.values, at.doc, at.codes, section);
+                words = compile_words(obj, at);
+            }
+            const auto size = copy_size(obj, words);
+            if (size > at.copies_left) {
+                at.copies_left = 0;
+                out.by_section.clear();
+                break;
+            }
+            at.copies_left -= size;
+            out.by_section.emplace(section, std::move(words));
+        }
+    }
+    out.text = std::move(first.text);
+    out.object = std::move(first.object);
     return out;
 }
 
@@ -368,6 +499,13 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
 }
 
 } // namespace
+
+bool CompiledObject::paints() const
+{
+    return text || object || std::ranges::any_of(by_section, [](const auto& entry) {
+        return entry.second.text || entry.second.object;
+    });
+}
 
 layout::OverlayBox text_box_from_object(const Object& obj,
                                         const std::map<std::string, std::string>& values)
@@ -406,7 +544,9 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
         return out;
     }
     int last_shown = -1;
-    (void)linked_text_box(doc, deck, slide_index, obj, token_values(doc), &measurer, &last_shown);
+    (void)linked_text_box(doc, deck, slide_index, obj,
+                          slide_values(doc, deck, slide_index, token_values(doc)), &measurer,
+                          &last_shown);
     out.first_cue = std::max(0, span.first_cue);
     const int last_own = std::min(span.last_cue, cues - 1);
     out.owned = last_own - out.first_cue + 1;
@@ -455,9 +595,9 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
 }
 
 ResolvedText resolved_object_text(const Document& doc, const Deck& deck, int slide_index,
-                                  const Object& obj, layout::ITextMeasurer& measurer)
+                                  const Object& obj, layout::ITextMeasurer& measurer, int cue)
 {
-    const auto values = token_values(doc);
+    const auto values = slide_values(doc, deck, slide_index, token_values(doc), cue);
     auto box = compile_text_object(doc, deck, slide_index, obj, values, measurer);
     return {overlay_to_markup(box), std::move(box.gaps_above), std::move(box.paragraph)};
 }
@@ -474,7 +614,8 @@ CompiledPlayback compile(const Document& doc,
 
     CompiledPlayback out;
     out.line_control = working.line_control;
-    const auto values = token_values(working);
+    auto values = token_values(working);
+    std::size_t copies_left = k_max_section_copies;
 
     if (working.line_control) {
         out.lines.reserve(working.cues.size());
@@ -525,9 +666,19 @@ CompiledPlayback compile(const Document& doc,
                 : working.background_transition;
             cs.objects.reserve(slide.objects.size());
             const int slide_index = static_cast<int>(cd.slides.size());
+            SlideCompile at{
+                .doc = working,
+                .deck = deck,
+                .slide_index = slide_index,
+                .codes = out.verse_codes,
+                .sections = sections_on_slide(out.verse_indices, cd.line_to_slide, slide_index),
+                .values = values,
+                .copies_left = copies_left,
+                .measurer = measure,
+            };
             for (const auto& obj : slide.objects) {
-                auto compiled = compile_object(obj, working, deck, slide_index, values, measure);
-                if (!compiled.text && !compiled.object && !compiled.indicator) {
+                auto compiled = compile_object(obj, at);
+                if (!compiled.paints() && !compiled.indicator) {
                     continue;
                 }
                 cs.objects.push_back(std::move(compiled));
@@ -550,7 +701,7 @@ CompiledPlayback compile(const Document& doc,
             // click goes by with nothing to show for it.
             std::set<std::string> painted;
             for (const auto& co : cs.objects) {
-                if (!co.indicator && (co.text || co.object)) {
+                if (!co.indicator && co.paints()) {
                     painted.insert(co.id);
                 }
             }
@@ -594,7 +745,7 @@ namespace {
 [[nodiscard]] std::string preview_key_with(const Document& doc,
                                            const Deck& deck,
                                            int slide_index,
-                                           const std::map<std::string, std::string>& values,
+                                           const std::map<std::string, std::string>& fields,
                                            const std::vector<std::string>& upcoming)
 {
     if (slide_index < 0 || slide_index >= deck.slide_count()) {
@@ -603,6 +754,9 @@ namespace {
 
     nlohmann::json j;
     const auto& slide = deck.slides[static_cast<std::size_t>(slide_index)];
+    const bool names_section = std::ranges::any_of(
+        slide.objects, [&](const Object& obj) { return uses_section_tokens(doc, obj); });
+    const auto values = names_section ? slide_values(doc, deck, slide_index, fields) : fields;
     if (!slide.background.is_none()) {
         j["slide_bg"] = slide.background;
     }
@@ -629,12 +783,20 @@ namespace {
             } else {
                 item["text"] = substitute_fields(obj.text, values);
             }
+        } else if (obj.type == ObjectType::Table) {
+            auto cells = obj.table.cells;
+            fill_cells(cells, values);
+            item["table"]["cells"] = std::move(cells);
         } else if (obj.type == ObjectType::Indicator) {
             has_indicator = true;
         }
         j["objects"].push_back(std::move(item));
     }
-    if (has_indicator || has_linked) {
+    if (has_indicator) {
+        // For the slide number an indicator can show.
+        j["slide_number"] = {slide_index, deck.slide_count()};
+    }
+    if (has_indicator || has_linked || names_section) {
         nlohmann::json cues = nlohmann::json::array();
         for (const auto& cue : doc.cues) {
             cues.push_back(cue_label_code(cue));
@@ -670,6 +832,7 @@ void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
         .line_to_slide = deck.line_to_slide,
         .cue_flow = deck.cue_flow,
         .hide_verse_refs = deck.hide_verse_refs,
+        .slide_count = deck.slide_count(),
     };
     if (now.values != context_.values || now.output_id != context_.output_id) {
         entries_.clear();
@@ -690,7 +853,7 @@ const std::string& SlidePreviewKeys::key_of(const Document& doc, const Deck& dec
         entry.slide = slide;
         entry.index = slide_index;
         entry.uses_cues = std::ranges::any_of(slide.objects, [&](const Object& obj) {
-            return obj.type == ObjectType::Indicator
+            return obj.type == ObjectType::Indicator || uses_section_tokens(doc, obj)
                    || (obj.type == ObjectType::Text && obj.cue_linked && doc.line_control);
         });
         entry.key = preview_key_with(doc, deck, slide_index, context_.values, upcoming_);

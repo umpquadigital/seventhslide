@@ -4,8 +4,7 @@
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/theme_keys.hpp"
 #include "seventhslide/parse/bible.hpp"
-#include "seventhslide/parse/lyrics_blocks.hpp"
-#include "seventhslide/util/strings.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,12 +13,17 @@
 namespace seventhslide::scene {
 namespace {
 
-[[nodiscard]] int current_verse_index(const build::OutputRuntime& rt, int slide_index)
+[[nodiscard]] int section_of_line(std::span<const int> line_section, int line)
 {
-    const int line = first_line_on_slide(rt.line_to_slide, slide_index);
-    return line >= 0 && static_cast<std::size_t>(line) < rt.verse_indices.size()
-               ? rt.verse_indices[static_cast<std::size_t>(line)]
+    return line >= 0 && static_cast<std::size_t>(line) < line_section.size()
+               ? line_section[static_cast<std::size_t>(line)]
                : -1;
+}
+
+[[nodiscard]] bool has_label(std::span<const std::string> codes, int section)
+{
+    return section >= 0 && static_cast<std::size_t>(section) < codes.size()
+           && !codes[static_cast<std::size_t>(section)].empty();
 }
 
 /**
@@ -59,9 +63,14 @@ int first_line_on_slide(std::span<const int> line_to_slide, int slide_index)
     return -1;
 }
 
-std::vector<IndicatorItem> build_indicator_items_from_sections(
-    std::span<const std::string> section_codes,
-    int current_section)
+namespace {
+
+/// The items of the sections ``wanted`` takes (by index), as
+/// ``build_indicator_items_from_sections`` writes them.
+[[nodiscard]] std::vector<IndicatorItem> section_items(std::span<const std::string> section_codes,
+                                                       int current_section,
+                                                       freeform::IndicatorLabel label,
+                                                       auto&& wanted)
 {
     std::vector<IndicatorItem> items;
     // A Bible verse shows its number alone, and its chapter too where the
@@ -73,18 +82,36 @@ std::vector<IndicatorItem> build_indicator_items_from_sections(
             continue;
         }
         IndicatorItem item;
+        // Read for every section, shown or not: each chapter follows the last.
         if (const auto ref = parse::parse_verse_ref(code)) {
             item.label = chapter == 0 || chapter == ref->chapter ? std::to_string(ref->verse)
                                                                  : code;
             chapter = ref->chapter;
         } else {
-            const auto base = parse::base_verse_code(code);
-            item.label = base.empty() ? "?" : util::to_upper(base);
+            item.label = parse::section_label(code, parse::SectionLabel::Code);
+        }
+        if (label != freeform::IndicatorLabel::Code) {
+            if (auto written = parse::section_label(code, label); !written.empty()) {
+                item.label = std::move(written);
+            }
+        }
+        if (!wanted(static_cast<int>(i))) {
+            continue;
         }
         item.active = static_cast<int>(i) == current_section;
         items.push_back(std::move(item));
     }
     return items;
+}
+
+}  // namespace
+
+std::vector<IndicatorItem> build_indicator_items_from_sections(
+    std::span<const std::string> section_codes,
+    int current_section,
+    freeform::IndicatorLabel label)
+{
+    return section_items(section_codes, current_section, label, [](int) { return true; });
 }
 
 std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_count)
@@ -100,28 +127,83 @@ std::vector<IndicatorItem> slide_number_indicator(int slide_index, int slide_cou
     return {std::move(item)};
 }
 
+SectionCursor section_at_line(const IndicatorSections& play, int line, int slide_index)
+{
+    SectionCursor out;
+    out.current = section_of_line(
+        play.line_section, line >= 0 ? line : first_line_on_slide(play.line_to_slide, slide_index));
+    if (out.current >= 0) {
+        out.next = parse::next_labelled_section(play.codes, out.current);
+    }
+    return out;
+}
+
+SectionCursor section_on_slide(const IndicatorSections& play, int slide_index)
+{
+    SectionCursor out;
+    out.current =
+        section_of_line(play.line_section, first_line_on_slide(play.line_to_slide, slide_index));
+    int last = -1;
+    for (std::size_t i = 0; i < play.line_to_slide.size(); ++i) {
+        if (play.line_to_slide[i] == slide_index) {
+            last = std::max(last, section_of_line(play.line_section, static_cast<int>(i)));
+        }
+    }
+    if (last >= 0) {
+        out.next = parse::next_labelled_section(play.codes, last);
+    }
+    return out;
+}
+
+std::vector<IndicatorItem> indicator_items(std::span<const std::string> codes,
+                                           SectionCursor cursor,
+                                           const freeform::IndicatorLook& look,
+                                           int slide_index,
+                                           int slide_count)
+{
+    using freeform::IndicatorShows;
+    if (look.shows == IndicatorShows::SlideNumber) {
+        return slide_number_indicator(slide_index, slide_count);
+    }
+    const bool labelled = has_label(codes, cursor.current);
+    std::vector<IndicatorItem> items;
+    if (look.shows != IndicatorShows::All || labelled) {
+        items = section_items(codes, cursor.current, look.label, [&](int section) {
+            switch (look.shows) {
+            case IndicatorShows::Current:
+                return section == cursor.current;
+            case IndicatorShows::Next:
+                return section == cursor.next;
+            case IndicatorShows::CurrentNext:
+                return cursor.current >= 0 && section >= cursor.current
+                       && (cursor.next < 0 || section <= cursor.next);
+            case IndicatorShows::Remaining:
+                return cursor.current >= 0 && section >= cursor.current;
+            case IndicatorShows::All:
+            case IndicatorShows::SlideNumber:
+                break;
+            }
+            return true;
+        });
+    }
+    if (look.shows == IndicatorShows::Next && !items.empty()) {
+        items.front().active = true;
+    }
+    if (items.empty() && !labelled && look.fallback == freeform::IndicatorFallback::Slide) {
+        return slide_number_indicator(slide_index, slide_count);
+    }
+    return items;
+}
+
 std::vector<IndicatorItem> resolve_indicator_items(
     const IndicatorSections& play,
     int current_line,
     int slide_index,
     int slide_count,
-    bool blank_if_unlabeled)
+    const freeform::IndicatorLook& look)
 {
-    const int line = current_line >= 0 ? current_line
-                                       : first_line_on_slide(play.line_to_slide, slide_index);
-    int section = -1;
-    if (line >= 0 && line < static_cast<int>(play.line_section.size())) {
-        section = play.line_section[static_cast<std::size_t>(line)];
-    }
-    const bool labelled = section >= 0 && section < static_cast<int>(play.codes.size())
-        && !play.codes[static_cast<std::size_t>(section)].empty();
-    if (!labelled) {
-        if (blank_if_unlabeled) {
-            return {};
-        }
-        return slide_number_indicator(slide_index, slide_count);
-    }
-    return build_indicator_items_from_sections(play.codes, section);
+    return indicator_items(play.codes, section_at_line(play, current_line, slide_index), look,
+                           slide_index, slide_count);
 }
 
 model::RichLine indicator_line(const std::vector<IndicatorItem>& items, double gap)
@@ -222,10 +304,14 @@ std::map<std::string, std::string> bible_ref_token_values(const model::BiblePass
 }
 
 std::vector<IndicatorItem> build_indicator_items(const build::OutputRuntime& runtime,
-                                                 int slide_index)
+                                                 int slide_index,
+                                                 freeform::IndicatorLabel label)
 {
-    return build_indicator_items_from_sections(runtime.verse_codes,
-                                               current_verse_index(runtime, slide_index));
+    return build_indicator_items_from_sections(
+        runtime.verse_codes,
+        section_of_line(runtime.verse_indices,
+                        first_line_on_slide(runtime.line_to_slide, slide_index)),
+        label);
 }
 
 std::string format_wall_clock_hms(int hour24,

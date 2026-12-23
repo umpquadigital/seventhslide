@@ -234,11 +234,11 @@ TEST_CASE("resolve_indicator_items follows the current line to its section", "[s
     const std::vector<int> map{0, 1, 2, 3};
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
-    const auto second = resolve_indicator_items(play, 2, 2, 4, false);
+    const auto second = resolve_indicator_items(play, 2, 2, 4);
     REQUIRE(labels_of(second) == std::vector<std::string>{"V3", "V3"});
     REQUIRE(active_of(second) == std::vector<int>{1});
     // No current line: the first line on the slide.
-    const auto first = resolve_indicator_items(play, -1, 1, 4, false);
+    const auto first = resolve_indicator_items(play, -1, 1, 4);
     REQUIRE(active_of(first) == std::vector<int>{0});
 }
 
@@ -257,23 +257,77 @@ TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]"
     const std::vector<int> map{0, 0, 1};
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
-    const auto verse = resolve_indicator_items(play, 0, 0, 2, false);
+    const auto verse = resolve_indicator_items(play, 0, 0, 2);
     REQUIRE(verse.size() == 2);
     REQUIRE(verse[0].label == "V1");
     REQUIRE(verse[0].active);
     REQUIRE(verse[1].label == "C1");
     REQUIRE_FALSE(verse[1].active);
 
-    const auto unlabeled = resolve_indicator_items(play, 1, 0, 2, false);
+    const auto unlabeled = resolve_indicator_items(play, 1, 0, 2);
     REQUIRE(unlabeled.size() == 1);
     REQUIRE(unlabeled[0].label == "1/2");
 
-    const auto blank = resolve_indicator_items(play, 1, 0, 2, true);
+    const auto blank = resolve_indicator_items(play, 1, 0, 2,
+        {.fallback = seventhslide::canvas::IndicatorFallback::Blank});
     REQUIRE(blank.empty());
 
-    const auto simple = resolve_indicator_items({}, -1, 2, 8, false);
+    const auto simple = resolve_indicator_items({}, -1, 2, 8);
     REQUIRE(simple.size() == 1);
     REQUIRE(simple[0].label == "3/8");
+}
+
+TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
+{
+    using seventhslide::canvas::IndicatorFallback;
+    using seventhslide::canvas::IndicatorLabel;
+    using seventhslide::canvas::IndicatorLook;
+    using seventhslide::canvas::IndicatorShows;
+    using seventhslide::scene::resolve_indicator_items;
+    const std::vector<std::string> codes{"v1", "c1", "v2", ""};
+    const std::vector<int> sections{0, 1, 2, 3};
+    const std::vector<int> map{0, 1, 2, 3};
+    const seventhslide::scene::IndicatorSections play{
+        .codes = codes, .line_section = sections, .line_to_slide = map};
+    const auto at = [&](int line, const IndicatorLook& look) {
+        return resolve_indicator_items(play, line, line, 4, look);
+    };
+    using Labels = std::vector<std::string>;
+
+    CHECK(labels_of(at(1, {.shows = IndicatorShows::Current})) == Labels{"C1"});
+    CHECK(labels_of(at(1, {.shows = IndicatorShows::Current, .label = IndicatorLabel::Name}))
+          == Labels{"Chorus 1"});
+    CHECK(labels_of(at(1, {.shows = IndicatorShows::Next, .label = IndicatorLabel::Name}))
+          == Labels{"Verse 2"});
+    const auto both = at(0, {.shows = IndicatorShows::CurrentNext});
+    CHECK(labels_of(both) == Labels{"V1", "C1"});
+    CHECK(active_of(both) == std::vector<int>{0});
+    CHECK(labels_of(at(1, {.shows = IndicatorShows::Remaining})) == Labels{"C1", "V2"});
+    CHECK(labels_of(at(1, {.shows = IndicatorShows::SlideNumber})) == Labels{"2/4"});
+    CHECK(labels_of(at(1, {.label = IndicatorLabel::Letter})) == Labels{"V", "C", "V"});
+
+    // A section shown alone is active, even the next one.
+    CHECK(at(1, {.shows = IndicatorShows::Next}).front().active);
+    // After the last verse there is no next: nothing, not a slide number.
+    CHECK(at(2, {.shows = IndicatorShows::Next}).empty());
+    CHECK(labels_of(at(2, {.shows = IndicatorShows::CurrentNext})) == Labels{"V2"});
+    // A line with no verse shows the fallback.
+    CHECK(labels_of(at(3, {.shows = IndicatorShows::Current})) == Labels{"4/4"});
+    CHECK(at(3, {.shows = IndicatorShows::Current, .fallback = IndicatorFallback::Blank}).empty());
+}
+
+TEST_CASE("The next section on a slide shown whole is after all it shows", "[scene][indicator]")
+{
+    using seventhslide::scene::section_on_slide;
+    using seventhslide::scene::SectionCursor;
+    const std::vector<std::string> codes{"v1", "v2", "v3"};
+    const std::vector<int> sections{0, 1, 2};
+    const std::vector<int> map{0, 0, 1};
+    const seventhslide::scene::IndicatorSections play{
+        .codes = codes, .line_section = sections, .line_to_slide = map};
+    CHECK(section_on_slide(play, 0) == SectionCursor{.current = 0, .next = 2});
+    CHECK(section_on_slide(play, 1) == SectionCursor{.current = 2, .next = -1});
+    CHECK(section_on_slide(play, 9) == SectionCursor{});
 }
 
 TEST_CASE("format_indicator_markup bolds the active code", "[scene]")

@@ -32,9 +32,19 @@ struct TokenHit {
     bool hide_line_if_empty = false;
 };
 
-/// Valid tokens across every text object, first occurrence of each name in
-/// document order. ``hide_line_if_empty`` is set when *any* occurrence spells
-/// the ``{-name}`` form.
+/// True when ``name`` is a section token (``parse::k_section_tokens``) in
+/// ``doc``, filled from the verse playing and so not a field. A document that
+/// already has a field of that name keeps the field.
+[[nodiscard]] bool is_section_token(const Document& doc, std::string_view name);
+
+/// Whether ``obj`` shows a section token: in its text or its cells, or, linked
+/// to the cues, in a cue's text or its own styling of one.
+[[nodiscard]] bool uses_section_tokens(const Document& doc, const Object& obj);
+
+/// Valid tokens across every text object, section tokens aside: the
+/// document's fields. First occurrence of each name in document order.
+/// ``hide_line_if_empty`` is set when *any* occurrence spells the ``{-name}``
+/// form.
 [[nodiscard]] std::vector<TokenHit> collect_document_tokens(const Document& doc);
 
 /// Names of ``collect_document_tokens``, first-seen order.

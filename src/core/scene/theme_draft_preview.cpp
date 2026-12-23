@@ -10,6 +10,7 @@
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/paint_order.hpp"
 #include "seventhslide/util/enum_names.hpp"
@@ -62,6 +63,17 @@ constexpr std::string_view k_sample_bible_verses[] = {
 };
 
 constexpr std::string_view k_sample_bible_ref = "Revelation 14:6-7";
+
+/// The sample song's play order and the slide's place in it, for the indicator
+/// and the section tokens. A title slide's comes before the verse.
+const std::vector<std::string> k_sample_sections{"v1", "c1"};
+const std::vector<std::string> k_sample_title_sections{"t1", "v1", "c1"};
+constexpr SectionCursor k_sample_section{.current = 0, .next = 1};
+
+[[nodiscard]] const std::vector<std::string>& sample_sections(theme::ElementContext context)
+{
+    return context == theme::ElementContext::Titles ? k_sample_title_sections : k_sample_sections;
+}
 
 /// What a picture element with no picture yet says on the designer stage.
 constexpr std::string_view k_picture_stand_in = "Pick an image";
@@ -268,8 +280,9 @@ namespace {
 
 /// Token values the designer stage substitutes into themed text elements -
 /// the same fixture song / passage the sample body comes from, so the copyright
-/// and reference boxes preview with real-looking content.
-[[nodiscard]] std::map<std::string, std::string> sample_token_pool()
+/// and reference boxes preview with real-looking content. The section tokens
+/// are ``context``'s: a title slide's, a passage's or a song's.
+[[nodiscard]] std::map<std::string, std::string> sample_token_pool(theme::ElementContext context)
 {
     model::Song song;
     song.title = "We Have This Hope";
@@ -290,7 +303,20 @@ namespace {
     SceneExtras extras;
     extras.copyright_vars = copyright_token_values(song, "123456");
     extras.bible_ref_vars = bible_ref_token_values(passage);
-    return frame_token_pool(extras);
+    auto pool = frame_token_pool(extras);
+    auto sections =
+        context == theme::ElementContext::Song || context == theme::ElementContext::Titles
+            ? parse::section_token_values(sample_sections(context), k_sample_section.current,
+                                          k_sample_section.next)
+        : context == theme::ElementContext::Bible
+            ? parse::section_token_values(
+                  parse::format_verse_ref({k_sample_bible_chapter, passage.verse_start}),
+                  parse::format_verse_ref({k_sample_bible_chapter, passage.verse_end + 1}))
+            : std::map<std::string, std::string>{};
+    for (auto& [name, value] : sections) {
+        pool.insert_or_assign(name, std::move(value));
+    }
+    return pool;
 }
 
 }  // namespace
@@ -392,10 +418,15 @@ namespace {
                 return sample_bible_upcoming_lines(cited);
             };
         }
+        const IndicatorSource indicators = [&sections = sample_sections(*elements_ctx)](
+                                               const freeform::IndicatorLook& look) {
+            return indicator_items(sections, k_sample_section, look, 0, 2);
+        };
         auto objects = build_theme_element_objects(
             resolved.elements.at(*elements_ctx), 0, 1,
-            designer_stage ? std::map<std::string, std::string>{} : sample_token_pool(),
-            std::vector<IndicatorItem>{{"V1", false}, {"C1", true}}, false, suppress_id, conditions,
+            designer_stage ? std::map<std::string, std::string>{}
+                           : sample_token_pool(*elements_ctx),
+            indicators, false, suppress_id, conditions,
             picture_stand_in, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(objects.begin()),
                              std::make_move_iterator(objects.end()));

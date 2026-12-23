@@ -1,6 +1,7 @@
 #include "seventhslide/freeform/tokens.hpp"
 
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -198,12 +199,43 @@ std::string substitute_fields(std::string_view text,
     return result;
 }
 
+bool is_section_token(const Document& doc, std::string_view name)
+{
+    return parse::is_section_token(name) && !doc.fields.contains(std::string(name));
+}
+
+bool uses_section_tokens(const Document& doc, const Object& obj)
+{
+    const auto has_one = [&](std::string_view text) {
+        bool found = false;
+        for_each_token(text, [&](std::size_t, std::size_t, std::string_view name, bool) {
+            found = found || is_section_token(doc, name);
+        });
+        return found;
+    };
+    if (obj.type == ObjectType::Table) {
+        return std::ranges::any_of(obj.table.cells, has_one);
+    }
+    if (obj.type != ObjectType::Text) {
+        return false;
+    }
+    if (obj.cue_linked && doc.line_control) {
+        return std::ranges::any_of(doc.cues, has_one, &Cue::text)
+               || std::ranges::any_of(obj.cue_overlays,
+                                      [&](const auto& overlay) { return has_one(overlay.second); });
+    }
+    return has_one(obj.text);
+}
+
 std::vector<TokenHit> collect_document_tokens(const Document& doc)
 {
     std::vector<TokenHit> out;
     std::unordered_set<std::string> seen;
     for_each_document_text(doc, [&](std::string_view text) {
         for_each_token(text, [&](std::size_t, std::size_t, std::string_view name, bool hide) {
+            if (is_section_token(doc, name)) {
+                return;
+            }
             if (seen.insert(std::string(name)).second) {
                 out.push_back(TokenHit{std::string(name), hide});
                 return;

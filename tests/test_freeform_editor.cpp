@@ -255,6 +255,17 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     REQUIRE(ed.document().fields.count("Nope") == 0);
 }
 
+TEST_CASE("Editor gives no field a section token's name", "[freeform][editor][fields]")
+{
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    CHECK_FALSE(ed.add_field("current-verse"));
+    CHECK_FALSE(ed.set_field("next-verse", "Two"));
+    REQUIRE(ed.add_field("speaker"));
+    CHECK_FALSE(ed.rename_field("speaker", "next-verse-num"));
+    CHECK(ed.document().fields.size() == 1);
+}
+
 TEST_CASE("Editor add_field declares a field before any token uses it", "[freeform][editor][fields]")
 {
     Editor ed;
