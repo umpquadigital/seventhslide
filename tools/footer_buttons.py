@@ -20,7 +20,7 @@ ALLOWED entries that match nothing fail too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, line_of, own_text, report, source_files, unused
 
 FOOTER = "src/ui/controls/FooterButtons.qml"
 # File: why its Cancel is not a footer's.
@@ -38,23 +38,6 @@ SAVE_KEY = re.compile(r"(?<![\w.])saveKeyScope\s*:")
 NOT_SAVE = re.compile(r'(?<![\w.])acceptLabel\s*:(?!\s*qsTr\("Save"\)\s*(?:$|;|\}))', re.M)
 
 
-def own_text(code: str, kept: str, brace: int) -> str:
-    """The text of the object whose ``{`` is at ``brace``, its children's
-    text blanked: its braces found in ``code``, its text taken from
-    ``kept``, the same text with its strings' insides kept."""
-    depth, own = 0, []
-    for i in range(brace, len(code)):
-        c = code[i]
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        own.append(kept[i] if depth == 1 else " ")
-    return "".join(own)
-
-
 def main() -> int:
     problems, used = [], set()
     for rel, text in source_files(["src/ui"], {".qml"}, skip={FOOTER}):
@@ -62,7 +45,7 @@ def main() -> int:
         code = blank(text)
         kept = blank(text, strings=False)
         for m in BUTTON.finditer(code):
-            if CANCEL.search(own_text(code, kept, m.end() - 1)):
+            if CANCEL.search(own_text(code, m.end() - 1, kept)):
                 if rel in ALLOWED:
                     used.add(rel)
                     continue
@@ -73,7 +56,7 @@ def main() -> int:
             problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (the default: leave it out)")
         if rel.startswith(EDITORS):
             for m in EDITOR_FOOTER.finditer(code):
-                own = own_text(code, kept, m.end() - 1)
+                own = own_text(code, m.end() - 1, kept)
                 if not (CLOSE_ONLY.search(own) or NOT_SAVE.search(own) or SAVE_KEY.search(own)):
                     n = line_of(text, m.start())
                     problems.append(f"{rel}:{n}: {lines[n - 1].strip()} "

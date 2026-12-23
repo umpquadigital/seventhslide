@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "tools"))
 
 import _check  # noqa: E402
-from _check import blank, line_of, report, source_files, unused  # noqa: E402
+from _check import blank, closing, line_of, own_text, report, source_files, unused  # noqa: E402
 
 
 class Blank(unittest.TestCase):
@@ -135,6 +135,31 @@ class LineOf(unittest.TestCase):
         self.assertEqual(line_of(text, 3), 2)
         self.assertEqual(line_of(text, 6), 3)
         self.assertEqual(line_of(text, 7), 4)
+
+
+class Closing(unittest.TestCase):
+    def test_the_matching_bracket(self):
+        code = "f(a, (b)) { [c] }"
+        self.assertEqual(closing(code, 1), 8)
+        self.assertEqual(closing(code, 5), 7)
+        self.assertEqual(closing(code, 10), 16)
+        self.assertEqual(closing(code, 12), 14)
+
+    def test_brackets_of_other_kinds_do_not_count(self):
+        self.assertEqual(closing("{ ( }", 0), 4)
+
+    def test_unclosed_is_the_end(self):
+        self.assertEqual(closing("f(a, (b)", 1), 8)
+
+
+class OwnText(unittest.TestCase):
+    def test_children_are_blanked(self):
+        code = "A { x: 1; B { y: 2 } z: 3 } w"
+        self.assertEqual(own_text(code, 2), "{ x: 1; B        } z: 3 ")
+
+    def test_text_from_kept(self):
+        kept = 'A { x: "}"; B { y: "b" } }'
+        self.assertEqual(own_text(blank(kept), 2, kept), '{ x: "}"; B          } ')
 
 
 class Report(unittest.TestCase):

@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, closing, line_of, report, source_files, unused
 
 CPP = {".cpp", ".hpp", ".h", ".mm"}
 
@@ -72,19 +72,6 @@ LOOKUP = re.compile(r"\b(?:invokeMethod|property|setProperty|QQmlProperty(?:::re
 SIGNAL_SLOT = re.compile(r"\b(?:SIGNAL|SLOT)\s*\(\s*(\w+)")
 STRING = re.compile(r'"(\w+)"')
 RAW_QML = re.compile(r'R"(\w*)\((\s*import\s+Qt.*?)\)\1"', re.DOTALL)
-
-
-def closing(text: str, at: int) -> int:
-    """Where the bracket opened at ``at`` closes."""
-    depth = 0
-    for k in range(at, len(text)):
-        if text[k] in "({[":
-            depth += 1
-        elif text[k] in ")}]":
-            depth -= 1
-            if depth == 0:
-                return k
-    return len(text)
 
 
 def given_strings(code: str, kept: str, at: int) -> list[str]:
@@ -148,7 +135,8 @@ def main() -> int:
     for _, text in source_files(["src"], CPP):
         code, kept = blank(text), blank(text, strings=False)
         for m in LOOKUP.finditer(kept):
-            by_string.update(given_strings(code, kept, m.end() - 1))
+            if code[m.end() - 1] == "(":  # not one inside a string
+                by_string.update(given_strings(code, kept, m.end() - 1))
         by_string.update(SIGNAL_SLOT.findall(kept))
         for m in RAW_QML.finditer(kept):
             qml_uses(blank(m.group(2)), blank(m.group(2), strings=False), calls, props)

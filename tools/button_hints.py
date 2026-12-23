@@ -16,7 +16,7 @@ fails too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, line_of, own_text, report, source_files, unused
 
 BASE = "AppButton"
 # (file, the button's id): why its glyph says it all.
@@ -29,21 +29,6 @@ OBJECT = re.compile(r"(?<![\w.])([A-Z]\w*)\s*\{")
 ROOT = re.compile(r"^\s*([A-Z]\w*)\s*\{", re.M)
 SETS = re.compile(r"(?<![\w.])(icon|iconSource|label|hint)\s*:")
 ID = re.compile(r"\bid\s*:\s*(\w+)")
-
-
-def own_text(code: str, brace: int) -> str:
-    """The text of the object whose ``{`` is at ``brace``, its children's
-    lines blanked: what it sets itself."""
-    depth, own = 0, []
-    for c in code[brace:]:
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        own.append(c if depth == 1 else " ")
-    return "".join(own)
 
 
 def main() -> int:

@@ -14,7 +14,7 @@ not read.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, closing, line_of, report, source_files, unused
 
 ALLOWED = {
     "src/ui/controls/DialogTextArea.qml":
@@ -30,22 +30,13 @@ CLICK = re.compile(r"\bon(?:Clicked|Tapped)\s*:")
 ROLE = re.compile(r"\bAccessible\.role\s*:|\bRowKeys\s*\{")
 
 
-def body(code: str, brace: int) -> str:
-    """The text of the object whose ``{`` is at ``brace`` in ``code``."""
-    depth = 0
-    for at in range(brace, len(code)):
-        depth += {"{": 1, "}": -1}.get(code[at], 0)
-        if depth == 0:
-            return code[brace:at]
-    return code[brace:]
-
-
 def main() -> int:
     problems = []
     used = set()
     for rel, text in source_files(["src/ui/controls"], {".qml"}):
         code = blank(text)
-        clicks = [m for m in AREA.finditer(code) if CLICK.search(body(code, m.end() - 1))]
+        clicks = [m for m in AREA.finditer(code)
+                  if CLICK.search(code[m.end():closing(code, m.end() - 1)])]
         if not clicks or ROLE.search(code):
             continue
         if rel in ALLOWED:
