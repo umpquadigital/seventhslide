@@ -18,7 +18,7 @@ namespace {
 
 [[nodiscard]] QSize fit_inside(const QSize& orig, int max_edge)
 {
-    if (max_edge <= 0 || orig.width() <= 0 || orig.height() <= 0) {
+    if (orig.width() <= 0 || orig.height() <= 0) {
         return orig;
     }
     const int long_side = std::max(orig.width(), orig.height());
@@ -27,14 +27,6 @@ namespace {
     }
     const qreal s = qreal(max_edge) / qreal(long_side);
     return QSize(std::max(1, int(orig.width() * s)), std::max(1, int(orig.height() * s)));
-}
-
-[[nodiscard]] int effective_edge(int requested, int default_edge) noexcept
-{
-    if (requested > 0) {
-        return requested;
-    }
-    return default_edge;
 }
 
 }  // namespace
@@ -55,20 +47,9 @@ void BackgroundImageCache::set_static_root(std::filesystem::path root)
     missed_.clear();
 }
 
-std::filesystem::path BackgroundImageCache::static_root() const
-{
-    QMutexLocker lock(&mutex_);
-    return root_;
-}
-
-void BackgroundImageCache::set_max_edge(int edge) noexcept
-{
-    max_edge_.store(std::max(0, edge));
-}
-
 std::string BackgroundImageCache::cache_key(std::string_view safe_url, int edge)
 {
-    return std::string(safe_url) + "@" + std::to_string(std::max(0, edge));
+    return std::string(safe_url) + "@" + std::to_string(edge);
 }
 
 QImage BackgroundImageCache::read_scaled(const std::filesystem::path& path, int edge)
@@ -79,12 +60,12 @@ QImage BackgroundImageCache::read_scaled(const std::filesystem::path& path, int 
         return {};
     }
     const QSize orig = reader.size();
-    if (orig.isValid() && edge > 0) {
+    if (orig.isValid()) {
         const QSize scaled = fit_inside(orig, edge);
         if (scaled != orig) {
             reader.setScaledSize(scaled);
         }
-    } else if (!orig.isValid() && edge > 0) {
+    } else {
         // Unknown size - bound decode so we never pull a multi‑megapixel buffer blindly.
         reader.setScaledSize(QSize(edge, edge));
     }
@@ -125,12 +106,10 @@ const QImage* BackgroundImageCache::find_locked(std::string_view url,
         return &it->second->image;
     }
     // A larger decode of the same file serves a smaller request.
-    if (edge > 0) {
-        for (auto it = lru_.begin(); it != lru_.end(); ++it) {
-            if (it->url == url && it->edge >= edge && !it->image.isNull()) {
-                touch_locked(it);
-                return &it->image;
-            }
+    for (auto it = lru_.begin(); it != lru_.end(); ++it) {
+        if (it->url == url && it->edge >= edge && !it->image.isNull()) {
+            touch_locked(it);
+            return &it->image;
         }
     }
     return nullptr;
@@ -148,7 +127,7 @@ void BackgroundImageCache::insert_locked(std::string key,
 
 QImage BackgroundImageCache::acquire(std::string_view url, int edge)
 {
-    const int use_edge = effective_edge(edge, max_edge_.load());
+    const int use_edge = edge > 0 ? edge : k_max_edge;
 
     // Only a URL that passed safe_static_url is ever cached, so finding the
     // same string again needs no second check: the common case, a hit,
@@ -215,11 +194,6 @@ QImage BackgroundImageCache::acquire(std::string_view url, int edge)
     return image;
 }
 
-bool BackgroundImageCache::ensure(std::string_view url)
-{
-    return !acquire(url, max_edge_.load()).isNull();
-}
-
 bool BackgroundImageCache::ensure(std::string_view url, int edge)
 {
     return !acquire(url, edge).isNull();
@@ -227,7 +201,7 @@ bool BackgroundImageCache::ensure(std::string_view url, int edge)
 
 QImage BackgroundImageCache::get(std::string_view url)
 {
-    return acquire(url, max_edge_.load());
+    return acquire(url, k_max_edge);
 }
 
 QImage BackgroundImageCache::get(std::string_view url, int edge)

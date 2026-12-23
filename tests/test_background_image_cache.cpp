@@ -129,7 +129,7 @@ TEST_CASE("Background image cache decodes an image once for concurrent requests"
     CHECK(!first.get().isNull());
     CHECK(!second.get().isNull());
     CHECK(f.gate.slow_decodes == 1);
-    CHECK(f.cache.ensure(k_slow));
+    CHECK(!f.cache.get(k_slow).isNull());
     CHECK(f.gate.slow_decodes == 1);
 }
 
@@ -155,7 +155,7 @@ TEST_CASE("Background image cache remembers a missing file", "[render][image-cac
 {
     CacheFixture f;
     CHECK(f.cache.get("/static/images/absent.png").isNull());
-    CHECK(!f.cache.ensure("/static/images/absent.png"));
+    CHECK(f.cache.get("/static/images/absent.png").isNull());
     CHECK(f.gate.other_decodes == 0);
 }
 
@@ -211,7 +211,7 @@ TEST_CASE("Background image cache never reads an unsafe URL", "[render][image-ca
     for (int i = 0; i < 2; ++i) {
         CHECK(f.cache.get("/static/../images/fast.png").isNull());
         CHECK(f.cache.get("/etc/passwd").isNull());
-        CHECK(!f.cache.ensure("/static/images/\"fast.png"));
+        CHECK(f.cache.get("/static/images/\"fast.png").isNull());
     }
     CHECK(f.gate.other_decodes == 0);
 }

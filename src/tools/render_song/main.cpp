@@ -187,9 +187,6 @@ int main(int argc, char* argv[])
         auto& frame = frames.front();
         const int w = frame.canvas_width > 0 ? frame.canvas_width : 1920;
         const int h = frame.canvas_height > 0 ? frame.canvas_height : 1080;
-        if (frame.background.type == seventhslide::layout::BackgroundType::Image) {
-            cache.ensure(frame.background.image);
-        }
         seventhslide::render::SceneResources res;
         res.cache = &cache;
         QImage img = seventhslide::render::render_scene_frame_image(frame, w, h,

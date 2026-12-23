@@ -30,8 +30,9 @@
 namespace seventhslide::render {
 
 /// Loads and caches ``/static/...`` images under the library media folder.
-/// Decodes at most to ``max_edge`` (longest side) and evicts with an LRU so
-/// large photo playlists do not keep full-resolution bitmaps in RAM.
+/// Decodes at most to the longest side asked for, else to ``k_max_edge``, and
+/// evicts with an LRU so large photo playlists do not keep full-resolution
+/// bitmaps in RAM.
 ///
 /// Thread-safe: a pool thread prefetches (``OutputSurfaces::prefetch_static_urls``) while the
 /// presenters' compositor threads paint. A decode runs outside the lock, so a lookup of an image
@@ -39,20 +40,20 @@ namespace seventhslide::render {
 /// decoded waits for that decode rather than repeating it.
 class BackgroundImageCache {
 public:
-    /// Reads ``path`` scaled so its longest side is at most ``edge`` (0 =
-    /// full size). A null image means unreadable.
+    /// Reads ``path`` scaled so its longest side is at most ``edge``, which
+    /// is above 0. A null image means unreadable.
     using Decoder = std::function<QImage(const std::filesystem::path& path, int edge)>;
 
     /// ``decode`` defaults to QImageReader; tests pass their own.
     explicit BackgroundImageCache(Decoder decode = {});
 
     void set_static_root(std::filesystem::path root);
-    [[nodiscard]] std::filesystem::path static_root() const;
 
-    /// Prefetch into cache (no-op if unsafe / missing). Returns true when a
-    /// non-null image is available afterwards.
-    bool ensure(std::string_view url);
-    /// Like ``ensure``, but decode for at most ``edge`` (max with ``max_edge_``).
+    /// The longest side of a decode asked for with no ``edge`` (0).
+    static constexpr int k_max_edge = 2560;
+
+    /// Prefetch into cache (no-op if unsafe / missing), decoded for at most
+    /// ``edge``. Returns true when a non-null image is available afterwards.
     bool ensure(std::string_view url, int edge);
 
     /// Cached image or null image if unavailable.
@@ -67,10 +68,6 @@ public:
     /// How many times a picture asked for was missing or unreadable, ever.
     /// A paint that saw it move drew without one. Any thread.
     [[nodiscard]] std::uint64_t misses() const noexcept { return misses_.load(); }
-
-    // ---- For tests ----------------------------------------------------
-    /// Longest side for decode (default 2560). 0 decodes at full resolution.
-    void set_max_edge(int edge) noexcept;
 
 private:
     struct Entry {
@@ -101,7 +98,6 @@ private:
 
     const Decoder decode_;
     std::filesystem::path root_;
-    std::atomic<int> max_edge_ = 2560;
     std::atomic<std::uint64_t> misses_ = 0;
     int max_entries_ = 32;
     mutable QMutex mutex_;

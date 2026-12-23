@@ -240,7 +240,7 @@ TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
     image.z = 1;
     image.object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill");
     frame.objects = {std::move(shape), std::move(image)};
-    REQUIRE(cache.ensure(*seventhslide::canvas::object_media_url(*frame.objects[1].object)));
+    REQUIRE_FALSE(cache.get(*seventhslide::canvas::object_media_url(*frame.objects[1].object)).isNull());
 
     const QImage rendered = render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
     REQUIRE(nearly_rgb(rendered.pixel(30, 30), 255, 0, 0));
@@ -340,7 +340,7 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
     picture.id = "p";
     picture.object = image_box(20, 20, 80, 40, "halves.png", "/static/images/halves.png", "fill");
     frame.objects = {picture};
-    REQUIRE(cache.ensure("/static/images/halves.png"));
+    REQUIRE_FALSE(cache.get("/static/images/halves.png").isNull());
     const auto render = [&] {
         return render_scene_frame_image(frame, 200, 100, Qt::black, with_cache(cache));
     };
@@ -389,7 +389,7 @@ TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freefor
     REQUIRE(src.save(QString::fromStdString((root / "images" / "blue.png").string())));
     BackgroundImageCache cache;
     cache.set_static_root(root);
-    REQUIRE(cache.ensure("/static/images/blue.png"));
+    REQUIRE_FALSE(cache.get("/static/images/blue.png").isNull());
 
     SceneFrame frame;
     frame.mode = SceneMode::Freeform;
@@ -600,7 +600,7 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
     photo.object = image_box(150, 30, 40, 40, "halves.png", "/static/images/halves.png", "fill");
     photo.object->flip_h = true;
     frame.objects = {bar, photo};
-    REQUIRE(cache.ensure(*seventhslide::canvas::object_media_url(*photo.object)));
+    REQUIRE_FALSE(cache.get(*seventhslide::canvas::object_media_url(*photo.object)).isNull());
 
     seventhslide::render::ElementRasterCache rasters;
     for (auto* r : {static_cast<seventhslide::render::ElementRasterCache*>(nullptr), &rasters, &rasters}) {
