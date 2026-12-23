@@ -16,8 +16,6 @@ Row {
     property int fieldWidth: Style.fieldMediumW
     /// Its menu is showing.
     property bool open: false
-    /// A hint said quietly at the field's right.
-    property string detail: ""
     /// A glyph before the text; none when empty.
     property string icon: ""
     /// In the sidebar: the shorter control height.
@@ -54,7 +52,6 @@ Row {
         width: drop.fieldWidth
         height: drop.height
         text: drop.currentLabel
-        detail: drop.detail
         icon: drop.icon
         fontSize: drop.compact || drop.bar ? Style.fontBody : Style.ribbonFont
         open: drop.open

@@ -14,9 +14,9 @@ Row {
     /// What the cards sketch: a transition's two pictures, or an animation's
     /// one object (``effect``).
     property string sketch: "transition"
-    property int cardWidth: 70
+    readonly property int cardWidth: 70
     /// How many cards a page shows.
-    property int pageSize: 6
+    readonly property int pageSize: 6
     signal picked(var value)
 
     readonly property int pageCount: Math.max(1, Math.ceil(gallery.options.length / gallery.pageSize))
