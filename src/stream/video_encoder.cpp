@@ -16,17 +16,6 @@ extern "C" {
 namespace seventhslide::stream {
 namespace {
 
-[[nodiscard]] bool starts_with(const std::string& s, const char* prefix)
-{
-    return s.rfind(prefix, 0) == 0;
-}
-
-[[nodiscard]] bool ends_with(const std::string& s, const char* suffix)
-{
-    const std::string tail(suffix);
-    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
-}
-
 /// An option the encoder may not have (an older FFmpeg): not an error.
 void set_option(AVCodecContext* ctx, const char* key, const char* value)
 {
@@ -43,20 +32,20 @@ void tune(AVCodecContext* ctx, const std::string& name, bool low_delay)
         set_option(ctx, "preset", "ultrafast");
         set_option(ctx, "tune", "zerolatency");
         set_option(ctx, "x265-params", "log-level=error");
-    } else if (ends_with(name, "_nvenc")) {
+    } else if (name.ends_with("_nvenc")) {
         set_option(ctx, "preset", "p3");
         set_option(ctx, "tune", low_delay ? "ull" : "ll");
         set_option(ctx, "rc", "cbr");
         set_option(ctx, "zerolatency", "1");
         set_option(ctx, "delay", "0");
-    } else if (ends_with(name, "_qsv")) {
+    } else if (name.ends_with("_qsv")) {
         set_option(ctx, "preset", "veryfast");
         set_option(ctx, "look_ahead", "0");
         set_option(ctx, "async_depth", low_delay ? "1" : "4");
-    } else if (ends_with(name, "_vaapi")) {
+    } else if (name.ends_with("_vaapi")) {
         set_option(ctx, "rc_mode", "CBR");
         set_option(ctx, "async_depth", low_delay ? "1" : "4");
-    } else if (ends_with(name, "_videotoolbox")) {
+    } else if (name.ends_with("_videotoolbox")) {
         // No constant_bit_rate: with AV_CODEC_FLAG_LOW_DELAY, FFmpeg asks
         // VideoToolbox for its low-latency rate control, which refuses
         // constant bitrate ("-constant_bit_rate true is not supported"), and
@@ -129,8 +118,8 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
         error = "This build of FFmpeg has no " + name + " encoder.";
         return false;
     }
-    vaapi_ = ends_with(name, "_vaapi");
-    const bool software = starts_with(name, "lib");
+    vaapi_ = name.ends_with("_vaapi");
+    const bool software = name.starts_with("lib");
     const AVPixelFormat memory_format = software ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_NV12;
 
     ctx_ = avcodec_alloc_context3(codec);
