@@ -38,6 +38,16 @@ int code_of(StartupCheck& check, std::chrono::milliseconds limit = std::chrono::
     return loop.exec();
 }
 
+/// The code ``check`` finishes with, watching a window that is shown.
+int code_with_window(StartupCheck& check)
+{
+    QQuickWindow window;
+    window.resize(200, 100);
+    check.watch_window(window);
+    window.show();
+    return code_of(check);
+}
+
 }  // namespace
 
 TEST_CASE("Only --startup-check, alone, asks for the startup check", "[startup_check]")
@@ -57,11 +67,7 @@ TEST_CASE("The startup check passes on the window's first frame", "[startup_chec
 {
     seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
-    QQuickWindow window;
-    window.resize(200, 100);
-    check.watch_window(window);
-    window.show();
-    CHECK(code_of(check) == 0);
+    CHECK(code_with_window(check) == 0);
     CHECK(check.problems().isEmpty());
 }
 
@@ -70,11 +76,7 @@ TEST_CASE("A problem before the first frame fails the startup check", "[startup_
     seventhslide::test::ensure_qt_application();
     StartupCheck check(std::chrono::seconds(20), std::chrono::milliseconds(50));
     check.add_problem(QStringLiteral("Qt has no OpenSSL TLS backend"));
-    QQuickWindow window;
-    window.resize(200, 100);
-    check.watch_window(window);
-    window.show();
-    CHECK(code_of(check) == 1);
+    CHECK(code_with_window(check) == 1);
     CHECK(check.problems() == QStringList{QStringLiteral("Qt has no OpenSSL TLS backend")});
 }
 
@@ -88,11 +90,7 @@ TEST_CASE("A QML warning fails the startup check", "[startup_check]")
     component.setData("import QtQuick\nItem { width: undefined_name }\n", QUrl());
     std::unique_ptr<QObject> item(component.create());
     REQUIRE(item != nullptr);
-    QQuickWindow window;
-    window.resize(200, 100);
-    check.watch_window(window);
-    window.show();
-    CHECK(code_of(check) == 1);
+    CHECK(code_with_window(check) == 1);
     REQUIRE(check.problems().size() == 1);
     CHECK(check.problems().front().startsWith(QStringLiteral("QML: ")));
 }
@@ -104,11 +102,7 @@ TEST_CASE("A critical message from Qt fails the startup check", "[startup_check]
     seventhslide::app::keep_critical_messages();
     qCritical("No platform plugin");
     qWarning("Only a warning");
-    QQuickWindow window;
-    window.resize(200, 100);
-    check.watch_window(window);
-    window.show();
-    const int code = code_of(check);
+    const int code = code_with_window(check);
     seventhslide::app::stop_keeping_critical_messages();
     CHECK(code == 1);
     CHECK(check.problems() == QStringList{QStringLiteral("Qt: No platform plugin")});
