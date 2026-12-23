@@ -2,6 +2,7 @@
 
 #include "freeform_editor_models.hpp"
 #include "freeform_model_test_helpers.hpp"
+#include "row_signals.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -25,25 +26,9 @@ using seventhslide::app::FreeformFieldListModel;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::make_document;
+using seventhslide::test::RowSignals;
 
 namespace {
-
-struct ModelSignals {
-    int resets = 0;
-    int removes = 0;
-    int inserts = 0;
-    int moves = 0;
-    int changes = 0;
-
-    explicit ModelSignals(QAbstractItemModel& model)
-    {
-        QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-        QObject::connect(&model, &QAbstractItemModel::rowsRemoved, [&] { ++removes; });
-        QObject::connect(&model, &QAbstractItemModel::rowsInserted, [&] { ++inserts; });
-        QObject::connect(&model, &QAbstractItemModel::rowsMoved, [&] { ++moves; });
-        QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
-    }
-};
 
 QStringList slide_ids(const FreeformSlideListModel& model)
 {
@@ -107,7 +92,7 @@ TEST_CASE("FreeformSlideListModel delete emits remove instead of reset", "[freef
     ed.select_slide(1);
     model.reload(ed);
 
-    ModelSignals spy(model);
+    RowSignals spy(model);
     REQUIRE(ed.delete_slide());
     model.reload(ed);
 
@@ -131,7 +116,7 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
     model.reload(ed);
     REQUIRE(model.rowCount() == 2);
 
-    ModelSignals spy(model);
+    RowSignals spy(model);
     REQUIRE(ed.insert_slide());
     model.reload(ed);
 
@@ -166,7 +151,7 @@ TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[f
     REQUIRE(first_row >= 0);
     const QPersistentModelIndex held(model.index(first_row));
 
-    ModelSignals spy(model);
+    RowSignals spy(model);
     REQUIRE(ed.reorder_slides(0, 3));
     model.reload(ed);
 
@@ -190,7 +175,7 @@ TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[fre
     FreeformSlideListModel model;
     model.reload(ed);
 
-    ModelSignals spy(model);
+    RowSignals spy(model);
     ed.select_slide(0);
     model.reload(ed);
 
@@ -314,7 +299,7 @@ TEST_CASE("FreeformSlideListModel line-control delete keeps cue identities", "[f
     ed.select_slide(1);
     model.reload(ed);
 
-    ModelSignals spy(model);
+    RowSignals spy(model);
     REQUIRE(ed.delete_slide());
     model.reload(ed);
 
@@ -340,7 +325,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
             == QStringLiteral("{-subtitle}"));
 
     // Typing a value must not tear down the delegate holding the caret.
-    ModelSignals spy(model);
+    RowSignals spy(model);
     REQUIRE(ed.set_field("title", "Sunday"));
     model.reload(ed);
     REQUIRE(spy.resets == 0);
@@ -357,7 +342,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     REQUIRE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
 
     // Using it in a text box changes that row alone.
-    ModelSignals used(model);
+    RowSignals used(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{title}\n{-subtitle}\n{speaker}", false, false, false));
     model.reload(ed);
     CHECK(used.resets == 0);
@@ -368,7 +353,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     CHECK_FALSE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
 
     // A field renamed is a row gone and a row come, the rest left as they are.
-    ModelSignals renamed(model);
+    RowSignals renamed(model);
     REQUIRE(ed.rename_field("speaker", "host"));
     model.reload(ed);
     CHECK(renamed.resets == 0);
@@ -388,7 +373,7 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     model.reload(ed);
     REQUIRE(model.data(model.index(3), FreeformFieldListModel::NameRole).toString()
             == QStringLiteral("date"));
-    ModelSignals moved(model);
+    RowSignals moved(model);
     REQUIRE(ed.set_text(ed.selected_id(), "{date}\n{title}\n{-subtitle}\n{host}", false, false, false));
     model.reload(ed);
     CHECK(moved.resets == 0);
@@ -415,7 +400,7 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     REQUIRE(model.rowCount() == 3);
 
     // An edit of one object changes its row alone.
-    ModelSignals changed(model);
+    RowSignals changed(model);
     const QVariantList edited{canvas_object(a, 1), canvas_object(b, 2), canvas_object(c, 1)};
     model.apply(edited);
     CHECK(changed.resets == 0);
@@ -426,7 +411,7 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     CHECK(canvas_rows(model) == edited);
 
     // An object gone and one come are a row removed and a row inserted.
-    ModelSignals came(model);
+    RowSignals came(model);
     const QVariantList swapped{canvas_object(a, 1), canvas_object(b, 2), canvas_object(d, 1)};
     model.apply(swapped);
     CHECK(came.resets == 0);
@@ -437,7 +422,7 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     // A change of stacking order moves the row: the stage keeps its item.
     // (A row gone and come back, or rows re-read in place, would not.)
     const QPersistentModelIndex held_b(model.index(1));
-    ModelSignals moved(model);
+    RowSignals moved(model);
     const QVariantList restacked{canvas_object(b, 2), canvas_object(a, 1), canvas_object(d, 1)};
     model.apply(restacked);
     CHECK(moved.resets == 0);
@@ -450,7 +435,7 @@ TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freef
     CHECK(canvas_rows(model) == restacked);
 
     // Ids that repeat cannot be followed: the rows are reset.
-    ModelSignals repeated(model);
+    RowSignals repeated(model);
     const QVariantList twice{canvas_object(b, 2), canvas_object(b, 3)};
     model.apply(twice);
     CHECK(repeated.resets == 1);
@@ -482,7 +467,7 @@ TEST_CASE("CanvasObjectModel keeps no row of an id that repeated before", "[free
         CHECK(canvas_rows(model) == next);
 
         // Followed by id again from there: an edit is one row changed.
-        ModelSignals spy(model);
+        RowSignals spy(model);
         const QVariantList edited{canvas_object(a, 4), canvas_object(b, 1)};
         model.apply(edited);
         CHECK(spy.resets == 0);

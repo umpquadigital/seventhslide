@@ -8,6 +8,7 @@
 #include "freeform_model_test_helpers.hpp"
 #include "freeform_library_controller.hpp"
 #include "facade_all.hpp"
+#include "row_signals.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/model/output_config.hpp>
@@ -30,6 +31,7 @@ using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
+using seventhslide::test::RowSignals;
 
 namespace {
 
@@ -57,38 +59,6 @@ std::vector<QVariantMap> dump(const QAbstractItemModel& model)
     }
     return rows;
 }
-
-/// Watches every signal a list model uses to tell a view it changed.
-struct ModelSignals {
-    explicit ModelSignals(QAbstractItemModel* model)
-        : reset(model, &QAbstractItemModel::modelReset)
-        , inserted(model, &QAbstractItemModel::rowsInserted)
-        , removed(model, &QAbstractItemModel::rowsRemoved)
-        , moved(model, &QAbstractItemModel::rowsMoved)
-        , data(model, &QAbstractItemModel::dataChanged)
-    {
-    }
-
-    [[nodiscard]] bool structure_untouched() const
-    {
-        return reset.isEmpty() && inserted.isEmpty() && removed.isEmpty() && moved.isEmpty();
-    }
-
-    void clear()
-    {
-        reset.clear();
-        inserted.clear();
-        removed.clear();
-        moved.clear();
-        data.clear();
-    }
-
-    QSignalSpy reset;
-    QSignalSpy inserted;
-    QSignalSpy removed;
-    QSignalSpy moved;
-    QSignalSpy data;
-};
 
 /// Three slides of three boxes, with a field token in them, on slide 1.
 SlideEditSession& open_deck(SessionFacade& facade)
@@ -159,8 +129,9 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         const auto other0 = seventhslide::test::slide_thumb_url(*slides, 0);
         const auto other2 = seventhslide::test::slide_thumb_url(*slides, 2);
         const auto before = seventhslide::test::slide_thumb_url(*slides, 1);
-        ModelSignals slide_signals(slides);
-        ModelSignals field_signals(fields);
+        RowSignals slide_signals(*slides);
+        QSignalSpy slide_data(slides, &QAbstractItemModel::dataChanged);
+        RowSignals field_signals(*fields);
         QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
 
         REQUIRE(run().isEmpty());
@@ -170,13 +141,13 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         REQUIRE(seventhslide::test::slide_thumb_url(*slides, 2) == other2);
         REQUIRE(changed.size() == 1);
         // One row, its key and thumb, and the row list itself untouched.
-        REQUIRE(slide_signals.structure_untouched());
-        REQUIRE(slide_signals.data.size() == 1);
-        const auto top = slide_signals.data.front().at(0).toModelIndex();
+        REQUIRE(slide_signals.rows_untouched());
+        REQUIRE(slide_data.size() == 1);
+        const auto top = slide_data.front().at(0).toModelIndex();
         REQUIRE(slides->data(top, FreeformSlideListModel::IndexRole).toInt() == 1);
         // The field list does not depend on where objects sit.
-        REQUIRE(field_signals.structure_untouched());
-        REQUIRE(field_signals.data.isEmpty());
+        REQUIRE(field_signals.rows_untouched());
+        REQUIRE(field_signals.changes == 0);
     }
 }
 
@@ -213,8 +184,8 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
     auto& edit = open_deck(facade);
     edit.objects()->beginGesture();
     REQUIRE(edit.objects()->nudge(12, 0).isEmpty());
-    ModelSignals slide_signals(edit.slides()->list());
-    ModelSignals field_signals(edit.fields()->list());
+    RowSignals slide_signals(*edit.slides()->list());
+    RowSignals field_signals(*edit.fields()->list());
     QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
     const int revision = edit.revision();
 
@@ -222,10 +193,10 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 
     REQUIRE(changed.isEmpty());
     REQUIRE(edit.revision() == revision);
-    REQUIRE(slide_signals.structure_untouched());
-    REQUIRE(slide_signals.data.isEmpty());
-    REQUIRE(field_signals.structure_untouched());
-    REQUIRE(field_signals.data.isEmpty());
+    REQUIRE(slide_signals.rows_untouched());
+    REQUIRE(slide_signals.changes == 0);
+    REQUIRE(field_signals.rows_untouched());
+    REQUIRE(field_signals.changes == 0);
 }
 
 TEST_CASE("A stage drag says the document changed once", "[app][freeform]")
