@@ -766,6 +766,15 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
     CHECK(session.object_videos().front().video.run == first_run);
     session.play_freeform(live);
     CHECK(session.object_videos().front().video.run != first_run);
+
+    // Nor is what is live the showing of the same item cued beside it.
+    const std::string stack = session.focused_stack_id();
+    REQUIRE(session.set_preview_stacks({stack}));
+    session.play_freeform(live, stack, seventhslide::session::Land::Live);
+    session.play_freeform(live, stack);
+    const auto live_run = session.object_videos().front().video.run;
+    REQUIRE(session.transition(stack));
+    CHECK(session.object_videos().front().video.run != live_run);
 }
 
 TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
