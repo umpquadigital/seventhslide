@@ -26,10 +26,7 @@ AppDialog {
     signal saved(var result)
 
     function openNew() {
-        root.oldUrl = ""
-        root.name = ""
-        root.url = ""
-        root.open = true
+        root.openFor("", "")
     }
 
     function openFor(name, url) {

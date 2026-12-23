@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "date_text.hpp"
 #include "export_controller.hpp"
 #include "font_controller.hpp"
 #include "glyphs.hpp"
@@ -1469,7 +1470,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     REQUIRE(general->property("draftDate").toString() == QStringLiteral("2026-04-03"));
 
     auto* root = qobject_cast<QQuickItem*>(settings);
-    const QString order = general->property("dateOrder").toString();
+    const QString order = seventhslide::app::DateText::dateOrder();
     REQUIRE(order.size() == 3);
     const auto field = [&](QChar part) {
         QQuickItem* item = visible_named(root, QStringLiteral("serviceDate") + part);
