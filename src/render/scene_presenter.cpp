@@ -91,14 +91,14 @@ namespace {
 struct Surface {
     QSize size;
     QRgb letterbox = 0;
-    /// The revision painted: with a hole for a video, the still one.
+    /// The revision painted: with a hole for a video, the still one. 0 until
+    /// it is painted, which no presentation has.
     std::uint64_t revision = 0;
     /// The size of the video ``image`` has a hole for, and the hole
     /// (``VideoLayer``); empty when it is all in one.
     QSize video_size;
     QRectF target;
     QRectF source;
-    bool valid = false;
     QImage image;
     /// Painted into instead of ``image`` while a destination still holds that
     /// one (a window's texture keeps its image until it is replaced). Without
@@ -128,8 +128,8 @@ struct BlendWeights {
 /// canvas.
 struct CutSurface {
     PresenterCut cut;
+    /// As ``Surface::revision``.
     std::uint64_t revision = 0;
-    bool valid = false;
     /// As ``Surface::image`` and ``Surface::spare``.
     QImage image;
     QImage spare;
@@ -383,7 +383,7 @@ public:
             it->blend = blend_weights(blend_factors(part.view, part.fit), part.fit.target);
             parts_held_.store(cuts_.size(), std::memory_order_relaxed);
         }
-        if (it->valid && it->revision == snap.revision) {
+        if (it->revision == snap.revision) {
             return it->image;  // another destination already cut this one
         }
         const Surface& composite = paint(
@@ -399,7 +399,6 @@ public:
         draw_cut(it->image, composite.image, part.fit, part.letterbox);
         apply_blend(it->image, it->blend, part.fit.target);
         it->revision = snap.revision;
-        it->valid = true;
         return it->image;
     }
 
@@ -422,7 +421,7 @@ public:
     {
         const SceneResources res = resources(res_snap);
         for (Surface& surface : surfaces_) {
-            if (!surface.valid || !was.current) {
+            if (surface.revision == 0 || !was.current) {
                 continue;
             }
             const LayerPresentation now = layer_of(was, surface);
@@ -477,7 +476,7 @@ private:
     {
         const std::uint64_t revision = video != nullptr ? snap.still_revision : snap.revision;
         const QSize video_size = video != nullptr ? video->size() : QSize();
-        if (surface.valid && surface.revision == revision && surface.video_size == video_size) {
+        if (surface.revision == revision && surface.video_size == video_size) {
             return surface;  // painted for another destination, or another picture of the video
         }
         drop_stale(surface, snap);
@@ -494,7 +493,6 @@ private:
         surface.video_size = video_size;
         surface.target = hole.target;
         surface.source = hole.source;
-        surface.valid = true;
         return surface;
     }
 
@@ -786,28 +784,18 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
         const bool was_fading = layer.content.is_fading();
         const LayerSnap was = snap_layer(layer);
 
-        const FadePresentAction bg_action =
-            layer.background.present(layer_frame->background, layer_frame->background_transition);
-        if (bg_action == FadePresentAction::StartFade) {
-            layer.background_outgoing_live = std::move(layer.background_live);
-        }
-        layer.background_live = live_let_go_when_lost(*layer_frame);
         const FadePresentAction content_action = layer.content.present(layer_frame);
         if (content_action == FadePresentAction::StartFade) {
             layer.generation = next_generation_++;
-        }
-        if (content_action == FadePresentAction::StartFade && was_fading) {
-            // Fade from the picture as it stands, rather than jump to the
-            // frame that was coming in: the worker paints it, in order, before
-            // anything of the new change.
-            auto res = snapshot();
-            compositor_->post([compositor = compositor_.get(), was, generation = layer.generation,
-                               res] { compositor->carry(was, generation, *res); });
-        }
-        changed = changed || content_action != FadePresentAction::Noop
-                  || bg_action != FadePresentAction::Noop;
-
-        if (content_action == FadePresentAction::StartFade) {
+            if (was_fading) {
+                // Fade from the picture as it stands, rather than jump to the
+                // frame that was coming in: the worker paints it, in order,
+                // before anything of the new change.
+                auto res = snapshot();
+                compositor_->post([compositor = compositor_.get(), was,
+                                   generation = layer.generation,
+                                   res] { compositor->carry(was, generation, *res); });
+            }
             layer.total_ms = layer.content.last_config().duration_ms;
             layer.slide_ms = layer_frame->content_transition.plays()
                                  ? layer_frame->content_transition.duration_ms
@@ -818,36 +806,29 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.content_clock.stop();
             layer.content.finish();
         }
+        const FadePresentAction bg_action =
+            layer.background.present(layer_frame->background, layer_frame->background_transition);
         if (bg_action == FadePresentAction::StartFade) {
+            layer.background_outgoing_live = std::move(layer.background_live);
             layer.background_clock.start(layer.background.last_spec().duration_ms);
         } else if (bg_action != FadePresentAction::Noop) {
             layer.background_clock.stop();
             layer.background.finish();
         }
+        layer.background_live = live_let_go_when_lost(*layer_frame);
+        changed = changed || content_action != FadePresentAction::Noop
+                  || bg_action != FadePresentAction::Noop;
         layers_.push_back(std::move(layer));
     }
     // A stack that went: the picture changed (its scratch goes with the
     // worker's next composite).
-    for (std::size_t i = 0; i < previous.size(); ++i) {
-        if (!kept[i]) {
-            changed = true;
-        }
-    }
+    changed = changed || std::find(kept.begin(), kept.end(), false) != kept.end();
 
     // Thawing shows the sources as they are now.
     const bool sources_moved = take_source_frames();
-    if (!changed) {
-        if (sources_moved) {
-            bump();
-            return true;
-        }
-        // Nothing to redraw, with one exception: a clock's text is only known
-        // at paint time, and the session re-presents an otherwise identical
-        // frame every second to drive it.
-        if (whole_ && scene_frame_has_clock(*whole_)) {
-            bump();
-            return true;
-        }
+    // A clock's text is only known at paint time: the session re-presents an
+    // otherwise identical frame every second to drive it.
+    if (!changed && !sources_moved && !scene_frame_has_clock(*whole_)) {
         return false;
     }
     bump();
