@@ -45,9 +45,7 @@ double FileImporter::progress() const noexcept
 void FileImporter::start(ImportBatch batch, Finished on_finished)
 {
     files_total_ += static_cast<int>(batch.files.size());
-    if (on_progress_) {
-        on_progress_();
-    }
+    on_progress_();
     pool_.start([this, batch = std::move(batch), cancelled = cancelled_,
                  on_finished = std::move(on_finished)]() mutable {
         copy_batch(batch, cancelled);
@@ -71,76 +69,69 @@ void FileImporter::cancel_all()
 void FileImporter::copy_batch(ImportBatch& batch, const CancelFlag& cancelled)
 {
     for (auto& file : batch.files) {
-        const auto finish_file = [this] {
-            QMetaObject::invokeMethod(this, [this] { file_done(); }, Qt::QueuedConnection);
-        };
-        if (!file.error.empty()) {
-            finish_file();
-            continue;
-        }
-        if (cancelled->load()) {
-            file.error = import_stopped();
-            finish_file();
-            continue;
-        }
-        std::error_code ec;
-        const auto size = std::filesystem::file_size(file.source, ec);
-        if (ec || !std::filesystem::is_regular_file(file.source, ec)) {
-            file.error = import_not_found();
-            finish_file();
-            continue;
-        }
-        if (size > batch.max_bytes) {
-            file.error = import_too_large();
-            finish_file();
-            continue;
-        }
-        std::filesystem::create_directories(batch.dir, ec);
-        const auto staged = library::staging_path(batch.dir);
-        auto last_report = std::chrono::steady_clock::now();
-        const auto outcome = util::copy_file_chunked(
-            file.source, staged, [&](std::uintmax_t copied) {
-                const auto now = std::chrono::steady_clock::now();
-                if (size > 0 && now - last_report >= k_progress_interval) {
-                    last_report = now;
-                    const double fraction =
-                        static_cast<double>(copied) / static_cast<double>(size);
-                    QMetaObject::invokeMethod(
-                        this, [this, fraction] { file_progress(fraction); },
-                        Qt::QueuedConnection);
-                }
-                return !cancelled->load();
-            });
-        switch (outcome) {
-        case util::CopyOutcome::Copied:
-            file.staged = staged;
-            break;
-        case util::CopyOutcome::Stopped:
-            file.error = import_stopped();
-            break;
-        case util::CopyOutcome::Failed:
-            file.error = import_not_copied();
-            break;
-        }
-        finish_file();
+        copy_one(file, batch.dir, batch.max_bytes, cancelled);
+        QMetaObject::invokeMethod(this, [this] { file_done(); }, Qt::QueuedConnection);
+    }
+}
+
+void FileImporter::copy_one(ImportFile& file, const std::filesystem::path& dir,
+                            std::uintmax_t max_bytes, const CancelFlag& cancelled)
+{
+    if (!file.error.empty()) {
+        return;
+    }
+    if (cancelled->load()) {
+        file.error = import_stopped();
+        return;
+    }
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(file.source, ec);
+    if (ec || !std::filesystem::is_regular_file(file.source, ec)) {
+        file.error = import_not_found();
+        return;
+    }
+    if (size > max_bytes) {
+        file.error = import_too_large();
+        return;
+    }
+    std::filesystem::create_directories(dir, ec);
+    const auto staged = library::staging_path(dir);
+    auto last_report = std::chrono::steady_clock::now();
+    const auto outcome =
+        util::copy_file_chunked(file.source, staged, [&](std::uintmax_t copied) {
+            const auto now = std::chrono::steady_clock::now();
+            if (size > 0 && now - last_report >= k_progress_interval) {
+                last_report = now;
+                const double fraction = static_cast<double>(copied) / static_cast<double>(size);
+                QMetaObject::invokeMethod(
+                    this, [this, fraction] { file_progress(fraction); }, Qt::QueuedConnection);
+            }
+            return !cancelled->load();
+        });
+    switch (outcome) {
+    case util::CopyOutcome::Copied:
+        file.staged = staged;
+        break;
+    case util::CopyOutcome::Stopped:
+        file.error = import_stopped();
+        break;
+    case util::CopyOutcome::Failed:
+        file.error = import_not_copied();
+        break;
     }
 }
 
 void FileImporter::file_progress(double fraction)
 {
     current_fraction_ = fraction;
-    if (on_progress_) {
-        on_progress_();
-    }
+    on_progress_();
 }
 
 void FileImporter::file_done()
 {
     ++files_done_;
     current_fraction_ = 0.0;
-    if (on_progress_) {
-        on_progress_();
-    }
+    on_progress_();
 }
 
 void FileImporter::deliver(ImportBatch batch,
@@ -166,9 +157,7 @@ void FileImporter::deliver(ImportBatch batch,
         files_done_ = 0;
         current_fraction_ = 0.0;
     }
-    if (on_progress_) {
-        on_progress_();
-    }
+    on_progress_();
     if (on_finished) {
         on_finished(std::move(batch));
     }
