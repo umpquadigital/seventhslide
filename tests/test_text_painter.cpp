@@ -21,6 +21,9 @@
 #include <QDateTime>
 #include <QImage>
 #include <QPainter>
+#include <QPointF>
+#include <QRect>
+#include <QSize>
 #include <QTime>
 
 #include <algorithm>
@@ -55,6 +58,16 @@ void paint_overlay_scene(QPainter& painter,
     }
 }
 
+[[nodiscard]] QImage paint_onto_black(const std::function<void(QPainter&)>& paint, QSize size = {800, 400})
+{
+    QImage img(size, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::black);
+    QPainter p(&img);
+    paint(p);
+    p.end();
+    return img;
+}
+
 [[nodiscard]] bool is_near_black(QRgb px) noexcept
 {
     return qRed(px) < 8 && qGreen(px) < 8 && qBlue(px) < 8;
@@ -68,18 +81,7 @@ void paint_overlay_scene(QPainter& painter,
 
 [[nodiscard]] bool any_ink_in(const QImage& img, int x0, int y0, int x1, int y1)
 {
-    const int left = std::max(0, x0);
-    const int top = std::max(0, y0);
-    const int right = std::min(img.width(), x1);
-    const int bottom = std::min(img.height(), y1);
-    for (int y = top; y < bottom; ++y) {
-        for (int x = left; x < right; ++x) {
-            if (!is_near_black(img.pixel(x, y))) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0), 7) > 0;
 }
 
 [[nodiscard]] bool any_ink_outside(const QImage& img, int x0, int y0, int x1, int y1)
@@ -114,36 +116,20 @@ void paint_overlay_scene(QPainter& painter,
     return right;
 }
 
-[[nodiscard]] double ink_centroid_x(const QImage& img)
+[[nodiscard]] QPointF ink_centroid(const QImage& img)
 {
-    double sx = 0;
+    QPointF sum;
     double n = 0;
     for (int y = 0; y < img.height(); ++y) {
         for (int x = 0; x < img.width(); ++x) {
             if (!is_near_black(img.pixel(x, y))) {
-                sx += x;
+                sum += QPointF(x, y);
                 n += 1;
             }
         }
     }
     REQUIRE(n > 0);
-    return sx / n;
-}
-
-[[nodiscard]] double ink_centroid_y(const QImage& img)
-{
-    double sy = 0;
-    double n = 0;
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            if (!is_near_black(img.pixel(x, y))) {
-                sy += y;
-                n += 1;
-            }
-        }
-    }
-    REQUIRE(n > 0);
-    return sy / n;
+    return sum / n;
 }
 
 [[nodiscard]] SceneTextContent make_line_box(SceneTextBoxStyle box, const std::string& text)
@@ -175,11 +161,8 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
         box.align = "center";
         box.valign = "middle";
 
-        QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_text_content(painter, make_line_box(box, "Hello"));
-        painter.end();
+        const QImage img = paint_onto_black(
+            [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Hello")); }, {400, 200});
 
         REQUIRE(count_ink(img) > 50);
     }
@@ -197,11 +180,8 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
         box.align = "left";
         box.valign = "top";
 
-        QImage img(240, 180, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_text_content(painter, make_line_box(box, "CLIPME"));
-        painter.end();
+        const QImage img = paint_onto_black(
+            [&](QPainter& p) { paint_text_content(p, make_line_box(box, "CLIPME")); }, {240, 180});
 
         REQUIRE(any_ink_in(img, 40, 40, 120, 76));
         REQUIRE_FALSE(any_ink_outside(img, 40, 40, 120, 76));
@@ -221,17 +201,13 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
             box.align = align;
             box.valign = "middle";
 
-            QImage img(400, 120, QImage::Format_ARGB32_Premultiplied);
-            img.fill(Qt::black);
-            QPainter painter(&img);
-            paint_text_content(painter, make_line_box(box, "Align"));
-            painter.end();
-            return img;
+            return paint_onto_black(
+                [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Align")); }, {400, 120});
         };
 
         const QImage left = paint_align("left");
         const QImage right = paint_align("right");
-        REQUIRE(ink_centroid_x(left) < ink_centroid_x(right) - 40.0);
+        REQUIRE(ink_centroid(left).x() < ink_centroid(right).x() - 40.0);
     }
 
     SECTION("top vs bottom valign shifts ink")
@@ -248,17 +224,13 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
             box.align = "center";
             box.valign = valign;
 
-            QImage img(300, 240, QImage::Format_ARGB32_Premultiplied);
-            img.fill(Qt::black);
-            QPainter painter(&img);
-            paint_text_content(painter, make_line_box(box, "Vert"));
-            painter.end();
-            return img;
+            return paint_onto_black(
+                [&](QPainter& p) { paint_text_content(p, make_line_box(box, "Vert")); }, {300, 240});
         };
 
         const QImage top = paint_valign("top");
         const QImage bottom = paint_valign("bottom");
-        REQUIRE(ink_centroid_y(top) < ink_centroid_y(bottom) - 40.0);
+        REQUIRE(ink_centroid(top).y() < ink_centroid(bottom).y() - 40.0);
     }
 
     SECTION("chord line paints without crash")
@@ -279,11 +251,7 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
         line.chords = parse_chord_line("[C]Hello [G]world");
         content.lines.push_back(std::move(line));
 
-        QImage img(500, 160, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_text_content(painter, content);
-        painter.end();
+        const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {500, 160});
         REQUIRE(count_ink(img) > 50);
     }
 }
@@ -368,18 +336,13 @@ TEST_CASE("paint_text_content raises bible verse superscript spans", "[render][b
         line.runs.push_back(std::move(body));
         content.lines.push_back(std::move(line));
 
-        QImage img(400, 120, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_text_content(painter, content);
-        painter.end();
-        return img;
+        return paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {400, 120});
     };
 
     const QImage baseline = paint(0);
     const QImage raised = paint(40);
     // Raised verse ink should sit higher (smaller y) than baseline-aligned.
-    REQUIRE(ink_centroid_y(raised) < ink_centroid_y(baseline) - 2.0);
+    REQUIRE(ink_centroid(raised).y() < ink_centroid(baseline).y() - 2.0);
 }
 
 TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
@@ -412,17 +375,12 @@ TEST_CASE("Title boxes raise superscript spans", "[render][freeform][super]")
         box.lines.push_back(std::move(line));
         overlay.boxes.push_back(std::move(box));
 
-        QImage img(400, 120, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_overlay_scene(painter, overlay);
-        painter.end();
-        return img;
+        return paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {400, 120});
     };
 
     const QImage baseline = paint(0);
     const QImage raised = paint(40);
-    REQUIRE(ink_centroid_y(raised) < ink_centroid_y(baseline) - 2.0);
+    REQUIRE(ink_centroid(raised).y() < ink_centroid(baseline).y() - 2.0);
 }
 
 TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
@@ -443,11 +401,7 @@ TEST_CASE("Title boxes paint in canvas-px boxes", "[render]")
     box.lines.push_back({seventhslide::model::TextSpan{"Title", {}}});
     overlay.boxes.push_back(std::move(box));
 
-    QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_overlay_scene(painter, overlay);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {400, 200});
 
     REQUIRE(any_ink_in(img, 20, 20, 220, 100));
     REQUIRE_FALSE(any_ink_outside(img, 20, 20, 220, 100));
@@ -474,11 +428,7 @@ TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
         "Amazing Grace How Sweet the Sound That Saved", {}}});
     overlay.boxes.push_back(std::move(box));
 
-    QImage img(200, 200, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_overlay_scene(painter, overlay);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay); }, {200, 200});
 
     REQUIRE(any_ink_in(img, 10, 10, 130, 170));
     REQUIRE_FALSE(any_ink_outside(img, 10, 10, 130, 170));
@@ -560,11 +510,7 @@ TEST_CASE("a body span rgb() paints that color, not the box color", "[render][co
     line.runs = RichLine{TextSpan{"M", style}};
     text.lines.push_back(std::move(line));
 
-    QImage img(200, 80, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_text_content(painter, text);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {200, 80});
 
     bool red = false;
     bool blue = false;
@@ -613,11 +559,7 @@ TEST_CASE("a themed text element paints in its box", "[render]")
     so.text = box;
     frame.objects.push_back(std::move(so));
 
-    QImage img(400, 300, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_scene_objects(painter, frame);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
 
     REQUIRE(any_ink_in(img, 10, 220, 390, 290));
     REQUIRE_FALSE(any_ink_in(img, 0, 0, 400, 200));
@@ -728,12 +670,7 @@ TEST_CASE("clock objects honour bold and italic", "[render]")
         so.object = clk;
         frame.objects.push_back(std::move(so));
 
-        QImage img(400, 300, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter painter(&img);
-        paint_scene_objects(painter, frame, {.now = when});
-        painter.end();
-        return img;
+        return paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
     };
 
     const QImage plain = render(false, false);
@@ -779,11 +716,7 @@ TEST_CASE("an indicator object draws active verse codes", "[render]")
     so.text = std::move(box);
     frame.objects.push_back(std::move(so));
 
-    QImage img(400, 300, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_scene_objects(painter, frame);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
 
     REQUIRE(any_ink_in(img, 10, 240, 200, 290));
 }
@@ -1320,16 +1253,6 @@ namespace {
     return left;
 }
 
-[[nodiscard]] QImage paint_onto_black(const std::function<void(QPainter&)>& paint)
-{
-    QImage img(800, 400, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter p(&img);
-    paint(p);
-    p.end();
-    return img;
-}
-
 }  // namespace
 
 // A frame is measured once when it is built; paint draws it exactly as it
@@ -1478,11 +1401,7 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
     other.type.size = 20;
     content.lines = {active, other};
 
-    QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_text_content(painter, content);
-    painter.end();
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {400, 200});
 
     int red = 0;
     int blue = 0;
@@ -1525,12 +1444,7 @@ TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
     box.vertical_align = "top";
     box.lines.push_back({{"MM"}});
     const auto paint = [&] {
-        QImage img(400, 400, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        seventhslide::render::paint_overlay_box(p, box);
-        p.end();
-        return img;
+        return paint_onto_black([&](QPainter& p) { seventhslide::render::paint_overlay_box(p, box); }, {400, 400});
     };
     const auto lit = [](const QImage& img, const QRect& area) {
         int n = 0;
