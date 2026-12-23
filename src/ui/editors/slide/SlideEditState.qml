@@ -230,7 +230,6 @@ QtObject {
     property bool textEditing: false
     property string textEditId: ""
     property string textEditDraft: ""
-    property var editLines: []
     property int editSelStart: 0
     property int editSelEnd: 0
     property int editSelTick: 0
@@ -295,7 +294,6 @@ QtObject {
             state.editChordsRev = state.editChordsRev + 1
         }
         state.richEdit.loadMarkup(src, !!obj.bold, !!obj.italic, !!obj.underline)
-        state.editLines = state.richEdit.lines
         state.textEditDraft = state.richEdit.plain
         state.editSelStart = 0
         state.editSelEnd = 0
@@ -318,7 +316,6 @@ QtObject {
         state.textEditDraft = ""
         state.editCues = []
         state.editUpcoming = 0
-        state.editLines = []
         state.editHtml = ""
         state.editSelStart = 0
         state.editSelEnd = 0
@@ -330,7 +327,6 @@ QtObject {
         if (!state.edit)
             return
         state.richEdit.reconcile(state.textEditDraft)
-        state.editLines = state.richEdit.lines
         if (state.sel.cue_linked) {
             state.report(state.edit.cues.setLinkedEdit(state.richEdit.markup(),
                                                        state.editUpcoming, state.editCues))
@@ -433,7 +429,6 @@ QtObject {
         state.textEditDraft = state.richEdit.plain
         if (!state.richEdit.applySelection(a, b, attrs))
             return false
-        state.editLines = state.richEdit.lines
         state.editSelTick = state.editSelTick + 1
         state.refreshEditHtml()
         return true
@@ -469,7 +464,6 @@ QtObject {
         state.richEdit.reconcile(state.textEditDraft)
         state.textEditDraft = state.richEdit.plain
         state.richEdit.applyParagraph(state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size))
-        state.editLines = state.richEdit.lines
         state.editSelTick = state.editSelTick + 1
         state.refreshEditHtml()
         return true
@@ -478,7 +472,6 @@ QtObject {
         state.richEdit.reconcile(state.textEditDraft)
         state.richEdit.applyAll(attrs)
         state.textEditDraft = state.richEdit.plain
-        state.editLines = state.richEdit.lines
         state.editSelTick = state.editSelTick + 1
         state.refreshEditHtml()
     }
@@ -905,18 +898,6 @@ QtObject {
     }
 
     // ---- lifecycle -------------------------------------------------------
-    function openFreeform(id) {
-        if (!state.edit || !state.edit.openFreeform(id))
-            return false
-        state.begin()
-        return true
-    }
-    function openTheme(output, kind, themeId) {
-        if (!state.edit || !state.edit.openTheme(state.edit.themes, output, kind, themeId))
-            return false
-        state.begin()
-        return true
-    }
     function begin() {
         state.ribbonTab = state.isBgTheme ? "design" : "home"
         state.sidebarTab = "properties"

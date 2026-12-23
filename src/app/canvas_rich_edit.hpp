@@ -26,7 +26,6 @@ class CanvasRichEdit : public QObject {
     QML_ELEMENT
     /// Draws a family as slides do. Without one, by the family's own name.
     Q_PROPERTY(seventhslide::app::FontController* fonts MEMBER fonts_)
-    Q_PROPERTY(QVariantList lines READ lines WRITE setLines NOTIFY linesChanged)
     Q_PROPERTY(QString plain READ plain NOTIFY linesChanged)
 public:
     explicit CanvasRichEdit(QObject* parent = nullptr);
