@@ -90,55 +90,30 @@ ScrollBar {
     }
 
     function syncReserved() {
-        const space = Style.scrollSize + control.contentGap
         const flick = control.flick
         // Without the sticky gutter, a view of no size (a window sized to its
         // page, closed or not laid out yet) is left as it is: all of its page
         // overflows it, and the bar would show for a moment once it opened.
         if (!control.stickyGutter && (!flick || flick.width <= 0 || flick.height <= 0))
             return
-        if (control.orientation === Qt.Vertical) {
-            if (overflowing) {
-                setInjectedPad(flick, 0)
-                if (reservedWidth !== space)
-                    reservedWidth = space
-                if (reservedHeight !== 0)
-                    reservedHeight = 0
+        const vertical = control.orientation === Qt.Vertical
+        const over = control.overflowing
+        // Keep the gutter if restoring width would grow 16:9 content back
+        // into overflow (card height scales with width). A horizontal one
+        // does not feed card height, so it does not stick.
+        if (vertical && !over && control.stickyGutter && reservedWidth > 0
+                && flick && flick.width > 0) {
+            const extra = reservedWidth * flick.contentHeight / flick.width
+            if (flick.contentHeight + extra > flick.height + 0.5) {
+                setInjectedPad(flick, Math.max(
+                    0, flick.height + Style.scrollMinOverflow - flick.contentHeight))
                 return
             }
-            // Keep the gutter if restoring width would grow 16:9 content
-            // back into overflow (card height scales with width).
-            if (control.stickyGutter && reservedWidth > 0 && flick && flick.width > 0) {
-                const extra = reservedWidth * flick.contentHeight / flick.width
-                if (flick.contentHeight + extra > flick.height + 0.5) {
-                    const pad = Math.max(
-                        0, flick.height + Style.scrollMinOverflow - flick.contentHeight)
-                    setInjectedPad(flick, pad)
-                    return
-                }
-            }
-            setInjectedPad(flick, 0)
-            if (reservedWidth !== 0)
-                reservedWidth = 0
-            if (reservedHeight !== 0)
-                reservedHeight = 0
-        } else {
-            if (overflowing) {
-                setInjectedPad(flick, 0)
-                if (reservedHeight !== space)
-                    reservedHeight = space
-                if (reservedWidth !== 0)
-                    reservedWidth = 0
-                return
-            }
-            // Horizontal gutters do not feed 16:9 card height, so they must
-            // not stick the way the vertical reservedWidth does.
-            setInjectedPad(flick, 0)
-            if (reservedHeight !== 0)
-                reservedHeight = 0
-            if (reservedWidth !== 0)
-                reservedWidth = 0
         }
+        setInjectedPad(flick, 0)
+        const space = over ? Style.scrollSize + control.contentGap : 0
+        reservedWidth = vertical ? space : 0
+        reservedHeight = vertical ? 0 : space
     }
 
     /// Watched by on_FlickExtentChanged: the view or its content resizing
