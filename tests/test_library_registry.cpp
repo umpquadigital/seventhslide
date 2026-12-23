@@ -23,6 +23,19 @@ using seventhslide::test::TempDir;
 using seventhslide::test::read_file;
 using seventhslide::test::write_file;
 
+namespace {
+
+/// A registry in ``data`` with its default library, loaded.
+[[nodiscard]] LibraryRegistry filled_registry(const fs::path& data)
+{
+    LibraryRegistry registry(data);
+    registry.load();
+    registry.ensure_default();
+    return registry;
+}
+
+}  // namespace
+
 TEST_CASE("Library layout has one spelling", "[library]")
 {
     const fs::path root{"/srv/worship"};
@@ -87,9 +100,7 @@ TEST_CASE("ensure_default creates the first library in its own folder", "[librar
 TEST_CASE("A library owns only a folder the app made for it", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
 
     const auto made = registry.create("Kids");
     REQUIRE(made.ok());
@@ -131,9 +142,7 @@ TEST_CASE("A library owns only a folder the app made for it", "[library]")
 TEST_CASE("create registers a directory under the data dir", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
 
     const auto made = registry.create("Second Campus");
     REQUIRE(made.ok());
@@ -158,9 +167,7 @@ TEST_CASE("create registers a directory under the data dir", "[library]")
 TEST_CASE("A new library never takes the folder of one removed from the list", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
     const auto first = registry.create("Kids");
     REQUIRE(first.ok());
     const auto old_root = registry.find(first.id)->root;
@@ -183,9 +190,7 @@ TEST_CASE("A new library never takes the folder of one removed from the list", "
 TEST_CASE("create passes over a folder no library lists", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
     fs::create_directories(tmp.path / "libraries" / "choir");
     // A link to nowhere is there too.
     std::error_code ec;
@@ -202,9 +207,7 @@ TEST_CASE("create passes over a folder no library lists", "[library]")
 TEST_CASE("The library list is this computer's user's alone", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
     const auto perms = fs::status(registry.registry_file()).permissions();
     CHECK((perms & fs::perms::group_all) == fs::perms::none);
     CHECK((perms & fs::perms::others_all) == fs::perms::none);
@@ -214,9 +217,7 @@ TEST_CASE("The library list is this computer's user's alone", "[library]")
 TEST_CASE("set_active and remove keep one usable library", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
     const auto made = registry.create("Kids");
     REQUIRE(made.ok());
 
@@ -241,9 +242,7 @@ TEST_CASE("set_active and remove keep one usable library", "[library]")
 TEST_CASE("rename persists and rejects empty names", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
 
     REQUIRE(registry.rename(std::string{k_default_library_id}, "Main Campus").ok());
     REQUIRE_FALSE(registry.rename(std::string{k_default_library_id}, "  ").ok());
@@ -260,9 +259,7 @@ TEST_CASE("attach adopts an existing folder once", "[library]")
 {
     TempDir tmp;
     TempDir other;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
 
     const auto attached = registry.attach(other.path, "Archive");
     REQUIRE(attached.ok());
@@ -379,9 +376,7 @@ TEST_CASE("unique_id survives names that slugify to nothing", "[library]")
     // library would be registered under an empty id and its folder would be the
     // libraries/ directory itself.
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
 
     const auto first = registry.create("***");
     REQUIRE(first.ok());
@@ -425,9 +420,7 @@ void block_registry_writes(const LibraryRegistry& registry)
 TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
 {
     TempDir tmp;
-    LibraryRegistry registry(tmp.path);
-    registry.load();
-    registry.ensure_default();
+    auto registry = filled_registry(tmp.path);
     REQUIRE(registry.create("Second").ok());
     REQUIRE(registry.create("Third").ok());
     const auto before = registry.entries();
