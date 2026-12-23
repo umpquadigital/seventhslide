@@ -70,24 +70,13 @@ AppDialog {
     /// Output ``place`` of the file goes to ``id`` here ("": not imported).
     /// An output here takes one: another row that had it lets it go.
     function choose(place, id) {
-        const next = root.mapping.slice()
-        if (id.length > 0) {
-            for (let i = 0; i < next.length; ++i) {
-                if (i !== place && next[i] === id)
-                    next[i] = ""
-            }
-        }
-        next[place] = id
-        root.mapping = next
+        root.mapping = root.mapping.map((taken, i) => i === place ? id : taken === id ? "" : taken)
     }
 
     /// The name of the file output that has output ``id`` here, other than ``place``'s.
     function takenBy(place, id) {
-        for (let i = 0; i < root.mapping.length; ++i) {
-            if (i !== place && root.mapping[i] === id)
-                return root.fileOutputs[i].name
-        }
-        return ""
+        const at = root.mapping.findIndex((taken, i) => i !== place && taken === id)
+        return at >= 0 ? root.fileOutputs[at].name : ""
     }
 
     /// What an import came to, for people: what it made, then what it left out.

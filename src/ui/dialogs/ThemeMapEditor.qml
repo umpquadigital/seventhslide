@@ -64,11 +64,8 @@ QtObject {
     /// for a theme.
     function inheritChoice(themeId) {
         const id = String(themeId || "")
-        for (let i = 0; i < editor.inheritChoices.length; ++i) {
-            if (String(editor.inheritChoices[i].id || "") === id)
-                return editor.inheritChoices[i]
-        }
-        return id.length ? null : editor.inheritChoices[0] || null
+        return editor.inheritChoices.find(c => String(c.id || "") === id)
+                || (id.length ? null : editor.inheritChoices[0] || null)
     }
 
     /// The theme ``outputId``'s slot takes through its inherit choice
