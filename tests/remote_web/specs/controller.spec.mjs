@@ -26,7 +26,8 @@ test('the song library lists, searches and clears', async ({ remote }) => {
   await remote.librarySearch.fill('grace');
   await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
   await remote.librarySearch.fill('no such song');
-  await expect(remote.libraryList).toHaveText('Nothing matches your search.');
+  await expect(remote.libraryRows).toHaveCount(0);
+  await expect(remote.libraryList).toHaveText('');
 
   await remote.librarySearchClear.click();
   await expect(remote.librarySearch).toHaveValue('');
