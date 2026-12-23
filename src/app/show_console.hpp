@@ -229,7 +229,7 @@ public:
     /// The outputs were edited in place and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
     /// Tell the output host every output's display name, by id, and whether
-    /// each is open or on a screen to the models that list them.
+    /// each is open to the models that list them.
     void sync_output_host_state();
     /// Hand the output host the destinations this computer keeps for the
     /// show. Nothing without a store or a key to keep them under.

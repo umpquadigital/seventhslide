@@ -119,21 +119,8 @@ void ShowConsole::sync_output_host_state()
     for (const auto& oc : engine_.session().outputs()) {
         const QString id = QString::fromStdString(oc.id);
         const bool open = host_ != nullptr && host_->is_open(id);
-        // The output strip names the target of the output's first destination.
-        const render::Destination* first = nullptr;
-        if (host_ != nullptr) {
-            for (const auto& d : host_->registry().all()) {
-                if (d.output_id == id) {
-                    first = &d;
-                    break;
-                }
-            }
-        }
         for (auto* model : models) {
             model->set_open(id, open);
-            if (first != nullptr) {
-                model->set_screen(id, first->target_key, host_->devices().target_label(*first));
-            }
         }
     }
     for (auto* model : models) {
