@@ -17,11 +17,13 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using seventhslide::freeform::Cue;
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
+using seventhslide::freeform::FieldRow;
 using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
@@ -218,28 +220,19 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     REQUIRE(ed.set_field("speaker", "Jane"));
     auto rows = ed.field_rows();
     REQUIRE(rows.size() >= 2);
-    bool saw_title = false;
-    bool saw_speaker = false;
-    bool saw_subtitle = false;
-    for (const auto& row : rows) {
-        if (row.name == "title") {
-            saw_title = true;
-            REQUIRE_FALSE(row.unused);
-            REQUIRE(row.value == "Sunday");
-        }
-        if (row.name == "speaker") {
-            saw_speaker = true;
-            REQUIRE(row.unused);
-        }
-        if (row.name == "subtitle") {
-            saw_subtitle = true;
-            REQUIRE_FALSE(row.unused);
-            REQUIRE(row.hide);
-        }
-    }
-    REQUIRE(saw_title);
-    REQUIRE(saw_speaker);
-    REQUIRE(saw_subtitle);
+    const auto row = [&](std::string_view name) {
+        INFO(name);
+        REQUIRE(std::ranges::count(rows, name, &FieldRow::name) == 1);
+        return *std::ranges::find(rows, name, &FieldRow::name);
+    };
+    const auto title = row("title");
+    REQUIRE_FALSE(title.unused);
+    REQUIRE(title.value == "Sunday");
+    const auto speaker = row("speaker");
+    REQUIRE(speaker.unused);
+    const auto subtitle = row("subtitle");
+    REQUIRE_FALSE(subtitle.unused);
+    REQUIRE(subtitle.hide);
 
     // Save keeps an unused-but-legal field - deleting one is the operator's
     // call now that the dialog has a Delete - and drops only illegal names,
@@ -1045,15 +1038,6 @@ TEST_CASE("Editor groups expand selection and move as one undo", "[freeform][edi
     ed.select(ids[0]);
     REQUIRE(ed.set_property("align", "left"));
 
-    const auto obj = [&](const std::string& id) -> const seventhslide::freeform::Object* {
-        for (const auto& o : ed.current_slide()->objects) {
-            if (o.id == id) {
-                return &o;
-            }
-        }
-        return nullptr;
-    };
-
     ed.select_ids({ids[0], ids[1]});
     REQUIRE(ed.can_group_selected());
     REQUIRE(ed.group_selected());
@@ -1062,16 +1046,16 @@ TEST_CASE("Editor groups expand selection and move as one undo", "[freeform][edi
     REQUIRE(ed.selected_ids().size() == 2);
 
     REQUIRE(ed.align_selected(Align::Left));
-    REQUIRE(obj(ids[0]) != nullptr);
-    REQUIRE(obj(ids[1]) != nullptr);
-    REQUIRE(obj(ids[0])->x == Catch::Approx(obj(ids[1])->x));
+    REQUIRE(ed.find(ids[0]) != nullptr);
+    REQUIRE(ed.find(ids[1]) != nullptr);
+    REQUIRE(ed.find(ids[0])->x == Catch::Approx(ed.find(ids[1])->x));
     REQUIRE(ed.undo());
-    REQUIRE(obj(ids[1])->x == Catch::Approx(200));
+    REQUIRE(ed.find(ids[1])->x == Catch::Approx(200));
 
     ed.select_ids({ids[0], ids[1], ids[2]});
     REQUIRE(ed.flip_selected(FlipAxis::Horizontal));
-    REQUIRE(obj(ids[0])->flip_h);
-    REQUIRE(obj(ids[0])->text_align == "right");
+    REQUIRE(ed.find(ids[0])->flip_h);
+    REQUIRE(ed.find(ids[0])->text_align == "right");
 
     ed.select_ids({ids[0], ids[1]});
     REQUIRE(ed.set_selected_locked(true));
