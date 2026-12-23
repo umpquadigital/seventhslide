@@ -241,9 +241,7 @@ bool AudioEngine::start(const ListenDevice& listen)
 
 void AudioEngine::start_timer()
 {
-    impl_->stop();
-    impl_->wanted = ListenDevice{.off = true};
-    impl_->start_timer();
+    (void)start({.off = true});
 }
 
 void AudioEngine::stop()

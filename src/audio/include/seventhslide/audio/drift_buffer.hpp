@@ -79,7 +79,6 @@ private:
     /// Drop all but the newest ``keep`` frames, fading from the oldest into
     /// what is kept.
     void skip_to(std::size_t keep);
-    void reset_locked();
 
     mutable std::mutex mu_;
     FrameRing ring_;
