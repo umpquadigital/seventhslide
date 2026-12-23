@@ -17,7 +17,7 @@ Rectangle {
     /// The output's glyph (Output window > General).
     required property string outputIcon
     /// What sits beside the last row's one slot; none for nothing.
-    property Item beside: null
+    property Component beside: null
     readonly property bool headed: block.map.slotGroups.length > 1
     /// The width of one slot, two to a row.
     readonly property real slotW: (column.width - 10) / 2
@@ -95,28 +95,11 @@ Rectangle {
                         }
                     }
                 }
-                Item {
-                    id: holder
+                Loader {
+                    active: group.holds
                     visible: group.holds
                     width: block.slotW
-                    height: group.holds ? block.beside.implicitHeight : 0
-
-                    // ``beside`` is the block's: it is shown here.
-                    function take() {
-                        if (group.holds) {
-                            block.beside.parent = holder
-                            block.beside.width = Qt.binding(function () { return holder.width })
-                        }
-                    }
-                    Component.onCompleted: holder.take()
-                    Connections {
-                        target: group
-                        function onHoldsChanged() { holder.take() }
-                    }
-                    Connections {
-                        target: block
-                        function onBesideChanged() { holder.take() }
-                    }
+                    sourceComponent: block.beside
                 }
             }
         }
