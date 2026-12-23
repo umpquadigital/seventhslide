@@ -67,6 +67,8 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<path d="M4 4h16"/><rect x="7" y="7" width="4" height="13" rx="1"/><rect x="13" y="7" width="4" height="9" rx="1"/>)svg"},
     {"captions", Stroke, "",
      R"svg(<rect x="3" y="5" width="18" height="14" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>)svg"},
+    {"broadcast", Stroke, "",
+     R"svg(<circle cx="12" cy="12" r="2" fill="{ink}"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>)svg"},
     {"cast", Stroke, "",
      R"svg(<path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" y1="20" x2="2.01" y2="20"/>)svg"},
     {"church", Stroke, "",

@@ -1997,7 +1997,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("Service panel: ⋯ Close service closes the open service", "[ui][services]")
+TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the service", "[ui][services]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -2019,12 +2019,25 @@ TEST_CASE("Service panel: ⋯ Close service closes the open service", "[ui][serv
     REQUIRE(more != nullptr);
     REQUIRE(wait_until([&] { return more->isEnabled(); }, 5000));
     REQUIRE(more->isEnabled());
-    click(ui.window(), centre_of(more));
-    REQUIRE(wait_until(
-        [&] { return visible_text_under(ui.window()->contentItem(), QStringLiteral("Close service")) != nullptr; },
-        5000));
-
     QQuickItem* overlay = ui.window()->contentItem();
+    const auto open_menu = [&] {
+        click(ui.window(), centre_of(more));
+        return wait_until(
+            [&] { return visible_text_under(overlay, QStringLiteral("Close service")) != nullptr; }, 5000);
+    };
+    REQUIRE(open_menu());
+    QQuickItem* settings_row = visible_text_under(overlay, QStringLiteral("Service settings"));
+    REQUIRE(settings_row != nullptr);
+    click(ui.window(), centre_of(settings_row));
+    const auto settings_open = [&] {
+        const QObject* settings = ui.built_component("ServiceSettingsDialog");
+        return settings != nullptr && settings->property("open").toBool();
+    };
+    REQUIRE(wait_until(settings_open, 5000));
+    call(ui.built_component("ServiceSettingsDialog"), "close");
+    REQUIRE(wait_until([&] { return !settings_open(); }, 5000));
+
+    REQUIRE(open_menu());
     QQuickItem* label = visible_text_under(overlay, QStringLiteral("Close service"));
     REQUIRE(label != nullptr);
     // Exporting is Service Settings' Export page, not this menu's.
@@ -2042,6 +2055,137 @@ TEST_CASE("Service panel: ⋯ Close service closes the open service", "[ui][serv
     // The menu closed, and ⋯ is off with no service open.
     CHECK(visible_text_under(overlay, QStringLiteral("Close service")) == nullptr);
     CHECK_FALSE(more->isEnabled());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there are two stacks",
+          "[ui][services]")
+{
+    using seventhslide::app::ServiceItemModel;
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    (void)seventhslide::test::fill_sample_library(facade);
+    auto& show = facade.library_show();
+    REQUIRE(show.stacks()->addStack(QStringLiteral("Side")).isEmpty());
+    const auto side = show.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    QQuickItem* content = ui.window()->contentItem();
+    QObject* panel = ui.find_component("ServicePanel");
+    REQUIRE(panel != nullptr);
+    auto* selection = panel->property("itemSelection").value<QObject*>();
+    REQUIRE(selection != nullptr);
+    auto* edit = panel->findChild<QQuickItem*>(QStringLiteral("serviceEditButton"));
+    REQUIRE(edit != nullptr);
+    auto* items = show.rundown()->items();
+    const auto select = [&](int row) {
+        call(selection, "selectOnly", items->data(items->index(row, 0), ServiceItemModel::ItemIdRole));
+    };
+    const auto shown = [&](const char* text) {
+        return visible_text_under(content, QString::fromUtf8(text));
+    };
+
+    CHECK_FALSE(edit->isEnabled());
+    select(0);
+    CHECK(edit->isEnabled());
+
+    const auto editor_open = [&] {
+        const QObject* editor = ui.built_component("SongEditDialog");
+        return editor != nullptr && editor->property("open").toBool();
+    };
+    click(ui.window(), centre_of(edit));
+    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
+    click(ui.window(), centre_of(shown("Edit item")));
+    REQUIRE(wait_until(editor_open, 5000));
+    call(ui.built_component("SongEditDialog"), "close");
+    REQUIRE(wait_until([&] { return !editor_open(); }, 5000));
+
+    click(ui.window(), centre_of(edit));
+    REQUIRE(wait_until([&] { return shown("Edit stack") != nullptr; }, 5000));
+    click(ui.window(), centre_of(shown("Edit stack")));
+    REQUIRE(wait_until([&] { return shown("Send to") != nullptr; }, 5000));
+    CHECK(shown("Edit stack") == nullptr);
+    // The menu's row, not the Audio Mixer's strip of the same name.
+    QQuickItem* side_row = nullptr;
+    for (QQuickItem* row : visible_qml_items_of(content, "StackMenuRow")) {
+        if (row->property("label").toString() == QStringLiteral("Side")) {
+            side_row = row;
+        }
+    }
+    REQUIRE(side_row != nullptr);
+    click(ui.window(), centre_of(side_row));
+    REQUIRE(wait_until(
+        [&] { return items->data(items->index(0, 0), ServiceItemModel::StackIdRole).toString() == side; },
+        5000));
+
+    // A picture has no editor, but a stack.
+    select(4);
+    REQUIRE(edit->isEnabled());
+    click(ui.window(), centre_of(edit));
+    REQUIRE(wait_until([&] { return shown("Edit item") != nullptr; }, 5000));
+    CHECK_FALSE(shown("Edit item")->isEnabled());
+    CHECK(shown("Edit stack")->isEnabled());
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    REQUIRE(wait_until([&] { return shown("Edit item") == nullptr; }, 5000));
+
+    // One stack: only the item to edit, so its editor opens at once.
+    REQUIRE(show.stacks()->removeStack(side).isEmpty());
+    select(0);
+    REQUIRE(wait_until([&] { return !panel->property("itemStacksShown").toBool(); }, 5000));
+    click(ui.window(), centre_of(edit));
+    REQUIRE(wait_until(editor_open, 5000));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Service panel: Live sends the selected item straight live, past a Preview",
+          "[ui][services][preview]")
+{
+    using seventhslide::app::ServiceItemModel;
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    auto& show = facade.library_show();
+    OperatorUi ui(facade);
+    seventhslide::test::laid_out(ui.window());
+    QObject* panel = ui.find_component("ServicePanel");
+    REQUIRE(panel != nullptr);
+    auto* selection = panel->property("itemSelection").value<QObject*>();
+    REQUIRE(selection != nullptr);
+    auto* send = panel->findChild<QQuickItem*>(QStringLiteral("serviceSendButton"));
+    REQUIRE(send != nullptr);
+    auto* items = show.rundown()->items();
+    const auto id_of = [&](int row) {
+        return items->data(items->index(row, 0), ServiceItemModel::ItemIdRole);
+    };
+
+    // Off with nothing, a divider or two items selected.
+    CHECK_FALSE(send->isEnabled());
+    call(selection, "selectOnly", id_of(2));
+    CHECK_FALSE(send->isEnabled());
+    call(selection, "set", QVariantList{id_of(0), id_of(1)}, id_of(1), id_of(1));
+    CHECK_FALSE(send->isEnabled());
+
+    call(selection, "selectOnly", id_of(0));
+    REQUIRE(send->isEnabled());
+    click(ui.window(), centre_of(send));
+    REQUIRE(wait_until([&] { return show.live()->service_item_index() == 0; }, 5000));
+
+    // With a Preview, still live: nothing is cued in it.
+    REQUIRE(show.stacks()->setStackPreview(show.stacks()->focusedStackId(), true).isEmpty());
+    call(selection, "selectOnly", id_of(1));
+    click(ui.window(), centre_of(send));
+    REQUIRE(wait_until([&] { return show.live()->service_item_index() == 1; }, 5000));
+    CHECK_FALSE(show.preview()->occupied());
+
+    // Another service opens with nothing selected to send.
+    REQUIRE(show.rundown()->openService(lib.other_service));
+    CHECK_FALSE(send->isEnabled());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

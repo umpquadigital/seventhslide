@@ -1803,7 +1803,7 @@ std::vector<Scene> service_scenes()
                      call(component(ui, "ServiceSettingsDialog"), "openFor",
                           QVariant::fromValue<qint64>(lib.other_service), false);
                  }});
-    // ``openDialog(page)``: no page, General, as the toolbar's gear opens it.
+    // ``openDialog(page)``: no page, General, as the toolbar's ⋯ menu opens it.
     s.push_back({"service_settings_general", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServiceSettingsDialog"), "openDialog", QString());
                  }});

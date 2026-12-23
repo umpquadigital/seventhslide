@@ -195,7 +195,7 @@ ALLOWED = {
     "test_ui_unified_controls.cpp": (170, 0, "settles after clicks, keys and drags, its own and the "
                                              "click and drag helpers' (ui_test_helpers.hpp), and a "
                                              "window let draw"),
-    "test_ui_view_reads.cpp": (1060, 0, "settles after clicks, keys and drags, its own and the click "
+    "test_ui_view_reads.cpp": (1160, 0, "settles after clicks, keys and drags, its own and the click "
                                         "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                         "draw"),
     "test_video_player.cpp": (460, 0, "a beat between a playing video's timed calls, a settle, and the "

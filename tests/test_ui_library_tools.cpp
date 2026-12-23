@@ -1733,7 +1733,7 @@ TEST_CASE("The tab strip pages by what fits, and no title runs into the next",
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("The service toolbar ends with the gear, then the more button", "[ui][library-tools]")
+TEST_CASE("The service toolbar ends with the more button, then Live", "[ui][library-tools]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -1755,9 +1755,8 @@ TEST_CASE("The service toolbar ends with the gear, then the more button", "[ui][
     };
     walk(toolbar);
     INFO(icons.join(QLatin1Char(',')).toStdString());
-    REQUIRE(icons.size() >= 2);
-    CHECK(icons.at(icons.size() - 2) == QStringLiteral("settings"));
-    CHECK(icons.back() == QStringLiteral("more"));
+    // clock and exit are hidden outside a schedule.
+    CHECK(icons == QStringList{"pen", "trash", "clock", "exit", "more", "broadcast"});
 }
 
 TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab closes",

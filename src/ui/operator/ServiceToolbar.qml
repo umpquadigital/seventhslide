@@ -5,12 +5,14 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// The Service panel's toolbar, flat on the panel: the service picker, editing
-// and removing items, the stack menu, the service settings (where the service
-// is exported) and ⋯ (a divider, playing items together, closing the service).
-// In a program's schedule: the program, editing and removing entries, the
-// stack menu, an entry's settings, and Exit, which closes the program for the
-// library. (Run schedule is the Controller's, in Auto's place.)
+// The Service panel's toolbar, flat on the panel: the service picker, Edit
+// (the item, or with several stacks the stack it goes to), removing items, ⋯
+// (a divider, playing items together, the service's settings, closing it)
+// and, at the right, Live, which sends the selected item live, never to a
+// Preview (as Shift+double-click does).
+// In a program's schedule: the program, editing and removing entries, an
+// entry's settings, and Exit, which closes the program for the library. (Run
+// schedule is the Controller's, in Auto's place.)
 Rectangle {
     id: svcToolbar
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -34,7 +36,6 @@ Rectangle {
         DropdownField {
             Layout.fillWidth: true
             Layout.preferredHeight: Style.controlH
-            Layout.maximumWidth: 10000
             accessibleName: svcToolbar.panel.servicesHere ? qsTr("Service") : qsTr("Program")
             text: !svcToolbar.panel.servicesHere
                   ? (svcToolbar.panel.session ? svcToolbar.panel.session.openProgramName : "")
@@ -49,12 +50,45 @@ Rectangle {
                                                                  ? "services" : "signage")
         }
 
+        // With one stack there is only the item to edit: no menu.
         ServiceToolButton {
+            id: svcEditBtn
+            objectName: "serviceEditButton"
             panel: svcToolbar.panel
             icon: "pen"
             hint: qsTr("Edit")
-            enabled: svcToolbar.panel.canEditItem
-            onClicked: svcToolbar.panel.toolEditItem()
+            menuOpen: svcEditMenu.visible || svcToolbar.stackMenu.visible
+            enabled: svcToolbar.panel.canEditItem || svcToolbar.panel.canSetItemStack
+            onClicked: {
+                if (svcToolbar.panel.itemStacksShown)
+                    svcEditMenu.toggle()
+                else
+                    svcToolbar.panel.toolEditItem()
+            }
+
+            AppMenu {
+                id: svcEditMenu
+                anchorItem: svcEditBtn
+
+                MenuItemRow {
+                    enabled: svcToolbar.panel.canEditItem
+                    icon: "pen"
+                    label: qsTr("Edit item")
+                    onTriggered: {
+                        svcEditMenu.close()
+                        svcToolbar.panel.toolEditItem()
+                    }
+                }
+                MenuItemRow {
+                    enabled: svcToolbar.panel.canSetItemStack
+                    icon: "layers"
+                    label: qsTr("Edit stack")
+                    onTriggered: {
+                        svcEditMenu.close()
+                        svcToolbar.panel.openStackMenu(svcEditBtn)
+                    }
+                }
+            }
         }
         ServiceToolButton {
             panel: svcToolbar.panel
@@ -62,21 +96,6 @@ Rectangle {
             hint: qsTr("Delete")
             enabled: svcToolbar.panel.hasItemSelection
             onClicked: svcToolbar.panel.toolDeleteItem()
-        }
-        ServiceToolButton {
-            id: svcStackBtn
-            objectName: "itemStackButton"
-            hint: qsTr("Stack")
-            panel: svcToolbar.panel
-            icon: "layers"
-            visible: svcToolbar.panel.itemStacksShown
-            enabled: svcToolbar.panel.canSetItemStack
-            onClicked: {
-                if (svcToolbar.stackMenu.opened)
-                    svcToolbar.stackMenu.close()
-                else
-                    svcToolbar.panel.openStackMenu(svcStackBtn)
-            }
         }
         // A schedule's: the selected item's settings, and Exit.
         ServiceToolButton {
@@ -95,14 +114,6 @@ Rectangle {
             icon: "exit"
             hint: qsTr("Close the program")
             onClicked: svcToolbar.panel.session.closeProgram()
-        }
-        ServiceToolButton {
-            hint: qsTr("Service settings")
-            visible: !svcToolbar.panel.scheduleShown
-            panel: svcToolbar.panel
-            icon: "settings"
-            enabled: svcToolbar.panel.serviceOpen && svcToolbar.panel.servicesHere
-            onClicked: svcToolbar.panel.serviceSettings().openDialog()
         }
         ServiceToolButton {
             id: svcAddBtn
@@ -140,6 +151,15 @@ Rectangle {
                 }
                 MenuRule {}
                 MenuItemRow {
+                    enabled: svcToolbar.panel.servicesHere
+                    icon: "settings"
+                    label: qsTr("Service settings")
+                    onTriggered: {
+                        svcAddMenu.close()
+                        svcToolbar.panel.serviceSettings().openDialog()
+                    }
+                }
+                MenuItemRow {
                     icon: "exit"
                     label: qsTr("Close service")
                     onTriggered: {
@@ -147,6 +167,22 @@ Rectangle {
                         svcToolbar.panel.closeService()
                     }
                 }
+            }
+        }
+
+        ServiceToolButton {
+            objectName: "serviceSendButton"
+            visible: !svcToolbar.panel.scheduleShown
+            panel: svcToolbar.panel
+            icon: "broadcast"
+            label: qsTr("Live")
+            primary: true
+            enabled: svcToolbar.panel.serviceOpen && svcToolbar.panel.itemSelectionCount === 1
+                     && svcToolbar.panel.selectedItemType !== "divider"
+            onClicked: {
+                const row = svcToolbar.panel.rowOfItem(svcToolbar.panel.selectedItemId)
+                if (row >= 0)
+                    svcToolbar.panel.show.live.selectServiceItem(row, true)
             }
         }
     }

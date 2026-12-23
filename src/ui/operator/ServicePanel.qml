@@ -45,6 +45,9 @@ Rectangle {
         // What is folded away in a collapsed section.
         function rowHidden(row) { return itemList.folded(row) }
     }
+    /// The open service; another one opens with nothing selected.
+    readonly property real openServiceId: root.show ? root.show.rundown.serviceId : -1
+    onOpenServiceIdChanged: root.itemSelection.clear()
     readonly property var selectedItemIds: root.itemSelection.keys
     readonly property var selectedItemId: root.itemSelection.current !== null
                                           ? root.itemSelection.current : -1
@@ -702,7 +705,6 @@ Rectangle {
         id: stackMenu
         show: root.show
         anchorItem: root.stackMenuAnchor
-        alignRight: true
         readonly property var selectionPin: root.selectionStackPin()
         mixed: stackMenu.selectionPin.mixed
         chosenId: stackMenu.selectionPin.pin
