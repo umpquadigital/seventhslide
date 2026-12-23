@@ -18,7 +18,6 @@
 #include <unordered_set>
 
 #include <QSqlQuery>
-#include <QVariant>
 
 namespace seventhslide::db {
 namespace {
@@ -26,14 +25,7 @@ namespace {
 /// ``sql`` with ``kind``'s registry table for ``%1``.
 [[nodiscard]] QString in_files(MediaKind kind, const char* sql)
 {
-    return QString::fromLatin1(sql).arg(QLatin1String(media_tables(kind).files));
-}
-
-/// ``sql`` with an item data table (``k_item_data_tables``) for ``%1``.
-[[nodiscard]] QString in_items(std::string_view table, const char* sql)
-{
-    return QString::fromLatin1(sql).arg(
-        QLatin1String(table.data(), static_cast<qsizetype>(table.size())));
+    return in_table(media_tables(kind).files, sql);
 }
 
 [[nodiscard]] model::MediaFile file_from(const QSqlQuery& q)
@@ -77,13 +69,6 @@ void visit_document_files(Json& doc, canvas::MediaRefKind kind, Fn&& fn)
             fn(path);
         }
     });
-}
-
-/// ``fn(path)`` for every library image a Freeform document names.
-template <class Json, class Fn>
-void visit_document_images(Json& doc, Fn&& fn)
-{
-    visit_document_files(doc, canvas::MediaRefKind::Picture, fn);
 }
 
 /// ``path`` with its leaf ``old_name`` swapped for ``new_name``, any folder
@@ -311,7 +296,7 @@ void visit_image_refs(Database& db, Visit&& visit)
     // Service rows and program entries keep their filenames in the data JSON.
     for (const auto table : k_item_data_tables) {
         auto items = exec(db,
-                          in_items(table, "SELECT item_type, data FROM %1 "
+                          in_table(table, "SELECT item_type, data FROM %1 "
                                           "WHERE item_type IN ('image', 'image_folder')"),
                           {}, "read image refs");
         while (items.next()) {
@@ -320,7 +305,9 @@ void visit_image_refs(Database& db, Visit&& visit)
             visit_item_images(type, data, note);
         }
     }
-    for_each_freeform_document(db, [&](const nlohmann::json& doc) { visit_document_images(doc, note); });
+    for_each_freeform_document(db, [&](const nlohmann::json& doc) {
+        visit_document_files(doc, canvas::MediaRefKind::Picture, note);
+    });
 }
 
 /// Calls ``visit(name)`` for every ``kind`` (Video or Audio) file something
@@ -329,7 +316,7 @@ template <typename Visit>
 void visit_playback_refs(Database& db, MediaKind kind, Visit&& visit)
 {
     for (const auto table : k_item_data_tables) {
-        auto q = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = ?"),
+        auto q = exec(db, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
                       {playback_item_type(kind)}, "read playback refs");
         while (q.next()) {
             const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
@@ -546,7 +533,7 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
     std::vector<std::pair<qint64, nlohmann::json>> rewrites;
     if (kind == MediaKind::Image) {
         auto items = exec(db,
-                          in_items(table, "SELECT id, item_type, data FROM %1 "
+                          in_table(table, "SELECT id, item_type, data FROM %1 "
                                           "WHERE item_type IN ('image', 'image_folder')"),
                           {}, "read image refs to retarget");
         while (items.next()) {
@@ -559,7 +546,7 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
             }
         }
     } else {
-        auto items = exec(db, in_items(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
+        auto items = exec(db, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
                           {playback_item_type(kind)}, "read playback refs to retarget");
         while (items.next()) {
             auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
@@ -570,13 +557,7 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
             }
         }
     }
-    if (!rewrites.empty()) {
-        auto update = prepare(db, in_items(table, "UPDATE %1 SET data = ? WHERE id = ?"),
-                              "retarget an item");
-        for (const auto& [id, data] : rewrites) {
-            exec(update, {json_to_qstring(data), QVariant::fromValue(id)}, "retarget an item");
-        }
-    }
+    write_rows(db, in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), rewrites, "retarget an item");
     return rewrites.size();
 }
 

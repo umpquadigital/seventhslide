@@ -25,12 +25,6 @@ namespace {
     return out;
 }
 
-/// ``sql`` with ``table`` for ``%1``.
-[[nodiscard]] QString in_table(const std::string& table, const char* sql)
-{
-    return QString::fromLatin1(sql).arg(sql_text(table));
-}
-
 }  // namespace
 
 FolderTree::FolderTree(Database& db, std::string_view table)
