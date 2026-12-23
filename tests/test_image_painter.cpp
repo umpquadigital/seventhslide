@@ -3,6 +3,7 @@
 
 #include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/geom/shape_path.hpp>
 #include <seventhslide/layout/overlays.hpp>
@@ -18,7 +19,6 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
-#include <QTemporaryDir>
 
 #include <cmath>
 #include <cstdlib>
@@ -76,7 +76,58 @@ seventhslide::canvas::Object image_box(double x, double y, double w, double h, c
     return img;
 }
 
+/// A red shape and blue words on the same patch of canvas.
+SceneFrame shape_and_text(int shape_z, int text_z)
+{
+    SceneFrame frame;
+    frame.mode = SceneMode::Freeform;
+    frame.canvas_width = 200;
+    frame.canvas_height = 100;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#000000";
 
+    SceneObject shape;
+    shape.id = "shape";
+    shape.z = shape_z;
+    shape.object = shape_box(0, 0, 200, 100, "#ff0000");
+
+    seventhslide::layout::OverlayBox box;
+    box.x = 0;
+    box.y = 0;
+    box.w = 200;
+    box.h = 100;
+    box.font_family = "Liberation Sans";
+    box.font_size = 60;
+    box.font_color = "#0000ff";
+    box.text_align = "center";
+    box.vertical_align = "middle";
+    box.id = "text";
+    seventhslide::model::TextSpan line;
+    line.text = "HELLO";
+    box.lines.push_back({std::move(line)});
+
+    SceneObject text;
+    text.id = "text";
+    text.z = text_z;
+    text.text = std::move(box);
+
+    frame.objects = {std::move(shape), std::move(text)};
+    return frame;
+}
+
+int blue_pixels(const QImage& img)
+{
+    int n = 0;
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb px = img.pixel(x, y);
+            if (qBlue(px) > 120 && qRed(px) < 120) {
+                ++n;
+            }
+        }
+    }
+    return n;
+}
 
 } // namespace
 
@@ -151,10 +202,8 @@ TEST_CASE("An image's area of zero size fills the canvas", "[render]")
 TEST_CASE("paint_image_media contain into area", "[render]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    const auto images = root / "images";
+    const seventhslide::test::TempDir root;
+    const auto images = root.path / "images";
     std::filesystem::create_directories(images);
 
     // Solid red 40x20 source
@@ -163,7 +212,7 @@ TEST_CASE("paint_image_media contain into area", "[render]")
     REQUIRE(src.save(QString::fromStdString((images / "red.png").string())));
 
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
 
     SceneFrame frame;
     frame.mode = SceneMode::Image;
@@ -214,10 +263,8 @@ TEST_CASE("paint_image_media contain into area", "[render]")
 TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    const auto images = root / "images";
+    const seventhslide::test::TempDir root;
+    const auto images = root.path / "images";
     std::filesystem::create_directories(images);
 
     QImage src(20, 20, QImage::Format_ARGB32_Premultiplied);
@@ -225,7 +272,7 @@ TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
     REQUIRE(src.save(QString::fromStdString((images / "green.png").string())));
 
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
 
     SceneFrame frame;
     frame.mode = SceneMode::Freeform;
@@ -316,10 +363,8 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
           "[render][freeform][picture]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    std::filesystem::create_directories(root / "images");
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
     // Red on the left half, green on the right.
     QImage src(40, 20, QImage::Format_ARGB32_Premultiplied);
     src.fill(QColor(255, 0, 0));
@@ -327,9 +372,9 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
         QPainter p(&src);
         p.fillRect(20, 0, 20, 20, QColor(0, 255, 0));
     }
-    REQUIRE(src.save(QString::fromStdString((root / "images" / "halves.png").string())));
+    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "halves.png").string())));
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
 
     SceneFrame frame;
     frame.mode = SceneMode::Freeform;
@@ -381,15 +426,13 @@ TEST_CASE("A picture is cropped, recoloured and made see-through as it is placed
 TEST_CASE("A picture fill is fitted and clipped to the shape", "[render][freeform][picture][fill]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    std::filesystem::create_directories(root / "images");
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
     QImage src(20, 20, QImage::Format_ARGB32_Premultiplied);
     src.fill(QColor(0, 0, 255));
-    REQUIRE(src.save(QString::fromStdString((root / "images" / "blue.png").string())));
+    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "blue.png").string())));
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
     REQUIRE_FALSE(cache.get("/static/images/blue.png").isNull());
 
     SceneFrame frame;
@@ -431,61 +474,9 @@ TEST_CASE("Freeform text and shapes stack by z, not by kind", "[render][freeform
 {
     seventhslide::test::ensure_qt_application();
 
-    // A red shape and a text box on the same patch of canvas. Whichever has the
-    // higher z must win - the two used to paint in separate passes, which put
-    // every shape in front of every text box no matter what the editor showed.
-    const auto build = [](int shape_z, int text_z) {
-        SceneFrame frame;
-        frame.mode = SceneMode::Freeform;
-        frame.canvas_width = 200;
-        frame.canvas_height = 100;
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#000000";
-
-        SceneObject shape;
-        shape.id = "shape";
-        shape.z = shape_z;
-        shape.object = shape_box(0, 0, 200, 100, "#ff0000");
-
-        seventhslide::layout::OverlayBox box;
-        box.x = 0;
-        box.y = 0;
-        box.w = 200;
-        box.h = 100;
-        box.font_family = "Liberation Sans";
-        box.font_size = 60;
-        box.font_color = "#0000ff";
-        box.text_align = "center";
-        box.vertical_align = "middle";
-        box.id = "text";
-        seventhslide::model::TextSpan line;
-        line.text = "HELLO";
-        box.lines.push_back({std::move(line)});
-
-        SceneObject text;
-        text.id = "text";
-        text.z = text_z;
-        text.text = std::move(box);
-
-        frame.objects = {std::move(shape), std::move(text)};
-        return frame;
-    };
-
-    const auto blue_pixels = [](const QImage& img) {
-        int n = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                const QRgb px = img.pixel(x, y);
-                if (qBlue(px) > 120 && qRed(px) < 120) {
-                    ++n;
-                }
-            }
-        }
-        return n;
-    };
-
-    const QImage text_on_top = render_scene_frame_image(build(0, 1), 200, 100);
-    const QImage shape_on_top = render_scene_frame_image(build(1, 0), 200, 100);
+    // Whichever has the higher z wins, a shape or a text box.
+    const QImage text_on_top = render_scene_frame_image(shape_and_text(0, 1), 200, 100);
+    const QImage shape_on_top = render_scene_frame_image(shape_and_text(1, 0), 200, 100);
 
     REQUIRE(blue_pixels(text_on_top) > 0);
     REQUIRE(blue_pixels(shape_on_top) == 0);
@@ -496,55 +487,15 @@ TEST_CASE("Freeform stacking survives a content transition", "[render][freeform]
 {
     seventhslide::test::ensure_qt_application();
 
-    // Ids used to drive the transition paint order, so "shape" sorted before
-    // "text" regardless of z. Order must come from z on both paths.
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 200;
-    frame.canvas_height = 100;
-
-    SceneObject shape;
-    shape.id = "shape";
-    shape.z = 0;
-    shape.object = shape_box(0, 0, 200, 100, "#ff0000");
-
-    seventhslide::layout::OverlayBox box;
-    box.x = 0;
-    box.y = 0;
-    box.w = 200;
-    box.h = 100;
-    box.font_family = "Liberation Sans";
-    box.font_size = 60;
-    box.font_color = "#0000ff";
-    box.text_align = "center";
-    box.vertical_align = "middle";
-    box.id = "text";
-    seventhslide::model::TextSpan line;
-    line.text = "HELLO";
-    box.lines.push_back({std::move(line)});
-
-    SceneObject text;
-    text.id = "text";
-    text.z = 1;
-    text.text = std::move(box);
-    frame.objects = {std::move(shape), std::move(text)};
-
-    auto pres = seventhslide::render::ScenePresentation::still(frame);
-    pres.outgoing = &frame;
-    pres.content_progress = 1.0;
-    const QImage img =
-        seventhslide::render::render_scene_presentation_image(pres, 200, 100, QColor(Qt::black));
-
-    int blue = 0;
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            const QRgb px = img.pixel(x, y);
-            if (qBlue(px) > 120 && qRed(px) < 120) {
-                ++blue;
-            }
-        }
-    }
-    REQUIRE(blue > 0);
+    // By z, not by id: "shape" sorts before "text".
+    const auto in_transition = [](const SceneFrame& frame) {
+        auto pres = seventhslide::render::ScenePresentation::still(frame);
+        pres.outgoing = &frame;
+        pres.content_progress = 1.0;
+        return seventhslide::render::render_scene_presentation_image(pres, 200, 100, QColor(Qt::black));
+    };
+    REQUIRE(blue_pixels(in_transition(shape_and_text(0, 1))) > 0);
+    REQUIRE(blue_pixels(in_transition(shape_and_text(1, 0))) == 0);
 }
 
 TEST_CASE("Image and video areas cover the canvas on an axis whose size is not positive", "[render]")
@@ -575,10 +526,8 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
           "[render][freeform]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    std::filesystem::create_directories(root / "images");
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
     // Blue on the left, green on the right.
     QImage halves(20, 20, QImage::Format_ARGB32_Premultiplied);
     halves.fill(QColor(0, 0, 255));
@@ -586,9 +535,9 @@ TEST_CASE("A rotated or flipped object paints about its own centre, live or cach
         QPainter p(&halves);
         p.fillRect(QRect(10, 0, 10, 20), QColor(0, 255, 0));
     }
-    REQUIRE(halves.save(QString::fromStdString((root / "images" / "halves.png").string())));
+    REQUIRE(halves.save(QString::fromStdString((root.path / "images" / "halves.png").string())));
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
 
     SceneFrame frame;
     frame.mode = SceneMode::Freeform;

@@ -88,20 +88,21 @@ TEST_CASE("fade_config_from_spec", "[render]")
 TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 {
     FadePresenter fp;
+    const auto present = [&fp](const char* key, SceneMode mode, bool fade, const char* text) {
+        return fp.present(seventhslide::scene::share_frame(make_frame(key, mode, fade, 300, text)));
+    };
 
     SECTION("first present snaps")
     {
-        const auto a = fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "A")));
+        const auto a = present("song", SceneMode::Song, true, "A");
         REQUIRE(a == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
     }
 
     SECTION("same key with fade starts crossfade")
     {
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "A")))
-                == FadePresentAction::Snap);
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "B")))
-                == FadePresentAction::StartFade);
+        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        REQUIRE(present("song", SceneMode::Song, true, "B") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
         REQUIRE(fp.progress() == Catch::Approx(0.0));
         REQUIRE(fp.outgoing() != nullptr);
@@ -119,17 +120,14 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 
     SECTION("another item plays its transition: nothing snaps for the change of kind")
     {
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "A")))
-                == FadePresentAction::Snap);
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("bible", SceneMode::Bible, true, 300, "Jn 1")))
-                == FadePresentAction::StartFade);
+        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
+        REQUIRE(present("bible", SceneMode::Bible, true, "Jn 1") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
     }
 
     SECTION("a blank comes and goes by the slide's transition")
     {
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "A")))
-                == FadePresentAction::Snap);
+        REQUIRE(present("song", SceneMode::Song, true, "A") == FadePresentAction::Snap);
         auto blank = make_frame("song", SceneMode::Song, true, 300, "A");
         seventhslide::scene::apply_scene_blank(blank);
         REQUIRE(fp.present(seventhslide::scene::share_frame(blank)) == FadePresentAction::StartFade);
@@ -137,16 +135,14 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         REQUIRE(fp.current()->is_blank);
         REQUIRE(fp.outgoing()->text->lines[0].runs[0].text == "A");
         fp.set_progress(1.0);
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "B")))
-                == FadePresentAction::StartFade);
+        REQUIRE(present("song", SceneMode::Song, true, "B") == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
         REQUIRE(fp.outgoing()->is_blank);
     }
 
     SECTION("a blank of a slide set to cut cuts")
     {
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, false, 300, "A")))
-                == FadePresentAction::Snap);
+        REQUIRE(present("song", SceneMode::Song, false, "A") == FadePresentAction::Snap);
         auto blank = make_frame("song", SceneMode::Song, false, 300, "A");
         blank.builds_end_ms = 800;
         seventhslide::scene::apply_scene_blank(blank);
@@ -156,10 +152,8 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
 
     SECTION("fade disabled always snaps")
     {
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, false, 300, "A")))
-                == FadePresentAction::Snap);
-        REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, false, 300, "B")))
-                == FadePresentAction::Snap);
+        REQUIRE(present("song", SceneMode::Song, false, "A") == FadePresentAction::Snap);
+        REQUIRE(present("song", SceneMode::Song, false, "B") == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
     }
 
