@@ -193,6 +193,7 @@ EditResult delete_cue(Document& doc, int index)
         }
     }
     doc.cues.erase(doc.cues.begin() + index);
+    prune_cue_overlays(doc);
     tidy_section_starts(doc.cues);
     for (auto& deck : doc.decks) {
         if (index < static_cast<int>(deck.line_to_slide.size())) {

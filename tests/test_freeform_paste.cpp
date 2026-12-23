@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -411,4 +412,16 @@ TEST_CASE("The slides picked run from the first picked to the last", "[freeform]
     ed.select_all_slides();
     ed.set_output("out-main");
     CHECK(ed.slide_range_first() == ed.slide_range_last());
+}
+
+TEST_CASE("A cue deleted takes what objects held for it along", "[freeform]")
+{
+    auto doc = song(lower_thirds());
+    auto& box = doc.decks.front().slides.front().objects.front();
+    box.cue_overlays = {{"c1", "one"}, {"c2", "two"}};
+    box.cue_ref_looks = {{"c1", "<b>1</b>"}, {"c2", "<b>2</b>"}};
+    REQUIRE(doc.cues.front().id == "c1");
+    REQUIRE(seventhslide::freeform::delete_cue(doc, 0));
+    CHECK(box.cue_overlays == std::map<std::string, std::string>{{"c2", "two"}});
+    CHECK(box.cue_ref_looks == std::map<std::string, std::string>{{"c2", "<b>2</b>"}});
 }
