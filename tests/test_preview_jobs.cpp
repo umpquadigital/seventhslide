@@ -18,7 +18,10 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <cstdint>
+#include <string>
 #include <thread>
+#include <utility>
 
 using namespace seventhslide::test::rundown_adds;
 
@@ -45,6 +48,24 @@ QString text_theme_url(SessionFacade& facade, const QString& output)
     return QStringLiteral("theme/") + output + QStringLiteral("/song/")
            + themes.front().toMap().value(QStringLiteral("id")).toString()
            + QStringLiteral("?c=song");
+}
+
+/// Store a Freeform item for the primary output, one text box of ``w`` by
+/// ``h``; its id.
+std::int64_t text_tile(SessionFacade& facade, int w, int h, std::string text)
+{
+    auto doc = seventhslide::freeform::make_document(
+        "Tile", {facade.library_show().session().primary_output()->id});
+    seventhslide::freeform::Object box;
+    box.type = seventhslide::freeform::ObjectType::Text;
+    box.w = w;
+    box.h = h;
+    box.text = std::move(text);
+    doc.decks[0].slides[0].objects.push_back(box);
+    seventhslide::model::FreeformItem item;
+    item.name = "Tile";
+    item.document = doc.to_json();
+    return facade.freeform_repo()->create_item(item);
 }
 
 }  // namespace
@@ -172,18 +193,7 @@ TEST_CASE("A stale Freeform tile painted across a save does not replace the save
     REQUIRE(facade.open_database(tmp.path / "library.db"));
     const auto root = facade.media_root();
 
-    auto doc = seventhslide::freeform::make_document(
-        "Tile", {facade.library_show().session().primary_output()->id});
-    seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
-    box.w = 800;
-    box.h = 200;
-    box.text = "Hello";
-    doc.decks[0].slides[0].objects.push_back(box);
-    seventhslide::model::FreeformItem item;
-    item.name = "Tile";
-    item.document = doc.to_json();
-    const auto id = facade.freeform_repo()->create_item(item);  // no tile on disk yet
+    const auto id = text_tile(facade, 800, 200, "Hello");  // no tile on disk yet
 
     const auto job = facade.freeformLibrary()->prepare_library_thumb(id, QSize(320, 180));
     REQUIRE(job.lay_out);
@@ -215,18 +225,7 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
     REQUIRE(facade.open_database(tmp.path / "library.db"));
     const QSize size(320, 180);
 
-    auto doc = seventhslide::freeform::make_document(
-        "Tile", {facade.library_show().session().primary_output()->id});
-    seventhslide::freeform::Object box;
-    box.type = seventhslide::freeform::ObjectType::Text;
-    box.w = 1200;
-    box.h = 400;
-    box.text = "Amazing grace, how sweet the sound";
-    doc.decks[0].slides[0].objects.push_back(box);
-    seventhslide::model::FreeformItem item;
-    item.name = "Tile";
-    item.document = doc.to_json();
-    const auto id = facade.freeform_repo()->create_item(item);
+    const auto id = text_tile(facade, 1200, 400, "Amazing grace, how sweet the sound");
     const QString theme = text_theme_url(facade, QStringLiteral("Main"));
 
     constexpr int k_workers = 8;
