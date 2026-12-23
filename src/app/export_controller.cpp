@@ -21,6 +21,7 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -1396,6 +1397,7 @@ try {
     job->service_themes = theme::service_themes_from_json(
         themeMap.isValid() && !themeMap.isNull() ? to_json(themeMap) : service->theme_map);
     job->service = *service;
+    job->timers = db::TimerRepository(*db).list(serviceId);
     job->rows = repo->list_items(serviceId);
     if (job->rows.empty()) {
         return refuse(tr("This service has nothing in it to export."));

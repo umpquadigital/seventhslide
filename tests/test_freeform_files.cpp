@@ -183,6 +183,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     r.tags = {"Communion"};
     r.service_at = "2026-11-30T10:00:00";
     r.audio_fades = {{"9f3c", {{"fade_in_ms", 500}}}};
+    r.timers = {{.name = "Sermon", .length_s = 2100},
+                {.name = "Welcome", .kind = seventhslide::model::TimerKind::Elapsed, .limit_s = 180},
+                {.name = "Doors", .kind = seventhslide::model::TimerKind::CountdownTo, .time_of_day_s = 34200}};
     const auto row = [](ContentKind kind, std::string title) {
         ex::RundownRow made;
         made.kind = kind;
@@ -227,6 +230,14 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
         j["rows"][0]["kind"] = kind;
         CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
     }
+    j = ex::to_json(r);
+    j["timers"][0]["length_s"] = 0;
+    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
+    // A package made before services had timers has none.
+    j.erase("timers");
+    const auto older = ex::read_rundown(j, m.items, refusal);
+    REQUIRE(older);
+    CHECK(older->timers.empty());
 }
 
 TEST_CASE("A deck goes only to an output of exactly its shape", "[freeform-files]")

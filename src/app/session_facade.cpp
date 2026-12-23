@@ -651,6 +651,9 @@ void SessionFacade::wire_controllers()
         }
     });
     connect(library_.get(), &LibraryController::timersChanged, timers_.get(), &TimersController::refresh);
+    // A service imported may bring its own.
+    connect(freeform_import_.get(), &FreeformImportController::importFinished, timers_.get(),
+            &TimersController::refresh);
     connect(library_.get(), &LibraryController::serviceDeleted, this, [this](qint64 service_id) {
         for (auto* show : shows()) {
             show->rundown()->service_deleted(service_id);

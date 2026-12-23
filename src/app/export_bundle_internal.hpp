@@ -86,6 +86,8 @@ struct PackageJob : BundleJob {
     std::vector<model::ServiceItem> rows;
     std::map<std::string, std::string, std::less<>> stack_names;
     model::Service service;
+    /// The service's own.
+    std::vector<model::Timer> timers;
     /// Each loose file's name in the package -> what it was named for.
     std::map<std::string, std::string, std::less<>> loose_titles;
 };

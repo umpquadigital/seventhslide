@@ -411,6 +411,7 @@ namespace {
     rundown.tags = job.service.tags;
     rundown.service_at = job.service.service_at;
     rundown.audio_fades = job.service.audio_fades;
+    rundown.timers = job.timers;
     std::map<std::int64_t, std::size_t> place_of;  // row id -> place in the rundown
     std::vector<std::vector<std::int64_t>> also_of;
     for (std::size_t r = 0; r < job.rows.size(); ++r) {
