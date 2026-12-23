@@ -4,7 +4,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/static_assets.hpp>
 
-#include <filesystem>
 #include <utility>
 
 namespace seventhslide::app {
@@ -39,18 +38,12 @@ bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
         return false;
     }
 
-    std::filesystem::path path;
-    const auto root = resources_.media_root();
-    if (!root.empty()) {
-        if (const auto resolved = render::resolve_static_asset(url, root)) {
-            path = *resolved;
-        }
-    }
-    const std::string load_path = path.empty() ? std::string() : path.string();
-    if (load_path.empty()) {
+    const auto path = render::resolve_static_asset(url, resources_.media_root());
+    if (!path) {
         stop();
         return false;
     }
+    const std::string load_path = path->string();
     if (!player_->has_media() || loaded_path_ != load_path) {
         if (!player_->load(load_path, true)) {
             loaded_path_.clear();
