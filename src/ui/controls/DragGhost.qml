@@ -53,9 +53,6 @@ Rectangle {
             Layout.preferredHeight: 14
             source: ghost.iconSource
             sourceSize: Qt.size(14, 14)
-            smooth: true
-            asynchronous: false
-            cache: true
         }
         SectionTitle {
             visible: ghost.divider

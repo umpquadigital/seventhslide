@@ -334,9 +334,6 @@ ListView {
                         source: itemList.panel.iconUrl(row.iconKind,
                                              row.selected || row.uiSelected ? Style.textStrong : Style.iconIdle)
                         sourceSize: Qt.size(14, 14)
-                        smooth: true
-                        asynchronous: false
-                        cache: true
                     }
 
                     // A quiet label over its rows, below the panel's title
@@ -385,9 +382,6 @@ ListView {
                                              ? Style.linkSetColor(row.linkSet)
                                              : (row.selected ? Style.textStrong : Style.textHover))
                         sourceSize: Qt.size(14, 14)
-                        smooth: true
-                        asynchronous: false
-                        cache: true
                     }
 
                 }
@@ -425,9 +419,6 @@ ListView {
                     opacity: row.entry && row.entry.neverReached ? 0.55 : 1
                     source: Icons.url(row.stackIcon, row.selected ? Style.textStrong : Style.textHover, 2)
                     sourceSize: Qt.size(14, 14)
-                    smooth: true
-                    asynchronous: false
-                    cache: true
                 }
 
                 // An entry's speed and times, or what keeps it from playing.
@@ -597,7 +588,6 @@ ListView {
                                         : ""
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
-                                cache: true
                                 sourceSize: Qt.size(64, 36)
                             }
 

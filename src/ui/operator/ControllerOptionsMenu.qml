@@ -35,7 +35,6 @@ AppMenu {
         id: advance
         width: parent.width
         visible: !ctrlMenu.column.scheduled
-        spacing: 0
 
         MenuRule {}
 
@@ -91,7 +90,6 @@ AppMenu {
     Column {
         width: parent.width
         visible: ctrlMenu.column.stackTabsVisible
-        spacing: 0
 
         MenuRule {}
 
