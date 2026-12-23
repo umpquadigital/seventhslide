@@ -6,6 +6,7 @@
 
 #include "test_qt_app.hpp"
 
+#include <seventhslide/audio/stream_source.hpp>
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/deinterlace.hpp>
@@ -81,7 +82,8 @@ TEST_CASE("Without Desktop Video there are no DeckLink inputs, and a receiver sa
         SKIP("this machine has Desktop Video");
     }
     CHECK(seventhslide::render::bmd_list_input_devices().empty());
-    seventhslide::render::BmdReceiver receiver(QStringLiteral("DeckLink Mini Recorder"), {});
+    seventhslide::audio::StreamSource sound;
+    seventhslide::render::BmdReceiver receiver(QStringLiteral("DeckLink Mini Recorder"), {}, sound);
     CHECK_FALSE(receiver.available());
     CHECK(receiver.frame().isNull());
     CHECK(receiver.problem() == seventhslide::render::bmd_missing_message());

@@ -23,10 +23,11 @@ std::vector<BmdDeviceInfo> bmd_list_input_devices()
 
 /// The input and the callback the driver calls with its frames.
 struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
+    explicit Impl(audio::StreamSource& to) : sound(to) {}
+
     QString name;
     FrameReady on_frame;
-    audio::StreamSource own_sound;
-    audio::StreamSource* sound = &own_sound;
+    audio::StreamSource& sound;
     bmd::ComRef<IDeckLinkInput> input;
     bool capturing = false;
     /// The signal is in fields (1080i, 576i): its pictures are made whole.
@@ -148,18 +149,15 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
         for (std::size_t i = 0; i < n; ++i) {
             samples[i] = static_cast<float>(pcm[i] / 2147483648.0);
         }
-        sound->push(samples.data(), static_cast<std::size_t>(frames), audio::k_sample_rate);
+        sound.push(samples.data(), static_cast<std::size_t>(frames), audio::k_sample_rate);
     }
 };
 
-BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource* sound)
-    : impl_(std::make_unique<Impl>())
+BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound)
+    : impl_(std::make_unique<Impl>(sound))
 {
     impl_->name = std::move(device_name);
     impl_->on_frame = std::move(on_frame);
-    if (sound != nullptr) {
-        impl_->sound = sound;
-    }
     if (!bmd_runtime_available()) {
         impl_->problem = bmd_missing_message();
         return;
@@ -232,11 +230,6 @@ BmdReceiver::Stats BmdReceiver::stats() const
 {
     std::lock_guard lock(impl_->mu);
     return impl_->stats;
-}
-
-audio::StreamSource& BmdReceiver::sound() noexcept
-{
-    return *impl_->sound;
 }
 
 } // namespace seventhslide::render

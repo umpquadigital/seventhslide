@@ -35,7 +35,7 @@ namespace seventhslide::render {
  * One DeckLink input, by its device's name. The input format is detected
  * from the signal and followed when it changes; pictures arrive on the
  * driver's thread, the latest kept, and the sound (48 kHz stereo) pushed to
- * ``sound()``.
+ * the source it was given.
  */
 class BmdReceiver {
 public:
@@ -47,10 +47,9 @@ public:
         std::uint64_t frames = 0;
     };
 
-    /// The sound goes to ``sound`` when given (one that outlives this
-    /// receiver, so a stack's strip can keep it across receivers), else to
-    /// its own.
-    BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource* sound = nullptr);
+    /// ``sound`` outlives this receiver, so a stack's strip can keep it
+    /// across receivers.
+    BmdReceiver(QString device_name, FrameReady on_frame, audio::StreamSource& sound);
     ~BmdReceiver();
     BmdReceiver(const BmdReceiver&) = delete;
     BmdReceiver& operator=(const BmdReceiver&) = delete;
@@ -61,7 +60,6 @@ public:
     [[nodiscard]] QString problem() const;
     [[nodiscard]] QImage frame() const;
     [[nodiscard]] Stats stats() const;
-    [[nodiscard]] audio::StreamSource& sound() noexcept;
 
     struct Impl;
 

@@ -241,7 +241,7 @@ private:
     void open()
     {
         receiver_.reset();
-        receiver_ = std::make_unique<render::BmdReceiver>(name_, [this] { post(); }, &sound_);
+        receiver_ = std::make_unique<render::BmdReceiver>(name_, [this] { post(); }, sound_);
     }
 
     QString name_;
