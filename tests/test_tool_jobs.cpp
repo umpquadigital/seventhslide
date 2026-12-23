@@ -78,82 +78,73 @@ bool wait_delivered(const Report& report, int ms = seventhslide::test::k_tool_wa
     return QTest::qWaitFor([&report] { return report.delivered; }, ms);
 }
 
+/// One job of a stand-in tool called "fake", whose body is ``script``.
+struct FakeJob : private seventhslide::test::QtBootstrap {
+    const seventhslide::test::TempDir tmp;
+    ToolJobs jobs;
+    Report report;
+    ToolJobSpec spec;
+
+    explicit FakeJob(std::string_view script)
+    {
+        spec.tool = "fake";
+        spec.program = write_script(tmp.path / "fake", script);
+    }
+
+    qint64 start() { return jobs.start(spec, into(report)); }
+};
+
 } // namespace
 
 TEST_CASE("A job's progress is read as it prints, and it reports Done from the event loop",
           "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    const auto tool = write_script(tmp.path / "fake",
-                                   "echo progress=0.25\necho hello\necho progress=0.5\n"
-                                   "printf 'progress=1.0'\n");
-    ToolJobs jobs;
     int changes = 0;
-    QObject::connect(&jobs, &ToolJobs::changed, [&changes] { ++changes; });
-    Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tool;
-    spec.display = "A job";
-    spec.progress = parse_progress;
-    spec.capture_stdout = true;
-    const qint64 id = jobs.start(spec, into(report));
+    FakeJob fake("echo progress=0.25\necho hello\necho progress=0.5\nprintf 'progress=1.0'\n");
+    QObject::connect(&fake.jobs, &ToolJobs::changed, [&changes] { ++changes; });
+    fake.spec.display = "A job";
+    fake.spec.progress = parse_progress;
+    fake.spec.capture_stdout = true;
+    const qint64 id = fake.start();
     REQUIRE(id > 0);
-    CHECK(jobs.busy());
-    CHECK_FALSE(report.delivered);
-    REQUIRE(jobs.jobs().size() == 1);
-    CHECK(jobs.jobs()[0].state == ToolJobState::Running);
-    CHECK(jobs.jobs()[0].display == "A job");
-    CHECK(jobs.running("fake").has_value());
+    CHECK(fake.jobs.busy());
+    CHECK_FALSE(fake.report.delivered);
+    REQUIRE(fake.jobs.jobs().size() == 1);
+    CHECK(fake.jobs.jobs()[0].state == ToolJobState::Running);
+    CHECK(fake.jobs.jobs()[0].display == "A job");
+    CHECK(fake.jobs.running("fake").has_value());
 
-    REQUIRE(wait_delivered(report));
-    CHECK(report.job.id == id);
-    CHECK(report.job.state == ToolJobState::Done);
-    CHECK(report.job.progress == 1.0);
-    CHECK(report.job.exit_code == 0);
-    CHECK(report.job.error.empty());
-    CHECK(report.job.output == "progress=0.25\nhello\nprogress=0.5\nprogress=1.0");
-    CHECK_FALSE(jobs.busy());
-    CHECK(jobs.jobs().empty());
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.id == id);
+    CHECK(fake.report.job.state == ToolJobState::Done);
+    CHECK(fake.report.job.progress == 1.0);
+    CHECK(fake.report.job.exit_code == 0);
+    CHECK(fake.report.job.error.empty());
+    CHECK(fake.report.job.output == "progress=0.25\nhello\nprogress=0.5\nprogress=1.0");
+    CHECK_FALSE(fake.jobs.busy());
+    CHECK(fake.jobs.jobs().empty());
     CHECK(changes >= 3);
 }
 
 TEST_CASE("A job that exits with an error reports Failed with the last of its stderr",
           "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    const auto tool = write_script(tmp.path / "fake",
-                                   "echo 'warming up' >&2\necho 'boom: no such codec' >&2\n"
-                                   "exit 3\n");
-    ToolJobs jobs;
-    Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tool;
-    jobs.start(spec, into(report));
-    REQUIRE(wait_delivered(report));
-    CHECK(report.job.state == ToolJobState::Failed);
-    CHECK(report.job.exit_code == 3);
-    CHECK(report.job.error == "warming up\nboom: no such codec");
+    FakeJob fake("echo 'warming up' >&2\necho 'boom: no such codec' >&2\nexit 3\n");
+    fake.start();
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.state == ToolJobState::Failed);
+    CHECK(fake.report.job.exit_code == 3);
+    CHECK(fake.report.job.error == "warming up\nboom: no such codec");
 }
 
 TEST_CASE("A job that exits with an error and says nothing reports its exit code",
           "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    const auto tool = write_script(tmp.path / "fake", "exit 7\n");
-    ToolJobs jobs;
-    Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tool;
-    jobs.start(spec, into(report));
-    REQUIRE(wait_delivered(report));
-    CHECK(report.job.state == ToolJobState::Failed);
-    CHECK(report.job.error == "Exited with code 7");
+    FakeJob fake("exit 7\n");
+    fake.start();
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.state == ToolJobState::Failed);
+    CHECK(fake.report.job.error == "Exited with code 7");
 }
 
 TEST_CASE("A program that is not there reports Failed, still from the event loop",
@@ -177,44 +168,29 @@ TEST_CASE("A program that is not there reports Failed, still from the event loop
 
 TEST_CASE("Cancelling a running job stops it and reports Cancelled", "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
     // Ignores a polite request; terminate ends it.
-    const auto tool = write_script(tmp.path / "fake", "echo progress=0.1\nsleep 30\n");
-    ToolJobs jobs;
-    Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tool;
-    spec.progress = parse_progress;
-    spec.stop_input = "q";
-    const qint64 id = jobs.start(spec, into(report));
-    REQUIRE(QTest::qWaitFor([&jobs] { return jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
-    jobs.cancel(id);
-    REQUIRE(wait_delivered(report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
-    CHECK(report.job.state == ToolJobState::Cancelled);
-    CHECK_FALSE(jobs.busy());
+    FakeJob fake("echo progress=0.1\nsleep 30\n");
+    fake.spec.progress = parse_progress;
+    fake.spec.stop_input = "q";
+    const qint64 id = fake.start();
+    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    fake.jobs.cancel(id);
+    REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
+    CHECK_FALSE(fake.jobs.busy());
 }
 
 TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools][jobs]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
     // Like ffmpeg: a 'q' on stdin, and it finishes up and exits 0.
-    const auto tool = write_script(tmp.path / "fake",
-                                   "echo progress=0.1\nread line\nexit 0\n");
-    ToolJobs jobs;
-    Report report;
-    ToolJobSpec spec;
-    spec.tool = "fake";
-    spec.program = tool;
-    spec.progress = parse_progress;
-    spec.stop_input = "q\n";
-    const qint64 id = jobs.start(spec, into(report));
-    REQUIRE(QTest::qWaitFor([&jobs] { return jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
-    jobs.cancel(id);
-    REQUIRE(wait_delivered(report));
-    CHECK(report.job.state == ToolJobState::Cancelled);
+    FakeJob fake("echo progress=0.1\nread line\nexit 0\n");
+    fake.spec.progress = parse_progress;
+    fake.spec.stop_input = "q\n";
+    const qint64 id = fake.start();
+    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    fake.jobs.cancel(id);
+    REQUIRE(wait_delivered(fake.report));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
 }
 
 TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
