@@ -68,6 +68,21 @@ struct ShippedFixtures {
     [[nodiscard]] QString dir() const { return QString::fromStdString(tmp.path.string()); }
 };
 
+/// The app, shipping those two, with a library open in a file called ``name``.
+struct OpenWithShipped {
+    seventhslide::test::QtBootstrap qt;
+    ShippedFixtures shipped;
+    seventhslide::test::TempDir tmp;
+    std::filesystem::path file;
+    SessionFacade facade;
+
+    explicit OpenWithShipped(const char* name = "library.db") : file(tmp.path / name)
+    {
+        REQUIRE(facade.open_database(file));
+        facade.bibles()->set_shipped_bibles_dir(shipped.dir());
+    }
+};
+
 /// The library's write lock, held from a thread of its own (a connection is
 /// its thread's) as a sync holds it while it applies a change, until
 /// ``release`` or the time ``release_after`` sets. ``write`` runs in it
@@ -267,14 +282,9 @@ TEST_CASE("A library takes a copy of the shipped Bibles once, and its own stay",
 TEST_CASE("A library only viewed here, or joined here, takes none of the shipped Bibles",
           "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "library.db"));
-    BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open;
+    BibleRepository bibles(*open.facade.open_library().database());
+    auto& library = *open.facade.bibles();
 
     SECTION("viewed")
     {
@@ -293,49 +303,38 @@ TEST_CASE("A library only viewed here, or joined here, takes none of the shipped
 TEST_CASE("Shipped Bibles read for a library that has gone are not put in the next",
           "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "first.db"));
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open("first.db");
+    auto& library = *open.facade.bibles();
     library.take_shipped_bibles();
     // Another library opens before the read is back. It takes its own copy
     // once its open settles, and only one.
-    REQUIRE(facade.open_database(tmp.path / "second.db"));
-    BibleRepository bibles(*facade.open_library().database());
+    REQUIRE(open.facade.open_database(open.tmp.path / "second.db"));
+    BibleRepository bibles(*open.facade.open_library().database());
     REQUIRE(wait_until([&] { return bibles.bundled_taken(); }));
     QTest::qWait(100);
     CHECK(bibles.list_all().size() == 2);
     // The first took its own copy while it was open, or some of it, or none;
     // it is noted as having had it only if it has all of it.
-    const auto first = held_in(tmp.path / "first.db");
+    const auto first = held_in(open.file);
     CHECK(first.taken == (first.bibles.size() == 2));
 }
 
 TEST_CASE("The shipped Bibles are copied in while the window's thread runs", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(file));
-    BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open;
+    BibleRepository bibles(*open.facade.open_library().database());
+    auto& library = *open.facade.bibles();
 
     // Another writer (a sync applying a change) holds the library. The copy
     // waits for it; the window's thread does not. It is what lets the lock
     // go: had it been copying the Bibles in itself, it would have been
     // waiting on the lock until it gave up, and none would be taken.
-    WriteLock lock(file);
+    WriteLock lock(open.file);
     library.take_shipped_bibles();
     REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
     // While the copy waits, the window's thread goes on with what it is sent.
     bool ran = false;
-    QTimer::singleShot(0, &facade, [&ran] { ran = true; });
+    QTimer::singleShot(0, &open.facade, [&ran] { ran = true; });
     REQUIRE(wait_until([&ran] { return ran; }));
     CHECK(library.taking_bibles());
     CHECK(bibles.list_all().empty());
@@ -349,30 +348,24 @@ TEST_CASE("The shipped Bibles are copied in while the window's thread runs", "[b
 
 TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto first = tmp.path / "first.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(first));
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open("first.db");
+    auto& library = *open.facade.bibles();
     {
-        WriteLock lock(first);
+        WriteLock lock(open.file);
         library.take_shipped_bibles();
         REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
         // It lets itself go: closing writes to the library too.
         lock.release_after(std::chrono::milliseconds(1000));
-        static_cast<ILibrarySwitcher&>(facade).close_library();
+        static_cast<ILibrarySwitcher&>(open.facade).close_library();
         CHECK_FALSE(library.taking_bibles());
     }
-    const auto old = held_in(first);
+    const auto old = held_in(open.file);
     CHECK(old.bibles.empty());
     CHECK_FALSE(old.taken);
 
     // The next library takes its own.
-    REQUIRE(facade.open_database(tmp.path / "second.db"));
-    BibleRepository bibles(*facade.open_library().database());
+    REQUIRE(open.facade.open_database(open.tmp.path / "second.db"));
+    BibleRepository bibles(*open.facade.open_library().database());
     REQUIRE(wait_until([&] { return bibles.bundled_taken(); }));
     CHECK(bibles.list_all().size() == 2);
 }
@@ -380,21 +373,15 @@ TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "
 TEST_CASE("A library that turns view only while the shipped Bibles wait to go in gets none",
           "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(file));
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open;
+    auto& library = *open.facade.bibles();
 
-    WriteLock lock(file);
+    WriteLock lock(open.file);
     library.take_shipped_bibles();
     REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
     SECTION("viewed")
     {
-        facade.set_read_only(true);
+        open.facade.set_read_only(true);
     }
     SECTION("joined")
     {
@@ -404,29 +391,23 @@ TEST_CASE("A library that turns view only while the shipped Bibles wait to go in
     // Told, it has let go.
     CHECK_FALSE(library.taking_bibles());
     lock.release();
-    const auto held = held_in(file);
+    const auto held = held_in(open.file);
     CHECK(held.bibles.empty());
     CHECK_FALSE(held.taken);
 }
 
 TEST_CASE("A copy of the shipped Bibles under way is not started again", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(file));
-    BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open;
+    BibleRepository bibles(*open.facade.open_library().database());
+    auto& library = *open.facade.bibles();
     {
-        WriteLock lock(file);
+        WriteLock lock(open.file);
         library.take_shipped_bibles();
         library.take_shipped_bibles();
         REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
         // The one under way is the one stopped: nothing is left to write.
-        facade.set_read_only(true);
+        open.facade.set_read_only(true);
         CHECK_FALSE(library.taking_bibles());
     }
     // A second would have waited for the first, then gone in.
@@ -586,18 +567,12 @@ TEST_CASE("A copy of the shipped Bibles waiting on another writer stops when tol
 
 TEST_CASE("Shipped Bibles waiting on a sync that brings the note are not taken", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    const ShippedFixtures shipped;
-    const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(file));
-    BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.bibles();
-    library.set_shipped_bibles_dir(shipped.dir());
+    OpenWithShipped open;
+    BibleRepository bibles(*open.facade.open_library().database());
+    auto& library = *open.facade.bibles();
     {
         // Another computer of this library had its copy.
-        WriteLock lock(file, [](Database& db) { BibleRepository(db).note_bundled_taken(); });
+        WriteLock lock(open.file, [](Database& db) { BibleRepository(db).note_bundled_taken(); });
         library.take_shipped_bibles();
         REQUIRE(wait_until([&library] { return library.taking_bibles(); }));
     }
