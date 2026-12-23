@@ -104,31 +104,6 @@ bool host_is_local(const QHttpServerRequest& request)
            && (name == own || (!domain.isEmpty() && name == own + QLatin1Char('.') + domain));
 }
 
-bool is_private_address(const QHostAddress& address)
-{
-    if (address.isLoopback() || address.isLinkLocal()) {
-        return true;
-    }
-    // An IPv4 client reaching a dual-stack listener arrives mapped into IPv6.
-    bool converted = false;
-    const QHostAddress v4mapped(address.toIPv4Address(&converted));
-    const QHostAddress effective = converted ? v4mapped : address;
-
-    if (!converted && effective.protocol() == QAbstractSocket::IPv6Protocol) {
-        const Q_IPV6ADDR raw = effective.toIPv6Address();
-        return (raw[0] & 0xfe) == 0xfc;  // fc00::/7 unique-local
-    }
-
-    const quint32 v4 = effective.toIPv4Address();
-    const auto within = [v4](const char* network, int bits) {
-        const quint32 base = QHostAddress(QLatin1String(network)).toIPv4Address();
-        const quint32 mask = bits == 0 ? 0u : (0xffffffffu << (32 - bits));
-        return (v4 & mask) == (base & mask);
-    };
-    return within("10.0.0.0", 8) || within("172.16.0.0", 12)
-        || within("192.168.0.0", 16) || within("100.64.0.0", 10);
-}
-
 namespace {
 
 /// ``address`` as IPv4 when it is an IPv4 address mapped into IPv6.
@@ -140,6 +115,14 @@ QHostAddress unmapped(const QHostAddress& address)
 }
 
 } // namespace
+
+bool is_private_address(const QHostAddress& address)
+{
+    // An IPv4 client reaching a dual-stack listener arrives mapped into IPv6.
+    const QHostAddress plain = unmapped(address);
+    return plain.isLoopback() || plain.isLinkLocal() || plain.isPrivateUse()
+        || plain.isInSubnet(QHostAddress(QStringLiteral("100.64.0.0")), 10);  // CGNAT
+}
 
 QString address_key(const QHostAddress& address)
 {
