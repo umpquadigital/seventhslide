@@ -477,9 +477,6 @@ void build_song(SlideBuildResult& result,
             append_layout_segment(a.layout, std::move(part));
             a.segment_themes.push_back(std::move(working.theme));
         }
-        if (a.slide_overlays.size() < a.layout.groups.size()) {
-            a.slide_overlays.resize(a.layout.groups.size());
-        }
         std::vector<const theme::ResolvedTheme*> slide_themes;
         slide_themes.reserve(a.slide_segment.size());
         for (const int segment : a.slide_segment) {
@@ -577,9 +574,6 @@ void build_song(SlideBuildResult& result,
         rt.segment_themes = std::move(a.segment_themes);
         rt.slide_style_index = std::move(a.slide_segment);
         rt.slide_overlays = std::move(a.slide_overlays);
-        if (rt.slide_overlays.size() < rt.layout.groups.size()) {
-            rt.slide_overlays.resize(rt.layout.groups.size());
-        }
         result.outputs.push_back(std::move(rt));
     }
 }
@@ -697,9 +691,6 @@ void apply_compiled_playback(SlideBuildResult& result,
     const int total_lines = result.player.total_lines;
     for (const auto& base : outputs) {
         OutputRuntime rt = make_runtime_shell(working_output(base, sel));
-        rt.verse_codes.clear();
-        rt.verse_indices.clear();
-
         const auto* deck = find_compiled_deck(compiled, rt.output_id);
         if (deck == nullptr) {
             set_empty_slides(rt, total_lines);
@@ -720,8 +711,6 @@ void apply_compiled_playback(SlideBuildResult& result,
         if (rt.slide_texts.empty()) {
             rt.slide_texts.emplace_back();
         }
-        rt.slide_overlays.clear();
-        rt.slide_bg_overrides.clear();
         rt.slide_overlays.reserve(deck->slides.size());
         rt.slide_bg_overrides.reserve(deck->slides.size());
         for (const auto& slide : deck->slides) {
@@ -770,17 +759,11 @@ void build_empty(SlideBuildResult& result,
                  const SlideBuildInput& input,
                  const std::vector<model::OutputConfig>& outputs)
 {
-    result.player = {};
     for (const auto& base : outputs) {
-        // Image / video / divider all land here; only the media context has
-        // anything to fold, and a divider simply has no areas to place.
-        OutputRuntime rt = make_runtime_shell(working_output(base, input.selection));
-        // Cleared: no slides (media / divider).
-        rt.slide_texts.clear();
-        rt.line_to_slide.clear();
-        rt.slide_overlays.clear();
-        rt.slide_bg_overrides.clear();
-        result.outputs.push_back(std::move(rt));
+        // Image / video / divider all land here, with no slides; only the
+        // media context has anything to fold, and a divider simply has no
+        // areas to place.
+        result.outputs.push_back(make_runtime_shell(working_output(base, input.selection)));
     }
 }
 

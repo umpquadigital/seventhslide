@@ -53,6 +53,7 @@ std::pair<std::vector<int>, std::size_t> SlideGrouper::pack_from(
         const auto& line = buffer_[k];
         const int h = (static_cast<int>(k - start) < active_count) ? line.active_h
                                                                    : line.base_h;
+        // The first line is taken whatever its height: no slide is empty.
         if (used_h + h > max_visual_px_ && used_h > 0) {
             break;
         }
@@ -77,26 +78,21 @@ void SlideGrouper::flush_follow_mode(int step)
             }
             ++actual_active;
         }
-        if (actual_active == 0) {
-            actual_active = 1;
-        }
 
         auto slide_grp = pack_from(curr_start, actual_active).first;
         // Active lines that do not fit wait for the next slide, which starts
         // with the first of them; what room is left here shows them following.
         if (static_cast<int>(slide_grp.size()) < actual_active) {
-            actual_active = std::max(1, static_cast<int>(slide_grp.size()));
+            actual_active = static_cast<int>(slide_grp.size());
             slide_grp = pack_from(curr_start, actual_active).first;
         }
         if (active_only_ && slide_grp.size() > static_cast<std::size_t>(actual_active)) {
             slide_grp.resize(static_cast<std::size_t>(actual_active));
         }
-        if (!slide_grp.empty()) {
-            SlideGroup g;
-            g.indices = std::move(slide_grp);
-            g.active_count = actual_active;
-            groups_.push_back(std::move(g));
-        }
+        SlideGroup g;
+        g.indices = std::move(slide_grp);
+        g.active_count = actual_active;
+        groups_.push_back(std::move(g));
         curr_start += static_cast<std::size_t>(actual_active);
     }
 }
@@ -106,14 +102,10 @@ void SlideGrouper::flush_paging_mode()
     std::size_t curr_start = 0;
     while (curr_start < buffer_.size()) {
         auto [slide_grp, k] = pack_from(curr_start, 0);
-        if (!slide_grp.empty()) {
-            SlideGroup g;
-            g.active_count = static_cast<int>(slide_grp.size());
-            g.indices = std::move(slide_grp);
-            groups_.push_back(std::move(g));
-        } else {
-            ++k;  // defensive: never stall
-        }
+        SlideGroup g;
+        g.active_count = static_cast<int>(slide_grp.size());
+        g.indices = std::move(slide_grp);
+        groups_.push_back(std::move(g));
         curr_start = k;
     }
 }
