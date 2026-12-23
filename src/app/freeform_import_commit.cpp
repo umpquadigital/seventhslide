@@ -21,6 +21,8 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/timer_names.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
@@ -639,6 +641,21 @@ private:
         return std::pair{std::move(type), std::move(data)};
     }
 
+    /// Give the service made ``timers``, but one with no name or with that of
+    /// one before it, which no clock could find.
+    void make_timers(const std::vector<model::Timer>& timers)
+    {
+        db::TimerRepository repo(db_);
+        std::set<QString> names;
+        for (auto timer : timers) {
+            const auto name = db::timer_name_key(timer.name);
+            if (!name.isEmpty() && names.insert(name).second) {
+                timer.service_id = service_id_;
+                (void)repo.create(timer);
+            }
+        }
+    }
+
     void make_service()
     {
         if (!file_.rundown) {
@@ -658,6 +675,7 @@ private:
         if (!plan_.audio_fades.empty()) {
             services_.set_service_audio_fades(service_id_, plan_.audio_fades);
         }
+        make_timers(r.timers);
         std::map<std::size_t, std::int64_t> row_id;  // place in the rundown -> the row made
         std::vector<json> data_of(r.rows.size());
         for (std::size_t at = 0; at < r.rows.size(); ++at) {

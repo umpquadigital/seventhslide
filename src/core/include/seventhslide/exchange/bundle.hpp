@@ -24,6 +24,7 @@
 #include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/model/content_kind.hpp"
+#include "seventhslide/model/timer.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -177,6 +178,8 @@ struct Rundown {
     /// When it is held (``model::Service::service_at``); empty for none.
     std::string service_at;
     nlohmann::json audio_fades = nlohmann::json::object();
+    /// The service's own timers in order: each one's name and what it counts.
+    std::vector<model::Timer> timers;
     std::vector<RundownRow> rows;
 
     [[nodiscard]] bool operator==(const Rundown&) const = default;

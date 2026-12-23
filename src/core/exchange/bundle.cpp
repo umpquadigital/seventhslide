@@ -474,10 +474,19 @@ json to_json(const Rundown& r)
         }
         rows.push_back(std::move(j));
     }
+    json timers = json::array();
+    for (const auto& timer : r.timers) {
+        timers.push_back({{"name", timer.name},
+                          {"kind", model::to_string(timer.kind)},
+                          {"length_s", timer.length_s},
+                          {"limit_s", timer.limit_s},
+                          {"time_of_day_s", timer.time_of_day_s}});
+    }
     return json{{"name", r.name},
                 {"tags", r.tags},
                 {"service_at", r.service_at},
                 {"audio_fades", r.audio_fades.is_object() ? r.audio_fades : json::object()},
+                {"timers", std::move(timers)},
                 {"rows", std::move(rows)}};
 }
 
@@ -546,6 +555,19 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
     r.service_at = top.text("service_at", false, 64);
     if (const json* fades = top.object("audio_fades")) {
         r.audio_fades = *fades;
+    }
+    for (const auto& o : top.list("timers")) {
+        Fields f(o);
+        model::Timer timer;
+        timer.name = f.label("name");
+        timer.kind = model::timer_kind_from_string(f.text("kind", true, 32));
+        timer.length_s = static_cast<int>(f.number("length_s", 1, model::k_timer_max_length_s));
+        timer.limit_s = static_cast<int>(f.number("limit_s", 0, model::k_timer_max_length_s));
+        timer.time_of_day_s = static_cast<int>(f.number("time_of_day_s", 0, model::k_seconds_a_day - 1));
+        if (!f.ok()) {
+            return damaged();
+        }
+        r.timers.push_back(std::move(timer));
     }
     const auto& rows = top.list("rows");
     for (const auto& o : rows) {

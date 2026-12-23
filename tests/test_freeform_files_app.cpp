@@ -17,11 +17,13 @@
 #include "freeform_import_controller.hpp"
 #include "freeform_library_controller.hpp"
 #include "preview_resources.hpp"
+#include "timers_controller.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
@@ -462,6 +464,17 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     // Fades on its output, and on one the library no longer has.
     services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
                                                    {"gone", {{"overlap_ms", 100}}}});
+    // Its own timers go with it, and the library's do not. Two of one name can
+    // come of two computers' edits: a clock finds the first.
+    {
+        seventhslide::db::TimerRepository timers(*from.open_library().database());
+        for (auto timer : {model::Timer{.service_id = service_id, .name = "Sermon", .length_s = 2100},
+                           model::Timer{.service_id = service_id, .name = "Welcome",
+                                        .kind = model::TimerKind::Elapsed, .limit_s = 180},
+                           model::Timer{.service_id = service_id, .name = "sermon"}, model::Timer{.name = "Doors"}}) {
+            (void)timers.create(timer);
+        }
+    }
     // The song goes live with the video.
     {
         auto item = *services->get_item(song_row);
@@ -530,6 +543,14 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK(imported->name == "Sunday 30 November");
     // Its fades went with its output, to the output chosen for it here.
     CHECK(imported->audio_fades == nlohmann::json{{"dst-hd", {{"fade_in_ms", 500}}}});
+    // Settings and clocks have its timers at once.
+    const auto timers = to.timers()->fieldsOfService(imported_id);
+    REQUIRE(timers.size() == 2);
+    CHECK(timers[0].toMap().value(QStringLiteral("name")) == QStringLiteral("Sermon"));
+    CHECK(timers[0].toMap().value(QStringLiteral("lengthS")) == 2100);
+    CHECK(timers[1].toMap().value(QStringLiteral("name")) == QStringLiteral("Welcome"));
+    CHECK(timers[1].toMap().value(QStringLiteral("limitS")) == 180);
+    CHECK(to.timers()->globalFields().isEmpty());
     const auto rows = to.service_repo()->list_items(imported_id);
     REQUIRE(rows.size() == 7);
     CHECK(rows[0].kind() == model::ContentKind::Freeform);
