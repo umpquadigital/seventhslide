@@ -123,6 +123,11 @@ protected:
 
     FolderBrowser folders_;
     MediaBrowserModel browser_model_;
+
+private:
+    /// Entry point ``entry`` that makes ``change``: whether it made one, with
+    /// the browser rebuilt and announced after it. A throw is reported.
+    bool changed_by(const char* entry, const std::function<bool()>& change);
 };
 
 } // namespace seventhslide::app
