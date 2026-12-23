@@ -218,6 +218,15 @@ struct LineLayoutCtx {
         return layout::wrap_styled_rows(line.words, part.words, face.measure, width());
     }
 
+    /// The rows items ``run`` of ``line`` are drawn in, chords over words: a
+    /// syllable wider than the box takes several.
+    [[nodiscard]] int chord_rows(const LineFace& face, const LyricLine& line, layout::WrapRun run) const
+    {
+        const auto drawn = layout::wrap_chord_line(layout::chord_line_part(line.chords, run), face.style,
+                                                   theme.song.chords, measurer, width());
+        return std::max(1, static_cast<int>(drawn.rows.size()));
+    }
+
     /// What ``part`` of ``line`` takes in ``face``: with its chords over it
     /// when ``chords`` and they can be placed, else its words alone (nothing
     /// for a part with no words).
@@ -227,10 +236,7 @@ struct LineLayoutCtx {
                                     bool chords) const
     {
         if (const auto run = chords ? shown_chords(line, part) : std::nullopt) {
-            const auto rows = layout::wrap_chord_line(layout::chord_line_part(line.chords, *run),
-                                                      face.style, theme.song.chords, measurer,
-                                                      width());
-            const int count = std::max(1, static_cast<int>(rows.rows.size()));
+            const int count = chord_rows(face, line, *run);
             return {count, count * (face.line_height + face.chord_row)};
         }
         if (line.words.empty()) {
@@ -312,7 +318,8 @@ struct MeasuredLine {
 /// ``part`` cut between its chord rows into pieces that fit: the last way left
 /// to make room, once it is down to chords alone or one word and its chords.
 /// ``run`` is the chord items it shows (shown_chords). The piece with the word
-/// has its words; the others have none.
+/// has its words; the others have none. A syllable that does not fit alone
+/// still stands alone.
 [[nodiscard]] std::vector<LinePart> cut_at_chord_rows(const LineLayoutCtx& lay,
                                                       const LineFace& face,
                                                       const LyricLine& line,
@@ -325,15 +332,20 @@ struct MeasuredLine {
                                                layout::chord_font(face.style, lay.theme.song.chords),
                                                lay.measurer, lay.width());
     const int row_px = face.line_height + face.chord_row;
-    const auto per_piece =
-        static_cast<std::size_t>(std::max(1, (lay.avail_h - extra) / std::max(1, row_px)));
+    const int per_piece = std::max(1, (lay.avail_h - extra) / std::max(1, row_px));
+    const auto items_of = [&](std::size_t first, std::size_t last) {
+        return layout::WrapRun{run.start + rows[first].start, run.start + rows[last].end};
+    };
     std::vector<LinePart> out;
     bool word_placed = false;
-    for (std::size_t r = 0; r < rows.size(); r += per_piece) {
-        const auto& last = rows[std::min(r + per_piece, rows.size()) - 1];
-        LinePart piece{.words = {part.words.start, part.words.start},
-                       .items = layout::WrapRun{run.start + rows[r].start, run.start + last.end}};
-        const auto cells = items.subspan(rows[r].start, last.end - rows[r].start);
+    for (std::size_t r = 0, next = 0; r < rows.size(); r = next) {
+        next = r + 1;
+        while (next < rows.size() && lay.chord_rows(face, line, items_of(r, next)) <= per_piece) {
+            ++next;
+        }
+        const auto shown = items_of(r, next - 1);
+        LinePart piece{.words = {part.words.start, part.words.start}, .items = shown};
+        const auto cells = std::span(line.chords.items).subspan(shown.start, shown.end - shown.start);
         piece.chord_row_text = model::format_inline_markup(layout::chord_items_lyric(cells));
         if (!word_placed && std::ranges::any_of(cells, [](const layout::ChordLineItem& item) {
                 return !item.cell.syllable.empty();
