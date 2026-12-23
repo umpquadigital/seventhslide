@@ -1,10 +1,38 @@
 #include "seventhslide/model/transition.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
 
 #include <algorithm>
 
 namespace seventhslide::model {
+namespace {
+
+constexpr util::Named<TransitionType> k_type_names[] = {
+    {TransitionType::Cut, "cut"},
+    {TransitionType::Fade, "fade"},
+    {TransitionType::FadeThroughBlack, "fade_through_black"},
+    {TransitionType::Push, "push"},
+    {TransitionType::Wipe, "wipe"},
+    {TransitionType::Split, "split"},
+    {TransitionType::Zoom, "zoom"},
+    {TransitionType::Cover, "cover"},
+    {TransitionType::Reveal, "reveal"},
+};
+
+constexpr util::Named<TransitionDirection> k_direction_names[] = {
+    {TransitionDirection::Right, "right"},
+    {TransitionDirection::Left, "left"},
+    {TransitionDirection::Up, "up"},
+    {TransitionDirection::Down, "down"},
+};
+
+constexpr util::Named<TransitionEasing> k_easing_names[] = {
+    {TransitionEasing::EaseInOut, "ease_in_out"},
+    {TransitionEasing::Linear, "linear"},
+};
+
+}  // namespace
 
 Transition transition_from_fade(bool enable, int duration_ms) noexcept
 {
@@ -16,79 +44,32 @@ Transition transition_from_fade(bool enable, int duration_ms) noexcept
 
 std::string_view to_string(TransitionType type) noexcept
 {
-    switch (type) {
-    case TransitionType::Fade:
-        return "fade";
-    case TransitionType::FadeThroughBlack:
-        return "fade_through_black";
-    case TransitionType::Push:
-        return "push";
-    case TransitionType::Wipe:
-        return "wipe";
-    case TransitionType::Split:
-        return "split";
-    case TransitionType::Zoom:
-        return "zoom";
-    case TransitionType::Cover:
-        return "cover";
-    case TransitionType::Reveal:
-        return "reveal";
-    case TransitionType::Cut:
-        break;
-    }
-    return "cut";
+    return util::name_of(k_type_names, type);
 }
 
 TransitionType transition_type_from_string(std::string_view s) noexcept
 {
-    for (const auto type :
-         {TransitionType::Fade, TransitionType::FadeThroughBlack, TransitionType::Push,
-          TransitionType::Wipe, TransitionType::Split, TransitionType::Zoom,
-          TransitionType::Cover, TransitionType::Reveal}) {
-        if (s == to_string(type)) {
-            return type;
-        }
-    }
-    return TransitionType::Cut;
+    return util::value_of(k_type_names, s);
 }
 
 std::string_view to_string(TransitionDirection direction) noexcept
 {
-    switch (direction) {
-    case TransitionDirection::Left:
-        return "left";
-    case TransitionDirection::Up:
-        return "up";
-    case TransitionDirection::Down:
-        return "down";
-    case TransitionDirection::Right:
-        break;
-    }
-    return "right";
+    return util::name_of(k_direction_names, direction);
 }
 
 TransitionDirection transition_direction_from_string(std::string_view s) noexcept
 {
-    if (s == "left") {
-        return TransitionDirection::Left;
-    }
-    if (s == "up") {
-        return TransitionDirection::Up;
-    }
-    if (s == "down") {
-        return TransitionDirection::Down;
-    }
-    return TransitionDirection::Right;
+    return util::value_of(k_direction_names, s);
 }
 
 std::string_view to_string(TransitionEasing easing) noexcept
 {
-    return easing == TransitionEasing::Linear ? "linear" : "ease_in_out";
+    return util::name_of(k_easing_names, easing);
 }
 
 TransitionEasing transition_easing_from_string(std::string_view s) noexcept
 {
-    return s == "linear" ? TransitionEasing::Linear : TransitionEasing::EaseInOut;
+    return util::value_of(k_easing_names, s);
 }
 
 TransitionBlend blend_at(TransitionType type, double progress) noexcept
