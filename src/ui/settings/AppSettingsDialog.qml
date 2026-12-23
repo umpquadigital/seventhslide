@@ -370,13 +370,36 @@ ModalWindow {
             }
         }
 
-        // The row being dragged, following the pointer; the row itself fades.
-        TabGhost {
+        // The row being dragged, following the pointer: its tile and its name,
+        // like the rows it lifts from. The row itself fades.
+        Rectangle {
             id: tabGhost
+            z: 100
             width: Math.min(modalBox.body.width, 420)
+            height: Style.groupRowH
             visible: generalState.tabDrag.active
-            iconSource: generalState.tabDrag.icon
-            label: generalState.tabDrag.label
+            radius: Style.radiusSmall
+            color: Style.groupSel
+            border.color: Style.groupEdge
+            opacity: 0.92
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 10
+                spacing: 10
+                HandleTile {
+                    iconSource: generalState.tabDrag.icon
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: generalState.tabDrag.label
+                    color: Style.textStrong
+                    font.pixelSize: Style.fontBody
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+            }
         }
     }
 
@@ -828,39 +851,5 @@ ModalWindow {
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Bible XML (*.xml)"), qsTr("All files (*)")]
         onAccepted: bibleState.importBible(selectedFile.toString())
-    }
-
-
-    /// One page of the window: made the first time it shows, and kept.
-    /// A dragged row: its tile and its name, like the rows it lifts from.
-    component TabGhost: Rectangle {
-        id: ghost
-        property string iconSource: ""
-        property string label: ""
-
-        z: 100
-        height: Style.groupRowH
-        radius: Style.radiusSmall
-        color: Style.groupSel
-        border.color: Style.groupEdge
-        opacity: 0.92
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 10
-            spacing: 10
-            HandleTile {
-                iconSource: ghost.iconSource
-            }
-            Text {
-                Layout.fillWidth: true
-                text: ghost.label
-                color: Style.textStrong
-                font.pixelSize: Style.fontBody
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-        }
     }
 }
