@@ -399,6 +399,14 @@ inline constexpr std::array k_sync_latest_wins = {
     return nullptr;
 }
 
+/// The references that name what ``table``'s records go with
+/// (``SyncReference::owner``).
+[[nodiscard]] inline auto owner_references(std::string_view table)
+{
+    return k_sync_references
+           | std::views::filter([table](const SyncReference& r) { return r.owner && r.table == table; });
+}
+
 /// The table whose records ``table``'s rows belong to: a part's owner, or
 /// the table itself. A part's references are its owner's.
 [[nodiscard]] constexpr std::string_view owner_of(std::string_view table)
@@ -436,6 +444,23 @@ inline constexpr std::array k_sync_latest_wins = {
         columns.remove_prefix(1);
     }
     return column;
+}
+
+/// What ``column`` holds in the record of ``table`` keyed ``key``: its part of
+/// the key (``is_sync_key``); empty for a column that is not in the key.
+[[nodiscard]] constexpr std::string_view key_column_value(std::string_view table, std::string_view key,
+                                                          std::string_view column)
+{
+    const auto* t = sync_table(table);
+    for (auto columns = t != nullptr && t->as == SyncAs::Key ? t->key : std::string_view(); !columns.empty();) {
+        const auto at = take_key_column(columns);
+        const auto part = columns.empty() ? key : key.substr(0, key.find('/'));
+        if (at == column) {
+            return part;
+        }
+        key.remove_prefix(std::min(part.size() + 1, key.size()));
+    }
+    return {};
 }
 
 /// The table of the records ``entries``'s are entries of: each of those is
@@ -674,15 +699,7 @@ inline constexpr std::string_view k_filename_column = "filename";
     }
     for (auto columns = t->key; !columns.empty();) {
         const auto column = take_key_column(columns);
-        auto part = key;
-        if (!columns.empty()) {
-            const auto slash = key.find('/');
-            if (slash == std::string_view::npos) {
-                return false;
-            }
-            part = key.substr(0, slash);
-            key.remove_prefix(slash + 1);
-        }
+        const auto part = key_column_value(table, key, column);
         if (column_reference(table, column) != nullptr ? !is_uid(part)
             : column == k_filename_column              ? !is_media_file_name(part)
                                                        : !is_text(part)) {
