@@ -111,7 +111,7 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         REQUIRE(hymns >= 0);
         CHECK(lib.renameFolder(spare, QStringLiteral("Seasonal")).isEmpty());
         CHECK(lib.renameFolder(spare, QStringLiteral("  ")) == refusal::name_required());
-        CHECK(lib.listFoldersFlat().size() == 2);
+        CHECK(lib.browser()->entryIds(QStringLiteral("folder")).size() == 2);
 
         // Rows move in, all of them, and only into a folder there is.
         CHECK(lib.moveItems({bravo, alpha}, 9999) == refusal::folder_gone());
@@ -142,7 +142,8 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         lib.setFolder(spare);
         CHECK(lib.deleteFolder(hymns).isEmpty());
         CHECK(lib.folderId() == -1);
-        CHECK(lib.listFoldersFlat().isEmpty());
+        CHECK(lib.browser()->entryIds(QStringLiteral("folder")).isEmpty());
+        CHECK(lib.moveItems({}, spare) == refusal::folder_gone());  // went with it
         CHECK(lib.deleteFolder(-1) == refusal::folder_gone());
     }
 }

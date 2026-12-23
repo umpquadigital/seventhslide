@@ -2,14 +2,11 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/folder_tree.hpp>
-#include <seventhslide/model/library.hpp>
 
 #include "db_test_helpers.hpp"
 
 using seventhslide::db::Database;
 using seventhslide::db::FolderTree;
-using seventhslide::model::Folder;
-using seventhslide::model::folder_paths;
 using seventhslide::test::memory_library;
 
 TEST_CASE("A folder cannot move into itself or its own subtree", "[db][folders]")
@@ -62,22 +59,4 @@ TEST_CASE("Reordering folders touches only that parent's children", "[db][folder
 
     REQUIRE(tree.remove(a));
     REQUIRE(tree.list().size() == 1);  // ``inner`` went with its parent
-}
-
-TEST_CASE("Folder paths read from the root and sort by path", "[model][folders]")
-{
-    const std::vector<Folder> folders{
-        {.id = 1, .name = "Songs", .sort_order = 0, .parent_id = std::nullopt},
-        {.id = 2, .name = "Easter", .sort_order = 0, .parent_id = 1},
-        {.id = 3, .name = "Announcements", .sort_order = 1, .parent_id = std::nullopt},
-        // A hand-edited cycle must not hang the walk.
-        {.id = 4, .name = "Loop", .sort_order = 0, .parent_id = 5},
-        {.id = 5, .name = "Back", .sort_order = 0, .parent_id = 4},
-    };
-    const auto paths = folder_paths(folders);
-    REQUIRE(paths.size() == 5);
-    REQUIRE(paths[0].path == "Announcements");
-    REQUIRE(paths[3].path == "Songs");
-    REQUIRE(paths[4].path == "Songs / Easter");
-    REQUIRE(paths[4].id == 2);
 }

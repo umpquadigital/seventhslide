@@ -38,17 +38,6 @@ struct Folder {
     [[nodiscard]] bool operator==(const Folder&) const = default;
 };
 
-/// A folder with its full path from the root ("Parent / Child").
-struct FolderPath {
-    std::int64_t id = 0;
-    std::string name;
-    std::string path;
-};
-
-/// Every folder in ``folders`` (one table's) with its path, sorted by path.
-/// A parent missing from the list, or a cycle, ends that path early.
-[[nodiscard]] std::vector<FolderPath> folder_paths(const std::vector<Folder>& folders);
-
 struct MediaFolderItem {
     std::optional<std::int64_t> id;
     std::int64_t folder_id = 0;

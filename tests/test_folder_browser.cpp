@@ -13,7 +13,6 @@
 #include <seventhslide/db/freeform_repository.hpp>
 
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <optional>
 
@@ -119,7 +118,7 @@ TEST_CASE("FolderBrowser folder edits", "[app][folder-browser]")
     FolderBrowser browser;
     REQUIRE(browser.create(QStringLiteral("Early")) == -1);
     REQUIRE(browser.rename(1, QStringLiteral("Early")) == refusal::no_library());
-    REQUIRE(browser.rows().isEmpty());
+    REQUIRE(browser.children().empty());
     browser.attach(repo.folders());
 
     // New folders go in the folder shown.
@@ -146,12 +145,6 @@ TEST_CASE("FolderBrowser folder edits", "[app][folder-browser]")
     const auto top = repo.folders().children(std::nullopt);
     REQUIRE(top.size() == 2);
     REQUIRE(top[0].id == hymns);
-
-    const auto rows = browser.rows();
-    REQUIRE(rows.size() == 2);
-    const auto first = rows[0].toMap();
-    REQUIRE(first.value(QStringLiteral("id")).toLongLong() == hymns);
-    REQUIRE(first.value(QStringLiteral("path")).toString() == QStringLiteral("Old Hymns"));
 
     browser.detach();
     REQUIRE_FALSE(browser.folder());

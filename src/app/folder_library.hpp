@@ -91,10 +91,6 @@ public:
     Q_INVOKABLE bool reorderFolders(qint64 parent_id, const QVariantList& ordered_folder_ids);
     Q_INVOKABLE void setSearch(const QString& query);
 
-    // ---- For tests ----------------------------------------------------
-    /// ``{id, name, path}`` for every folder, sorted by path.
-    QVariantList listFoldersFlat();
-
 signals:
     /// The folder shown, the search or the rows moved.
     void changed();
