@@ -77,6 +77,22 @@ bool refreshed(LibraryStore& files)
     return wait_until([&] { return done; });
 }
 
+/// Reset ``files`` while another thread lets the calls ``faults`` holds go:
+/// the store waits for its worker, which a held call keeps.
+void reset_while_letting_go(std::unique_ptr<LibraryStore>& files, FaultPlan& faults)
+{
+    std::atomic<bool> going = false;
+    std::thread let_go([&] {
+        while (!going.load()) {
+            std::this_thread::yield();
+        }
+        faults.let_all();
+    });
+    going.store(true);
+    files.reset();
+    let_go.join();
+}
+
 }  // namespace
 
 TEST_CASE("A library's store reads its folder as it is made, and its view says what is there", "[librarystore]")
@@ -287,16 +303,7 @@ TEST_CASE("A library's store let go of while a read is held tells nothing of it"
     bool told = false;
     files->refresh(&context, [&] { told = true; });
     REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
-    std::atomic<bool> going = false;
-    std::thread let_go([&] {
-        while (!going.load()) {
-            std::this_thread::yield();
-        }
-        folder.faults->let_all();
-    });
-    going.store(true);
-    files.reset();
-    let_go.join();
+    reset_while_letting_go(files, *folder.faults);
     CHECK(folder.faults->done(StoreOp::Machines) == folder.faults->calls(StoreOp::Machines));
     // Its reply had nowhere to go.
     QCoreApplication::processEvents();
@@ -403,16 +410,7 @@ TEST_CASE("A put is told though its library's store is let go of before the view
         },
         &context, [&](const Taken&) { told = true; });
     REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
-    std::atomic<bool> going = false;
-    std::thread let_go([&] {
-        while (!going.load()) {
-            std::this_thread::yield();
-        }
-        folder.faults->let_all();
-    });
-    going.store(true);
-    files.reset();
-    let_go.join();
+    reset_while_letting_go(files, *folder.faults);
     CHECK(wait_until([&] { return told; }));
 }
 
