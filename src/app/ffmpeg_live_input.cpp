@@ -883,18 +883,16 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         continue;
                     }
                     const auto frames = static_cast<std::size_t>(got);
+                    const float* heard = samples.data();
                     if (mono) {
                         stereo.resize(frames * audio::k_channels);
                         for (std::size_t i = 0; i < frames; ++i) {
                             stereo[i * audio::k_channels] = samples[i];
                             stereo[i * audio::k_channels + 1] = samples[i];
                         }
-                        (void)unless_stopped(
-                            [&] { sink_->push(stereo.data(), frames, audio::k_sample_rate); });
-                    } else {
-                        (void)unless_stopped(
-                            [&] { sink_->push(samples.data(), frames, audio::k_sample_rate); });
+                        heard = stereo.data();
                     }
+                    (void)unless_stopped([&] { sink_->push(heard, frames, audio::k_sample_rate); });
                 }
             }
         }
