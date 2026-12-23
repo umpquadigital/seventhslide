@@ -7,7 +7,6 @@
 export const state = {
   // This run of the server (the hello frame): thumbnail URLs carry it.
   boot: '',
-  rev: 0,
   session: {},
   stacks: { defs: [], occupied: [], focusedStackId: '', showStackTabs: false },
   service: { items: [] },
