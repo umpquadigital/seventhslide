@@ -34,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -131,61 +132,37 @@ nlohmann::json parse_body(const QHttpServerRequest& request)
         .value_or(nlohmann::json());
 }
 
-/// Wrap an API route handler. QHttpServer calls handlers straight from the
-/// event loop, where an escaping exception terminates the process, so a
-/// failure becomes a 500 for that one request. ``Args`` spells out the handler
-/// signature because QHttpServer deduces route arguments from it.
-template <typename... Args, typename Handler>
-auto guarded(const char* route, Handler handler)
+QHttpServerResponse internal_error()
 {
-    return [route, handler = std::move(handler)](Args... args) -> QHttpServerResponse {
-        try {
-            return handler(std::forward<Args>(args)...);
-        } catch (...) {
-            log_failure(route);
-        }
-        return http::json_error("internal error", Status::InternalServerError);
-    };
+    return http::json_error("internal error", Status::InternalServerError);
 }
 
-/// ``guarded`` for a handler that answers later, through a QFuture. A failure
-/// before the future exists becomes a 500 at once; the future's own work is
-/// the handler's to keep from throwing.
-template <typename... Args, typename Handler>
-auto guarded_async(const char* route, Handler handler)
-{
-    return [route, handler = std::move(handler)](Args... args) -> QFuture<QHttpServerResponse> {
-        try {
-            return handler(std::forward<Args>(args)...);
-        } catch (...) {
-            log_failure(route);
-        }
-        return QtFuture::makeReadyValueFuture(
-            http::json_error("internal error", Status::InternalServerError));
-    };
-}
-
-/// Register an API route. Every one goes through ``guarded``.
-template <typename... Args, typename Handler>
-void add_api_route(QHttpServer& server, const char* path, Handler handler)
-{
-    server.route(QString::fromLatin1(path), guarded<Args...>(path, std::move(handler)));
-}
-
+/// Register an API route. ``handler`` answers at once, or later through a
+/// QFuture. QHttpServer calls handlers straight from the event loop, where an
+/// escaping exception terminates the process, so a failure becomes a 500 for
+/// that one request; the work of a future it returned is the handler's to
+/// keep from throwing. ``Args`` spells out the handler's signature because
+/// QHttpServer deduces route arguments from it.
 template <typename... Args, typename Handler>
 void add_api_route(QHttpServer& server,
                    const char* path,
-                   QHttpServerRequest::Method method,
-                   Handler handler)
+                   Handler handler,
+                   QHttpServerRequest::Method method = QHttpServerRequest::Method::AnyKnown)
 {
-    server.route(QString::fromLatin1(path), method, guarded<Args...>(path, std::move(handler)));
-}
-
-/// Register an API route that answers through a QFuture.
-template <typename... Args, typename Handler>
-void add_async_api_route(QHttpServer& server, const char* path, Handler handler)
-{
-    server.route(QString::fromLatin1(path), guarded_async<Args...>(path, std::move(handler)));
+    using Answer = std::invoke_result_t<const Handler&, Args...>;
+    server.route(QString::fromLatin1(path), method,
+                 [path, handler = std::move(handler)](Args... args) -> Answer {
+                     try {
+                         return handler(std::forward<Args>(args)...);
+                     } catch (...) {
+                         log_failure(path);
+                     }
+                     if constexpr (std::is_same_v<Answer, QHttpServerResponse>) {
+                         return internal_error();
+                     } else {
+                         return QtFuture::makeReadyValueFuture(internal_error());
+                     }
+                 });
 }
 
 /// A response that finish_encode will give; it joins ``waiters``.
@@ -215,11 +192,6 @@ QHttpServerResponse thumb_response(const ThumbResult& thumb, const std::string& 
                    revision.empty() ? "no-cache" : "private, max-age=31536000, immutable");
     response.setHeaders(std::move(headers));
     return response;
-}
-
-QHttpServerResponse internal_error()
-{
-    return http::json_error("internal error", Status::InternalServerError);
 }
 
 int int_param(const QUrlQuery& query, const QString& key, int fallback)
@@ -341,7 +313,8 @@ void RemoteServer::register_api_routes()
     });
 
     add_api_route<Request>(
-        *http_, "/api/auth", QHttpServerRequest::Method::Post, [this](Request request) {
+        *http_, "/api/auth",
+        [this](Request request) {
             const QHostAddress peer = request.remoteAddress();
             // A page on another site may post here (a form needs no leave),
             // and each wrong PIN would make this device wait.
@@ -378,7 +351,8 @@ void RemoteServer::register_api_routes()
                                + QString::number(cfg_.token_ttl.count()));
             response.setHeaders(std::move(headers));
             return response;
-        });
+        },
+        QHttpServerRequest::Method::Post);
 
     // --- library ------------------------------------------------------------
     add_api_route<const QString&, Request>(
@@ -407,7 +381,7 @@ void RemoteServer::register_api_routes()
     });
 
     // --- thumbnails ---------------------------------------------------------
-    add_async_api_route<const QString&, Request>(
+    add_api_route<const QString&, Request>(
         *http_, "/api/preview/<arg>", [this](const QString& output_id, Request request) {
             const QUrlQuery query(request.query());
             ThumbRequest r;
@@ -420,7 +394,7 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, r);
         });
 
-    add_async_api_route<const QString&, const QString&, Request>(
+    add_api_route<const QString&, const QString&, Request>(
         *http_, "/api/thumb/<arg>/<arg>",
         [this](const QString& kind, const QString& filename, Request request) {
             const QUrlQuery query(request.query());
@@ -432,7 +406,7 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, r);
         });
 
-    add_async_api_route<qint64, Request>(
+    add_api_route<qint64, Request>(
         *http_, "/api/freeform-thumb/<arg>", [this](qint64 freeform_id, Request request) {
             const QUrlQuery query(request.query());
             ThumbRequest r;
@@ -442,7 +416,7 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, r);
         });
 
-    add_async_api_route<qint64, Request>(
+    add_api_route<qint64, Request>(
         *http_, "/api/web-thumb/<arg>", [this](qint64 page_id, Request request) {
             const QUrlQuery query(request.query());
             ThumbRequest r;
@@ -452,7 +426,7 @@ void RemoteServer::register_api_routes()
             return serve_thumb(request, r);
         });
 
-    add_async_api_route<const QString&, Request>(
+    add_api_route<const QString&, Request>(
         *http_, "/api/live-thumb/<arg>", [this](const QString& key, Request request) {
             const QUrlQuery query(request.query());
             ThumbRequest r;
