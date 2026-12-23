@@ -1,5 +1,7 @@
 #include "seventhslide/library/console_store.hpp"
 
+#include "seventhslide/json/read.hpp"
+
 #include <string>
 #include <utility>
 
@@ -13,17 +15,13 @@ constexpr const char* k_preview_stacks = "preview_stacks";
 [[nodiscard]] StackIds preview_stacks_in(const nlohmann::json& libraries, std::string_view library_id)
 {
     StackIds out;
-    const auto lib = libraries.find(std::string(library_id));
-    if (lib == libraries.end() || !lib->is_object()) {
+    const auto* lib = json::member(libraries, library_id);
+    if (lib == nullptr) {
         return out;
     }
-    const auto ids = lib->find(k_preview_stacks);
-    if (ids == lib->end() || !ids->is_array()) {
-        return out;
-    }
-    for (const auto& id : *ids) {
-        if (id.is_string() && !id.get_ref<const std::string&>().empty()) {
-            out.insert(id.get<std::string>());
+    for (auto& id : json::strings_or_empty(*lib, k_preview_stacks)) {
+        if (!id.empty()) {
+            out.insert(std::move(id));
         }
     }
     return out;
@@ -47,8 +45,7 @@ std::optional<nlohmann::json> ConsoleStore::read() const
     if (!got.usable()) {
         return std::nullopt;
     }
-    const auto it = got.doc.find("libraries");
-    return it != got.doc.end() && it->is_object() ? *it : nlohmann::json::object();
+    return json::object_or_empty(got.doc, "libraries");
 }
 
 bool ConsoleStore::write(nlohmann::json libraries) const

@@ -1,5 +1,6 @@
 #include "seventhslide/library/audio_mix_store.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/media/audio_levels.hpp"
 
 #include <cmath>
@@ -26,14 +27,14 @@ nlohmann::json strips_to_json(const Strips& strips)
     return out;
 }
 
-Strips strips_from_json(const nlohmann::json& j, std::string_view key)
+Strips strips_from_json(const nlohmann::json& j, const char* key)
 {
     Strips out;
-    const auto it = j.find(key);
-    if (it == j.end() || !it->is_object()) {
+    const auto* strips = json::find(j, key);
+    if (strips == nullptr || !strips->is_object()) {
         return out;
     }
-    for (const auto& [id, strip] : it->items()) {
+    for (const auto& [id, strip] : strips->items()) {
         if (!id.empty()) {
             out.emplace(id, ChannelMix::from_json(strip));
         }
@@ -50,12 +51,9 @@ ChannelMix strip_or_default(const Strips& strips, std::string_view id)
 /// ``library_id``'s mixer in the file's ``doc``; none when it holds none.
 std::optional<LibraryMix> mix_in(const nlohmann::json& doc, std::string_view library_id)
 {
-    const auto libraries = doc.find("libraries");
-    if (libraries == doc.end() || !libraries->is_object()) {
-        return std::nullopt;
-    }
-    const auto lib = libraries->find(std::string(library_id));
-    if (lib == libraries->end() || !lib->is_object()) {
+    const auto* libraries = json::find(doc, "libraries");
+    const auto* lib = libraries != nullptr ? json::member(*libraries, library_id) : nullptr;
+    if (lib == nullptr || !lib->is_object()) {
         return std::nullopt;
     }
     return LibraryMix::from_json(*lib);
@@ -73,22 +71,15 @@ nlohmann::json ChannelMix::to_json() const
 ChannelMix ChannelMix::from_json(const nlohmann::json& j)
 {
     ChannelMix out;
-    if (!j.is_object()) {
-        return out;
-    }
-    if (const auto it = j.find("gain_db"); it != j.end()) {
-        if (it->is_number()) {
-            out.gain_db = media::normalize_gain_db(it->get<double>());
-        } else if (it->is_string() && it->get<std::string>() == k_silence) {
+    if (const auto* gain = json::find(j, "gain_db")) {
+        if (gain->is_number()) {
+            out.gain_db = media::normalize_gain_db(gain->get<double>());
+        } else if (gain->is_string() && gain->get<std::string>() == k_silence) {
             out.gain_db = -std::numeric_limits<double>::infinity();
         }
     }
-    if (const auto it = j.find("muted"); it != j.end() && it->is_boolean()) {
-        out.muted = it->get<bool>();
-    }
-    if (const auto it = j.find("listen"); it != j.end() && it->is_boolean()) {
-        out.listen = it->get<bool>();
-    }
+    out.muted = json::bool_or(j, "muted", out.muted);
+    out.listen = json::bool_or(j, "listen", out.listen);
     return out;
 }
 
@@ -110,9 +101,6 @@ nlohmann::json LibraryMix::to_json() const
 LibraryMix LibraryMix::from_json(const nlohmann::json& j)
 {
     LibraryMix out;
-    if (!j.is_object()) {
-        return out;
-    }
     out.stacks = strips_from_json(j, "stacks");
     out.outputs = strips_from_json(j, "outputs");
     return out;
@@ -173,42 +161,6 @@ bool AudioMixStore::save(std::string_view library_id, const LibraryMix& mix) con
     }
     (*doc)["libraries"][std::string(library_id)] = mix.to_json();
     return write(*doc);
-}
-
-bool AudioMixStore::remove_stack(std::string_view library_id, std::string_view stack_id) const
-{
-    const auto doc = read();
-    if (!doc) {
-        return false;
-    }
-    auto mix = mix_in(*doc, library_id);
-    if (!mix) {
-        return true;
-    }
-    const auto it = mix->stacks.find(stack_id);
-    if (it == mix->stacks.end()) {
-        return true;
-    }
-    mix->stacks.erase(it);
-    return save(library_id, *mix);
-}
-
-bool AudioMixStore::remove_output(std::string_view library_id, std::string_view output_id) const
-{
-    const auto doc = read();
-    if (!doc) {
-        return false;
-    }
-    auto mix = mix_in(*doc, library_id);
-    if (!mix) {
-        return true;
-    }
-    const auto it = mix->outputs.find(output_id);
-    if (it == mix->outputs.end()) {
-        return true;
-    }
-    mix->outputs.erase(it);
-    return save(library_id, *mix);
 }
 
 bool AudioMixStore::remove_library(std::string_view library_id) const

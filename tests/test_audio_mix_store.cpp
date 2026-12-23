@@ -117,7 +117,7 @@ TEST_CASE("A library left all at the defaults is still known", "[library][audio]
     REQUIRE(loaded->outputs.empty());
 }
 
-TEST_CASE("AudioMixStore forgets removed stacks, outputs and libraries", "[library][audio]")
+TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
 {
     QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
@@ -130,22 +130,6 @@ TEST_CASE("AudioMixStore forgets removed stacks, outputs and libraries", "[libra
     mix.outputs["out-stage"] = {-12.0, false, false};
     REQUIRE(store.save("default", mix));
     REQUIRE(store.save("kids", mix));
-
-    REQUIRE(store.remove_stack("default", "titles"));
-    REQUIRE(store.remove_output("default", "out-stage"));
-    auto loaded = store.load("default");
-    REQUIRE(loaded.has_value());
-    REQUIRE(loaded->stacks.size() == 1);
-    REQUIRE(loaded->stacks.count("main") == 1);
-    REQUIRE(loaded->outputs.size() == 1);
-    REQUIRE(loaded->outputs.count("out-main") == 1);
-    REQUIRE(store.load("kids") == mix);
-
-    // Removing what is not there changes nothing, and does not make an
-    // unknown library known (first use still applies to it).
-    REQUIRE(store.remove_stack("default", "never-existed"));
-    REQUIRE(store.remove_output("unseen", "out-main"));
-    REQUIRE_FALSE(store.load("unseen").has_value());
 
     REQUIRE(store.remove_library("kids"));
     REQUIRE_FALSE(store.load("kids").has_value());
@@ -180,9 +164,6 @@ TEST_CASE("A damaged Audio Mixer file is never written over", "[library][audio]"
     LibraryMix mix;
     mix.outputs["out-main"] = {0.0, false, true};
     CHECK_FALSE(store.save("default", mix));
-    // Nothing to do, as it reads; but what it holds is not known.
-    CHECK_FALSE(store.remove_stack("default", "main"));
-    CHECK_FALSE(store.remove_output("default", "out-main"));
     CHECK_FALSE(store.remove_library("default"));
     CHECK(file_bytes(store.file()) == damaged);
 

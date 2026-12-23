@@ -1,6 +1,7 @@
 #include "seventhslide/update/releases.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
@@ -354,9 +355,7 @@ std::optional<Version> parse_version(std::string_view text)
 
 const ReleaseFile* Release::file(std::string_view name) const
 {
-    const auto it = std::find_if(files.begin(), files.end(),
-                                 [name](const ReleaseFile& f) { return f.name == name; });
-    return it == files.end() ? nullptr : &*it;
+    return util::find_by(files, name, &ReleaseFile::name);
 }
 
 bool is_release_url(std::string_view url, const Repository& repo)
