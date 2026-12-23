@@ -42,24 +42,22 @@ void FolderLibrary::rebuild_browser()
     }
 }
 
-void FolderLibrary::setFolder(qint64 folder_id)
-try {
-    if (folders_.enter(folder_id)) {
+bool FolderLibrary::changed_by(const char* entry, const std::function<bool()>& change)
+{
+    return guarded_change(*this, entry, change, [this] {
         rebuild_browser();
         announce();
-    }
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
+    });
+}
+
+void FolderLibrary::setFolder(qint64 folder_id)
+{
+    changed_by(__func__, [&] { return folders_.enter(folder_id); });
 }
 
 void FolderLibrary::folderUp()
-try {
-    if (folders_.up()) {
-        rebuild_browser();
-        announce();
-    }
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
+{
+    changed_by(__func__, [&] { return folders_.up(); });
 }
 
 qint64 FolderLibrary::folderParentId()
@@ -113,16 +111,8 @@ try {
 }
 
 bool FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
-try {
-    if (!folders_.move(folder_id, new_parent_id)) {
-        return false;
-    }
-    rebuild_browser();
-    announce();
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return changed_by(__func__, [&] { return folders_.move(folder_id, new_parent_id); });
 }
 
 QString FolderLibrary::moveItems(const QVariantList& items, qint64 folder_id)
@@ -145,43 +135,24 @@ try {
 }
 
 bool FolderLibrary::reorderItems(qint64 folder_id, const QVariantList& ordered_ids)
-try {
-    if (!attached()) {
-        return false;
-    }
-    const auto ids = parse_id_list(ordered_ids);
-    if (!ids || !reorder_items(optional_id(folder_id), *ids)) {
-        return false;
-    }
-    rebuild_browser();
-    announce();
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return changed_by(__func__, [&] {
+        if (!attached()) {
+            return false;
+        }
+        const auto ids = parse_id_list(ordered_ids);
+        return ids && reorder_items(optional_id(folder_id), *ids);
+    });
 }
 
 bool FolderLibrary::reorderFolders(qint64 parent_id, const QVariantList& ordered_folder_ids)
-try {
-    if (!folders_.reorder(parent_id, ordered_folder_ids)) {
-        return false;
-    }
-    rebuild_browser();
-    announce();
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return false;
+{
+    return changed_by(__func__, [&] { return folders_.reorder(parent_id, ordered_folder_ids); });
 }
 
 void FolderLibrary::setSearch(const QString& query)
-try {
-    if (folders_.set_search(query)) {
-        rebuild_browser();
-        announce();
-    }
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
+{
+    changed_by(__func__, [&] { return folders_.set_search(query); });
 }
 
 } // namespace seventhslide::app
