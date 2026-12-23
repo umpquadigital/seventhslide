@@ -75,6 +75,7 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(notice->object.text == std::string(seventhslide::theme::k_default_copyright_template));
     REQUIRE(notice->show_when == ShowWhen::SongCopyrightOn);
     REQUIRE(notice->object.z > lyrics->object.z);
+    REQUIRE(notice == &set.song[1]);
 
     REQUIRE(set.bible.size() == 2);
     REQUIRE(find_id(set.bible, "te_bible_text")->binding == ElementBinding::BibleText);
@@ -86,8 +87,10 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(set.video.size() == 1);
     const auto* video = find_id(set.video, "te_video_area");
     REQUIRE(video != nullptr);
+    REQUIRE(video->binding == ElementBinding::VideoArea);
     REQUIRE(video->object.w == 1920);
     REQUIRE(video->object.h == 1080);
+    REQUIRE(find_id(set.image, "te_image_area")->binding == ElementBinding::ImageArea);
     REQUIRE(find_id(set.image, "te_image_area")->object.object_fit == "contain");
     REQUIRE(find_id(set.web, "te_web_area")->binding == ElementBinding::WebArea);
     REQUIRE(find_id(set.web, "te_web_area")->object.w == 1920);
@@ -98,6 +101,8 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(set.titles[0].object.id == "te_title_copyright");
     REQUIRE(set.titles[0].visibility.rule == SlideRule::All);
     REQUIRE(set.titles[0].show_when == ShowWhen::SongCopyrightOn);
+
+    REQUIRE(ElementSet::from_json(set.to_json()) == set);
 }
 
 TEST_CASE("a style with no design takes its body boxes from its flat keys", "[theme][elements][flat]")
@@ -287,48 +292,6 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     REQUIRE(back.next_id >= 4);
 }
 
-TEST_CASE("default_elements gives a fresh theme a body per content type", "[theme][elements][defaults]")
-{
-    const auto set = default_elements();
-    nlohmann::json style = nlohmann::json::object();
-    style["elements"] = set.to_json();
-
-    const auto has_binding = [&style](ElementContext ctx, ElementBinding binding) {
-        const auto list = ElementSet::from_json(element_model(style)).at(ctx);
-        return std::any_of(list.begin(), list.end(),
-                           [binding](const auto& el) { return el.binding == binding; });
-    };
-    REQUIRE(has_binding(ElementContext::Song, ElementBinding::Lyrics));
-    REQUIRE(has_binding(ElementContext::Bible, ElementBinding::BibleText));
-    REQUIRE(has_binding(ElementContext::Video, ElementBinding::VideoArea));
-    REQUIRE(has_binding(ElementContext::Live, ElementBinding::VideoArea));
-    REQUIRE(has_binding(ElementContext::Web, ElementBinding::WebArea));
-    REQUIRE(has_binding(ElementContext::Image, ElementBinding::ImageArea));
-    // A fresh theme is what the defaults describe: the body and a copyright
-    // line on songs, the passage and its reference on Bible. Everything else the
-    // designer inserts on purpose.
-    const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
-    REQUIRE(song.size() == 2);
-    REQUIRE(song[1].object.type == ObjectType::Text);
-    REQUIRE(song[1].binding == ElementBinding::Static);
-    REQUIRE_FALSE(song[1].object.text.empty());
-}
-
-
-namespace {
-
-[[nodiscard]] bool has_element(const std::vector<Element>& list, std::string_view id)
-{
-    for (const auto& el : list) {
-        if (el.id() == id) {
-            return true;
-        }
-    }
-    return false;
-}
-
-}  // namespace
-
 TEST_CASE("the copyright notice paints only when the song opts in", "[theme][elements][show_when]")
 {
     nlohmann::json style = nlohmann::json::object();
@@ -337,18 +300,11 @@ TEST_CASE("the copyright notice paints only when the song opts in", "[theme][ele
     // The stock notice declares itself part of the copyright; the body box
     // does not, so a song that opts out never blanks its own lyrics.
     const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
-    const Element* notice = nullptr;
-    const Element* body = nullptr;
-    for (const auto& el : song) {
-        if (el.id() == "te_copyright") {
-            notice = &el;
-        }
-        if (el.binding == ElementBinding::Lyrics) {
-            body = &el;
-        }
-    }
+    const auto* notice = find_id(song, "te_copyright");
+    const auto* body = find_id(song, "te_lyrics");
     REQUIRE(notice != nullptr);
     REQUIRE(body != nullptr);
+    REQUIRE(body->binding == ElementBinding::Lyrics);
     REQUIRE(notice->show_when == ShowWhen::SongCopyrightOn);
     REQUIRE(body->show_when == ShowWhen::Always);
 
@@ -358,11 +314,11 @@ TEST_CASE("the copyright notice paints only when the song opts in", "[theme][ele
 
     const auto hidden = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, off);
     const auto shown = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, on);
-    REQUIRE_FALSE(has_element(hidden, "te_copyright"));
-    REQUIRE(has_element(shown, "te_copyright"));
+    REQUIRE(find_id(hidden, "te_copyright") == nullptr);
+    REQUIRE(find_id(shown, "te_copyright") != nullptr);
     // Unconditioned elements are untouched by the toggle either way.
-    REQUIRE(has_element(hidden, "te_lyrics"));
-    REQUIRE(has_element(shown, "te_lyrics"));
+    REQUIRE(find_id(hidden, "te_lyrics") != nullptr);
+    REQUIRE(find_id(shown, "te_lyrics") != nullptr);
 }
 
 TEST_CASE("a caller that forgets the conditions hides the notice rather than showing it", "[theme][elements][show_when]")
@@ -371,8 +327,8 @@ TEST_CASE("a caller that forgets the conditions hides the notice rather than sho
     fit_elements_to_canvas(style, {1920, 1080});
     // Default-constructed conditions grant nothing: printing a copyright for a
     // song that opted out is the worse of the two failures.
-    REQUIRE_FALSE(has_element(visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1),
-                              "te_copyright"));
+    const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
+    REQUIRE(find_id(visible_elements(song, 0, 1), "te_copyright") == nullptr);
 }
 
 TEST_CASE("show_when round-trips through the element blob", "[theme][elements][show_when]")
