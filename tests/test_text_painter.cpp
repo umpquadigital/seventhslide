@@ -142,6 +142,65 @@ void paint_overlay_scene(QPainter& painter,
     return content;
 }
 
+/// ``words`` in white from the top left of a box ``width`` by ``height``.
+[[nodiscard]] SceneTextContent sample_text(const std::string& family, int size, bool bold, const std::string& words,
+                                           int width, int height)
+{
+    SceneTextBoxStyle box;
+    box.x = 0;
+    box.y = 0;
+    box.width = width;
+    box.height = height;
+    box.font_family = family;
+    box.font_size = size;
+    box.color = "#ffffff";
+    box.align = "left";
+    box.valign = "top";
+    box.bold = bold;
+    return make_line_box(std::move(box), words);
+}
+
+/// The white in ``img``, as so many wholly white pixels.
+[[nodiscard]] double ink_mass(const QImage& img)
+{
+    double sum = 0;
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            sum += qRed(img.pixel(x, y));
+        }
+    }
+    return sum / 255.0;
+}
+
+/// ``content`` painted as slides are, at ``scale``.
+[[nodiscard]] QImage paint_scaled(const SceneTextContent& content, const seventhslide::layout::QtFontFaces& faces,
+                                  double scale, QSize size)
+{
+    return paint_onto_black(
+        [&](QPainter& p) {
+            p.setRenderHint(QPainter::TextAntialiasing, true);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.scale(scale, scale);
+            paint_text_content(p, content, {.faces = &faces});
+        },
+        size);
+}
+
+struct PreviewInk {
+    double output = 0;
+    double preview = 0;
+};
+
+/// The ink of ``content`` on a 1920 px output, scaled down to 320, and in the
+/// operator's preview, painted at 320.
+[[nodiscard]] PreviewInk ink_of_both(const SceneTextContent& content, const seventhslide::layout::QtFontFaces& faces)
+{
+    const QImage output = paint_scaled(content, faces, 1.0, {1920, 222})
+                              .scaled(320, 37, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QImage preview = paint_scaled(content, faces, 320.0 / 1920.0, {320, 37});
+    return {.output = ink_mass(output), .preview = ink_mass(preview)};
+}
+
 }  // namespace
 
 TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
@@ -970,69 +1029,16 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
     seventhslide::test::use_shipped_fonts(fonts);
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    const double preview_scale = 320.0 / 1920.0;
-
-    auto ink_mass = [](const QImage& img) {
-        double sum = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                sum += qRed(img.pixel(x, y));
-            }
-        }
-        return sum / 255.0;
-    };
-
-    auto text_at = [](const std::string& family, double size) {
-        SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
-        text.box.width = 1900;
-        text.box.height = 200;
-        text.box.font_family = family;
-        text.box.font_size = size;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        text.box.bold = true;
-        SceneTextLine line;
-        line.runs = RichLine{TextSpan{"Hamburgefonstiv 123 quick brown", {}}};
-        text.lines.push_back(std::move(line));
-        return text;
-    };
-
     // Families with a real bold file, and one whose bold has to be faked.
     for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans"),
                                      std::string("EB Garamond"), std::string("Abril Fatface")}) {
-        for (double size : {36.0, 60.0, 110.0}) {
-            const auto content = text_at(family, size);
-
-            QImage full(1920, 222, QImage::Format_ARGB32_Premultiplied);
-            full.fill(Qt::black);
-            {
-                QPainter p(&full);
-                p.setRenderHint(QPainter::TextAntialiasing, true);
-                p.setRenderHint(QPainter::Antialiasing, true);
-                paint_text_content(p, content, {.faces = &faces});
-            }
-            const QImage downscaled =
-                full.scaled(320, 37, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-
-            QImage preview(320, 37, QImage::Format_ARGB32_Premultiplied);
-            preview.fill(Qt::black);
-            {
-                QPainter p(&preview);
-                p.setRenderHint(QPainter::TextAntialiasing, true);
-                p.setRenderHint(QPainter::Antialiasing, true);
-                p.scale(preview_scale, preview_scale);
-                paint_text_content(p, content, {.faces = &faces});
-            }
-
-            const double output_ink = ink_mass(downscaled);
-            const double preview_ink = ink_mass(preview);
-            REQUIRE(output_ink > 0.0);
-            const double ratio = preview_ink / output_ink;
-            INFO(family << " size=" << size << " output_ink=" << output_ink
-                        << " preview_ink=" << preview_ink << " ratio=" << ratio);
+        for (const int size : {36, 60, 110}) {
+            const auto ink = ink_of_both(
+                sample_text(family, size, true, "Hamburgefonstiv 123 quick brown", 1900, 200), faces);
+            REQUIRE(ink.output > 0.0);
+            const double ratio = ink.preview / ink.output;
+            INFO(family << " size=" << size << " output_ink=" << ink.output
+                        << " preview_ink=" << ink.preview << " ratio=" << ratio);
             // Double-emboldening ran ~1.3x; a dropped faux-bold ran ~0.67x.
             REQUIRE(ratio > 0.9);
             REQUIRE(ratio < 1.12);
@@ -1054,36 +1060,8 @@ TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
     seventhslide::layout::QtFontFaces faces(fonts);
 
     auto density = [&](const std::string& family, int px) {
-        SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
-        text.box.width = px * 22;
-        text.box.height = px * 3;
-        text.box.font_family = family;
-        text.box.font_size = px;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        text.box.bold = true;
-        SceneTextLine line;
-        line.runs = RichLine{TextSpan{"Hamburgefonstiv 123", {}}};
-        text.lines.push_back(std::move(line));
-
-        QImage img(px * 22, px * 3, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        {
-            QPainter p(&img);
-            p.setRenderHint(QPainter::TextAntialiasing, true);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            paint_text_content(p, text, {.faces = &faces});
-        }
-        double sum = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                sum += qRed(img.pixel(x, y));
-            }
-        }
-        return sum / 255.0 / double(px) / double(px);
+        const auto text = sample_text(family, px, true, "Hamburgefonstiv 123", px * 22, px * 3);
+        return ink_mass(paint_scaled(text, faces, 1.0, {px * 22, px * 3})) / double(px) / double(px);
     };
 
     for (const std::string& family : {std::string("Liberation Sans"), std::string("Open Sans"),
@@ -1113,70 +1091,18 @@ TEST_CASE("preview weight matches the downscaled output for plain text", "[rende
     seventhslide::test::use_shipped_fonts(fonts);
     seventhslide::layout::QtFontFaces faces(fonts);
 
-    const double preview_scale = 320.0 / 1920.0;
-
-    auto ink_mass = [](const QImage& img) {
-        double sum = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                sum += qRed(img.pixel(x, y));
-            }
-        }
-        return sum / 255.0;
-    };
-
-    auto text_at = [](const std::string& family, double size) {
-        SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
-        text.box.width = 1900;
-        text.box.height = 200;
-        text.box.font_family = family;
-        text.box.font_size = size;
-        text.box.color = "#ffffff";
-        text.box.align = "left";
-        text.box.valign = "top";
-        SceneTextLine line;
-        line.runs =
-            RichLine{TextSpan{"Words and Music by Someone (c) 1962 Sample Publishing", {}}};
-        text.lines.push_back(std::move(line));
-        return text;
-    };
-
     // A family nobody has among them: it is drawn in the stand-in.
     for (const std::string& family : {std::string("Helvetica"), std::string("Liberation Sans"),
                                      std::string("Open Sans")}) {
-        for (double size : {16.0, 20.0, 24.0, 40.0, 80.0}) {
-            const auto content = text_at(family, size);
-
-            QImage full(1920, 222, QImage::Format_ARGB32_Premultiplied);
-            full.fill(Qt::black);
-            {
-                QPainter p(&full);
-                p.setRenderHint(QPainter::TextAntialiasing, true);
-                p.setRenderHint(QPainter::Antialiasing, true);
-                paint_text_content(p, content, {.faces = &faces});
-            }
-            const QImage downscaled =
-                full.scaled(320, 37, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-
-            QImage preview(320, 37, QImage::Format_ARGB32_Premultiplied);
-            preview.fill(Qt::black);
-            {
-                QPainter p(&preview);
-                p.setRenderHint(QPainter::TextAntialiasing, true);
-                p.setRenderHint(QPainter::Antialiasing, true);
-                p.scale(preview_scale, preview_scale);
-                paint_text_content(p, content, {.faces = &faces});
-            }
-
-            const double output_ink = ink_mass(downscaled);
-            const double preview_ink = ink_mass(preview);
-            REQUIRE(output_ink > 0.0);
-            REQUIRE(preview_ink > 0.0);
-            const double ratio = preview_ink / output_ink;
-            INFO(family << " size=" << size << " output_ink=" << output_ink
-                        << " preview_ink=" << preview_ink << " ratio=" << ratio);
+        for (const int size : {16, 20, 24, 40, 80}) {
+            const auto ink = ink_of_both(
+                sample_text(family, size, false, "Words and Music by Someone (c) 1962 Sample Publishing", 1900, 200),
+                faces);
+            REQUIRE(ink.output > 0.0);
+            REQUIRE(ink.preview > 0.0);
+            const double ratio = ink.preview / ink.output;
+            INFO(family << " size=" << size << " output_ink=" << ink.output
+                        << " preview_ink=" << ink.preview << " ratio=" << ratio);
             // Outlines carry no grid fitting, so the preview runs a little
             // light where the output screen's own hinting thickens a 16px stem
             // to a whole pixel. Bolder than the output is the bug.
