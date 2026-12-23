@@ -24,14 +24,9 @@ Row {
     readonly property string kind: tab.kindShown.length ? tab.kindShown
                                    : tab.current ? String(tab.current.kind) : "entrance"
     /// Where the current animation is in the slide's order; -1 for none.
-    readonly property int currentIndex: {
-        const list = tab.dialog.animationList || []
-        for (let i = 0; tab.current && i < list.length; ++i) {
-            if (list[i].objectId === tab.current.objectId && list[i].order === tab.current.order)
-                return i
-        }
-        return -1
-    }
+    readonly property int currentIndex: !tab.current ? -1
+        : tab.dialog.animationList.findIndex(a => a.objectId === tab.current.objectId
+                                                  && a.order === tab.current.order)
     readonly property string currentKey: tab.current ? tab.current.objectId + "#" + tab.current.order : ""
     onCurrentKeyChanged: tab.kindShown = ""
     readonly property var triggers: [

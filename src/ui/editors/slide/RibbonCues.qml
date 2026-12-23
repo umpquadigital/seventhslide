@@ -81,13 +81,8 @@ Row {
             RibbonDropdown {
                 objectName: "ribbonCueVerse"
                 fieldWidth: 110
-                options: {
-                    const out = [{ value: "", label: qsTr("No label") }]
-                    const types = tab.cues ? tab.cues.verseTypes : []
-                    for (let i = 0; i < types.length; ++i)
-                        out.push({ value: types[i], label: types[i] })
-                    return out
-                }
+                options: [{ value: "", label: qsTr("No label") }].concat(
+                             (tab.cues ? tab.cues.verseTypes : []).map(type => ({ value: type, label: type })))
                 value: String(tab.cue.verse_type || "")
                 onPicked: function (v) { tab.dialog.report(tab.cues.setVerse(v, Number(tab.cue.verse_number))) }
             },

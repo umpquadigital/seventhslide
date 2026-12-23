@@ -115,13 +115,9 @@ Item {
     function outputOptions() {
         if (!root.edit)
             return []
+        if (dialog.isFreeform)
+            return root.edit.slides.deckOutputs().map(name => ({ value: name, label: name }))
         const out = []
-        if (dialog.isFreeform) {
-            const names = root.edit.slides.deckOutputs() || []
-            for (let i = 0; i < names.length; ++i)
-                out.push({ value: names[i], label: names[i] })
-            return out
-        }
         const model = root.show.outputs
         for (let r = 0; r < model.rowCount(); ++r) {
             const name = model.data(model.index(r, 0), OutputListModel.NameRole)
@@ -330,13 +326,8 @@ Item {
                         visible: dialog.isTextTheme && !!root.edit && root.edit.contexts.length > 1
                         icon: root.contextGlyph(root.edit ? root.edit.context : "")
                         fieldWidth: 150
-                        options: {
-                            const list = root.edit ? root.edit.contexts : []
-                            const out = []
-                            for (let i = 0; i < list.length; ++i)
-                                out.push({ value: list[i], label: root.contextLabel(list[i]) })
-                            return out
-                        }
+                        options: (root.edit ? root.edit.contexts : []).map(
+                                     context => ({ value: context, label: root.contextLabel(context) }))
                         value: root.edit ? root.edit.context : ""
                         onPicked: function (v) {
                             dialog.closeEdits()

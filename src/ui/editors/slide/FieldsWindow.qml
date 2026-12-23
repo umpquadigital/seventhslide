@@ -55,12 +55,9 @@ Item {
         if (!root.tokensOnly || !root.edit || !card.open)
             return []
         const songs = root.dialog.session ? root.dialog.session.library.songs : null
-        const names = root.edit.fields.tokenNames(songs ? songs.songbookNames() : []) || []
-        const rows = []
-        for (let i = 0; i < names.length; ++i)
-            rows.push({ name: names[i], value: "", unused: false,
-                        token: root.edit.fields.tokenFor(names[i]) })
-        return rows
+        return root.edit.fields.tokenNames(songs ? songs.songbookNames() : []).map(
+                    name => ({ name: name, value: "", unused: false,
+                               token: root.edit.fields.tokenFor(name) }))
     }
 
     // The insert arrow's menu, for the row that opened it.

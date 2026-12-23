@@ -25,13 +25,9 @@ Row {
     onValueChanged: gallery.showValue()
     onOptionsChanged: gallery.showValue()
     function showValue() {
-        for (let i = 0; i < gallery.options.length; ++i) {
-            if (String(gallery.options[i].value) === String(gallery.value)) {
-                gallery.page = Math.floor(i / gallery.pageSize)
-                return
-            }
-        }
-        gallery.page = Math.min(gallery.page, gallery.pageCount - 1)
+        const at = gallery.options.findIndex(o => String(o.value) === String(gallery.value))
+        gallery.page = at >= 0 ? Math.floor(at / gallery.pageSize)
+                               : Math.min(gallery.page, gallery.pageCount - 1)
     }
 
     spacing: 4
