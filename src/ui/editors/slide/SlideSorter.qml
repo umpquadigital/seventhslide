@@ -100,12 +100,6 @@ Rectangle {
         return null
     }
 
-    /// The index of the row at ``contentY`` (sorterRowAt); -1 when there is none.
-    function sorterItemIndexAtY(contentY) {
-        const row = sorterPane.sorterRowAt(contentY)
-        return row ? row.index : -1
-    }
-
     /// The cue whose row ends nearest ``contentY``; -1 when there are none.
     /// Read off the rows the sorter has made: the nearest cue ending above
     /// the point and the nearest ending below it. Only when the rows made
@@ -211,27 +205,16 @@ Rectangle {
         Qt.callLater(restore)
     }
 
-    function sorterPlaceThumbTo(lastCue) {
-        if (!sorterPane.sorterDragging)
-            return
+    /// Drop the dragged slide at ``contentY``: after the cue there in line
+    /// control, else between two slides.
+    function sorterDrop(contentY) {
         const from = sorterPane.sorterDragSlide
         const y = sorter.contentY
-        sorterPane.sorterDragging = false
-        sorterPane.sorterDropInsertBefore = -1
-        sorterPane.sorterDropLastCue = -1
-        if (sorterPane.dialog.placeSlideThumb(from, lastCue))
-            sorterPane.sorterRestoreScroll(y)
-    }
-
-    function sorterReorderTo(insertBefore) {
-        if (!sorterPane.sorterDragging)
-            return
-        const from = sorterPane.sorterDragSlide
-        const y = sorter.contentY
-        sorterPane.sorterDragging = false
-        sorterPane.sorterDropInsertBefore = -1
-        sorterPane.sorterDropLastCue = -1
-        if (sorterPane.dialog.reorderSlide(from, insertBefore))
+        sorterPane.sorterClearDrag()
+        const moved = sorterPane.dialog.edit.cues.lineControl
+                      ? sorterPane.dialog.placeSlideThumb(from, sorterPane.sorterLastCueAt(contentY))
+                      : sorterPane.dialog.reorderSlide(from, sorterPane.sorterInsertBeforeAt(contentY))
+        if (moved)
             sorterPane.sorterRestoreScroll(y)
     }
 
@@ -546,7 +529,8 @@ Rectangle {
                     return mapToItem(sorter.contentItem, mx, my).y
                 }
                 function updateHover(mx, my) {
-                    sorterPane.sorterHoverIndex = sorterPane.sorterItemIndexAtY(contentYAt(mx, my))
+                    const row = sorterPane.sorterRowAt(contentYAt(mx, my))
+                    sorterPane.sorterHoverIndex = row ? row.index : -1
                 }
                 function updateDrop(mx, my) {
                     const viewY = my
@@ -576,9 +560,7 @@ Rectangle {
                     sorterPane.dialog.endTextEdit(true)
                     pressY = mouse.y
                     pressOnSlide = kind === "slide"
-                    sorterPane.sorterDragging = false
-                    sorterPane.sorterDropInsertBefore = -1
-                    sorterPane.sorterDropLastCue = -1
+                    sorterPane.sorterClearDrag()
                     sorterPane.sorterDragSlide = pressOnSlide ? slideIndex : -1
                     if (pressOnSlide) {
                         mouse.accepted = true
@@ -606,11 +588,7 @@ Rectangle {
                 }
                 onReleased: function (mouse) {
                     if (sorterPane.sorterDragging) {
-                        const cy = contentYAt(mouse.x, mouse.y)
-                        if (sorterPane.session && sorterPane.dialog.edit.cues.lineControl)
-                            sorterPane.sorterPlaceThumbTo(sorterPane.sorterLastCueAt(cy))
-                        else
-                            sorterPane.sorterReorderTo(sorterPane.sorterInsertBeforeAt(cy))
+                        sorterPane.sorterDrop(contentYAt(mouse.x, mouse.y))
                     } else if (pressOnSlide && sorterPane.sorterDragSlide >= 0 && sorterPane.session) {
                         if (mouse.modifiers & Qt.ShiftModifier)
                             sorterPane.dialog.edit.slides.extendTo(sorterPane.sorterDragSlide)
