@@ -93,11 +93,7 @@ QtObject {
     /// The row in ``rows`` whose id is ``id``, or null. Ids compare as text:
     /// a library id is a string, a profile id a number.
     function rowFor(rows, id) {
-        for (let i = 0; i < rows.length; ++i) {
-            if (String(rows[i].id) === String(id))
-                return rows[i]
-        }
-        return null
+        return rows.find(row => String(row.id) === String(id)) ?? null
     }
 
     function rowName(rows, id) {

@@ -72,14 +72,8 @@ QtObject {
 
     /// The translation whose settings show: the one picked while the search
     /// leaves it, otherwise the first that is left; null when none is.
-    readonly property var shownBible: {
-        const rows = state.bibleRows
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].id === state.selectedBibleId)
-                return rows[i]
-        }
-        return rows.length ? rows[0] : null
-    }
+    readonly property var shownBible: state.bibleRows.find(row => row.id === state.selectedBibleId)
+                                      ?? state.bibleRows[0] ?? null
 
     /// The list changes in place (an edit) or whole (another library) from
     /// elsewhere too.

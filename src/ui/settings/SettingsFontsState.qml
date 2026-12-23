@@ -62,14 +62,8 @@ QtObject {
     }
 
     /// The family whose faces show, or null when the search leaves none.
-    readonly property var shownFamily: {
-        const rows = state.familyRows
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].name === state.selectedFamily)
-                return rows[i]
-        }
-        return rows.length ? rows[0] : null
-    }
+    readonly property var shownFamily: state.familyRows.find(row => row.name === state.selectedFamily)
+                                       ?? state.familyRows[0] ?? null
 
     /// Its faces (``FontController::faces``).
     readonly property var shownFaces: state.active && state.fonts && state.shownFamily
@@ -197,10 +191,7 @@ QtObject {
     function addFiles(urls) {
         if (!state.fonts)
             return
-        const paths = []
-        for (let i = 0; i < urls.length; ++i)
-            paths.push(String(urls[i]))
-        state.fonts.addFiles(paths)
+        state.fonts.addFiles(urls.map(url => String(url)))
     }
 
     /// What stands in once family ``row`` has gone from the library.

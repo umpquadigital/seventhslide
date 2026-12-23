@@ -59,44 +59,23 @@ Item {
 
     /// How many stacks, in order, get a tab of their own.
     readonly property int shownCount: {
-        const widths = []
-        for (let i = 0; i < stripWrap.stacks.length; ++i)
-            widths.push(stripWrap.tabWidth(stripWrap.stacks[i]))
-        let total = 0
-        for (let i = 0; i < widths.length; ++i)
-            total += widths[i] + (i > 0 ? stripWrap.tabGap : 0)
-        if (total <= stripWrap.width)
+        // Each with the gap before it.
+        const widths = stripWrap.stacks.map((stack, i) => stripWrap.tabWidth(stack)
+                                                          + (i > 0 ? stripWrap.tabGap : 0))
+        if (widths.reduce((sum, w) => sum + w, 0) <= stripWrap.width)
             return widths.length
         const avail = stripWrap.width - stripWrap.moreWidth - stripWrap.tabGap
         let used = 0
-        let count = 0
-        while (count < widths.length) {
-            const next = used + widths[count] + (count > 0 ? stripWrap.tabGap : 0)
-            if (next > avail)
-                break
-            used = next
-            count += 1
-        }
-        return count
+        return widths.findIndex(w => (used += w) > avail)
     }
 
     /// Stacks behind "+N more", in stack order.
-    readonly property var overflow: {
-        const out = []
-        for (let i = stripWrap.shownCount; i < stripWrap.stacks.length; ++i)
-            out.push(stripWrap.stacks[i])
-        return out
-    }
+    readonly property var overflow: stripWrap.stacks.slice(stripWrap.shownCount)
     readonly property var focusedOverflow: stripWrap.column.show
             ? Stacks.findById(stripWrap.overflow, stripWrap.column.show.stacks.focusedId)
             : null
-    readonly property bool overflowAdvancing: {
-        for (let i = 0; i < stripWrap.overflow.length; ++i) {
-            if (stripWrap.column.advancingStackIds.indexOf(stripWrap.overflow[i].id) >= 0)
-                return true
-        }
-        return false
-    }
+    readonly property bool overflowAdvancing:
+        stripWrap.overflow.some(stack => stripWrap.column.advancingStackIds.indexOf(stack.id) >= 0)
 
     /// A 5px dot of ``ink`` on a disc of ``face``, the colour behind it.
     component StatusDot: Rectangle {
