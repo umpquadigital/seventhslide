@@ -132,8 +132,6 @@ QtObject {
     property int chipDropHover: -1
     property bool chipDropBefore: false
     property string chipDragCode: ""
-    property bool chipDragTitle: false
-    property bool chipDragTheme: false
     readonly property bool orderGhostActive: state.verseDragActive || state.chipDragActive
     /// The author picked in the Details table, or -1.
     readonly property int selectedAuthorIndex: state.authorModel.picked
@@ -449,7 +447,7 @@ QtObject {
     function renameAuthor(index, value) {
         const name = String(value || "").trim()
         if (name.length)
-            state.setAuthorAt(index, name)
+            state.authorModel.setName(index, name)
     }
 
     /// Author ``index``'s name edit ended with ``value``: it is the name when
@@ -554,12 +552,6 @@ QtObject {
     function lyricsAsEdited() {
         return state.lyricsMode === "guided" ? SongText.lyrics(state.versesWithDraft())
                                              : state.rawLyrics
-    }
-
-    function setAuthorAt(index, value) {
-        if (index < 0 || index >= state.authorModel.count)
-            return
-        state.authorModel.setName(index, value)
     }
 
     /// A new, unnamed author, open for its name.
@@ -720,19 +712,12 @@ QtObject {
 
     function findVerseIndexByCode(code) {
         const want = String(code || "").toUpperCase()
-        for (let i = 0; i < state.verses.length; ++i) {
-            if (state.verseCodeAt(i) === want)
-                return i
-        }
-        return -1
+        return state.verses.findIndex((verse, i) => state.verseCodeAt(i) === want)
     }
 
     function commitDraft() {
-        if (state.verseEditorLoading)
-            return
-        if (state.selectedVerse < 0 || state.selectedVerse >= state.verses.length)
-            return
-        state.verses = state.versesWithDraft()
+        if (!state.verseEditorLoading && state.hasVerseSelection)
+            state.verses = state.versesWithDraft()
     }
 
     function selectVerse(index) {
@@ -832,11 +817,8 @@ QtObject {
         if (index < 0 || index >= state.orderChips.length)
             return
         state.cancelVerseOrderDrag()
-        const code = String(state.orderChips[index] || "")
         state.chipDragFrom = index
-        state.chipDragCode = code
-        state.chipDragTitle = SongText.isTitleCode(code)
-        state.chipDragTheme = SongText.isThemeCode(code)
+        state.chipDragCode = String(state.orderChips[index] || "")
         state.chipDragActive = true
         state.chipDropHover = -1
         state.chipDropBefore = false
@@ -856,8 +838,6 @@ QtObject {
         state.chipDragActive = false
         state.chipDragFrom = -1
         state.chipDragCode = ""
-        state.chipDragTitle = false
-        state.chipDragTheme = false
         state.chipDropHover = -1
         state.chipDropBefore = false
     }
@@ -1021,14 +1001,10 @@ QtObject {
     /// verse picker to show beside its number field.
     function verseNumbersInUse(typeName) {
         const type = SongText.verseTypeName(typeName).toLowerCase()
-        const out = []
-        for (let i = 0; i < state.verses.length; ++i) {
-            if (i === state.selectedVerse)
-                continue
-            if (SongText.verseTypeName(state.verses[i].label).toLowerCase() === type)
-                out.push(SongText.verseNumber(state.verses[i].label))
-        }
-        return out.sort(function (a, b) { return a - b })
+        return state.verses.filter((verse, i) => i !== state.selectedVerse
+                                       && SongText.verseTypeName(verse.label).toLowerCase() === type)
+                           .map(verse => SongText.verseNumber(verse.label))
+                           .sort((a, b) => a - b)
     }
 
     function removeVerse(index) {
@@ -1075,8 +1051,7 @@ QtObject {
     /// The verses with the one being typed into as it stands (what
     /// ``commitDraft`` keeps), leaving the editor as it is.
     function versesWithDraft() {
-        if (state.verseEditorLoading || state.selectedVerse < 0
-                || state.selectedVerse >= state.verses.length)
+        if (state.verseEditorLoading || !state.hasVerseSelection)
             return state.verses
         const next = state.verses.slice()
         next[state.selectedVerse] = { label: next[state.selectedVerse].label,

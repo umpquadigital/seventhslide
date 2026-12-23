@@ -115,7 +115,7 @@ Item {
     function hydrateVerseEditor() {
         const epoch = ++panel.dialog.verseEditorEpoch
         panel.dialog.verseEditorLoading = true
-        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length) {
+        if (!panel.dialog.hasVerseSelection) {
             VerseEditor.load(verseEditorPane.textEdit, "", panel.dialog.verseBreakLabel())
             panel.verseChordMarks = []
             panel.verseFmtBold = false
@@ -185,7 +185,7 @@ Item {
     }
 
     function applyVerseChord(name) {
-        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
+        if (!panel.dialog.hasVerseSelection)
             return
         VerseEditor.setChord(verseEditorPane.textEdit, name)
         panel.captureVerseEditor()
@@ -200,7 +200,7 @@ Item {
     }
 
     function applyLyricFormat(tag) {
-        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
+        if (!panel.dialog.hasVerseSelection)
             return
         VerseEditor.toggleFormat(verseEditorPane.textEdit, tag)
         panel.captureVerseEditor()
@@ -209,7 +209,7 @@ Item {
     /// Paste the clipboard's words as plain text, as if typed: a paste's own
     /// fonts, colours and layout are not the song's.
     function pasteVerseText() {
-        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
+        if (!panel.dialog.hasVerseSelection)
             return
         const text = Clipboard.text()
         if (!text.length)
@@ -220,7 +220,7 @@ Item {
     }
 
     function insertForcedBreak() {
-        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
+        if (!panel.dialog.hasVerseSelection)
             return
         VerseEditor.insertBreak(verseEditorPane.textEdit, panel.dialog.verseBreakLabel())
         panel.captureVerseEditor()
@@ -285,9 +285,7 @@ Item {
                 return { hover: idx, before: true }
             rowHover = idx
         }
-        if (rowHover >= 0)
-            return { hover: rowHover, before: false }
-        return { hover: -1, before: false }
+        return { hover: rowHover, before: false }
     }
 
     function updateChipOrderDrag(item, localX, localY) {
