@@ -291,51 +291,49 @@ Rectangle {
                     Loader {
                         anchors.fill: parent
                         active: !box.themeMode && box.obj.type === "shape"
-                        sourceComponent: Component {
-                            Item {
-                                FreeformShapeItem {
-                                    id: shapeItem
-                                    // An open outline's arrowhead reaches past its end by
-                                    // up to five of the line's width (render's shape_reach).
-                                    readonly property real pad: Math.ceil(Math.max(0, box.strokePx)
-                                                                          * ((box.obj.shape_kind === "drawn" && !box.obj.shape_closed) ? 5 : 0.5)
-                                                                          + box.effectsPx) + 1
-                                    anchors.fill: parent
-                                    anchors.margins: -pad
-                                    opacity: box.objectOpacity
-                                    kind: String(box.obj.shape_kind)
-                                    session: stage.session
-                                    fill: String(box.obj.fill)
-                                    fillKind: String(box.obj.fill_kind)
-                                    fillPictureFile: String(box.obj.fill_picture_file || "")
-                                    fillPictureFit: String(box.obj.fill_picture_fit)
-                                    gradientKind: String(box.obj.gradient_kind)
-                                    gradientAngle: Number(box.obj.gradient_angle)
-                                    gradientCenterX: Number(box.obj.gradient_center_x)
-                                    gradientCenterY: Number(box.obj.gradient_center_y)
-                                    gradientFrom: String(box.obj.gradient_from || "")
-                                    gradientTo: String(box.obj.gradient_to || "")
-                                    stroke: String(box.obj.stroke)
-                                    strokeWidth: Number(box.obj.stroke_width)
-                                    dash: String(box.obj.line_dash)
-                                    effects: box.obj.effects || ({})
-                                    scaleFactor: box.sc
-                                    corner: Number(box.obj.shape_corner)
-                                    points: Number(box.obj.shape_points)
-                                    inner: Number(box.obj.shape_inner)
-                                    head: Number(box.obj.shape_head)
-                                    thickness: Number(box.obj.shape_thickness)
-                                    path: box.obj.shape_path || []
-                                    closed: !!box.obj.shape_closed
-                                    lineStart: String(box.obj.line_start)
-                                    lineEnd: String(box.obj.line_end)
-                                    padding: pad
-                                    transform: Scale {
-                                        origin.x: shapeItem.width / 2
-                                        origin.y: shapeItem.height / 2
-                                        xScale: box.obj.flip_h ? -1 : 1
-                                        yScale: box.obj.flip_v ? -1 : 1
-                                    }
+                        sourceComponent: Item {
+                            FreeformShapeItem {
+                                id: shapeItem
+                                // An open outline's arrowhead reaches past its end by
+                                // up to five of the line's width (render's shape_reach).
+                                readonly property real pad: Math.ceil(Math.max(0, box.strokePx)
+                                                                      * ((box.obj.shape_kind === "drawn" && !box.obj.shape_closed) ? 5 : 0.5)
+                                                                      + box.effectsPx) + 1
+                                anchors.fill: parent
+                                anchors.margins: -pad
+                                opacity: box.objectOpacity
+                                kind: String(box.obj.shape_kind)
+                                session: stage.session
+                                fill: String(box.obj.fill)
+                                fillKind: String(box.obj.fill_kind)
+                                fillPictureFile: String(box.obj.fill_picture_file || "")
+                                fillPictureFit: String(box.obj.fill_picture_fit)
+                                gradientKind: String(box.obj.gradient_kind)
+                                gradientAngle: Number(box.obj.gradient_angle)
+                                gradientCenterX: Number(box.obj.gradient_center_x)
+                                gradientCenterY: Number(box.obj.gradient_center_y)
+                                gradientFrom: String(box.obj.gradient_from || "")
+                                gradientTo: String(box.obj.gradient_to || "")
+                                stroke: String(box.obj.stroke)
+                                strokeWidth: Number(box.obj.stroke_width)
+                                dash: String(box.obj.line_dash)
+                                effects: box.obj.effects || ({})
+                                scaleFactor: box.sc
+                                corner: Number(box.obj.shape_corner)
+                                points: Number(box.obj.shape_points)
+                                inner: Number(box.obj.shape_inner)
+                                head: Number(box.obj.shape_head)
+                                thickness: Number(box.obj.shape_thickness)
+                                path: box.obj.shape_path || []
+                                closed: !!box.obj.shape_closed
+                                lineStart: String(box.obj.line_start)
+                                lineEnd: String(box.obj.line_end)
+                                padding: pad
+                                transform: Scale {
+                                    origin.x: shapeItem.width / 2
+                                    origin.y: shapeItem.height / 2
+                                    xScale: box.obj.flip_h ? -1 : 1
+                                    yScale: box.obj.flip_v ? -1 : 1
                                 }
                             }
                         }
@@ -348,33 +346,31 @@ Rectangle {
                                 && (box.obj.fill_kind !== "none"
                                     || (String(box.obj.stroke || "").length > 0
                                         && Number(box.obj.stroke_width) > 0))
-                        sourceComponent: Component {
-                            Item {
-                                FreeformShapeItem {
-                                    id: frameItem
-                                    readonly property real pad: Math.ceil(Math.max(0, box.strokePx) * 0.5 + box.effectsPx) + 1
-                                    anchors.fill: parent
-                                    anchors.margins: -pad
-                                    opacity: box.objectOpacity
-                                    kind: "rectangle"
-                                    session: stage.session
-                                    fill: String(box.obj.fill || "")
-                                    fillKind: String(box.obj.fill_kind)
-                                    fillPictureFile: String(box.obj.fill_picture_file || "")
-                                    fillPictureFit: String(box.obj.fill_picture_fit)
-                                    gradientKind: String(box.obj.gradient_kind)
-                                    gradientAngle: Number(box.obj.gradient_angle)
-                                    gradientCenterX: Number(box.obj.gradient_center_x)
-                                    gradientCenterY: Number(box.obj.gradient_center_y)
-                                    gradientFrom: String(box.obj.gradient_from || "")
-                                    gradientTo: String(box.obj.gradient_to || "")
-                                    stroke: String(box.obj.stroke || "")
-                                    strokeWidth: Number(box.obj.stroke_width)
-                                    dash: String(box.obj.line_dash)
-                                    effects: box.obj.effects || ({})
-                                    scaleFactor: box.sc
-                                    padding: pad
-                                }
+                        sourceComponent: Item {
+                            FreeformShapeItem {
+                                id: frameItem
+                                readonly property real pad: Math.ceil(Math.max(0, box.strokePx) * 0.5 + box.effectsPx) + 1
+                                anchors.fill: parent
+                                anchors.margins: -pad
+                                opacity: box.objectOpacity
+                                kind: "rectangle"
+                                session: stage.session
+                                fill: String(box.obj.fill || "")
+                                fillKind: String(box.obj.fill_kind)
+                                fillPictureFile: String(box.obj.fill_picture_file || "")
+                                fillPictureFit: String(box.obj.fill_picture_fit)
+                                gradientKind: String(box.obj.gradient_kind)
+                                gradientAngle: Number(box.obj.gradient_angle)
+                                gradientCenterX: Number(box.obj.gradient_center_x)
+                                gradientCenterY: Number(box.obj.gradient_center_y)
+                                gradientFrom: String(box.obj.gradient_from || "")
+                                gradientTo: String(box.obj.gradient_to || "")
+                                stroke: String(box.obj.stroke || "")
+                                strokeWidth: Number(box.obj.stroke_width)
+                                dash: String(box.obj.line_dash)
+                                effects: box.obj.effects || ({})
+                                scaleFactor: box.sc
+                                padding: pad
                             }
                         }
                     }
@@ -384,35 +380,33 @@ Rectangle {
                         anchors.fill: parent
                         active: !box.themeMode && box.obj.type === "image"
                                 && String(box.obj.filename || "").length > 0
-                        sourceComponent: Component {
-                            Item {
-                                FreeformPictureItem {
-                                    id: imageItem
-                                    readonly property real pad: Math.ceil(box.effectsPx) + 1
-                                    anchors.fill: parent
-                                    anchors.margins: -pad
-                                    opacity: box.objectOpacity
-                                    transform: Scale {
-                                        origin.x: imageItem.width / 2
-                                        origin.y: imageItem.height / 2
-                                        xScale: box.obj.flip_h ? -1 : 1
-                                        yScale: box.obj.flip_v ? -1 : 1
-                                    }
-                                    session: stage.session
-                                    filename: String(box.obj.filename || "")
-                                    fit: String(box.obj.object_fit)
-                                    picture: box.obj.picture || ({})
-                                    effects: box.obj.effects || ({})
-                                    scaleFactor: box.sc
-                                    padding: pad
+                        sourceComponent: Item {
+                            FreeformPictureItem {
+                                id: imageItem
+                                readonly property real pad: Math.ceil(box.effectsPx) + 1
+                                anchors.fill: parent
+                                anchors.margins: -pad
+                                opacity: box.objectOpacity
+                                transform: Scale {
+                                    origin.x: imageItem.width / 2
+                                    origin.y: imageItem.height / 2
+                                    xScale: box.obj.flip_h ? -1 : 1
+                                    yScale: box.obj.flip_v ? -1 : 1
                                 }
-                                PicturePlaceholder {
-                                    anchors.fill: parent
-                                    opacity: box.objectOpacity
-                                    session: stage.session
-                                    wanted: imageItem.visible
-                                    filename: imageItem.filename
-                                }
+                                session: stage.session
+                                filename: String(box.obj.filename || "")
+                                fit: String(box.obj.object_fit)
+                                picture: box.obj.picture || ({})
+                                effects: box.obj.effects || ({})
+                                scaleFactor: box.sc
+                                padding: pad
+                            }
+                            PicturePlaceholder {
+                                anchors.fill: parent
+                                opacity: box.objectOpacity
+                                session: stage.session
+                                wanted: imageItem.visible
+                                filename: imageItem.filename
                             }
                         }
                     }
@@ -421,62 +415,56 @@ Rectangle {
                     Loader {
                         anchors.fill: parent
                         active: !box.themeMode && box.obj.type === "table"
-                        sourceComponent: Component {
-                            Item {
-                                Item {
-                                    id: tableItem
-                                    objectName: "stageTable"
-                                    anchors.fill: parent
-                                    visible: !box.themeMode && box.obj.type === "table"
-                                    opacity: box.objectOpacity
-                                    readonly property int rows: Number(box.obj.table_rows) || 0
-                                    readonly property int cols: Number(box.obj.table_columns) || 0
-                                    readonly property color border: String(box.obj.table_border_color)
-                                    readonly property real line: Math.max(0, Number(box.obj.table_border_width)) * box.sc
-                                    Repeater {
-                                        model: tableItem.visible ? tableItem.rows * tableItem.cols : 0
-                                        delegate: Rectangle {
-                                            id: cell
-                                            required property int index
-                                            readonly property int row: Math.floor(cell.index / tableItem.cols)
-                                            readonly property bool header: !!box.obj.table_header && cell.row === 0
-                                            readonly property bool banded: !!box.obj.table_banding && !cell.header
-                                                && (cell.row - (box.obj.table_header ? 1 : 0)) % 2 === 1
-                                            x: (cell.index % tableItem.cols) * tableItem.width / tableItem.cols
-                                            y: cell.row * tableItem.height / tableItem.rows
-                                            width: tableItem.width / tableItem.cols
-                                            height: tableItem.height / tableItem.rows
-                                            color: cell.header ? Qt.rgba(tableItem.border.r, tableItem.border.g, tableItem.border.b, 0.3)
-                                                 : cell.banded ? Qt.rgba(tableItem.border.r, tableItem.border.g, tableItem.border.b, 0.12)
-                                                 : "transparent"
-                                            border.color: tableItem.border
-                                            // At least a pixel, so it shows at any zoom.
-                                            border.width: tableItem.line > 0 ? Math.max(1, tableItem.line / 2) : 0
-                                            Text {
-                                                // Turns with its box: the app's
-                                                // native text would be a
-                                                // picture of it, rotated.
-                                                renderType: Text.QtRendering
-                                                anchors.fill: parent
-                                                anchors.leftMargin: Math.max(4, Number(box.obj.font_size) * 0.3) * box.sc
-                                                anchors.rightMargin: anchors.leftMargin
-                                                verticalAlignment: String(box.obj.valign) === "top" ? Text.AlignTop
-                                                                 : String(box.obj.valign) === "bottom" ? Text.AlignBottom
-                                                                 : Text.AlignVCenter
-                                                horizontalAlignment: String(box.obj.align) === "center" ? Text.AlignHCenter
-                                                                   : String(box.obj.align) === "right" ? Text.AlignRight
-                                                                   : Text.AlignLeft
-                                                wrapMode: Text.WordWrap
-                                                clip: true
-                                                text: String((box.obj.table_cells || [])[cell.index] || "")
-                                                color: String(box.obj.font_color)
-                                                font.family: stage.dialog.painted(box.obj.font_family)
-                                                font.pixelSize: Math.max(1, Number(box.obj.font_size) * box.sc)
-                                                font.bold: cell.header || !!box.obj.bold
-                                                font.italic: !!box.obj.italic
-                                                font.underline: !!box.obj.underline
-                                            }
-                                        }
+                        sourceComponent: Item {
+                            id: tableItem
+                            objectName: "stageTable"
+                            opacity: box.objectOpacity
+                            readonly property int rows: Number(box.obj.table_rows) || 0
+                            readonly property int cols: Number(box.obj.table_columns) || 0
+                            readonly property color border: String(box.obj.table_border_color)
+                            readonly property real line: Math.max(0, Number(box.obj.table_border_width)) * box.sc
+                            Repeater {
+                                model: tableItem.rows * tableItem.cols
+                                delegate: Rectangle {
+                                    id: cell
+                                    required property int index
+                                    readonly property int row: Math.floor(cell.index / tableItem.cols)
+                                    readonly property bool header: !!box.obj.table_header && cell.row === 0
+                                    readonly property bool banded: !!box.obj.table_banding && !cell.header
+                                        && (cell.row - (box.obj.table_header ? 1 : 0)) % 2 === 1
+                                    x: (cell.index % tableItem.cols) * tableItem.width / tableItem.cols
+                                    y: cell.row * tableItem.height / tableItem.rows
+                                    width: tableItem.width / tableItem.cols
+                                    height: tableItem.height / tableItem.rows
+                                    color: cell.header ? Qt.rgba(tableItem.border.r, tableItem.border.g, tableItem.border.b, 0.3)
+                                         : cell.banded ? Qt.rgba(tableItem.border.r, tableItem.border.g, tableItem.border.b, 0.12)
+                                         : "transparent"
+                                    border.color: tableItem.border
+                                    // At least a pixel, so it shows at any zoom.
+                                    border.width: tableItem.line > 0 ? Math.max(1, tableItem.line / 2) : 0
+                                    Text {
+                                        // Turns with its box: the app's
+                                        // native text would be a
+                                        // picture of it, rotated.
+                                        renderType: Text.QtRendering
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Math.max(4, Number(box.obj.font_size) * 0.3) * box.sc
+                                        anchors.rightMargin: anchors.leftMargin
+                                        verticalAlignment: String(box.obj.valign) === "top" ? Text.AlignTop
+                                                         : String(box.obj.valign) === "bottom" ? Text.AlignBottom
+                                                         : Text.AlignVCenter
+                                        horizontalAlignment: String(box.obj.align) === "center" ? Text.AlignHCenter
+                                                           : String(box.obj.align) === "right" ? Text.AlignRight
+                                                           : Text.AlignLeft
+                                        wrapMode: Text.WordWrap
+                                        clip: true
+                                        text: String((box.obj.table_cells || [])[cell.index] || "")
+                                        color: String(box.obj.font_color)
+                                        font.family: stage.dialog.painted(box.obj.font_family)
+                                        font.pixelSize: Math.max(1, Number(box.obj.font_size) * box.sc)
+                                        font.bold: cell.header || !!box.obj.bold
+                                        font.italic: !!box.obj.italic
+                                        font.underline: !!box.obj.underline
                                     }
                                 }
                             }
@@ -487,82 +475,72 @@ Rectangle {
                     Loader {
                         anchors.fill: parent
                         active: !box.themeMode && box.obj.type === "video"
-                        sourceComponent: Component {
-                            Item {
-                                Rectangle {
-                                    objectName: "stageVideo"
-                                    anchors.fill: parent
-                                    visible: !box.themeMode && box.obj.type === "video"
-                                    color: Style.canvasSlideBlack
-                                    opacity: box.objectOpacity
-                                    clip: true
-                                    readonly property string fit: String(box.obj.object_fit)
-                                    readonly property string poster: String(box.obj.video_poster || "")
-                                    Image {
-                                        anchors.fill: parent
-                                        asynchronous: true
-                                        fillMode: parent.fit === "cover" ? Image.PreserveAspectCrop
-                                                : parent.fit === "fill" ? Image.Stretch
-                                                : Image.PreserveAspectFit
-                                        source: !parent.visible || !stage.session ? ""
-                                              : parent.poster.length
-                                                ? stage.session.media.mediaThumbUrl(MediaKind.Image, parent.poster,
-                                                                                    stage.session.media.filesRevision)
-                                                : stage.session.media.mediaThumbUrl(MediaKind.Video,
-                                                                                    String(box.obj.filename || ""),
-                                                                                    stage.session.media.filesRevision)
-                                    }
-                                    Image {
-                                        anchors.centerIn: parent
-                                        width: Math.min(32, parent.width / 3)
-                                        height: width
-                                        source: parent.visible ? Icons.url("video", Style.canvasVideoMark) : ""
-                                        opacity: 0.8
-                                    }
-                                }
+                        sourceComponent: Rectangle {
+                            objectName: "stageVideo"
+                            color: Style.canvasSlideBlack
+                            opacity: box.objectOpacity
+                            clip: true
+                            readonly property string fit: String(box.obj.object_fit)
+                            readonly property string poster: String(box.obj.video_poster || "")
+                            Image {
+                                anchors.fill: parent
+                                asynchronous: true
+                                fillMode: parent.fit === "cover" ? Image.PreserveAspectCrop
+                                        : parent.fit === "fill" ? Image.Stretch
+                                        : Image.PreserveAspectFit
+                                source: !stage.session ? ""
+                                      : parent.poster.length
+                                        ? stage.session.media.mediaThumbUrl(MediaKind.Image, parent.poster,
+                                                                            stage.session.media.filesRevision)
+                                        : stage.session.media.mediaThumbUrl(MediaKind.Video,
+                                                                            String(box.obj.filename || ""),
+                                                                            stage.session.media.filesRevision)
+                            }
+                            Image {
+                                anchors.centerIn: parent
+                                width: Math.min(32, parent.width / 3)
+                                height: width
+                                source: Icons.url("video", Style.canvasVideoMark)
+                                opacity: 0.8
                             }
                         }
                     }
-                    // A linked box is drawn as the output draws it: rich text
-                    // cannot put chords over words.
                     Loader {
                         anchors.fill: parent
                         active: box.drawsAsOutput
-                        sourceComponent: Component {
-                            Item {
-                                OverlayTextItem {
-                                    // Room past the box for the words' shadow; the words
-                                    // themselves stay clipped to the box.
-                                    anchors.fill: parent
-                                    anchors.margins: -Math.ceil(box.effectsPx)
-                                    padding: Math.ceil(box.effectsPx)
-                                    visible: box.drawsAsOutput && !box.isEditing
-                                    opacity: box.objectOpacity
-                                    effects: box.obj.effects || ({})
-                                    paragraph: box.obj.paragraph || ({})
-                                    session: stage.session
-                                    markup: box.drawsAsOutput ? String(box.obj.text || "") : ""
-                                    designScale: box.sc
-                                    // The library's name: the output's painter finds
-                                    // the font by it, not by the name Qt gave the file.
-                                    fontFamily: String(box.obj.font_family || "")
-                                    fontSize: Number(box.obj.font_size)
-                                    fontColor: String(box.obj.font_color)
-                                    bold: !!box.obj.bold
-                                    italic: !!box.obj.italic
-                                    underline: !!box.obj.underline
-                                    textAlign: String(box.obj.align)
-                                    verticalAlign: String(box.obj.valign)
-                                    lineHeight: stage.dialog.objectLineHeight(box.obj)
-                                    lineGap: stage.dialog.objectLineGap(box.obj)
-                                    gapsAbove: box.obj.gaps_above || []
-                                    letterSpacing: stage.dialog.objectLetterSpacing(box.obj)
-                                    textCase: String(box.obj.text_case)
-                                    showChords: !!box.obj.show_chords
-                                    chordSizePct: Number(box.obj.chord_size_pct)
-                                    chordGapPct: Number(box.obj.chord_gap_pct)
-                                    chordColor: String(box.obj.chord_color || "")
-                                }
+                        sourceComponent: Item {
+                            OverlayTextItem {
+                                // Room past the box for the words' shadow; the words
+                                // themselves stay clipped to the box.
+                                anchors.fill: parent
+                                anchors.margins: -Math.ceil(box.effectsPx)
+                                padding: Math.ceil(box.effectsPx)
+                                visible: !box.isEditing
+                                opacity: box.objectOpacity
+                                effects: box.obj.effects || ({})
+                                paragraph: box.obj.paragraph || ({})
+                                session: stage.session
+                                markup: String(box.obj.text || "")
+                                designScale: box.sc
+                                // The library's name: the output's painter finds
+                                // the font by it, not by the name Qt gave the file.
+                                fontFamily: String(box.obj.font_family || "")
+                                fontSize: Number(box.obj.font_size)
+                                fontColor: String(box.obj.font_color)
+                                bold: !!box.obj.bold
+                                italic: !!box.obj.italic
+                                underline: !!box.obj.underline
+                                textAlign: String(box.obj.align)
+                                verticalAlign: String(box.obj.valign)
+                                lineHeight: stage.dialog.objectLineHeight(box.obj)
+                                lineGap: stage.dialog.objectLineGap(box.obj)
+                                gapsAbove: box.obj.gaps_above || []
+                                letterSpacing: stage.dialog.objectLetterSpacing(box.obj)
+                                textCase: String(box.obj.text_case)
+                                showChords: !!box.obj.show_chords
+                                chordSizePct: Number(box.obj.chord_size_pct)
+                                chordGapPct: Number(box.obj.chord_gap_pct)
+                                chordColor: String(box.obj.chord_color || "")
                             }
                         }
                     }
