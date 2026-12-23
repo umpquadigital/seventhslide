@@ -109,9 +109,8 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
     }
     SECTION("freeform library item")
     {
-        seventhslide::model::FreeformItem item;
-        item.name = "Promo";
-        item.document = doc_with_image("a.png");
+        seventhslide::model::FreeformItem item{.name = "Promo",
+                                               .document = doc_with_image("a.png")};
         (void)freeforms.create_item(item);
         REQUIRE(referenced(media, "a.png"));
     }
@@ -120,9 +119,7 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
         auto doc = doc_with_image("a.png");
         doc["decks"][0]["slides"][0]["objects"][0]["fill_kind"] = "picture";
         doc["decks"][0]["slides"][0]["objects"][0]["fill_picture"] = {{"file", "f.png"}, {"fit", "cover"}};
-        seventhslide::model::FreeformItem item;
-        item.name = "Promo";
-        item.document = doc;
+        seventhslide::model::FreeformItem item{.name = "Promo", .document = doc};
         (void)freeforms.create_item(item);
         REQUIRE(referenced(media, "f.png"));
     }
@@ -131,9 +128,7 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
         auto doc = doc_with_image("a.png");
         auto& obj = doc["decks"][0]["slides"][0]["objects"][0];
         obj["fill_picture"] = {{"file", "f.png"}, {"fit", "cover"}};
-        seventhslide::model::FreeformItem item;
-        item.name = "Promo";
-        item.document = doc;
+        seventhslide::model::FreeformItem item{.name = "Promo", .document = doc};
         (void)freeforms.create_item(item);
         REQUIRE_FALSE(referenced(media, "f.png"));
         for (const char* kind : {"solid", "none", "gradient"}) {
@@ -166,9 +161,7 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     const auto in_service = services.add_item(
         sid, "freeform", {{"document", doc_with_image("a.png", "/static/images/a.png")}});
     const auto other = services.add_item(sid, "image", {{"filename", "keep.png"}});
-    seventhslide::model::FreeformItem promo;
-    promo.name = "Promo";
-    promo.document = doc_with_image("a.png");
+    seventhslide::model::FreeformItem promo{.name = "Promo", .document = doc_with_image("a.png")};
     const auto promo_id = freeforms.create_item(promo);
     const auto f1 = media.folders(MediaKind::Image).create("One");
     const auto f2 = media.folders(MediaKind::Image).create("Two");
@@ -357,9 +350,8 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     (void)facade.service_repo()->add_item(
         sid, "image_folder",
         {{"folder_name", "Pack"}, {"images", nlohmann::json::array({"in-folder-item.png"})}});
-    seventhslide::model::FreeformItem promo;
-    promo.name = "Promo";
-    promo.document = doc_with_image("in-freeform.png");
+    seventhslide::model::FreeformItem promo{.name = "Promo",
+                                            .document = doc_with_image("in-freeform.png")};
     (void)facade.freeform_repo()->create_item(promo);
     // A card whose box fills with one picture, and whose other box's fill
     // was a picture before it was a colour.
@@ -495,18 +487,15 @@ TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a s
 
     seventhslide::db::SignageRepository programs(*facade.open_library().database());
     const auto program = programs.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
-    seventhslide::model::SignageEntry picture;
-    picture.item_type = "image";
-    picture.data = seventhslide::model::image_item_data("lobby.png", "Lobby");
-    (void)programs.add_entry(program.id, picture);
-    seventhslide::model::SignageEntry slides;
-    slides.item_type = "freeform";
-    slides.data = {{"name", "Notices"}, {"document", doc_with_image("in-slides.png")}};
-    (void)programs.add_entry(program.id, slides);
-    seventhslide::model::SignageEntry clip;
-    clip.item_type = "video";
-    clip.data = seventhslide::model::playback_item_data("loop.mp4", "Loop");
-    (void)programs.add_entry(program.id, clip);
+    (void)programs.add_entry(
+        program.id,
+        {.item_type = "image", .data = seventhslide::model::image_item_data("lobby.png", "Lobby")});
+    (void)programs.add_entry(
+        program.id, {.item_type = "freeform",
+                     .data = {{"name", "Notices"}, {"document", doc_with_image("in-slides.png")}}});
+    (void)programs.add_entry(
+        program.id,
+        {.item_type = "video", .data = seventhslide::model::playback_item_data("loop.mp4", "Loop")});
 
     CHECK(referenced(*media, "lobby.png"));
     CHECK(referenced(*media, "in-slides.png"));
@@ -547,9 +536,7 @@ TEST_CASE("A Freeform's video objects use their videos and their posters", "[db]
     clip.filename = "a.mp4";
     clip.video.poster = "still.png";
     doc.decks.front().slides.front().objects.push_back(clip);
-    seventhslide::model::FreeformItem item;
-    item.name = "Clip";
-    item.document = doc.to_json();
+    seventhslide::model::FreeformItem item{.name = "Clip", .document = doc.to_json()};
     const auto id = freeforms.create_item(item);
     const auto sid = services.create_service("S");
     const auto in_service = services.add_item(sid, "freeform", {{"document", doc.to_json()}});
@@ -605,9 +592,8 @@ TEST_CASE("referenced_files answers many names in one pass, with the statements 
         const auto name = "p" + std::to_string(i) + ".png";
         (void)services.add_item(sid, "image", {{"filename", name}});
         (void)services.add_item(sid, "freeform", {{"document", doc_with_image("s" + name)}});
-        seventhslide::model::FreeformItem item;
-        item.name = "Promo";
-        item.document = doc_with_image("l" + name);
+        seventhslide::model::FreeformItem item{.name = "Promo",
+                                               .document = doc_with_image("l" + name)};
         (void)freeforms.create_item(item);
     }
     std::vector<std::string> asked;
@@ -640,9 +626,8 @@ TEST_CASE("own_media_named sees the files a document owns in the library and in 
     const auto own = [&](const std::string& name) {
         return "/static/freeform_media/" + owner + "/" + name;
     };
-    seventhslide::model::FreeformItem item;
-    item.name = "Promo";
-    item.document = doc_with_image(own("1234abcd-Library.png"));
+    seventhslide::model::FreeformItem item{.name = "Promo",
+                                           .document = doc_with_image(own("1234abcd-Library.png"))};
     (void)freeforms.create_item(item);
     const auto sid = services.create_service("S");
     (void)services.add_item(sid, "freeform",
