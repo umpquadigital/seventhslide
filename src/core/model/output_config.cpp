@@ -6,7 +6,6 @@
 #include <iterator>
 #include <string>
 #include <string_view>
-#include <type_traits>
 
 namespace seventhslide::model {
 
@@ -19,21 +18,6 @@ std::string normalize_output_icon(std::string_view icon)
 }
 
 namespace {
-
-template <typename T>
-void assign_if_typed(T& field, const nlohmann::json& v)
-{
-    if constexpr (std::is_same_v<T, std::string>) {
-        if (v.is_string()) {
-            field = v.get<std::string>();
-        }
-    } else {
-        static_assert(std::is_same_v<T, nlohmann::json>);
-        if (v.is_object()) {
-            field = v;
-        }
-    }
-}
 
 /// The theme entries in ``d[key]``, skipping anything not an object; empty
 /// when it is not there or not a list.
@@ -50,15 +34,6 @@ void assign_if_typed(T& field, const nlohmann::json& v)
         }
     }
     return out;
-}
-
-/// ``field`` from ``d[key]`` when it is there and of ``field``'s type.
-template <typename T>
-void read_field(const nlohmann::json& d, const char* key, T& field)
-{
-    if (const auto it = d.find(key); it != d.end()) {
-        assign_if_typed(field, *it);
-    }
 }
 
 } // namespace
@@ -111,8 +86,8 @@ nlohmann::json OutputConfig::to_persist_dict() const
 OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
 {
     OutputConfig oc;
-    read_field(d, "id", oc.id);
-    read_field(d, "name", oc.name);
+    oc.id = json::str_or(d, "id", oc.id);
+    oc.name = json::str_or(d, "name", oc.name);
     // A canvas no output may declare (another computer's, a damaged row) is
     // the reference canvas, as everything that paints would read it.
     const auto canvas = geom::canvas_or_reference(json::int_or(d, "canvas_width", oc.canvas_width),
@@ -129,7 +104,7 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     oc.bible_themes = themes_in(d, "bible_themes");
     oc.media_themes = themes_in(d, "media_themes");
     oc.bg_themes = themes_in(d, "bg_themes");
-    read_field(d, "category_defaults", oc.category_defaults);
+    oc.category_defaults = json::object_or_empty(d, "category_defaults");
     oc.enabled_stack_ids = json::strings_or_empty(d, "enabled_stack_ids");
     oc.disabled_content_types = json::strings_or_empty(d, "disabled_content_types");
     return oc;

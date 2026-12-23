@@ -352,34 +352,20 @@ std::string resolve_stack_id(const std::vector<StackDef>& stacks,
                              std::string_view item_override,
                              std::string_view item_type)
 {
-    const std::string fallback =
-        stacks.empty() ? std::string(k_default_stack_id) : stacks.back().id;
-    auto pick = [&](std::string_view id) -> std::string {
+    for (const std::string_view id :
+         {armed_send_to, item_override, std::string_view(defaults.for_type(item_type))}) {
         if (!id.empty() && find_stack(stacks, id)) {
             return std::string(id);
         }
-        return {};
-    };
-    if (auto id = pick(armed_send_to); !id.empty()) {
-        return id;
     }
-    if (auto id = pick(item_override); !id.empty()) {
-        return id;
-    }
-    if (auto id = pick(defaults.for_type(item_type)); !id.empty()) {
-        return id;
-    }
-    return fallback;
+    return stacks.empty() ? std::string(k_default_stack_id) : stacks.back().id;
 }
 
 bool output_enables_stack(const std::vector<std::string>& enabled_stack_ids,
                           std::string_view stack_id) noexcept
 {
-    if (enabled_stack_ids.empty()) {
-        return true;
-    }
-    return std::find(enabled_stack_ids.begin(), enabled_stack_ids.end(), stack_id)
-        != enabled_stack_ids.end();
+    return enabled_stack_ids.empty()
+           || std::ranges::find(enabled_stack_ids, stack_id) != enabled_stack_ids.end();
 }
 
 bool output_enables_type(const std::vector<std::string>& disabled_content_types,
