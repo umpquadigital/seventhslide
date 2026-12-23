@@ -19,7 +19,6 @@ void StreamSource::push(const float* frames, std::size_t count, int rate)
     if (rate != rate_) {
         rate_ = rate;
         position_ = 0.0;
-        has_previous_ = false;
     }
     if (rate == k_sample_rate) {
         drift_.push(frames, count);
@@ -29,9 +28,6 @@ void StreamSource::push(const float* frames, std::size_t count, int rate)
     const auto sample = [&](long long i, std::size_t channel) {
         return i < 0 ? previous_[channel] : frames[static_cast<std::size_t>(i) * k_channels + channel];
     };
-    if (!has_previous_ && position_ < 0.0) {
-        position_ = 0.0;
-    }
     const double step = static_cast<double>(rate) / static_cast<double>(k_sample_rate);
     resampled_.clear();
     while (true) {
@@ -51,7 +47,6 @@ void StreamSource::push(const float* frames, std::size_t count, int rate)
     for (std::size_t c = 0; c < k_channels; ++c) {
         previous_[c] = frames[(count - 1) * k_channels + c];
     }
-    has_previous_ = true;
     if (!resampled_.empty()) {
         drift_.push(resampled_.data(), resampled_.size() / k_channels);
     }
@@ -62,7 +57,6 @@ void StreamSource::reset()
     std::lock_guard lock(mu_);
     drift_.reset();
     position_ = 0.0;
-    has_previous_ = false;
 }
 
 void StreamSource::read(float* out, std::size_t frames)

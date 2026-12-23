@@ -614,12 +614,6 @@ float AudioFilePlayer::level() const
     return impl_->level;
 }
 
-float AudioFilePlayer::level_target() const
-{
-    std::lock_guard lock(impl_->mu);
-    return impl_->level_target;
-}
-
 std::uint64_t AudioFilePlayer::refill_looks() const
 {
     std::lock_guard lock(impl_->mu);
