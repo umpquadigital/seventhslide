@@ -17,8 +17,6 @@
 #include <QPen>
 #include <QRectF>
 
-#include <string_view>
-
 namespace seventhslide::render {
 
 class EffectsCache;
@@ -29,9 +27,6 @@ class EffectsCache;
 /// Outline for ``kind`` inside ``(0, 0, w, h)``. Adjustments are clamped.
 [[nodiscard]] QPainterPath shape_painter_path(geom::ShapeKind kind, double w, double h,
                                               const geom::ShapeAdjust& adjust);
-
-/// Parse a CSS color string (``#rrggbb``, ``rgba(...)``, name). Invalid -> invalid QColor.
-[[nodiscard]] QColor shape_color(std::string_view css);
 
 /// The pen ``line`` paints with: its colour, its width times ``scale`` (the
 /// stage's zoom; 1 on an output), and its dash as Qt's patterns, which are in

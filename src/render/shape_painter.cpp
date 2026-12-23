@@ -46,14 +46,9 @@ QPainterPath shape_painter_path(geom::ShapeKind kind, double w, double h,
     return to_painter_path(geom::build_shape_path(kind, w, h, adjust));
 }
 
-QColor shape_color(std::string_view css)
-{
-    return css_color(css);
-}
-
 QPen line_pen(const canvas::Line& line, double scale)
 {
-    QPen pen(shape_color(line.color));
+    QPen pen(css_color(line.color));
     pen.setWidthF(line.width * scale);
     pen.setJoinStyle(Qt::MiterJoin);
     // A mitre on a star's inner vertex spikes far outside the box; cap it.
@@ -79,7 +74,7 @@ QBrush gradient_brush(const canvas::Gradient& gradient, const QRectF& bounds)
 {
     QGradientStops stops;
     for (const auto& stop : gradient.stops) {
-        stops.append({std::clamp(stop.at, 0.0, 1.0), shape_color(stop.color)});
+        stops.append({std::clamp(stop.at, 0.0, 1.0), css_color(stop.color)});
     }
     if (gradient.kind == canvas::GradientKind::Radial) {
         // From its centre out to the farthest corner.
@@ -110,7 +105,7 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
     const bool picture_fill = fill.kind == canvas::FillKind::Picture;
     const bool gradient_fill = fill.kind == canvas::FillKind::Gradient && canvas::fill_paints(fill);
     const QColor fill_color = canvas::fill_paints(fill) && !picture_fill && !gradient_fill
-                                  ? shape_color(fill.color)
+                                  ? css_color(fill.color)
                                   : QColor();
     const bool has_fill = gradient_fill || (fill_color.isValid() && fill_color.alpha() > 0);
     const QPen pen = canvas::line_paints(line) ? line_pen(line, line_scale) : QPen(Qt::NoPen);
@@ -183,7 +178,7 @@ void paint_line_end(QPainter& painter, canvas::LineEnd end, const QPointF& from,
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(shape_color(line.color));
+    painter.setBrush(css_color(line.color));
     if (end == canvas::LineEnd::Dot) {
         const double r = size * 1.6;
         painter.drawEllipse(tip, r, r);
