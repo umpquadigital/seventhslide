@@ -174,12 +174,7 @@ QtObject {
 
     /// The destination ``id`` as last loaded, or null.
     function destinationById(id) {
-        const list = state.destinations
-        for (let i = 0; i < list.length; ++i) {
-            if (list[i].id === id)
-                return list[i]
-        }
-        return null
+        return state.destinations.find(d => d.id === id) || null
     }
 
     /// What ``dest`` is called (its name, as the registry gives it), else
@@ -208,12 +203,7 @@ QtObject {
     /// The row for ``type`` from editor.types() ({type, label, hint, icon,
     /// available, built, unavailable}), or null.
     function destTypeInfo(type) {
-        const raw = state.destTypes
-        for (let i = 0; i < raw.length; ++i) {
-            if (raw[i].type === type)
-                return raw[i]
-        }
-        return null
+        return state.destTypes.find(t => t.type === type) || null
     }
 
     /// Read what each kind of destination is on the editor's computer again.
@@ -303,7 +293,7 @@ QtObject {
     }
 
     function askRemoveDestination(id) {
-        const dest = state.destinations.find(function (d) { return d.id === id })
+        const dest = state.destinationById(id)
         if (dest)
             state.removeAsked(id, qsTr("Remove the destination “%1” and its settings?")
                                   .arg(state.destTitle(dest)))
@@ -321,7 +311,7 @@ QtObject {
 
     /// Destination ``id`` has a neighbour to pass ``step`` (-1 up, 1 down).
     function canMoveDestination(id, step) {
-        const at = state.destinations.findIndex(function (d) { return d.id === id })
+        const at = state.destinationIndex(id)
         return at >= 0 && at + step >= 0 && at + step < state.destinations.length
     }
 
@@ -429,11 +419,7 @@ QtObject {
             return null
         if (!dest || !(dest.maxHeight > 0))
             return options[0]
-        for (let i = 0; i < options.length; ++i) {
-            if (options[i].h <= dest.maxHeight)
-                return options[i]
-        }
-        return options[options.length - 1]
+        return options.find(o => o.h <= dest.maxHeight) || options[options.length - 1]
     }
 
     function destSizeText(dest) {
@@ -514,14 +500,10 @@ QtObject {
     /// machine's).
     function streamCodecOptions() {
         const names = { h265: qsTr("H.265"), h264: qsTr("H.264") }
-        const out = []
-        for (let i = 0; i < state.streamCodecs.length; ++i) {
-            const c = state.streamCodecs[i]
-            if (c.available)
-                out.push({ value: c.key, label: names[c.key] || c.key,
-                           note: !c.encoder ? "" : c.hardware ? qsTr("Hardware") : qsTr("Software") })
-        }
-        return out
+        return state.streamCodecs.filter(c => c.available).map(c => ({
+            value: c.key, label: names[c.key] || c.key,
+            note: !c.encoder ? "" : c.hardware ? qsTr("Hardware") : qsTr("Software")
+        }))
     }
 
     /// The Bitrate dropdown: Automatic (what it picks for the size sent),
@@ -531,12 +513,10 @@ QtObject {
         const rates = state.editor && dest && size
                 ? (state.editor.streamRates(dest.id, size.w, size.h) || {}) : {}
         const mbps = function (kbps) { return (kbps / 1000).toLocaleString(Qt.locale(), "f", 1) }
-        const out = [{ value: 0, label: qsTr("Automatic"),
-                       note: rates.auto ? qsTr("%1 Mb/s").arg(mbps(rates.auto)) : "" }]
-        const fixed = [3000, 5000, 8000, 12000, 20000, 30000]
-        for (let i = 0; i < fixed.length; ++i)
-            out.push({ value: fixed[i], label: qsTr("%1 Mb/s").arg(mbps(fixed[i])) })
-        return out
+        return [{ value: 0, label: qsTr("Automatic"),
+                  note: rates.auto ? qsTr("%1 Mb/s").arg(mbps(rates.auto)) : "" },
+                ...[3000, 5000, 8000, 12000, 20000, 30000].map(
+                    rate => ({ value: rate, label: qsTr("%1 Mb/s").arg(mbps(rate)) }))]
     }
 
     /// The line under an SRT destination saying where its stream is, or ""
@@ -596,10 +576,9 @@ QtObject {
     function destBmdDeviceLabel(dest) {
         if (!dest)
             return ""
-        for (let i = 0; i < state.bmdDevices.length; ++i) {
-            if (state.bmdDevices[i].key === dest.targetKey)
-                return state.bmdDevices[i].label
-        }
+        const device = state.destBmdDevice(dest)
+        if (device)
+            return device.label
         if (dest.targetKey && dest.targetKey.length)
             return qsTr("Not connected")
         return qsTr("Choose a device")
@@ -608,10 +587,9 @@ QtObject {
     function destBmdModeLabel(dest) {
         if (!dest)
             return ""
-        for (let i = 0; i < state.bmdModes.length; ++i) {
-            if (state.bmdModes[i].key === dest.modeKey)
-                return state.bmdModes[i].name
-        }
+        const mode = state.bmdModes.find(m => m.key === dest.modeKey)
+        if (mode)
+            return mode.name
         if (dest.modeName && dest.modeName.length)
             return dest.modeName
         // Empty mode is legitimate: the card picks until the operator does.
@@ -621,12 +599,9 @@ QtObject {
     /// A video mode in destination ``destId``'s mode menu: its name, and
     /// that it cannot be keyed when that destination is keyed.
     function destBmdModeMenuLabel(destId, mode) {
-        for (let i = 0; i < state.destinations.length; ++i) {
-            const d = state.destinations[i]
-            if (d.id === destId && d.alpha && mode.canKey === false)
-                return qsTr("%1 (cannot key)").arg(mode.name)
-        }
-        return mode.name
+        const dest = state.destinationById(destId)
+        return dest && dest.alpha && mode.canKey === false
+               ? qsTr("%1 (cannot key)").arg(mode.name) : mode.name
     }
 
     /// How a Blackmagic destination keys (its row's bmdKeying): "off",
@@ -638,11 +613,7 @@ QtObject {
 
     /// The selected Blackmagic device's row, or null.
     function destBmdDevice(dest) {
-        for (let i = 0; i < state.bmdDevices.length; ++i) {
-            if (dest && state.bmdDevices[i].key === dest.targetKey)
-                return state.bmdDevices[i]
-        }
-        return null
+        return dest && state.bmdDevices.find(d => d.key === dest.targetKey) || null
     }
 
     /// The Keying menu's choices: off, and each way the selected device
