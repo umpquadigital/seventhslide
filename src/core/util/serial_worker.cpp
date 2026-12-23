@@ -9,6 +9,9 @@ void SerialWorker::post(std::function<void()> job)
     {
         const std::lock_guard lock(mu_);
         jobs_.push_back(std::move(job));
+        // libc++ copies a small job here instead of moving it. This copy goes
+        // before the thread can take the queue's, which is then the last.
+        job = nullptr;
         if (!thread_.joinable()) {
             thread_ = std::thread([this] { run(); });
         }

@@ -1,5 +1,6 @@
 // util::SerialWorker: jobs run one at a time, in the order posted, on its
-// thread, and ``finish`` waits for those queued and the one running.
+// thread, where what they hold goes too, and ``finish`` waits for those queued
+// and the one running.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -55,4 +57,32 @@ TEST_CASE("A serial worker runs its jobs in order off the caller's thread, and c
     REQUIRE(worker->finish(limit));
     CHECK(order == std::vector<int>{1, 2, 3, 4});
     CHECK_FALSE(on_caller);
+}
+
+TEST_CASE("What a serial worker's job holds goes on the worker's thread", "[util]")
+{
+    struct Held {
+        explicit Held(std::atomic<int>& gone_here) : gone_here_(gone_here) {}
+        Held(const Held&) = delete;
+        Held& operator=(const Held&) = delete;
+        ~Held()
+        {
+            if (std::this_thread::get_id() == caller_) {
+                ++gone_here_;
+            }
+        }
+
+    private:
+        std::atomic<int>& gone_here_;
+        const std::thread::id caller_ = std::this_thread::get_id();
+    };
+
+    static auto* const worker = new SerialWorker;
+    std::atomic<int> gone_here{0};
+    // Many: a copy of the job left on this thread is rarely the last to go.
+    for (int i = 0; i < 10000; ++i) {
+        worker->post([held = std::make_shared<Held>(gone_here)] {});
+    }
+    REQUIRE(worker->finish(std::chrono::milliseconds(seventhslide::test::scaled(10000))));
+    CHECK(gone_here == 0);
 }
