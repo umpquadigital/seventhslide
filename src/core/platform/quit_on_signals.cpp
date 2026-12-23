@@ -21,9 +21,15 @@ namespace {
 
 #ifdef Q_OS_WIN
 
-BOOL WINAPI on_console_event(DWORD)
+/// On a thread Windows makes for it. After any event but Ctrl+C and Ctrl+Break
+/// Windows ends the process as soon as this returns, so it doesn't: the
+/// program's own end takes this thread with it.
+BOOL WINAPI on_console_event(DWORD event)
 {
     QMetaObject::invokeMethod(QCoreApplication::instance(), &QCoreApplication::quit, Qt::QueuedConnection);
+    if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT) {
+        Sleep(INFINITE);
+    }
     return TRUE;
 }
 

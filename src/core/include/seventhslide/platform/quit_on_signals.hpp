@@ -16,7 +16,8 @@ namespace seventhslide::platform {
 ///   - Windows: the console's Ctrl+C, Ctrl+Break and closing, and WM_CLOSE
 ///     posted to the main thread itself (to no window), which is how
 ///     QProcess::terminate() asks a program with no window to stop. WM_CLOSE
-///     to one of its windows still closes only that window.
+///     to one of its windows still closes only that window. A console that
+///     closes gives the program about five seconds to end.
 /// Call once, on the main thread, once the QCoreApplication exists.
 void quit_on_signals();
 
