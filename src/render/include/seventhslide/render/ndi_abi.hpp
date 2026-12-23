@@ -190,8 +190,8 @@ static_assert(offsetof(recv_create_v3_t, bandwidth) == 20);
 static_assert(offsetof(recv_create_v3_t, allow_video_fields) == 24);
 static_assert(offsetof(recv_create_v3_t, p_ndi_recv_name) == 32);
 
-/// Entry points resolved out of the installed runtime. Every member is
-/// non-null once ``NdiRuntime`` reports the runtime as available.
+/// Entry points resolved out of the installed runtime. Every member but those
+/// marked optional is non-null once ``ndi_runtime_available()``.
 struct Api {
     bool (*initialize)() = nullptr;
     void (*destroy)() = nullptr;
@@ -201,6 +201,8 @@ struct Api {
     send_instance_t (*send_create)(const send_create_t*) = nullptr;
     void (*send_destroy)(send_instance_t) = nullptr;
     void (*send_send_video_async_v2)(send_instance_t, const video_frame_v2_t*) = nullptr;
+    /// Optional, each: without it a sender says nothing of its receivers, or
+    /// of being on program or preview.
     int (*send_get_no_connections)(send_instance_t, std::uint32_t timeout_ms) = nullptr;
     bool (*send_get_tally)(send_instance_t, tally_t*, std::uint32_t timeout_ms) = nullptr;
     /// Optional: a runtime without it (before NDI 4.5) sends no audio.

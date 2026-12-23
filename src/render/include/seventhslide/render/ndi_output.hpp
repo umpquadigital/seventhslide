@@ -27,7 +27,7 @@ namespace seventhslide::render {
 /// empty string when nothing usable is left.
 [[nodiscard]] QString ndi_sanitize_source_name(const QString& name);
 
-/// Default source name for an output, e.g. "SeventhSlide (Main)". Receivers
+/// Default source name for an output, e.g. "SeventhSlide Main". Receivers
 /// see this prefixed with the machine name by the NDI runtime itself.
 [[nodiscard]] QString ndi_default_source_name(const QString& output_name);
 
@@ -70,9 +70,6 @@ class NdiSink final : public OffscreenSink, public audio::OutputAudioSink {
 public:
     explicit NdiSink(QObject* parent = nullptr);
     ~NdiSink() override;
-
-    /// The NDI source name receivers see. Alias for ``target()``.
-    [[nodiscard]] QString source_name() const { return target(); }
 
     /// Send BGRA over a transparent background instead of opaque BGRX, so a
     /// downstream switcher can key the output. Takes effect on the next frame.

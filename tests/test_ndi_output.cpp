@@ -121,7 +121,7 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
     NdiSink sink;
     REQUIRE(sink.start(QStringLiteral("SeventhSlide SelfTest"), QSize(640, 360)));
     REQUIRE(sink.is_live());
-    REQUIRE(sink.source_name() == QStringLiteral("SeventhSlide SelfTest"));
+    REQUIRE(sink.target() == QStringLiteral("SeventhSlide SelfTest"));
     REQUIRE(sink.output_size() == QSize(640, 360));
     // No frame presented yet: the base fills with the letterbox color and the
     // sink still streams, so receivers see black rather than nothing.
