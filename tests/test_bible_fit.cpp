@@ -106,6 +106,26 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
     }
 }
 
+/// A look of 40 px verses in a box ``width`` by ``height``, with ``extra``.
+[[nodiscard]] json passage_look(int width, int height, const json& extra = json::object())
+{
+    json look = {{"font_family", "Helvetica"},
+                 {"show_bible_text", true},
+                 {"bible_main_font_size", 40},
+                 {"bible_main_font_family", "Helvetica"},
+                 {"bible_text_box_width", width},
+                 {"bible_text_box_height", height}};
+    look.update(extra);
+    return look;
+}
+
+[[nodiscard]] json numbers_at(int size)
+{
+    return {{"show_bible_verse_numbers", true},
+            {"bible_verse_font_size", size},
+            {"bible_verse_margin_right_pct", 60}};
+}
+
 [[nodiscard]] seventhslide::build::SlideBuildResult build_psalm(
     const std::vector<OutputConfig>& outputs, ITextMeasurer& measurer)
 {
@@ -153,12 +173,7 @@ TEST_CASE("bible chunks fit every output, not just the one with fewest lines", "
     // wins on line count while losing badly on width.
     OutputConfig main;
     main.name = "Main";
-    seventhslide::test::set_look(main, {{"font_family", "Helvetica"},
-                                        {"show_bible_text", true},
-                                        {"bible_main_font_size", 40},
-                                        {"bible_main_font_family", "Helvetica"},
-                                        {"bible_text_box_width", 1600},
-                                        {"bible_text_box_height", 200}});
+    seventhslide::test::set_look(main, passage_look(1600, 200));
 
     OutputConfig foldback = main;
     foldback.name = "Foldback";
@@ -178,15 +193,7 @@ TEST_CASE("bible verse fits when the theme's citation font is larger than the bo
     // needs the extra width budgeted or it runs past the box edge.
     OutputConfig oc;
     oc.name = "Main";
-    seventhslide::test::set_look(oc, {{"font_family", "Helvetica"},
-                                      {"show_bible_text", true},
-                                      {"show_bible_verse_numbers", true},
-                                      {"bible_main_font_size", 40},
-                                      {"bible_main_font_family", "Helvetica"},
-                                      {"bible_verse_font_size", 80},
-                                      {"bible_verse_margin_right_pct", 60},
-                                      {"bible_text_box_width", 700},
-                                      {"bible_text_box_height", 300}});
+    seventhslide::test::set_look(oc, passage_look(700, 300, numbers_at(80)));
 
     const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;
@@ -200,15 +207,7 @@ TEST_CASE("bible verse wraps after the citation instead of fusing it to the firs
     // token wider than a tight box, so paint clipped it mid-glyph.
     OutputConfig oc;
     oc.name = "Main";
-    seventhslide::test::set_look(oc, {{"font_family", "Helvetica"},
-                                      {"show_bible_text", true},
-                                      {"show_bible_verse_numbers", true},
-                                      {"bible_main_font_size", 40},
-                                      {"bible_main_font_family", "Helvetica"},
-                                      {"bible_verse_font_size", 80},
-                                      {"bible_verse_margin_right_pct", 60},
-                                      {"bible_text_box_width", 270},
-                                      {"bible_text_box_height", 400}});
+    seventhslide::test::set_look(oc, passage_look(270, 400, numbers_at(80)));
 
     const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;
@@ -224,16 +223,9 @@ TEST_CASE("run-on bible verses fit every output's box", "[layout][bible][fit][fl
     // be budgeted at its painted width on every output.
     OutputConfig main;
     main.name = "Main";
-    seventhslide::test::set_look(main, {{"font_family", "Helvetica"},
-                                        {"show_bible_text", true},
-                                        {"show_bible_verse_numbers", true},
-                                        {"bible_fluid_verses", true},
-                                        {"bible_main_font_size", 40},
-                                        {"bible_main_font_family", "Helvetica"},
-                                        {"bible_verse_font_size", 80},
-                                        {"bible_verse_margin_right_pct", 60},
-                                        {"bible_text_box_width", 900},
-                                        {"bible_text_box_height", 300}});
+    json look = passage_look(900, 300, numbers_at(80));
+    look["bible_fluid_verses"] = true;
+    seventhslide::test::set_look(main, look);
 
     OutputConfig foldback = main;
     foldback.name = "Foldback";
@@ -268,12 +260,7 @@ TEST_CASE("A word wider than the passage box is cut to fit it", "[layout][bible]
 {
     OutputConfig main;
     main.name = "Main";
-    seventhslide::test::set_look(main, {{"font_family", "Helvetica"},
-                                        {"show_bible_text", true},
-                                        {"bible_main_font_size", 40},
-                                        {"bible_main_font_family", "Helvetica"},
-                                        {"bible_text_box_width", 200},
-                                        {"bible_text_box_height", 400}});
+    seventhslide::test::set_look(main, passage_look(200, 400));
     const std::vector<OutputConfig> outputs{main};
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
@@ -292,12 +279,7 @@ TEST_CASE("A slide counts the rows a word too wide for its box is cut into", "[l
     // cannot share its slide.
     OutputConfig main;
     main.name = "Main";
-    seventhslide::test::set_look(main, {{"font_family", "Helvetica"},
-                                        {"show_bible_text", true},
-                                        {"bible_main_font_size", 40},
-                                        {"bible_main_font_family", "Helvetica"},
-                                        {"bible_text_box_width", 200},
-                                        {"bible_text_box_height", 200}});
+    seventhslide::test::set_look(main, passage_look(200, 200));
     const std::vector<OutputConfig> outputs{main};
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
@@ -316,15 +298,7 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     // A huge number cannot share a row with a word, and the box holds one row.
     OutputConfig numbered;
     numbered.name = "Numbered";
-    seventhslide::test::set_look(numbered, {{"font_family", "Helvetica"},
-                                            {"show_bible_text", true},
-                                            {"show_bible_verse_numbers", true},
-                                            {"bible_main_font_size", 40},
-                                            {"bible_main_font_family", "Helvetica"},
-                                            {"bible_verse_font_size", 80},
-                                            {"bible_verse_margin_right_pct", 60},
-                                            {"bible_text_box_width", 300},
-                                            {"bible_text_box_height", 100}});
+    seventhslide::test::set_look(numbered, passage_look(300, 100, numbers_at(80)));
     OutputConfig plain = numbered;
     plain.name = "Plain";
     seventhslide::test::set_look(plain, {{"show_bible_text", true},
@@ -353,15 +327,7 @@ TEST_CASE("A verse number wider than its box stays whole and looks like one",
 {
     OutputConfig main;
     main.name = "Main";
-    seventhslide::test::set_look(main, {{"font_family", "Helvetica"},
-                                        {"show_bible_text", true},
-                                        {"show_bible_verse_numbers", true},
-                                        {"bible_main_font_size", 40},
-                                        {"bible_main_font_family", "Helvetica"},
-                                        {"bible_verse_font_size", 120},
-                                        {"bible_verse_margin_right_pct", 60},
-                                        {"bible_text_box_width", 200},
-                                        {"bible_text_box_height", 800}});
+    seventhslide::test::set_look(main, passage_look(200, 800, numbers_at(120)));
     SlideBuildInput in;
     in.kind = BuildKind::Bible;
     in.selection.kind = ContentKind::Bible;
