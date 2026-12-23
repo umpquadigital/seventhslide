@@ -4,7 +4,7 @@
 // a Preview, its cue strip), or per output, in the order the app lists them,
 // with each strip's level, mute and Listen.
 //
-// Meter levels are not roles: they move 60 times a second, and AudioMeterItem
+// Meter levels are not roles: they move about 30 times a second, and AudioMeterItem
 // reads them from the engine itself.
 
 #include <seventhslide/library/audio_mix_store.hpp>

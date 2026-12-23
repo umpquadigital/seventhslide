@@ -285,7 +285,7 @@ signals:
     /// A call failed with no return value to say so (see entry_error.hpp);
     /// SessionFacade forwards it to the shell.
     void errorOccurred(const QString& message);
-    /// The upload ``uploadAsset`` returned ``requestId`` for is over. ``error``
+    /// The upload ``upload_asset`` returned ``requestId`` for is over. ``error``
     /// is empty when the slot now shows the file.
     void assetUploadFinished(qint64 requestId, const QString& error);
     /// A draft upload's file is in place at ``url``; just before it finishes.
