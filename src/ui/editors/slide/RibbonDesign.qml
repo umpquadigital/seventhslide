@@ -7,6 +7,9 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
+    /// The theme's background: "transparent", "color", "image" or "video".
+    readonly property string bgType: String(tab.dialog.setting("background_type"))
+    readonly property bool bgVideo: tab.bgType === "video"
     readonly property ShowConsole show: tab.dialog.show
     readonly property var bg: tab.dialog.edit ? tab.dialog.edit.slides.background : ({})
     readonly property bool assetCopying: !!(tab.show && tab.show.themes.copyingAsset)
@@ -116,12 +119,12 @@ Row {
                     { value: "image", label: qsTr("Picture") },
                     { value: "video", label: qsTr("Video") }
                 ]
-                value: String(tab.dialog.setting("background_type"))
+                value: tab.bgType
                 onPicked: function (v) { tab.dialog.setSetting("background_type", v) }
             },
             RibbonSwatch {
                 objectName: "ribbonBgColor"
-                visible: String(tab.dialog.setting("background_type")) === "color"
+                visible: tab.bgType === "color"
                 value: String(tab.dialog.setting("background_color") || "")
                 dialogTitle: qsTr("Background color")
                 onEdited: function (v) { tab.dialog.setSetting("background_color", v) }
@@ -130,30 +133,19 @@ Row {
         row2: [
             RibbonButton {
                 objectName: "ribbonBgChoose"
-                visible: String(tab.dialog.setting("background_type")) === "image"
-                         || String(tab.dialog.setting("background_type")) === "video"
-                icon: String(tab.dialog.setting("background_type")) === "video" ? "video" : "image"
+                visible: tab.bgType === "image" || tab.bgVideo
+                icon: tab.bgVideo ? "video" : "image"
                 label: tab.assetCopying ? qsTr("Copying… %1%").arg(tab.assetCopyPercent) : qsTr("Choose…")
                 enabled: !tab.assetCopying
-                onClicked: {
-                    const video = String(tab.dialog.setting("background_type")) === "video"
-                    tab.dialog.assetAsked(video ? "bg_video" : "bg", video)
-                }
+                onClicked: tab.dialog.assetAsked(tab.bgVideo ? "bg_video" : "bg", tab.bgVideo)
             },
             RibbonButton {
                 objectName: "ribbonBgClear"
-                visible: String(tab.dialog.setting("background_type")) === "image"
-                         || String(tab.dialog.setting("background_type")) === "video"
+                visible: tab.bgType === "image" || tab.bgVideo
                 icon: "close"
                 label: qsTr("Clear")
-                enabled: {
-                    const video = String(tab.dialog.setting("background_type")) === "video"
-                    return String(tab.dialog.setting(video ? "background_video" : "background_image") || "").length > 0
-                }
-                onClicked: {
-                    const video = String(tab.dialog.setting("background_type")) === "video"
-                    tab.dialog.report(tab.dialog.edit.theme.clearAsset(video ? "bg_video" : "bg"))
-                }
+                enabled: String(tab.dialog.setting(tab.bgVideo ? "background_video" : "background_image") || "").length > 0
+                onClicked: tab.dialog.report(tab.dialog.edit.theme.clearAsset(tab.bgVideo ? "bg_video" : "bg"))
             }
         ]
     }
