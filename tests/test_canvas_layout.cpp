@@ -31,6 +31,12 @@ using seventhslide::canvas::snap_many;
 using seventhslide::canvas::union_bounds;
 using seventhslide::geom::CanvasSize;
 
+namespace {
+
+constexpr CanvasSize k_canvas{1920, 1080};
+
+}  // namespace
+
 TEST_CASE("normalized_rect flips negative extents", "[canvas][layout]")
 {
     const auto box = normalized_rect(Rect{"", 100, 80, -40, -20});
@@ -79,9 +85,8 @@ TEST_CASE("expand_groups pulls every member of a touched group", "[canvas][layou
 
 TEST_CASE("geometry_from_drag_many moves the set as a block", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
     const std::vector<Rect> start{{"a", 100, 80, 40, 40}, {"b", 200, 90, 50, 30}};
-    const auto moved = geometry_from_drag_many(Handle::Move, start, 15, -10, canvas);
+    const auto moved = geometry_from_drag_many(Handle::Move, start, 15, -10, k_canvas);
     REQUIRE(moved.size() == 2);
     REQUIRE(moved[0].x == Approx(115));
     REQUIRE(moved[0].y == Approx(70));
@@ -91,10 +96,9 @@ TEST_CASE("geometry_from_drag_many moves the set as a block", "[canvas][layout]"
 
 TEST_CASE("geometry_from_drag_many scales around the union AABB", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
     const std::vector<Rect> start{{"a", 100, 100, 100, 100}, {"b", 300, 100, 100, 100}};
     // Union is 100,100,300x100. East-resize by +100 -> union width 400, scale 4/3.
-    const auto next = geometry_from_drag_many(Handle::E, start, 100, 0, canvas);
+    const auto next = geometry_from_drag_many(Handle::E, start, 100, 0, k_canvas);
     REQUIRE(next[0].x == Approx(100));
     REQUIRE(next[0].w == Approx(100.0 * 400.0 / 300.0));
     REQUIRE(next[1].x == Approx(100 + (300 - 100) * (400.0 / 300.0)));
@@ -103,7 +107,6 @@ TEST_CASE("geometry_from_drag_many scales around the union AABB", "[canvas][layo
 
 TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
     // Two thin strokes; together they are shorter than a resize may make a box.
     const std::vector<Rect> strokes{{"a", 100, 100, 100, 8}, {"b", 300, 104, 100, 8}};
     const auto same_sizes = [&](const std::vector<Rect>& next) {
@@ -114,27 +117,27 @@ TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][la
         }
     };
 
-    const auto moved = geometry_from_drag_many(Handle::Move, strokes, 15, -10, canvas);
+    const auto moved = geometry_from_drag_many(Handle::Move, strokes, 15, -10, k_canvas);
     same_sizes(moved);
     CHECK(moved[1].x == Approx(315));
     CHECK(moved[1].y == Approx(94));
 
-    const auto targets = snap_axis_targets(canvas, {}, {});
-    same_sizes(snap_many(strokes, Handle::Move, targets, canvas, true).rects);
+    const auto targets = snap_axis_targets(k_canvas, {}, {});
+    same_sizes(snap_many(strokes, Handle::Move, targets, k_canvas, true).rects);
 
-    const auto nudged = nudge_rects(strokes, 5, 0, canvas);
+    const auto nudged = nudge_rects(strokes, 5, 0, k_canvas);
     same_sizes(nudged);
     CHECK(nudged[0].x == Approx(105));
 
     // Widening the pair by a corner leaves the strokes' heights and rows alone.
-    const auto wider = geometry_from_drag_many(Handle::SE, strokes, 300, 0, canvas);
+    const auto wider = geometry_from_drag_many(Handle::SE, strokes, 300, 0, k_canvas);
     REQUIRE(wider.size() == 2);
     CHECK(wider[0].h == Approx(8));
     CHECK(wider[1].h == Approx(8));
     CHECK(wider[1].y == Approx(104));
     CHECK(wider[1].x + wider[1].w == Approx(700));
     // Snapped with the pair's bottom near a guide, too.
-    const auto snapped = snap_many(wider, Handle::SE, AxisTargets{{}, {107}}, canvas, true);
+    const auto snapped = snap_many(wider, Handle::SE, AxisTargets{{}, {107}}, k_canvas, true);
     REQUIRE(snapped.rects.size() == 2);
     CHECK(snapped.h_guide == Approx(107));
     CHECK(snapped.rects[0].h == Approx(8));
@@ -143,12 +146,11 @@ TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][la
 
 TEST_CASE("A group resize scales a turned member along its own sides", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
     // b is turned a quarter: on screen it spans x 325..375 and y 100..200, so
     // the union is 100..375 across and 100..200 down.
     const std::vector<Rect> start{{"a", 100, 100, 100, 100}, {"b", 300, 125, 100, 50, 90}};
     // Twice as wide.
-    const auto next = geometry_from_drag_many(Handle::E, start, 275, 0, canvas);
+    const auto next = geometry_from_drag_many(Handle::E, start, 275, 0, k_canvas);
     REQUIRE(next.size() == 2);
     CHECK(next[0].x == Approx(100));
     CHECK(next[0].w == Approx(200));
@@ -164,10 +166,9 @@ TEST_CASE("A group resize scales a turned member along its own sides", "[canvas]
 
 TEST_CASE("geometry_from_drag_many freezes a locked set", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
     std::vector<Rect> start{{"a", 100, 80, 40, 40}, {"b", 200, 90, 50, 30}};
     start[1].locked = true;
-    const auto moved = geometry_from_drag_many(Handle::Move, start, 40, 40, canvas);
+    const auto moved = geometry_from_drag_many(Handle::Move, start, 40, 40, k_canvas);
     REQUIRE(moved[0].x == Approx(100));
     REQUIRE(moved[1].x == Approx(200));
 }
@@ -199,8 +200,7 @@ TEST_CASE("distribute spaces the middle boxes evenly", "[canvas][layout]")
 
 TEST_CASE("nudge clamps to the canvas overhang", "[canvas][layout]")
 {
-    const CanvasSize canvas{200, 100};
-    auto next = nudge_rects({{"a", 10, 10, 40, 24}}, -1000, 0, canvas);
+    auto next = nudge_rects({{"a", 10, 10, 40, 24}}, -1000, 0, CanvasSize{200, 100});
     REQUIRE(next[0].x + next[0].w >= Approx(20));
 }
 
@@ -228,12 +228,11 @@ TEST_CASE("point_in_rect follows a clockwise rotation", "[canvas][interact][layo
 
 TEST_CASE("snap_many meets the canvas edges with the whole selection", "[canvas][layout]")
 {
-    const CanvasSize canvas{1920, 1080};
-    const auto targets = snap_axis_targets(canvas, {}, {});
+    const auto targets = snap_axis_targets(k_canvas, {}, {});
     const std::vector<Rect> rects{{"a", 6, 300, 100, 50}, {"b", 206, 400, 100, 50}};
 
     // Moving: the union's left edge meets 0 and both members shift by the same 6.
-    const auto moved = snap_many(rects, Handle::Move, targets, canvas, true);
+    const auto moved = snap_many(rects, Handle::Move, targets, k_canvas, true);
     REQUIRE(moved.rects.size() == 2);
     CHECK(moved.v_guide == Approx(0));
     CHECK(moved.rects[0].x == Approx(0));
@@ -242,7 +241,7 @@ TEST_CASE("snap_many meets the canvas edges with the whole selection", "[canvas]
 
     // Resizing east: the union's right edge meets 1920 and the members scale.
     const std::vector<Rect> wide{{"a", 100, 300, 100, 50}, {"b", 1800, 400, 114, 50}};
-    const auto east = snap_many(wide, Handle::E, targets, canvas, true);
+    const auto east = snap_many(wide, Handle::E, targets, k_canvas, true);
     REQUIRE(east.rects.size() == 2);
     CHECK(east.v_guide == Approx(1920));
     CHECK(east.rects[0].x == Approx(100));
