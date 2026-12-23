@@ -1,5 +1,6 @@
 #include <seventhslide/model/author.hpp>
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -10,10 +11,7 @@ namespace {
 
 [[nodiscard]] std::string str_field(const nlohmann::json& j, const char* key)
 {
-    if (!j.contains(key) || !j[key].is_string()) {
-        return {};
-    }
-    return util::trim(j[key].get<std::string>());
+    return util::trim(json::str_or(j, key));
 }
 
 }  // namespace

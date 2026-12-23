@@ -116,6 +116,10 @@ Song ServiceItem::song() const
 
 std::string ServiceItem::title() const
 {
+    const auto file_title = [&](std::string_view fallback) {
+        auto title = str_or(data, "title");
+        return title.empty() ? str_or(data, "filename", fallback) : title;
+    };
     std::string out;
     switch (kind()) {
     case ContentKind::Song:
@@ -132,22 +136,13 @@ std::string ServiceItem::title() const
         }
         break;
     case ContentKind::Video:
-        out = str_or(data, "title");
-        if (out.empty()) {
-            out = str_or(data, "filename", "Video");
-        }
+        out = file_title("Video");
         break;
     case ContentKind::Audio:
-        out = str_or(data, "title");
-        if (out.empty()) {
-            out = str_or(data, "filename", "Audio");
-        }
+        out = file_title("Audio");
         break;
     case ContentKind::Image:
-        out = str_or(data, "title");
-        if (out.empty()) {
-            out = str_or(data, "filename", "Image");
-        }
+        out = file_title("Image");
         break;
     case ContentKind::ImageFolder:
         out = str_or(data, "folder_name", "Image folder");

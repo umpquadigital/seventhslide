@@ -11,19 +11,13 @@ namespace seventhslide::model {
 
 namespace {
 
-constexpr std::array<const char*, 3> k_fields = {"fade_in_ms", "fade_out_ms", "overlap_ms"};
+/// The fields that are a time, each with its key.
+constexpr std::array<std::pair<const char*, int AudioFades::*>, 3> k_fields{{
+    {"fade_in_ms", &AudioFades::fade_in_ms},
+    {"fade_out_ms", &AudioFades::fade_out_ms},
+    {"overlap_ms", &AudioFades::overlap_ms},
+}};
 constexpr const char* k_on_play_pause = "on_play_pause";
-
-[[nodiscard]] int& field_of(AudioFades& fades, std::string_view key) noexcept
-{
-    if (key == "fade_in_ms") {
-        return fades.fade_in_ms;
-    }
-    if (key == "fade_out_ms") {
-        return fades.fade_out_ms;
-    }
-    return fades.overlap_ms;
-}
 
 [[nodiscard]] int clamp_ms(int ms) noexcept
 {
@@ -48,7 +42,7 @@ AudioFades AudioFades::from_json(const nlohmann::json& j)
 nlohmann::json set_audio_fades(const nlohmann::json& j)
 {
     nlohmann::json out = nlohmann::json::object();
-    for (const char* key : k_fields) {
+    for (const auto& [key, field] : k_fields) {
         if (const auto* v = json::find(j, key); v != nullptr && v->is_number()) {
             out[key] = clamp_ms(json::int_or(j, key, 0));
         }
@@ -98,13 +92,10 @@ nlohmann::json rekey_service_audio_fades(
 AudioFades override_audio_fades(AudioFades under, const nlohmann::json& set)
 {
     const auto fields = set_audio_fades(set);
-    for (auto it = fields.begin(); it != fields.end(); ++it) {
-        if (it.key() == k_on_play_pause) {
-            under.on_play_pause = it.value().get<bool>();
-        } else {
-            field_of(under, it.key()) = it.value().get<int>();
-        }
+    for (const auto& [key, field] : k_fields) {
+        under.*field = json::int_or(fields, key, under.*field);
     }
+    under.on_play_pause = json::bool_or(fields, k_on_play_pause, under.on_play_pause);
     return under;
 }
 
