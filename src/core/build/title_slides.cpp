@@ -15,12 +15,11 @@ bool title_slide_mode_active(std::string_view verse_order) noexcept
 }
 
 bool should_show_title_upcoming(
-    bool title_mode_active,
     const theme::ResolvedTheme& theme,
     bool this_output_has_overlay) noexcept
 {
-    return title_mode_active && theme.behavior.follow_lines > 0
-        && theme.behavior.title_slide_show_lines && !this_output_has_overlay;
+    return theme.behavior.follow_lines > 0 && theme.behavior.title_slide_show_lines
+        && !this_output_has_overlay;
 }
 
 bool show_upcoming_on_title(LayoutResult& result, std::size_t group_index, bool active_only)
@@ -63,7 +62,7 @@ void apply_title_slide_layout(
     bool title_mode_active,
     bool this_output_has_overlay)
 {
-    if (should_show_title_upcoming(title_mode_active, theme, this_output_has_overlay)) {
+    if (title_mode_active && should_show_title_upcoming(theme, this_output_has_overlay)) {
         apply_title_upcoming(result);
     }
 }
