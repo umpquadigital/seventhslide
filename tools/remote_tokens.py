@@ -52,9 +52,7 @@ def colour(text: str):
             return tuple(int(c * 2, 16) for c in h) + (1.0,)
         if len(h) == 6:
             return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (1.0,)
-        if len(h) == 8:
-            return None  # ambiguous: see the callers
-        return None
+        return None  # eight digits: alpha's place depends on the caller
     m = re.fullmatch(r'(?:Qt\.rgba|rgba?)\((.*)\)', text)
     if m:
         parts = [p.strip() for p in m.group(1).split(',')]
