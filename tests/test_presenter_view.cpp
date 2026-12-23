@@ -420,6 +420,20 @@ TEST_CASE("An output view moved to another window shows its picture there", "[re
     CHECK(qRed(centre(out.window)) > 200);
 }
 
+TEST_CASE("An output view asks for its picture again once its window's graphics are lost",
+          "[render][window][view]")
+{
+    seventhslide::test::ensure_qt_application();
+    Shown out;
+    out.presenter.present(seventhslide::scene::share_frame(still("#2040a0")));
+    REQUIRE(out.shows_it());
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
+
+    emit out.window.sceneGraphInvalidated();
+    QCoreApplication::sendPostedEvents(out.view);
+    CHECK(out.view->is_ticking());
+}
+
 TEST_CASE("An output view lets go of a presenter that has gone", "[render][window][view]")
 {
     seventhslide::test::ensure_qt_application();
