@@ -53,6 +53,42 @@ using seventhslide::test::scrolled_to;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 
+namespace {
+
+/// The code of the chip picked in the play order, or nothing. ``state`` is the
+/// editor's.
+QString picked_chip(const QObject& state)
+{
+    const QStringList order = state.property("orderChips").toStringList();
+    const int at = state.property("selectedOrderIndex").toInt();
+    return at >= 0 && at < order.size() ? order.at(at) : QString();
+}
+
+/// The repeater that makes the title order's ``chips``.
+QQuickItem* chip_repeater(const QQuickItem& chips)
+{
+    QQuickItem* repeater = nullptr;
+    for (QQuickItem* child : chips.childItems()) {
+        if (child->inherits("QQuickRepeater")) {
+            repeater = child;
+        }
+    }
+    return repeater;
+}
+
+/// One arrangement playing ``order``, whose TH1 is theme t-a on out-x.
+nlohmann::json one_chip_theme_map(const std::string& order)
+{
+    return {{"active", "a1"},
+            {"arrangements",
+             nlohmann::json::array({{{"id", "a1"},
+                                     {"name", "Default"},
+                                     {"order", order},
+                                     {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
+}
+
+}  // namespace
+
 // The song editor's state is its view-model: edits made there, through the
 // raw and guided views, are what Save writes.
 TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edit]")
@@ -313,11 +349,6 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
                                           Q_ARG(int, text->property("length").toInt()),
                                           Q_ARG(QString, typed)));
     };
-    const auto picked_chip = [&] {
-        const QStringList order = state->property("orderChips").toStringList();
-        const int at = state->property("selectedOrderIndex").toInt();
-        return at >= 0 && at < order.size() ? order.at(at) : QString();
-    };
     const auto saved_lyrics = [&] {
         return facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString();
     };
@@ -331,7 +362,7 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     REQUIRE(QMetaObject::invokeMethod(state, "finishVerseOrderDrag"));
     REQUIRE(state->property("selectedVerse").toInt() == 1);
     CHECK(shows(QStringLiteral("Amazing grace")));
-    CHECK(picked_chip() == QStringLiteral("V1"));
+    CHECK(picked_chip(*state) == QStringLiteral("V1"));
     type_at_end(QStringLiteral("!"));
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     CHECK_FALSE(dialog->property("open").toBool());
@@ -500,11 +531,6 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     const auto run = [&](const char* method, int index) {
         REQUIRE(QMetaObject::invokeMethod(state, method, Q_ARG(QVariant, index)));
     };
-    const auto picked_chip = [&] {
-        const QStringList order = state->property("orderChips").toStringList();
-        const int at = state->property("selectedOrderIndex").toInt();
-        return at >= 0 && at < order.size() ? order.at(at) : QString();
-    };
     const auto chip_maps = [&] { return state->property("chipMaps").toMap(); };
 
     run("selectOrderChip", 2);
@@ -515,7 +541,7 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     run("removeOrderChip", 2);
     CHECK(state->property("showingThemes").toBool());
     CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH1"));
-    CHECK(picked_chip() == QStringLiteral("TH1"));
+    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
     CHECK(state->property("selectedOrderIndex").toInt()
           == state->property("selectedThemePlace").toInt());
     CHECK_FALSE(chip_maps().contains(QStringLiteral("TH2")));
@@ -523,19 +549,19 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
     // A verse taken out from before it: the pick moves with the change.
     run("selectOrderChip", 3);  // TH1's second place: [TH1, V1, C1, TH1, V1]
     run("removeOrderChip", 1);
-    CHECK(picked_chip() == QStringLiteral("TH1"));
+    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
     CHECK(state->property("selectedOrderIndex").toInt() == 2);
 
     // One of a change's two places taken out: it keeps its picks.
     run("removeOrderChip", 2);  // [TH1, C1, V1]
     CHECK(chip_maps().contains(QStringLiteral("TH1")));
     CHECK(state->property("showingThemes").toBool());
-    CHECK(picked_chip() == QStringLiteral("TH1"));
+    CHECK(picked_chip(*state) == QStringLiteral("TH1"));
 
     // A title added is picked, and the well shows the verses.
     REQUIRE(QMetaObject::invokeMethod(state, "addTitleChip"));
     CHECK_FALSE(state->property("showingThemes").toBool());
-    CHECK(picked_chip() == QStringLiteral("T1"));
+    CHECK(picked_chip(*state) == QStringLiteral("T1"));
 
     // The last change taken out while picked: the verses again.
     run("selectOrderChip", 0);
@@ -562,13 +588,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     song.title = "Drops";
     song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
     song.verse_order = "v1 TH1 c1 TH1";
-    song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         nlohmann::json::array({{{"id", "a1"},
-                                 {"name", "Default"},
-                                 {"order", song.verse_order},
-                                 {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
+    song.theme_map = one_chip_theme_map(song.verse_order);
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
@@ -579,12 +599,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
     REQUIRE(title_order != nullptr);
     auto* chips = title_order->property("chips").value<QQuickItem*>();
     REQUIRE(chips != nullptr);
-    QQuickItem* repeater = nullptr;
-    for (QQuickItem* child : chips->childItems()) {
-        if (child->inherits("QQuickRepeater")) {
-            repeater = child;
-        }
-    }
+    QQuickItem* repeater = chip_repeater(*chips);
     REQUIRE(repeater != nullptr);
     QTest::qWait(20);
     const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
@@ -660,12 +675,7 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
     REQUIRE(title_order != nullptr);
     auto* chips = title_order->property("chips").value<QQuickItem*>();
     REQUIRE(chips != nullptr);
-    QQuickItem* repeater = nullptr;
-    for (QQuickItem* child : chips->childItems()) {
-        if (child->inherits("QQuickRepeater")) {
-            repeater = child;
-        }
-    }
+    QQuickItem* repeater = chip_repeater(*chips);
     REQUIRE(repeater != nullptr);
     QTest::qWait(20);
     REQUIRE(state->property("orderChips").toStringList().join(u' ')
@@ -726,13 +736,7 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
     song.title = "Moves";
     song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
     song.verse_order = "v1 TH1 c1 TH1";
-    song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         nlohmann::json::array({{{"id", "a1"},
-                                 {"name", "Default"},
-                                 {"order", song.verse_order},
-                                 {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
+    song.theme_map = one_chip_theme_map(song.verse_order);
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
