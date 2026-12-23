@@ -70,11 +70,6 @@ constexpr HeadingWord k_heading_words[] = {
     return marker ? util::trim_view(s.substr(0, space)) : s;
 }
 
-[[nodiscard]] bool starts_with(std::string_view s, std::string_view prefix)
-{
-    return s.substr(0, prefix.size()) == prefix;
-}
-
 /// A word of a chord line that is a chord: a chord name, or "N.C.".
 [[nodiscard]] bool is_chord_token(std::string_view t)
 {
@@ -385,7 +380,7 @@ std::vector<std::string> split_names(std::string_view text, bool commas)
             continue;
         }
         const auto rest = text.substr(i);
-        if (starts_with(rest, " & ")) {
+        if (rest.starts_with(" & ")) {
             take();
             i += 3;
             continue;
@@ -412,7 +407,7 @@ namespace {
 [[nodiscard]] bool is_copyright_line(std::string_view line)
 {
     const auto t = util::trim_view(line);
-    return starts_with(t, "©") || util::starts_with_ci(t, "(c)") || util::starts_with_ci(t, "copyright");
+    return t.starts_with("©") || util::starts_with_ci(t, "(c)") || util::starts_with_ci(t, "copyright");
 }
 
 /// The terms of use, a licence number or a link: not the song's.
@@ -456,13 +451,7 @@ CcliFooter read_ccli_footer(const std::vector<std::string_view>& lines)
         }
         if (is_ccli_song_line(line) || (util::starts_with_ci(line, "CCLI") && !is_terms_line(line))) {
             in_copyright = false;
-            std::string digits;
-            for (const char ch : line) {
-                if (util::is_digit(ch)) {
-                    digits.push_back(ch);
-                }
-            }
-            out.ccli_number = digits;
+            out.ccli_number = util::digits_in(line);
             continue;
         }
         if (is_terms_line(line)) {

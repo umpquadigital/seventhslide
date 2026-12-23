@@ -54,49 +54,35 @@ public:
             names.push_back(std::move(name));
         };
         if (!style.color.empty()) {
-            model::TextStyle only;
-            only.color = style.color;
             std::string name = "color-";
             for (const char ch : style.color) {
                 if (util::is_alnum(ch)) {
                     name.push_back(util::to_lower(ch));
                 }
             }
-            use(std::move(name), only);
+            use(std::move(name), {.color = style.color});
         }
         if (!style.font_family.empty()) {
-            model::TextStyle only;
-            only.font_family = style.font_family;
             auto [it, added] = fonts_.try_emplace(style.font_family, fonts_.size() + 1);
-            use("font-" + std::to_string(it->second), only);
+            use("font-" + std::to_string(it->second), {.font_family = style.font_family});
         }
         if (style.size_pct != 100) {
-            model::TextStyle only;
-            only.size_pct = style.size_pct;
-            use("size-" + std::to_string(style.size_pct), only);
+            use("size-" + std::to_string(style.size_pct), {.size_pct = style.size_pct});
         }
         if (style.baseline_rise_pct != 0) {
-            model::TextStyle only;
-            only.baseline_rise_pct = style.baseline_rise_pct;
             use(style.baseline_rise_pct == model::k_super_rise_pct
                     ? std::string("super")
                     : "rise-" + std::to_string(style.baseline_rise_pct),
-                only);
+                {.baseline_rise_pct = style.baseline_rise_pct});
         }
         if (style.bold) {
-            model::TextStyle only;
-            only.bold = true;
-            use("b", only);
+            use("b", {.bold = true});
         }
         if (style.italic) {
-            model::TextStyle only;
-            only.italic = true;
-            use("i", only);
+            use("i", {.italic = true});
         }
         if (style.underline) {
-            model::TextStyle only;
-            only.underline = true;
-            use("u", only);
+            use("u", {.underline = true});
         }
         return names;
     }
@@ -173,9 +159,6 @@ void append_line(pugi::xml_node lines, std::string_view markup, bool first, Form
 /// or follow another element.
 void keep_inline(pugi::xml_node node)
 {
-    if (!node.first_child()) {
-        return;
-    }
     for (auto child = node.first_child(); child; child = child.next_sibling()) {
         if (child.type() != pugi::node_element) {
             continue;

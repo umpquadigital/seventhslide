@@ -134,6 +134,18 @@ namespace seventhslide::util {
     return true;
 }
 
+/// ``s``'s digits only, in order: "CCLI Song # 22025" is "22025".
+[[nodiscard]] inline std::string digits_in(std::string_view s)
+{
+    std::string out;
+    for (const char c : s) {
+        if (is_digit(c)) {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
 /// Case-insensitive substring test; an empty needle matches.
 [[nodiscard]] constexpr bool contains_ci(std::string_view hay, std::string_view needle) noexcept
 {

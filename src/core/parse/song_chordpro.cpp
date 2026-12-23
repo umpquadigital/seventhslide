@@ -14,6 +14,7 @@
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/song_sections.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
@@ -320,9 +321,8 @@ private:
     {
         model::Song& song = imported_.song;
         for (auto& name : split_names(value, true)) {
-            const auto match = std::find_if(song.authors.begin(), song.authors.end(),
-                                            [&](const model::Author& a) { return a.name == name; });
-            model::Author& author = match != song.authors.end() ? *match : song.authors.emplace_back(std::move(name));
+            auto* const known = util::find_by(song.authors, name, &model::Author::name);
+            model::Author& author = known != nullptr ? *known : song.authors.emplace_back(std::move(name));
             if (!role.empty()) {
                 author.add_role(model::AuthorRole{std::string(role), {}});
             }

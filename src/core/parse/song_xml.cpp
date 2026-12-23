@@ -8,6 +8,7 @@
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/find.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <pugixml.hpp>
@@ -250,18 +251,9 @@ void collect_by_local_name(pugi::xml_node root,
 [[nodiscard]] pugi::xml_node find_first_local(pugi::xml_node root,
                                               std::string_view want)
 {
-    if (local_name_is(root, want)) {
-        return root;
-    }
-    for (pugi::xml_node n = root.first_child(); n; n = n.next_sibling()) {
-        if (n.type() != pugi::node_element) {
-            continue;
-        }
-        if (auto hit = find_first_local(n, want)) {
-            return hit;
-        }
-    }
-    return {};
+    return local_name_is(root, want)
+               ? root
+               : root.find_node([&](pugi::xml_node n) { return local_name_is(n, want); });
 }
 
 [[nodiscard]] std::string find_text_local(pugi::xml_node root,
@@ -581,9 +573,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     std::vector<std::string> lyric_notes;
     if (!verse_nodes.empty()) {
         for (auto v : verse_nodes) {
-            const char* raw_name = v.attribute("name").value();
-            const std::string vname = raw_name && *raw_name ? raw_name : "Misc";
-            const auto label = verse_label(vname);
+            const auto label = verse_label(v.attribute("name").value());
             std::vector<std::string> notes;
             auto block = build_block_text(v, formats, notes);
             if (!block.empty()) {
@@ -651,12 +641,8 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
                     role.lang = lang;
                 }
             }
-            const auto match = std::find_if(
-                song.authors.begin(), song.authors.end(),
-                [&name](const model::Author& existing) { return existing.name == name; });
-            model::Author& target = match != song.authors.end()
-                                        ? *match
-                                        : song.authors.emplace_back(std::move(name));
+            auto* const known = util::find_by(song.authors, name, &model::Author::name);
+            model::Author& target = known != nullptr ? *known : song.authors.emplace_back(std::move(name));
             for (auto& role : roles) {
                 target.add_role(std::move(role));
             }

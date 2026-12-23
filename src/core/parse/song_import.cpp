@@ -5,6 +5,7 @@
 
 #include "song_readers.hpp"
 
+#include <seventhslide/model/static_media.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
@@ -33,8 +34,7 @@ constexpr std::uintmax_t k_max_song_file_bytes = 64 * 1024 * 1024;
 
 [[nodiscard]] std::string extension_of(std::string_view name)
 {
-    const auto slash = name.find_last_of("/\\");
-    const auto leaf = slash == std::string_view::npos ? name : name.substr(slash + 1);
+    const auto leaf = model::media_basename(name);
     const auto dot = leaf.rfind('.');
     if (dot == std::string_view::npos || dot == 0) {
         return {};
@@ -44,8 +44,7 @@ constexpr std::uintmax_t k_max_song_file_bytes = 64 * 1024 * 1024;
 
 [[nodiscard]] std::string stem_of(std::string_view name)
 {
-    const auto slash = name.find_last_of("/\\");
-    auto leaf = slash == std::string_view::npos ? name : name.substr(slash + 1);
+    auto leaf = model::media_basename(name);
     const auto dot = leaf.rfind('.');
     if (dot != std::string_view::npos && dot > 0) {
         leaf = leaf.substr(0, dot);
@@ -209,8 +208,7 @@ void take_leading_key_marker(ImportedSong& imported)
 /// Bytes that are not text: a NUL where no UTF-16 byte order mark explains it.
 [[nodiscard]] bool looks_binary(std::string_view bytes)
 {
-    if (bytes.size() >= 2
-        && ((bytes[0] == '\xFF' && bytes[1] == '\xFE') || (bytes[0] == '\xFE' && bytes[1] == '\xFF'))) {
+    if (bytes.starts_with("\xFF\xFE") || bytes.starts_with("\xFE\xFF")) {
         return false;
     }
     return bytes.substr(0, 8192).find('\0') != std::string_view::npos;
