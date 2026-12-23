@@ -158,22 +158,21 @@ FontStore::Added FontStore::add_checked(const Checked& checked, bool keep_occupi
         std::vector<db::LibraryFont> faces;
         db::Transaction tx(db_);
         for (const auto& row : checked.rows) {
-            if (keep_occupied && !fonts_.get(row.filename)) {
-                const auto family = fonts_.list_family(row.family);
-                const bool occupied = std::ranges::any_of(family, [&](const db::LibraryFont& other) {
-                    return other.filename != row.filename && other.bold == row.bold && other.italic == row.italic;
-                });
-                if (occupied) {
-                    added.kept.push_back(row.display_name);
-                    left_out.insert(row.filename);
-                    continue;
-                }
+            // Another face of the family in this one's slot.
+            const auto same_slot = [&row](const db::LibraryFont& other) {
+                return other.filename != row.filename && other.bold == row.bold
+                       && other.italic == row.italic;
+            };
+            if (keep_occupied && !fonts_.get(row.filename)
+                && std::ranges::any_of(fonts_.list_family(row.family), same_slot)) {
+                added.kept.push_back(row.display_name);
+                left_out.insert(row.filename);
+                continue;
             }
             faces.push_back(row);
             already += fonts_.get(row.filename) ? 1 : 0;
             for (const auto& other : fonts_.list_family(row.family)) {
-                if (other.filename != row.filename && other.bold == row.bold
-                    && other.italic == row.italic) {
+                if (same_slot(other)) {
                     fonts_.remove(other.filename);
                     gone.insert(other.filename);
                 }
