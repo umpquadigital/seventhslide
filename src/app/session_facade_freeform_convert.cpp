@@ -18,7 +18,6 @@
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/schema.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/scene/chrome_text.hpp>

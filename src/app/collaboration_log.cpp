@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QLocale>
 #include <QPointer>
 #include <QStringList>

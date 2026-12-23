@@ -10,9 +10,7 @@
 #include "session_bound_item.hpp"
 
 #include <QtQml/qqmlregistration.h>
-#include <QColor>
 #include <QString>
-#include <QVariant>
 #include <QVariantMap>
 
 namespace seventhslide::app {

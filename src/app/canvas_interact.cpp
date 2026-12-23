@@ -5,7 +5,6 @@
 #include <seventhslide/canvas/interact.hpp>
 #include <seventhslide/canvas/layout.hpp>
 
-#include <QCursor>
 #include <QStringList>
 
 #include <vector>

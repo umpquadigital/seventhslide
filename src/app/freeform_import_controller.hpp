@@ -29,12 +29,9 @@
 #include <QString>
 #include <QStringList>
 #include <QThreadPool>
-#include <QVariant>
-#include <QVariantList>
 #include <QVariantMap>
 
 #include <atomic>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>

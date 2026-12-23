@@ -20,13 +20,10 @@
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
-#include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/still_frames.hpp>
-#include <seventhslide/theme/song_theme_pack.hpp>
-#include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_copy.hpp>
 #include <seventhslide/util/file_name.hpp>

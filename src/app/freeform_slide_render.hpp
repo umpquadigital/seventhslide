@@ -14,7 +14,6 @@
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 
-#include <QImage>
 #include <QSize>
 
 #include <string>

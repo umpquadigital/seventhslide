@@ -13,7 +13,6 @@
 #include <QVariant>
 #include <QVariantMap>
 
-#include <string>
 #include <vector>
 
 namespace seventhslide::freeform {

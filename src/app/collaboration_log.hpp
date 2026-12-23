@@ -25,7 +25,6 @@
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QByteArray>
-#include <QDateTime>
 #include <QHash>
 #include <QString>
 #include <QThreadPool>

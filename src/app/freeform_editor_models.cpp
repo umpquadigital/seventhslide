@@ -13,7 +13,6 @@
 #include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 
-#include <QStringList>
 #include <QUrl>
 
 #include <algorithm>

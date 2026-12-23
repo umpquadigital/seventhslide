@@ -32,7 +32,6 @@
 #include <QCryptographicHash>
 #include <QThread>
 #include <QUrl>
-#include <QVariant>
 #include <QVariantList>
 
 #include <algorithm>
