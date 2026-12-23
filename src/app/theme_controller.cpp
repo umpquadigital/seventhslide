@@ -389,17 +389,14 @@ try {
     }
     const bool bg = *parsed == theme::ThemeKind::Bg;
     const auto id = theme_id.toStdString();
-    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
-        // Not saved: the theme is as it was, and keeps the files it named;
-        // those just made for it go.
-        if (const auto* t = bg ? theme::find_theme(*oc, *parsed, id) : nullptr) {
-            theme::prune_unused_theme_assets(*t, library_.media_root());
-        }
-        return why;
-    }
-    // Saved: the files it no longer names can go.
+    auto why = save_or_put_back(*oc, std::move(before));
+    // The files the theme does not name can go: saved, those it named before;
+    // not saved and put back, those just made for it.
     if (const auto* t = bg ? theme::find_theme(*oc, *parsed, id) : nullptr) {
         theme::prune_unused_theme_assets(*t, library_.media_root());
+    }
+    if (!why.isEmpty()) {
+        return why;
     }
     emit outputsEdited();
     library_changed();
