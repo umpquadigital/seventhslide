@@ -9,8 +9,8 @@
 // live source the program names (``signage_sources``); and the Sends to each
 // machine, in ``signage_sends`` (``signage/send.hpp`` seals and reads them).
 //
-// Every setting is written alone, to its own column, so two computers each
-// changing a different one keep both changes when they sync. A program's
+// A setting that changes is written alone, to its own column, so two computers
+// each changing a different one keep both changes when they sync. A program's
 // outputs are saved row by row: a row's uid is its output's id, so an
 // output keeps its row however the list is edited. Entries are kept in the
 // order the operator sets (``list_order.hpp``).
@@ -78,7 +78,8 @@ public:
     /// id must be a program output id (``model::is_program_output_id``) no
     /// output has yet. Returns it as stored.
     [[nodiscard]] model::SignageProgram create_program(model::SignageProgram program);
-    /// In the operator's order.
+    /// In the order they were made. Programs made on computers that had not
+    /// synced can stand either way round, the same on every computer.
     [[nodiscard]] std::vector<SignageProgramRow> list_programs();
     /// The whole program: its settings, outputs and entries.
     [[nodiscard]] std::optional<model::SignageProgram> get_program(std::int64_t id);
@@ -86,8 +87,6 @@ public:
     [[nodiscard]] std::optional<model::SignageProgram> program_settings(std::int64_t id);
     /// Takes its outputs and entries with it.
     bool delete_program(std::int64_t id);
-    /// Put the programs in the order of ``ordered_ids``, which lists every one.
-    void reorder_programs(const std::vector<std::int64_t>& ordered_ids);
 
     void rename_program(std::int64_t id, std::string_view name);
     /// An IANA name, as given.
@@ -99,7 +98,6 @@ public:
                     model::StackTypeDefaults type_defaults);
     /// Each stack's Loop, by stack id.
     void set_stack_loops(std::int64_t id, const std::map<std::string, bool, std::less<>>& loops);
-    void set_theme_priority(std::int64_t id, std::vector<std::string> priority);
     void set_mix(std::int64_t id, const library::LibraryMix& mix);
     void set_auto_send(std::int64_t id, bool on);
     /// The programs whose changes are sent by themselves, by uid.

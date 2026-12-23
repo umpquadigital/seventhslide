@@ -35,7 +35,7 @@ class ProgramsController : public QObject {
     QML_UNCREATABLE("The open library has its programs: session.programs")
 
     /// ``[{id, name, timeZone, autoSend, createdAt, itemCount}]`` in the
-    /// operator's order: ``itemCount`` the entries of its schedule.
+    /// order they were made: ``itemCount`` the entries of its schedule.
     Q_PROPERTY(QVariantList all READ programs NOTIFY programsChanged)
     /// Programs can be made and changed here: a library is open and this
     /// computer may write it.
