@@ -573,7 +573,6 @@ void StackRuntime::set_scene_extras(scene::SceneExtras extras)
 void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
 {
     if (!keep_position) {
-        ++content_run_;
         arrival_ = next_id();
     }
     const int cursor = player_.line_cursor();
@@ -875,7 +874,7 @@ std::vector<scene::SceneObjectVideo> StackRuntime::object_videos() const
                 listed->merge(video);
                 continue;
             }
-            video.run = (content_run_ << 32) | static_cast<std::uint32_t>(nav->index);
+            video.run = (arrival_ << 32) | static_cast<std::uint32_t>(nav->index);
             out.push_back(std::move(video));
         }
     }

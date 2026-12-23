@@ -323,8 +323,6 @@ private:
     build::SlideBuildResult last_build_;
     bool has_build_ = false;
     std::uint64_t build_id_ = 0;
-    /// Bumped by each build of new content (not a refresh of what is live).
-    std::uint64_t content_run_ = 0;
     /// What ``arrival`` names.
     std::uint64_t arrival_ = 0;
     scene::SceneExtras scene_extras_;
