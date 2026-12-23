@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
+#include <type_traits>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -28,11 +29,10 @@ namespace {
 
 #if defined(_WIN32)
 using LibHandle = HMODULE;
-constexpr LibHandle k_null_handle = nullptr;
 #else
 using LibHandle = void*;
-constexpr LibHandle k_null_handle = nullptr;
 #endif
+constexpr LibHandle k_null_handle = nullptr;
 
 /// Env vars the NDI installers set, newest first.
 const char* const k_runtime_env_vars[] = {
@@ -157,9 +157,6 @@ const char* const k_runtime_env_vars[] = {
 
 void close_library(LibHandle handle)
 {
-    if (handle == k_null_handle) {
-        return;
-    }
 #if defined(_WIN32)
     ::FreeLibrary(handle);
 #else
@@ -284,51 +281,35 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
 /// missing, which means this is not a library we can drive.
 [[nodiscard]] bool bind_api(LibHandle handle, ndi::Api* api)
 {
-    api->initialize = resolve<bool (*)()>(handle, "NDIlib_initialize");
-    api->destroy = resolve<void (*)()>(handle, "NDIlib_destroy");
-    api->version = resolve<const char* (*)()>(handle, "NDIlib_version");
-    api->is_supported_CPU = resolve<bool (*)()>(handle, "NDIlib_is_supported_CPU");
-    api->send_create =
-        resolve<ndi::send_instance_t (*)(const ndi::send_create_t*)>(handle, "NDIlib_send_create");
-    api->send_destroy =
-        resolve<void (*)(ndi::send_instance_t)>(handle, "NDIlib_send_destroy");
-    api->send_send_video_async_v2 =
-        resolve<void (*)(ndi::send_instance_t, const ndi::video_frame_v2_t*)>(
-            handle, "NDIlib_send_send_video_async_v2");
+    const auto load = [handle](auto& entry, const char* name) {
+        entry = resolve<std::remove_reference_t<decltype(entry)>>(handle, name);
+    };
+    load(api->initialize, "NDIlib_initialize");
+    load(api->destroy, "NDIlib_destroy");
+    load(api->version, "NDIlib_version");
+    load(api->is_supported_CPU, "NDIlib_is_supported_CPU");
+    load(api->send_create, "NDIlib_send_create");
+    load(api->send_destroy, "NDIlib_send_destroy");
+    load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2");
 
     // Optional: present since NDI 3, but nullptr-checked at the call sites so a
     // stripped build still streams video.
-    api->send_get_no_connections =
-        resolve<int (*)(ndi::send_instance_t, std::uint32_t)>(
-            handle, "NDIlib_send_get_no_connections");
-    api->send_get_tally =
-        resolve<bool (*)(ndi::send_instance_t, ndi::tally_t*, std::uint32_t)>(
-            handle, "NDIlib_send_get_tally");
+    load(api->send_get_no_connections, "NDIlib_send_get_no_connections");
+    load(api->send_get_tally, "NDIlib_send_get_tally");
 
     // Optional: without it the destination streams pictures only.
-    api->send_send_audio_v3 =
-        resolve<void (*)(ndi::send_instance_t, const ndi::audio_frame_v3_t*)>(
-            handle, "NDIlib_send_send_audio_v3");
+    load(api->send_send_audio_v3, "NDIlib_send_send_audio_v3");
 
     // Optional, all together: finding and receiving sources (live sources).
     // A runtime without them still sends.
-    api->find_create_v2 = resolve<ndi::find_instance_t (*)(const ndi::find_create_t*)>(
-        handle, "NDIlib_find_create_v2");
-    api->find_destroy = resolve<void (*)(ndi::find_instance_t)>(handle, "NDIlib_find_destroy");
-    api->find_get_current_sources =
-        resolve<const ndi::source_t* (*)(ndi::find_instance_t, std::uint32_t*)>(
-            handle, "NDIlib_find_get_current_sources");
-    api->recv_create_v3 = resolve<ndi::recv_instance_t (*)(const ndi::recv_create_v3_t*)>(
-        handle, "NDIlib_recv_create_v3");
-    api->recv_destroy = resolve<void (*)(ndi::recv_instance_t)>(handle, "NDIlib_recv_destroy");
-    api->recv_capture_v3 =
-        resolve<std::int32_t (*)(ndi::recv_instance_t, ndi::video_frame_v2_t*,
-                                 ndi::audio_frame_v3_t*, ndi::metadata_frame_t*, std::uint32_t)>(
-            handle, "NDIlib_recv_capture_v3");
-    api->recv_free_video_v2 = resolve<void (*)(ndi::recv_instance_t, const ndi::video_frame_v2_t*)>(
-        handle, "NDIlib_recv_free_video_v2");
-    api->recv_free_audio_v3 = resolve<void (*)(ndi::recv_instance_t, const ndi::audio_frame_v3_t*)>(
-        handle, "NDIlib_recv_free_audio_v3");
+    load(api->find_create_v2, "NDIlib_find_create_v2");
+    load(api->find_destroy, "NDIlib_find_destroy");
+    load(api->find_get_current_sources, "NDIlib_find_get_current_sources");
+    load(api->recv_create_v3, "NDIlib_recv_create_v3");
+    load(api->recv_destroy, "NDIlib_recv_destroy");
+    load(api->recv_capture_v3, "NDIlib_recv_capture_v3");
+    load(api->recv_free_video_v2, "NDIlib_recv_free_video_v2");
+    load(api->recv_free_audio_v3, "NDIlib_recv_free_audio_v3");
 
     return api->initialize != nullptr && api->destroy != nullptr && api->version != nullptr
            && api->is_supported_CPU != nullptr && api->send_create != nullptr
@@ -377,27 +358,30 @@ void ensure_probed()
     }
 }
 
+/// ``field`` of the runtime, once looked for.
+template <class T>
+[[nodiscard]] T probed(T Runtime::*field)
+{
+    ensure_probed();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_runtime.*field;
+}
+
 }  // namespace
 
 bool ndi_runtime_available()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.available;
+    return probed(&Runtime::available);
 }
 
 QString ndi_runtime_version()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.version;
+    return probed(&Runtime::version);
 }
 
 QString ndi_runtime_path()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.path;
+    return probed(&Runtime::path);
 }
 
 QStringList ndi_runtime_candidates()
@@ -463,11 +447,7 @@ const ndi::Api* ndi_api()
 
 QString ndi_missing_message()
 {
-#if defined(_WIN32)
-    return QStringLiteral(
-        "NDI runtime not found. Install the free NDI Tools (or the NDI SDK) from "
-        "ndi.video, then reopen this dialog. SeventhSlide does not bundle NDI.");
-#elif defined(__APPLE__)
+#if defined(_WIN32) || defined(__APPLE__)
     return QStringLiteral(
         "NDI runtime not found. Install the free NDI Tools (or the NDI SDK) from "
         "ndi.video, then reopen this dialog. SeventhSlide does not bundle NDI.");
