@@ -70,6 +70,15 @@ BibleChunkPlan plan_of(int chapter,
     return plan;
 }
 
+std::vector<const ResolvedTheme*> pointers_to(const std::vector<ResolvedTheme>& themes)
+{
+    std::vector<const ResolvedTheme*> out;
+    for (const auto& theme : themes) {
+        out.push_back(&theme);
+    }
+    return out;
+}
+
 std::vector<std::string> slide_texts(const BibleOutputSlides& built)
 {
     std::vector<std::string> out;
@@ -89,18 +98,14 @@ TEST_CASE("chunk_bible_verse matches the golden fixture", "[layout][bible]")
     for (const auto& c : doc.at("chunk_verse")) {
         INFO(c.at("id").get<std::string>());
         std::vector<ResolvedTheme> ocs;
-        std::vector<const ResolvedTheme*> ptrs;
         for (const auto& g : c.at("outputs")) {
             ocs.push_back(theme_from_geom(g));
-        }
-        for (const auto& oc : ocs) {
-            ptrs.push_back(&oc);
         }
         const auto chunks = chunk_bible_verse(
             c.at("chapter").get<int>(),
             c.at("v").get<int>(),
             c.at("text").get<std::string>(),
-            ptrs,
+            pointers_to(ocs),
             measurer);
         REQUIRE(chunks == c.at("chunks").get<std::vector<std::string>>());
     }
@@ -114,26 +119,15 @@ TEST_CASE("build_bible_slides_for_output matches the golden fixture", "[layout][
     for (const auto& c : doc.at("build_slides")) {
         INFO(c.at("id").get<std::string>());
         ResolvedTheme oc = theme_from_geom(c.at("oc"), c.at("show_verse_numbers").get<bool>());
-        BibleChunkPlan plan;
-        plan.chapter = c.at("chapter").get<int>();
+        std::vector<std::pair<int, std::vector<std::string>>> verses;
         for (const auto& vc : c.at("verse_chunks")) {
-            BibleVerseChunks v;
-            v.verse_num = vc.at("verse_num").get<int>();
-            v.chunks = vc.at("chunks").get<std::vector<std::string>>();
-            for (const auto& chunk : v.chunks) {
-                plan.plain_lines.push_back(chunk);
-                plan.line_labels.push_back(
-                    std::to_string(plan.chapter) + ':' + std::to_string(v.verse_num));
-            }
-            plan.verses.push_back(std::move(v));
+            verses.emplace_back(vc.at("verse_num").get<int>(),
+                                vc.at("chunks").get<std::vector<std::string>>());
         }
 
-        const auto built = build_bible_slides_for_output(oc, plan, measurer);
-        std::vector<std::string> slides;
-        for (const auto& s : built.slides) {
-            slides.push_back(s.text);
-        }
-        REQUIRE(slides == c.at("slides").get<std::vector<std::string>>());
+        const auto built = build_bible_slides_for_output(
+            oc, plan_of(c.at("chapter").get<int>(), verses), measurer);
+        REQUIRE(slide_texts(built) == c.at("slides").get<std::vector<std::string>>());
         REQUIRE(built.line_to_slide == c.at("line_to_slide").get<std::vector<int>>());
     }
 }
@@ -149,10 +143,6 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
         for (const auto& g : c.at("outputs")) {
             ocs.push_back(theme_from_geom(g));
         }
-        std::vector<const ResolvedTheme*> ptrs;
-        for (const auto& oc : ocs) {
-            ptrs.push_back(&oc);
-        }
         std::vector<BibleVerseInput> verses;
         for (const auto& v : c.at("verses")) {
             verses.push_back(BibleVerseInput{
@@ -162,7 +152,7 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
         }
 
         const auto plan = plan_bible_chunks(
-            c.at("chapter").get<int>(), verses, ptrs, measurer);
+            c.at("chapter").get<int>(), verses, pointers_to(ocs), measurer);
         REQUIRE(plan.plain_lines == c.at("plain_lines").get<std::vector<std::string>>());
         REQUIRE(plan.line_labels == c.at("line_labels").get<std::vector<std::string>>());
         REQUIRE(plan.verses.size() == c.at("verse_chunks").size());
@@ -174,11 +164,7 @@ TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
         ResolvedTheme oc = ocs.front();
         oc.bible.show_verse_numbers = false;
         const auto built = build_bible_slides_for_output(oc, plan, measurer);
-        std::vector<std::string> slides;
-        for (const auto& s : built.slides) {
-            slides.push_back(s.text);
-        }
-        REQUIRE(slides == c.at("slides").get<std::vector<std::string>>());
+        REQUIRE(slide_texts(built) == c.at("slides").get<std::vector<std::string>>());
         REQUIRE(built.line_to_slide == c.at("line_to_slide").get<std::vector<int>>());
     }
 }
