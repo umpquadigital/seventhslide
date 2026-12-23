@@ -121,11 +121,8 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
                 == oracle.at("player").at("all_line_labels").get<std::vector<std::string>>());
 
         const auto& rt = built.outputs[0];
+        REQUIRE(rt.slide_count() == oracle.at("outputs").at(0).at("slide_count").get<int>());
         const auto serialized = serialize_output_layout(
-            in.outputs[0].name,
-            in.outputs[0].canvas_width,
-            in.outputs[0].canvas_height,
-            rt.theme,
             rt.layout,
             overlay_nonempty_flags(rt),
             bg_override_present_flags(rt),

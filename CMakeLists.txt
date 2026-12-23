@@ -116,7 +116,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SEVENTHSLIDE_BUILD_TESTS "Build Catch2 unit tests" ON)
 option(SEVENTHSLIDE_BUILD_APP "Build the Qt/QML application" ON)
-option(SEVENTHSLIDE_BUILD_TOOLS "Build developer CLI tools (layout dump, render smoke, render song)" OFF)
 # Developer-only: compile-time check that our hand-written NDI ABI shim matches
 # the real SDK headers. Requires the NDI SDK; never needed for a normal build.
 option(SEVENTHSLIDE_NDI_VERIFY_ABI "Verify the NDI ABI shim against the NDI SDK headers" OFF)
@@ -237,9 +236,9 @@ if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
     add_subdirectory(src/server)
 endif()
 
-# The Audio Mixer's engine - app, tests, and tools (the render library's
+# The Audio Mixer's engine - app and tests (the render library's
 # destinations carry its sound). miniaudio is vendored.
-if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS OR SEVENTHSLIDE_BUILD_TOOLS)
+if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
     add_subdirectory(third_party/miniaudio)
     add_subdirectory(src/audio)
     # Live streams sent out (SRT): the render library's SRT destinations.
@@ -287,18 +286,9 @@ if(SEVENTHSLIDE_BUILD_APP)
     )
 endif()
 
-# Shared by tests and developer tools; never part of the app.
-if(SEVENTHSLIDE_BUILD_TESTS OR SEVENTHSLIDE_BUILD_TOOLS)
-    add_subdirectory(src/devsupport)
-endif()
-
-if(SEVENTHSLIDE_BUILD_TOOLS)
-    add_subdirectory(src/tools/layout_dump)
-    add_subdirectory(src/tools/render_smoke)
-    add_subdirectory(src/tools/render_song)
-endif()
-
 if(SEVENTHSLIDE_BUILD_TESTS)
+    # Shared by the tests; never part of the app.
+    add_subdirectory(src/devsupport)
     enable_testing()
     add_subdirectory(tests)
 endif()

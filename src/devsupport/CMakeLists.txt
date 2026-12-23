@@ -1,6 +1,6 @@
-# seventhslide_devsupport - what tests and developer tools share and the app
-# does not ship: the flat style keys fixtures describe looks with, and the
-# layout dump compared against the oracle fixtures.
+# seventhslide_devsupport - what the tests share and the app does not ship:
+# the flat style keys fixtures describe looks with, and the layout dump
+# compared against the oracle fixtures.
 
 add_library(seventhslide_devsupport STATIC
     flat_style.cpp
