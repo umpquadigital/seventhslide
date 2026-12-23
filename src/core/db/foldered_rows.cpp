@@ -8,8 +8,8 @@
 
 namespace seventhslide::db {
 
-FolderedRows::FolderedRows(Database& db, std::string_view table, std::string_view folder_table,
-                           std::string_view noun)
+FolderedRepository::FolderedRepository(Database& db, std::string_view table,
+                                       std::string_view folder_table, std::string_view noun)
     : db_(db)
     , table_(table)
     , folder_table_(folder_table)
@@ -17,7 +17,7 @@ FolderedRows::FolderedRows(Database& db, std::string_view table, std::string_vie
 {
 }
 
-std::unordered_map<std::int64_t, int> FolderedRows::counts() const
+std::unordered_map<std::int64_t, int> FolderedRepository::folder_item_counts()
 {
     auto q = exec(db_,
                   QStringLiteral("SELECT folder_id, COUNT(*) FROM %1 "
@@ -31,28 +31,29 @@ std::unordered_map<std::int64_t, int> FolderedRows::counts() const
     return out;
 }
 
-bool FolderedRows::move(std::int64_t id, std::optional<std::int64_t> folder)
+bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
 {
-    const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder});
+    const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});
     auto q = exec(db_,
                   QStringLiteral("UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?")
                       .arg(sql_text(table_)),
-                  {sql_id(folder), static_cast<qint64>(sort_order), static_cast<qint64>(id)},
+                  {sql_id(folder_id), static_cast<qint64>(sort_order), static_cast<qint64>(id)},
                   "move " + noun_);
     return q.numRowsAffected() > 0;
 }
 
-int FolderedRows::move_all(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder)
+int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
+                                   std::optional<std::int64_t> folder_id)
 {
     Transaction tx(db_);
-    NextOrder next(db_, {table_, "sort_order", "folder_id", folder});
+    NextOrder next(db_, {table_, "sort_order", "folder_id", folder_id});
     auto update = prepare(db_,
                           QStringLiteral("UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?")
                               .arg(sql_text(table_)),
                           "move " + noun_);
     int moved = 0;
     for (const auto id : ids) {
-        exec(update, {sql_id(folder), static_cast<qint64>(next()), static_cast<qint64>(id)},
+        exec(update, {sql_id(folder_id), static_cast<qint64>(next()), static_cast<qint64>(id)},
              "move " + noun_);
         moved += update.numRowsAffected() > 0 ? 1 : 0;
     }
@@ -60,28 +61,29 @@ int FolderedRows::move_all(const std::vector<std::int64_t>& ids, std::optional<s
     return moved;
 }
 
-void FolderedRows::reorder(std::optional<std::int64_t> folder, const std::vector<std::int64_t>& ids)
+void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
+                                       const std::vector<std::int64_t>& ordered_ids)
 {
-    reorder_rows(db_, {table_, "sort_order", "folder_id", folder}, ids);
+    reorder_rows(db_, {table_, "sort_order", "folder_id", folder_id}, ordered_ids);
 }
 
-bool FolderedRows::remove(std::int64_t id)
+bool FolderedRepository::remove_item(std::int64_t id)
 {
     auto q = exec(db_, QStringLiteral("DELETE FROM %1 WHERE id = ?").arg(sql_text(table_)),
                   {static_cast<qint64>(id)}, "remove " + noun_);
     return q.numRowsAffected() > 0;
 }
 
-std::vector<std::int64_t> FolderedRows::delete_folder_tree(std::int64_t id)
+std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id)
 {
-    FolderTree tree(db_, folder_table_);
+    auto tree = folders();
     Transaction tx(db_);
-    const QString folders = id_in_list(tree.subtree_ids(id));
+    const QString within = id_in_list(tree.subtree_ids(id));
     std::vector<std::int64_t> ids;
     {
         auto q = exec(db_,
                       QStringLiteral("SELECT id FROM %1 WHERE folder_id IN %2")
-                          .arg(sql_text(table_), folders),
+                          .arg(sql_text(table_), within),
                       {}, "list the " + noun_ + "s of a folder");
         while (q.next()) {
             ids.push_back(q.value(0).toLongLong());
@@ -89,62 +91,16 @@ std::vector<std::int64_t> FolderedRows::delete_folder_tree(std::int64_t id)
     }
     // Rows before folders: ``folder_id`` is ON DELETE SET NULL, so dropping
     // the folders first would strand their rows at the root.
-    exec(db_, QStringLiteral("DELETE FROM %1 WHERE folder_id IN %2").arg(sql_text(table_), folders),
+    exec(db_, QStringLiteral("DELETE FROM %1 WHERE folder_id IN %2").arg(sql_text(table_), within),
          {}, "delete the " + noun_ + "s of a folder");
     (void)tree.remove(id);
     tx.commit();
     return ids;
 }
 
-FolderedRepository::FolderedRepository(Database& db, std::string_view table,
-                                       std::string_view folder_table, std::string_view noun)
-    : db_(db)
-    , table_(table)
-    , folder_table_(folder_table)
-    , noun_(noun)
-{
-}
-
 FolderTree FolderedRepository::folders() const
 {
     return FolderTree(db_, folder_table_);
-}
-
-FolderedRows FolderedRepository::rows() const
-{
-    return FolderedRows(db_, table_, folder_table_, noun_);
-}
-
-std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id)
-{
-    return rows().delete_folder_tree(id);
-}
-
-std::unordered_map<std::int64_t, int> FolderedRepository::folder_item_counts()
-{
-    return rows().counts();
-}
-
-bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
-{
-    return rows().move(id, folder_id);
-}
-
-int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
-                                   std::optional<std::int64_t> folder_id)
-{
-    return rows().move_all(ids, folder_id);
-}
-
-void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
-                                       const std::vector<std::int64_t>& ordered_ids)
-{
-    rows().reorder(folder_id, ordered_ids);
-}
-
-bool FolderedRepository::remove_item(std::int64_t id)
-{
-    return rows().remove(id);
 }
 
 }  // namespace seventhslide::db

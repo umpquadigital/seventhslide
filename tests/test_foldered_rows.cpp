@@ -1,4 +1,4 @@
-// Freeform items and web pages are filed alike (db::FolderedRows) and are
+// Freeform items and web pages are filed alike (db::FolderedRepository) and are
 // otherwise different things: one test body runs against both repositories,
 // and checks that filing a row never touches what it holds.
 
