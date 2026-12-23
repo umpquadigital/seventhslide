@@ -70,13 +70,19 @@ void set_type_defaults(Object& obj)
     obj.vertical_align = defaults.vertical_align;
 }
 
-/// A new indicator or clock: chrome one line high (its kind's type size),
-/// from x = 10 to the right edge of the reference canvas, at ``y``.
-[[nodiscard]] Object make_chrome_object(Document& doc, ObjectType type, double y)
+[[nodiscard]] Object new_object(Document& doc, ObjectType type)
 {
     Object obj;
     obj.id = alloc_id(doc, 'o');
     obj.type = type;
+    return obj;
+}
+
+/// A new indicator or clock: chrome one line high (its kind's type size),
+/// from x = 10 to the right edge of the reference canvas, at ``y``.
+[[nodiscard]] Object make_chrome_object(Document& doc, ObjectType type, double y)
+{
+    Object obj = new_object(doc, type);
     set_type_defaults(obj);
     obj.x = 10;
     obj.y = y;
@@ -113,9 +119,7 @@ const Object* find_object(const Document& doc, std::string_view output_id, int s
 
 Object make_text_object(Document& doc, geom::CanvasSize canvas)
 {
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Text;
+    Object obj = new_object(doc, ObjectType::Text);
     place_centered(obj, 0.84, 0.28);
     obj.y = geom::k_reference_canvas.height * 0.18;
     obj.font_size = 64;
@@ -126,9 +130,7 @@ Object make_text_object(Document& doc, geom::CanvasSize canvas)
 
 Object make_image_object(Document& doc, std::string filename, geom::CanvasSize canvas)
 {
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Image;
+    Object obj = new_object(doc, ObjectType::Image);
     obj.filename = std::move(filename);
     obj.object_fit = "contain";
     place_centered(obj, 0.42, 0.42);
@@ -137,9 +139,7 @@ Object make_image_object(Document& doc, std::string filename, geom::CanvasSize c
 
 Object make_video_object(Document& doc, std::string filename, geom::CanvasSize canvas)
 {
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Video;
+    Object obj = new_object(doc, ObjectType::Video);
     obj.filename = std::move(filename);
     obj.object_fit = "contain";
     // Half the reference canvas each way: 16:9, as most videos are.
@@ -149,9 +149,7 @@ Object make_video_object(Document& doc, std::string filename, geom::CanvasSize c
 
 Object make_table_object(Document& doc, int rows, int columns, geom::CanvasSize canvas)
 {
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Table;
+    Object obj = new_object(doc, ObjectType::Table);
     obj.table.rows = std::clamp(rows, 1, canvas::k_max_table_side);
     obj.table.columns = std::clamp(columns, 1, canvas::k_max_table_side);
     obj.table.cells.resize(static_cast<std::size_t>(obj.table.rows) * static_cast<std::size_t>(obj.table.columns));
@@ -247,9 +245,7 @@ Object make_drawn_object(Document& doc, std::vector<geom::PathPoint> points, boo
         top = std::min(top, pt.y);
         bottom = std::max(bottom, pt.y);
     }
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Shape;
+    Object obj = new_object(doc, ObjectType::Shape);
     obj.shape_kind = geom::ShapeKind::Drawn;
     obj.x = left;
     obj.y = top;
@@ -276,9 +272,7 @@ Object make_drawn_object(Document& doc, std::vector<geom::PathPoint> points, boo
 
 Object make_shape_object(Document& doc, geom::ShapeKind kind, geom::CanvasSize canvas)
 {
-    Object obj;
-    obj.id = alloc_id(doc, 'o');
-    obj.type = ObjectType::Shape;
+    Object obj = new_object(doc, ObjectType::Shape);
     obj.fill.color = k_default_shape_fill;
     obj.line.color = k_default_shape_stroke;
     obj.shape_kind = kind;
