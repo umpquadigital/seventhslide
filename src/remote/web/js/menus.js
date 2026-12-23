@@ -22,10 +22,9 @@ export function wireMenu(button, menu, { onOpen } = {}) {
   });
 }
 
-export function openMenu(menu) {
+function openMenu(menu) {
   closeMenu();
   const entry = menus.get(menu);
-  if (!entry) return;
   if (entry.onOpen) entry.onOpen();
   menu.classList.add('open');
   entry.button.classList.add('open');
