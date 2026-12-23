@@ -81,22 +81,14 @@ std::vector<model::WebPage> WebPageRepository::list_items_in_folder(
                                  "ORDER BY sort_order ASC, uid ASC")
                       .arg(k_columns),
                   {sql_id(folder_id)}, "list web pages");
-    std::vector<model::WebPage> out;
-    while (q.next()) {
-        out.push_back(page_from_row(q));
-    }
-    return out;
+    return rows_of(q, page_from_row);
 }
 
 std::vector<model::WebPage> WebPageRepository::all_items()
 {
     auto q = exec(db_, QStringLiteral("SELECT %1 FROM web_pages").arg(k_columns), {},
                   "list all web pages");
-    std::vector<model::WebPage> out;
-    while (q.next()) {
-        out.push_back(page_from_row(q));
-    }
-    return out;
+    return rows_of(q, page_from_row);
 }
 
 }  // namespace seventhslide::db

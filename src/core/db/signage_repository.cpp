@@ -171,13 +171,12 @@ std::vector<SignageProgramRow> SignageRepository::list_programs()
                                  "(SELECT COUNT(*) FROM signage_entries e WHERE e.program_id = p.id) "
                                  "FROM signage_programs p ORDER BY p.sort_order ASC, p.uid ASC"),
                   {}, "list programs");
-    std::vector<SignageProgramRow> out;
-    while (q.next()) {
-        out.push_back({q.value(0).toLongLong(), q.value(1).toString().toStdString(),
-                       q.value(2).toString().toStdString(), q.value(3).toString().toStdString(),
-                       q.value(4).toString().toStdString(), q.value(5).toBool(), q.value(6).toLongLong()});
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return SignageProgramRow{
+            row.value(0).toLongLong(), row.value(1).toString().toStdString(),
+            row.value(2).toString().toStdString(), row.value(3).toString().toStdString(),
+            row.value(4).toString().toStdString(), row.value(5).toBool(), row.value(6).toLongLong()};
+    });
 }
 
 std::optional<model::SignageProgram> SignageRepository::get_program(std::int64_t id)
@@ -486,11 +485,7 @@ std::vector<model::SignageEntry> SignageRepository::list_entries(std::int64_t pr
                       + QStringLiteral(" FROM signage_entries WHERE program_id = ? "
                                        "ORDER BY order_num ASC, uid ASC"),
                   {static_cast<qint64>(program_id)}, "list a program's entries");
-    std::vector<model::SignageEntry> out;
-    while (q.next()) {
-        out.push_back(entry_from_row(q));
-    }
-    return out;
+    return rows_of(q, entry_from_row);
 }
 
 std::vector<model::SignageMachine> SignageRepository::list_machines()
@@ -499,14 +494,13 @@ std::vector<model::SignageMachine> SignageRepository::list_machines()
                   QStringLiteral("SELECT machine_id, name, hardware, reported_at FROM signage_machines "
                                  "ORDER BY machine_id"),
                   {}, "list the signage machines");
-    std::vector<model::SignageMachine> out;
-    while (q.next()) {
-        out.push_back({q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-                       model::MachineHardware::from_json(
-                           parse_json_text(q.value(2).toString(), nlohmann::json::object())),
-                       q.value(3).toString().toStdString()});
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return model::SignageMachine{
+            row.value(0).toString().toStdString(), row.value(1).toString().toStdString(),
+            model::MachineHardware::from_json(
+                parse_json_text(row.value(2).toString(), nlohmann::json::object())),
+            row.value(3).toString().toStdString()};
+    });
 }
 
 std::optional<model::SignageMachine> SignageRepository::machine(std::string_view machine_id)

@@ -234,11 +234,7 @@ std::vector<model::Song> SongRepository::list_searchable(const std::set<std::str
 std::vector<std::int64_t> SongRepository::list_ids()
 {
     auto q = exec(db_, QStringLiteral("SELECT id FROM songs ORDER BY id"), {}, "list song ids");
-    std::vector<std::int64_t> out;
-    while (q.next()) {
-        out.push_back(q.value(0).toLongLong());
-    }
-    return out;
+    return rows_of(q, row_id);
 }
 
 bool SongRepository::remove(std::int64_t id)

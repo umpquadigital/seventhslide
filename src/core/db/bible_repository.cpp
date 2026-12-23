@@ -107,11 +107,7 @@ std::vector<model::Bible> BibleRepository::list_all()
     const QString sql = QStringLiteral("SELECT ") + k_bible_columns
                         + QStringLiteral(" FROM bibles ORDER BY name COLLATE NOCASE ASC");
     auto q = exec(db_, sql, {}, "list bibles");
-    std::vector<model::Bible> out;
-    while (q.next()) {
-        out.push_back(bible_from_row(q));
-    }
-    return out;
+    return rows_of(q, bible_from_row);
 }
 
 bool BibleRepository::remove(std::int64_t id)
@@ -158,10 +154,7 @@ std::vector<std::string> BibleRepository::list_books(std::int64_t bible_id)
         "SELECT book FROM verses WHERE bible_id = ? "
         "GROUP BY book ORDER BY MIN(id) ASC");
     auto q = exec(db_, sql, {static_cast<qint64>(bible_id)}, "list books");
-    std::vector<std::string> out;
-    while (q.next()) {
-        out.push_back(q.value(0).toString().toStdString());
-    }
+    auto out = rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
     books_.insert_or_assign(bible_id, out);
     return out;
 }
@@ -172,11 +165,7 @@ std::vector<int> BibleRepository::list_chapters(std::int64_t bible_id, std::stri
         "SELECT DISTINCT chapter FROM verses WHERE bible_id = ? AND book = ? "
         "ORDER BY chapter ASC");
     auto q = exec(db_, sql, {static_cast<qint64>(bible_id), sql_text(book)}, "list chapters");
-    std::vector<int> out;
-    while (q.next()) {
-        out.push_back(q.value(0).toInt());
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toInt(); });
 }
 
 std::vector<model::BibleVerse> BibleRepository::get_chapter(std::int64_t bible_id,

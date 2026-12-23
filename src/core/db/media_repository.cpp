@@ -172,11 +172,7 @@ std::vector<model::MediaFile> MediaRepository::list_files(MediaKind kind, bool v
                                      : "SELECT filename, display_name, library_visible FROM %1 "
                                        "ORDER BY display_name COLLATE NOCASE ASC"),
                   {}, "list media files");
-    std::vector<model::MediaFile> out;
-    while (q.next()) {
-        out.push_back(file_from(q));
-    }
-    return out;
+    return rows_of(q, file_from);
 }
 
 std::vector<FiledMediaFile> MediaRepository::list_folder_files(MediaKind kind,
@@ -190,11 +186,9 @@ std::vector<FiledMediaFile> MediaRepository::list_folder_files(MediaKind kind,
                                  "ORDER BY i.sort_order ASC, i.filename ASC")
                       .arg(QLatin1String(t.items), QLatin1String(t.files)),
                   {static_cast<qint64>(folder_id)}, "list a folder's files");
-    std::vector<FiledMediaFile> out;
-    while (q.next()) {
-        out.push_back({q.value(3).toLongLong(), file_from(q)});
-    }
-    return out;
+    return rows_of(q, [](const QSqlQuery& row) {
+        return FiledMediaFile{row.value(3).toLongLong(), file_from(row)};
+    });
 }
 
 std::vector<model::MediaFile> MediaRepository::list_unfiled_files(MediaKind kind)
@@ -207,11 +201,7 @@ std::vector<model::MediaFile> MediaRepository::list_unfiled_files(MediaKind kind
                                  "ORDER BY display_name COLLATE NOCASE ASC")
                       .arg(QLatin1String(t.files), QLatin1String(t.items)),
                   {}, "list unfiled media files");
-    std::vector<model::MediaFile> out;
-    while (q.next()) {
-        out.push_back(file_from(q));
-    }
-    return out;
+    return rows_of(q, file_from);
 }
 
 void MediaRepository::set_file_visible(MediaKind kind, std::string_view filename, bool visible)
@@ -371,14 +361,10 @@ std::vector<std::string> MediaRepository::list_folder_tree_filenames(MediaKind k
 {
     const auto t = media_tables(kind);
     const auto ids = descendant_folder_ids(db_, t.folders, id);
-    std::vector<std::string> filenames;
     const QString sql = QStringLiteral("SELECT filename FROM %1 WHERE folder_id IN %2")
                             .arg(QLatin1String(t.items), id_in_list(ids));
     auto q = exec(db_, sql, {}, "list folder files");
-    while (q.next()) {
-        filenames.push_back(q.value(0).toString().toStdString());
-    }
-    return filenames;
+    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
 }
 
 std::vector<std::string> MediaRepository::delete_folder_tree(MediaKind kind, std::int64_t id)

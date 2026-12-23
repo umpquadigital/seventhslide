@@ -97,6 +97,22 @@ inline QSqlQuery exec(Database& db,
     return q;
 }
 
+/// Each row ``q`` has left, as ``read(q)`` reads it.
+template <class Read>
+[[nodiscard]] auto rows_of(QSqlQuery& q, Read read)
+{
+    std::vector<decltype(read(q))> out;
+    while (q.next()) {
+        out.push_back(read(q));
+    }
+    return out;
+}
+
+/// The id a row starts with.
+[[nodiscard]] inline std::int64_t row_id(const QSqlQuery& row)
+{
+    return row.value(0).toLongLong();
+}
 
 /**
  * ``root`` plus every folder under it in ``folder_table``.
@@ -122,11 +138,7 @@ inline QSqlQuery exec(Database& db,
                             ") SELECT id FROM tree")
                             .arg(sql_text(folder_table));
     auto q = exec(db, sql, {static_cast<qint64>(root)}, "folder descendants");
-    std::vector<std::int64_t> out;
-    while (q.next()) {
-        out.push_back(q.value(0).toLongLong());
-    }
-    return out;
+    return rows_of(q, row_id);
 }
 
 /// ``(1, 2, 3)`` for an SQL ``IN`` list. Integers straight from the database,

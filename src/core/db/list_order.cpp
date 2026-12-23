@@ -180,9 +180,7 @@ void space_out(Database& db, const OrderedList& list)
                       QStringLiteral("SELECT id FROM %1 WHERE %2 ORDER BY %3 ASC, uid ASC")
                           .arg(sql_text(list.table), in_list(list), sql_text(list.order_column)),
                       {sql_id(list.parent)}, "space out a list");
-        while (q.next()) {
-            ids.push_back(q.value(0).toLongLong());
-        }
+        ids = rows_of(q, row_id);
     }
     auto set = prepare(db,
                        QStringLiteral("UPDATE %1 SET %2 = ? WHERE id = ?")

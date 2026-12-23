@@ -152,11 +152,7 @@ std::vector<model::Service> ServiceRepository::list_services()
                         + QStringLiteral(" FROM services ORDER BY (service_at IS NULL), "
                                          "service_at DESC, id DESC");
     auto q = exec(db_, sql, {}, "list services");
-    std::vector<model::Service> out;
-    while (q.next()) {
-        out.push_back(service_from_row(q));
-    }
-    return out;
+    return rows_of(q, service_from_row);
 }
 
 std::int64_t ServiceRepository::add_item(std::int64_t service_id,
@@ -253,11 +249,7 @@ std::vector<model::ServiceItem> ServiceRepository::list_items(std::int64_t servi
         "SELECT id, order_num, item_type, data FROM service_items "
         "WHERE service_id = ? ORDER BY order_num ASC, uid ASC");
     auto q = exec(db_, sql, {static_cast<qint64>(service_id)}, "list items");
-    std::vector<model::ServiceItem> out;
-    while (q.next()) {
-        out.push_back(item_from_row(q));
-    }
-    return out;
+    return rows_of(q, item_from_row);
 }
 
 int ServiceRepository::item_count(std::int64_t service_id)
