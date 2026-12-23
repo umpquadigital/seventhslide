@@ -218,6 +218,14 @@ private:
                                                    std::string_view name,
                                                    const nlohmann::json& value);
 
+    /// ``commit_here`` with ``fn(slide)`` on the current slide; refused with none.
+    template <class Fn>
+    [[nodiscard]] EditResult edit_slide(Fn&& fn);
+    /// ``commit_document`` with ``fn(doc, index)`` on the selected cue; refused
+    /// with none.
+    template <class Fn>
+    [[nodiscard]] EditResult edit_cue(Fn&& fn);
+
     /// Keep the view in the deck, and the slides picked to the current one.
     void clamp_view();
     /// Under line control, the current slide's first cue.
