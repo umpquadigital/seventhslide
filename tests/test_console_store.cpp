@@ -1,13 +1,12 @@
 #include "file_time_string.hpp"
 #include "store_file_helpers.hpp"
+#include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/library/console_store.hpp>
 
 #include <nlohmann/json.hpp>
-
-#include <QTemporaryDir>
 
 #include <chrono>
 #include <filesystem>
@@ -16,14 +15,14 @@
 using seventhslide::library::ConsoleStore;
 using seventhslide::library::StackIds;
 using seventhslide::test::file_bytes;
+using seventhslide::test::TempDir;
 using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 
 TEST_CASE("ConsoleStore keeps each library's Preview stacks apart", "[library][console]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const ConsoleStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const ConsoleStore store(tmp.path);
     REQUIRE(store.preview_stacks("default").empty());  // no file yet
     REQUIRE_FALSE(std::filesystem::exists(store.file()));
 
@@ -46,9 +45,8 @@ TEST_CASE("ConsoleStore keeps each library's Preview stacks apart", "[library][c
 
 TEST_CASE("ConsoleStore forgets the stacks a library no longer has", "[library][console]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const ConsoleStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const ConsoleStore store(tmp.path);
     REQUIRE(store.set_stack_preview("default", "main", true));
     REQUIRE(store.set_stack_preview("default", "gone", true));
     REQUIRE(store.set_stack_preview("kids", "gone", true));
@@ -74,9 +72,8 @@ TEST_CASE("ConsoleStore forgets the stacks a library no longer has", "[library][
 
 TEST_CASE("ConsoleStore reads only what is a stack id", "[library][console]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const ConsoleStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const ConsoleStore store(tmp.path);
     {
         std::ofstream out(store.file());
         out << R"({"version": 1, "libraries": {"default": {"preview_stacks": ["main", 7, ""]},)"
@@ -89,9 +86,8 @@ TEST_CASE("ConsoleStore reads only what is a stack id", "[library][console]")
 
 TEST_CASE("A damaged console file is never written over", "[library][console]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const ConsoleStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const ConsoleStore store(tmp.path);
     const std::string damaged = R"({"version": 1, "libraries": {"default": {"preview_stacks": ["ma)";
     write_file_bytes(store.file(), damaged);
 
@@ -112,9 +108,8 @@ TEST_CASE("A damaged console file is never written over", "[library][console]")
 
 TEST_CASE("A console file that cannot be read is never written over", "[library][console]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const ConsoleStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const ConsoleStore store(tmp.path);
     REQUIRE(store.set_stack_preview("default", "main", true));
     const auto kept = file_bytes(store.file());
 

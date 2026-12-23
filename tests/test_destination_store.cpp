@@ -1,12 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "store_file_helpers.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/library/destination_store.hpp>
 
 #include <nlohmann/json.hpp>
-
-#include <QTemporaryDir>
 
 #include <filesystem>
 #include <fstream>
@@ -15,6 +14,7 @@
 
 using seventhslide::library::DestinationStore;
 using seventhslide::test::file_bytes;
+using seventhslide::test::TempDir;
 using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 using nlohmann::json;
@@ -30,9 +30,8 @@ namespace {
 
 TEST_CASE("DestinationStore keeps libraries and outputs apart", "[library][destinations]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const DestinationStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const DestinationStore store(tmp.path);
 
     REQUIRE(store.load("default").empty());  // no file yet
 
@@ -60,9 +59,8 @@ TEST_CASE("DestinationStore keeps libraries and outputs apart", "[library][desti
 
 TEST_CASE("A damaged destinations file is never written over", "[library][destinations]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const DestinationStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const DestinationStore store(tmp.path);
     const std::string damaged = R"({"libraries": {"default": {"out-main": [)";
     write_file_bytes(store.file(), damaged);
 
@@ -86,9 +84,8 @@ TEST_CASE("A damaged destinations file is never written over", "[library][destin
 TEST_CASE("A destinations file that cannot be read is never written over",
           "[library][destinations]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const DestinationStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const DestinationStore store(tmp.path);
     REQUIRE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
     const auto kept = file_bytes(store.file());
 
@@ -106,9 +103,8 @@ TEST_CASE("A destinations file that cannot be read is never written over",
 
 TEST_CASE("DestinationStore keeps which outputs are off, per library", "[library][destinations]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const DestinationStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const DestinationStore store(tmp.path);
     REQUIRE(store.outputs_off("default").empty());  // no file yet: all on
 
     REQUIRE(store.save("default", {{"out-stage", json::array({record("Confidence")})}}));
