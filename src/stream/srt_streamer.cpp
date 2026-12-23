@@ -6,6 +6,7 @@
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 #include <seventhslide/util/serial_worker.hpp>
 
@@ -49,6 +50,15 @@ constexpr std::int64_t k_max_audio_step = 2 * audio::k_sample_rate;
 /// mixer's blocks came a little late.
 constexpr auto k_sound_period = std::chrono::milliseconds(10);
 
+constexpr util::Named<StreamState> k_states[] = {
+    {StreamState::Stopped, "stopped"},
+    {StreamState::Waiting, "waiting"},
+    {StreamState::Connecting, "connecting"},
+    {StreamState::Sending, "sending"},
+    {StreamState::Retrying, "retrying"},
+    {StreamState::Failed, "failed"},
+};
+
 /// What a connection's sound clock hands its sending loop.
 struct SoundTaken {
     std::mutex mu;
@@ -78,21 +88,7 @@ util::SerialWorker& prober()
 
 std::string_view state_name(StreamState state)
 {
-    switch (state) {
-    case StreamState::Stopped:
-        return "stopped";
-    case StreamState::Waiting:
-        return "waiting";
-    case StreamState::Connecting:
-        return "connecting";
-    case StreamState::Sending:
-        return "sending";
-    case StreamState::Retrying:
-        return "retrying";
-    case StreamState::Failed:
-        return "failed";
-    }
-    return "stopped";
+    return util::name_of(k_states, state);
 }
 
 struct SrtStreamer::Impl {
