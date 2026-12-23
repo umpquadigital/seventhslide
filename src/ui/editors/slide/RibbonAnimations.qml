@@ -87,7 +87,6 @@ Row {
             RibbonGallery {
                 objectName: "ribbonAnimationEffect"
                 sketch: "effect"
-                cardWidth: 70
                 options: tab.effects.filter(e => e.kind === tab.kind)
                 value: tab.current ? String(tab.current.effect) : ""
                 onPicked: function (v) { tab.dialog.pickEffect(v) }
