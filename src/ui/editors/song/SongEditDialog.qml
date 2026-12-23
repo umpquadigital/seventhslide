@@ -3,10 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// Song editor, in a WindowShell: Lyrics (title, order, verses), Details
-// (authors and copyright) and Topics & Comments - those two for a library song
-// only. A theme change in the order is set on the Lyrics page, whose well
-// shows the theme changes while one is picked.
+// Song editor, in a WindowShell: Lyrics (title, order, verses), then for a
+// library song Details (authors, music and copyright) and Topics & Comments,
+// and for a service item Key & Capo (how that service plays it). A theme
+// change in the order is set on the Lyrics page, whose well shows the theme
+// changes while one is picked.
 // SongEditState holds the song and every edit to it; this is the sheet
 // around its panels, plus the pieces only a view has: the drag ghost, the
 // theme picker and map editor, the arrangement name prompt, focus.
@@ -17,7 +18,7 @@ ModalWindow {
     /// The show whose outputs the song's themes are picked for, and whose
     /// rundown holds a service item's copy.
     required property ShowConsole show
-    /// The tab showing: "lyrics", "authors", "topics".
+    /// The tab showing: "lyrics", "authors", "topics", "play".
     property alias tab: songEditState.tab
 
     open: songEditState.open
@@ -102,10 +103,10 @@ ModalWindow {
                ? [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
                   { id: "authors", label: qsTr("Details"), icon: "feather" },
                   { id: "topics", label: qsTr("Topics & Comments"), icon: "tag" }]
-               : [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" }]
+               : [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
+                  { id: "play", label: qsTr("Key & Capo"), icon: "sliders" }]
         page: songEditState.tab
         onPageActivated: function (id) { root.showTab(id) }
-        note: songEditState.libraryMode ? "" : qsTr("Changes are saved to this service only")
         errorText: songEditState.errorText
         acceptEnabled: songEditState.dirty || detailsPanel.typing || topicsPanel.typing
         saveKeyScope: root
@@ -136,6 +137,11 @@ ModalWindow {
                 id: topicsPanel
                 anchors.fill: parent
                 visible: songEditState.tab === "topics" && songEditState.libraryMode
+                dialog: songEditState
+            }
+            SongPlayPanel {
+                anchors.fill: parent
+                visible: songEditState.tab === "play" && !songEditState.libraryMode
                 dialog: songEditState
             }
         }

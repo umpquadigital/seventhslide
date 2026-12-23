@@ -407,83 +407,8 @@ ScrollPage {
                 }
             }
         }
-        // The key it is played in, a semitone a step from how the chords
-        // are written; the chords in the lyrics stay as written.
-        SettingRow {
-            label: qsTr("Play in")
-            hint: panel.dialog.playHint
-            Row {
-                spacing: 6
-                AppButton {
-                    objectName: "playReset"
-                    size: "control"
-                    visible: panel.dialog.keyView.moved
-                    label: qsTr("As written")
-                    onClicked: panel.dialog.resetTranspose()
-                }
-                AppButton {
-                    objectName: "playDown"
-                    hint: qsTr("Key down")
-                    size: "control"
-                    iconSource: Icons.url("down", ink)
-                    onClicked: panel.dialog.stepTranspose(-1)
-                }
-                Text {
-                    objectName: "playKey"
-                    // Room for the widest key, "F♯m", or a move, "+11".
-                    width: 44
-                    height: Style.controlH
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: panel.dialog.keyView.playing.length
-                          ? panel.dialog.keyView.playing
-                          : panel.dialog.offsetText(panel.dialog.keyView.offset)
-                    color: Style.textBright
-                    font.pixelSize: Style.fontBody
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
-                AppButton {
-                    objectName: "playUp"
-                    hint: qsTr("Key up")
-                    size: "control"
-                    iconSource: Icons.url("up", ink)
-                    onClicked: panel.dialog.stepTranspose(1)
-                }
-            }
-        }
-        // Only for a key with two names, such as F♯ and G♭.
-        SettingRow {
-            visible: panel.dialog.keyView.spellings.length > 0
-            label: qsTr("Name the key")
-            SegmentedControl {
-                objectName: "playSpelling"
-                // As wide as the Key field over it, the names sharing it.
-                width: Style.fieldShortW
-                stretch: true
-                options: panel.dialog.keyView.spellings.map(choice => choice.label)
-                current: Math.max(0, panel.dialog.keyView.spellings.findIndex(
-                                      choice => choice.label === panel.dialog.keyView.playing))
-                onChosen: function (index) {
-                    panel.dialog.playSpelling = panel.dialog.keyView.spellings[index].value
-                }
-            }
-        }
-        SettingRow {
-            label: qsTr("Capo")
-            hint: panel.dialog.capoHint
-            NumberField {
-                objectName: "capoField"
-                compact: true
-                height: Style.controlH
-                fieldWidth: Style.fieldShortW
-                minValue: 0
-                maxValue: SongKeys.maxCapo
-                live: true
-                tabFocus: true
-                value: panel.dialog.capoFret
-                onCommit: function (n) { panel.dialog.capoFret = n }
-            }
+        SongPlayRows {
+            dialog: panel.dialog
         }
         // Replaces the chords as written with the chords as played, so the
         // song is no longer moved; once saved, the written ones are gone.
