@@ -224,14 +224,12 @@ Rectangle {
     }
 
     Item {
-        id: mainZone
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right: root.splitMenu ? splitZone.left : parent.right
 
         Row {
-            id: contentRow
             anchors.centerIn: parent
             // A glyph leaves room inside its square: closed up, that is gap
             // enough.
@@ -244,9 +242,6 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.iconSource
                 sourceSize: Qt.size(root._metrics.icon, root._metrics.icon)
-                smooth: true
-                asynchronous: false
-                cache: true
             }
             Text {
                 id: labelText
@@ -298,8 +293,6 @@ Rectangle {
             height: 10
             source: Icons.url("caret", root.ink)
             sourceSize: Qt.size(10, 10)
-            smooth: true
-            cache: true
         }
 
         MouseArea {
