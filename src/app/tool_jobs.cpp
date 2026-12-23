@@ -50,7 +50,6 @@ qint64 ToolJobs::start(ToolJobSpec spec, Finished on_finished)
     auto entry = std::make_unique<Entry>();
     entry->job.id = next_id_++;
     entry->job.tool = spec.tool;
-    entry->job.display = spec.display;
     entry->spec = std::move(spec);
     entry->on_finished = std::move(on_finished);
     const qint64 id = entry->job.id;
@@ -226,7 +225,7 @@ void ToolJobs::on_line(Entry& entry, QProcess::ProcessChannel channel, std::stri
             }
         }
     }
-    if (channel != entry.spec.progress_channel || !entry.spec.progress) {
+    if (channel != QProcess::StandardOutput || !entry.spec.progress) {
         return;
     }
     if (const auto fraction = entry.spec.progress(line)) {

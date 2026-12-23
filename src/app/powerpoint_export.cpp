@@ -145,8 +145,7 @@ QString file_patterns()
 }
 
 std::optional<ToolJobSpec> export_job([[maybe_unused]] const fs::path& source,
-                                      [[maybe_unused]] const fs::path& out_dir,
-                                      [[maybe_unused]] std::string_view display)
+                                      [[maybe_unused]] const fs::path& out_dir)
 {
 #if defined(_WIN32)
     const fs::path program = powershell_path();
@@ -167,7 +166,6 @@ std::optional<ToolJobSpec> export_job([[maybe_unused]] const fs::path& source,
     spec.program = program;
     spec.args = {"-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand",
                  utf16.toBase64().toStdString()};
-    spec.display = std::string(display);
     return spec;
 #else
     return std::nullopt;

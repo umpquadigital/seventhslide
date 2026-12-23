@@ -131,7 +131,6 @@ void ToolsController::probe(Tool& tool)
     spec.tool = version_lane(tool.name);
     spec.program = tool.location->path;
     spec.args = {version_flag(tool.name)};
-    spec.display = tool.name;
     spec.capture_stdout = true;
     tool.probing = true;
     tool.version.clear();
