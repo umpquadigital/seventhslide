@@ -148,6 +148,8 @@ Listener::Listener(const Limits& limits,
     , admits_(std::move(admits))
 {
     state_->limits = limits;
+    // macOS resets a connection that finds the queue full; Linux has it wait.
+    setListenBacklogSize(limits.connections);
     // Devices on the network connect straight here. Left to Qt, listening on
     // any address asks for the system's proxy settings, which on Windows can
     // start WinHTTP's proxy detection for nothing.
