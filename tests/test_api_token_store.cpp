@@ -184,15 +184,14 @@ TEST_CASE("A damaged tokens file reads as none and is never written over", "[lib
     const TempDir tmp;
     std::string damaged;
     SECTION("not JSON") { damaged = R"({"version": 1, "tokens": [)"; }
-    SECTION("a version this build does not read") { damaged = R"({"version": 2, "tokens": []})"; }
+    SECTION("no version") { damaged = R"({"tokens": []})"; }
     SECTION("one token that is not one")
     {
         const std::string digest(64, 'a');
         damaged = R"({"version": 1, "tokens": [)"
                   R"({"id": "0123456789abcdef", "name": "Deck", "scopes": ["read"], "digest": ")"
                   + digest + R"(", "made": "x"}, )"
-                  R"({"id": "0123456789abcdee", "name": "Deck 2", "scopes": ["read", "admin"], "digest": ")"
-                  + digest + R"(", "made": "x"}]})";
+                  R"({"id": "0123456789abcdee", "name": "Deck 2", "scopes": ["read"], "digest": 7, "made": "x"}]})";
     }
     ApiTokenStore store(tmp.path);
     write_file_bytes(store.file(), damaged);

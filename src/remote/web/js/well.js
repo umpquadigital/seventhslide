@@ -65,9 +65,9 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     const out = state.outputs.primary;
     if (!out) return '';
     const path = `/api/v1/thumbs/output/${encodeURIComponent(out)}?width=640`;
-    const rev = shown().pictureRevision ?? 0;
+    const rev = shown().pictureRevision;
     if (!cued) return `${path}&revision=${state.boot}-${kind}-${rev}`;
-    return `${path}&stack=${encodeURIComponent(lines().stack || '')}`
+    return `${path}&stack=${encodeURIComponent(lines().stack)}`
       + `&side=preview&revision=${state.boot}-cued-${kind}-${rev}`;
   }
 

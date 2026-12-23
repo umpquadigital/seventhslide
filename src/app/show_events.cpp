@@ -67,7 +67,7 @@ std::vector<ShowEvent> events_between(const ShowKeys& before, const ShowKeys& af
     std::vector<ShowEvent> events;
     if (before.service != after.service) {
         events.push_back({.event = Event::ServiceOpened});
-    } else if (!after.service.empty() && before.rundown != after.rundown) {
+    } else if (after.service && before.rundown != after.rundown) {
         events.push_back({.event = Event::RundownChanged});
     }
     // A stack or an output added, removed, or switched on or off raises
@@ -106,27 +106,14 @@ ShowEventFeed::ShowEventFeed(SessionFacade& facade, const SessionRemoteBridge& b
     // Media playing to its end is no change to the session.
     connect(show.playback(), &PlaybackController::programMediaEnded, this,
             &ShowEventFeed::media_ended);
-}
-
-void ShowEventFeed::listeners_changed()
-{
-    listening_ = std::ranges::any_of(remote::all_events(),
-                                     [this](Event event) { return listener_.wants(event); });
-    if (!listening_) {
-        keys_.reset();
-    } else if (!keys_) {
-        follow();
-    }
+    follow();
 }
 
 void ShowEventFeed::follow()
 {
-    if (!listening_) {
-        return;
-    }
     try {
         auto after = bridge_.show_keys();
-        const auto events = keys_ ? events_between(*keys_, after) : std::vector<ShowEvent>{};
+        const auto events = events_between(keys_, after);
         // Before the raises: a change made during one is compared with this one.
         keys_ = std::move(after);
         for (const auto& event : events) {

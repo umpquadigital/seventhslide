@@ -2061,7 +2061,6 @@ TEST_CASE("A sound played to its end on a Program is media.ended, once, naming i
     using seventhslide::app::ShowEventFeed;
     AudioFacade t;
     const SessionRemoteBridge bridge(t.facade);
-    std::vector<seventhslide::remote::Event> raised;
     std::vector<nlohmann::json> ended;
     // Kept, and checked after the wait: a failed check thrown inside a slot
     // would unwind through Qt's event loop.
@@ -2069,18 +2068,15 @@ TEST_CASE("A sound played to its end on a Program is media.ended, once, naming i
                        {.wants = [](seventhslide::remote::Event event) {
                             return event == seventhslide::remote::Event::MediaEnded;
                         },
-                        .raise = [&](seventhslide::remote::Event event, const nlohmann::json& data) {
-                            raised.push_back(event);
+                        .raise = [&](seventhslide::remote::Event, const nlohmann::json& data) {
                             ended.push_back(data);
                         }});
-    feed.listeners_changed();
 
     REQUIRE(t.facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
     REQUIRE(QTest::qWaitFor([&] { return !ended.empty(); }, 5000));
     // Stopped at its end, it is not told again.
     REQUIRE(QTest::qWaitFor([&] { return !t.stack(t.audio_stack).is_playing(); }, 5000));
     REQUIRE(ended.size() == 1);
-    CHECK(raised.front() == seventhslide::remote::Event::MediaEnded);
     CHECK(ended.front().at("stack") == t.audio_stack.toStdString());
     CHECK(ended.front().at("content") == "audio");
     // Played from the library, not from a rundown row.

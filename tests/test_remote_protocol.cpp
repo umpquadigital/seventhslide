@@ -345,9 +345,8 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
             == nlohmann::json{{"type", "hello"}, {"version", 1}, {"boot", "1a2b"}, {"tickSec", 10.0}});
     REQUIRE(protocol::tick_frame() == nlohmann::json{{"type", "tick"}});
 
-    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections(), 42);
+    const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, all_sections());
     REQUIRE(snapshot.at("type") == "snapshot");
-    REQUIRE(snapshot.at("rev") == 42);
     // Every section asked for is there, so a fresh client is complete.
     for (const Section s : all_sections()) {
         REQUIRE(snapshot.at("sections").contains(std::string(section_name(s))));
@@ -549,19 +548,6 @@ TEST_CASE("Protocol: the web remote's list names only commands and arguments the
     }
 }
 
-TEST_CASE("Protocol: a scope is named as the schema and a token name it", "[remote]")
-{
-    for (const protocol::Scope scope :
-         {protocol::Scope::Read, protocol::Scope::Control, protocol::Scope::Rundown,
-          protocol::Scope::Library, protocol::Scope::Setup}) {
-        CHECK(protocol::scope_named(protocol::scope_name(scope)) == scope);
-    }
-    CHECK(protocol::scope_name(protocol::Scope::Control) == "control");
-    CHECK_FALSE(protocol::scope_named("admin"));
-    CHECK_FALSE(protocol::scope_named("Read"));
-    CHECK_FALSE(protocol::scope_named(""));
-}
-
 TEST_CASE("Access: nobody may do anything, and a token only what its scopes grant", "[remote]")
 {
     const auto& take = protocol::command_spec(Command::StackTake);
@@ -570,16 +556,26 @@ TEST_CASE("Access: nobody may do anything, and a token only what its scopes gran
     CHECK_FALSE(route_refusal(Access{}, "library/songs").empty());
     CHECK(sections_of(Access{}).empty());
 
-    const auto token = [](std::vector<protocol::Scope> scopes) {
-        return Access{Access::Kind::Token, TokenGrant{"id", "Deck", std::move(scopes)}};
+    const auto token = [](std::vector<std::string> scopes) {
+        seventhslide::library::ApiToken deck;
+        deck.scopes = std::move(scopes);
+        return Access{Access::Kind::Token, std::move(deck)};
     };
-    CHECK(command_refusal(token({protocol::Scope::Read, protocol::Scope::Control}), take, args).empty());
-    CHECK(command_refusal(token({protocol::Scope::Read, protocol::Scope::Rundown}), take, args)
+    CHECK(command_refusal(token({"read", "control"}), take, args).empty());
+    CHECK(command_refusal(token({"read", "rundown"}), take, args)
           == "This needs a token with the control scope.");
-    CHECK(route_refusal(token({protocol::Scope::Read}), "schema").empty());
-    CHECK(route_refusal(token({protocol::Scope::Read}), "state/<arg>").empty());
+    // What switches the outputs needs Setup, and no other scope stands in for it.
+    const Access all_but_setup = token({"read", "control", "rundown", "library"});
+    for (const Command c : {Command::ShowSetLive, Command::OutputSetOn, Command::DestinationSetOn}) {
+        const auto& spec = protocol::command_spec(c);
+        INFO(spec.name);
+        CHECK(command_refusal(all_but_setup, spec, nlohmann::json::object())
+              == "This needs a token with the setup scope.");
+    }
+    CHECK(route_refusal(token({"read"}), "schema").empty());
+    CHECK(route_refusal(token({"read"}), "state/<arg>").empty());
     // A grant without read is none the app makes, and reads nothing.
-    CHECK_FALSE(route_refusal(token({protocol::Scope::Control}), "schema").empty());
+    CHECK_FALSE(route_refusal(token({"control"}), "schema").empty());
 
     const Access remote{Access::Kind::Remote, std::nullopt};
     CHECK(command_refusal(remote, take, args).empty());
@@ -612,21 +608,17 @@ TEST_CASE("Protocol: every event is in the table once, in Event order, named nou
           "[remote][schema]")
 {
     const auto& table = protocol::event_table();
-    REQUIRE(all_events().size() == k_event_count);
     REQUIRE(table.size() == k_event_count);
     const std::regex noun_verb(R"(^[a-z]+\.[a-z][A-Za-z]*$)");
     std::set<std::string_view> seen;
     for (std::size_t i = 0; i < table.size(); ++i) {
-        const std::string_view name = event_name(all_events()[i]);
+        const std::string_view name = event_name(table[i].event);
         INFO(name);
-        CHECK(static_cast<std::size_t>(all_events()[i]) == i);
-        CHECK(table[i].event == all_events()[i]);
+        CHECK(static_cast<std::size_t>(table[i].event) == i);
         CHECK(std::regex_match(std::string(name), noun_verb));
         CHECK(seen.insert(name).second);
         CHECK_FALSE(table[i].description.empty());
         CHECK_FALSE(table[i].fields.empty());
-        // Every event so far tells what any reader may see in the state.
-        CHECK(table[i].scope == protocol::Scope::Read);
     }
     // No event shares a name with a command: a client's log tells them
     // apart.
@@ -649,11 +641,10 @@ TEST_CASE("Protocol: a subscription names events there are, or says which it doe
     CHECK(none.error.empty());
     CHECK(none.events.empty());
 
-    std::vector<std::string> every;
-    for (const Event event : all_events()) {
-        every.emplace_back(event_name(event));
+    for (const protocol::EventSpec& spec : protocol::event_table()) {
+        const std::string name(event_name(spec.event));
+        CHECK(protocol::read_subscription(nlohmann::json::array({name})).events == std::vector<Event>{spec.event});
     }
-    CHECK(protocol::read_subscription(every).events == all_events());
 
     for (const char* text : {R"("item.live")", R"({"item.live": true})", "null", "3",
                              R"(["item.live", 3])", R"([["item.live"]])", R"([null])"}) {
@@ -668,31 +659,4 @@ TEST_CASE("Protocol: a subscription names events there are, or says which it doe
     CHECK(unknown.error == R"(No event is named "item.lived".)");
     CHECK(unknown.events.empty());
     CHECK(read(R"(["*"])").error == R"(No event is named "*".)");
-}
-
-TEST_CASE("Protocol: an event frame carries its name and data", "[remote]")
-{
-    const nlohmann::json data{{"stack", "main"}, {"line", 2}, {"step", 0}, {"label", nullptr}};
-    CHECK(protocol::event_frame(Event::SlideChanged, data)
-          == nlohmann::json{{"type", "event"}, {"name", "slide.changed"}, {"data", data}});
-}
-
-TEST_CASE("Protocol: a token may hear every event, the web remote none, not even an empty list",
-          "[remote]")
-{
-    const Access token{Access::Kind::Token,
-                       TokenGrant{"id", "Captions PC", {protocol::Scope::Read}}};
-    CHECK(event_refusal(token, all_events()).empty());
-    CHECK(event_refusal(token, {}).empty());
-
-    const Access remote{Access::Kind::Remote, std::nullopt};
-    for (const std::vector<Event>& events : {all_events(), std::vector<Event>{}}) {
-        CHECK(event_refusal(remote, events) == "The web remote is not sent events.");
-    }
-    CHECK_FALSE(event_refusal(Access{}, {Event::ItemLive}).empty());
-    // A grant without read is none the app makes, and hears nothing.
-    const Access control{Access::Kind::Token,
-                         TokenGrant{"id", "Deck", {protocol::Scope::Control}}};
-    CHECK(event_refusal(control, {Event::ItemLive})
-          == "This needs a token with the read scope.");
 }

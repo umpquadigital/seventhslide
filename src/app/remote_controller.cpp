@@ -15,8 +15,6 @@
 #include "store_problems.hpp"
 #include "web_sources.hpp"
 
-#include <seventhslide/remote/remote_protocol.hpp>
-
 #include <QAbstractItemModel>
 #include <QDateTime>
 #include <QList>
@@ -36,18 +34,6 @@ namespace {
 
 // The same category as the server's own log of what each token ran.
 Q_LOGGING_CATEGORY(lc_api_tokens, "seventhslide.api", QtInfoMsg)
-
-/// ``token`` as the server needs it: the scopes it names that the API knows.
-remote::TokenGrant grant_of(const library::ApiToken& token)
-{
-    remote::TokenGrant grant{.id = token.id, .name = token.name, .scopes = {}};
-    for (const auto& name : token.scopes) {
-        if (const auto scope = remote::protocol::scope_named(name)) {
-            grant.scopes.push_back(*scope);
-        }
-    }
-    return grant;
-}
 
 /// Now, as the store keeps a time: ISO 8601, in UTC.
 std::string now_text()
@@ -106,21 +92,12 @@ RemoteController::RemoteController(SessionFacade& facade, QObject* parent)
 {
     connect(&server_, &remote::RemoteServer::runningChanged, this,
             &RemoteController::statusChanged);
-    // A client subscribed or left: the feed reads the show only while
-    // someone listens.
-    connect(&server_, &remote::RemoteServer::eventsWantedChanged, &events_,
-            &ShowEventFeed::listeners_changed);
     // The store is asked each time, as OpenLibrary makes it when the
     // registry loads.
     server_.set_tokens({
-        .find = [this](std::string_view secret) -> std::optional<remote::TokenGrant> {
+        .find = [this](std::string_view secret) {
             const auto* store = token_store();
-            const auto token = store != nullptr ? store->find(secret) : std::nullopt;
-            return token ? std::optional(grant_of(*token)) : std::nullopt;
-        },
-        .live = [this](std::string_view id) {
-            const auto* store = token_store();
-            return store != nullptr && store->find_id(id).has_value();
+            return store != nullptr ? store->find(secret) : std::nullopt;
         },
         .used = [this](std::string_view id) { note_used(id); },
     });
@@ -317,14 +294,11 @@ try {
             tr("Could not save the token to %1").arg(QString::fromStdString(store->file().string()));
         return failed(store_write_failure(*store, could_not).value_or(could_not));
     }
-    QStringList made_scopes;
-    for (const auto& scope : made->token.scopes) {
-        made_scopes.push_back(QString::fromStdString(scope));
-    }
-    qCInfo(lc_api_tokens).noquote() << QStringLiteral("Made token \"%1\" (%2)")
-                                           .arg(QString::fromStdString(made->token.name),
-                                                made_scopes.join(QStringLiteral(", ")));
-    tokens_edited();
+    qCInfo(lc_api_tokens).noquote()
+        << QStringLiteral("Made token \"%1\" (%2)")
+               .arg(QString::fromStdString(made->token.name),
+                    (QStringList{QStringLiteral("read")} + scopes).join(QStringLiteral(", ")));
+    Q_EMIT tokensChanged();
     return {{QStringLiteral("secret"), QString::fromStdString(made->secret)}};
 } catch (const std::exception& ex) {
     return failed(report_entry_error(__func__, ex));
@@ -347,7 +321,8 @@ try {
     }
     qCInfo(lc_api_tokens).noquote()
         << QStringLiteral("Revoked token \"%1\"").arg(QString::fromStdString(token->name));
-    tokens_edited();
+    server_.token_revoked(token->id);
+    Q_EMIT tokensChanged();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -374,13 +349,6 @@ void RemoteController::note_used(std::string_view id)
         store->note_used(id, now_text());
         used_pushes_.poke();
     }
-}
-
-void RemoteController::tokens_edited()
-{
-    // A revoked token's connections close at once.
-    server_.tokens_changed();
-    Q_EMIT tokensChanged();
 }
 
 } // namespace seventhslide::app

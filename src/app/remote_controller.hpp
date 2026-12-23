@@ -87,8 +87,6 @@ private:
     [[nodiscard]] library::ApiTokenStore* token_store() const;
     /// Token ``id`` was used now.
     void note_used(std::string_view id);
-    /// A token was made or revoked.
-    void tokens_edited();
 
     SessionFacade& facade_;
     SessionRemoteBridge bridge_;

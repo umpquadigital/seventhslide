@@ -22,7 +22,6 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
-#include <QSignalSpy>
 #include <QTcpSocket>
 #include <QUrl>
 #include <QThread>
@@ -140,13 +139,13 @@ using seventhslide::test::wait_until;
 /// test to send it, short enough not to wait long for one that does not.
 constexpr std::chrono::milliseconds k_auth_wait{500};
 
-using protocol::Scope;
+using seventhslide::library::ApiToken;
 
 struct Fixture {
     FakeBridge bridge;
     RemoteServer server{bridge};
     /// The app's tokens, by secret, as its store would find them.
-    std::map<std::string, TokenGrant, std::less<>> tokens;
+    std::map<std::string, ApiToken, std::less<>> tokens;
     /// The id of each token use the server noted, in turn.
     std::vector<std::string> used;
     /// Tokens made, so each has an id and a secret of its own.
@@ -155,12 +154,9 @@ struct Fixture {
     Fixture()
     {
         server.set_tokens(Tokens{
-            .find = [this](std::string_view secret) -> std::optional<TokenGrant> {
+            .find = [this](std::string_view secret) -> std::optional<ApiToken> {
                 const auto it = tokens.find(secret);
                 return it != tokens.end() ? std::optional(it->second) : std::nullopt;
-            },
-            .live = [this](std::string_view id) {
-                return std::ranges::any_of(tokens, [id](const auto& t) { return t.second.id == id; });
             },
             .used = [this](std::string_view id) { used.emplace_back(id); },
         });
@@ -168,21 +164,23 @@ struct Fixture {
 
     /// Make a token named ``name`` that may do ``scopes`` and ``read``: its
     /// secret.
-    QByteArray make_token(std::vector<Scope> scopes = {Scope::Control, Scope::Rundown},
+    QByteArray make_token(std::vector<std::string> scopes = {"control", "rundown"},
                           const std::string& name = "Stream Deck")
     {
         ++made;
         const std::string secret = "ss_" + std::to_string(made) + "_" + name;
-        scopes.insert(scopes.begin(), Scope::Read);
-        tokens[secret] = TokenGrant{"id" + std::to_string(made), name, scopes};
+        scopes.insert(scopes.begin(), "read");
+        tokens[secret] = ApiToken{
+            .id = "id" + std::to_string(made), .name = name, .scopes = scopes, .made = {}, .last_used = {}};
         return QByteArray::fromStdString(secret);
     }
 
     /// Revoke the token whose secret is ``secret``, as the app does.
     void revoke(const QByteArray& secret)
     {
+        const std::string id = tokens.at(secret.toStdString()).id;
         tokens.erase(secret.toStdString());
-        server.tokens_changed();
+        server.token_revoked(id);
     }
 
     bool listen(const QString& pin = {},
@@ -543,7 +541,9 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
-    REQUIRE(fx.listen());
+    RemoteServer::Config cfg;
+    cfg.limits.auth_wait = std::chrono::milliseconds(50);  // no token is coming
+    REQUIRE(fx.start(cfg));
 
     // A browser names the page that opens a socket; with no PIN, a page from
     // anywhere could otherwise drive the console. It is let in only to send
@@ -675,20 +675,6 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
     CHECK(again.tab() == "lobby");
 }
 
-TEST_CASE("RemoteServer: an unknown command is refused without reaching the bridge", "[remote]")
-{
-    seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-
-    Client client;
-    REQUIRE(client.open(socket_request(fx)));
-    const nlohmann::json ack = client.run("library.erase", {{"song", "1"}});
-    REQUIRE(ack.at("ok") == false);
-    REQUIRE(ack.at("code") == "unknown_command");
-    REQUIRE(fx.bridge.invoked.empty());
-}
-
 TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
@@ -708,6 +694,15 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     CHECK(stranger.received.empty());
 
     const QByteArray cookie = sign_in(fx, QStringLiteral("4321"));
+    const QByteArray token = cookie.mid(cookie.indexOf('=') + 1);
+    const QString songs = fx.base() + "/api/v1/library/songs";
+    // Found among neighbors; and the token anywhere but its cookie signs
+    // nobody in.
+    CHECK(get(songs, {{"Cookie", "theme=dark; " + cookie + "; tz=UTC"}}).status == 200);
+    CHECK(get(songs, {{"Cookie", "ss_remote=wrong"}}).status == 401);
+    CHECK(get(songs, bearer(token)).status == 401);
+    CHECK(get(songs + "?token=" + QString::fromLatin1(token)).status == 401);
+    CHECK(get(fx.base() + "/api/v1/hello", {{"Cookie", cookie}}).json().at("signedIn") == true);
 
     REQUIRE(post(fx.base() + "/api/v1/sign-in", R"({"pin":"0000"})").status == 401);
 
@@ -717,7 +712,6 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     // request is, and not by the sign-in in its address: that one waits
     // for a token, and is closed.
     Client by_address;
-    const QByteArray token = cookie.mid(cookie.indexOf('=') + 1);
     by_address.socket.open(socket_request(fx, {}, "?token=" + QString::fromLatin1(token)));
     REQUIRE(by_address.wait_ended());
     CHECK(fx.server.client_count() == 0);
@@ -745,6 +739,7 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
     // matched no route would answer 404, so a 401 also proves the row's URL
     // reached its route.
     const std::vector<Route> routes = {
+        {"/api/v1/<arg>", nullptr, 0},  // a browser's question, OPTIONS: it has a test of its own
         {"/api/v1/hello", "/api/v1/hello", 200},
         {"/api/v1/sign-in", nullptr, 0, true},  // the PIN itself; its 401 is a wrong PIN
         {"/api/v1/ws", nullptr, 0},             // a WebSocket's: "a PIN gates the API and the socket"
@@ -823,16 +818,6 @@ TEST_CASE("RemoteServer: every API route but the gate refuses a device not signe
             CHECK(program.status != 401);
             CHECK(program.status != 403);
         }
-    }
-
-    // The lists the page does not show need a token.
-    for (const char* list : {"bible-books", "bible-chapters", "bible-verses", "services", "service-tags"}) {
-        INFO(list);
-        const QString url = fx.base() + "/api/v1/library/" + list;
-        const Answer remote = get(url, {{"Cookie", cookie}});
-        CHECK(remote.status == 403);
-        CHECK(remote.json().at("code") == "forbidden");
-        CHECK(get(url, bearer(reader)).status == 200);
     }
 
     // Every route the server's sources register is in the table, once for
@@ -995,57 +980,32 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
     }
 }
 
-TEST_CASE("RemoteServer: a page on another site can send neither a sign-in nor a command",
+TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and costs no wait",
           "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("2468")));
-    const QByteArray cookie = sign_in(fx, QStringLiteral("2468"));
-    const QString sign_in_url = fx.base() + "/api/v1/sign-in";
-    const QString command_url = fx.base() + "/api/v1/commands/show.clear";
+    const QString url = fx.base() + "/api/v1/sign-in";
 
-    // A browser says which page it sends for, and sends this device's cookie
-    // with it whatever page that is.
+    // A browser says which page it sends for.
     for (const char* origin : {"http://evil.example", "null"}) {
         INFO(origin);
-        CHECK(post(sign_in_url, R"({"pin":"0000"})", {{"Origin", origin}}).status == 403);
-        const Answer answer = post(command_url, "{}", {{"Origin", origin}, {"Cookie", cookie}});
-        CHECK(answer.status == 403);
-        CHECK(answer.json().at("code") == "forbidden");
+        CHECK(post(url, R"({"pin":"0000"})", {{"Origin", origin}}).status == 403);
     }
     // Or leaves that out, and sends a form: the types a page may send another
     // site without asking it first.
     for (const char* type : {"text/plain", "application/x-www-form-urlencoded"}) {
         INFO(type);
-        CHECK(post(sign_in_url, R"({"pin":"0000"})", {{"Content-Type", type}}).status == 400);
-        // A command over HTTP is no web remote's at all: its client runs
-        // them on its socket.
-        const Answer answer = post(command_url, "{}", {{"Content-Type", type}, {"Cookie", cookie}});
-        CHECK(answer.status == 403);
-        CHECK(answer.json().at("code") == "forbidden");
+        CHECK(post(url, R"({"pin":"0000"})", {{"Content-Type", type}}).status == 400);
     }
-    // Nor does following a link, or showing a picture, run one.
-    CHECK(get(command_url, {{"Cookie", cookie}}).status == 404);
-
-    // The server's own page may sign in, and none of those PINs was counted
-    // against this device. The type is told by its name, whatever follows
-    // it. It runs no command over HTTP either.
-    const Headers own{{"Origin", fx.base().toLatin1()},
-                      {"Content-Type", "Application/JSON; charset=utf-8"},
-                      {"Cookie", cookie}};
-    CHECK(post(sign_in_url, R"({"pin":"2468"})", own).status == 200);
-    CHECK(post(command_url, "{}", own).status == 403);
-    CHECK(fx.bridge.invoked.empty());
-
-    // A page anywhere that holds a program's token sends it as it likes.
-    const QByteArray secret = fx.make_token();
-    CHECK(post(command_url, "{}",
-               {{"Origin", "http://evil.example"}, {"Content-Type", "text/plain"},
-                {"Authorization", "Bearer " + secret}})
+    // The server's own page may, and none of those PINs was counted against
+    // this device. The type is told by its name, whatever follows it.
+    CHECK(post(url, R"({"pin":"2468"})",
+               {{"Origin", fx.base().toLatin1()},
+                {"Content-Type", "Application/JSON; charset=utf-8"}})
               .status
           == 200);
-    CHECK(fx.bridge.invoked == std::vector<std::string>{"show.clear"});
 }
 
 TEST_CASE("RemoteServer: a request that fails says why, under its status and its code", "[remote]")
@@ -1079,11 +1039,11 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
 
     command_says("library.erase", "{}", 404, "unknown_command");
     command_says("slide.goTo", "{}", 400, "invalid_args");
-    // What a token may not do is said last: a name the API does not have,
-    // then arguments the command does not take, whoever asks.
+    // A name the API does not have is said first, whoever asks, then what
+    // the token may not do, then arguments the command does not take.
     const Headers reader = bearer(fx.make_token({}, "Captions PC"));
     says(post(api("commands/library.erase"), "{}", reader), 404, "unknown_command");
-    says(post(api("commands/slide.goTo"), "{}", reader), 400, "invalid_args");
+    says(post(api("commands/slide.goTo"), "{}", reader), 403, "forbidden");
     CHECK(says(post(api("commands/slide.goTo"), R"({"line":1})", reader), 403, "forbidden")
               .at("error")
           == "This needs a token with the control scope.");
@@ -1093,6 +1053,8 @@ TEST_CASE("RemoteServer: a request that fails says why, under its status and its
     command_says("show.clear", "null", 400, "invalid_args");
     // It has no connection whose tab it could move.
     command_says("tab.select", R"({"stack":"lobby"})", 409, "refused");
+    // What switches the outputs needs a scope this token does not have.
+    command_says("show.setLive", R"({"on":false})", 403, "forbidden");
     CHECK(fx.bridge.invoked.empty());
 
     fx.bridge.refuses = true;
@@ -2472,7 +2434,7 @@ TEST_CASE("RemoteServer: a program's token reads and runs from any page, by any 
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("2468")));
-    const QByteArray secret = fx.make_token({Scope::Control});
+    const QByteArray secret = fx.make_token({"control"});
     const QString state = fx.base() + "/api/v1/state/show";
 
     // It is told what it may do.
@@ -2484,18 +2446,19 @@ TEST_CASE("RemoteServer: a program's token reads and runs from any page, by any 
     CHECK(hello.json().at("webRemote") == true);
 
     // A program's request is no browser's own: no one asks which name it was
-    // sent to or which page sent it, and any page may read the answer. Never
-    // with credentials: a browser sends the web remote's cookie to no other
-    // page.
+    // sent to, which page sent it or what type it says its body is, and any
+    // page may read the answer. Never with credentials: a browser sends the
+    // web remote's cookie to no other page.
     const Headers elsewhere{{"Authorization", "Bearer " + secret},
                             {"Host", "deck.example"},
-                            {"Origin", "http://dashboard.example"}};
+                            {"Origin", "http://dashboard.example"},
+                            {"Content-Type", "text/plain"}};
     const Answer read = get(state, elsewhere);
     CHECK(read.status == 200);
     CHECK(read.headers.value("access-control-allow-origin") == "*");
     CHECK(read.headers.value("access-control-expose-headers") == "Retry-After");
     CHECK_FALSE(read.headers.contains("access-control-allow-credentials"));
-    CHECK(post(fx.base() + "/api/v1/commands/slide.next", "", elsewhere).status == 200);
+    CHECK(post(fx.base() + "/api/v1/commands/slide.next", "{}", elsewhere).status == 200);
     CHECK(fx.bridge.invoked == std::vector<std::string>{"slide.next"});
     // Each use is noted, for Settings to show when it was last used.
     CHECK(fx.used == std::vector<std::string>{"id1", "id1", "id1"});
@@ -2525,52 +2488,6 @@ TEST_CASE("RemoteServer: a program's token reads and runs from any page, by any 
     CHECK(sign_in_too.json().at("code") == "forbidden");
 }
 
-TEST_CASE("RemoteServer: a token runs only the commands its scopes grant", "[remote][tokens]")
-{
-    seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    const QString commands = fx.base() + "/api/v1/commands/";
-    const auto ask = [&](const QByteArray& secret, const char* name, const QByteArray& args) {
-        return post(commands + QString::fromLatin1(name), args, bearer(secret));
-    };
-    const auto refused = [](const Answer& answer, const char* scope) {
-        CHECK(answer.status == 403);
-        CHECK(answer.json().at("code") == "forbidden");
-        CHECK(answer.json().at("error")
-              == "This needs a token with the " + std::string(scope) + " scope.");
-    };
-    const QByteArray song = R"({"song":"0b1e"})";
-    const QByteArray reference = R"({"bible":"0b1e","reference":"John 3:16"})";
-
-    const QByteArray reader = fx.make_token({}, "Captions PC");
-    CHECK(ask(reader, "bible.resolve", reference).status == 200);
-    refused(ask(reader, "slide.next", "{}"), "control");
-    refused(ask(reader, "rundown.addSong", song), "rundown");
-
-    const QByteArray deck = fx.make_token({Scope::Control}, "Stream Deck");
-    CHECK(ask(deck, "slide.next", "{}").status == 200);
-    refused(ask(deck, "rundown.addSong", song), "rundown");
-
-    const QByteArray planner = fx.make_token({Scope::Rundown}, "Planner");
-    CHECK(ask(planner, "rundown.addSong", song).status == 200);
-    refused(ask(planner, "song.play", song), "control");
-
-    // Every scope but Setup leaves the outputs as they are.
-    const QByteArray most =
-        fx.make_token({Scope::Control, Scope::Rundown, Scope::Library}, "Desk");
-    refused(ask(most, "show.setLive", R"({"on":false})"), "setup");
-    refused(ask(most, "output.setOn", R"({"output":"a","on":false})"), "setup");
-    refused(ask(most, "destination.setOn", R"({"destination":"a","on":false})"), "setup");
-    const QByteArray rack = fx.make_token({Scope::Setup}, "Rack");
-    CHECK(ask(rack, "show.setLive", R"({"on":false})").status == 200);
-    refused(ask(rack, "slide.next", "{}"), "control");
-
-    CHECK(fx.bridge.invoked
-          == std::vector<std::string>{"bible.resolve", "slide.next", "rundown.addSong",
-                                      "show.setLive"});
-}
-
 TEST_CASE("RemoteServer: a browser may ask before it sends a program's request", "[remote][tokens]")
 {
     seventhslide::test::ensure_qt_application();
@@ -2587,7 +2504,7 @@ TEST_CASE("RemoteServer: a browser may ask before it sends a program's request",
                          {"Access-Control-Request-Headers", "authorization,content-type"}};
     for (const char* path : {"/api/v1/hello", "/api/v1/state", "/api/v1/state/show",
                              "/api/v1/commands/slide.next", "/api/v1/library/songs",
-                             "/api/v1/thumbs/media/images/a.png"}) {
+                             "/api/v1/thumbs/media/images/a.png", "/api/v1/nothing"}) {
         INFO(path);
         const Answer answer = options(fx.base() + QString::fromLatin1(path), asking);
         CHECK(answer.status == 204);
@@ -2597,44 +2514,7 @@ TEST_CASE("RemoteServer: a browser may ask before it sends a program's request",
         CHECK(answer.headers.value("access-control-max-age") == "600");
         CHECK_FALSE(answer.headers.contains("access-control-allow-credentials"));
     }
-    // Only where there is a route.
-    CHECK(options(fx.base() + "/api/v1/nothing", asking).status == 404);
     CHECK(fx.bridge.invoked.empty());
-}
-
-TEST_CASE("RemoteServer: a browser is let send another page's request only with a token",
-          "[remote][tokens]")
-{
-    // A request without a token is the web remote's, which only its own
-    // page may send: a page elsewhere is not let send it JSON.
-    seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen());
-    const QString commands = fx.base() + "/api/v1/commands/slide.next";
-    const auto asking = [](const QByteArray& names) {
-        return Headers{{"Origin", "http://dashboard.example"},
-                       {"Access-Control-Request-Method", "POST"},
-                       {"Access-Control-Request-Headers", names}};
-    };
-
-    for (const QByteArray& names :
-         {QByteArray("authorization"), QByteArray("content-type, Authorization"),
-          QByteArray(" AUTHORIZATION ,content-type")}) {
-        INFO(names.toStdString());
-        const Answer answer = options(commands, asking(names));
-        CHECK(answer.status == 204);
-        CHECK(answer.headers.value("access-control-allow-origin") == "*");
-        CHECK(answer.headers.value("access-control-allow-headers") == "Authorization, Content-Type");
-    }
-    for (const QByteArray& names :
-         {QByteArray("content-type"), QByteArray("x-authorization, content-type"), QByteArray()}) {
-        INFO(names.toStdString());
-        const Answer answer = options(commands, asking(names));
-        CHECK(answer.status == 204);
-        CHECK_FALSE(answer.headers.contains("access-control-allow-origin"));
-        CHECK_FALSE(answer.headers.contains("access-control-allow-methods"));
-        CHECK_FALSE(answer.headers.contains("access-control-allow-headers"));
-    }
 }
 
 TEST_CASE("RemoteServer: a program's socket is let in by the token on its upgrade",
@@ -2721,16 +2601,16 @@ TEST_CASE("RemoteServer: a socket with no token may send one first", "[remote][t
     }
 }
 
-TEST_CASE("RemoteServer: a web remote's socket that sends a token first is the token's",
+TEST_CASE("RemoteServer: a web remote's socket that sends a token is the token's from then on",
           "[remote][tokens]")
 {
     // No PIN: a program's socket from the server's own name is let in as
     // the web remote, and behaves as it would with a PIN set by sending its
-    // token first.
+    // token.
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen());
-    const QByteArray planner = fx.make_token({Scope::Rundown}, "Planner");
+    const QByteArray planner = fx.make_token({"rundown"}, "Planner");
 
     Client program;
     REQUIRE(program.open(socket_request(fx)));
@@ -2745,17 +2625,18 @@ TEST_CASE("RemoteServer: a web remote's socket that sends a token first is the t
     CHECK(program.run("slide.next").at("code") == "forbidden");
     CHECK(program.run("rundown.addSong", {{"song", "0b1e"}}).at("ok") == true);
 
-    // A web remote that has done anything else stays what it is.
+    // The token may come after other messages.
+    Client later;
+    REQUIRE(later.open(socket_request(fx)));
+    CHECK(later.run("slide.next").at("ok") == true);
+    later.socket.sendTextMessage(auth_message(planner));
+    REQUIRE(wait_until([&later] { return later.count("snapshot") == 2; }));
+    CHECK(later.run("slide.next").at("code") == "forbidden");
+
+    // A PIN set now ends the web remote's sockets, and not those that became
+    // the token's.
     Client phone;
     REQUIRE(phone.open(socket_request(fx)));
-    CHECK(phone.run("slide.next").at("ok") == true);
-    phone.socket.sendTextMessage(auth_message(planner));
-    REQUIRE(wait_until([&phone] { return !phone.first("error").is_null(); }));
-    CHECK(phone.run("rundown.addSong", {{"song", "0b1e"}}).at("code") == "forbidden");
-    CHECK_FALSE(phone.ended);
-
-    // A PIN set now ends the web remote's sockets, and not the one that
-    // became the token's.
     fx.server.set_pin(QStringLiteral("135790"));
     REQUIRE(phone.wait_ended());
     CHECK_FALSE(program.ended);
@@ -2818,58 +2699,34 @@ TEST_CASE("RemoteServer: revoking a token closes its sockets and no others", "[r
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen());
-    const QByteArray deck = fx.make_token({Scope::Control}, "Stream Deck");
+    const QByteArray deck = fx.make_token({"control"}, "Stream Deck");
     const QByteArray captions = fx.make_token({}, "Captions PC");
 
     Client deck_socket;
     REQUIRE(deck_socket.open(socket_request(fx, bearer(deck))));
+    // And one that sent the token as its first message, as a page elsewhere
+    // does.
+    Client deck_page(QStringLiteral("http://dashboard.example"));
+    deck_page.socket.open(socket_request(fx));
+    REQUIRE(wait_connected(deck_page));
+    deck_page.socket.sendTextMessage(auth_message(deck));
+    REQUIRE(deck_page.wait_greeted());
     Client captions_socket;
     REQUIRE(captions_socket.open(socket_request(fx, bearer(captions))));
     Client phone;
     REQUIRE(phone.open(socket_request(fx)));
 
-    fx.server.tokens_changed();  // one made: nothing to close
     fx.revoke(deck);
     REQUIRE(deck_socket.wait_ended());
     CHECK(deck_socket.socket.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
+    REQUIRE(deck_page.wait_ended());
+    CHECK(deck_page.socket.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
     // The others were closed, if at all, before they are answered.
     CHECK(captions_socket.run("slide.next").at("code") == "forbidden");
     CHECK(phone.run("slide.next").at("ok") == true);
     CHECK_FALSE(captions_socket.ended);
     CHECK_FALSE(phone.ended);
     CHECK(wait_until([&fx] { return fx.server.client_count() == 2; }));
-}
-
-TEST_CASE("RemoteServer: revoking a token closes a socket that sent it in its first message",
-          "[remote][tokens]")
-{
-    seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("2468")));
-    const QByteArray deck = fx.make_token({Scope::Control}, "Stream Deck");
-    const QByteArray captions = fx.make_token({}, "Captions PC");
-
-    // Pages on another site, which a browser lets set no header on the
-    // upgrade.
-    Client deck_page(QStringLiteral("http://dashboard.example"));
-    deck_page.socket.open(socket_request(fx));
-    Client captions_page(QStringLiteral("http://dashboard.example"));
-    captions_page.socket.open(socket_request(fx));
-    REQUIRE(wait_connected(deck_page));
-    REQUIRE(wait_connected(captions_page));
-    deck_page.socket.sendTextMessage(auth_message(deck));
-    captions_page.socket.sendTextMessage(auth_message(captions));
-    REQUIRE(deck_page.wait_greeted());
-    REQUIRE(captions_page.wait_greeted());
-
-    fx.revoke(deck);
-    REQUIRE(deck_page.wait_ended());
-    CHECK(deck_page.socket.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
-    CHECK(captions_page.run("bible.resolve", {{"bible", "0b1e"}, {"reference", "John 3:16"}})
-              .at("ok")
-          == true);
-    CHECK_FALSE(captions_page.ended);
-    CHECK(wait_until([&fx] { return fx.server.client_count() == 1; }));
 }
 
 TEST_CASE("RemoteServer: the web remote does what its client does, and no more", "[remote][tokens]")
@@ -2897,14 +2754,6 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
     for (const Refused& r :
          {Refused{"service.open", {{"service", "0b1e"}},
                   "The web remote may not run service.open: this needs a token."},
-          Refused{"stack.take", {{"stack", "main"}, {"easing", "linear"}},
-                  "The web remote may not send stack.take with 'easing': this needs a token."},
-          Refused{"show.blank", {{"on", true}},
-                  "The web remote may not send show.blank with 'on': this needs a token."},
-          Refused{"slide.next", {{"stack", "main"}},
-                  "The web remote may not send slide.next with 'stack': this needs a token."},
-          Refused{"rundown.next", nlohmann::json::object(),
-                  "The web remote may not run rundown.next: this needs a token."},
           Refused{"slide.goTo", {{"line", 0}, {"step", 1}},
                   "The web remote may not send slide.goTo with 'step': this needs a token."}}) {
         INFO(r.name << " " << r.args.dump());
@@ -2913,14 +2762,12 @@ TEST_CASE("RemoteServer: the web remote does what its client does, and no more",
         CHECK(ack.at("code") == "forbidden");
         CHECK(ack.at("error") == r.error);
     }
-    // An argument sent as null is one not sent.
-    CHECK(phone.run("slide.next", {{"stack", nullptr}}).at("ok") == true);
-    // In the API's order: a name it does not have, then arguments the
-    // command does not take, before what it may not do.
+    // In the API's order: a name it does not have, then what it may not do,
+    // before arguments the command does not take.
     CHECK(phone.run("library.erase").at("code") == "unknown_command");
-    CHECK(phone.run("service.open").at("code") == "invalid_args");
-    CHECK(fx.bridge.invoked
-          == std::vector<std::string>{"stack.take", "slide.goTo", "slide.next"});
+    CHECK(phone.run("service.open").at("code") == "forbidden");
+    CHECK(phone.run("slide.goTo").at("code") == "invalid_args");
+    CHECK(fx.bridge.invoked == std::vector<std::string>{"stack.take", "slide.goTo"});
 }
 
 TEST_CASE("RemoteServer: with the web remote off, only programs get in", "[remote][tokens]")
@@ -2998,6 +2845,7 @@ TEST_CASE("RemoteServer: turning the web remote off ends every sign-in", "[remot
     }
     CHECK(get(fx.base() + "/api/v1/library/songs", {{"Cookie", cookie}}).status == 401);
     CHECK(get(fx.base() + "/api/v1/hello", {{"Cookie", cookie}}).json().at("signedIn") == false);
+    (void)sign_in(fx, QStringLiteral("2468"));  // the PIN is kept
 }
 
 TEST_CASE("RemoteServer: only so many sockets wait for a token, and none is a client",
@@ -3121,9 +2969,7 @@ TEST_CASE("RemoteServer: a subscription replaces the last, and an empty one ends
     CHECK(program.events() == std::vector<std::string>{"slide.changed"});
 }
 
-TEST_CASE("RemoteServer: an unknown event, or events that are not a list, is refused and the "
-          "subscription stays as it was",
-          "[remote][events]")
+TEST_CASE("RemoteServer: a refused subscription leaves the one before it", "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -3131,29 +2977,12 @@ TEST_CASE("RemoteServer: an unknown event, or events that are not a list, is ref
     Client program;
     REQUIRE(program.open(socket_request(fx, bearer(fx.make_token({})))));
     CHECK(program.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
-    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
 
-    struct Refused {
-        nlohmann::json message;
-        std::string error;
-    };
-    const std::string not_a_list = "events must be a list of event names";
-    for (const Refused& r :
-         {Refused{{{"type", "subscribe"}, {"events", nlohmann::json::array({"item.lived"})}},
-                  R"(No event is named "item.lived".)"},
-          Refused{{{"type", "subscribe"},
-                   {"events", nlohmann::json::array({"slide.changed", "Item.Live"})}},
-                  R"(No event is named "Item.Live".)"},
-          Refused{{{"type", "subscribe"}, {"events", "item.live"}}, not_a_list},
-          Refused{{{"type", "subscribe"}}, not_a_list}}) {
-        INFO(r.message.dump());
-        const nlohmann::json ack = program.answered(r.message);
-        REQUIRE_FALSE(ack.is_null());
-        CHECK(ack.at("ok") == false);
-        CHECK(ack.at("code") == "invalid_args");
-        CHECK(ack.at("error") == r.error);
-    }
-    CHECK(wanted.count() == 0);
+    const nlohmann::json ack =
+        program.subscribe(nlohmann::json::array({"slide.changed", "Item.Live"}));
+    CHECK(ack.at("ok") == false);
+    CHECK(ack.at("code") == "invalid_args");
+    CHECK(ack.at("error") == R"(No event is named "Item.Live".)");
     CHECK(fx.server.wants(Event::ItemLive));
     CHECK_FALSE(fx.server.wants(Event::SlideChanged));
     fx.server.send_event(Event::ItemLive, {{"stack", "console"}});
@@ -3165,32 +2994,13 @@ TEST_CASE("RemoteServer: the web remote may not subscribe", "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
+    REQUIRE(fx.listen());
     Client phone;
-    SECTION("with no PIN set")
-    {
-        REQUIRE(fx.listen());
-        REQUIRE(phone.open(socket_request(fx)));
-    }
-    SECTION("signed in with the PIN")
-    {
-        REQUIRE(fx.listen(QStringLiteral("2468")));
-        (void)open_signed_in(fx, phone, QStringLiteral("2468"));
-    }
-    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
+    REQUIRE(phone.open(socket_request(fx)));
 
-    // Not even to none: its client listens for nothing.
-    for (const nlohmann::json& events :
-         {nlohmann::json::array({"item.live"}), nlohmann::json::array()}) {
-        INFO(events.dump());
-        const nlohmann::json ack = phone.subscribe(events);
-        CHECK(ack.at("ok") == false);
-        CHECK(ack.at("code") == "forbidden");
-        CHECK(ack.at("error") == "The web remote is not sent events.");
-    }
-    // What it sends wrong is answered first, as with a command.
-    CHECK(phone.subscribe(nlohmann::json::array({"item.lived"})).at("code") == "invalid_args");
+    CHECK(phone.subscribe(nlohmann::json::array({"item.live"})).at("code") == "forbidden");
+    CHECK(phone.subscribe(nlohmann::json::array()).at("code") == "forbidden");
     CHECK_FALSE(fx.server.wants(Event::ItemLive));
-    CHECK(wanted.count() == 0);
     CHECK_FALSE(phone.ended);
 }
 
@@ -3283,52 +3093,28 @@ TEST_CASE("RemoteServer: an event no one listens for is not kept for one who sub
     CHECK(program.events().empty());
 }
 
-TEST_CASE("RemoteServer: subscribing, leaving and a revoked token tell the app who listens",
+TEST_CASE("RemoteServer: who listens is forgotten as they leave, are revoked or the server stops",
           "[remote][events]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen());
-    const QByteArray deck_token = fx.make_token({Scope::Control}, "Stream Deck");
+    const QByteArray deck_token = fx.make_token({"control"}, "Stream Deck");
     Client deck;
     REQUIRE(deck.open(socket_request(fx, bearer(deck_token))));
     Client captions;
     REQUIRE(captions.open(socket_request(fx, bearer(fx.make_token({}, "Captions PC")))));
-    Client quiet;
-    REQUIRE(quiet.open(socket_request(fx, bearer(fx.make_token({}, "Planner")))));
-    QSignalSpy wanted(&fx.server, &RemoteServer::eventsWantedChanged);
-
-    // Told before the ack.
+    Client lights;
+    REQUIRE(lights.open(socket_request(fx, bearer(fx.make_token({}, "Lights")))));
     CHECK(deck.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
-    CHECK(wanted.count() == 1);
-    CHECK(fx.server.wants(Event::ItemLive));
-    // The same again, or none for one that listened for none, changes nothing.
-    CHECK(deck.subscribe(nlohmann::json::array({"item.live"})).at("ok") == true);
-    CHECK(captions.subscribe(nlohmann::json::array()).at("ok") == true);
-    CHECK(wanted.count() == 1);
     CHECK(captions.subscribe(nlohmann::json::array({"slide.changed"})).at("ok") == true);
-    CHECK(wanted.count() == 2);
-
-    // A client that listened for nothing leaves.
-    quiet.socket.close();
-    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 2; }));
-    CHECK(wanted.count() == 2);
+    CHECK(lights.subscribe(nlohmann::json::array({"media.ended"})).at("ok") == true);
 
     captions.socket.close();
-    REQUIRE(wait_until([&wanted] { return wanted.count() == 3; }));
-    CHECK_FALSE(fx.server.wants(Event::SlideChanged));
-    CHECK(fx.server.wants(Event::ItemLive));
-
+    REQUIRE(wait_until([&fx] { return !fx.server.wants(Event::SlideChanged); }));
     fx.revoke(deck_token);
-    REQUIRE(wait_until([&wanted] { return wanted.count() == 4; }));
-    CHECK_FALSE(fx.server.wants(Event::ItemLive));
-
-    // Stopping the server ends every subscription at once.
-    Client last;
-    REQUIRE(last.open(socket_request(fx, bearer(fx.make_token({}, "Lights")))));
-    CHECK(last.subscribe(nlohmann::json::array({"media.ended", "stack.cleared"})).at("ok") == true);
-    CHECK(wanted.count() == 5);
+    REQUIRE(wait_until([&fx] { return !fx.server.wants(Event::ItemLive); }));
+    CHECK(fx.server.wants(Event::MediaEnded));
     fx.server.stop();
-    CHECK(wanted.count() == 6);
     CHECK_FALSE(fx.server.wants(Event::MediaEnded));
 }

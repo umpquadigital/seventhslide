@@ -47,10 +47,11 @@ This document describes version 1.
 ## Quick start
 
 On the computer that runs the show, open Settings, then Remote & API. Turn
-on API, and save. The page then shows the address. Under API tokens, choose
-New token, name it for your program, tick Control, and choose Make. Copy the
-token: it is shown only this once. The examples use `192.168.1.20`, the usual
-port 1844, and this token:
+on API, and save. With the web remote on too, the page shows the address,
+which programs use as well; with it off, use the computer's own IP address
+and the port. Under API tokens, choose New token, name it for your program,
+tick Control, and choose Make. Copy the token: it is shown only this once.
+The examples use `192.168.1.20`, the usual port 1844, and this token:
 
 ```bash
 TOKEN=ss_ICcQdFQ0YvnpOAHKL9bbgsYTaYPPJemZvZAB8ea2rZI
@@ -171,7 +172,7 @@ A token holds scopes, chosen when it is made. Each command has one, which
 
 A request the token's scopes do not allow gets 403 `forbidden`, and its
 `error` names the scope it needs ("This needs a token with the control
-scope."). Later versions can add scopes.
+scope.").
 
 `GET /api/v1/hello` with a token, and the WebSocket's `hello` on a
 connection that has one, list its scopes:
@@ -180,7 +181,7 @@ connection that has one, list its scopes:
 {"version": 1, "webRemote": true, "needsPin": true, "signedIn": true, "scopes": ["read", "control"]}
 ```
 
-The computer logs each command a token runs, by the token's name.
+The computer logs each command a token sends, by the token's name.
 
 ### A token on the WebSocket
 
@@ -212,69 +213,36 @@ remote off), waits for its token. It is sent nothing until then.
   closed with close code 1008.
 
 A connection the web remote lets in, such as one with no PIN set, starts at
-once, with what the web remote may do. An `auth` as its first message makes
-it the token's: it is sent `hello` again, now with `scopes`, and a new
-`snapshot`. So a page can always send `auth` first, and start from the
-`hello` that has `scopes`. A wrong token in that first `auth` closes it with
-1008, as for a connection waiting for its token. An `auth` after any other
-message, or on a connection that has a token, is answered with an `error`
+once, with what the web remote may do. An `auth` makes it the token's: it is
+sent `hello` again, now with `scopes`, and a new `snapshot`. So a page can
+always send `auth` first, and start from the `hello` that has `scopes`. A
+wrong token closes it with 1008, as for a connection waiting for its token.
+An `auth` on a connection that has a token is answered with an `error`
 message, and changes nothing.
 
 ### The web remote's PIN
 
-The web remote, the page a phone opens, is for people. It signs in with the
-PIN, and may do what that page does and no more:
+The web remote, the page a phone opens, signs in with the PIN through
+`POST /api/v1/sign-in`, and gets a cookie. With no PIN set, it needs no
+sign-in, and every device on the network may do what it does. It may do what
+its page does and no more: anything else gets 403 `forbidden`. The list is
+`fixtures/remote/pin_access.json` in SeventhSlide's source. It can change with
+the page from one release to the next, so a program uses a token.
 
-- the commands the page sends, with only the arguments it sends them with,
-  and only on the WebSocket;
-- every section on the WebSocket but `destinations` and `mixer`, and no
-  events: a `subscribe` that names some gets `forbidden`;
-- `hello`, `sign-in`, pictures, and the library lists the page shows, over
-  HTTP: not services, nor a Bible's books, chapters and verses;
-- not `schema`, `state` or `commands` over HTTP.
-
-Anything else gets 403 `forbidden`. The list is
-`fixtures/remote/pin_access.json` in SeventhSlide's source. It follows the
-page, and can change with it from one release to the next, so a program uses
-a token.
-
-`POST /api/v1/sign-in` takes the PIN, as a string:
-
-```json
-{"pin": "246810"}
-```
-
-A right PIN is answered `{"ok": true}`, with the sign-in in a cookie named
-`ss_remote`. The page sends the cookie with every request, and when it opens
-the WebSocket. A sign-in with a token in its `Authorization` header gets 403.
-
-A sign-in lasts 12 hours, or until the PIN is changed or the app is closed.
-Then its WebSockets are closed and its requests get 401: sign in again.
-
-With no PIN set, every device on the network may do what the web remote may,
-without signing in. A sign-in is then answered `{"ok": true}` and sets no
-cookie. Everything else still needs a token.
-
-A wrong PIN, or a body with no `pin` string in it, gets 401, and its sender
-(one IPv4 address, or one IPv6 /64 network) then has to wait: 1 second after
-the first, and twice as long after each one more, up to 15 minutes. All
-senders together get 20 wrong PINs a minute and 100 an hour; past that,
-everyone waits. During a wait, a sign-in gets 429 ([Errors](#errors)), and
-the PIN is not looked at.
+After a wrong PIN, that device has to wait before it can try again, longer
+each time.
 
 ### The switches
 
-The Remote & API page has two switches. They take effect when Settings is
+The Remote & API page has two switches, which take effect when Settings is
 saved.
 
 - **API** runs the server. Off, nothing is answered: no API, no web remote.
-- **Web remote** can be on only while API is. Off, the phone page and its
-  files are not served (404), a sign-in gets 403 `forbidden` with "The web
-  remote is off.", and every other request without a token but `hello` gets
-  403. The web remote's WebSockets are closed with close code 1008, and its
-  sign-ins end. `hello` without a token answers
-  `"webRemote": false, "needsPin": true, "signedIn": false`, so the page
-  asks for the PIN and shows why sign-in is refused. Tokens keep working.
+- **Web remote** can be on only while API is. Off, its page is not served
+  (404), its connections are closed, and a request without a token gets 403.
+  Only `hello` still answers one, with
+  `"webRemote": false, "needsPin": true, "signedIn": false`. Tokens keep
+  working.
 
 ### Who is answered
 
@@ -289,8 +257,8 @@ saved.
   `Origin` header must come from the server's own address and port. One that
   has a `Sec-Fetch-Site` header must say `same-origin` or `none`. Any other
   gets 403, and such a WebSocket waits for its token
-  ([A token on the WebSocket](#a-token-on-the-websocket)). A `POST` without a
-  token must have `Content-Type: application/json`, even when it has no body.
+  ([A token on the WebSocket](#a-token-on-the-websocket)). `sign-in` must have
+  `Content-Type: application/json`.
 - A request with a token is not checked for `Host`, `Origin`,
   `Sec-Fetch-Site` or its `Content-Type`: a page cannot send a token it does
   not have. So a program may use any name or address for the computer, and a
@@ -298,34 +266,16 @@ saved.
   own, may use the API when it holds a token. Its body is read as JSON all
   the same, whatever `Content-Type` it is sent with.
 
-The answer to a request with an `Authorization` header, even a 401, carries
-`Access-Control-Allow-Origin: *` and
-`Access-Control-Expose-Headers: Retry-After`. No answer carries
-`Access-Control-Allow-Credentials`, so a page on another site cannot use the
-web remote's cookie.
+So a web page on another site can use the API with `fetch` and an
+`Authorization` header. It can read every answer, a 401 too, and its
+`Retry-After`. It cannot use the web remote's cookie.
 
-A browser asks first, with `OPTIONS`, before it sends a request with a token
-to another site. Each route under `/api/v1/`, pictures included, answers it
-with 204, whatever its `Host` and `Origin`, without a token, and with the web
-remote on or off. When its `Access-Control-Request-Headers` names
-`Authorization`, the answer allows the request:
+The browser asks the server first (CORS), and is allowed `GET` and `POST`
+with the headers `Authorization` and `Content-Type`, and no others.
 
-```
-Access-Control-Allow-Origin: *
-Access-Control-Allow-Methods: GET, POST
-Access-Control-Allow-Headers: Authorization, Content-Type
-Access-Control-Max-Age: 600
-```
-
-Otherwise the 204 has none of these headers, and the browser does not send
-the request.
-
-A picture needs the token too, so a page on another site cannot show one with
+A picture needs the token too, so such a page cannot show one with
 `<img src>`. Fetch it with the header, and show it through
-`URL.createObjectURL`.
-
-No page can show the web remote in a frame. An answer under `/api/` with no
-cache rule of its own carries `Cache-Control: no-store`.
+`URL.createObjectURL`. No page can show the web remote in a frame.
 
 ### Limits
 
@@ -334,7 +284,6 @@ cache rule of its own carries `Cache-Control: no-store`.
 | HTTP connections open at once | 64, and 16 from one address |
 | WebSockets open at once | 32, and 8 from one address |
 | WebSockets waiting for their token, besides those | 8, and 2 from one IPv4 address or IPv6 /64 network |
-| Time to send the token in `auth` | 5 seconds |
 | Time to send a whole request, from when the connection opens and from each answer | 10 seconds |
 | A request's body, and a WebSocket message or frame | 64 KiB |
 | Reads of `/api/v1/state` and its sections, and `resync`, together | 5 a second from one IPv4 address or IPv6 /64 network |
@@ -342,8 +291,8 @@ cache rule of its own carries `Cache-Control: no-store`.
 | Rows in one library page | 200 |
 | JSON nested in JSON | 200 levels |
 
-A body over 64 KiB gets 413. A request over 256 KiB is not read to its end or
-answered, and its connection is closed when its time runs out.
+A request over 256 KiB is not read to its end or answered, and its connection
+is closed when its time runs out.
 
 A connection over the limit is closed. When all 64 HTTP connections are
 taken, a client with fewer than the one with the most takes the place of that
@@ -475,7 +424,7 @@ events with the fields of their data, with the types and descriptions that
 {"version": 1,
  "commands": [{"name", "description", "scope", "args": [{"name", "type", "required", "description", "values", "fields"}]}],
  "sections": [{"name", "description", "fields": [{"name", "type", "nullable", "description", "fields"}]}],
- "events": [{"name", "description", "scope", "fields": [{"name", "type", "nullable", "description"}]}]}
+ "events": [{"name", "description", "fields": [{"name", "type", "nullable", "description"}]}]}
 ```
 
 An argument has `values` only when it must be one of a few strings, and
@@ -502,7 +451,7 @@ curl -H "Authorization: Bearer $TOKEN" http://192.168.1.20:1844/api/v1/state/sho
 `?stack=<id>` picks the stack, even one with nothing on it. An id that no
 stack has gets 404.
 
-Reads are limited ([Limits](#limits)). To follow the show, use the WebSocket.
+Reads are limited ([Limits](#limits)).
 
 ### `POST /api/v1/commands/<name>`
 
@@ -531,7 +480,7 @@ Test the `code`.
 
 | `code` | Status | Meaning |
 |---|---|---|
-| `invalid_args` | 400 | An argument is missing, unknown, of the wrong type or not one of those allowed; the body is not a JSON object; or a `POST` without a token has no JSON `Content-Type`. |
+| `invalid_args` | 400 | An argument is missing, unknown, of the wrong type or not one of those allowed; the body is not a JSON object; or `sign-in` was not sent as JSON. |
 | `unauthorized` | 401 | The token is wrong or revoked; there is no token and no sign-in; or the PIN was wrong. |
 | `forbidden` | 403 | The token's scopes, or the web remote's list, do not allow it; the web remote is off; or a request without a token came from an address, `Host` or `Origin` the server does not answer, or from another site's page. |
 | `unknown_command` | 404 | No command has that name. |
@@ -552,10 +501,9 @@ On the WebSocket, the `ack` of a command that did not run has `error` and
 
 A command is checked in this order. Over HTTP, first who sent it (401 or 403),
 then its body (413, or 400 when it is not a JSON object). Then, on the
-WebSocket too: its name (`unknown_command`), its arguments (`invalid_args`),
-whether this caller may run it (`forbidden`), and whether what it names is
-there (`not_found`). `tab.select` over HTTP gets `refused`, whatever its
-arguments.
+WebSocket too: its name (`unknown_command`), whether this caller may run it
+(`forbidden`), its arguments (`invalid_args`), and whether what it names is
+there (`not_found`).
 
 A path that has no route, or a route asked with the wrong method, gets a bare
 404 with no JSON. So does a WebSocket opened at any path but `/api/v1/ws`. A
@@ -589,18 +537,17 @@ object with a `type`. Binary messages are not read.
 those it is sent).
 
 ```
-{"type": "snapshot", "rev": 12, "sections": {"show": {...}, "stacks": {...}, ...}}
+{"type": "snapshot", "sections": {"show": {...}, "stacks": {...}, ...}}
 ```
 
 `patch`, whenever something changes that this connection can see: the
 sections that changed, each whole. Put each in place of the one you had.
 
 ```
-{"type": "patch", "rev": 13, "sections": {"program": {...}}}
+{"type": "patch", "sections": {"program": {...}}}
 ```
 
-Changes are gathered for up to 50 ms, so one patch can hold several. `rev`
-only goes up, and it can skip numbers.
+Changes are gathered for up to 50 ms, so one patch can hold several.
 
 `ack`, once for each `cmd` and `subscribe`:
 
@@ -619,16 +566,15 @@ shows what a command changed can come before its `ack` or after it.
 {"type": "event", "name": "item.live", "data": {"stack": "main", "content": "song", "title": "Amazing Grace", "item": "3f2a6c1e8b0d4f5a9c7e2b4d6f8a0c1e"}}
 ```
 
-`name` is the event's, and `data` holds its fields.
-
 `tick`, every `tickSec` seconds:
 
 ```json
 {"type": "tick"}
 ```
 
-`error`, when what you sent was not a message the server knows, or was a
-`resync` too soon after others. `code` is one of those in [Errors](#errors):
+`error`, when what you sent was not a message the server knows, a `resync`
+too soon after others, or an `auth` on a connection that has a token. `code`
+is one of those in [Errors](#errors):
 
 ```json
 {"type": "error", "code": "invalid_args", "error": "malformed message"}
@@ -653,11 +599,11 @@ the `ack` then has an empty `id`. `args` may be left out when there are none.
 ```
 
 `events` is all the connection hears from then on, in place of what it named
-before; `[]` stops them all. It is refused with `invalid_args` when `events`
-is missing or not a list of strings ("events must be a list of event names"),
-or names an event there is not (`No event is named "item.lived".`), and then
-with `forbidden` when the connection may not hear them. A refused `subscribe`
-changes nothing.
+before; `[]` stops them all. Every token may hear every event; a connection
+without one is refused with `forbidden`. It is refused with `invalid_args`
+when `events` is missing or not a list of strings ("events must be a list of
+event names"), or names an event there is not (`No event is named
+"item.lived".`). A refused `subscribe` changes nothing.
 
 `resync` asks for a `snapshot`. It counts as a read of the state
 ([Limits](#limits)):
@@ -666,7 +612,7 @@ changes nothing.
 {"type": "resync"}
 ```
 
-`auth` gives the connection its token, as its first message: see
+`auth` gives the connection its token: see
 [A token on the WebSocket](#a-token-on-the-websocket).
 
 ### Staying connected
@@ -697,12 +643,12 @@ listed under it, by its path: `authors[].name`.
 
 ### Good to know
 
-**Slides.** `slide.next` at the last slide and `slide.previous` at the first
-do nothing, and are not refused. They are answered the same where nothing is
-live. `slide.goTo` is refused for a line that is not there. `slide.goTo`
-with `step` goes to that build of the line, at once, as a click on the
-console's build marks does. It is refused for a build the line does not have.
-A picture has no builds, but takes a `step` of 0, as the state gives it.
+**Slides.** At either end, and where nothing is live, `slide.next` and
+`slide.previous` still succeed. `slide.goTo` is refused for a line that is
+not there. `slide.goTo` with `step` goes to that build of the line, at once,
+as a click on the console's build marks does. It is refused for a build the
+line does not have. A picture has no builds, but takes a `step` of 0, as the
+state gives it.
 
 **Next and previous item.** `rundown.next` and `rundown.previous` play the
 item as `rundown.play` would, so on a stack with a Preview, without `live`,
@@ -713,12 +659,11 @@ with `rundown.play`. Neither moves between slides: that is `slide.next`.
 **Blank and freeze.** An output's blank covers all of that output. A stack's
 blank covers that stack on every output. Freeze works the same way, and holds
 the picture. Blank wins over freeze, and media plays on under a blank. Send
-`on` to say which you want; asking for what it already is succeeds. Without
-`on`, it changes to the other. `show.blank` and `show.freeze` work every
-output that is on, except those set not to follow them. A stack with nothing
-live on it can be unblanked and unfrozen, but not blanked or frozen. What
-`stack.blank` blanks with `"side": "preview"` is still blank when it is taken
-live.
+`on` to say which you want; asking for what it already is succeeds.
+`show.blank` and `show.freeze` work every output that is on, except those set
+not to follow them. A stack with nothing live on it can be unblanked and
+unfrozen, but not blanked or frozen. What `stack.blank` blanks with
+`"side": "preview"` is still blank when it is taken live.
 
 **Takes.** `stack.take` puts what is cued live, at the line it was cued at.
 What was live goes back to the Preview, at the line it had reached. With
@@ -733,11 +678,10 @@ cued is heard only on the console's Listen.
 
 **Sound levels.** The console's Audio Mixer has a strip for each stack and
 for each output that is on, and `mixer` has them all. `stack.setGain` and
-`output.setGain` set the level, which only takes sound away: 0 dB is the
-sound as it is, and -96 dB is silence. A stack's sound goes through the
-stack's strip, and then through the strip of each output that carries it.
-Muting keeps the level. The strips stay as they are left, with the library
-on this computer, from one service to the next.
+`output.setGain` set the level, which only takes sound away. A stack's sound
+goes through the stack's strip, and then through the strip of each output
+that carries it. Muting keeps the level. The strips stay as they are left,
+with the library on this computer, from one service to the next.
 
 `stack.listen` and `output.listen` choose what is heard on Listen, the sound
 device the operator hears the show on. It hears a strip after its level and
@@ -769,25 +713,23 @@ console; `destination.setOn` switches it on and off.
 | `stopped` | It should send and does not. |
 
 Read `problem` as well: a Blackmagic card that is `sending` can have one.
-Later versions can add states.
 
-`show.setLive` is the console's Live button. Off, every destination stops
-but those with `ignoreLive`. The console asks the operator first; a program
-is not asked. On, those that are on start again. It succeeds even where one
-of them cannot start, so read their states.
+`show.setLive` is the console's Live button. The console asks the operator
+before it turns Live off; a program is not asked. On, the destinations that
+are on start again. It succeeds even where one of them cannot start, so read
+their states.
 
 `output.setOn` switches a whole output on or off, on this computer. Off, it
 is left out of the other sections, and its destinations that are on are
 `held`. Switching off the last output that is on is refused.
 
-`destination.setOn` with `"on": true` takes the screen or device from any
-other destination that has it, which is switched off. It is refused, with the
-reason, when the destination cannot start, and the destination is then off.
-One that is on already stays as it is, unless it is `closed`, `stopped` or
-`failed`: then it is started again. A display that was off, and whose screen
-is not connected, is put on another screen if it can open now, as on the
-console. A stream or a sound device can be switched on and still not run, so
-read its state after.
+A destination that loses its screen or device to another is switched off.
+`destination.setOn` is refused, with the reason, when the destination cannot
+start, and the destination is then off. One that is on already stays as it
+is, unless it is `closed`, `stopped` or `failed`: then it is started again. A
+display that was off, and whose screen is not connected, is put on another
+screen if it can open now, as on the console. A stream or a sound device can
+be switched on and still not run, so read its state after.
 
 A Blackmagic card or a virtual camera plugged in or out, or a sound device
 that stops while it is plugged in, can take until the next change of the show
@@ -796,9 +738,8 @@ them, but never a stream's passphrase.
 
 **Numbers out of range.** A level, a time, a size, a `zoom` or a `capo`
 outside the range its argument gives is brought to the nearest end, not
-refused. So is a length: `show.setTakeFade` takes 100 to 10000 ms, and
-`stack.take` 0 to 60000 ms. A song's `transpose` goes round instead: 12 is a
-whole octave, so it is 0, and 13 is 1.
+refused. So is a length: `show.setTakeFade` takes 100 to 10000 ms. A song's
+`transpose` goes round instead: 12 is a whole octave, so it is 0, and 13 is 1.
 
 **Playing a source, or a place in an item.** A camera, input or NDI source
 that is not there now is taken: it shows when it comes back. A stream must be
@@ -810,11 +751,10 @@ item's own plays it there alone. The items linked with it do not play, its
 `live` stays false in `rundown`, and `rundown.next` does not go on from it.
 
 **Sections.** The items under a divider, up to the next one, are its section.
-`section.play` plays them one after another: each slide stays for the
-divider's `intervalSec`, and a video or sound plays to its end. One set to
-loop, or to wait for Play, stays for `intervalSec` instead. Several sections
-can play at the same time, on different stacks. `items[].section.playing` in
-`rundown` says which do.
+In `section.play`, each slide stays for the divider's `intervalSec`, and a
+video or sound plays to its end. One set to loop, or to wait for Play, stays
+for `intervalSec` instead. Several sections can play at the same time, on
+different stacks. `items[].section.playing` in `rundown` says which do.
 
 While a section plays, `autoAdvance` has its time for the stack its item is
 on. It is off there while a video or sound plays to its end, and `loop` is
@@ -885,9 +825,8 @@ the library's web pages, and `webPage.get` reads one. An address with neither
 refused, as any program could then read it from the page's picture; the
 operator can add one on the console. This computer loads the page, with the
 sign-ins that its other web pages have. `width` and `height` are the size the
-page is drawn at, whatever size it is shown at, 1920 by 1080 unless sent, and
-`zoom` makes what is on it larger or smaller. `webPage.delete` cannot be
-undone.
+page is drawn at, whatever size it is shown at, 1920 by 1080 unless sent.
+`webPage.delete` cannot be undone.
 
 A page added to a service is a copy, and so is one that is live: changing or
 deleting the library's page changes neither. The app makes a new page's
@@ -895,8 +834,7 @@ picture when the console next shows the folder it is in.
 
 **The rundown.** The `rundown.*` commands work the open service, so open one
 first. An `index` past the end adds at the end, but `rundown.move` is refused
-for one that is not in the rundown. `rundown.reorder` needs every item once,
-and `rundown.link` two or more.
+for one that is not in the rundown. `rundown.link` needs two or more.
 
 ### What commands answer
 
@@ -2034,7 +1972,7 @@ The picture folder that is live.
 
 ### `preview`
 
-What is cued on the tab. Its fields are program's.
+What is cued on the tab.
 
 Fields: those of [`program`](#program).
 
@@ -2113,7 +2051,7 @@ the stack's blank.
 
 ### `item.live`
 
-Something new is live on a stack: sent there, taken from its Preview, or sent again. Scope: `read`.
+Something new is live on a stack: sent there, taken from its Preview, or sent again.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2124,13 +2062,13 @@ Something new is live on a stack: sent there, taken from its Preview, or sent ag
 
 ### `item.cued`
 
-Something new is cued in a stack's Preview: sent there, or sent back there by a take. Scope: `read`.
+Something new is cued in a stack's Preview: sent there, or sent back there by a take.
 
 Fields: those of [`item.live`](#itemlive).
 
 ### `slide.changed`
 
-What is live on a stack went to another line, or another build of its slide. Scope: `read`.
+What is live on a stack went to another line, or another build of its slide.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2141,13 +2079,13 @@ What is live on a stack went to another line, or another build of its slide. Sco
 
 ### `media.ended`
 
-A video or sound live on a stack played to its end. Never while it loops. Scope: `read`.
+A video or sound live on a stack played to its end. Never while it loops.
 
 Fields: those of [`item.live`](#itemlive).
 
 ### `stack.cleared`
 
-A side of a stack that held something holds nothing. Scope: `read`.
+A side of a stack that held something holds nothing.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2156,7 +2094,7 @@ A side of a stack that held something holds nothing. Scope: `read`.
 
 ### `stack.blanked`
 
-A stack's blank went on or off. Scope: `read`.
+A stack's blank went on or off.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2165,7 +2103,7 @@ A stack's blank went on or off. Scope: `read`.
 
 ### `stack.frozen`
 
-A stack's freeze went on or off. Scope: `read`.
+A stack's freeze went on or off.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2174,7 +2112,7 @@ A stack's freeze went on or off. Scope: `read`.
 
 ### `output.blanked`
 
-An output's blank went on or off. Scope: `read`.
+An output's blank went on or off.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2183,7 +2121,7 @@ An output's blank went on or off. Scope: `read`.
 
 ### `output.frozen`
 
-An output's freeze went on or off. Scope: `read`.
+An output's freeze went on or off.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2192,7 +2130,7 @@ An output's freeze went on or off. Scope: `read`.
 
 ### `service.opened`
 
-Another service is open, or none. Scope: `read`.
+Another service is open, or none.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2201,7 +2139,7 @@ Another service is open, or none. Scope: `read`.
 
 ### `rundown.changed`
 
-The open service's items changed: added, removed, moved, linked or edited, here or on another computer. Scope: `read`.
+The open service's items changed: added, removed, moved, linked or edited, here or on another computer.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -2358,4 +2296,4 @@ So a client must:
 - ignore fields, sections and kinds of message that it does not know (a
   connection is sent only the events it named);
 - allow for a new value where a field names a kind of thing, such as
-  `content`, an item's `type` or an error's `code`.
+  `content`, an item's `type`, a destination's `state` or an error's `code`.

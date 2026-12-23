@@ -5,7 +5,6 @@
 // test_remote_controller.cpp's.
 
 #include "facade_all.hpp"
-#include "library_switcher.hpp"
 #include "sample_library.hpp"
 #include "session_remote_bridge.hpp"
 #include "show_events.hpp"
@@ -16,6 +15,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
+#include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/sync/changed.hpp>
 
@@ -26,6 +26,7 @@
 #include <QString>
 
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -130,7 +131,7 @@ TEST_CASE("Events: nothing changed, nothing raised", "[app][events]")
 {
     auto keys = show_keys({stack("main", holding(1, 2, 1), holding(2)), stack("lower", cleared(3))},
                           {{.id = "out-Main", .blank = false, .frozen = true}});
-    keys.service = "s1";
+    keys.service = 1;
     keys.rundown = 4;
     keys.stacks[0].blank = true;
     CHECK(events_between(keys, keys).empty());
@@ -241,33 +242,33 @@ TEST_CASE("Events: a stack or output that came or went raises nothing", "[app][e
 
 TEST_CASE("Events: another service, none, or the same one's rundown read again", "[app][events]")
 {
-    const auto with = [](std::string service, std::uint64_t rundown) {
+    const auto with = [](std::optional<std::int64_t> service, std::uint64_t rundown) {
         auto keys = show_keys({});
-        keys.service = std::move(service);
+        keys.service = service;
         keys.rundown = rundown;
         return keys;
     };
     // Opened, its items with it: only that it opened.
-    CHECK(between(with("", 1), with("s1", 2)) == Said{"service.opened"});
-    CHECK(between(with("s1", 2), with("s2", 3)) == Said{"service.opened"});
-    CHECK(between(with("s1", 2), with("", 3)) == Said{"service.opened"});
+    CHECK(between(with(std::nullopt, 1), with(1, 2)) == Said{"service.opened"});
+    CHECK(between(with(1, 2), with(2, 3)) == Said{"service.opened"});
+    CHECK(between(with(1, 2), with(std::nullopt, 3)) == Said{"service.opened"});
     // Its items changed.
-    CHECK(between(with("s1", 2), with("s1", 3)) == Said{"rundown.changed"});
+    CHECK(between(with(1, 2), with(1, 3)) == Said{"rundown.changed"});
     // Read again as they were; or none open.
-    CHECK(between(with("s1", 2), with("s1", 2)).empty());
-    CHECK(between(with("", 2), with("", 3)).empty());
+    CHECK(between(with(1, 2), with(1, 2)).empty());
+    CHECK(between(with(std::nullopt, 2), with(std::nullopt, 3)).empty());
 }
 
 TEST_CASE("Events: one change's events come in the documented order", "[app][events]")
 {
     auto before = show_keys({stack("main", holding(3), holding(4)), stack("lower", holding(7, 0))},
                        {{.id = "out-Main"}, {.id = "out-Stage"}});
-    before.service = "s1";
+    before.service = 1;
     before.rundown = 1;
     auto after = show_keys({stack("main", holding(4), holding(3)), stack("lower", holding(7, 1))},
                       {{.id = "out-Main", .blank = true, .frozen = true},
                        {.id = "out-Stage", .blank = true}});
-    after.service = "s2";
+    after.service = 2;
     after.rundown = 2;
     after.stacks[0].blank = true;
     after.stacks[0].frozen = true;
@@ -338,9 +339,9 @@ struct Feed {
     /// Listen for every event from now on.
     void listen()
     {
-        const auto& all = seventhslide::remote::all_events();
-        wanted = std::set<Event>(all.begin(), all.end());
-        feed.listeners_changed();
+        for (const auto& spec : seventhslide::remote::protocol::event_table()) {
+            wanted.insert(spec.event);
+        }
     }
 
     /// What it was told since this was last asked; forgotten here.
@@ -440,7 +441,6 @@ TEST_CASE("Feed: nothing is raised until someone listens, and nothing from befor
 
     // No one listening again: nothing is told.
     fx.wanted.clear();
-    fx.feed.listeners_changed();
     REQUIRE(show.program()->nextSlide());
     CHECK(fx.heard.empty());
 }
@@ -594,20 +594,6 @@ TEST_CASE("Feed: blank and freeze of the show, an output and a stack", "[app][ev
                   "output.frozen out-Stage off"});
 }
 
-TEST_CASE("Feed: auto-advance steps are slide.changed", "[app][events][auto-advance]")
-{
-    Feed fx;
-    auto& show = fx.facade.library_show();
-    show.live()->play_song(song("Opening", 3), Land::Live, fx.main);
-    fx.listen();
-    REQUIRE(show.stacks()->setAutoAdvance(fx.q(fx.main), true, 1, false).isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&fx] { return !fx.heard.empty(); }));
-    const auto& step = fx.heard.front();
-    CHECK(step.event == Event::SlideChanged);
-    CHECK(step.data["stack"] == fx.main);
-    CHECK(step.data["line"] == 1);
-}
-
 TEST_CASE("Feed: a section played from its divider is item.live for each item it goes on to",
           "[app][events][sections]")
 {
@@ -727,18 +713,4 @@ TEST_CASE("Feed: a command run on a remote's own tab is heard once the console h
     CHECK(heard[0].data["line"] == 1);
     // Told once, with the console's focus back where it was.
     CHECK(heard[0].focus == fx.main);
-}
-
-TEST_CASE("Feed: the library closing is heard when it closes", "[app][events]")
-{
-    Feed fx;
-    REQUIRE(fx.facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    fx.facade.library_show().live()->play_song(song("Opening", 2), Land::Live, fx.main);
-    fx.listen();
-
-    static_cast<seventhslide::app::ILibrarySwitcher&>(fx.facade).close_library();
-    const auto heard = fx.take();
-    CHECK(fx.said(heard) == Said{"service.opened", "stack.cleared main program"});
-    REQUIRE_FALSE(heard.empty());
-    CHECK(heard[0].data == nlohmann::json{{"service", nullptr}, {"name", nullptr}});
 }

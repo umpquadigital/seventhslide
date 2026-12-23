@@ -564,8 +564,7 @@ ShowKeys SessionRemoteBridge::show_keys() const
     auto& show = facade_.library_show();
     const auto& session = show.session();
     ShowKeys keys;
-    WireIds ids(facade_.open_library().database());
-    keys.service = ids.uid("services", show.rundown()->service_id());
+    keys.service = show.rundown()->service_id();
     keys.rundown = session.service_items_revision();
     // Every stack, not only the one the console shows.
     for (const auto& stack : session.stacks()) {
@@ -630,11 +629,9 @@ nlohmann::json SessionRemoteBridge::event_data(const ShowEvent& event) const
         return {{"output", event.output}, {"blank", event.on}};
     case Event::OutputFrozen:
         return {{"output", event.output}, {"frozen", event.on}};
-    case Event::ServiceOpened: {
-        const auto uid = ids.uid("services", show.rundown()->service_id());
-        return {{"service", or_null(uid)},
-                {"name", uid.empty() ? nlohmann::json() : or_null(show.rundown()->name())}};
-    }
+    case Event::ServiceOpened:
+        return {{"service", or_null(ids.uid("services", show.rundown()->service_id()))},
+                {"name", or_null(show.rundown()->name())}};
     case Event::RundownChanged:
         return {{"service", or_null(ids.uid("services", show.rundown()->service_id()))}};
     }

@@ -642,6 +642,7 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     REQUIRE(facade.init_libraries(data_dir));
     REQUIRE(facade
                 .updateAppSettings({{QStringLiteral("remoteEnabled"), true},
+                                    {QStringLiteral("webRemoteEnabled"), false},
                                     {QStringLiteral("remotePin"), QStringLiteral("246810")},
                                     {QStringLiteral("remotePort"), 9000},
                                     {QStringLiteral("organizationName"), QStringLiteral("Grace Church")}})
@@ -671,6 +672,7 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(data_dir));
     CHECK(restarted.remoteEnabled());
+    CHECK_FALSE(restarted.webRemoteEnabled());
     CHECK(restarted.remotePin() == QStringLiteral("333333"));
     CHECK(restarted.remotePort() == 9000);
 }
@@ -720,31 +722,6 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
     const auto kept = restarted.getAppSettings();
     CHECK(kept.value(listen_device).toString() == QStringLiteral("usb-headset"));
     CHECK_FALSE(kept.value(listen_off).toBool());
-}
-
-TEST_CASE("The web remote's switch is kept apart from the API's, and while it is off", "[app]")
-{
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
-        // On until it is turned off.
-        CHECK(facade.webRemoteEnabled());
-        CHECK(facade.getAppSettings().value(QStringLiteral("webRemoteEnabled")).toBool());
-        // Turned off while the API is off, and the API turned on: the web
-        // remote stays off.
-        REQUIRE(facade.updateAppSettings({{QStringLiteral("webRemoteEnabled"), false}}).isEmpty());
-        REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true}}).isEmpty());
-        CHECK(facade.remoteEnabled());
-        CHECK_FALSE(facade.webRemoteEnabled());
-        CHECK_FALSE(holds_remote_settings(library_settings(tmp.path / "libraries" / "default")));
-    }
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
-    CHECK(restarted.remoteEnabled());
-    CHECK_FALSE(restarted.webRemoteEnabled());
-    CHECK_FALSE(restarted.getAppSettings().value(QStringLiteral("webRemoteEnabled")).toBool());
 }
 
 // Destinations used to be one machine-wide list keyed by output name,

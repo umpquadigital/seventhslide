@@ -27,7 +27,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -81,8 +80,8 @@ public:
 
     /// For this run, another running program has the file: nothing is
     /// written, so neither can undo the other's revoking. The file is read
-    /// again when it has changed (its time or size), so a token the other
-    /// revokes stops working here too.
+    /// again each time it is asked about, so a token the other revokes stops
+    /// working here too.
     void hold() noexcept { held_ = true; }
     /// Whether ``hold`` was called: tokens cannot be made or revoked now. (A
     /// refused file says so through the store's problem instead.)
@@ -111,7 +110,7 @@ public:
     [[nodiscard]] bool revoke(std::string_view id);
 
     /// The token whose secret is ``secret``; none for one that is not a
-    /// token's (wrong shape, unknown, revoked). Looked up by digest.
+    /// token's (unknown, revoked). Looked up by digest.
     [[nodiscard]] std::optional<ApiToken> find(std::string_view secret) const;
     /// The token ``id``; none when there is none.
     [[nodiscard]] std::optional<ApiToken> find_id(std::string_view id) const;
@@ -129,21 +128,12 @@ private:
         std::string digest;
     };
 
-    /// When the file was last written, and its size.
-    struct Stamp {
-        std::filesystem::file_time_type written;
-        std::uintmax_t size = 0;
-        bool operator==(const Stamp&) const = default;
-    };
-
-    /// The file's stamp now; none when it is not there to look at.
-    [[nodiscard]] std::optional<Stamp> stamp() const;
     /// Read the file the first time it is asked about; again each time while
-    /// it is refused, and, while held, once its stamp has changed.
+    /// it is refused or held.
     void ensure_read() const;
-    /// The tokens ``doc`` holds, into ``out``; or what is wrong with it, for
-    /// the log.
-    [[nodiscard]] static std::string read_entries(const nlohmann::json& doc, std::vector<Entry>& out);
+    /// The tokens ``doc`` holds. Throws ``nlohmann::json::exception`` when it
+    /// is not a tokens file.
+    [[nodiscard]] static std::vector<Entry> read_entries(const nlohmann::json& doc);
     /// Write ``entries``, and keep them once written. False while held, the
     /// file is refused, or the write fails.
     [[nodiscard]] bool keep(std::vector<Entry> entries);
@@ -151,8 +141,6 @@ private:
     JsonStoreFile file_;
     bool held_ = false;
     mutable bool read_ = false;
-    /// The file's stamp as it was just before the last read.
-    mutable std::optional<Stamp> read_stamp_;
     /// ``newer_refusal``.
     mutable std::string newer_refusal_;
     /// In the order they were made.

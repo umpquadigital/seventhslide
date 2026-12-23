@@ -19,9 +19,9 @@ export class Observer {
     socket.addEventListener('message', (event) => this.receive(JSON.parse(event.data)));
   }
 
-  /** Connect as a program does, with the token the fixture made (it may do
-   *  everything the API does), and wait for the first snapshot. The token
-   *  goes on the upgrade: Node's WebSocket takes ``headers``, which a
+  /** Connect as a program does, with the token the fixture made (it may run
+   *  the show and change services), and wait for the first snapshot. The
+   *  token goes on the upgrade: Node's WebSocket takes ``headers``, which a
    *  browser's does not. */
   static async connect(app) {
     const socket = new WebSocket(`ws://127.0.0.1:${app.port}/api/v1/ws`,

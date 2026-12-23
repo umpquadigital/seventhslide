@@ -164,7 +164,8 @@ test('a reconnect answered after signing in again keeps the device signed in', a
     if (hellos > 1) return route.fallback();
     await held;
     return route.fulfill({
-      contentType: 'application/json', body: '{"version":1,"needsPin":true,"signedIn":false}',
+      contentType: 'application/json',
+      body: '{"version":1,"webRemote":true,"needsPin":true,"signedIn":false}',
     });
   });
   const asked = page.waitForRequest(/\/api\/v1\/hello$/);

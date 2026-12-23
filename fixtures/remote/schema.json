@@ -2162,8 +2162,7 @@
           "type": "string"
         }
       ],
-      "name": "item.live",
-      "scope": "read"
+      "name": "item.live"
     },
     {
       "description": "Something new is cued in a stack's Preview: sent there, or sent back there by a take.",
@@ -2193,8 +2192,7 @@
           "type": "string"
         }
       ],
-      "name": "item.cued",
-      "scope": "read"
+      "name": "item.cued"
     },
     {
       "description": "What is live on a stack went to another line, or another build of its slide.",
@@ -2224,8 +2222,7 @@
           "type": "string"
         }
       ],
-      "name": "slide.changed",
-      "scope": "read"
+      "name": "slide.changed"
     },
     {
       "description": "A video or sound live on a stack played to its end. Never while it loops.",
@@ -2255,8 +2252,7 @@
           "type": "string"
         }
       ],
-      "name": "media.ended",
-      "scope": "read"
+      "name": "media.ended"
     },
     {
       "description": "A side of a stack that held something holds nothing.",
@@ -2274,8 +2270,7 @@
           "type": "string"
         }
       ],
-      "name": "stack.cleared",
-      "scope": "read"
+      "name": "stack.cleared"
     },
     {
       "description": "A stack's blank went on or off.",
@@ -2293,8 +2288,7 @@
           "type": "bool"
         }
       ],
-      "name": "stack.blanked",
-      "scope": "read"
+      "name": "stack.blanked"
     },
     {
       "description": "A stack's freeze went on or off.",
@@ -2312,8 +2306,7 @@
           "type": "bool"
         }
       ],
-      "name": "stack.frozen",
-      "scope": "read"
+      "name": "stack.frozen"
     },
     {
       "description": "An output's blank went on or off.",
@@ -2331,8 +2324,7 @@
           "type": "bool"
         }
       ],
-      "name": "output.blanked",
-      "scope": "read"
+      "name": "output.blanked"
     },
     {
       "description": "An output's freeze went on or off.",
@@ -2350,8 +2342,7 @@
           "type": "bool"
         }
       ],
-      "name": "output.frozen",
-      "scope": "read"
+      "name": "output.frozen"
     },
     {
       "description": "Another service is open, or none.",
@@ -2369,8 +2360,7 @@
           "type": "string"
         }
       ],
-      "name": "service.opened",
-      "scope": "read"
+      "name": "service.opened"
     },
     {
       "description": "The open service's items changed: added, removed, moved, linked or edited, here or on another computer.",
@@ -2382,8 +2372,7 @@
           "type": "string"
         }
       ],
-      "name": "rundown.changed",
-      "scope": "read"
+      "name": "rundown.changed"
     }
   ],
   "sections": [
@@ -3142,7 +3131,7 @@
       "name": "programImages"
     },
     {
-      "description": "What is cued on the tab. Its fields are program's.",
+      "description": "What is cued on the tab.",
       "fields": [
         {
           "description": "The stack this is.",
