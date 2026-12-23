@@ -73,14 +73,11 @@ public:
         return out;
     }
 
-    std::int64_t number(const char* key, std::int64_t lo, std::int64_t hi, bool required = true)
+    std::int64_t number(const char* key, std::int64_t lo, std::int64_t hi)
     {
         const json* v = find(key);
-        if (v == nullptr) {
-            ok_ = ok_ && !required;
-            return lo;
-        }
-        if (!v->is_number_integer() || v->get<std::int64_t>() < lo || v->get<std::int64_t>() > hi) {
+        if (v == nullptr || !v->is_number_integer() || v->get<std::int64_t>() < lo
+            || v->get<std::int64_t>() > hi) {
             ok_ = false;
             return lo;
         }

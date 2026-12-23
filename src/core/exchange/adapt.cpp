@@ -3,21 +3,12 @@
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/media_refs.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 
 namespace seventhslide::exchange {
-
-namespace {
-
-[[nodiscard]] const LibraryOutput* find_output(const std::vector<LibraryOutput>& outputs, std::string_view id)
-{
-    const auto it = std::ranges::find(outputs, id, &LibraryOutput::id);
-    return it == outputs.end() ? nullptr : &*it;
-}
-
-}  // namespace
 
 bool keep_decks_of(freeform::Document& doc, const std::set<std::string, std::less<>>& output_ids)
 {
@@ -80,7 +71,7 @@ std::string mapping_refusal(const std::vector<BundleOutput>& file, const std::ve
         if (mapping[f].empty()) {
             continue;
         }
-        const auto* target = find_output(outputs, mapping[f]);
+        const auto* target = util::find_by(outputs, mapping[f], &LibraryOutput::id);
         if (target == nullptr) {
             return "An output chosen is not in this library.";
         }
@@ -134,7 +125,7 @@ Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& 
         }
         const auto place = static_cast<std::size_t>(it - file.begin());
         const auto* target = place < mapping.size() && !mapping[place].empty()
-            ? find_output(outputs, mapping[place])
+            ? util::find_by(outputs, mapping[place], &LibraryOutput::id)
             : nullptr;
         if (target == nullptr || !geom::same_aspect(file[place].canvas, target->canvas)
             || !given.insert(target->id).second) {

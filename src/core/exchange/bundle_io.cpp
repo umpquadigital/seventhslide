@@ -16,6 +16,7 @@
 #include <set>
 #include <system_error>
 #include <tuple>
+#include <utility>
 
 namespace seventhslide::exchange {
 
@@ -117,33 +118,48 @@ private:
 template <class Fn>
 WriteOutcome write_zip(const fs::path& file, WriteOutcome outcome, Fn&& write)
 {
-    {
-        std::ofstream out(file, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            outcome.error = "The file could not be written there.";
-            return outcome;
-        }
-        util::ZipWriter zip(out, now_local());
-        if (!write(zip, outcome) || !zip.finish()) {
-            if (outcome.error.empty() && !outcome.stopped) {
-                outcome.error = zip.error().empty() ? "The file could not be written." : zip.error();
-            }
-            out.close();
-            std::error_code ec;
-            fs::remove(file, ec);
-            outcome.ok = false;
-            return outcome;
-        }
-        out.close();
-        if (!out) {
-            std::error_code ec;
-            fs::remove(file, ec);
-            outcome.error = "The file could not be written: is the disk full?";
-            return outcome;
-        }
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        outcome.error = "The file could not be written there.";
+        return outcome;
     }
-    outcome.ok = true;
+    util::ZipWriter zip(out, now_local());
+    outcome.ok = write(zip, outcome) && zip.finish();
+    if (!outcome.ok && outcome.error.empty() && !outcome.stopped) {
+        outcome.error = zip.error().empty() ? "The file could not be written." : zip.error();
+    }
+    out.close();
+    if (outcome.ok && !out) {
+        outcome.ok = false;
+        outcome.error = "The file could not be written: is the disk full?";
+    }
+    if (!outcome.ok) {
+        // Closed by now: Windows does not remove an open file.
+        std::error_code ec;
+        fs::remove(file, ec);
+    }
     return outcome;
+}
+
+/// A file named by its bytes, to go into a zip.
+struct Packed {
+    fs::path path;
+    Hashed hash;
+};
+
+/// Add ``packed`` to ``zip`` as ``name``, saying in ``out`` when it was stopped.
+[[nodiscard]] bool pack(util::ZipWriter& zip, Tally& tally, const std::string& name,
+                        const Packed& packed, WriteOutcome& out)
+{
+    const std::uint64_t before = tally.done();
+    const bool ok = zip.add_file(name, packed.path, packed.hash.size, packed.hash.crc,
+                                 [&](std::uintmax_t copied) {
+                                     return tally.add(before + copied - tally.done());
+                                 });
+    if (!ok && tally.stopped()) {
+        out.stopped = true;
+    }
+    return ok;
 }
 
 }  // namespace
@@ -179,10 +195,6 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
     m.fonts_not_included = source.fonts_not_included;
 
     // Name each file by its bytes: the same bytes, by any reference, go once.
-    struct Packed {
-        fs::path path;
-        Hashed hash;
-    };
     std::map<std::string, std::string, std::less<>> entry_of;  // reference -> entry
     std::map<std::string, Packed, std::less<>> packed;         // entry -> file
     std::map<fs::path, std::optional<std::string>> entry_of_path;
@@ -299,24 +311,13 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
                 return false;
             }
         }
-        const auto pack = [&](const std::string& entry, const Packed& p) {
-            const std::uint64_t before = tally.done();
-            const bool ok = zip.add_file(entry, p.path, p.hash.size, p.hash.crc,
-                                         [&](std::uintmax_t copied) {
-                                             return tally.add(before + copied - tally.done());
-                                         });
-            if (!ok && tally.stopped()) {
-                out.stopped = true;
-            }
-            return ok;
-        };
         for (const auto& [entry, p] : packed) {
-            if (!pack(entry, p)) {
+            if (!pack(zip, tally, entry, p, out)) {
                 return false;
             }
         }
         for (const auto& [entry, p] : packed_fonts) {
-            if (!pack(entry, p)) {
+            if (!pack(zip, tally, entry, p, out)) {
                 return false;
             }
         }
@@ -336,18 +337,13 @@ WriteOutcome write_package(const fs::path& file, std::string_view bundle_name, c
         total += size_of(f.path);
     }
     Tally tally(progress, total * 2);
-    struct Packed {
-        std::string name;
-        fs::path path;
-        Hashed hash;
-    };
-    std::vector<Packed> packed;
+    std::vector<std::pair<std::string, Packed>> packed;  // name -> file
     const auto hash_one = [&](std::string name, const fs::path& path) {
         const auto hash = hash_file(path, tally);
         if (!hash) {
             return false;
         }
-        packed.push_back({std::move(name), path, *hash});
+        packed.emplace_back(std::move(name), Packed{path, *hash});
         return true;
     };
     if (!hash_one(std::string(bundle_name), bundle)) {
@@ -365,12 +361,8 @@ WriteOutcome write_package(const fs::path& file, std::string_view bundle_name, c
         }
     }
     return write_zip(file, std::move(outcome), [&](util::ZipWriter& zip, WriteOutcome& out) {
-        for (const auto& p : packed) {
-            const std::uint64_t before = tally.done();
-            if (!zip.add_file(p.name, p.path, p.hash.size, p.hash.crc, [&](std::uintmax_t copied) {
-                    return tally.add(before + copied - tally.done());
-                })) {
-                out.stopped = tally.stopped();
+        for (const auto& [name, p] : packed) {
+            if (!pack(zip, tally, name, p, out)) {
                 return false;
             }
         }
