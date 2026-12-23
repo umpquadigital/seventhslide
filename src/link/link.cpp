@@ -3,7 +3,6 @@
 #include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/reach.hpp"
 #include "seventhslide/link/tls.hpp"
-#include "seventhslide/sync/media_pieces.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
 #include <QNetworkProxy>
@@ -19,6 +18,9 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <filesystem>
+#include <iterator>
+#include <map>
 #include <set>
 #include <string>
 #include <tuple>
@@ -43,12 +45,6 @@ void contained(const char* problem, Work&& work)
 }
 
 constexpr auto k_not_looked_over = "The link's connections could not be looked over:";
-
-/// A file moved to another connection is not moved again for this long.
-constexpr auto k_moved_lately = std::chrono::minutes(1);
-/// A connection not measured yet is given a file to be measured by only from
-/// one that would take this long over it.
-constexpr double k_worth_measuring_seconds = 5;
 
 /// ``address``, an IPv4 one seen as IPv6 (``::ffff:``) as IPv4, as a listener
 /// taking both shows it.
@@ -157,12 +153,17 @@ Link::Link(sync::Identity me, QObject* parent)
         });
     });
     tell_coming_.start();
-    shared_.better_for = [this](const Peer& asking, const std::string& uid, const db::MediaDigest& file) {
-        return better_for(asking, uid, file);
-    };
+    measured_ = shared_.now();
     routes_.setInterval(1000);
-    connect(&routes_, &QTimer::timeout, this, [this] { contained(k_not_looked_over, [this] { rebalance(); }); });
-    measured_.start();
+    connect(&routes_, &QTimer::timeout, this, [this] {
+        contained(k_not_looked_over, [this] {
+            measure_routes();
+            if (peers_.size() > 1
+                && std::ranges::any_of(peers_, [](const Peer* p) { return !p->media_on_way().empty(); })) {
+                share_media();
+            }
+        });
+    });
     routes_.start();
     server_.arrived = [this](qintptr descriptor) {
         auto* socket = new QSslSocket;
@@ -245,6 +246,7 @@ void Link::remove_library(const std::string& uid)
     shared_.owed_media.erase(uid);
     shared_.fetches.forget(uid);
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
+    share_media_soon();  // room, for the others' files
 }
 
 bool Link::listen(const QHostAddress& address, quint16 port)
@@ -358,6 +360,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
     peers_.push_back(peer);
     connect(peer, &Peer::stored, this, &Link::stored);
     connect(peer, &Peer::media_gone, this, &Link::media_gone);
+    connect(peer, &Peer::media_wanted, this, &Link::share_media_soon);
     connect(peer, &Peer::logged, this, &Link::logged);
     connect(peer, &Peer::let_go, this, [this, peer](const std::string& uid) {
         for (auto* other : peers_) {
@@ -365,6 +368,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                 other->fetch_more(uid);
             }
         }
+        share_media_soon();  // room here, for another library's files
         emit not_there(uid);
     });
     connect(peer, &Peer::media_done, this, [this, peer](const std::string& uid, const std::string& path) {
@@ -420,6 +424,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                 other->fetch_more(uid);
             }
         }
+        share_media_soon();
         peer->deleteLater();
         emit peer_closed(peer, why);
     });
@@ -508,7 +513,8 @@ bool Link::busy() const
 {
     // What a closed connection was putting in the store is the link's until
     // it is in.
-    return !shared_.parts_at_work.empty() || shared_.storing > 0 || shared_.fetches.any(shared_.fetches.link())
+    return sharing_media_ || !shared_.parts_at_work.empty() || shared_.storing > 0
+           || shared_.fetches.any(shared_.fetches.link())
            || std::ranges::any_of(peers_, [](const Peer* p) { return p->busy(); })
            || std::ranges::any_of(libraries_, [](const SyncedLibrary& lib) { return lib.files->busy(); });
 }
@@ -680,120 +686,109 @@ void Link::set_upload_cap(std::int64_t bytes_per_second)
     }
 }
 
-Peer* Link::better_for(const Peer& asking, const std::string& library, const db::MediaDigest& file) const
+void Link::measure_routes()
 {
-    const auto here = asking.route();
-    Peer* best = nullptr;
-    Route best_route;
-    for (auto* peer : peers_) {
-        if (peer == &asking || !peer->could_take(library, file)) {
-            continue;
-        }
-        const auto route = peer->route();
-        if (clearly_better(route, here) && (best == nullptr || clearly_better(route, best_route))) {
-            best = peer;
-            best_route = route;
-        }
+    const auto now = shared_.now();
+    const double seconds = std::chrono::duration<double>(now - measured_).count();
+    if (seconds <= 0) {
+        return;  // a clock the tests hold still
     }
-    return best;
-}
-
-Peer* Link::to_measure(const Peer& from, const std::string& library, const db::MediaDigest& file) const
-{
-    const auto there = from.route();
-    for (auto* peer : peers_) {
-        if (peer != &from && !peer->route().per_second && !peer->fetching_media() && peer->could_take(library, file)
-            && !clearly_better(there, peer->route())) {
-            return peer;
-        }
-    }
-    return nullptr;
-}
-
-void Link::rebalance()
-{
-    const double seconds = static_cast<double>(measured_.restart()) / 1000.0;
+    measured_ = now;
     for (auto* peer : peers_) {
         if (peer->ready()) {
             peer->measure(seconds);
         }
     }
-    // What was left to one that then had no room after all.
-    for (auto* peer : peers_) {
-        if (peer->ready()) {
-            peer->ask_again_for_what_it_left();
-        }
-    }
-    const auto now = Clock::now();
-    std::erase_if(moved_, [&](const auto& entry) { return now - entry.second >= k_moved_lately; });
+}
 
-    struct Coming {
-        Peer* over = nullptr;
-        std::string library;
-        db::MediaDigest file;
-        Flowing flowing;
-    };
-    std::vector<Coming> coming;
-    // Only what any connection may fetch is moved: what a change file held on
-    // one waits for, the others do not know of. Worked out once a library.
-    std::map<std::string, std::map<std::string, db::MediaDigest>> anyones_of;
-    const auto anyones_in = [&](const std::string& uid) -> const std::map<std::string, db::MediaDigest>& {
-        const auto [it, added] = anyones_of.try_emplace(uid);
-        if (added) {
-            if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
-                it->second = owed->second;
-            }
-            const auto lib = std::ranges::find(libraries_, uid, &SyncedLibrary::uid);
-            if (lib != libraries_.end() && lib->missing_media) {
-                for (auto& digest : lib->missing_media()) {
-                    it->second.try_emplace(digest.path, std::move(digest));
-                }
-            }
+void Link::share_media_soon()
+{
+    if (std::exchange(sharing_media_, true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            sharing_media_ = false;
+            contained("The media still to come was not asked for:", [this] { share_media(); });
+        },
+        Qt::QueuedConnection);
+}
+
+std::vector<db::MediaDigest> Link::media_owed(const SyncedLibrary& lib)
+{
+    std::vector<db::MediaDigest> out;
+    const auto owed = shared_.owed_media.find(lib.uid);
+    if (owed == shared_.owed_media.end()) {
+        return out;
+    }
+    auto room = lib.media_room ? lib.media_room() : std::int64_t{-1};
+    std::erase_if(owed->second, [&](const auto& entry) {
+        const auto& digest = entry.second;
+        std::error_code ec;
+        if (std::filesystem::exists(lib.media / digest.path, ec)) {
+            return true;
         }
-        return it->second;
-    };
-    for (auto* peer : peers_) {
-        if (!peer->ready() || peer->is_closed()) {
-            continue;
+        if (room >= 0) {
+            // Fetched only if the library finds room for it.
+            if (digest.size > room) {
+                return true;
+            }
+            room -= digest.size;
         }
-        for (const auto& uid : peer->libraries()) {
-            const auto flowing = peer->media_flowing(uid);
-            if (flowing.empty()) {
-                continue;
-            }
-            const auto& anyones = anyones_in(uid);
-            for (const auto& [path, f] : flowing) {
-                // With less than a piece to come, what is on its way is most of it.
-                const auto digest = anyones.find(path);
-                if (f.left >= sync::k_media_piece_bytes && digest != anyones.end() && !moved_.contains({uid, path})) {
-                    coming.push_back({peer, uid, digest->second, f});
-                }
-            }
+        out.push_back(digest);
+        return false;
+    });
+    return out;
+}
+
+void Link::share_media()
+{
+    MediaPlanAsk ask{.table = shared_.fetches,
+                     .at_work = shared_.parts_at_work,
+                     .sources = {},
+                     .wanted = {},
+                     .on_way = {},
+                     .now = shared_.now()};
+    for (const auto* peer : peers_) {
+        if (auto source = peer->media_source()) {
+            ask.sources.push_back(*std::move(source));
         }
     }
-    // Those at the end of a piece first, which go at once, then those with the
-    // most still to come.
-    std::ranges::sort(coming, [](const Coming& a, const Coming& b) {
-        return std::pair{a.flowing.mid_piece, -a.flowing.left} < std::pair{b.flowing.mid_piece, -b.flowing.left};
-    });
-    // A file to each connection at a time: the room it has is not taken up
-    // until it asks.
-    std::set<const Peer*> given;
-    for (const auto& c : coming) {
-        auto* to = better_for(*c.over, c.library, c.file);
-        if (to == nullptr) {
-            // Worth finding out about another way only for what has a while to go.
-            const auto there = c.over->route().per_second;
-            if (there && static_cast<double>(c.flowing.left) / std::max(1.0, *there) >= k_worth_measuring_seconds) {
-                to = to_measure(*c.over, c.library, c.file);
-            }
+    // A library may be missing thousands: not looked through while there is no
+    // room. A file that comes makes some.
+    if (std::ranges::none_of(ask.sources, [](const MediaSource& s) { return s.files < k_media_at_once; })) {
+        return;
+    }
+    for (const auto* peer : peers_) {
+        std::ranges::move(peer->media_waited_for(), std::back_inserter(ask.wanted));
+        std::ranges::move(peer->media_on_way(), std::back_inserter(ask.on_way));
+    }
+    for (const auto& lib : libraries_) {
+        ask.wanted.push_back({lib.uid, media_owed(lib)});
+    }
+    for (const auto& lib : libraries_) {
+        if (lib.missing_media) {
+            ask.wanted.push_back({lib.uid, lib.missing_media()});
         }
-        if (to == nullptr || !given.insert(to).second) {
-            continue;
+    }
+
+    // A connection may close as it is asked, and is gone from ``peers_`` then.
+    const auto connection = [this](FetchTable::Owner owner) -> Peer* {
+        const auto it = std::ranges::find_if(peers_, [&](const Peer* peer) { return peer == owner; });
+        return it != peers_.end() ? *it : nullptr;
+    };
+    std::map<std::pair<FetchTable::Owner, std::string>, std::vector<db::MediaDigest>> to_ask;
+    for (auto& give : plan_media(std::move(ask))) {
+        if (auto* from = connection(give.from)) {
+            from->let_go_of_media(give.library, give.file.path);
         }
-        c.over->hand_over(c.library, c.file.path, *to);
-        moved_[{c.library, c.file.path}] = now;
-        emit media_moved(c.library, c.file.path);
+        to_ask[{give.of, give.library}].push_back(std::move(give.file));
+    }
+    for (const auto& [to, files] : to_ask) {
+        if (auto* peer = connection(to.first)) {
+            peer->ask_media(to.second, files);
+        }
     }
 }
 

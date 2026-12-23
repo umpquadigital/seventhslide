@@ -135,9 +135,7 @@ bool MediaIn::expects_hashes(const std::string& library, const std::string& path
 bool MediaIn::expects_bytes(const std::string& library, const std::string& path, std::int64_t offset) const
 {
     const auto it = parts_.find({library, path});
-    // Handed over, only the rest of the piece coming.
-    return it != parts_.end() && it->second.hashes && !it->second.whole && offset == it->second.received
-           && !(it->second.handing_over && it->second.piece.empty());
+    return it != parts_.end() && it->second.hashes && !it->second.whole && offset == it->second.received;
 }
 
 void MediaIn::take_hashes(const std::string& library, const std::string& path, const QByteArray& hashes)
@@ -214,7 +212,7 @@ void MediaIn::take_bytes(const std::string& library, const std::string& path, st
             part.whole = true;
             break;
         }
-        if (rest.empty() || part.handing_over) {
+        if (rest.empty()) {
             break;
         }
     }
@@ -302,36 +300,6 @@ void MediaIn::piece_written(const Key& key, Written result, std::int64_t bytes)
     // What heard of it may have let go of the file.
     if (written >= size && parts_.contains(key)) {
         finish(key);
-        return;
-    }
-    hand_over_if_done(key);
-}
-
-bool MediaIn::hand_over(const std::string& library, const std::string& path)
-{
-    const Key key{library, path};
-    const auto it = parts_.find(key);
-    if (it == parts_.end() || it->second.whole) {
-        return false;
-    }
-    it->second.handing_over = true;
-    // Nothing more to come of it, maybe nothing still to write: looked at once
-    // whoever asked has done asking.
-    QMetaObject::invokeMethod(&context_, [this, key] { hand_over_if_done(key); }, Qt::QueuedConnection);
-    return true;
-}
-
-void MediaIn::hand_over_if_done(const Key& key)
-{
-    const auto it = parts_.find(key);
-    if (it == parts_.end() || !it->second.handing_over || it->second.whole || !it->second.piece.empty()
-        || shared_.parts_at_work.contains(key)
-        || std::ranges::any_of(waiting_, [&](const WholePiece& piece) { return piece.key == key; })) {
-        return;
-    }
-    drop(key);
-    if (events_.handed_over) {
-        events_.handed_over(key.first, key.second);
     }
 }
 
@@ -434,12 +402,12 @@ std::map<std::string, Arriving> MediaIn::arriving(const std::string& library) co
     return out;
 }
 
-std::map<std::string, Flowing> MediaIn::flowing(const std::string& library) const
+std::map<std::string, ToCome> MediaIn::to_come(const std::string& library) const
 {
-    std::map<std::string, Flowing> out;
+    std::map<std::string, ToCome> out;
     for (const auto& [key, part] : parts_) {
-        if (key.first == library && part.hashes && !part.whole && !part.handing_over) {
-            out[key.second] = {part.digest.size - part.received, !part.piece.empty()};
+        if (key.first == library && !part.whole) {
+            out[key.second] = {part.digest.size - part.received, part.received - part.written};
         }
     }
     return out;
@@ -449,7 +417,7 @@ bool MediaIn::expecting() const
 {
     return std::ranges::any_of(parts_, [](const auto& entry) {
         const auto& part = entry.second;
-        return part.hashes && !part.whole && !part.handing_over;
+        return part.hashes && !part.whole;
     });
 }
 

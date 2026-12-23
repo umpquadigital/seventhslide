@@ -11,6 +11,7 @@ add_library(seventhslide_link STATIC
     routes.cpp
     outbox.cpp
     media_in.cpp
+    media_plan.cpp
     peer.cpp
     peer_hello.cpp
     peer_want.cpp

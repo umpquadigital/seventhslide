@@ -49,8 +49,8 @@
 // on the disk holds only checked pieces: a cut-off transfer goes on from
 // where it ends,
 // from any computer, and a piece that does not match is blamed on the
-// computer that sent it, which is not asked for the file again (until it
-// next says what it has) and is told to stop sending it (``cancel``).
+// computer that sent it, which is not asked for the file again over that
+// connection and is told to stop sending it (``cancel``).
 //
 // Nothing that reads a file through holds up the window (or the server's
 // other connections): a change file, snapshot's index or part that arrives
@@ -140,14 +140,11 @@
 // messages go, handed to whoever holds the peer (``pairing_message``,
 // ``send_pairing``; ``link/pairing.hpp``).
 //
-// Media is asked for a few files at a time (``k_media_at_once``), so the
-// computer's other connections share the work: what a connection would ask for
-// that is any connection's to fetch (missing here, or owed), it leaves to one
-// clearly better placed (``PeerShared::better_for``), as much as that one has
-// room for, fetches the rest itself meanwhile, and asks again in a moment for
-// what that one did not take. What comes is measured
-// (``route``), for the link to rank connections by, and to move a file to a
-// better one (``hand_over``).
+// Which media is asked for over a connection is the link's to say, as it knows
+// them all (``media_plan.hpp``): the connection says what it may be asked for
+// and how good a way it is (``media_source``), asks for the files it is given
+// (``ask_media``), a few at a time, and lets go of one the link gives to another
+// (``let_go_of_media``). What comes is measured (``route``).
 //
 // A computer that shares its address (``PeerShared::share_address``) asks each
 // connection, per library, to introduce it (``introduce``, with the port it
@@ -208,6 +205,7 @@
 #include "seventhslide/link/fetch_plan.hpp"
 #include "seventhslide/link/frames.hpp"
 #include "seventhslide/link/media_in.hpp"
+#include "seventhslide/link/media_plan.hpp"
 #include "seventhslide/link/outbox.hpp"
 #include "seventhslide/link/peer_shared.hpp"
 #include "seventhslide/link/put.hpp"
@@ -223,7 +221,6 @@
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QObject>
-#include <QPointer>
 #include <QSslSocket>
 #include <QString>
 #include <QThreadPool>
@@ -418,26 +415,24 @@ public:
     /// ``seconds`` have passed since this was last asked: what media came in
     /// them is measured (``route``).
     void measure(double seconds);
-    /// Whether this connection would ask for media ``file`` of ``library`` now:
-    /// it shares the library and is not paused, may ask for the file, has not
-    /// heard it is not there, and has room for one more (``k_media_at_once``).
-    [[nodiscard]] bool could_take(const std::string& library, const db::MediaDigest& file) const;
-    /// Whether any media file is asked for over this connection.
-    [[nodiscard]] bool fetching_media() const;
-    /// The media files of ``library`` whose bytes are coming over this
-    /// connection now.
-    [[nodiscard]] std::map<std::string, Flowing> media_flowing(const std::string& library) const;
-    /// Let media file ``path`` of ``library`` go to connection ``to``: what
-    /// comes of the piece coming is taken, then no more is, and the other end is
-    /// told to send no more. Once what came is written, ``to`` goes on from
-    /// there (``take_over``), or any connection does if it cannot by then.
-    void hand_over(const std::string& library, const std::string& path, Peer& to);
-    /// Go on with media ``file`` of ``library`` from where its part ends, handed
-    /// over by another connection: whether it does (``could_take``).
-    bool take_over(const std::string& library, const db::MediaDigest& file);
-    /// Ask now for what was left to a better connection (``PeerShared::better_for``)
-    /// that has not taken it: it may have had no room after all.
-    void ask_again_for_what_it_left();
+    /// This connection as media may be asked of it now: of the libraries it
+    /// shares whole, whose other end said what it has and answers. None while
+    /// there is no such library, or either end has paused.
+    [[nodiscard]] std::optional<MediaSource> media_source() const;
+    /// The media the change files held here wait for: this connection's to
+    /// fetch, as the others do not know of it.
+    [[nodiscard]] std::vector<MediaWanted> media_waited_for() const;
+    /// The media files asked for over this connection and not all here that
+    /// any connection may fetch, but one of which something is being written.
+    [[nodiscard]] std::vector<MediaOnWay> media_on_way() const;
+    /// Ask for media ``files`` of ``library``, each from where its part here
+    /// ends, but one another connection is fetching or whose part is being
+    /// worked on.
+    void ask_media(const std::string& library, const std::vector<db::MediaDigest>& files);
+    /// Fetch media file ``path`` of ``library`` no further: the pieces written
+    /// stay, for any connection to go on from, and the other end is told to
+    /// send no more of it.
+    void let_go_of_media(const std::string& library, const std::string& path);
     /// The upload speed cap changed: what waited for it goes, if it may now.
     void upload_cap_changed();
     /// Offer the other end, a signage machine of ``library``, ``sent``: the
@@ -534,6 +529,9 @@ signals:
     void files_coming(const std::string& library);
     /// ``bytes`` of ``path`` have arrived so far.
     void media_progress(const std::string& library, const std::string& path, std::int64_t bytes);
+    /// There may be media to ask for, of any library over any connection: room
+    /// for more here, or something it may be asked for now.
+    void media_wanted();
     void became_ready();
     /// The other end's hello was read, and its ``update_now`` if it sent one
     /// with it (``app``, ``update_now``): whether or not it speaks this
@@ -643,13 +641,6 @@ private:
     /// ``Ours``: of no connection, for ``PeerShared::unanswered_ms``
     /// (``PeerShared::not_kept``).
     void not_taken(const std::string& uid, const std::string& name, const Taken& taken);
-    /// Whether ``name`` of ``uid`` is not to be asked of this connection now:
-    /// refused, not let in yet, said not there, or not kept here
-    /// (``not_taken``).
-    [[nodiscard]] bool blocked(const std::string& uid, const LibraryState& st, const std::string& name) const;
-    /// Whether ``name`` will not come from the other end: it said it has not
-    /// got it, or what it sent of it was refused.
-    [[nodiscard]] bool lacks(const std::string& uid, const LibraryState& st, const std::string& name) const;
     /// Whether ``name`` of ``uid`` is asked of the other end and has not come:
     /// an entry or a file the fetch table holds for this connection at
     /// ``Asked``, anything else in ``requested``.
@@ -866,34 +857,15 @@ private:
     /// for let go of, not the connection closed.
     void want_more(const std::string& uid);
     void ask_more(const std::string& uid);
-    /// Ask for media and snapshots' parts alone: what ``want_more`` asks for
-    /// but member list entries and change files, which wait for those asked
-    /// for already.
+    /// Ask for snapshots' parts, and have media asked for (``media_wanted``):
+    /// what ``want_more`` asks for but member list entries and change files,
+    /// which wait for those asked for already.
     void want_media(const std::string& uid);
     /// Put in ``want`` the parts the snapshots waiting here need, as many as
     /// ``k_parts_at_once`` lets be asked for.
     void ask_parts(const std::string& uid, nlohmann::json& want);
     /// The newest snapshot in ``lib``'s store (``sync::older``); none for none.
     [[nodiscard]] static std::optional<sync::SnapshotName> newest_snapshot(const SyncedLibrary& lib);
-    /// Put the media of ``uid`` to ask for in ``want``: what the change files
-    /// held here wait for, what is owed, and what the library says is missing,
-    /// as room allows. What is left to a better connection, as much as it has
-    /// room for, is added to ``better``; the rest this one asks for itself.
-    void ask_media(const std::string& uid, nlohmann::json& want, std::set<Peer*>& better);
-    /// Have each of ``better`` ask for media of ``uid``, in a moment.
-    void leave_to(const std::set<Peer*>& better, const std::string& uid);
-    /// What came of ``path``, handed over, is written: the connection it was
-    /// handed to goes on with it, or any may.
-    void handed_over(const std::string& uid, const std::string& path);
-    /// How many more media files may be asked for over this connection, and of
-    /// them how many large ones (``k_media_at_once``).
-    struct MediaFree {
-        std::size_t files = 0;
-        std::size_t large = 0;
-    };
-    [[nodiscard]] MediaFree media_free() const;
-    /// Whether one more media file of ``size`` bytes may be.
-    [[nodiscard]] bool media_room(std::int64_t size) const;
     /// A change file or snapshot's index came: checked once its turn comes
     /// (``check_next``).
     void take_file(const SyncedLibrary& lib, std::string machine, std::int64_t number,
@@ -947,10 +919,6 @@ private:
     /// An answer to what was asked came, or what came was checked or
     /// written: the other end is answering (``let_go_of_unanswered``).
     void heard_answer() { answered_ = shared_.now(); }
-    /// An answer of ``uid`` came after what was asked of it was let go of
-    /// (``let_go_of_unanswered``): the other end is there after all, and is
-    /// asked again what it was.
-    void answered_late(const std::string& uid);
     /// Tell the link of the stores that changed since it was last told.
     void tell_stored();
     /// ``tell_stored`` once this turn of the event loop is over: what a read
@@ -1159,27 +1127,20 @@ private:
     /// Per library: the other end's last ``have``, the media, parts and an
     /// edition's files asked for and not got, what we hold back for its media
     /// or parts, and the digests of media we expect. Entries and files asked
-    /// for, and what the other end said of them, are the fetch table's
-    /// (``PeerShared::fetches``).
+    /// for, and what the other end said of them and of media, are the fetch
+    /// table's (``PeerShared::fetches``).
     struct LibraryState {
         std::optional<Have> their_have;
         /// ``yet_to_say``.
         bool yet_to_say = false;
         /// Media, snapshots' parts and an edition's files asked for.
         std::set<std::string> requested;
-        /// The media and parts the other end said it has not got, or did not
-        /// answer for, until its next ``have`` (or ``have_media``).
-        std::set<std::string> missing_there;
         /// The media files the other end says are on their way to it.
         std::set<std::string> coming_there;
         /// What it was last told is on its way here (``tell_coming``).
         std::set<std::string> told_coming;
         /// The port it takes connections on, while it asks to be introduced.
         std::optional<std::uint16_t> asks_port;
-        /// The parts let go of when nothing it was asked for came
-        /// (``let_go_of_unanswered``), taken as said missing there until it
-        /// next says what it has or answers late (``answered_late``).
-        std::set<std::string> unanswered;
         /// Who it was told is where (``introduce``): "fingerprint address".
         std::set<std::string> told_met;
         /// Change files held for their media, at ``FetchTable::Stage::Held``.
@@ -1207,12 +1168,6 @@ private:
     /// since it was last measured.
     Throughput in_rate_;
     std::int64_t media_bytes_in_ = 0;
-    /// The libraries whose media this connection left to a better one, since
-    /// it last asked again.
-    std::set<std::string> left_;
-    /// The media files handed over (``hand_over``), by library and path: to
-    /// which connection, while it is there.
-    std::map<std::pair<std::string, std::string>, QPointer<Peer>> handing_to_;
     /// Change files and snapshots' indexes that came, in order, to be checked.
     /// A list: Arrived is defined in peer_internal.hpp, and only list, vector and
     /// forward_list may be declared with an incomplete type (libc++ refuses a

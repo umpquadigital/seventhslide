@@ -12,9 +12,9 @@ constexpr std::int64_t k_least_frame = 16 * 1024;
 
 }  // namespace
 
-void Throughput::sample(std::int64_t bytes, double seconds, bool expecting)
+void Throughput::sample(std::int64_t bytes, double seconds, bool due)
 {
-    if (!expecting || seconds <= 0) {
+    if (seconds <= 0 || (!due && bytes < k_measured_bytes)) {
         return;
     }
     samples_.push_back({bytes, seconds});
@@ -40,7 +40,8 @@ bool clearly_better(const Route& a, const Route& b)
     if (a.close != b.close) {
         return a.close;
     }
-    return a.per_second && b.per_second && *a.per_second >= k_clearly_faster * *b.per_second;
+    // Two that bring nothing are alike.
+    return a.per_second && b.per_second && *a.per_second > 0 && *a.per_second >= k_clearly_faster * *b.per_second;
 }
 
 double UploadCap::allowance(Clock::time_point now) const

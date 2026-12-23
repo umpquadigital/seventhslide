@@ -12,13 +12,10 @@
 // joins over that connection, and when two computers reach each other at
 // once, both close the same one of the two (``keep_one``). Across all its
 // connections, the link fetches each file from one at a time (``FetchTable``),
-// and each connection a few files at a time, so the work is shared. Media goes
-// to the clearly better route (``routes.hpp``): a connection leaves a file to a
-// better one with room for it (``better_for``), and every second a file coming
-// over one is moved to a better one that has room (``rebalance``), going on from
-// the end of its last piece. A connection not measured yet, with nothing to
-// fetch, is given a file that has a while to go elsewhere, so that one that came
-// later finds work, and is measured. A file moves once a minute at most.
+// and each connection a few files at a time, so the work is shared. Which media
+// file is asked of which connection is decided in one place for all of them
+// (``share_media``, by ``plan_media``): of the best with room for it, when it is
+// asked for, and again once it has been a while on its way.
 //
 // Two members of a library connected here that both ask (``Peer::introduce``)
 // are told where the other is, as seen here, so that each may reach the other
@@ -35,7 +32,6 @@
 #include "seventhslide/link/synced_library.hpp"
 #include "seventhslide/sync/identity.hpp"
 
-#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QObject>
 #include <QTimer>
@@ -194,9 +190,6 @@ public:
     /// over every connection: 0 for no cap (``PeerShared::upload``).
     void set_upload_cap(std::int64_t bytes_per_second);
     [[nodiscard]] std::int64_t upload_cap() const noexcept { return shared_.upload.rate(); }
-    /// How often connections are measured, and files moved to better ones
-    /// (tests change it).
-    void set_rebalance_every(int ms) { routes_.setInterval(ms); }
     /// Pause syncing over every connection, or go on (``Peer::pause_changed``):
     /// while paused nothing is fetched or sent but the shared log, and the
     /// other computers fetch from elsewhere what they were fetching from this
@@ -287,9 +280,6 @@ signals:
     void troubled(const std::string& library, const QString& why);
     /// A connected computer said it has not got something of ``library``.
     void not_there(const std::string& library);
-    /// Media file ``path`` of ``library``, coming over one connection, is
-    /// handed to another (``rebalance``).
-    void media_moved(const std::string& library, const std::string& path);
     /// The computer with key ``by``, connected, said the one with key
     /// ``fingerprint``, of ``library``, is at ``address`` ("host:port"): as yet
     /// unchecked (``Reach::introduced``).
@@ -326,21 +316,23 @@ private:
     /// A shared log entry of ``library`` went into its store so: every peer
     /// hears it, then whoever shows the log (``log_stored``).
     void logged(const std::string& library);
-    /// The connection clearly better than ``asking`` to fetch ``file`` of
-    /// ``library`` with, of those that would ask for it now: the best of them,
-    /// or null.
-    [[nodiscard]] Peer* better_for(const Peer& asking, const std::string& library, const db::MediaDigest& file) const;
-    /// A connection to be measured by fetching ``file`` of ``library``, coming
-    /// over ``from`` now: one not measured yet, with nothing to fetch, room for
-    /// it, and not clearly worse. Null for none.
-    [[nodiscard]] Peer* to_measure(const Peer& from, const std::string& library, const db::MediaDigest& file) const;
     /// Introduce to each other the members of ``library`` connected here that
     /// ask to be, at the addresses they are seen at, those on the internet.
     void introduce(const std::string& library);
-    /// Measure every connection, ask again for what was left to others, and move
-    /// files coming over one to a clearly better one with room for them, or to
-    /// one to be measured.
-    void rebalance();
+    /// Measure how fast media comes over every connection.
+    void measure_routes();
+    /// Ask each connection for the media it is to fetch, of every library
+    /// (``plan_media``): what change files held on it wait for, what is owed
+    /// (``PeerShared::owed_media``) and what the libraries say is missing. A file
+    /// on its way that is to come over another is let go of by the one
+    /// fetching it, and asked of that other at once.
+    void share_media();
+    /// ``share_media``, once what goes on now is done: many things ask for it
+    /// at once, some amid a connection's own work.
+    void share_media_soon();
+    /// The media owed of ``lib`` that is still to come, what came by another
+    /// way or is past its size limit now owed no longer.
+    [[nodiscard]] std::vector<db::MediaDigest> media_owed(const SyncedLibrary& lib);
 
     sync::Identity me_;
     QSslConfiguration tls_;
@@ -355,12 +347,13 @@ private:
     std::vector<Peer*> peers_;
     /// Every second: the others hear what is on its way here, if it changed.
     QTimer tell_coming_;
-    /// Every second: ``rebalance``, over the time since it last did.
+    /// Every second: ``measure_routes``, and ``share_media`` while another
+    /// connection may be the better one for what is on its way.
     QTimer routes_;
-    QElapsedTimer measured_;
-    /// The media files moved to another connection lately, by library and
-    /// path: when.
-    std::map<std::pair<std::string, std::string>, Clock::time_point> moved_;
+    /// When the connections were last measured (``PeerShared::now``).
+    Clock::time_point measured_;
+    /// A ``share_media`` is on its way (``share_media_soon``).
+    bool sharing_media_ = false;
 };
 
 }  // namespace seventhslide::link

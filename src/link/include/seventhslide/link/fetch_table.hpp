@@ -14,11 +14,12 @@
 // What a connection said ends by a rule of its own. Refused: it sent one the
 // gate refused, for as long as the connection lasts (some kinds less: see
 // ``lift_refused``). Missing: it said it has not got it, until its next
-// ``have``. Unanswered: it did not answer in time, taken as missing until its
-// next ``have`` or a late answer. Not yet: the list here did not let it in
-// yet, until the store here changes; kept per connection, so every connection
-// that met it asks again then. What this computer could not keep (``ours``)
-// is no connection's doing: no connection is asked for it until a while after.
+// ``have``, or until it says it has it (``has_now``). Unanswered: it did not
+// answer in time, taken as missing until its next ``have`` or a late answer.
+// Not yet: the list here did not let it in yet, until the store here changes;
+// kept per connection, so every connection that met it asks again then. What
+// this computer could not keep (``ours``) is no connection's doing: no
+// connection is asked for it until a while after.
 //
 // Items are named as the peer names them ("member/<machine>/<n>",
 // "change/<machine>/<n>", "media/<path>", ...), per library. Media files are
@@ -129,6 +130,8 @@ public:
     /// What ``by`` said is missing, unanswered too, and what came from it,
     /// end: it said what it has, or it is a new session.
     void new_have(const std::string& library, Owner by);
+    /// ``by`` says it has ``item`` now: whether it had said it is missing.
+    bool has_now(const std::string& library, Owner by, const std::string& item);
     /// ``by`` answered after all: what was taken as missing for want of an
     /// answer is not.
     void answered_late(const std::string& library, Owner by);

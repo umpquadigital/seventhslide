@@ -450,6 +450,7 @@ seventhslide_add_tests(sync
         test_library_sync.cpp
         test_link.cpp
         test_machine_store.cpp
+        test_media_plan.cpp
         test_replicated_state.cpp
         test_routes.cpp
         test_server.cpp

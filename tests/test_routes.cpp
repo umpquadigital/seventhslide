@@ -43,6 +43,9 @@ TEST_CASE("A connection's speed is measured only while media is due over it", "[
     // Idle again: what it was measured at stands.
     t.sample(0, 600, false);
     CHECK(*t.per_second() == Approx(1'000'000));
+    // A picture that came and was all there was says nothing of how fast.
+    t.sample(5'000, 1, false);
+    CHECK(*t.per_second() == Approx(1'000'000));
     // Due and nothing came: that is slow.
     t.sample(0, 3, true);
     CHECK(*t.per_second() == Approx(500'000));
@@ -55,7 +58,7 @@ TEST_CASE("A connection's speed is measured only while media is due over it", "[
     // A fast connection may be done in less than the seconds it takes: enough
     // bytes are as good.
     Throughput fast;
-    fast.sample(32 * 1024 * 1024, 0.5, true);
+    fast.sample(32 * 1024 * 1024, 0.5, false);
     REQUIRE(fast.per_second());
     CHECK(*fast.per_second() == Approx(64.0 * 1024 * 1024));
 }
@@ -76,7 +79,9 @@ TEST_CASE("Media goes to the clearly better of two routes", "[link][routes]")
     CHECK_FALSE(clearly_better(far_fast, far_unmeasured));
     CHECK_FALSE(clearly_better(far_unmeasured, far_fast));
     // Nothing is better than itself.
+    CHECK_FALSE(clearly_better(Route{false, 0}, Route{false, 0}));
     CHECK_FALSE(clearly_better(far_fast, far_fast));
+    CHECK(clearly_better(Route{false, 1}, Route{false, 0}));
 }
 
 TEST_CASE("The upload speed cap holds what goes to its rate, in short frames", "[link][routes]")

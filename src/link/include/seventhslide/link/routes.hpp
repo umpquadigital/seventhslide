@@ -31,9 +31,10 @@ using Clock = std::chrono::steady_clock;
 /// at, rather than seem slow for having been idle.
 class Throughput {
 public:
-    /// ``bytes`` came over the last ``seconds``; ``expecting``: media was asked
-    /// for and its bytes were due all that while.
-    void sample(std::int64_t bytes, double seconds, bool expecting);
+    /// ``bytes`` came over the last ``seconds``; ``due``: more are to come. When
+    /// none are, there is no telling for how much of it any were: it counts
+    /// only if enough came to be a measure by themselves.
+    void sample(std::int64_t bytes, double seconds, bool due);
     /// Bytes a second, once measured over a few seconds of fetching, or over
     /// enough bytes: a fast connection may be done in less.
     [[nodiscard]] std::optional<double> per_second() const;

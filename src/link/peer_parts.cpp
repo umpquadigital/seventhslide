@@ -7,6 +7,8 @@
 
 #include "seventhslide/link/off_thread.hpp"
 
+#include <QPointer>
+
 #include <algorithm>
 #include <utility>
 

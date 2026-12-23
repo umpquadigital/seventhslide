@@ -20,16 +20,12 @@
 // media thread. A part gone on from was written before, maybe before the
 // power went: it is read through against its hashes first, and cut back to
 // its first bad piece if it has one. A part written in this run alone is not
-// (``PeerShared::parts_written``): a transfer moved to another connection
-// costs no read of a large file.
+// (``PeerShared::parts_written``): going on from what another connection
+// fetched costs no read of a large file.
 //
 // Work on a part may outlast the connection that began it, and a part has
 // one writer: no connection begins on a part while that work goes on
 // (``free_to_begin``, ``PeerShared::parts_at_work``).
-//
-// A file handed over to another connection (``hand_over``) is taken to the end
-// of the piece coming, and let go of once what came is written: the other goes
-// on from there, losing nothing but what was already on its way.
 //
 // What comes of each file is told (``Events``). Which files are asked for,
 // and of whom, is the connection's.
@@ -69,12 +65,11 @@ struct Arriving {
     bool operator==(const Arriving&) const = default;
 };
 
-/// A file whose bytes are coming: how many are still to come, and whether a
-/// piece of it is part way here (the rest of it comes before it can go
-/// elsewhere).
-struct Flowing {
+/// A file not all here: how many of its bytes are still to come, and how many
+/// came and are not written yet.
+struct ToCome {
     std::int64_t left = 0;
-    bool mid_piece = false;
+    std::int64_t unwritten = 0;
 };
 
 class MediaIn {
@@ -96,9 +91,6 @@ public:
         std::function<void(const std::string&, const std::string&)> done;
         /// There is ``has_room`` again.
         std::function<void()> room;
-        /// It was handed over (``hand_over``), and all that came of it is
-        /// written: another connection may go on from there.
-        std::function<void(const std::string&, const std::string&)> handed_over;
     };
 
     /// ``shared`` and ``libraries`` are the connection's, and outlive it.
@@ -129,19 +121,14 @@ public:
     /// No more of ``path`` is taken here: the pieces written stay on the
     /// disk, for a fetch to go on from.
     void forget(const std::string& library, const std::string& path);
-    /// Take ``path`` of ``library`` to the end of the piece coming, and no
-    /// further: once that is written, it is let go of (``Events::handed_over``),
-    /// never at once. False when it is not coming here, or is all here.
-    bool hand_over(const std::string& library, const std::string& path);
     void forget_library(const std::string& library);
     void forget_all();
     /// ``forget_all``, but for the files of the libraries ``keep`` names.
     void forget_all_but(const std::function<bool(const std::string& library)>& keep);
     /// The files of ``library`` this connection is writing, by path.
     [[nodiscard]] std::map<std::string, Arriving> arriving(const std::string& library) const;
-    /// Of those, the ones whose bytes are coming now (their hashes came, and
-    /// they are not handed over).
-    [[nodiscard]] std::map<std::string, Flowing> flowing(const std::string& library) const;
+    /// Of those, the ones not all here.
+    [[nodiscard]] std::map<std::string, ToCome> to_come(const std::string& library) const;
     /// Whether the bytes of any file are coming now, of any library.
     [[nodiscard]] bool expecting() const;
     /// Whether ``path`` of ``library`` is being put in place.
@@ -167,8 +154,6 @@ private:
         bool resumed = false;
         /// All of it has come.
         bool whole = false;
-        /// Taken no further than the piece coming (``hand_over``).
-        bool handing_over = false;
     };
     /// A whole piece, waiting to be checked and written.
     struct WholePiece {
@@ -197,9 +182,6 @@ private:
     /// Put the whole part of ``key`` in place.
     void finish(const Key& key);
     void finished(const Key& key, Placed result);
-    /// Let go of ``key`` if it was handed over and all that came of it is
-    /// written.
-    void hand_over_if_done(const Key& key);
 
     PeerShared& shared_;
     const std::vector<SyncedLibrary>& libraries_;

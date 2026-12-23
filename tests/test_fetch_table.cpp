@@ -146,6 +146,17 @@ TEST_CASE("What a connection said of an item ends by its own rule", "[link][fetc
         CHECK(table.said(k_lib, k_one, "change/office/2") == not_yet);
         CHECK_FALSE(table.quiet(k_lib, k_one));
     }
+    SECTION("one it says has come there now is no longer missing there, and only that one")
+    {
+        CHECK(table.has_now(k_lib, k_one, "change/church/1"));
+        CHECK(table.said(k_lib, k_one, "change/church/1") == 0);
+        CHECK(table.said(k_lib, k_one, "change/church/2") == (missing | unanswered));
+        // It was not missing there: nothing changes.
+        CHECK_FALSE(table.has_now(k_lib, k_one, "change/church/1"));
+        CHECK_FALSE(table.has_now(k_lib, k_one, "change/office/1"));
+        CHECK_FALSE(table.has_now(k_lib, k_other, "change/church/2"));
+        CHECK(table.said(k_lib, k_one, "change/office/1") == refused);
+    }
     SECTION("a change to the store here ends what was not let in yet")
     {
         CHECK(table.store_changed(k_lib, k_one));

@@ -39,13 +39,6 @@ class Peer;
 /// Media goes in frames of this size, between other messages: a part of a
 /// piece (``sync::k_media_piece_bytes``), which it divides.
 inline constexpr std::int64_t k_media_piece = 256 * 1024;
-/// The most media files one connection asks for at once, and of those how many
-/// large ones (``k_large_media`` and over): the other connections share the
-/// work, and a faster one takes more of it. Enough that small files are not
-/// asked for a round trip at a time, and that they go on coming beside a video.
-inline constexpr std::size_t k_media_at_once = 16;
-inline constexpr std::size_t k_large_at_once = 2;
-inline constexpr std::int64_t k_large_media = 16 * 1024 * 1024;
 /// The most parts of a snapshot one connection asks for at once: from the one
 /// that sent its index.
 inline constexpr std::size_t k_parts_at_once = 4;
@@ -140,10 +133,6 @@ struct PeerShared {
     /// another (``is_local_address`` unless given: tests treat loopback as
     /// far).
     std::function<bool(const QHostAddress&)> is_local;
-    /// The connection clearly better placed than ``asking`` to fetch media
-    /// ``file`` of ``library`` that would ask for it now (``Link``): null for
-    /// none. A connection leaves such a file to that one, while it has room.
-    std::function<Peer*(const Peer& asking, const std::string& library, const db::MediaDigest& file)> better_for;
     /// The parts of media files being worked on off this thread, by library
     /// and path: the connection that began it may have gone since, and a
     /// part has one writer (``MediaIn::free_to_begin``).
@@ -193,8 +182,9 @@ struct PeerShared {
     /// let go of): every connection asks for what is missing.
     std::function<void(const std::string& library)> fetch_again;
     /// The time, by which ``unanswered_ms``, ``hold_for_media_ms`` and
-    /// ``not_kept`` are counted: the steady clock unless given (tests move one
-    /// on by hand). Read on the main thread only.
+    /// ``not_kept`` are counted, a media file's stretch (``k_media_stretch``)
+    /// and how fast media comes: the steady clock unless given (tests move
+    /// one on by hand). Read on the main thread only.
     std::function<std::chrono::steady_clock::time_point()> clock;
     [[nodiscard]] std::chrono::steady_clock::time_point now() const
     {
