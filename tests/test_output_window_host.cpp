@@ -36,10 +36,26 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 
 using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
+
+namespace {
+
+/// A song's frame for output out-main, with nothing on it but ``color``.
+[[nodiscard]] SceneFrame color_frame(std::string color)
+{
+    SceneFrame frame;
+    frame.output_id = "out-main";
+    frame.mode = SceneMode::Song;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = std::move(color);
+    return frame;
+}
+
+}  // namespace
 
 TEST_CASE("OutputWindowHost lists screens and opens/closes windows", "[render]")
 {
@@ -53,11 +69,7 @@ TEST_CASE("OutputWindowHost lists screens and opens/closes windows", "[render]")
 
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#112233";
+    SceneFrame frame = color_frame("#112233");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
     REQUIRE(host.window(QStringLiteral("out-main")) != nullptr);
     REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
@@ -75,13 +87,7 @@ TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[rende
 
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#e04040";
+    SceneFrame frame = color_frame("#e04040");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
 
     auto* win = host.window(QStringLiteral("out-main"));
@@ -112,13 +118,7 @@ TEST_CASE("present_all routes each frame by its output id", "[render]")
     OutputWindowHost host;
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#e04040";
+    SceneFrame frame = color_frame("#e04040");
     host.present_all({seventhslide::scene::share_frame(frame)});
 
     auto* win = host.window(QStringLiteral("out-main"));
@@ -136,13 +136,7 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
 
     OutputWindowHost host;
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#e04040";
+    SceneFrame frame = color_frame("#e04040");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
 
     const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
@@ -185,11 +179,7 @@ TEST_CASE("A preview-only host takes no destination, and presents to the preview
     CHECK(audience.is_open(QStringLiteral("out-main")));
     CHECK(audience.registry().find(shown) != nullptr);
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#204060";
+    SceneFrame frame = color_frame("#204060");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
     auto* held = host.hold_presenter(QStringLiteral("out-main"));
     REQUIRE(held != nullptr);
@@ -203,13 +193,7 @@ TEST_CASE("A preview's hold keeps its output's presenter until the last release"
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#e04040";
+    SceneFrame frame = color_frame("#e04040");
     // Before anything holds it, an output with no destination presents nowhere,
     // but the frame is kept for whatever opens next.
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
@@ -434,11 +418,7 @@ TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
     REQUIRE(host.set_destination_enabled(id_a, true));
     REQUIRE(host.is_open(QStringLiteral("out-main")));
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#112233";
+    SceneFrame frame = color_frame("#112233");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
     REQUIRE(host.window(QStringLiteral("out-main")) != nullptr);
     REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
@@ -488,11 +468,7 @@ TEST_CASE("OutputWindowHost sends one output to two screens when available", "[r
     REQUIRE(live == 2);
     REQUIRE(host.is_open(QStringLiteral("out-main")));
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#445566";
+    SceneFrame frame = color_frame("#445566");
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
     REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
     REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame()->background.color == "#445566");
@@ -686,13 +662,7 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
     } else {
         REQUIRE(enabled);
         REQUIRE(host.is_open(QStringLiteral("out-main")));
-        SceneFrame frame;
-        frame.output_id = "out-main";
-        frame.mode = SceneMode::Song;
-        frame.background.type = seventhslide::layout::BackgroundType::Color;
-        frame.background.color = "#112233";
-        frame.canvas_width = 1920;
-        frame.canvas_height = 1080;
+        SceneFrame frame = color_frame("#112233");
         host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
         const auto live = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
         REQUIRE(live.value(QStringLiteral("live")).toBool());
@@ -1218,13 +1188,7 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
     CHECK(dest->view.blend.right == 0.05);
     CHECK(reloaded.destination_records()[0]["region"] == records[0]["region"]);
 
-    SceneFrame frame;
-    frame.output_id = out.toStdString();
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#2060c0";
+    SceneFrame frame = color_frame("#2060c0");
     reloaded.present(out, seventhslide::scene::share_frame(frame));
     reloaded.restore();
     QPointer<seventhslide::render::OutputWindow> win = reloaded.window(out);
@@ -1493,13 +1457,7 @@ TEST_CASE("An audience window shows its output's presenter mid-transition", "[re
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
 
-    SceneFrame frame;
-    frame.output_id = "out-main";
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = "#ff0000";
+    SceneFrame frame = color_frame("#ff0000");
     frame.background_transition = seventhslide::model::transition_from_fade(true, 500);
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
     frame.background.color = "#0000ff";
