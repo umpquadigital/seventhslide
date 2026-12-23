@@ -70,4 +70,3 @@ target_link_libraries(seventhslide_signage
         Qt6::Quick
 )
 target_link_libraries(seventhslide_signage PRIVATE seventhslide_warnings)
-target_compile_features(seventhslide_signage PUBLIC cxx_std_20)

@@ -22,7 +22,6 @@ add_library(SeventhSlide::stream ALIAS seventhslide_stream)
 target_include_directories(seventhslide_stream
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 
 target_link_libraries(seventhslide_stream
@@ -34,10 +33,7 @@ target_link_libraries(seventhslide_stream
         seventhslide_warnings
 )
 
-target_compile_features(seventhslide_stream PUBLIC cxx_std_20)
-
 set_target_properties(seventhslide_stream PROPERTIES
-    OUTPUT_NAME seventhslide_stream
     POSITION_INDEPENDENT_CODE ON
     # No Qt here, so nothing for moc.
     AUTOMOC OFF

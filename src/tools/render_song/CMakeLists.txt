@@ -1,5 +1,3 @@
-cmake_minimum_required(VERSION 3.21)
-
 add_executable(seventhslide_render_song
     main.cpp
 )
@@ -14,7 +12,6 @@ target_link_libraries(seventhslide_render_song
 )
 target_link_libraries(seventhslide_render_song PRIVATE seventhslide_warnings)
 
-target_compile_features(seventhslide_render_song PRIVATE cxx_std_20)
 target_compile_definitions(seventhslide_render_song PRIVATE
     SEVENTHSLIDE_FONTS_DIR="${CMAKE_SOURCE_DIR}/third_party/fonts")
 

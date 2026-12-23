@@ -313,7 +313,6 @@ if(APPLE)
     target_link_libraries(seventhslide_applib PRIVATE
         "-framework AVFoundation" "-framework CoreMedia" "-framework Foundation")
 endif()
-target_compile_features(seventhslide_applib PUBLIC cxx_std_20)
 if(SEVENTHSLIDE_HAS_WEBENGINE)
     target_sources(seventhslide_applib PRIVATE webengine_renderer.cpp web_page_sound.hpp)
     # QRhi (the off-screen render target) is in Qt's GuiPrivate.
