@@ -101,15 +101,11 @@ export function renderAdvance() {
   const chip = $('btnAutoAdvance');
   const interval = $('autoAdvanceInterval');
   const loop = $('autoAdvanceLoop');
-  if (chip) {
-    chip.classList.toggle('is-on', !!(adv && adv.enabled));
-    chip.disabled = !adv;
-  }
+  chip.classList.toggle('is-on', !!(adv && adv.enabled));
+  chip.disabled = !adv;
   if (!adv) return;
-  if (interval && document.activeElement !== interval) {
-    interval.value = String(adv.intervalSec);
-  }
-  if (loop) loop.checked = !!adv.loop;
+  if (document.activeElement !== interval) interval.value = String(adv.intervalSec);
+  loop.checked = !!adv.loop;
 }
 
 /* Only the setting the operator changed: the server keeps every one left
@@ -169,12 +165,8 @@ export function controllerKeydown(e) {
 export function wireController() {
   $('btnNext').onclick = () => step(+1);
   $('btnPrev').onclick = () => step(-1);
-  $('btnBlank').onclick = toggleBlank;
-  $('btnFreeze').onclick = toggleFreeze;
-  $('btnBlankVideo').onclick = toggleBlank;
-  $('btnFreezeVideo').onclick = toggleFreeze;
-  $('btnBlankWeb').onclick = toggleBlank;
-  $('btnFreezeWeb').onclick = toggleFreeze;
+  for (const id of BLANK_BUTTONS) $(id).onclick = toggleBlank;
+  for (const id of FREEZE_BUTTONS) $(id).onclick = toggleFreeze;
   $('btnWebBack').onclick = () => send('webBack');
   $('btnWebReload').onclick = () => send('webReload');
   $('btnVideoPlay').onclick = () =>
@@ -220,10 +212,7 @@ export function wireController() {
     }
   };
 
-  // The Stacks section only means anything while more than one stack is up,
-  // which is the same moment the strip appears.
-  // Clear stack clears what is live on this device's stack: nothing to do
-  // while nothing is.
+  // The Stacks section shows while the strip does.
   wireMenu($('ctrlSettingsBtn'), $('ctrlDropdown'), {
     onOpen: () => {
       $('ctrlMenuStacks').hidden = !stackTabsShown();
@@ -232,9 +221,7 @@ export function wireController() {
     },
   });
 
-  // "Clear stack" acts on the focused stack, what is live on it. The menu
-  // already hangs off its own row of controls, so a label that rewrote itself
-  // on every switch would only add movement to a header built to hold still.
+  // Clear stack clears what is live on this device's stack.
   $('menuClearStack').onclick = () => {
     const stack = focusedEntry();
     if (stack && stack.live) send('clearStack', { stackId: stack.id });
