@@ -205,6 +205,15 @@ TEST_CASE("Service browser counts tags and narrows to those picked, or to a sear
     CHECK(f.browser.tags().isEmpty());
 }
 
+TEST_CASE("Service browser's search takes a character beyond the basic plane into account", "[app][services]")
+{
+    // The first character of the name searched for is U+20BB7.
+    Fixture f;
+    f.list.set_services({service(1, "\U00020BB7野", ""), service(2, "中野", "")});
+    f.browser.setSearch(QStringLiteral("\U00020BB7野"));
+    CHECK(f.browser.shownIds() == QVariantList{qint64(1)});
+}
+
 TEST_CASE("Service browser lists the services a tag's count counted", "[app][services]")
 {
     seventhslide::test::ensure_qt_application();
