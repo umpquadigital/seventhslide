@@ -231,10 +231,8 @@ try {
     if (!data) {
         return false;
     }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::ImageFolder;
-    media.data = std::move(*data);
-    const auto landed = session_.play_media(std::move(media), *stack, land_of(live));
+    const auto landed = session_.play_media(
+        {.kind = model::ContentKind::ImageFolder, .data = std::move(*data)}, *stack, land_of(live));
     if (start_index > 0) {
         (void)session_.runtime(landed)->set_image_index(start_index);
     }
@@ -252,10 +250,8 @@ try {
     if (!data) {
         return false;
     }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::Web;
-    media.data = std::move(*data);
-    session_.play_media(std::move(media), *stack, land_of(live));
+    session_.play_media(
+        {.kind = model::ContentKind::Web, .data = std::move(*data)}, *stack, land_of(live));
     changed(true);
     return true;
 } catch (const std::exception& ex) {
@@ -273,10 +269,8 @@ try {
     if (!data) {
         return false;
     }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::Live;
-    media.data = std::move(*data);
-    session_.play_media(std::move(media), *stack, land_of(live));
+    session_.play_media(
+        {.kind = model::ContentKind::Live, .data = std::move(*data)}, *stack, land_of(live));
     changed(true);
     return true;
 } catch (const std::exception& ex) {
