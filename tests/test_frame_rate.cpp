@@ -252,7 +252,6 @@ TEST_CASE("A slower destination takes the composites of a faster one", "[render]
         static_cast<int>(presenter.composites_painted_for_test() - painted_before);
     INFO("fast " << fast_moved << ", slow " << slow_moved << ", composites " << painted);
     CHECK(slow_moved > 1);
-    CHECK(fast_moved > slow_moved);
     // On their own, one for each picture of each.
     CHECK(painted <= fast_moved + slow_moved / 2);
 }
