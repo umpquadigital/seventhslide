@@ -14,8 +14,6 @@ Rectangle {
     required property SlideEditState dialog
     readonly property SessionFacade session: stage.dialog.session
     readonly property SlideEditSession edit: stage.dialog.edit
-    readonly property int handleHit: 10
-    readonly property int snapThreshold: 10
     readonly property int inset: 24
 
     /// Stage pixels per canvas pixel: the slide fitted into the well, or the
@@ -866,8 +864,6 @@ Rectangle {
                 objects: stage.dialog.canvasObjects
                 selectedIds: stage.edit ? stage.edit.objects.selectedIds : []
                 editingId: stage.dialog.textEditing ? stage.dialog.textEditId : ""
-                snapThreshold: stage.snapThreshold
-                handleHit: stage.handleHit
                 onInteractionBegan: {
                     // Out of any field, so what it holds lands first and the
                     // keys reach the editor.

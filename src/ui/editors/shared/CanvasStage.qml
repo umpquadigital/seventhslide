@@ -17,8 +17,6 @@ Item {
     property var selectedIds: []
     /// When set, clicks inside that box are left for the in-place TextEdit.
     property string editingId: ""
-    property int snapThreshold: 10
-    property int handleHit: 10
     /// Above painted objects while idle (Freeform z values are 0, 10, 20, ...);
     /// under the in-place TextEdit while typing.
     z: root.editingId.length ? 1 : 10000
@@ -57,8 +55,6 @@ Item {
         id: tools
         canvasWidth: root.canvasWidth
         canvasHeight: root.canvasHeight
-        snapThreshold: root.snapThreshold
-        handleHit: root.handleHit
         objects: root.objects
     }
 
