@@ -47,13 +47,11 @@ long.
 from __future__ import annotations
 
 import ast
-import pathlib
 import re
 import sys
 
-from _check import blank, closing
+from _check import ROOT, blank, closing
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 # What the waits are made of: its waits are its callers'.
 HELPERS = "test_wait.hpp"
 # What settle_while waits at the least: its quarter of a second of quiet.

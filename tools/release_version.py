@@ -31,11 +31,10 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
-import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _check import ROOT
 
 # The project() call's VERSION, the version's only home.
 PROJECT_VERSION = re.compile(r"^project\(SeventhSlide\s.*?^\s*VERSION\s+(\d+\.\d+\.\d+)\s*$",

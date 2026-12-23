@@ -11,12 +11,10 @@ refuses the cycle), so it holds it untyped and says what it is in a comment:
 ``required property var panel // ServicePanel``. Its ``panel.X`` names are
 checked against that type and the QML types it is built on.
 
-    python3 tools/panel_refs.py                 # every panel with a typed `dialog`
-    python3 tools/panel_refs.py PANEL.qml ...   # just these
+    python3 tools/panel_refs.py    # exit 1 when a panel uses one that does not exist
 """
 import pathlib
 import re
-import sys
 
 from _check import blank, source_files
 
@@ -67,15 +65,12 @@ def code(text: str) -> str:
 
 def main() -> int:
     types: dict[str, str] = {}
-    every: list[tuple[str, str]] = []
-    for rel, text in source_files(["src/ui"], {".qml"}):
-        types.setdefault(pathlib.PurePosixPath(rel).stem, code(text))
-        every.append((rel, text))
-    given = [(p, pathlib.Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:]]
     by_state: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for path, text in given or every:
+    for rel, text in source_files(["src/ui"], {".qml"}):
+        path = pathlib.PurePosixPath(rel)
         panel_code = code(text)
-        panel = (pathlib.PurePath(path).name, panel_code)
+        types.setdefault(path.stem, panel_code)
+        panel = (path.name, panel_code)
         m = DIALOG_RE.search(panel_code)
         if m:
             by_state.setdefault((m.group(1), "dialog"), []).append(panel)

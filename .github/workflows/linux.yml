@@ -225,7 +225,7 @@ jobs:
         run: |
           python3 tools/panel_refs.py
           python3 tools/qml_defaults.py
-          python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
+          python3 tools/qml_stray_ids.py
 
       # Computers syncing in worlds of their own, seeded, and every store call
       # failed once: one at a time, last, as they take minutes. A seed that
