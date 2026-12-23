@@ -105,7 +105,7 @@ public:
     /// What was typed into box ``id`` (ObjectEditor::set_text); a box linked
     /// to cues shows the cues' words, and refuses it.
     [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold, bool italic,
-                                      bool underline);
+                                      bool underline) override;
     [[nodiscard]] EditResult set_linked_style(std::string markup);
     /// The selected cue-linked box edited as ``linked_edit`` showed it, in one
     /// step: ``markup`` (no chords; the slide's cues, then ``upcoming`` follow
@@ -186,13 +186,13 @@ public:
 
     /// The object clipboard is canvas::ObjectEditor's; the slide clipboard sits beside
     /// it, and whichever was filled last is what pastes.
-    [[nodiscard]] EditResult copy_selected();
+    [[nodiscard]] EditResult copy_selected() override;
     /// The slides picked, with their lines (``copy_slides``).
     [[nodiscard]] EditResult copy_slides();
     /// Copied slides go after the last slide picked (``paste_slides``) and
     /// become the slides picked; copied objects land on the current slide.
-    [[nodiscard]] EditResult paste();
-    [[nodiscard]] bool can_paste() const noexcept;
+    [[nodiscard]] EditResult paste() override;
+    [[nodiscard]] bool can_paste() const noexcept override;
 
 private:
     friend class canvas::ObjectEditor<Editor, Document, Object, SlidePart>;

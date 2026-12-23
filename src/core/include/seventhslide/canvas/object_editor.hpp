@@ -109,19 +109,66 @@ struct DocPart {
     [[nodiscard]] bool operator==(const DocPart&) const noexcept = default;
 };
 
+/// The commands both editors have, for a canvas that drives whichever is open.
+class EditorCommands {
+public:
+    virtual ~EditorCommands() = default;
+
+    [[nodiscard]] virtual bool active() const = 0;
+    [[nodiscard]] virtual const std::vector<std::string>& selected_ids() const = 0;
+    [[nodiscard]] virtual bool can_reorder_selected(ZOrderOp op) const = 0;
+    [[nodiscard]] virtual bool can_group_selected() const = 0;
+    [[nodiscard]] virtual bool can_ungroup_selected() const = 0;
+    [[nodiscard]] virtual bool selection_locked() const = 0;
+    [[nodiscard]] virtual bool can_paste() const = 0;
+    /// The first selected object; null when nothing is selected.
+    [[nodiscard]] virtual const Object* selected_object() const = 0;
+    /// Object ``id`` of the stack being edited; null when it has none.
+    [[nodiscard]] virtual const Object* find_object(std::string_view id) const = 0;
+
+    virtual void select(std::string_view id, bool additive) = 0;
+    virtual void select_ids(const std::vector<std::string>& ids, bool additive) = 0;
+    virtual void select_all() = 0;
+    virtual void clear_selection() = 0;
+    virtual void begin_gesture() = 0;
+    virtual void end_gesture() = 0;
+
+    [[nodiscard]] virtual EditResult undo() = 0;
+    [[nodiscard]] virtual EditResult redo() = 0;
+    [[nodiscard]] virtual EditResult delete_selected() = 0;
+    [[nodiscard]] virtual EditResult reorder_selected(ZOrderOp op) = 0;
+    [[nodiscard]] virtual EditResult copy_selected() = 0;
+    [[nodiscard]] virtual EditResult paste() = 0;
+    [[nodiscard]] virtual EditResult set_geometries(
+        const std::vector<ObjectGeometry>& geometries) = 0;
+    [[nodiscard]] virtual EditResult align_selected(Align align) = 0;
+    [[nodiscard]] virtual EditResult distribute_selected(Distribute dist) = 0;
+    [[nodiscard]] virtual EditResult nudge_selected(double dx, double dy) = 0;
+    [[nodiscard]] virtual EditResult flip_selected(FlipAxis axis) = 0;
+    [[nodiscard]] virtual EditResult group_selected() = 0;
+    [[nodiscard]] virtual EditResult ungroup_selected() = 0;
+    [[nodiscard]] virtual EditResult set_selected_locked(bool locked) = 0;
+    [[nodiscard]] virtual EditResult set_property(std::string_view name,
+                                                  const nlohmann::json& value) = 0;
+    [[nodiscard]] virtual EditResult set_text(std::string_view id, std::string text, bool bold,
+                                              bool italic, bool underline) = 0;
+    [[nodiscard]] virtual EditResult apply_text_attrs(const model::SpanAttrs& attrs) = 0;
+    [[nodiscard]] virtual EditResult set_transition(model::Transition spec) = 0;
+};
+
 template <class Derived, class Doc, class Item, class Part>
-class ObjectEditor {
+class ObjectEditor : public EditorCommands {
 public:
     using List = std::vector<Item>;
 
-    [[nodiscard]] bool active() const noexcept { return active_; }
+    [[nodiscard]] bool active() const noexcept override { return active_; }
     [[nodiscard]] bool dirty() const noexcept { return history_.dirty(); }
     [[nodiscard]] bool can_undo() const noexcept { return history_.can_undo(); }
     [[nodiscard]] bool can_redo() const noexcept { return history_.can_redo(); }
 
     // --- selection ---------------------------------------------------------
 
-    [[nodiscard]] const std::vector<std::string>& selected_ids() const noexcept
+    [[nodiscard]] const std::vector<std::string>& selected_ids() const noexcept override
     {
         return selected_ids_;
     }
@@ -154,8 +201,18 @@ public:
     [[nodiscard]] const Item* selected_item() const { return find(selected_id()); }
     [[nodiscard]] Item* selected_item() { return find(selected_id()); }
 
+    [[nodiscard]] const Object* find_object(std::string_view id) const override
+    {
+        const Item* item = find(id);
+        return item != nullptr ? &object_of(*item) : nullptr;
+    }
+    [[nodiscard]] const Object* selected_object() const override
+    {
+        return find_object(selected_id());
+    }
+
     /// Click / marquee: ``id`` expanded to its group. Additive toggles.
-    void select(std::string_view id, bool additive = false)
+    void select(std::string_view id, bool additive = false) override
     {
         if (id.empty()) {
             if (!additive) {
@@ -166,7 +223,7 @@ public:
         select_ids({std::string(id)}, additive);
     }
 
-    void select_ids(const std::vector<std::string>& ids, bool additive = false)
+    void select_ids(const std::vector<std::string>& ids, bool additive = false) override
     {
         const auto* list = self().stack();
         if (list == nullptr) {
@@ -178,26 +235,26 @@ public:
         list_select(*list, selected_ids_, ids, additive);
     }
 
-    void select_all()
+    void select_all() override
     {
         const auto* list = self().stack();
         selected_ids_ = list != nullptr ? list_ids(*list) : std::vector<std::string>{};
     }
 
-    void clear_selection() { selected_ids_.clear(); }
+    void clear_selection() override { selected_ids_.clear(); }
 
     // --- history -----------------------------------------------------------
 
     /// Everything until ``end_gesture`` is one undo step (a drag, a resize).
-    void begin_gesture() { history_.begin_gesture(); }
+    void begin_gesture() override { history_.begin_gesture(); }
 
-    void end_gesture()
+    void end_gesture() override
     {
         history_.end_gesture();
         self().after_gesture();
     }
 
-    [[nodiscard]] EditResult undo()
+    [[nodiscard]] EditResult undo() override
     {
         if (!history_.undo(doc_)) {
             return EditResult::fail("nothing to undo");
@@ -206,7 +263,7 @@ public:
         return EditResult::success();
     }
 
-    [[nodiscard]] EditResult redo()
+    [[nodiscard]] EditResult redo() override
     {
         if (!history_.redo(doc_)) {
             return EditResult::fail("nothing to redo");
@@ -218,7 +275,7 @@ public:
     // --- the selection as a whole -------------------------------------------
 
     /// Delete the selection. Nothing is selected afterwards.
-    [[nodiscard]] EditResult delete_selected()
+    [[nodiscard]] EditResult delete_selected() override
     {
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
@@ -237,7 +294,7 @@ public:
     }
 
     /// Put the selection on the clipboard.
-    [[nodiscard]] EditResult copy_selected()
+    [[nodiscard]] EditResult copy_selected() override
     {
         auto items = selected_items();
         if (items.empty()) {
@@ -249,7 +306,7 @@ public:
 
     /// Copies of the clipboard on top of the stack, where they were. The
     /// copies become the selection.
-    [[nodiscard]] EditResult paste()
+    [[nodiscard]] EditResult paste() override
     {
         if (clipboard_.empty()) {
             return EditResult::fail("nothing to paste");
@@ -257,9 +314,9 @@ public:
         return land_copies(clipboard_);
     }
 
-    [[nodiscard]] bool can_paste() const noexcept { return !clipboard_.empty(); }
+    [[nodiscard]] bool can_paste() const noexcept override { return !clipboard_.empty(); }
 
-    [[nodiscard]] bool can_reorder_selected(ZOrderOp op) const
+    [[nodiscard]] bool can_reorder_selected(ZOrderOp op) const override
     {
         const auto* list = self().stack();
         return list != nullptr && !selected_ids_.empty() && self().writable()
@@ -269,7 +326,7 @@ public:
     /// Move the selection through the stack, as a block. A selection already
     /// where it would go (the whole stack, say) stays put: success, and no
     /// undo step.
-    [[nodiscard]] EditResult reorder_selected(ZOrderOp op)
+    [[nodiscard]] EditResult reorder_selected(ZOrderOp op) override
     {
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
@@ -309,14 +366,14 @@ public:
     }
 
     /// Many objects in one step. A locked target refuses the whole call.
-    [[nodiscard]] EditResult set_geometries(const std::vector<ObjectGeometry>& geometries)
+    [[nodiscard]] EditResult set_geometries(const std::vector<ObjectGeometry>& geometries) override
     {
         return commit_stack([&](List& list) {
             return list_set_geometries(list, geometries, Derived::k_units);
         });
     }
 
-    [[nodiscard]] EditResult align_selected(canvas::Align align)
+    [[nodiscard]] EditResult align_selected(canvas::Align align) override
     {
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
@@ -328,7 +385,7 @@ public:
             geometries_from_rects(canvas::align_rects(selected_rects(), align, frame), false));
     }
 
-    [[nodiscard]] EditResult distribute_selected(canvas::Distribute dist)
+    [[nodiscard]] EditResult distribute_selected(canvas::Distribute dist) override
     {
         if (selected_ids_.size() < 3) {
             return EditResult::fail("select three or more objects to distribute");
@@ -337,7 +394,7 @@ public:
             geometries_from_rects(canvas::distribute_rects(selected_rects(), dist), false));
     }
 
-    [[nodiscard]] EditResult nudge_selected(double dx, double dy)
+    [[nodiscard]] EditResult nudge_selected(double dx, double dy) override
     {
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
@@ -348,7 +405,7 @@ public:
 
     /// Mirror the selection; a text box's alignment mirrors with it, so the
     /// words follow the box. One undo step.
-    [[nodiscard]] EditResult flip_selected(canvas::FlipAxis axis)
+    [[nodiscard]] EditResult flip_selected(canvas::FlipAxis axis) override
     {
         if (selected_ids_.empty()) {
             return EditResult::fail("nothing selected");
@@ -371,7 +428,7 @@ public:
 
     // --- grouping and locking ---------------------------------------------------
 
-    [[nodiscard]] EditResult group_selected()
+    [[nodiscard]] EditResult group_selected() override
     {
         const auto ids = selected_ids_;
         // The id is minted inside the step, so a refused group gives it back.
@@ -379,30 +436,30 @@ public:
             [&](List& list) { return list_group(list, ids, self().mint_id('g')); });
     }
 
-    [[nodiscard]] EditResult ungroup_selected()
+    [[nodiscard]] EditResult ungroup_selected() override
     {
         const auto ids = selected_ids_;
         return commit_stack([&](List& list) { return list_ungroup(list, ids); });
     }
 
-    [[nodiscard]] EditResult set_selected_locked(bool locked)
+    [[nodiscard]] EditResult set_selected_locked(bool locked) override
     {
         const auto ids = selected_ids_;
         return commit_stack([&](List& list) { return list_set_locked(list, ids, locked); });
     }
 
-    [[nodiscard]] bool selection_locked() const
+    [[nodiscard]] bool selection_locked() const override
     {
         const auto* list = self().stack();
         return list != nullptr && list_selection_locked(*list, selected_ids_);
     }
 
-    [[nodiscard]] bool can_group_selected() const
+    [[nodiscard]] bool can_group_selected() const override
     {
         return selected_ids_.size() >= 2 && self().writable();
     }
 
-    [[nodiscard]] bool can_ungroup_selected() const
+    [[nodiscard]] bool can_ungroup_selected() const override
     {
         const auto* list = self().stack();
         return list != nullptr && self().writable()
@@ -415,7 +472,8 @@ public:
     /// ``font_size``, ``fill``, ...): geometry through ``set_geometry`` in the
     /// editor's units, everything else through the editor's property table.
     /// A refused value, or one the item already has, leaves no undo step.
-    [[nodiscard]] EditResult set_property(std::string_view name, const nlohmann::json& value)
+    [[nodiscard]] EditResult set_property(std::string_view name,
+                                          const nlohmann::json& value) override
     {
         const Item* item = selected_item();
         if (item == nullptr) {
@@ -443,7 +501,7 @@ public:
     /// last, so the box reads as typed. The same words and flags again leave
     /// no undo step.
     [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold,
-                                      bool italic, bool underline)
+                                      bool italic, bool underline) override
     {
         const Item* item = find(id);
         if (item == nullptr) {
@@ -487,7 +545,7 @@ public:
     /// Bold, italic or underline (``attrs``) on every word of the selected
     /// text object, or on the box itself where it has none, its markup and box
     /// flags rewritten to say so. Anything else selected is left as it is.
-    [[nodiscard]] EditResult apply_text_attrs(const model::SpanAttrs& attrs)
+    [[nodiscard]] EditResult apply_text_attrs(const model::SpanAttrs& attrs) override
     {
         return mutate_selected([&](Item& item) {
             Object& o = object_of(item);
@@ -506,7 +564,7 @@ public:
     }
 
     /// How the selected object comes and goes.
-    [[nodiscard]] EditResult set_transition(model::Transition spec)
+    [[nodiscard]] EditResult set_transition(model::Transition spec) override
     {
         return mutate_selected([&](Item& item) {
             object_of(item).transition = spec;

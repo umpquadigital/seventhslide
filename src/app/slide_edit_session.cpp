@@ -284,7 +284,7 @@ try {
     mode_ = SlideEditMode::Freeform;
     item_id_ = freeform_id;
     ++opened_;
-    objects_->rebind(freeform_commands_);
+    objects_->rebind(freeform_);
     slides_->reload();
     fields_->list_.reload(freeform_);
     slides_->mark_preview_dirty();
@@ -320,7 +320,7 @@ try {
     }
     theme_editor_.load_theme(std::move(t->style), t->name,
                              theme::normalize_theme_tags(nlohmann::json(t->tags)), canvas(), first);
-    objects_->rebind(theme_commands_);
+    objects_->rebind(theme_editor_);
     objects_->emit_all();
     // A theme just opened has no box being typed into.
     theme_->refreshDraft({});

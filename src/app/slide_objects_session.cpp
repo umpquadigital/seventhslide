@@ -1,6 +1,6 @@
 // SlideObjectsSession: the objects on the slide or theme open, and the
 // canvas commands that are the same for either editor, through
-// CanvasCommands (see slide_edit_session.hpp).
+// canvas::EditorCommands (see slide_edit_session.hpp).
 
 #include "slide_edit_session.hpp"
 
@@ -109,7 +109,7 @@ void add_identity(QVariantMap& m, const canvas::Object& o)
 SlideObjectsSession::SlideObjectsSession(SlideEditSession& owner)
     : QObject(&owner)
     , owner_(owner)
-    , canvas_(&owner.freeform_commands_)
+    , canvas_(&owner.freeform_)
 {
     connect(this, &SlideObjectsSession::documentChanged, this, [this] {
         canvas_objects_ = build_canvas_objects();
