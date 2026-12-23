@@ -177,6 +177,12 @@ bool Peer::told(const std::string& library) const
     return st != state_.end() && allowed_.contains(library) && st->second.their_have.has_value();
 }
 
+bool Peer::yet_to_say(const std::string& library) const
+{
+    const auto st = state_.find(library);
+    return !closed_ && st != state_.end() && allowed_.contains(library) && st->second.yet_to_say;
+}
+
 bool Peer::holds_both(const std::string& library) const
 {
     const auto* lib = this->library(library);
@@ -371,6 +377,7 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     }
     auto& st = state_[lib.uid];
     st.their_have = std::move(have);
+    st.yet_to_say = false;
     st.missing_there.clear();
     st.unanswered.clear();
     fetches_.new_have(lib.uid, this);

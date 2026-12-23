@@ -817,6 +817,15 @@ bool Link::others_lack_own()
     });
 }
 
+bool Link::others_yet_to_say() const
+{
+    return std::ranges::any_of(peers_, [this](const Peer* peer) {
+        return peer->ready() && std::ranges::any_of(libraries_, [peer](const SyncedLibrary& lib) {
+                   return peer->yet_to_say(lib.uid);
+               });
+    });
+}
+
 bool Link::caught_up(const std::string& library)
 {
     bool told = false;

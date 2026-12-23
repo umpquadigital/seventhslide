@@ -1084,6 +1084,29 @@ TEST_CASE("Sync Now waits for the other computer to fetch the edit, though it is
     CHECK_FALSE(laptop.sync->link().others_lack_own());
 }
 
+TEST_CASE("Sync Now waits to hear what is new at the other computer, though it comes late", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
+
+    // Nothing the church says reaches the laptop until well past its quiet time.
+    bool held = true;
+    const auto release = hold_reading(laptop, held);
+    REQUIRE(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("viewer"), false, k_password).isEmpty());
+    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    laptop.sync->syncNow();
+    run_events_for(1500);
+    CHECK_FALSE(laptop.sync->paused_now());
+    CHECK_FALSE(laptop.facade.readOnly());
+    held = false;
+    REQUIRE(wait_until([&] { return laptop.facade.readOnly(); }));
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }));
+}
+
 TEST_CASE("Sync Now waits only so long for a computer that never fetches the edit", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
@@ -1170,7 +1193,22 @@ TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncap
     REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password).isEmpty());
     REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
     laptop.sync->syncNow();
-    REQUIRE(wait_until([&] { return laptop.facade.readOnly(); }));
+    const bool read_only = wait_until([&] { return laptop.facade.readOnly(); });
+    {
+        // How far the church's entry came, if it did not come through.
+        using seventhslide::sync::Numbered;
+        const auto uid = laptop.library_uid();
+        const auto by = q_machine(church).toStdString();
+        const auto last = [&](AppComputer& computer) {
+            const auto entries = computer.sync->open_sync()->store().sequences(Numbered::Members, by);
+            return entries.empty() ? std::int64_t{0} : entries.back();
+        };
+        const auto& peers = laptop.sync->link().peers();
+        INFO("waiting again: " << laptop.sync->paused_now() << ", entries of the church: made " << last(church)
+                               << ", told of " << (peers.empty() ? -1 : peers.front()->their_last(uid, Numbered::Members, by))
+                               << ", here " << last(laptop));
+        REQUIRE(read_only);
+    }
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
 
     // An edit it had not sent, made a viewer: on a connection of its own, as

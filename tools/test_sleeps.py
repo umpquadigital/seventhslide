@@ -139,7 +139,7 @@ ALLOWED = {
     "test_slide_editor_ui.cpp": (940, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
-    "test_sync_app.cpp": (35970, 0, "the holds and pauses the sync waits out, an edit nothing says "
+    "test_sync_app.cpp": (37470, 0, "the holds and pauses the sync waits out, an edit nothing says "
                                     "was seen, what is refused without a word, a Sync Now that must "
                                     "not end yet, the window let draw, and the hidden screenshots, "
                                     "and the settles of its computers' links (settle, settle_all: "

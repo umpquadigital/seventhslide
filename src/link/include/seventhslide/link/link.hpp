@@ -143,6 +143,9 @@ public:
     /// Whether a computer connected has yet to say it holds what this
     /// computer made of a library (``Peer::lacks_own``).
     [[nodiscard]] bool others_lack_own();
+    /// Whether a computer connected has yet to say what it has, since this one
+    /// went on after a pause (``Peer::yet_to_say``).
+    [[nodiscard]] bool others_yet_to_say() const;
     /// Whether this computer has all of ``library`` the connected computers
     /// have: one of them at least has said what it has, and nothing of it is
     /// still to come from any (``Peer::coming``). A library joined here may

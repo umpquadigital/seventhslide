@@ -183,7 +183,8 @@ public:
         /// long enough for one that answers to be reached.
         int sync_now_reach_ms = 20000;
         /// ... and once each computer connected has said it holds what this
-        /// one made (``Link::others_lack_own``), or this long has gone by
+        /// one made (``Link::others_lack_own``), and what it has itself
+        /// (``Link::others_yet_to_say``), or this long has gone by
         /// since this computer last had work of its own (a sync, a join, a
         /// file going or coming): one may never fetch it, and one holding
         /// this computer's change file for media from elsewhere is not waited
@@ -413,8 +414,8 @@ public:
     /// syncing automatically, it goes on until everything has moved, with a
     /// while to reach those not connected, for as long as a library is being
     /// joined, and until the computers connected have fetched what this one
-    /// made (for a while at most), then waits again; held back by its host,
-    /// it does so once that ends.
+    /// made and said what they have (for a while at most), then waits again;
+    /// held back by its host, it does so once that ends.
     void sync_now();
     /// Whether anything is on its way: over a connection, a sync, admin work.
     [[nodiscard]] bool busy() const;

@@ -576,7 +576,12 @@ void Peer::take_pause(const json& message)
     const auto paused = message.find("paused");
     const bool now = paused != message.end() && paused->is_boolean() && paused->get<bool>();
     const bool was = halted();
-    their_pause_ = now;
+    const bool went_on = std::exchange(their_pause_, now) && !now;
+    if (went_on) {
+        // Once this is read, so is all that was said before it, which may be
+        // on its way still (``yet_to_say``).
+        say_all();
+    }
     if (halted() != was) {
         halted() ? halt() : go_on();
     }
@@ -591,21 +596,33 @@ void Peer::pause_changed()
         const bool paused = shared_.paused;
         send({{"type", "pause"}, {"paused", paused}});
         if (paused) {
+            for (auto& entry : state_) {
+                entry.second.yet_to_say = false;
+            }
             if (!their_pause_) {
                 halt();
             }
             return;
         }
-        // What is here, again: what the other end let go of, it asks for anew.
         for (const auto& uid : allowed_) {
-            if (const auto* lib = library(uid)) {
-                (void)send_have(*lib);
-            }
+            // One never heard from may never be (``lacks_own``).
+            state_[uid].yet_to_say = told(uid);
         }
+        // What is here, again: what the other end let go of, it asks for anew.
+        say_all();
         if (!their_pause_) {
             go_on();
         }
     });
+}
+
+void Peer::say_all()
+{
+    for (const auto& uid : allowed_) {
+        if (const auto* lib = library(uid)) {
+            (void)send_have(*lib);
+        }
+    }
 }
 
 void Peer::halt()
