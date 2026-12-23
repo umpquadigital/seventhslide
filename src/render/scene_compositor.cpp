@@ -692,7 +692,7 @@ void paint_layer(QPainter& painter,
     } else {
         paint_background_pass(painter, bg_in, fit, viewport, canvas, res, bg_video);
     }
-    paint_layer_content(painter, layer, fit, viewport, res, top);
+    paint_layer_content(painter, layer, fit, viewport, res);
 }
 
 }  // namespace
@@ -743,8 +743,7 @@ void paint_layer_content(QPainter& painter,
                          const LayerPresentation& layer,
                          const CanvasFit& fit,
                          const QRectF& viewport,
-                         const SceneResources& res,
-                         bool top)
+                         const SceneResources& res)
 {
     const scene::SceneFrame& current = *layer.current;
     if (!layer.content_fading()) {
@@ -752,9 +751,7 @@ void paint_layer_content(QPainter& painter,
         return;
     }
 
-    SceneFadeLayers* scratch = layer.fade_layers != nullptr ? layer.fade_layers
-                               : top                       ? res.fade_layers
-                                                           : nullptr;
+    SceneFadeLayers* scratch = layer.fade_layers;
     if (model::transition_moves(layer.content_type)) {
         paint_moving(painter, layer, fit, viewport, res, scratch);
         return;

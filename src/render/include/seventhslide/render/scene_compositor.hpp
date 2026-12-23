@@ -75,8 +75,8 @@ struct LayerPresentation {
     /// How each changes: a cross-fade, or down and up through nothing.
     model::TransitionType content_type = model::TransitionType::Fade;
     model::TransitionType background_type = model::TransitionType::Fade;
-    /// This layer's cross-fade scratch; null falls back to
-    /// ``SceneResources::fade_layers`` for the top layer, else paints live.
+    /// This layer's cross-fade scratch. Without it a transition repaints
+    /// both sides every frame, which is correct but much dearer.
     SceneFadeLayers* fade_layers = nullptr;
     /// A change that came while another was running: the outgoing side is
     /// the layer's content as it stood then (viewport-sized, the canvas fit
@@ -146,14 +146,11 @@ struct SceneFadeLayers {
 
 /// Everything a composite needs besides the frames: what every element painter
 /// takes (pictures, fonts, clock time, the video player, retained rasters),
-/// plus this composite's video frames and fade scratch. Every field is
-/// optional; a default-constructed set paints a frame that needs no images or
-/// video, drawing every element live.
+/// plus this composite's background video. Every field is optional; a
+/// default-constructed set paints a frame that needs no images or video,
+/// drawing every element live.
 struct SceneResources : PaintContext {
     const QImage* background_video_frame = nullptr;
-    /// Optional cross-fade scratch. Without it a transition repaints both
-    /// sides every frame, which is correct but much dearer.
-    SceneFadeLayers* fade_layers = nullptr;
 };
 
 /**
@@ -187,15 +184,12 @@ void paint_scene_presentation(QPainter& painter,
  * ``layer``'s content alone - its words, objects and media, mid-transition
  * as it is - without its background, over ``viewport``. What a change that
  * comes during another fades from (``LayerPresentation::outgoing_picture``).
- * ``top`` says whether it may use ``SceneResources::fade_layers``, the top
- * layer's cross-fade scratch.
  */
 void paint_layer_content(QPainter& painter,
                          const LayerPresentation& layer,
                          const CanvasFit& fit,
                          const QRectF& viewport,
-                         const SceneResources& res,
-                         bool top);
+                         const SceneResources& res);
 
 /**
  * Composite a presentation into an existing buffer, reusing its allocation.

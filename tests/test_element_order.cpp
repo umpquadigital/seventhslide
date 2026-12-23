@@ -189,22 +189,22 @@ struct Media {
 }
 
 /// ``pres`` painted, with fade scratch or without: the two must agree.
-[[nodiscard]] QImage paint(const ScenePresentation& pres, SceneResources res, bool scratch)
+[[nodiscard]] QImage paint(ScenePresentation pres, const SceneResources& res, bool scratch)
 {
     SceneFadeLayers layers;
     if (scratch) {
-        res.fade_layers = &layers;
+        pres.fade_layers = &layers;
     }
     return render_scene_presentation_image(pres, k_w, k_h, QColor(Qt::black), res);
 }
 
 /// ``pres`` painted with ``layers`` as its scratch, kept from call to call as
 /// a change keeps it.
-[[nodiscard]] QImage paint_with(const ScenePresentation& pres,
-                                SceneResources res,
+[[nodiscard]] QImage paint_with(ScenePresentation pres,
+                                const SceneResources& res,
                                 SceneFadeLayers& layers)
 {
-    res.fade_layers = &layers;
+    pres.fade_layers = &layers;
     return render_scene_presentation_image(pres, k_w, k_h, QColor(Qt::black), res);
 }
 

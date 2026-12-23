@@ -298,11 +298,10 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     // per transition and blended thereafter, so only the objects that carry
     // their own transitions are repainted per frame.
     seventhslide::render::SceneFadeLayers fade_layers;
-    seventhslide::render::SceneResources with_scratch = fade_resources;
-    with_scratch.fade_layers = &fade_layers;
+    fading.fade_layers = &fade_layers;
     report("render lyrics frame mid cross-fade, cached (1080p)", ms_per_call(20, [&] {
                const QImage out = seventhslide::render::render_scene_presentation_image(
-                   fading, 1920, 1080, QColor(Qt::black), with_scratch);
+                   fading, 1920, 1080, QColor(Qt::black), fade_resources);
                REQUIRE(!out.isNull());
            }));
 }
