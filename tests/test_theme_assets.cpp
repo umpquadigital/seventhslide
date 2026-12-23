@@ -68,6 +68,21 @@ QString wait_for_upload(ThemeController& themes, qint64 request_id)
                                                        30000);
 }
 
+QString new_bg_theme(ThemeController& themes, const QString& name, const QString& output = k_output)
+{
+    const auto id = themes.create(output, k_bg, name).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    return id;
+}
+
+/// Write a file of ``bytes`` at ``src`` and make it the theme's background.
+void give_background(ThemeController& themes, const QString& theme_id, const fs::path& src, std::size_t bytes,
+                     const QString& output = k_output)
+{
+    write_filler_file(src, bytes, 'b');
+    REQUIRE(wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, file_url(src))).isEmpty());
+}
+
 std::vector<fs::path> files_in(const fs::path& dir)
 {
     std::vector<fs::path> out;
@@ -196,9 +211,7 @@ TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& themes = *facade.library_show().themes();
-    const auto created = themes.create(k_output, k_bg, QStringLiteral("Doomed"));
-    const auto theme_id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(theme_id.isEmpty());
+    const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
     const auto src = dir.path / "bg.png";
     write_filler_file(src, 1000, 'b');
 
@@ -239,10 +252,7 @@ TEST_CASE("A duplicated theme gets its own background file at once", "[app][them
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
-    const auto src = dir.path / "bg.png";
-    write_filler_file(src, 4u * 1024u * 1024u, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
-                .isEmpty());
+    give_background(themes, original, dir.path / "bg.png", 4u * 1024u * 1024u);
     const auto original_url = bg_image(themes, original);
 
     const auto copy = themes.create(k_output, k_bg, QStringLiteral("Copy"), {}, {}, original);
@@ -273,15 +283,9 @@ TEST_CASE("A theme waits for a background it would share that is on its way",
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
-    const auto src = dir.path / "bg.png";
-    write_filler_file(src, 1024, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
-                .isEmpty());
+    give_background(themes, original, dir.path / "bg.png", 1024);
     const auto original_url = bg_image(themes, original);
-    const auto plain = themes.create(k_output, k_bg, QStringLiteral("Plain"), {}, {}, {})
-                           .value(QStringLiteral("id"))
-                           .toString();
-    REQUIRE_FALSE(plain.isEmpty());
+    const auto plain = new_bg_theme(themes, QStringLiteral("Plain"));
 
     // The original's row came from another computer ahead of its file.
     const auto file = owned_file(facade.media_root(), original_url);
@@ -339,14 +343,8 @@ TEST_CASE("A deleted background theme's files go only once the outputs are saved
     SessionFacade facade;
     REQUIRE(facade.open_database(path));
     auto& themes = *facade.library_show().themes();
-    const auto theme_id = themes.create(k_output, k_bg, QStringLiteral("Doomed"))
-                              .value(QStringLiteral("id"))
-                              .toString();
-    REQUIRE_FALSE(theme_id.isEmpty());
-    const auto src = dir.path / "bg.png";
-    write_filler_file(src, 1000, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, file_url(src)))
-                .isEmpty());
+    const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
+    give_background(themes, theme_id, dir.path / "bg.png", 1000);
     const auto url = bg_image(themes, theme_id);
     const auto file = owned_file(facade.media_root(), url);
     REQUIRE(fs::is_regular_file(file));
@@ -378,14 +376,8 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
     SessionFacade facade;
     REQUIRE(facade.open_database(path));
     auto& themes = *facade.library_show().themes();
-    const auto theme_id = themes.create(k_output, k_bg, QStringLiteral("Pictured"))
-                              .value(QStringLiteral("id"))
-                              .toString();
-    REQUIRE_FALSE(theme_id.isEmpty());
-    const auto first = dir.path / "first.png";
-    write_filler_file(first, 1000, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, file_url(first)))
-                .isEmpty());
+    const auto theme_id = new_bg_theme(themes, QStringLiteral("Pictured"));
+    give_background(themes, theme_id, dir.path / "first.png", 1000);
     const auto url = bg_image(themes, theme_id);
     const auto file = owned_file(facade.media_root(), url);
     REQUIRE(fs::is_regular_file(file));
@@ -431,17 +423,10 @@ TEST_CASE("A theme's background changed by an edit goes only once the outputs ar
     REQUIRE(facade.open_database(path));
     auto& themes = *facade.library_show().themes();
     // Two themes, each with a picture of its own.
-    const auto make = [&](const QString& name, std::size_t bytes) {
-        const auto id = themes.create(k_output, k_bg, name).value(QStringLiteral("id")).toString();
-        REQUIRE_FALSE(id.isEmpty());
-        const auto src = dir.path / (name.toStdString() + ".png");
-        write_filler_file(src, bytes, 'b');
-        REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, id, k_bg, file_url(src)))
-                    .isEmpty());
-        return id;
-    };
-    const auto edited = make(QStringLiteral("Edited"), 1000);
-    const auto other = make(QStringLiteral("Other"), 2000);
+    const auto edited = new_bg_theme(themes, QStringLiteral("Edited"));
+    give_background(themes, edited, dir.path / "Edited.png", 1000);
+    const auto other = new_bg_theme(themes, QStringLiteral("Other"));
+    give_background(themes, other, dir.path / "Other.png", 2000);
     const auto url = bg_image(themes, edited);
     const auto file = owned_file(facade.media_root(), url);
     const auto other_file = owned_file(facade.media_root(), bg_image(themes, other));
@@ -489,10 +474,7 @@ TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app
     REQUIRE(facade.open_database(path));
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
-    const auto src = dir.path / "bg.png";
-    write_filler_file(src, 1000, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
-                .isEmpty());
+    give_background(themes, original, dir.path / "bg.png", 1000);
     const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
     const auto files_before = files_in(assets).size();
     const auto themes_before = themes.list(k_output, k_bg).size();
@@ -519,13 +501,8 @@ TEST_CASE("A deleted output's theme files go only once the outputs are saved",
     const auto stage =
         settings.createOutput(QStringLiteral("Stage")).value(QStringLiteral("name")).toString();
     REQUIRE(stage == QStringLiteral("Stage"));
-    const auto theme_id =
-        themes.create(stage, k_bg, QStringLiteral("Stage picture")).value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(theme_id.isEmpty());
-    const auto src = dir.path / "bg.png";
-    write_filler_file(src, 1000, 'b');
-    REQUIRE(wait_for_upload(themes, themes.upload_asset(stage, theme_id, k_bg, file_url(src)))
-                .isEmpty());
+    const auto theme_id = new_bg_theme(themes, QStringLiteral("Stage picture"), stage);
+    give_background(themes, theme_id, dir.path / "bg.png", 1000, stage);
     const auto url = bg_image(themes, theme_id, stage);
     const auto file = owned_file(facade.media_root(), url);
     REQUIRE(fs::is_regular_file(file));
