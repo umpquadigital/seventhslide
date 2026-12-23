@@ -144,24 +144,7 @@ QString bmd_no_device_message()
 
 std::vector<BmdDeviceInfo> bmd_list_devices()
 {
-    std::vector<BmdDeviceInfo> out;
-    if (!bmd_runtime_available()) {
-        return out;
-    }
-    ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
-    if (!it) {
-        return out;
-    }
-    IDeckLink* raw = nullptr;
-    while (it->Next(&raw) == S_OK && raw != nullptr) {
-        ComRef<IDeckLink> device(raw);
-        raw = nullptr;
-        BmdDeviceInfo info = bmd::describe(device.get());
-        if (info.can_output) {
-            out.push_back(std::move(info));
-        }
-    }
-    return out;
+    return bmd::list_devices(&BmdDeviceInfo::can_output);
 }
 
 std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
@@ -174,12 +157,10 @@ std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
     if (!device) {
         return out;
     }
-    IDeckLinkOutput* raw_output = nullptr;
-    if (device->QueryInterface(IID_IDeckLinkOutput, reinterpret_cast<void**>(&raw_output)) != S_OK
-        || raw_output == nullptr) {
+    const auto output = bmd::query<IDeckLinkOutput>(device.get(), IID_IDeckLinkOutput);
+    if (!output) {
         return out;
     }
-    ComRef<IDeckLinkOutput> output(raw_output);
 
     ComRef<IDeckLinkDisplayModeIterator> modes;
     if (output->GetDisplayModeIterator(modes.receive()) != S_OK || !modes) {

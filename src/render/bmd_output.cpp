@@ -592,14 +592,11 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
             error = bmd_no_device_message();
             break;
         }
-        IDeckLinkOutput* raw_output = nullptr;
-        if (device->QueryInterface(IID_IDeckLinkOutput, reinterpret_cast<void**>(&raw_output))
-                != S_OK
-            || raw_output == nullptr) {
+        output = bmd::query<IDeckLinkOutput>(device.get(), IID_IDeckLinkOutput);
+        if (!output) {
             error = QStringLiteral("This Blackmagic device has no video output.");
             break;
         }
-        output = ComRef<IDeckLinkOutput>(raw_output);
 
         display_mode = bmd::display_mode_from_key(mode.key);
 
@@ -638,11 +635,8 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         // BGRA alone.
         const BmdDeviceInfo info = bmd::describe(device.get());
         if (info.supports_internal_key || info.supports_external_key) {
-            IDeckLinkKeyer* raw_keyer = nullptr;
-            if (device->QueryInterface(IID_IDeckLinkKeyer, reinterpret_cast<void**>(&raw_keyer))
-                    == S_OK
-                && raw_keyer != nullptr) {
-                keyer = ComRef<IDeckLinkKeyer>(raw_keyer);
+            keyer = bmd::query<IDeckLinkKeyer>(device.get(), IID_IDeckLinkKeyer);
+            if (keyer) {
                 d_->has_internal = info.supports_internal_key;
                 d_->has_external = info.supports_external_key;
                 d_->can_key = pixel_format == bmdFormat8BitBGRA
@@ -653,22 +647,13 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         // and timecode come from the input, not the blank ones of the
         // graphic. A card without the setting keys as it does.
         if (info.supports_internal_key) {
-            IDeckLinkConfiguration* raw_config = nullptr;
-            if (device->QueryInterface(IID_IDeckLinkConfiguration,
-                                       reinterpret_cast<void**>(&raw_config))
-                    == S_OK
-                && raw_config != nullptr) {
-                config = ComRef<IDeckLinkConfiguration>(raw_config);
+            config = bmd::query<IDeckLinkConfiguration>(device.get(), IID_IDeckLinkConfiguration);
+            if (config) {
                 config->SetInt(bmdDeckLinkConfigInternalKeyingAncillaryDataSource,
                                bmdInternalKeyingUsesAncillaryDataFromInputSignal);
             }
             // Asked whether there is a picture to key over.
-            IDeckLinkStatus* raw_status = nullptr;
-            if (device->QueryInterface(IID_IDeckLinkStatus, reinterpret_cast<void**>(&raw_status))
-                    == S_OK
-                && raw_status != nullptr) {
-                card_status = ComRef<IDeckLinkStatus>(raw_status);
-            }
+            card_status = bmd::query<IDeckLinkStatus>(device.get(), IID_IDeckLinkStatus);
         }
 
         // Sound beside the pictures. A card that will not take it leaves the
