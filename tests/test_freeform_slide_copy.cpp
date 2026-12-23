@@ -142,16 +142,6 @@ TEST_CASE("Under line control a slide is duplicated on its own output, with no l
     CHECK(ids_unique(doc));
 }
 
-TEST_CASE("A slide out of range is not duplicated", "[freeform][slide_copy]")
-{
-    auto doc = two_outputs();
-    const auto before = doc;
-    CHECK_FALSE(duplicate_slide(doc, 2));
-    CHECK(doc == before);
-    CHECK_FALSE(duplicate_slide(doc, 0, "out-main"));
-    CHECK(doc == before);
-}
-
 TEST_CASE("The editor duplicates the slide it is on, as one undo step", "[freeform][slide_copy]")
 {
     Editor ed;
@@ -214,6 +204,12 @@ TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide
     auto doc = two_outputs();
     const auto before = doc;
     CHECK_FALSE(duplicate_slide(doc, -1));
+    CHECK(doc == before);
+    CHECK_FALSE(duplicate_slide(doc, 2));
+    CHECK(doc == before);
+    // Without line control a slide is duplicated on every output, never on one
+    // alone.
+    CHECK_FALSE(duplicate_slide(doc, 0, "out-main"));
     CHECK(doc == before);
     auto lines = line_control_fortress();
     const auto had = lines;
