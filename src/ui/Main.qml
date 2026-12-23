@@ -296,7 +296,6 @@ Window {
                     AudioMixerPanel {
                         anchors.fill: parent
                         horizontal: dockLayout.horizontal.indexOf("mixer") >= 0
-                        session: root.session
                         show: root.show
                         onFailed: message => operationErrorDialog.ask(message)
                     }

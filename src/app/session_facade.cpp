@@ -72,7 +72,6 @@
 #include <QMetaObject>
 #include <QStringList>
 #include <QThreadPool>
-#include <QTimer>
 
 #include <filesystem>
 #include <optional>
@@ -197,12 +196,6 @@ void SessionFacade::start_listen_device()
     } else {
         qWarning("SeventhSlide: no sound device opened; the mixer runs on its timer");
     }
-    // A device unplugged, or whose sound server has gone, stops asking
-    // without a word: the engine notices, and this reads it every second.
-    auto* poll = new QTimer(this);
-    connect(poll, &QTimer::timeout, this, &SessionFacade::refresh_listen);
-    poll->start(1000);
-    refresh_listen();
 }
 
 void SessionFacade::watch_sound_devices(std::unique_ptr<audio::DeviceWatch> watch)
@@ -244,20 +237,7 @@ void SessionFacade::on_sound_devices_changed()
     if (auto* host = library_engine_->output_host(); host != nullptr) {
         host->retry_sounds();
     }
-    refresh_listen();
     emit listenDevicesChanged();
-}
-
-void SessionFacade::refresh_listen()
-{
-    const bool playing = audio_->listen_playing();
-    const QString name = playing ? QString::fromStdString(audio_->device_name()) : QString();
-    if (playing == listen_playing_ && name == listen_device_name_) {
-        return;
-    }
-    listen_playing_ = playing;
-    listen_device_name_ = name;
-    emit listenChanged();
 }
 
 QString SessionFacade::listenDeviceKey() const
@@ -1291,7 +1271,6 @@ try {
     if (listen_changed && listen_on_device_) {
         audio_->set_listen_device(listen_choice());
     }
-    refresh_listen();
     if (listen_changed) {
         emit listenDevicesChanged();
     }
