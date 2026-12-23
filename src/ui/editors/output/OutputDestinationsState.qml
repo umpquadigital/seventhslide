@@ -149,15 +149,11 @@ QtObject {
     }
 
     function setDestinationAudioDevice(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.edit(() => state.editor.setAudioDevice(id, key)))
+        return state.tryChange(id, () => state.editor.setAudioDevice(id, key))
     }
 
     function setDestinationSoundDevice(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.editor.setSoundDevice(id, key))
+        return state.tryChange(id, () => state.editor.setSoundDevice(id, key))
     }
 
     /// A device picked from the sound menu, for any destination with one.
@@ -169,11 +165,7 @@ QtObject {
 
     /// Change ``id``'s channels, mono or delay (its row's ``sound`` names).
     function setDestinationSoundLayout(id, changes) {
-        if (!state.editor || !id)
-            return
-        const err = state.editor.setSoundLayout(id, changes)
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setSoundLayout(id, changes))
     }
 
     function selectedDestination() {
@@ -291,9 +283,20 @@ QtObject {
     //   - Enabled, NDI name, alpha, audio and format reload either way.
     // An accepted remove also drops the selection.
 
-    /// The result of a target picked from a menu (see above): whether it was
-    /// taken.
-    function applyDestPick(err) {
+    /// Make change ``call`` to destination ``id``; the list reloads either way.
+    function change(id, call) {
+        if (!state.editor || !id)
+            return
+        state.reported(state.edit(call))
+        state.reloadList()
+    }
+
+    /// Make change ``call`` to destination ``id``: whether it was taken. The
+    /// list reloads only when the host changed.
+    function tryChange(id, call) {
+        if (!state.editor || !id)
+            return false
+        const err = state.edit(call)
         state.reported(err)
         state.reloadIfChanged(err)
         return !err.length
@@ -328,76 +331,40 @@ QtObject {
     }
 
     function moveDestination(id, step) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.move(id, step))
-        state.reported(err)
-        state.reloadIfChanged(err)
+        state.tryChange(id, () => state.editor.move(id, step))
     }
 
     function setDestinationName(id, name) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setName(id, name))
-        state.reported(err)
-        state.reloadIfChanged(err)
+        state.tryChange(id, () => state.editor.setName(id, name))
     }
 
     function setDestinationEnabled(id, enabled) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setEnabled(id, enabled))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setEnabled(id, enabled))
     }
 
     function setDestinationIgnoreLive(id, ignore) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setIgnoreLive(id, ignore))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setIgnoreLive(id, ignore))
     }
 
     function setDestinationKeepAspect(id, keep) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setKeepAspect(id, keep))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setKeepAspect(id, keep))
     }
 
     function setDestinationNdiName(id, name) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setNdiName(id, name))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setNdiName(id, name))
     }
 
     function setDestinationAlpha(id, on) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setAlpha(id, on))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setAlpha(id, on))
     }
 
     /// Blackmagic keying: "off", "external" or "internal".
     function setDestinationBmdKeying(id, keying) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setBmdKeying(id, keying))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setBmdKeying(id, keying))
     }
 
     function setDestinationPremultiplied(id, on) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setPremultiplied(id, on))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setPremultiplied(id, on))
     }
 
     /// This computer's NDI transport, a session.ndiTransport key: every NDI
@@ -408,35 +375,23 @@ QtObject {
     }
 
     function setDestinationAudio(id, on) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setAudio(id, on))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setAudio(id, on))
     }
 
     function setDestinationScreen(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.edit(() => state.editor.setScreen(id, key)))
+        return state.tryChange(id, () => state.editor.setScreen(id, key))
     }
 
     function setDestinationBmdDevice(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.edit(() => state.editor.setBmdDevice(id, key)))
+        return state.tryChange(id, () => state.editor.setBmdDevice(id, key))
     }
 
     function setDestinationBmdMode(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.edit(() => state.editor.setBmdMode(id, key)))
+        return state.tryChange(id, () => state.editor.setBmdMode(id, key))
     }
 
     function setDestinationCamera(id, key) {
-        if (!state.editor || !id)
-            return false
-        return state.applyDestPick(state.edit(() => state.editor.setCamera(id, key)))
+        return state.tryChange(id, () => state.editor.setCamera(id, key))
     }
 
     // --- A destination's format ---
@@ -496,11 +451,7 @@ QtObject {
 
     /// Send ``dest``'s format to the host and show the result.
     function setDestinationFormat(id, maxHeight, video) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setFormat(id, maxHeight, video))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setFormat(id, maxHeight, video))
     }
 
     /// Draw ``id`` as its output is (``on``), or let it have a size of its
@@ -547,10 +498,7 @@ QtObject {
 
     /// Draw ``id`` ``rate`` times a second.
     function setDestinationFrameRate(id, rate) {
-        if (!state.editor || !id)
-            return
-        state.reported(state.edit(() => state.editor.setFrameRate(id, rate)))
-        state.reloadList()
+        state.change(id, () => state.editor.setFrameRate(id, rate))
     }
 
     // --- An SRT stream ---
@@ -558,11 +506,7 @@ QtObject {
     /// Change how SRT destination ``id`` streams: ``changes`` by its row's
     /// ``stream`` names, and "passphrase".
     function setDestinationStream(id, changes) {
-        if (!state.editor || !id)
-            return
-        const err = state.edit(() => state.editor.setStream(id, changes))
-        state.reported(err)
-        state.reloadList()
+        state.change(id, () => state.editor.setStream(id, changes))
     }
 
     /// The Video dropdown: each codec the editor's computer can encode,
