@@ -280,7 +280,6 @@ Rectangle {
                 required property var cueChords
                 required property bool cueSelected
                 required property string cueIndicator
-                required property string slideId
                 required property string thumbUrl
                 readonly property bool cueHover: !sorterPane.sorterDragging
                                                  && sorterPane.sorterHoverIndex === sortRow.index
@@ -487,10 +486,13 @@ Rectangle {
                     border.width: sortRow.selected ? 2 : 1
                     border.color: sortRow.selected ? Style.accent : Style.edgeQuiet
                     clip: true
-                    HoldThumb {
+                    // The last picture stays while the next loads, so a
+                    // slide drawn again never blinks empty.
+                    Image {
                         anchors.fill: parent
                         anchors.margins: parent.border.width
-                        identity: sortRow.slideId
+                        asynchronous: true
+                        retainWhileLoading: true
                         source: sortRow.kind === "slide" ? sortRow.thumbUrl : ""
                         fillMode: Image.PreserveAspectCrop
                         sourceSize: {
@@ -682,48 +684,6 @@ Rectangle {
                          && !(sorterPane.session && sorterPane.dialog.edit.cues.lineControl)
                          && sorterPane.sorterDropInsertBefore >= sorterPane.dialog.edit.slides.count
             }
-        }
-    }
-
-    /// A thumbnail that keeps showing the last picture it loaded until the
-    /// next one is ready, so a re-rendered slide never blinks empty.
-    component HoldThumb: Item {
-        id: hold
-        property url source
-        property string identity
-        property size sourceSize
-        property int fillMode: Image.PreserveAspectCrop
-
-        property url readySource
-        property string readyIdentity
-
-        Image {
-            id: stable
-            anchors.fill: parent
-            fillMode: hold.fillMode
-            sourceSize: hold.sourceSize
-            asynchronous: false
-            cache: true
-            visible: hold.identity.length > 0 && hold.identity === hold.readyIdentity
-            source: visible ? hold.readySource : ""
-        }
-        Image {
-            id: loader
-            anchors.fill: parent
-            fillMode: hold.fillMode
-            sourceSize: hold.sourceSize
-            asynchronous: true
-            cache: true
-            source: hold.source
-            visible: status === Image.Ready
-            function commit() {
-                if (status === Image.Ready) {
-                    hold.readySource = loader.source
-                    hold.readyIdentity = hold.identity
-                }
-            }
-            onStatusChanged: commit()
-            onSourceChanged: commit()
         }
     }
 }
