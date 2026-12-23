@@ -353,12 +353,8 @@ LineFormat line_format_at_offset(const std::vector<RichLine>& lines, std::size_t
     return out;
 }
 
-RunStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset)
+TextStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset)
 {
-    RunStyle out;
-    if (lines.empty()) {
-        return out;
-    }
     std::size_t pos = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string plain = plain_text(lines[i]);
@@ -373,40 +369,24 @@ RunStyle style_at_offset(const std::vector<RichLine>& lines, std::size_t offset)
                 const auto& sp = line[j];
                 const std::size_t next = seen + sp.text.size();
                 if (at < next || j + 1 == line.size()) {
-                    out.size_pct = sp.style.size_pct;
-                    out.bold = sp.style.bold;
-                    out.italic = sp.style.italic;
-                    out.underline = sp.style.underline;
-                    out.color = sp.style.color;
-                    out.font_family = sp.style.font_family;
-                    out.baseline_rise_pct = sp.style.baseline_rise_pct;
-                    return out;
+                    return sp.style;
                 }
                 seen = next;
             }
-            return out;
+            return {};
         }
         pos = line_end + 1;
     }
-    return out;
+    return {};
 }
 
 std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold, bool box_italic,
                                          bool box_underline)
 {
     auto lines = parse_markup_lines(markup);
-    bool styled = false;
-    for (const auto& line : lines) {
-        for (const auto& sp : line) {
-            if (sp.style.has_inline_style()) {
-                styled = true;
-                break;
-            }
-        }
-        if (styled) {
-            break;
-        }
-    }
+    const bool styled = std::ranges::any_of(lines, [](const RichLine& line) {
+        return std::ranges::any_of(line, [](const TextSpan& sp) { return sp.style.has_inline_style(); });
+    });
     for (auto& line : lines) {
         if (line.empty()) {
             TextSpan empty;
