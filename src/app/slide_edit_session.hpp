@@ -437,8 +437,8 @@ class SlideAnimationsSession final : public QObject {
     QML_UNCREATABLE("Part of the slide editor's session: session.slideEdit")
     /// In the slide's order: {objectId, order, index, effect, kind (entrance
     /// | emphasis | exit), sided (as ``effects`` has it), trigger, direction,
-    /// durationMs, delayMs, name, step (the on-click step it starts, from 1;
-    /// 0 for one that is not on a click), summary}.
+    /// durationMs, delayMs, name (its object's, "Text box 2"), label (its
+    /// effect's), step (the click it plays on, from 1; 0 before the first)}.
     Q_PROPERTY(QVariantList list READ list NOTIFY changed)
     /// The preview is playing the slide's builds.
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)

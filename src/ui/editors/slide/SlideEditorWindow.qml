@@ -278,8 +278,9 @@ Item {
                         icon: "braces"
                         // The count follows the document: rowCount() alone
                         // says nothing when it changes.
-                        label: qsTr("Fields · %1").arg(root.edit && root.edit.active && root.edit.revision >= 0
-                                                       ? root.edit.fields.list.rowCount() : 0)
+                        readonly property int count: root.edit && root.edit.active && root.edit.revision >= 0
+                                                     ? root.edit.fields.list.rowCount() : 0
+                        label: count > 0 ? qsTr("Fields · %1").arg(count) : qsTr("Fields")
                         on: fieldsWindow.open
                         onClicked: fieldsWindow.open ? fieldsWindow.hide() : fieldsWindow.show()
                     }

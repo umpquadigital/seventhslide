@@ -42,6 +42,9 @@ Rectangle {
     property alias leading: leadRow.data
     /// Controls at the row's right edge, pressed for themselves.
     property alias trailing: trailRow.data
+    /// Its content's inset at each end, and the gap between its parts.
+    readonly property int inset: 10
+    readonly property int gap: 8
     readonly property bool hovered: area.containsMouse
     signal clicked()
     signal doubleClicked()
@@ -85,9 +88,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10 + (trailRow.visible ? trailRow.width + 8 : 0)
-        spacing: 8
+        anchors.leftMargin: row.inset
+        anchors.rightMargin: row.inset + (trailRow.visible ? trailRow.width + row.gap : 0)
+        spacing: row.gap
 
         Row {
             id: leadRow
@@ -224,8 +227,8 @@ Rectangle {
         id: trailRow
         visible: children.length > 0
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: row.inset
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: row.gap
     }
 }

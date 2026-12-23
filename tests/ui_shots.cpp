@@ -3474,13 +3474,18 @@ std::vector<Scene> deck_editor_scenes()
                              QString::fromLatin1(tab));
                      }, 1600, 1000});
     }
-    // With a build on it: the Animations tab's fields live.
+    // With builds on it, one of them with the one before: the Animations tab's
+    // fields live.
     s.push_back({"ed_tab_animations_build", [mock_deck](F& facade, OperatorUi& ui, const L&) {
                      mock_deck(facade);
-                     REQUIRE(facade.slideEdit()->animations()->add(QStringLiteral("fly_in")).isEmpty());
-                     facade.slideEdit()->objects()->selectObject(QStringLiteral("body"));
-                     REQUIRE(facade.slideEdit()->animations()->add(QStringLiteral("fade")).isEmpty());
+                     auto* builds = facade.slideEdit()->animations();
                      QObject* state = state_of(ui, "SlideEditorWindow", "SlideEditState");
+                     REQUIRE(builds->add(QStringLiteral("fly_in")).isEmpty());
+                     facade.slideEdit()->objects()->selectObject(QStringLiteral("body"));
+                     REQUIRE(builds->add(QStringLiteral("fade")).isEmpty());
+                     call(state, "setAnimationField", QStringLiteral("trigger"), QStringLiteral("with_previous"));
+                     REQUIRE(builds->add(QStringLiteral("pulse")).isEmpty());
+                     REQUIRE(builds->add(QStringLiteral("fade_out")).isEmpty());
                      set(state, "ribbonTab", QStringLiteral("animations"));
                      set(state, "sidebarTab", QStringLiteral("build"));
                  }, 1600, 1000});

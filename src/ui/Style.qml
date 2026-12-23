@@ -377,8 +377,6 @@ QtObject {
     readonly property color edgeSelected: "#9a9a9a"
     /// Outline of a gallery card under the pointer.
     readonly property color edgeHoverAccent: "#5a7d9e"
-    /// The bar marking a selected row.
-    readonly property color selectedBar: style.listAccentSel
     /// A row under the pointer; a shown line's rule.
     readonly property color rowHoverBar: style.listAccentHover
 
@@ -447,7 +445,7 @@ QtObject {
     readonly property color sorterDragBg: "#1a2838"
     /// Freeform slide sorter: dragged slide label.
     readonly property color sorterDragInk: "#d4e4f4"
-    /// Behind a slide thumbnail in the sorter.
+    /// Behind a slide's picture: the sorter's, a ribbon gallery card's.
     readonly property color slideWell: "#0a0a0a"
     /// Around the Freeform stage.
     readonly property color stageWell: "#181818"

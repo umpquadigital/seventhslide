@@ -1,13 +1,12 @@
 import QtQuick
 import SeventhSlide
 
-// A tab's well: the slide's number at its head, ``tools`` at the head's
-// right, and the tab's own content under it.
+// A tab's well: the slide's number at its head, and the tab's own content
+// under it.
 Rectangle {
     id: pane
     /// The slide the head names, from 0; none when -1.
     property int slideIndex: -1
-    property alias tools: paneTools.data
     default property alias content: paneBody.data
     radius: Style.radiusLarge
     color: Style.wellBg
@@ -21,6 +20,13 @@ Rectangle {
         width: parent.width - 2
         height: 26
         color: Style.wellHead
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            color: Style.groupRule
+        }
         Text {
             x: 10
             anchors.verticalCenter: parent.verticalCenter
@@ -28,12 +34,6 @@ Rectangle {
             color: Style.textSoft
             font.pixelSize: Style.fontBody
             font.bold: true
-        }
-        Row {
-            id: paneTools
-            anchors.right: parent.right
-            anchors.rightMargin: 4
-            anchors.verticalCenter: parent.verticalCenter
         }
     }
     Item {

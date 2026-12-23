@@ -4,8 +4,8 @@ import SeventhSlide
 
 // The Animations tab: an effect for the selected object - a new
 // one, or the one picked in the Build pane - and when and how long it plays.
-// The slide's animations are listed, ordered and previewed in the sidebar's
-// Build tab.
+// The slide's animations are listed, ordered, removed and played in the
+// sidebar's Build tab.
 Row {
     id: tab
     required property SlideEditState dialog
@@ -23,10 +23,6 @@ Row {
     property string kindShown: ""
     readonly property string kind: tab.kindShown.length ? tab.kindShown
                                    : tab.current ? String(tab.current.kind) : "entrance"
-    /// Where the current animation is in the slide's order; -1 for none.
-    readonly property int currentIndex: !tab.current ? -1
-        : tab.dialog.animationList.findIndex(a => a.objectId === tab.current.objectId
-                                                  && a.order === tab.current.order)
     readonly property string currentKey: tab.current ? tab.current.objectId + "#" + tab.current.order : ""
     onCurrentKeyChanged: tab.kindShown = ""
     readonly property var triggers: [
@@ -48,40 +44,16 @@ Row {
         height: parent.height
         enabled: tab.dialog.hasSel
         tall: [
-            Column {
-                id: kindSwitch
+            SegmentedControl {
                 objectName: "ribbonAnimationKind"
-                spacing: 2
+                accessibleName: qsTr("Effects")
+                vertical: true
+                width: 52
                 height: Style.ribbonTallH
-                Repeater {
-                    model: tab.kinds
-                    delegate: Rectangle {
-                        id: kindRow
-                        required property var modelData
-                        readonly property bool on: tab.kind === String(kindRow.modelData.value)
-                        signal clicked()
-                        objectName: "animationKind_" + String(kindRow.modelData.value)
-                        width: 44
-                        height: (kindSwitch.height - 2 * kindSwitch.spacing) / 3
-                        radius: Style.radiusSmall
-                        color: kindRow.on ? Style.panelRowSel
-                                          : (kindArea.containsMouse ? Style.btnGhostHover : "transparent")
-                        border.color: kindRow.on ? Style.selectedBar : "transparent"
-                        Text {
-                            anchors.centerIn: parent
-                            text: String(kindRow.modelData.label)
-                            color: kindRow.on ? Style.textStrong : Style.text
-                            font.pixelSize: Style.fontSmall
-                        }
-                        MouseArea {
-                            id: kindArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: kindRow.clicked()
-                        }
-                        onClicked: tab.kindShown = String(kindRow.modelData.value)
-                    }
-                }
+                opacity: enabled ? 1 : Style.offOpacity
+                options: tab.kinds.map(k => k.label)
+                current: tab.kinds.findIndex(k => k.value === tab.kind)
+                onChosen: function (index) { tab.kindShown = tab.kinds[index].value }
             },
             RibbonGallery {
                 objectName: "ribbonAnimationEffect"
@@ -93,6 +65,7 @@ Row {
         ]
     }
     RibbonGroup {
+        grow: true
         height: parent.height
         enabled: tab.dialog.hasSel
         row1: [
@@ -132,54 +105,6 @@ Row {
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.delayMs) : 0
                 onCommit: function (n) { tab.dialog.setAnimationField("delay_ms", n) }
-            }
-        ]
-    }
-    RibbonGroup {
-        grow: true
-        height: parent.height
-        row1: [
-            RibbonButton {
-                objectName: "ribbonAnimationUp"
-                hint: qsTr("Move up")
-                icon: "up"
-                enabled: tab.currentIndex > 0
-                onClicked: tab.dialog.moveAnimation(tab.currentIndex, tab.currentIndex - 1)
-            },
-            RibbonButton {
-                objectName: "ribbonAnimationDown"
-                hint: qsTr("Move down")
-                icon: "down"
-                enabled: tab.currentIndex >= 0 && tab.currentIndex < (tab.dialog.animationList || []).length - 1
-                onClicked: tab.dialog.moveAnimation(tab.currentIndex, tab.currentIndex + 1)
-            },
-            RibbonButton {
-                objectName: "ribbonAnimationAdd"
-                icon: "plus"
-                label: qsTr("Add")
-                enabled: tab.dialog.hasSel && !!tab.current
-                onClicked: tab.dialog.addAnimation(String(tab.current.effect))
-            },
-            RibbonButton {
-                objectName: "ribbonAnimationRemove"
-                icon: "trash"
-                label: qsTr("Remove")
-                enabled: !!tab.current
-                onClicked: {
-                    tab.dialog.report(tab.animations.remove(tab.current.objectId, tab.current.order))
-                    tab.dialog.selectedAnimation = null
-                }
-            }
-        ]
-        row2: [
-            RibbonButton {
-                objectName: "ribbonAnimationPreview"
-                icon: "play"
-                label: qsTr("Preview")
-                enabled: (tab.dialog.animationList || []).length > 0
-                on: !!(tab.animations && tab.animations.playing)
-                onClicked: tab.animations.playing ? tab.animations.stop()
-                                                   : tab.animations.play()
             }
         ]
     }

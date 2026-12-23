@@ -58,6 +58,17 @@ Item {
     readonly property int tabIndex: side.tab === "notes" ? 2 : side.tab === "build" ? 1 : 0
     readonly property var tabIds: ["properties", "build", "notes"]
 
+    // The Animations tab works with Build, the other tabs with Properties.
+    Connections {
+        target: side.dialog
+        function onRibbonTabChanged() {
+            if (side.dialog.ribbonTab === "animations")
+                side.dialog.sidebarTab = "build"
+            else if (side.dialog.sidebarTab === "build")
+                side.dialog.sidebarTab = "properties"
+        }
+    }
+
     // The tabs: a switch over the sidebar's wells, its options sharing the
     // width. Not the panels' underline strip, which heads a bar over one well.
     SegmentedControl {
@@ -85,9 +96,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.topMargin: side.tabbed ? 8 : 0
 
-        // ---- Build: the slide's animations in order, each step's number on
-        // the one that starts it; picked to edit on the Animations tab, dragged
-        // to reorder, played over the stage
+        // ---- Build: the slide's animations in order
         LazyPage {
             shown: side.tab === "build"
             sourceComponent: SidebarBuildPane { dialog: side.dialog }

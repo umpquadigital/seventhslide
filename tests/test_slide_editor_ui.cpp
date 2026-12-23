@@ -1372,21 +1372,15 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     const auto shown = [&] {
         return w.control("ribbonAnimationEffect")->property("options").toList().size();
     };
-    const auto kind = [&](const char* name) {
-        auto* column = qobject_cast<QQuickItem*>(w.control("ribbonAnimationKind"));
-        REQUIRE(column != nullptr);
-        for (QQuickItem* row : column->childItems()) {
-            if (row->objectName() == QString::fromLatin1(name)) {
-                REQUIRE(QMetaObject::invokeMethod(row, "clicked"));
-                return;
-            }
-        }
-        FAIL("no " << name);
+    // In, Show, Out.
+    const auto kind = [&](int index) {
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonAnimationKind"), "chosen", Q_ARG(int, index)));
+        CHECK(w.control("ribbonAnimationKind")->property("current").toInt() == index);
     };
     CHECK(shown() == 6);
-    kind("animationKind_emphasis");
+    kind(1);
     CHECK(shown() == 2);
-    kind("animationKind_exit");
+    kind(2);
     CHECK(shown() == 6);
     CHECK(w.control("ribbonAnimationEffect")->property("options").toList().front().toMap()
               .value(QStringLiteral("value")).toString() == QStringLiteral("disappear"));
@@ -1397,11 +1391,28 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     REQUIRE(list().size() == 2);
     w.pick("ribbonAnimationStart", QStringLiteral("after_previous"));
     CHECK(entry(1, "trigger").toString() == QStringLiteral("after_previous"));
-    CHECK(entry(1, "step").toInt() == 0);
-    CHECK(entry(1, "summary").toString().contains(QStringLiteral("after previous")));
+    CHECK(entry(1, "step").toInt() == 1);
+    // Each is called by its object's kind and number, and its effect.
+    CHECK(entry(0, "name").toString() == QStringLiteral("Shape 1"));
+    CHECK(entry(0, "label").toString() == QStringLiteral("Zoom in"));
+    CHECK(entry(1, "name").toString() == QStringLiteral("Text box 1"));
+    CHECK(entry(1, "label").toString() == QStringLiteral("Fade in"));
 
-    // The Build tab lists them; picking one selects its object.
-    REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
+    // An effect of another kind is one more build, picked; of its own kind,
+    // the same one changed.
+    w.pick("ribbonAnimationEffect", QStringLiteral("fade_out"));
+    REQUIRE(list().size() == 3);
+    CHECK(entry(2, "objectId").toString() == first);
+    CHECK(w.state->property("currentAnimation").toMap().value(QStringLiteral("effect")).toString()
+          == QStringLiteral("fade_out"));
+    w.pick("ribbonAnimationEffect", QStringLiteral("wipe_out"));
+    REQUIRE(list().size() == 3);
+    CHECK(entry(1, "effect").toString() == QStringLiteral("fade"));
+    CHECK(entry(2, "effect").toString() == QStringLiteral("wipe_out"));
+
+    // The Build tab, which the Animations tab brought up, lists them; picking
+    // one selects its object.
+    CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("build"));
     CHECK(w.control("sideBuildPane")->property("visible").toBool());
     REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, list().at(0))));
     CHECK(w.selection().value(QStringLiteral("id")).toString() == second);
@@ -1415,21 +1426,247 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
     CHECK(current.value(QStringLiteral("objectId")).toString() == second);
     CHECK(current.value(QStringLiteral("order")).toInt() == 2);
 
-    // Previewed over the stage, and stopped.
-    anims->play();
+    // And by its arrows, no further than the ends.
+    const auto press = [&](const char* button) {
+        REQUIRE(w.control(button)->property("enabled").toBool());
+        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+    };
+    press("sideBuildUp");
+    CHECK(entry(0, "objectId").toString() == second);
+    CHECK_FALSE(w.control("sideBuildUp")->property("enabled").toBool());
+    press("sideBuildDown");
+    press("sideBuildDown");
+    CHECK(entry(2, "objectId").toString() == second);
+    CHECK_FALSE(w.control("sideBuildDown")->property("enabled").toBool());
+
+    // Played over the stage, and stopped.
+    press("sideBuildPlay");
     CHECK(anims->playing());
     QTest::qWait(50);
     CHECK(w.control("stageBuildPreview")->property("visible").toBool());
-    anims->stop();
+    press("sideBuildPlay");
     CHECK_FALSE(anims->playing());
 
     // Removed.
-    REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, list().at(0))));
-    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonAnimationRemove"), "clicked"));
-    CHECK(list().size() == 1);
+    press("sideBuildRemove");
+    REQUIRE(list().size() == 2);
+    CHECK(entry(0, "objectId").toString() == first);
+    CHECK(entry(1, "objectId").toString() == first);
+
+    // Another tab has Properties back, and leaves Notes be.
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("home")));
+    CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("properties"));
+    REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("notes")));
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("insert")));
+    CHECK(w.state->property("sidebarTab").toString() == QStringLiteral("notes"));
 
     // Saved with the slide: its step is a step on the output.
     REQUIRE(w.edit()->save().isEmpty());
+}
+
+TEST_CASE("A build dragged in the Build pane lands beside the row the pointer is on",
+          "[ui][slide-editor][builds]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    constexpr int k_builds = 6;
+    for (int i = 0; i < k_builds; ++i) {
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+    }
+    const auto id_at = [&](int i) {
+        return w.edit()->animations()->list().at(i).toMap().value(QStringLiteral("objectId")).toString();
+    };
+    const QString first = id_at(0);
+    const QString second = id_at(1);
+    REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    auto* list = qobject_cast<QQuickItem*>(w.control("sideBuildList"));
+    auto* drag = w.state->property("buildDrag").value<QObject*>();
+    REQUIRE(quick != nullptr);
+    REQUIRE(list != nullptr);
+    REQUIRE(drag != nullptr);
+    const auto row = [&](int i) {
+        QQuickItem* found = nullptr;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, found), Q_ARG(int, i));
+        return found;
+    };
+    REQUIRE(QTest::qWaitFor([&] { return row(k_builds - 1) != nullptr; }));
+    /// ``part`` of the way down row ``i``, in the window.
+    const auto at = [&](int i, double part) {
+        QQuickItem* item = row(i);
+        REQUIRE(item != nullptr);
+        return item->mapToScene(QPointF(item->width() / 2, item->height() * part)).toPoint();
+    };
+
+    QTest::mousePress(quick, Qt::LeftButton, {}, at(0, 0.5));
+    for (int i = 1; i < k_builds; ++i) {
+        INFO("row " << i);
+        QTest::mouseMove(quick, at(i, 0.25));
+        CHECK(drag->property("insertBefore").toInt() == i);
+        QTest::mouseMove(quick, at(i, 0.75));
+        CHECK(drag->property("insertBefore").toInt() == i + 1);
+    }
+    QTest::mouseRelease(quick, Qt::LeftButton, {}, at(k_builds - 1, 0.75));
+    CHECK(id_at(0) == second);
+    CHECK(id_at(k_builds - 1) == first);
+}
+
+TEST_CASE("The build picked stays the one edited, in a group and as it is moved", "[ui][slide-editor][builds]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    auto* anims = w.edit()->animations();
+    const auto entry = [&](int i, const char* key) {
+        return anims->list().at(i).toMap().value(QString::fromLatin1(key)).toString();
+    };
+    const auto picked = [&] { return w.state->property("currentAnimation").toMap().value(QStringLiteral("index")); };
+    const auto press = [&](const char* button) {
+        REQUIRE(w.control(button)->property("enabled").toBool());
+        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+    };
+    const auto insert = [&] {
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        return w.selection().value(QStringLiteral("id")).toString();
+    };
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
+
+    SECTION("Two objects at once: trying effects of a kind adds none")
+    {
+        const QString a = insert();
+        const QString b = insert();
+        w.objects()->selectIds({a, b});
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade_out"));
+        REQUIRE(anims->list().size() == 4);
+        w.pick("ribbonAnimationEffect", QStringLiteral("fly_out"));
+        w.pick("ribbonAnimationEffect", QStringLiteral("wipe_out"));
+        REQUIRE(anims->list().size() == 4);
+        CHECK(entry(3, "effect") == QStringLiteral("wipe_out"));
+    }
+    SECTION("A row of a grouped object is its own")
+    {
+        const QString a = insert();
+        const QString b = insert();
+        w.objects()->selectIds({a, b});
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+        REQUIRE(w.objects()->group().isEmpty());
+        for (int i : {1, 0}) {
+            INFO("row " << i);
+            REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, anims->list().at(i))));
+            CHECK(picked().toInt() == i);
+        }
+        REQUIRE(QMetaObject::invokeMethod(w.state, "selectAnimation", Q_ARG(QVariant, anims->list().at(1))));
+        const QString kept = entry(0, "objectId");
+        press("sideBuildRemove");
+        REQUIRE(anims->list().size() == 1);
+        CHECK(entry(0, "objectId") == kept);
+    }
+    SECTION("Moved with no row clicked, and after another's object is gone")
+    {
+        const QString gone = insert();
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+        const QString moved = insert();
+        w.pick("ribbonAnimationEffect", QStringLiteral("fly_in"));
+        w.pick("ribbonAnimationEffect", QStringLiteral("fly_out"));
+        insert();
+        w.pick("ribbonAnimationEffect", QStringLiteral("zoom"));
+        w.objects()->selectObject(gone);
+        REQUIRE(w.objects()->deleteSelected().isEmpty());
+        REQUIRE(w.state->setProperty("selectedAnimation", QVariant()));
+        w.objects()->selectObject(moved);
+        REQUIRE(anims->list().size() == 3);
+        CHECK(picked().toInt() == 0);
+        press("sideBuildDown");
+        press("sideBuildDown");
+        CHECK(picked().toInt() == 2);
+        CHECK(entry(2, "effect") == QStringLiteral("fly_in"));
+        CHECK(entry(0, "effect") == QStringLiteral("fly_out"));
+    }
+}
+
+TEST_CASE("Each build is a row of its click's number, its object and its effect",
+          "[ui][slide-editor][builds]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    for (const char* trigger : {"with_previous", "on_click", "after_previous", "on_click"}) {
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+        w.pick("ribbonAnimationStart", QString::fromLatin1(trigger));
+    }
+    REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
+    auto* list = qobject_cast<QQuickItem*>(w.control("sideBuildList"));
+    REQUIRE(list != nullptr);
+    const auto row = [&](int i) {
+        QQuickItem* found = nullptr;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, found), Q_ARG(int, i));
+        return found;
+    };
+    REQUIRE(QTest::qWaitFor([&] { return row(3) != nullptr && row(3)->width() > 0; }));
+    /// The text ``words`` shown in row ``i``.
+    const auto text_in = [&](int i, const QString& words) {
+        for (auto* item : row(i)->findChildren<QQuickItem*>()) {
+            if (item->property("text").toString() == words && item->isVisible()) {
+                return item;
+            }
+        }
+        return static_cast<QQuickItem*>(nullptr);
+    };
+    // The first plays with the slide, before any click.
+    const QStringList clicks{QStringLiteral("–"), QStringLiteral("#1"), QStringLiteral("#1"), QStringLiteral("#2")};
+    const QList<bool> dimmed{true, false, true, false};
+    for (int i = 0; i < 4; ++i) {
+        INFO("row " << i);
+        CHECK(row(i)->height() == 32);
+        auto* click = text_in(i, clicks.at(i));
+        auto* name = text_in(i, QStringLiteral("Shape %1").arg(i + 1));
+        auto* effect = text_in(i, QStringLiteral("Fade in"));
+        REQUIRE(click != nullptr);
+        REQUIRE(name != nullptr);
+        REQUIRE(effect != nullptr);
+        CHECK((click->opacity() < 1) == dimmed.at(i));
+        CHECK_FALSE(name->property("truncated").toBool());
+        CHECK_FALSE(effect->property("truncated").toBool());
+        CHECK(name->mapToItem(row(i), QPointF(name->width(), 0)).x() < effect->mapToItem(row(i), QPointF()).x());
+    }
+}
+
+TEST_CASE("The Build pane's list stays where it is scrolled as its builds change",
+          "[ui][slide-editor][builds]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    constexpr int k_builds = 30;
+    for (int i = 0; i < k_builds; ++i) {
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        w.pick("ribbonAnimationEffect", QStringLiteral("fade"));
+    }
+    REQUIRE(w.state->setProperty("sidebarTab", QStringLiteral("build")));
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    auto* list = qobject_cast<QQuickItem*>(w.control("sideBuildList"));
+    auto* drag = w.state->property("buildDrag").value<QObject*>();
+    REQUIRE(quick != nullptr);
+    REQUIRE(list != nullptr);
+    REQUIRE(drag != nullptr);
+    REQUIRE(QTest::qWaitFor([&] {
+        return list->height() > 0 && list->property("contentHeight").toDouble() > list->height() + 300;
+    }));
+    REQUIRE(list->setProperty("contentY", 200));
+    const auto scrolled = [&] { return list->property("contentY").toDouble(); };
+
+    w.commit("ribbonAnimationMs", 900);
+    CHECK(scrolled() == 200);
+
+    // Undone with a row held: the drag ends with the row it held.
+    const QPoint from = list->mapToScene(QPointF(list->width() / 2, 100)).toPoint();
+    QTest::mousePress(quick, Qt::LeftButton, {}, from);
+    QTest::mouseMove(quick, from + QPoint(0, 60));
+    REQUIRE(drag->property("active").toBool());
+    REQUIRE(w.edit()->undo().isEmpty());
+    QTest::mouseRelease(quick, Qt::LeftButton, {}, from + QPoint(0, 60));
+    CHECK_FALSE(drag->property("active").toBool());
+    CHECK(scrolled() == 200);
 }
 
 TEST_CASE("Insert Video places a video object, set in its sidebar section", "[ui][slide-editor][video]")
@@ -2785,7 +3022,7 @@ TEST_CASE("The Fields count and a clock on the stage follow what changes", "[ui]
     EditorWindow w;
     w.open_freeform("Follow");
     QObject* button = w.control("slideEditorFields");
-    CHECK(button->property("label").toString() == QStringLiteral("Fields · 0"));
+    CHECK(button->property("label").toString() == QStringLiteral("Fields"));
     REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
     QTest::qWait(0);
     CHECK(button->property("label").toString() == QStringLiteral("Fields · 1"));
