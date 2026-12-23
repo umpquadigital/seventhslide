@@ -10,6 +10,8 @@
 #include "facade_all.hpp"
 #include "test_qml.hpp"
 
+#include <catch2/catch_test_macros.hpp>
+
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
@@ -111,6 +113,24 @@ public:
                                       Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
         }
         return dialog;
+    }
+
+    /// The song editor: its window and the state its panels share.
+    struct SongEditor {
+        QObject* dialog;
+        QObject* state;
+    };
+
+    // The song editor, opened on the library's song ``id``.
+    [[nodiscard]] SongEditor open_song(qint64 id) const
+    {
+        QObject* dialog = find_component("SongEditDialog");
+        REQUIRE(dialog != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                          Q_ARG(QVariant, QVariant::fromValue(id))));
+        QObject* state = built_under(dialog, "SongEditState");
+        REQUIRE(state != nullptr);
+        return {dialog, state};
     }
 
     // The first instance of a QML-defined component made so far.
