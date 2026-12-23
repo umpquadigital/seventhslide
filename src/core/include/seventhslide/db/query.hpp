@@ -44,10 +44,13 @@ namespace seventhslide::db {
 
 /// ``sql`` prepared on ``db``, for a statement run several times (see the
 /// ``exec`` that takes a query). Throws when it does not compile.
-[[nodiscard]] inline QSqlQuery prepare(Database& db, const QString& sql, std::string_view context)
+/// ``forward_only``: Qt keeps none of the rows read (``prepare_forward_only``).
+[[nodiscard]] inline QSqlQuery prepare(Database& db, const QString& sql, std::string_view context,
+                                       bool forward_only = false)
 {
     db.count_prepared();
     QSqlQuery q(db.handle());
+    q.setForwardOnly(forward_only);
     if (!q.prepare(sql)) {
         throw_query(q, std::string("prepare ") + std::string(context));
     }
@@ -58,13 +61,7 @@ namespace seventhslide::db {
 /// read, so a table of any size is read in little memory.
 [[nodiscard]] inline QSqlQuery prepare_forward_only(Database& db, const QString& sql, std::string_view context)
 {
-    db.count_prepared();
-    QSqlQuery q(db.handle());
-    q.setForwardOnly(true);
-    if (!q.prepare(sql)) {
-        throw_query(q, std::string("prepare ") + std::string(context));
-    }
-    return q;
+    return prepare(db, sql, context, true);
 }
 
 /// Run the prepared ``q`` with ``binds`` for its ``?`` placeholders, in order.

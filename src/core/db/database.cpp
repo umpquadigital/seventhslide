@@ -15,11 +15,6 @@ namespace {
 
 std::atomic<std::uint64_t> g_connection_serial{0};
 
-[[noreturn]] void throw_sql(const QSqlError& err, std::string_view context)
-{
-    throw DatabaseError(err, context);
-}
-
 QString make_connection_name()
 {
     const auto n = g_connection_serial.fetch_add(1, std::memory_order_relaxed);
@@ -90,7 +85,7 @@ Database Database::open_with_name(const QString& database_name, std::filesystem:
     if (open_error.isValid()) {
         db.active_ = false;
         QSqlDatabase::removeDatabase(db.connection_name_);
-        throw_sql(open_error, "open SQLite database");
+        throw DatabaseError(open_error, "open SQLite database");
     }
     db.apply_connection_pragmas();
     return db;
@@ -188,27 +183,20 @@ void Database::exec(std::string_view sql)
 {
     QSqlQuery q(handle());
     if (!q.exec(sql_text(sql))) {
-        throw_sql(q.lastError(), sql);
+        throw DatabaseError(q.lastError(), sql);
     }
 }
 
 int Database::query_int(std::string_view sql, int fallback)
 {
-    QSqlQuery q(handle());
-    if (!q.exec(sql_text(sql))) {
-        throw_sql(q.lastError(), sql);
-    }
-    if (!q.next()) {
-        return fallback;
-    }
-    return q.value(0).toInt();
+    return static_cast<int>(query_int64(sql, fallback));
 }
 
 std::int64_t Database::query_int64(std::string_view sql, std::int64_t fallback)
 {
     QSqlQuery q(handle());
     if (!q.exec(sql_text(sql))) {
-        throw_sql(q.lastError(), sql);
+        throw DatabaseError(q.lastError(), sql);
     }
     if (!q.next()) {
         return fallback;

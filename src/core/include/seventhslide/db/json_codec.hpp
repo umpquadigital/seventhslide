@@ -31,14 +31,9 @@ namespace seventhslide::db {
     return parse_json_text(text.toStdString(), std::move(fallback));
 }
 
-[[nodiscard]] inline std::string json_to_std_string(const nlohmann::json& j)
-{
-    return j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-}
-
 [[nodiscard]] inline QString json_to_qstring(const nlohmann::json& j)
 {
-    return QString::fromStdString(json_to_std_string(j));
+    return QString::fromStdString(j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
 }
 
 }  // namespace seventhslide::db
