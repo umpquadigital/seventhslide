@@ -6,10 +6,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "live_source_list_model.hpp"
+#include "row_signals.hpp"
 
 #include <QAbstractItemModelTester>
 #include <QPersistentModelIndex>
-#include <QSignalSpy>
 #include <QString>
 #include <QStringList>
 
@@ -19,6 +19,7 @@ namespace {
 
 using seventhslide::app::LiveSourceListModel;
 using Row = LiveSourceListModel::Row;
+using seventhslide::test::RowSignals;
 
 Row source(const QString& name, const QString& detail = {})
 {
@@ -40,22 +41,6 @@ QStringList names(const LiveSourceListModel& model)
     return out;
 }
 
-struct Spies {
-    explicit Spies(LiveSourceListModel& model)
-        : inserted(&model, &QAbstractItemModel::rowsInserted)
-        , removed(&model, &QAbstractItemModel::rowsRemoved)
-        , moved(&model, &QAbstractItemModel::rowsMoved)
-        , changed(&model, &QAbstractItemModel::dataChanged)
-        , reset(&model, &QAbstractItemModel::modelReset)
-    {
-    }
-    QSignalSpy inserted;
-    QSignalSpy removed;
-    QSignalSpy moved;
-    QSignalSpy changed;
-    QSignalSpy reset;
-};
-
 }  // namespace
 
 TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_rows]")
@@ -69,52 +54,51 @@ TEST_CASE("The Live tab's rows: sources come, move, change and go", "[app][live_
 
     SECTION("a new source is inserted where it comes")
     {
-        Spies spies(model);
+        RowSignals seen(model);
         model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("C")),
                         source(QStringLiteral("B"))});
         CHECK(names(model) == QStringList{QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B")});
-        CHECK(spies.inserted.count() == 1);
-        CHECK(spies.removed.count() == 0);
-        CHECK(spies.reset.count() == 0);
+        CHECK(seen.inserts == 1);
+        CHECK(seen.removes == 0);
+        CHECK(seen.resets == 0);
     }
     SECTION("a source that moves keeps its row")
     {
         const QPersistentModelIndex b(model.index(1));
-        Spies spies(model);
+        RowSignals seen(model);
         model.set_rows({source(QStringLiteral("B")), source(QStringLiteral("A"))});
         CHECK(names(model) == QStringList{QStringLiteral("B"), QStringLiteral("A")});
-        CHECK(spies.moved.count() == 1);
-        CHECK(spies.inserted.count() == 0);
-        CHECK(spies.removed.count() == 0);
+        CHECK(seen.moves == 1);
+        CHECK(seen.inserts == 0);
+        CHECK(seen.removes == 0);
         CHECK(b.row() == 0);
     }
     SECTION("a source that changes is refreshed in place")
     {
         const QPersistentModelIndex b(model.index(1));
-        Spies spies(model);
+        RowSignals seen(model);
         model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("B"), QStringLiteral("1080p"))});
-        CHECK(spies.changed.count() == 1);
-        CHECK(spies.inserted.count() == 0);
-        CHECK(spies.removed.count() == 0);
+        CHECK(seen.changes == 1);
+        CHECK(seen.inserts == 0);
+        CHECK(seen.removes == 0);
         CHECK(b.row() == 1);
         CHECK(model.data(b, LiveSourceListModel::DetailRole).toString() == QStringLiteral("1080p"));
     }
     SECTION("a source that goes is removed")
     {
-        Spies spies(model);
+        RowSignals seen(model);
         model.set_rows({source(QStringLiteral("B"))});
         CHECK(names(model) == QStringList{QStringLiteral("B")});
-        CHECK(spies.removed.count() == 1);
+        CHECK(seen.removes == 1);
         model.set_rows({});
         CHECK(model.rowCount() == 0);
     }
     SECTION("the same list again changes nothing")
     {
-        Spies spies(model);
+        RowSignals seen(model);
         model.set_rows({source(QStringLiteral("A")), source(QStringLiteral("B"))});
-        CHECK(spies.inserted.count() + spies.removed.count() + spies.moved.count()
-                  + spies.changed.count() + spies.reset.count()
-              == 0);
+        CHECK(seen.rows_untouched());
+        CHECK(seen.changes == 0);
     }
 }
 

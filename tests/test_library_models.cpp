@@ -3,6 +3,7 @@
 #include "library_models.hpp"
 #include "list_model_replace.hpp"
 #include "mixer_channel_model.hpp"
+#include "row_signals.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/model/library.hpp>
@@ -10,7 +11,6 @@
 #include <QAbstractItemModel>
 #include <QAbstractItemModelTester>
 #include <QAbstractListModel>
-#include <QObject>
 #include <QPersistentModelIndex>
 #include <QString>
 #include <QVariant>
@@ -28,28 +28,9 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::Reordered;
 using seventhslide::app::RowSteps;
 using seventhslide::model::Bible;
+using seventhslide::test::RowSignals;
 
 namespace {
-
-/// Every signal a list model tells a view its rows changed by, counted
-/// while this lives.
-struct RowSignals {
-    explicit RowSignals(QAbstractItemModel& model)
-    {
-        QObject::connect(&model, &QAbstractItemModel::modelReset, &context, [this] { ++resets; });
-        QObject::connect(&model, &QAbstractItemModel::rowsRemoved, &context, [this] { ++removes; });
-        QObject::connect(&model, &QAbstractItemModel::rowsInserted, &context, [this] { ++inserts; });
-        QObject::connect(&model, &QAbstractItemModel::rowsMoved, &context, [this] { ++moves; });
-        QObject::connect(&model, &QAbstractItemModel::dataChanged, &context, [this] { ++changes; });
-    }
-    /// The connections end with it.
-    QObject context;
-    int resets = 0;
-    int removes = 0;
-    int inserts = 0;
-    int moves = 0;
-    int changes = 0;
-};
 
 /// A list of (key, value) rows that changes by ``RowSteps::replace``.
 class PairModel : public QAbstractListModel {
@@ -102,64 +83,56 @@ TEST_CASE("BibleListModel rename does not reset the model", "[app][library-model
 {
     seventhslide::test::ensure_qt_application();
     BibleListModel model;
-    int resets = 0;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    RowSignals seen(model);
 
     model.set_bibles({make_bible(10, "KJV"), make_bible(11, "ESV")});
-    REQUIRE(resets == 1);
+    REQUIRE(seen.resets == 1);
 
     model.set_bibles({make_bible(10, "Authorized"), make_bible(11, "ESV")});
-    REQUIRE(resets == 1);
+    REQUIRE(seen.resets == 1);
     REQUIRE(model.data(model.index(0), BibleListModel::NameRole).toString()
             == QStringLiteral("Authorized"));
 
     // One added is a row inserted.
-    int inserts = 0;
-    QObject::connect(&model, &QAbstractItemModel::rowsInserted, [&] { ++inserts; });
+    RowSignals added(model);
     model.set_bibles({make_bible(10, "Authorized"), make_bible(11, "ESV"),
                       make_bible(12, "NIV")});
-    REQUIRE(resets == 1);
-    REQUIRE(inserts == 1);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(added.inserts == 1);
 }
 
 TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-models]")
 {
     seventhslide::test::ensure_qt_application();
     MediaBrowserModel model;
-    int resets = 0;
-    int changes = 0;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
+    RowSignals seen(model);
 
     model.set_entries({make_file(1, "a.jpg", "Alpha"), make_file(2, "b.jpg", "Beta")});
-    REQUIRE(resets == 1);
+    REQUIRE(seen.resets == 1);
 
     model.set_entries({make_file(1, "a.jpg", "Alpha renamed"), make_file(2, "b.jpg", "Beta")});
-    REQUIRE(resets == 1);
-    REQUIRE(changes >= 1);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(seen.changes >= 1);
     REQUIRE(model.data(model.index(0), MediaBrowserModel::NameRole).toString()
             == QStringLiteral("Alpha renamed"));
 
     // One gone, and one come: those rows alone.
-    int inserted = 0;
-    int removed = 0;
-    QObject::connect(&model, &QAbstractItemModel::rowsInserted, [&] { ++inserted; });
-    QObject::connect(&model, &QAbstractItemModel::rowsRemoved, [&] { ++removed; });
+    RowSignals edited(model);
     model.set_entries({make_file(1, "a.jpg", "Alpha renamed")});
-    REQUIRE(resets == 1);
-    REQUIRE(removed == 1);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(edited.removes == 1);
     model.set_entries({make_file(3, "0.jpg", "First"), make_file(1, "a.jpg", "Alpha renamed")});
-    REQUIRE(resets == 1);
-    REQUIRE(inserted == 1);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(edited.inserts == 1);
     REQUIRE(model.data(model.index(0), MediaBrowserModel::NameRole).toString() == QStringLiteral("First"));
 
     // Another folder, or a search, starts over though a row is in both.
     model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/"));
-    REQUIRE(resets == 2);
+    REQUIRE(seen.resets == 2);
     model.set_entries({make_file(3, "0.jpg", "First"), make_file(4, "1.jpg", "Second")}, QStringLiteral("7/"));
-    REQUIRE(resets == 2);
+    REQUIRE(seen.resets == 2);
     model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/fir"));
-    REQUIRE(resets == 3);
+    REQUIRE(seen.resets == 3);
 }
 
 TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][library-models]")
@@ -170,25 +143,18 @@ TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][lib
     model.set_entries({make_file(1, "a.jpg", "Alpha"), make_file(2, "b.jpg", "Beta"),
                        make_file(3, "c.jpg", "Gamma"), make_file(4, "d.jpg", "Delta")},
                       QStringLiteral("7/"));
-    int resets = 0;
-    int moves = 0;
-    int others = 0;
-    int changes = 0;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(&model, &QAbstractItemModel::rowsMoved, [&] { ++moves; });
-    QObject::connect(&model, &QAbstractItemModel::rowsInserted, [&] { ++others; });
-    QObject::connect(&model, &QAbstractItemModel::rowsRemoved, [&] { ++others; });
-    QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
+    RowSignals seen(model);
     const QPersistentModelIndex gamma = model.index(2);
 
     // Gamma put first: it moves, and no row reads otherwise.
     model.set_entries({make_file(3, "c.jpg", "Gamma"), make_file(1, "a.jpg", "Alpha"),
                        make_file(2, "b.jpg", "Beta"), make_file(4, "d.jpg", "Delta")},
                       QStringLiteral("7/"));
-    CHECK(resets == 0);
-    CHECK(moves == 1);
-    CHECK(others == 0);
-    CHECK(changes == 0);
+    CHECK(seen.resets == 0);
+    CHECK(seen.moves == 1);
+    CHECK(seen.inserts == 0);
+    CHECK(seen.removes == 0);
+    CHECK(seen.changes == 0);
     CHECK(gamma.row() == 0);
     const QVariantList ids = model.entryIds(QStringLiteral("file"));
     CHECK(ids == QVariantList{qint64{3}, qint64{1}, qint64{2}, qint64{4}});
