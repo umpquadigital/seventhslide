@@ -40,22 +40,26 @@ std::int64_t add(ServiceRepository& services, std::int64_t service, int n,
     return services.add_item(service, "divider", nlohmann::json{{"n", n}}, at);
 }
 
-std::size_t items_marked(Database& db)
+std::size_t marked_in(Database& db, const std::string& table)
 {
     std::size_t n = 0;
     for (const auto& mark : seventhslide::db::marked_records(db)) {
-        n += mark.table == "service_items" ? 1 : 0;
+        n += mark.table == table ? 1 : 0;
     }
     return n;
 }
 
+/// A library in memory, and a service in it.
+struct Sabbath {
+    Database db = memory_library();
+    ServiceRepository services{db};
+    std::int64_t service = services.create_service("Sabbath");
+};
+
 }  // namespace
 
-TEST_CASE("An item added between two changes no other item", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "An item added between two changes no other item", "[db][service]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     for (int n = 0; n < 3; ++n) {
         add(services, service, n);
     }
@@ -63,18 +67,15 @@ TEST_CASE("An item added between two changes no other item", "[db][service]")
     add(services, service, 9, 1);
     add(services, service, 8, 0);
     CHECK(listed(services, service) == std::vector<int>{8, 0, 9, 1, 2});
-    CHECK(items_marked(db) == 2);
+    CHECK(marked_in(db, "service_items") == 2);
 }
 
-TEST_CASE("A service's item count leaves out its dividers", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "A service's item count leaves out its dividers", "[db][service]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     const auto other = services.create_service("Vespers");
     CHECK(services.item_count(service) == 0);
     // (``add`` makes dividers: they keep this file's lists plain.)
-    const auto freeform = [&services](std::int64_t into) {
+    const auto freeform = [this](std::int64_t into) {
         (void)services.add_item(into, seventhslide::model::k_item_type_freeform,
                                 nlohmann::json{{"title", "Welcome"}});
     };
@@ -89,11 +90,8 @@ TEST_CASE("A service's item count leaves out its dividers", "[db][service]")
     CHECK(services.item_count(9999) == 0);
 }
 
-TEST_CASE("Reordering moves only the items that move", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "Reordering moves only the items that move", "[db][service]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     std::vector<std::int64_t> ids;
     for (int n = 0; n < 5; ++n) {
         ids.push_back(add(services, service, n));
@@ -101,19 +99,16 @@ TEST_CASE("Reordering moves only the items that move", "[db][service]")
     db.exec("DELETE FROM sync_outbox");
     services.reorder_items(service, {ids[4], ids[0], ids[1], ids[2], ids[3]});
     CHECK(listed(services, service) == std::vector<int>{4, 0, 1, 2, 3});
-    CHECK(items_marked(db) == 1);
+    CHECK(marked_in(db, "service_items") == 1);
 
     db.exec("DELETE FROM sync_outbox");
     services.reorder_items(service, {ids[4], ids[2], ids[0], ids[1], ids[3]});
     CHECK(listed(services, service) == std::vector<int>{4, 2, 0, 1, 3});
-    CHECK(items_marked(db) == 1);
+    CHECK(marked_in(db, "service_items") == 1);
 }
 
-TEST_CASE("A gap filled up is spaced out again, in order", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "A gap filled up is spaced out again, in order", "[db][service]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     add(services, service, 0);
     add(services, service, 1);
     std::vector<int> expected = {0, 1};
@@ -125,30 +120,14 @@ TEST_CASE("A gap filled up is spaced out again, in order", "[db][service]")
     CHECK(listed(services, service) == expected);
 }
 
-TEST_CASE("Items with the same number are listed by uid", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "Items with the same number are listed by uid", "[db][service]")
 {
-    Database db = memory_library();
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES ("
             + std::to_string(service) + R"(, 5, 'divider', '{"n":1}', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'))");
     db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES ("
             + std::to_string(service) + R"(, 5, 'divider', '{"n":0}', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'))");
     CHECK(listed(services, service) == std::vector<int>{0, 1});
 }
-
-namespace {
-
-std::size_t marked_in(Database& db, const std::string& table)
-{
-    std::size_t n = 0;
-    for (const auto& mark : seventhslide::db::marked_records(db)) {
-        n += mark.table == table ? 1 : 0;
-    }
-    return n;
-}
-
-}  // namespace
 
 TEST_CASE("Folders, Freeform documents and a folder's files move one row at a time",
           "[db][service]")
@@ -199,16 +178,13 @@ TEST_CASE("Folders, Freeform documents and a folder's files move one row at a ti
     CHECK(marked_in(db, "freeform_items") == 1);
 }
 
-TEST_CASE("A list numbered past what 32 bits hold still adds at its end", "[db][service]")
+TEST_CASE_METHOD(Sabbath, "A list numbered past what 32 bits hold still adds at its end", "[db][service]")
 {
     // Each row added last takes a gap past the largest: about 520,000 adds
     // to one list reach 2^31. Past it, a number cut to 32 bits went negative
     // and the new row was listed first.
-    Database db = memory_library();
     constexpr std::int64_t high = std::int64_t{1} << 31;  // one past INT32_MAX
 
-    ServiceRepository services(db);
-    const auto service = services.create_service("Sabbath");
     add(services, service, 0);
     db.exec("UPDATE service_items SET order_num = " + std::to_string(high));
     add(services, service, 1);
