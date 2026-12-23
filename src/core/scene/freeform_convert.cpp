@@ -291,17 +291,18 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
     }
 }
 
-/// Indicator element id -> its label gap, which the painted box does not carry.
-[[nodiscard]] std::map<std::string, double> indicator_gaps_of(
+/// Indicator element id -> its element's object: what it shows and its label
+/// gap, which the painted box does not carry.
+[[nodiscard]] std::map<std::string, const canvas::Object*> indicators_of(
     const std::vector<theme::Element>& elements)
 {
-    std::map<std::string, double> gaps;
+    std::map<std::string, const canvas::Object*> out;
     for (const auto& el : elements) {
         if (el.object.type == freeform::ObjectType::Indicator) {
-            gaps.emplace(el.object.id, el.object.indicator_gap);
+            out.emplace(el.object.id, &el.object);
         }
     }
-    return gaps;
+    return out;
 }
 
 /**
@@ -311,20 +312,23 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
  * Theme chrome (copyright, reference, indicator and clock) is canvas objects on
  * the frame, exactly like a Freeform document's own, so snapshotting them is a
  * straight translation. Indicators are matched
- * back to their theme element (``indicator_gaps``) so they stay live in the
+ * back to their theme element (``indicators``) so they stay live in the
  * saved document instead of freezing to the labels this one slide happened to
  * show.
  */
 [[nodiscard]] std::optional<freeform::Object> object_from_scene(
     freeform::Document& doc, const SceneObject& so,
-    const std::map<std::string, double>& indicator_gaps)
+    const std::map<std::string, const canvas::Object*>& indicators)
 {
     freeform::Object obj;
     if (so.text) {
         const auto& box = *so.text;
-        if (const auto gap = indicator_gaps.find(so.id); gap != indicator_gaps.end()) {
+        if (const auto el = indicators.find(so.id); el != indicators.end()) {
             obj.type = freeform::ObjectType::Indicator;
-            obj.indicator_gap = gap->second;
+            obj.indicator_shows = el->second->indicator_shows;
+            obj.indicator_label = el->second->indicator_label;
+            obj.indicator_fallback = el->second->indicator_fallback;
+            obj.indicator_gap = el->second->indicator_gap;
             apply_overlay_style(obj, box);
         } else {
             obj.type = freeform::ObjectType::Text;
@@ -551,6 +555,8 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                 .slide_index = s,
                 .measurer = &measurer,
             };
+            // Section tokens stay live after the conversion, like indicators.
+            req.keep_section_tokens = true;
             req.extras.copyright_vars = opts.copyright_vars;
             req.extras.song_copyright = opts.song_copyright;
             req.extras.bible_ref_vars = opts.bible_ref_vars;
@@ -559,7 +565,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             const auto element_ctx = built.kind == build::BuildKind::Bible
                                          ? theme::ElementContext::Bible
                                          : song_slide_context(rt, s);
-            const auto gaps = indicator_gaps_of(theme.elements.at(element_ctx));
+            const auto indicators = indicators_of(theme.elements.at(element_ctx));
             // In the order the frame paints them, so each keeps its place in
             // the stack whatever z its theme element had.
             int z = 0;
@@ -589,7 +595,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                     apply_content_transition(*obj, frame.content_transition);
                     break;
                 case PaintPart::Object:
-                    obj = object_from_scene(doc, frame.objects[step.index], gaps);
+                    obj = object_from_scene(doc, frame.objects[step.index], indicators);
                     break;
                 case PaintPart::Media:
                     // A song or passage shows none.

@@ -19,15 +19,25 @@
 
 namespace seventhslide::freeform {
 
-/// An indicator's box (``scene::indicator_box``) and what it shows when there
-/// is nothing to count. Its line depends on the cursor, so it is resolved at
-/// scene-frame time.
+/// An indicator's box (``indicator_box``) and what it shows. Its line depends
+/// on the cursor, so it is resolved at scene-frame time.
 struct CompiledIndicator {
     layout::OverlayBox box;
-    IndicatorFallback fallback = IndicatorFallback::Slide;
+    IndicatorLook look;
     /// ``Object::indicator_gap``.
     double gap = k_default_indicator_gap;
 };
+
+/// What an object paints: its words, its object, or both.
+struct CompiledWords {
+    std::optional<layout::OverlayBox> text;
+    std::optional<canvas::Object> object;
+};
+
+/// Roughly how many bytes ``CompiledObject::by_section`` may take across a
+/// document. It holds a copy of a box per section of the slide, so a long text
+/// on a slide with hundreds of cues could otherwise use gigabytes.
+inline constexpr std::size_t k_max_section_copies = std::size_t{32} << 20;
 
 struct CompiledObject {
     int z = 0;
@@ -38,6 +48,15 @@ struct CompiledObject {
     /// A picture, video, shape or clock, as it paints (painted_object).
     std::optional<canvas::Object> object;
     std::optional<CompiledIndicator> indicator;
+    /// ``text`` and ``object`` for each section of the slide, by index into
+    /// ``CompiledPlayback::verse_codes``. Only filled for an object with
+    /// section tokens on a slide with cues in several sections, and only up to
+    /// ``k_max_section_copies``. ``text`` and ``object`` themselves are what
+    /// the slide's first cue shows.
+    std::map<int, CompiledWords> by_section;
+
+    /// Whether it has anything to show, in any section.
+    [[nodiscard]] bool paints() const;
 };
 
 struct CompiledSlide {
@@ -131,7 +150,8 @@ struct LinkedEdit {
 
 /// What ``compile_text_object`` paints, for the editor canvas: its inline
 /// markup, and what markup does not hold: the room above each of its lines, and
-/// how the box sets its paragraphs.
+/// how the box sets its paragraphs. Its section tokens are filled for ``cue``,
+/// or for the slide's first cue when ``cue`` is on another slide.
 struct ResolvedText {
     std::string markup;
     std::vector<int> gaps_above;
@@ -139,7 +159,7 @@ struct ResolvedText {
 };
 [[nodiscard]] ResolvedText resolved_object_text(const Document& doc, const Deck& deck,
                                                 int slide_index, const Object& obj,
-                                                layout::ITextMeasurer& measurer);
+                                                layout::ITextMeasurer& measurer, int cue = -1);
 
 /// Opaque cache key for a slide's painted pixels: objects, field substitution,
 /// deck background theme, and live indicator content (cue verses). A linked
@@ -172,6 +192,7 @@ private:
         std::vector<int> line_to_slide;
         std::vector<CueFlow> cue_flow;
         bool hide_verse_refs = false;
+        int slide_count = 0;
 
         [[nodiscard]] bool operator==(const Context&) const = default;
     };

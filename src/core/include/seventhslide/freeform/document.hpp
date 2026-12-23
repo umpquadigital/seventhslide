@@ -30,6 +30,9 @@ inline constexpr int k_schema_version = 4;
 // An object is canvas::Object (its geometry, type, parts and stored form)
 // with the cue fields below; these names are its, said once.
 using canvas::IndicatorFallback;
+using canvas::IndicatorLabel;
+using canvas::IndicatorLook;
+using canvas::IndicatorShows;
 using canvas::ObjectType;
 using canvas::clamp_indicator_gap;
 using canvas::indicator_fallback_from_string;

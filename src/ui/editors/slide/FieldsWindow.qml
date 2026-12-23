@@ -9,6 +9,7 @@ import SeventhSlide
 // row, which puts the field's token at the caret (its split arrow offers the
 // form that hides the line when the field is empty), and From selection,
 // which makes a field of the text selected and puts its token in its place.
+// Verse lists the tokens for the verse playing, which are not fields.
 // A theme has no fields of its own: the same window lists the tokens a
 // service fills in, name only, with the same + column; a songbook's tokens
 // come once for each book in the library (``tune:Hymnal``).
@@ -79,6 +80,26 @@ Item {
         }
     }
 
+    // The verse tokens, each with what it reads on a song's first verse.
+    AppMenu {
+        id: verseMenu
+        Repeater {
+            model: root.tokensOnly || !root.edit ? [] : root.edit.fields.verseTokens()
+            delegate: MenuItemRow {
+                required property var modelData
+                objectName: "fieldsVerseToken"
+                label: String(modelData.name)
+                shortcut: String(modelData.example)
+                onTriggered: { verseMenu.close(); root.insertToken(modelData.name, false) }
+            }
+        }
+        MenuItemRow {
+            objectName: "fieldsNextVerseHidden"
+            label: qsTr("next-verse, hiding the line on the last verse")
+            onTriggered: { verseMenu.close(); root.insertToken("next-verse", true) }
+        }
+    }
+
     AppDialog {
         id: card
         title: qsTr("Fields")
@@ -111,6 +132,20 @@ Item {
                         return
                     root.report(root.edit.fields.set(name, text))
                     root.selectedName = name
+                }
+            }
+            AppButton {
+                id: verseButton
+                objectName: "fieldsVerse"
+                size: "compact"
+                iconSource: Icons.url("indicator", verseButton.ink, 2)
+                label: qsTr("Verse")
+                menuOpen: verseMenu.visible
+                enabled: root.typing
+                onClicked: {
+                    verseMenu.anchorItem = verseButton
+                    verseMenu.opener = verseButton
+                    verseMenu.openAt()
                 }
             }
             Item { Layout.fillWidth: true }

@@ -215,6 +215,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_reorder.cpp
         test_rich_text.cpp
         test_scene_builder.cpp
+        test_section_labels.cpp
         test_scene_dump.cpp
         test_scene_frame.cpp
         test_schema.cpp

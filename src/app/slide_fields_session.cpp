@@ -31,6 +31,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
+#include <seventhslide/parse/section_labels.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
@@ -108,6 +109,20 @@ QString SlideFieldsSession::freshName() const
 QString SlideFieldsSession::tokenFor(const QString& name, bool hide)
 {
     return QString::fromStdString(freeform::field_token(name.toStdString(), hide));
+}
+
+QVariantList SlideFieldsSession::verseTokens()
+{
+    const auto examples = parse::section_token_values("v1", "v2");
+    QVariantList out;
+    for (const auto& token : parse::k_section_tokens) {
+        const std::string name(token.name);
+        out.push_back(QVariantMap{
+            {QStringLiteral("name"), QString::fromStdString(name)},
+            {QStringLiteral("example"), QString::fromStdString(examples.at(name))},
+        });
+    }
+    return out;
 }
 
 int SlideFieldsSession::usage(const QString& name) const

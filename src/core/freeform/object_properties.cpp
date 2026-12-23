@@ -768,6 +768,10 @@ constexpr std::array k_properties = {
         "line_end", "invalid line end"),
     enum_row<&indicator_fallback_from_string, &Object::indicator_fallback>(
         "indicator_fallback", "invalid indicator fallback"),
+    enum_row<&canvas::indicator_shows_from_string, &Object::indicator_shows>(
+        "indicator_shows", "invalid indicator content"),
+    enum_row<&parse::section_label_from_string, &Object::indicator_label>(
+        "indicator_label", "invalid indicator label"),
     number_row<&Object::indicator_gap>("indicator_gap", "expected an indicator gap",
                                        k_indicator_gap_range),
     flag_row<&Object::clock_24h>("clock_24h"),

@@ -9,6 +9,7 @@
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 #include "seventhslide/util/find.hpp"
@@ -161,11 +162,13 @@ struct ThemeOrderSegment {
  * empty when it has one but its ``show_title_slides`` is off - a per-output
  * answer: the song's title cue is still there (every output walks one line
  * cursor), that output just paints its ordinary song design on it. A theme
- * with no element model paints the stock Titles design.
+ * with no element model paints the stock Titles design. ``next`` is the code of
+ * the section after the title, for the section tokens; empty for none.
  */
 [[nodiscard]] layout::OverlayScene title_overlay_for(const WorkingOutput& working,
                                                      const model::Song& song,
-                                                     std::string_view ccli_licence)
+                                                     std::string_view ccli_licence,
+                                                     std::string_view next)
 {
     const auto& theme = working.theme;
     // No text theme: the stock body still lays the lyrics out, but it is not a
@@ -179,8 +182,19 @@ struct ThemeOrderSegment {
     if (boxes.empty()) {
         return {};
     }
-    return layout::build_title_overlay_scene(boxes,
-                                             layout::song_template_vars(song, ccli_licence));
+    auto vars = layout::song_template_vars(song, ccli_licence);
+    vars.merge(parse::section_token_values("t1", next));
+    return layout::build_title_overlay_scene(boxes, vars);
+}
+
+/// The section title slide ``group`` of ``layout`` shows, or -1.
+[[nodiscard]] int title_section(const build::LayoutResult& layout, const layout::SlideGroup& group)
+{
+    const int line = group.owner_line >= 0 || group.indices.empty() ? group.owner_line
+                                                                    : group.indices.front();
+    return line >= 0 && static_cast<std::size_t>(line) < layout.lines.size()
+               ? layout.lines[static_cast<std::size_t>(line)].verse_index
+               : -1;
 }
 
 void append_layout_segment(build::LayoutResult& dst, build::LayoutResult src)
@@ -417,13 +431,46 @@ void build_song(SlideBuildResult& result,
             const auto& seg = segments[s];
             auto& working = workings[i][s];
             auto part = std::move(segment_layouts[s][i]);
-            auto overlay = title_overlay_for(working, input.song, input.ccli_licence_number);
+            // The section after ``title``, which may be in a later run.
+            const auto section_after = [&](int title) {
+                const int own = parse::next_labelled_section(part.verse_codes, title);
+                if (own >= 0) {
+                    return part.verse_codes[static_cast<std::size_t>(own)];
+                }
+                for (std::size_t r = s + 1; r < segments.size(); ++r) {
+                    const auto& codes = segment_layouts[r][i].verse_codes;
+                    if (const int later = parse::next_labelled_section(codes, -1); later >= 0) {
+                        return codes[static_cast<std::size_t>(later)];
+                    }
+                }
+                return std::string();
+            };
+            const auto first_title = std::ranges::find_if(
+                part.verse_codes, [](const auto& code) { return parse::is_title_code(code); });
+            // A title the order leaves out plays before all of it.
+            const auto next = section_after(
+                first_title == part.verse_codes.end()
+                    ? -1
+                    : static_cast<int>(first_title - part.verse_codes.begin()));
+            const auto overlay =
+                title_overlay_for(working, input.song, input.ccli_licence_number, next);
             const bool has_overlay = !overlay.empty();
             if (title_mode) {
                 build::apply_title_slide_layout(
                     part, working.theme, seg.verse_order, true, has_overlay);
             }
             auto part_overlays = layout::assign_overlay_to_title_slides(part.groups, overlay);
+            // A title can play more than once, with a different section next.
+            for (std::size_t g = 0; g < part.groups.size(); ++g) {
+                if (!part.groups[g].is_title) {
+                    continue;
+                }
+                const auto after = section_after(title_section(part, part.groups[g]));
+                if (after != next) {
+                    part_overlays[g] = title_overlay_for(working, input.song,
+                                                         input.ccli_licence_number, after);
+                }
+            }
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
             first_row[s] = a.layout.row_lines.size();
@@ -592,6 +639,7 @@ void build_bible(SlideBuildResult& result,
             rt = make_runtime_shell(working);
             if (!led && !working.theme.bible.shown) {
                 set_empty_slides(rt, total_lines);
+                rt.bible_plan = plan;  // for the verse tokens in its other text
                 continue;
             }
             build::BibleOutputSlides slides;

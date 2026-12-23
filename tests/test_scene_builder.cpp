@@ -545,6 +545,35 @@ TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]"
     REQUIRE(element_text(frame, "te_bible_ref") == "John 3:16 (KJV)");
 }
 
+TEST_CASE("A passage's section tokens are its verses", "[scene][bible_ref]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Bible;
+    in.selection.kind = ContentKind::Bible;
+    in.bible.chapter = 3;
+    std::string words;
+    for (int i = 0; i < 80; ++i) {
+        words += "word ";
+    }
+    // Each verse fills more than half the box, so none share a slide.
+    in.bible.verses = {{16, words}, {17, words}};
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
+    th::use_design(oc, design);
+    in.outputs.push_back(oc);
+    const auto built = build_slides(in, measurer);
+    const auto& rt = built.outputs.at(0);
+    REQUIRE(rt.slide_count() >= 2);
+    const auto text_on = [&](int slide) {
+        return element_text(build_scene_frame({rt, SceneMode::Bible, 1920, 1080, slide, {}}),
+                            "te_bible_ref");
+    };
+    CHECK(text_on(0) == "Verse 16|17");
+    CHECK(text_on(rt.slide_count() - 1) == "Verse 17|");
+}
+
 TEST_CASE("build_scene_frame separates title slides from song body", "[scene][clock]")
 {
     auto box = seventhslide::test::title_text_element();
@@ -1147,6 +1176,171 @@ TEST_CASE("A title design shows its indicator beside its text", "[scene][indicat
     const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}});
     REQUIRE_FALSE(frame.overlay.empty());
     CHECK(element_text(frame, "te_indicator") == "T1 V1");
+}
+
+TEST_CASE("An output that shows none of the passage names the verse the cursor is on",
+          "[scene][bible_ref]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Bible;
+    in.selection.kind = ContentKind::Bible;
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "One"}, {17, "Two"}};
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    std::erase_if(design.bible, [](const auto& el) { return el.object.id == "te_bible_text"; });
+    th::element_in(design.bible, "te_bible_ref").object.text = "{current-verse}|{next-verse-num}";
+    th::use_design(oc, design);
+    in.outputs.push_back(oc);
+    const auto built = build_slides(in, measurer);
+    const auto& rt = built.outputs.at(0);
+    REQUIRE_FALSE(rt.theme.bible.shown);
+    REQUIRE(rt.line_to_slide.size() == 2);
+    const auto text_at = [&](int line) {
+        return element_text(
+            build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}, &measurer, line}),
+            "te_bible_ref");
+    };
+    CHECK(text_at(-1) == "Verse 16|17");
+    CHECK(text_at(0) == "Verse 16|17");
+    CHECK(text_at(1) == "Verse 17|");
+}
+
+TEST_CASE("A theme indicator numbers every slide its design paints once", "[scene][indicator]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "A Mighty Fortress";
+    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
+    in.song.verse_order = "t1 v1 c1";
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    auto indicator = th::indicator_element();
+    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::SlideNumber;
+    th::add_element(design.song, indicator);
+    const auto numbers = [&](bool title_slides) {
+        ThemeEntry entry;
+        entry.id = "t1";
+        entry.name = "Numbers";
+        entry.style = th::with_titles(json{{"show_title_slides", title_slides}}, design,
+                                      {th::title_text_element()});
+        oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+        oc.song_themes = {entry};
+        in.outputs = {oc};
+        const auto built = build_slides(in, measurer);
+        REQUIRE(built.outputs.at(0).slide_count() == 3);
+        std::vector<std::string> out;
+        for (int s = 0; s < 3; ++s) {
+            const auto frame =
+                build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, s, {}});
+            for (const auto& so : frame.objects) {
+                if (so.id == "te_indicator" && so.text) {
+                    out.push_back(seventhslide::model::plain_text(so.text->lines.at(0)));
+                }
+            }
+        }
+        return out;
+    };
+    using Numbers = std::vector<std::string>;
+    // The Song design paints the title slide too when title slides are off.
+    CHECK(numbers(true) == Numbers{"1/2", "2/2"});
+    CHECK(numbers(false) == Numbers{"1/3", "2/3", "3/3"});
+}
+
+TEST_CASE("Each title slide names the section after it", "[scene][indicator]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "A Mighty Fortress";
+    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
+    in.song.verse_order = "t1 v1 t1 c1";
+    auto oc = make_song_oc();
+    auto title = th::title_text_element();
+    title.object.text = "{current-verse}, then {next-verse}";
+    ThemeEntry entry;
+    entry.id = "t1";
+    entry.name = "Verses";
+    entry.style = th::with_titles(json::object(), th::design_of(oc), {title});
+    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+    oc.song_themes = {entry};
+    in.outputs.push_back(oc);
+    const auto built = build_slides(in, measurer);
+    std::vector<std::string> titles;
+    for (int s = 0; s < built.outputs.at(0).slide_count(); ++s) {
+        const auto frame =
+            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, s, {}});
+        for (const auto& box : frame.overlay.boxes) {
+            titles.push_back(seventhslide::model::plain_text(box.lines.at(0)));
+        }
+    }
+    CHECK(titles == std::vector<std::string>{"Title, then Verse 1", "Title, then Chorus 1"});
+}
+
+TEST_CASE("A theme's text and indicators name the slide's verse and the next", "[scene][indicator]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "A Mighty Fortress";
+    in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
+    in.song.verse_order = "t1 v1 c1";
+
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    auto text = th::title_text_element();
+    text.object.id = "te_verse";
+    text.object.text = "{current-verse}\n{-next-verse} next, {next-verse-type-s}{next-verse-num}";
+    th::add_element(design.song, text);
+    auto indicator = th::indicator_element();
+    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Next;
+    indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
+    th::add_element(design.song, indicator);
+    auto title = th::title_text_element();
+    title.object.text = "Opens with {next-verse}";
+    ThemeEntry entry;
+    entry.id = "t1";
+    entry.name = "Verses";
+    entry.style = th::with_titles(json::object(), design, {title, indicator});
+    oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
+    oc.song_themes = {entry};
+    in.outputs.push_back(oc);
+
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs.at(0).slide_count() == 3);
+    const auto frame_of = [&](int slide) {
+        return build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, slide, {}});
+    };
+    const auto title_frame = frame_of(0);
+    REQUIRE(title_frame.overlay.boxes.size() == 1);
+    CHECK(seventhslide::model::plain_text(title_frame.overlay.boxes[0].lines.at(0))
+          == "Opens with Verse 1");
+    CHECK(element_text(title_frame, "te_indicator") == "Verse 1");
+
+    const auto lines_of = [](const seventhslide::scene::SceneFrame& frame, std::string_view id) {
+        std::vector<std::string> out;
+        for (const auto& so : frame.objects) {
+            if (so.id == id && so.text) {
+                for (const auto& line : so.text->lines) {
+                    out.push_back(seventhslide::model::plain_text(line));
+                }
+            }
+        }
+        return out;
+    };
+    using Lines = std::vector<std::string>;
+    const auto verse = frame_of(1);
+    CHECK(lines_of(verse, "te_verse") == Lines{"Verse 1", "Chorus 1 next, C1"});
+    CHECK(lines_of(verse, "te_indicator") == Lines{"Chorus 1"});
+    // No next section: the {-next-verse} line and the indicator are gone.
+    const auto chorus = frame_of(2);
+    CHECK(lines_of(chorus, "te_verse") == Lines{"Chorus 1"});
+    CHECK(lines_of(chorus, "te_indicator").empty());
 }
 
 TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene][indicator]")

@@ -11,6 +11,7 @@
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
@@ -578,20 +579,61 @@ struct StepAt {
     return end_ms;
 }
 
+/// What an indicator reads of ``rt``: a song's or a Freeform item's sections.
+[[nodiscard]] IndicatorSections sections_of(const build::OutputRuntime& rt)
+{
+    return {.codes = rt.verse_codes,
+            .line_section = rt.verse_indices,
+            .line_to_slide = rt.line_to_slide};
+}
+
+/// The section tokens of a theme's text boxes on ``slide_index``: a song's
+/// sections, or a passage's verses. ``line_index`` is the cursor's line
+/// (``SceneFrameRequest::line_index``).
+[[nodiscard]] std::map<std::string, std::string> slide_section_tokens(
+    const build::OutputRuntime& rt, SceneMode mode, int slide_index, int line_index)
+{
+    if (mode != SceneMode::Bible) {
+        const auto at = section_on_slide(sections_of(rt), slide_index);
+        return parse::section_token_values(rt.verse_codes, at.current, at.next);
+    }
+    // A long verse is several lines, each labelled with it.
+    std::vector<std::string> verses;
+    std::vector<int> line_verse;
+    line_verse.reserve(rt.bible_plan.line_labels.size());
+    for (const auto& label : rt.bible_plan.line_labels) {
+        if (verses.empty() || verses.back() != label) {
+            verses.push_back(label);
+        }
+        line_verse.push_back(static_cast<int>(verses.size()) - 1);
+    }
+    const IndicatorSections play{
+        .codes = verses, .line_section = line_verse, .line_to_slide = rt.line_to_slide};
+    // An output that shows none of the passage has a single slide for all of
+    // it, so there the cursor's line gives the verse.
+    const bool cut = rt.theme.bible.shown || rt.follows_breaks(slide_index);
+    const auto at = cut ? section_on_slide(play, slide_index)
+                        : section_at_line(play, line_index, slide_index);
+    return parse::section_token_values(play.codes, at.current, at.next);
+}
+
 /// A slide's objects at build step ``step``: those shown once it has played,
 /// and with ``animate`` those it plays too, each with its build, starting
 /// ``after_ms`` into the change (once the slide is in). When the last build is
-/// done is ``builds_end_at``'s.
+/// done is ``builds_end_at``'s. Section tokens are filled for ``line_index``
+/// (``SceneFrameRequest::line_index``).
 [[nodiscard]] std::vector<SceneObject> objects_at(const build::OutputRuntime& rt,
                                                   int slide_index,
                                                   int step,
                                                   bool animate,
-                                                  int after_ms)
+                                                  int after_ms,
+                                                  int line_index)
 {
     const auto at = step_at(rt, slide_index, step, animate);
     if (at.slide == nullptr) {
         return {};
     }
+    const int section = section_at_line(sections_of(rt), line_index, slide_index).current;
     const auto& slide = *at.slide;
     const auto& plan = *at.plan;
     std::vector<SceneObject> out;
@@ -618,8 +660,9 @@ struct StepAt {
         so.z = obj.z;
         so.id = obj.id;
         so.transition = obj.transition;
-        so.text = obj.text;
-        so.object = obj.object;
+        const auto words = obj.by_section.find(section);
+        so.text = words != obj.by_section.end() ? words->second.text : obj.text;
+        so.object = words != obj.by_section.end() ? words->second.object : obj.object;
         if (!so.text && !so.object) {
             continue;
         }
@@ -654,11 +697,8 @@ void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& r
             continue;
         }
         const auto items = resolve_indicator_items(
-            {.codes = rt.verse_codes,
-             .line_section = rt.verse_indices,
-             .line_to_slide = rt.line_to_slide},
-            line_index, frame.slide_index, rt.slide_count(),
-            obj.indicator->fallback == freeform::IndicatorFallback::Blank);
+            sections_of(rt), line_index, frame.slide_index, rt.slide_count(),
+            obj.indicator->look);
         auto box = indicator_overlay(obj.indicator->box, items, obj.indicator->gap);
         box.id = obj.id;
         if (box.lines.empty()) {
@@ -822,6 +862,24 @@ struct ContextSlidePos {
     return {index, std::max(1, count)};
 }
 
+/**
+ * The slide number an indicator shows, counted among the slides its design
+ * paints. Unlike ``context_slide_pos``, that includes title slides when the
+ * theme's title slides are off, so no two slides share a number.
+ */
+[[nodiscard]] ContextSlidePos numbered_slide_pos(const build::OutputRuntime& rt, int slide_index,
+                                                 bool title_design)
+{
+    ContextSlidePos out{0, 0};
+    for (int i = 0; i < static_cast<int>(rt.layout.groups.size()); ++i) {
+        if ((song_slide_context(rt, i) == theme::ElementContext::Titles) == title_design) {
+            out.index += i < slide_index ? 1 : 0;
+            ++out.count;
+        }
+    }
+    return out.count > 0 ? out : ContextSlidePos{slide_index, rt.slide_count()};
+}
+
 }  // namespace
 
 std::map<std::string, std::string> frame_token_pool(const SceneExtras& extras)
@@ -847,7 +905,7 @@ std::vector<SceneObject> build_theme_element_objects(
     int slide_index,
     int slide_count,
     const std::map<std::string, std::string>& tokens,
-    const std::vector<IndicatorItem>& indicator_items,
+    const IndicatorSource& indicators,
     bool skip_static_text,
     std::string_view suppress_id,
     const theme::ElementConditions& conditions,
@@ -932,8 +990,11 @@ std::vector<SceneObject> build_theme_element_objects(
             break;
         }
         case freeform::ObjectType::Indicator: {
-            auto box = indicator_overlay(freeform::indicator_box(o), indicator_items,
-                                         o.indicator_gap);
+            if (!indicators) {
+                continue;
+            }
+            auto box = indicator_overlay(freeform::indicator_box(o),
+                                         indicators(canvas::indicator_look(o)), o.indicator_gap);
             box.id = o.id;
             if (box.lines.empty()) {
                 continue;
@@ -1170,10 +1231,9 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     place_frame_media(frame, theme);
     frame.overlay = overlay_at(rt, slide_index);
     frame.objects = objects_at(rt, slide_index, req.step, req.animate_step,
-                               builds_after_ms(req, timing.content));
+                               builds_after_ms(req, timing.content), req.line_index);
 
     std::optional<theme::ElementContext> element_ctx;
-    std::vector<IndicatorItem> indicator_items;
 
     switch (req.mode) {
     case SceneMode::Song: {
@@ -1194,7 +1254,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         // else in that list paints here.
         element_ctx = title_design ? theme::ElementContext::Titles
                                    : theme::ElementContext::Song;
-        indicator_items = build_indicator_items(rt, frame.slide_index);
         break;
     }
     case SceneMode::Bible:
@@ -1246,9 +1305,33 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                                                    options.upcoming_count, cited);
             };
         }
+        IndicatorSource indicators;
+        if (req.mode == SceneMode::Song) {
+            const auto numbered = numbered_slide_pos(rt, frame.slide_index, title_design);
+            indicators = [&rt, numbered,
+                          slide = frame.slide_index](const freeform::IndicatorLook& look) {
+                // The song's whole order shows on every slide, with a verse or not.
+                if (look.shows == freeform::IndicatorShows::All) {
+                    return build_indicator_items(rt, slide, look.label);
+                }
+                return indicator_items(rt.verse_codes, section_on_slide(sections_of(rt), slide),
+                                       look, numbered.index, numbered.count);
+            };
+        }
+        auto tokens = frame_token_pool(req.extras);
+        if (req.mode == SceneMode::Song || req.mode == SceneMode::Bible) {
+            for (auto& [name, value] : slide_section_tokens(
+                     rt, req.mode, frame.slide_index, req.line_index)) {
+                if (req.keep_section_tokens) {
+                    tokens.erase(name);
+                } else {
+                    tokens.insert_or_assign(name, std::move(value));
+                }
+            }
+        }
         auto themed = build_theme_element_objects(
             theme.elements.at(*element_ctx), pos.index, pos.count,
-            frame_token_pool(req.extras), indicator_items,
+            tokens, indicators,
             *element_ctx == theme::ElementContext::Titles, {}, conditions, std::nullopt, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(themed.begin()),
                              std::make_move_iterator(themed.end()));

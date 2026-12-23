@@ -27,6 +27,14 @@ constexpr Named<IndicatorFallback> k_fallbacks[] = {
     {IndicatorFallback::Slide, "slide"},
     {IndicatorFallback::Blank, "blank"},
 };
+constexpr Named<IndicatorShows> k_indicator_shows[] = {
+    {IndicatorShows::All, "all"},
+    {IndicatorShows::Current, "current"},
+    {IndicatorShows::Next, "next"},
+    {IndicatorShows::CurrentNext, "current_next"},
+    {IndicatorShows::Remaining, "remaining"},
+    {IndicatorShows::SlideNumber, "slide_number"},
+};
 constexpr Named<ClockMode> k_clock_modes[] = {
     {ClockMode::WallClock, "wall_clock"},
     {ClockMode::Countdown, "countdown"},
@@ -105,6 +113,16 @@ std::string_view to_string(IndicatorFallback fallback) noexcept
 IndicatorFallback indicator_fallback_from_string(std::string_view s) noexcept
 {
     return value_of(k_fallbacks, s);
+}
+
+std::string_view to_string(IndicatorShows shows) noexcept
+{
+    return name_of(k_indicator_shows, shows);
+}
+
+IndicatorShows indicator_shows_from_string(std::string_view s) noexcept
+{
+    return value_of(k_indicator_shows, s);
 }
 
 double clamp_indicator_gap(double gap) noexcept
@@ -403,6 +421,12 @@ void to_json(nlohmann::json& j, const Object& v)
     case ObjectType::Indicator:
         write_typeface(j, v);
         j["indicator_fallback"] = std::string(to_string(v.indicator_fallback));
+        if (v.indicator_shows != IndicatorShows::All) {
+            j["indicator_shows"] = std::string(to_string(v.indicator_shows));
+        }
+        if (v.indicator_label != IndicatorLabel::Code) {
+            j["indicator_label"] = std::string(to_string(v.indicator_label));
+        }
         if (v.indicator_gap != k_default_indicator_gap) {
             j["indicator_gap"] = v.indicator_gap;
         }
@@ -607,6 +631,8 @@ void from_json(const nlohmann::json& j, Object& v)
                              * static_cast<std::size_t>(v.table.columns));
     }
     v.indicator_fallback = indicator_fallback_from_string(str_or(j, "indicator_fallback", "slide"));
+    v.indicator_shows = indicator_shows_from_string(str_or(j, "indicator_shows", "all"));
+    v.indicator_label = parse::section_label_from_string(str_or(j, "indicator_label", "code"));
     v.indicator_gap = clamp_indicator_gap(num_or(j, "indicator_gap", k_default_indicator_gap));
     v.clock_24h = bool_or(j, "clock_24h", false);
     v.clock_seconds = bool_or(j, "clock_seconds", false);

@@ -880,6 +880,12 @@ TEST_CASE("The Fields window's new names and tokens come from the session",
     CHECK(fields->freshName() == QStringLiteral("field-2"));
     CHECK(fields->tokenFor(QStringLiteral("title")) == QStringLiteral("{title}"));
     CHECK(fields->tokenFor(QStringLiteral("title"), true) == QStringLiteral("{-title}"));
+    const auto verses = fields->verseTokens();
+    REQUIRE(verses.size() == 8);
+    CHECK(verses.front().toMap().value(QStringLiteral("name")).toString()
+          == QStringLiteral("current-verse"));
+    CHECK(verses.front().toMap().value(QStringLiteral("example")).toString()
+          == QStringLiteral("Verse 1"));
 }
 
 TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")

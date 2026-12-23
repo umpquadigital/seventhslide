@@ -19,7 +19,7 @@
 namespace seventhslide::scene {
 
 struct IndicatorItem {
-    std::string label;  // uppercased base code (e.g. "V1")
+    std::string label;  ///< as its indicator writes it: ``V1``, ``Verse 1``, ``2/4``
     bool active = false;
 };
 
@@ -62,7 +62,8 @@ inline constexpr std::string_view k_bible_ref_variables[] = {
 /// active (``build_indicator_items_from_sections``).
 [[nodiscard]] std::vector<IndicatorItem> build_indicator_items(
     const build::OutputRuntime& runtime,
-    int slide_index);
+    int slide_index,
+    freeform::IndicatorLabel label = freeform::IndicatorLabel::Code);
 
 /**
  * One item per entry of ``section_codes``: each entry is one section of the
@@ -70,11 +71,13 @@ inline constexpr std::string_view k_bible_ref_variables[] = {
  * shows twice. Nothing is merged here; whoever builds the list decides where a
  * section starts. ``current_section`` is the active entry (``-1`` = none).
  * Empty codes are skipped. A Bible verse code (``3:16``) is labelled by its
- * verse number, with its chapter only where the chapter changes.
+ * verse number, with its chapter only where the chapter changes. That is
+ * ``IndicatorLabel::Code``; a section with no other ``label`` keeps its code.
  */
 [[nodiscard]] std::vector<IndicatorItem> build_indicator_items_from_sections(
     std::span<const std::string> section_codes,
-    int current_section);
+    int current_section,
+    freeform::IndicatorLabel label = freeform::IndicatorLabel::Code);
 
 /// First line mapped onto ``slide_index``, or ``-1`` if none.
 [[nodiscard]] int first_line_on_slide(std::span<const int> line_to_slide, int slide_index);
@@ -92,20 +95,43 @@ struct IndicatorSections {
     std::span<const int> line_to_slide;
 };
 
-/**
- * Live indicator content: ``play``'s sections as
- * ``build_indicator_items_from_sections`` shows them, the section of
- * ``current_line`` active. When there are no sections or the current one is
- * unlabeled, returns a slide-number item - or nothing if
- * ``blank_if_unlabeled``. ``current_line < 0`` uses the first line on
- * ``slide_index``.
- */
+/// Where in a play a slide is: indices into ``IndicatorSections::codes``, -1
+/// for none. ``next`` always has a label; ``current`` may not.
+struct SectionCursor {
+    int current = -1;
+    int next = -1;
+
+    [[nodiscard]] bool operator==(const SectionCursor&) const noexcept = default;
+};
+
+/// The section of ``line`` (below 0: the first line on ``slide_index``) and the
+/// one after it. For Freeform, whose cursor steps through the lines of a slide,
+/// so the next section may already be on it.
+[[nodiscard]] SectionCursor section_at_line(const IndicatorSections& play, int line,
+                                            int slide_index);
+
+/// On a slide shown whole: the section it starts in, and the first one after
+/// all it shows.
+[[nodiscard]] SectionCursor section_on_slide(const IndicatorSections& play, int slide_index);
+
+/// What an indicator set to ``look`` shows at ``cursor``: the sections of
+/// ``codes`` it asks for, or the slide number. A section shown alone is active.
+/// ``look.fallback`` applies when the current section has no label and nothing
+/// else is left to show.
+[[nodiscard]] std::vector<IndicatorItem> indicator_items(std::span<const std::string> codes,
+                                                         SectionCursor cursor,
+                                                         const freeform::IndicatorLook& look,
+                                                         int slide_index,
+                                                         int slide_count);
+
+/// Live indicator content: ``indicator_items`` of ``play`` at
+/// ``section_at_line``.
 [[nodiscard]] std::vector<IndicatorItem> resolve_indicator_items(
     const IndicatorSections& play,
     int current_line,
     int slide_index,
     int slide_count,
-    bool blank_if_unlabeled);
+    const freeform::IndicatorLook& look = {});
 
 /// ``indicator_line`` as inline markup: ``<b>V1</b> <color=#808080>C1</color>``.
 [[nodiscard]] std::string format_indicator_markup(

@@ -454,6 +454,8 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"margin_right", 3.0},
         {"margin_bottom", 4.0},
         {"indicator_fallback", "blank"},
+        {"indicator_shows", "current_next"},
+        {"indicator_label", "name"},
         {"indicator_gap", 0.5},
         {"clock_24h", true},
         {"clock_seconds", true},

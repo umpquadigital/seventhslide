@@ -63,7 +63,9 @@ struct SceneFrameRequest {
     int slide_index = -1;
     SceneExtras extras;
     layout::ITextMeasurer* measurer = nullptr;
-    /// < 0 -> first line mapped to ``slide_index``. Freeform indicators follow this cue.
+    /// < 0 -> first line mapped to ``slide_index``. Freeform's indicators and
+    /// section tokens follow this cue, and so do the section tokens of an output
+    /// that shows none of the passage playing.
     int line_index = -1;
     /// The slide's build step: what is shown, and, with
     /// ``animate_step``, what plays on the way in. A step past a slide's
@@ -76,6 +78,9 @@ struct SceneFrameRequest {
     /// How the frame comes in, in place of what its theme or slide says, for
     /// the content and the background alike: a take's own transition.
     std::optional<model::Transition> transition;
+    /// Leave the section tokens in a theme's text boxes unfilled, so an item
+    /// converted to Freeform fills them as it plays (``document_from_build``).
+    bool keep_section_tokens = false;
 };
 
 [[nodiscard]] SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept;
@@ -85,7 +90,9 @@ struct SceneFrameRequest {
  *
  * Seeded empty for every built-in name, so a template line asking for something
  * the current item has not got (``{-authors}`` on a passage, ``{-songbooks}``
- * on a song with no songbook) drops that line. A songbook's token for a book
+ * on a song with no songbook) drops that line. The section tokens
+ * (``parse::k_section_tokens``) are the slide's, so they are empty here;
+ * ``build_scene_frame`` fills them. A songbook's token for a book
  * the song is not in is empty too (``layout::k_songbook_variables``).
  *
  * The per-song copyright toggle is *not* expressed here: it hides whole
@@ -114,6 +121,10 @@ struct UpcomingSource {
     model::Transition transition;
 };
 
+/// What an indicator element shows on a frame, for how it is set
+/// (``indicator_items``). Without one, indicators paint nothing.
+using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform::IndicatorLook&)>;
+
 /**
  * The theme's own canvas objects for one frame.
  *
@@ -139,7 +150,7 @@ struct UpcomingSource {
     int slide_index,
     int slide_count,
     const std::map<std::string, std::string>& tokens,
-    const std::vector<IndicatorItem>& indicator_items = {},
+    const IndicatorSource& indicators = {},
     bool skip_static_text = false,
     std::string_view suppress_id = {},
     const theme::ElementConditions& conditions = {},

@@ -5,6 +5,9 @@ import SeventhSlide
 SidebarSection {
     id: sec
     required property var side // SlideSidebar
+    /// An indicator that names verses, not only the slide's number.
+    readonly property bool showsVerses: sec.side.type === "indicator"
+                                        && sec.side.sel.indicator_shows !== "slide_number"
     visible: sec.side.textLike && sec.side.type !== "table"
     dialog: sec.side.dialog
     sectionId: "text"
@@ -195,6 +198,44 @@ SidebarSection {
     }
     SidebarRow {
         visible: sec.side.type === "indicator"
+        label: qsTr("Shows")
+        SidebarChoice {
+            objectName: "sideIndicatorShows"
+            dialog: sec.dialog
+            prop: "indicator_shows"
+            fieldWidth: 130
+            options: [
+                { value: "all", label: qsTr("All verses") },
+                { value: "current", label: qsTr("Current verse") },
+                { value: "next", label: qsTr("Next verse") },
+                { value: "current_next", label: qsTr("Current and next") },
+                { value: "remaining", label: qsTr("Current to last") },
+                { value: "slide_number", label: qsTr("Slide number") }
+            ]
+        }
+    }
+    SidebarRow {
+        visible: sec.showsVerses
+        label: qsTr("Written as")
+        SidebarChoice {
+            objectName: "sideIndicatorLabel"
+            dialog: sec.dialog
+            prop: "indicator_label"
+            fieldWidth: 130
+            options: [
+                { value: "code", label: qsTr("V1") },
+                { value: "name", label: qsTr("Verse 1") },
+                { value: "type", label: qsTr("Verse") },
+                { value: "letter", label: qsTr("V") },
+                { value: "number", label: qsTr("1") }
+            ]
+        }
+    }
+    SidebarRow {
+        // Unused by a theme set to All verses, which shows the whole order on
+        // every slide.
+        visible: sec.showsVerses
+                 && !(sec.dialog.isTheme && sec.side.sel.indicator_shows === "all")
         label: qsTr("With no verse")
         SidebarChoice {
             objectName: "sideIndicatorFallback"
@@ -207,7 +248,8 @@ SidebarSection {
         }
     }
     SidebarRow {
-        visible: sec.side.type === "indicator"
+        visible: sec.showsVerses && sec.side.sel.indicator_shows !== "current"
+                 && sec.side.sel.indicator_shows !== "next"
         label: qsTr("Gap")
         SidebarNumber {
             objectName: "sideIndicatorGap"

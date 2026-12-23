@@ -22,7 +22,9 @@ namespace seventhslide::layout {
 /// Built-in template token names. ``songbooks`` lists every book a song is
 /// in, with its number there ("Hymnal #45, Psalter #12"). ``key`` is the key
 /// the song is played in (``playing_key_text``), ``written-key`` the one its
-/// chords are written in, and ``capo`` the capo's fret, empty for none.
+/// chords are written in, and ``capo`` the capo's fret, empty for none. The
+/// last eight are the section tokens (``parse::k_section_tokens``), filled for
+/// each slide.
 inline constexpr std::string_view k_template_variables[] = {
     "song-title",
     "songbooks",
@@ -34,6 +36,14 @@ inline constexpr std::string_view k_template_variables[] = {
     "copyright",
     "ccli-number",
     "ccli-license",
+    "current-verse",
+    "current-verse-num",
+    "current-verse-type",
+    "current-verse-type-s",
+    "next-verse",
+    "next-verse-num",
+    "next-verse-type",
+    "next-verse-type-s",
 };
 
 /// Tokens of one songbook, which the token names after a colon:

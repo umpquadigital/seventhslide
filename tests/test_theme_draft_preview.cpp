@@ -872,3 +872,21 @@ TEST_CASE("The designer previews an upcoming lines box with the sample song",
     CHECK(element_text(draft_frame(style, "titles"), "te_title_next")
           == "Soon the heavens will open wide,\nChrist will come to claim His bride.");
 }
+
+TEST_CASE("The designer previews the verse tokens with its sample", "[theme][draft_preview]")
+{
+    auto text = th::title_text_element();
+    text.object.id = "te_verse";
+    text.object.text = "{current-verse}, {next-verse}";
+    auto indicator = th::indicator_element();
+    indicator.object.indicator_shows = seventhslide::canvas::IndicatorShows::Next;
+    const nlohmann::json style = designed({{"font_size", 40}},
+                                          {{ElementContext::Song, text},
+                                           {ElementContext::Bible, text},
+                                           {ElementContext::Titles, text},
+                                           {ElementContext::Titles, indicator}});
+    CHECK(element_text(draft_frame(style, "song"), "te_verse") == "Verse 1, Chorus 1");
+    CHECK(element_text(draft_frame(style, "bible"), "te_verse") == "Verse 6, Verse 8");
+    CHECK(element_text(draft_frame(style, "titles"), "te_verse") == "Title, Verse 1");
+    CHECK(element_text(draft_frame(style, "titles"), "te_indicator") == "V1");
+}
