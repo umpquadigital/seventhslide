@@ -5,6 +5,7 @@
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
+#include <seventhslide/util/find.hpp>
 
 #if defined(Q_OS_MACOS)
 #include "output_window_mac.hpp"
@@ -409,12 +410,7 @@ QString DeviceCatalog::bounds_string(const QScreen* screen)
     if (!screen) {
         return {};
     }
-    const QRect g = screen->geometry();
-    return QStringLiteral("%1,%2,%3,%4")
-        .arg(g.x())
-        .arg(g.y())
-        .arg(g.width())
-        .arg(g.height());
+    return bounds_text(screen->geometry());
 }
 
 QScreen* DeviceCatalog::screen_by_key(const QString& key)
@@ -522,22 +518,16 @@ QString DeviceCatalog::camera_label(const QString& device_path)
     if (device_path.isEmpty()) {
         return {};
     }
-    for (const auto& info : list_virtual_camera_devices()) {
-        if (info.path == device_path) {
-            return info.label;
-        }
-    }
-    return device_path;
+    const auto cameras = list_virtual_camera_devices();
+    const auto* camera = util::find_by(cameras, device_path, &VirtualCameraDeviceInfo::path);
+    return camera != nullptr ? camera->label : device_path;
 }
 
 QString DeviceCatalog::bmd_device_label(const QString& device_id)
 {
-    for (const auto& info : bmd_list_devices()) {
-        if (info.id == device_id) {
-            return info.label;
-        }
-    }
-    return {};
+    const auto cards = bmd_list_devices();
+    const auto* card = util::find_by(cards, device_id, &BmdDeviceInfo::id);
+    return card != nullptr ? card->label : QString();
 }
 
 DeviceCatalog::Snapshot& DeviceCatalog::snapshot() const
@@ -553,25 +543,16 @@ DeviceCatalog::Snapshot& DeviceCatalog::snapshot() const
 
 QString DeviceCatalog::bmd_label_for(const Destination& dest, Snapshot& devices) const
 {
-    QString device;
-    for (const auto& info : devices.bmd_devices()) {
-        if (info.id == dest.target_key) {
-            device = info.label;
-            break;
-        }
-    }
+    const auto* card = util::find_by(devices.bmd_devices(), dest.target_key, &BmdDeviceInfo::id);
+    QString device = card != nullptr ? card->label : QString();
     if (device.isEmpty()) {
         // Card unplugged, or a profile change took the sub-device away. Show
         // the name we last saw rather than an opaque handle.
         device = dest.label.isEmpty() ? dest.target_key : dest.label;
     }
-    QString mode;
-    for (const auto& m : devices.modes(dest.target_key)) {
-        if (m.key == dest.mode_key) {
-            mode = m.name;
-            break;
-        }
-    }
+    const auto* found =
+        util::find_by(devices.modes(dest.target_key), dest.mode_key, &BmdDisplayModeInfo::key);
+    const QString mode = found != nullptr ? found->name : QString();
     if (device.isEmpty()) {
         return mode;
     }
@@ -593,10 +574,9 @@ QString DeviceCatalog::target_label(const Destination& d) const
         if (d.target_key.isEmpty()) {
             return d.label;
         }
-        for (const auto& cam : snapshot().camera_devices()) {
-            if (cam.path == d.target_key) {
-                return cam.label;
-            }
+        if (const auto* camera = util::find_by(snapshot().camera_devices(), d.target_key,
+                                               &VirtualCameraDeviceInfo::path)) {
+            return camera->label;
         }
         return d.target_key;
     case DestinationKind::Srt:
@@ -623,27 +603,21 @@ bool DeviceCatalog::target_missing(const Destination& d) const
         return !d.target_key.isEmpty() && match_screen(d) == nullptr;
     case DestinationKind::Ndi:
         return !ndi_runtime_available() || d.target_key.trimmed().isEmpty();
-    case DestinationKind::Bmd: {
+    case DestinationKind::Bmd:
         // Two different "missing" causes, and the UI says different things
         // about them: no driver at all, versus a driver with no card.
-        const auto& cards = snapshot().bmd_devices();
         return !bmd_runtime_available() || d.target_key.isEmpty()
-               || std::none_of(cards.begin(), cards.end(), [&d](const BmdDeviceInfo& card) {
-                      return card.id == d.target_key;
-                  });
-    }
-    case DestinationKind::Vcam: {
+               || util::find_by(snapshot().bmd_devices(), d.target_key, &BmdDeviceInfo::id)
+                      == nullptr;
+    case DestinationKind::Vcam:
         if (d.target_key.isEmpty()) {
             return true;
         }
-        const auto& cams = snapshot().camera_devices();
-        const bool listed =
-            std::any_of(cams.begin(), cams.end(), [&d](const VirtualCameraDeviceInfo& cam) {
-                return cam.path == d.target_key;
-            });
         // Not in the snapshot: ask the device node directly (cheap when absent).
-        return !listed && !is_virtual_camera_device(d.target_key);
-    }
+        return util::find_by(snapshot().camera_devices(), d.target_key,
+                             &VirtualCameraDeviceInfo::path)
+                   == nullptr
+               && !is_virtual_camera_device(d.target_key);
     case DestinationKind::Srt:
         // Nothing to be plugged in: only FFmpeg's SRT can be missing.
         return !stream::srt_supported();
