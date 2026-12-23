@@ -1,6 +1,7 @@
 #include "seventhslide/fonts/font_file.hpp"
 
 #include "seventhslide/util/strings.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -119,19 +120,17 @@ struct Sfnt {
     return sfnt;
 }
 
-/// A Windows or Unicode name (UTF-16BE) as UTF-8, the basic plane only: font
-/// names have nothing beyond it.
+/// A Windows or Unicode name (UTF-16BE) as UTF-8.
 [[nodiscard]] std::string utf16be_to_utf8(std::string_view data)
 {
-    std::string out;
+    std::u16string units;
+    units.reserve(data.size() / 2);
     for (std::size_t i = 0; i + 1 < data.size(); i += 2) {
-        const auto cp = u16_at(data, i);
-        if (cp == 0 || (cp >= 0xd800 && cp <= 0xdfff)) {
-            continue;
+        if (const auto unit = u16_at(data, i); unit != 0) {
+            units.push_back(unit);
         }
-        util::append_utf8(out, cp);
     }
-    return out;
+    return util::utf8_of_utf16(units);
 }
 
 /// The value of a name record, and how much it is preferred; nullopt for an
