@@ -22,7 +22,6 @@
 #include <seventhslide/util/zip_writer.hpp>
 
 #include <QSignalSpy>
-#include <QTest>
 #include <QUrl>
 
 #include <cstdint>
@@ -36,10 +35,10 @@
 
 namespace fs = std::filesystem;
 
-using seventhslide::app::ExportController;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::read_file;
+using seventhslide::test::wait_for_export;
 using seventhslide::util::portable_file_name;
 using seventhslide::util::unique_file_name;
 using seventhslide::util::ZipWriter;
@@ -111,24 +110,6 @@ namespace {
         entries.emplace_back(name, std::move(bytes));
     }
     return entries;
-}
-
-/// Run the loop until export ``id`` reports; its result.
-[[nodiscard]] QVariantMap wait_for_export(ExportController& exporter, qint64 id)
-{
-    QVariantMap result;
-    bool done = false;
-    const auto connection = QObject::connect(&exporter, &ExportController::exportFinished,
-                                             [&](qint64 request, const QVariantMap& r) {
-                                                 if (request == id) {
-                                                     result = r;
-                                                     done = true;
-                                                 }
-                                             });
-    (void)QTest::qWaitFor([&] { return done; }, 60000);
-    QObject::disconnect(connection);
-    REQUIRE(done);
-    return result;
 }
 
 [[nodiscard]] QString url_of(const fs::path& path)

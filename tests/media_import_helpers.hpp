@@ -1,37 +1,48 @@
 #pragma once
 
-// Wait for a media import to report.
-//
-// MediaController::import_files copies off the GUI thread and
-// report through importFinished from the event loop, so a test runs the loop
-// until the request it started is over.
+// Wait for work a controller does off the GUI thread and reports from the
+// event loop, by the id of the request that began it.
 
+#include "export_controller.hpp"
 #include "media_controller.hpp"
+#include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QMetaMethod>
 #include <QObject>
-#include <QTest>
 #include <QVariantMap>
+
+#include <optional>
 
 namespace seventhslide::test {
 
-inline QVariantMap wait_for_import(app::MediaController& media, qint64 request_id)
+/// Run the event loop until ``signal`` of ``sender`` reports request ``id``, or
+/// ``ms`` pass, which fails the test: what it reported.
+template <class Result, class Sender, class Signal>
+[[nodiscard]] Result wait_for_reply(Sender& sender, Signal signal, qint64 id, int ms)
 {
-    QVariantMap result;
-    bool done = false;
-    const auto connection = QObject::connect(
-        &media, &app::MediaController::importFinished,
-        [&](qint64 id, const QVariantMap& r) {
-            if (id == request_id) {
-                result = r;
-                done = true;
-            }
-        });
-    (void)QTest::qWaitFor([&] { return done; }, 30000);
+    std::optional<Result> got;
+    const auto connection = QObject::connect(&sender, signal, [&](qint64 request, const Result& result) {
+        if (request == id) {
+            got = result;
+        }
+    });
+    (void)wait_until([&] { return got.has_value(); }, ms);
     QObject::disconnect(connection);
-    REQUIRE(done);
-    return result;
+    INFO("waited for " << QMetaMethod::fromSignal(signal).name().constData());
+    REQUIRE(got.has_value());
+    return *got;
+}
+
+inline QVariantMap wait_for_import(app::MediaController& media, qint64 id)
+{
+    return wait_for_reply<QVariantMap>(media, &app::MediaController::importFinished, id, 30000);
+}
+
+[[nodiscard]] inline QVariantMap wait_for_export(app::ExportController& exporter, qint64 id)
+{
+    return wait_for_reply<QVariantMap>(exporter, &app::ExportController::exportFinished, id, 60000);
 }
 
 }  // namespace seventhslide::test
