@@ -55,7 +55,7 @@ ScrollPage {
             DialogField {
                 implicitWidth: Style.fieldShortW
                 text: page.dialog.draftTimeText
-                placeholder: page.dialog.timeExample(11, 0)
+                placeholder: DateText.timeExample(11, 0)
                 onEdited: function (v) { page.dialog.draftTimeText = v }
             }
         }

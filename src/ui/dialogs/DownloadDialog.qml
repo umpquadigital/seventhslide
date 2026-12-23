@@ -47,13 +47,18 @@ AppDialog {
     /// session.download.downloadFinished.
     signal started(var requestId)
 
-    /// Open empty, getting the sound alone when ``audio`` (from Audio).
-    function openDialog(audio) {
-        root.url = ""
+    /// Forget what was looked up, and what went wrong.
+    function forget() {
         root.info = null
         root.error = ""
         root.missing = false
         root.updateSuggested = false
+    }
+
+    /// Open empty, getting the sound alone when ``audio`` (from Audio).
+    function openDialog(audio) {
+        root.url = ""
+        root.forget()
         root.looking = false
         root.installing = false
         root.lookupId = -1
@@ -67,10 +72,7 @@ AppDialog {
     function lookUp() {
         if (!root.session || !root.url.trim().length || root.looking)
             return
-        root.info = null
-        root.error = ""
-        root.missing = false
-        root.updateSuggested = false
+        root.forget()
         root.looking = true
         root.lookupId = root.session.download.lookupUrl(root.url)
     }
@@ -156,10 +158,7 @@ AppDialog {
             onEdited: function (v) {
                 root.url = v
                 // A different link: what was looked up is not its.
-                root.info = null
-                root.error = ""
-                root.missing = false
-                root.updateSuggested = false
+                root.forget()
             }
             onSubmitted: root.lookUp()
         }

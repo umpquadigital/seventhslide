@@ -23,10 +23,6 @@ QtObject {
     readonly property var draftDate: DateText.dateOf(state.draftDay, state.draftMonth, state.draftYear)
     /// Whether any of the date's fields has something in it.
     readonly property bool dateTyped: (state.draftDay + state.draftMonth + state.draftYear).trim().length > 0
-    /// The order of the date's fields, "MDY", "DMY" or "YMD", and what shows
-    /// between them: the app's locale's short date (en_US: MM / DD / YYYY).
-    readonly property string dateOrder: DateText.dateOrder
-    readonly property string dateSeparator: DateText.dateSeparator
     /// The time as typed: "7:30 PM", "1930"...
     property string draftTimeText: ""
     property var draftTags: []
@@ -50,9 +46,6 @@ QtObject {
             || state.draftTimeText !== state.saved.timeLabel
             || JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags)
     }
-
-    /// A time's example, as the locale writes one.
-    function timeExample(h, min) { return DateText.timeExample(h, min) }
 
     function setDatePart(part, text) {
         if (part === "D")
@@ -95,8 +88,8 @@ QtObject {
             if (parts.some(function (p) { return !String(p).trim().length }))
                 return { error: qsTr("Type the service’s day, month and year, or leave all three empty.") }
             return { error: qsTr("“%1” is not a date.").arg(DateText.typedDate(state.draftDay, state.draftMonth,
-                                                                              state.draftYear, state.dateOrder,
-                                                                              state.dateSeparator)) }
+                                                                              state.draftYear, DateText.dateOrder,
+                                                                              DateText.dateSeparator)) }
         }
         // The time as it opened is the locale's label of the stored one, which
         // the parser need not read ("오전 11:00"): left as it was, it is that.

@@ -160,7 +160,6 @@ QtObject {
         if (id < 0)
             return
         state.selectedId = id
-        state.reported("")
         state.session.closeProgram()
         state.created(id)
     }
