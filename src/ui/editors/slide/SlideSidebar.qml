@@ -170,6 +170,10 @@ Item {
                 side: side
             }
 
+            SidebarClockSection {
+                side: side
+            }
+
             SidebarFillSection {
                 side: side
             }

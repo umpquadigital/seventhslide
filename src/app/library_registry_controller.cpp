@@ -248,6 +248,7 @@ try {
              "from %1"));
     clear(library_.audio_mix_store(),
           tr("The library was removed, but its Audio Mixer levels could not be cleared from %1"));
+    emit libraryRemoved(id);
     emit librariesChanged();
     return {};
 } catch (const std::exception& ex) {

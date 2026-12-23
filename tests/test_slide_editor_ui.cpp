@@ -18,9 +18,11 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
+#include "timers_controller.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
@@ -363,6 +365,43 @@ TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-ed
     CHECK(w.control("sideTextCase")->property("visible").toBool());
     w.pick("sideTextCase", QStringLiteral("lower"));
     CHECK(w.selection().value(QStringLiteral("text_case")).toString() == QStringLiteral("lower"));
+}
+
+TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "[ui][slide-editor][timers]")
+{
+    EditorWindow w;
+    w.facade.library()->createService(QStringLiteral("Sabbath"));
+    seventhslide::model::Timer doors{.name = "Doors", .length_s = 600};
+    (void)seventhslide::db::TimerRepository(*w.facade.open_library().database()).create(doors);
+    w.facade.timers()->refresh();
+    w.open_freeform("Card");
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
+    const auto visible = [&](const char* name) { return w.control(name)->property("visible").toBool(); };
+    const auto selected = [&](const char* key) { return w.selection().value(QLatin1StringView(key)).toString(); };
+    CHECK(w.shown("sideClockMode").toString() == QStringLiteral("wall_clock"));
+    CHECK(visible("sideClock24h"));
+    CHECK_FALSE(visible("sideClockTimer"));
+
+    w.pick("sideClockMode", QStringLiteral("timer"));
+    CHECK_FALSE(visible("sideClock24h"));
+    CHECK(visible("sideClockTimer"));
+    CHECK(w.shown("sideClockTimer").toString() == QStringLiteral("service_start"));
+    CHECK(visible("sideClockAtEnd"));
+    CHECK(w.shown("sideClockAtEnd").toString() == QStringLiteral("stop"));
+    w.pick("sideClockAtEnd", QStringLiteral("keep_counting"));
+    CHECK(selected("clock_at_end") == QStringLiteral("keep_counting"));
+    w.swatch("sideClockOverColor", "#0000ff");
+    CHECK(selected("clock_over_color") == QStringLiteral("#0000ff"));
+
+    // What it does at the end is the clock's, whichever timer it follows.
+    w.pick("sideClockTimer", QStringLiteral("library/Doors"));
+    CHECK(selected("clock_follows") == QStringLiteral("library"));
+    CHECK(selected("clock_timer_name") == QStringLiteral("Doors"));
+    CHECK(w.shown("sideClockTimer").toString() == QStringLiteral("library/Doors"));
+    CHECK(visible("sideClockAtEnd"));
+    CHECK(visible("sideClockOverColor"));
+    CHECK(w.objects()->clockText(w.selection()) == QStringLiteral("10:00"));
 }
 
 TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as the output does",

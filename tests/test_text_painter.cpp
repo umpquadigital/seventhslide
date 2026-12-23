@@ -30,6 +30,10 @@
 #include <functional>
 #include <cmath>
 #include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
 using seventhslide::layout::parse_chord_line;
 using seventhslide::model::RichLine;
@@ -704,6 +708,110 @@ TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
 
     REQUIRE(any_ink_in(img, 10, 10, 120, 50));
     REQUIRE_FALSE(any_ink_in(img, 200, 200, 390, 290));
+}
+
+namespace {
+
+/// Timers that read the same whatever clock asks.
+class OneReading final : public seventhslide::scene::ClockTimers {
+public:
+    explicit OneReading(std::optional<seventhslide::scene::ClockReading> reading) : reading_(std::move(reading)) {}
+    [[nodiscard]] std::optional<seventhslide::scene::ClockReading>
+    read_clock(const seventhslide::canvas::ClockTimer& /*timer*/, std::int64_t /*now_ms*/) const override
+    {
+        return reading_;
+    }
+
+private:
+    std::optional<seventhslide::scene::ClockReading> reading_;
+};
+
+/// A frame with one clock that follows a timer, on a box of its own color.
+[[nodiscard]] SceneFrame timer_frame(std::shared_ptr<const seventhslide::scene::ClockTimers> timers)
+{
+    SceneFrame frame;
+    frame.mode = SceneMode::Freeform;
+    frame.canvas_width = 400;
+    frame.canvas_height = 300;
+    seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
+    clk.x = 10;
+    clk.y = 10;
+    clk.w = 200;
+    clk.h = 60;
+    clk.font_size = 40;
+    clk.font_family = "Liberation Sans";
+    clk.font_color = "#ffffff";
+    clk.fill.color = "#202020";
+    clk.clock_mode = seventhslide::canvas::ClockMode::Timer;
+    clk.clock_timer.over_color = "#ff0000";
+    SceneObject so;
+    so.object = clk;
+    frame.objects.push_back(std::move(so));
+    frame.clock_timers = std::move(timers);
+    return frame;
+}
+
+}  // namespace
+
+TEST_CASE("A clock paints its timer, in overtime in a color of its own", "[render][timers]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::scene::ClockReading;
+    const auto paint = [](std::optional<ClockReading> reading) {
+        return render_scene_frame_image(timer_frame(std::make_shared<OneReading>(std::move(reading))), 400, 300);
+    };
+    const auto has = [](const QImage& img, QRgb color) {
+        for (int y = 0; y < img.height(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                if ((img.pixel(x, y) & 0xffffffU) == (color & 0xffffffU)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const auto normal = paint(ClockReading{.text = "1:00"});
+    REQUIRE(has(normal, qRgb(0x20, 0x20, 0x20)));
+    CHECK(has(normal, qRgb(255, 255, 255)));
+    CHECK(paint(ClockReading{.text = "2:47"}) != normal);
+
+    const auto over = paint(ClockReading{.text = "-0:45", .over = true});
+    CHECK(has(over, qRgb(255, 0, 0)));
+    CHECK_FALSE(has(over, qRgb(255, 255, 255)));
+
+    // Gone, its box with it.
+    CHECK_FALSE(has(paint(std::nullopt), qRgb(0x20, 0x20, 0x20)));
+
+    // A design has no timers: a sample to place.
+    CHECK(render_scene_frame_image(timer_frame(nullptr), 400, 300)
+          == paint(ClockReading{.text = std::string(seventhslide::scene::k_sample_timer_text)}));
+}
+
+TEST_CASE("The next change of a frame's clocks is the soonest of them", "[render][timers]")
+{
+    using seventhslide::render::next_clock_change_ms;
+    using seventhslide::scene::ClockReading;
+    const QDateTime now(QDate(2026, 12, 20), QTime(10, 0, 0, 400));
+    CHECK_FALSE(next_clock_change_ms(SceneFrame{}, now));
+
+    const auto running = std::make_shared<OneReading>(ClockReading{.text = "1:00", .changes_in_ms = 250});
+    auto frame = timer_frame(running);
+    CHECK(next_clock_change_ms(frame, now) == 250);
+    // One standing still, or gone, is looked at each second.
+    frame.clock_timers = std::make_shared<OneReading>(ClockReading{.text = "1:00"});
+    CHECK(next_clock_change_ms(frame, now) == 1000);
+    frame.clock_timers = std::make_shared<OneReading>(std::nullopt);
+    CHECK(next_clock_change_ms(frame, now) == 1000);
+
+    // With a time of day beside it, and under a stack above.
+    auto time = frame.objects.front();
+    time.object->clock_mode = seventhslide::canvas::ClockMode::WallClock;
+    frame.objects.push_back(time);
+    CHECK(next_clock_change_ms(frame, now) == 600);
+    SceneFrame above;
+    above.stacked_below.push_back(seventhslide::scene::share_frame(timer_frame(running)));
+    above.stacked_below.push_back(seventhslide::scene::share_frame(std::move(frame)));
+    CHECK(next_clock_change_ms(above, now) == 250);
 }
 
 TEST_CASE("clock objects honour bold and italic", "[render]")

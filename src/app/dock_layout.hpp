@@ -226,8 +226,8 @@ public:
     Q_INVOKABLE void setHorizontal(const QString& id, bool horizontal);
     Q_INVOKABLE void resizeLine(const QString& path, int before, int after, int beforePx,
                                 int totalPx);
-    /// Every panel back in its default place, shown and vertical, at the
-    /// default sizes.
+    /// Every panel back in its default place, vertical and at the default sizes:
+    /// shown, but for the Timers.
     Q_INVOKABLE void reset();
 
 signals:

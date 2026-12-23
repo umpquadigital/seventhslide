@@ -34,7 +34,8 @@ void paint_image_media(QPainter& painter,
 /// Paint the whole object stack (design px), back to front in the frame's
 /// ``scene::paint_order``. Text, image, shape and clock objects all paint
 /// here - a theme's elements and a Freeform deck's alike.
-/// ``ctx.now`` and ``ctx.video_clock`` only reach clock objects.
+/// ``ctx.now``, ``ctx.video_clock`` and ``ctx.clock_timers`` only reach clock
+/// objects.
 /// Each object is one element of ``ctx.rasters``. As the frame is once its
 /// builds have played (an object going by an exit is gone), or with
 /// ``builds_at_ms``, each object with builds as they have it that far into

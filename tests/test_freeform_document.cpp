@@ -364,6 +364,15 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
     clock.clock_mode = cv::ClockMode::Countdown;
     seventhslide::freeform::to_json(j, clock);
     CHECK(j.at("clock_mode") == "countdown");
+    CHECK_FALSE(j.contains("clock_timer"));
+    seventhslide::freeform::from_json(j, read);
+    CHECK(read == clock);
+
+    clock.clock_mode = cv::ClockMode::Timer;
+    clock.clock_timer = {.follows = cv::ClockFollows::Service, .name = "Sermon", .at_end = cv::ClockEnd::Hide,
+                         .over_color = "#0000ff"};
+    seventhslide::freeform::to_json(j, clock);
+    CHECK(j.at("clock_mode") == "timer");
     seventhslide::freeform::from_json(j, read);
     CHECK(read == clock);
 }

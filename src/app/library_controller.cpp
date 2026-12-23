@@ -11,8 +11,11 @@
 #include "local_file_path.hpp"
 #include "service_rows.hpp"
 #include "song_editor_fields.hpp"
+#include "timer_fields.hpp"
 
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/db/timer_names.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/parse/song_import.hpp>
@@ -510,6 +513,21 @@ try {
         themes = map.isValid() && !map.isNull() ? theme::service_themes_from_json(to_json(map))
                                                 : theme::OutputThemeMap{};
     }
+    std::optional<std::vector<model::Timer>> timers;
+    std::vector<std::string> timers_removed;
+    if (has("timers")) {
+        const auto said = value("timers").toMap();
+        timers.emplace();
+        for (const auto& fields : said.value(QStringLiteral("kept")).toList()) {
+            timers->push_back(timer_from_fields(fields.toMap()));
+            if (timers->back().name.empty()) {
+                return refusal::name_required();
+            }
+        }
+        for (const auto& uid : said.value(QStringLiteral("removed")).toStringList()) {
+            timers_removed.push_back(uid.toStdString());
+        }
+    }
 
     {
         // Looked for with the library held for writing: one another
@@ -533,6 +551,14 @@ try {
         if (themes) {
             service_repo_->set_service_theme_map(service_id, themes->to_json());
         }
+        if (timers) {
+            db::TimerRepository repo(*db_);
+            repo.save_service(service_id, *timers, timers_removed);
+            // One of them may have come from another computer meanwhile.
+            if (const auto shared = db::shared_timer_name(repo.list(service_id)); !shared.empty()) {
+                return timer_name_taken(QString::fromStdString(shared));
+            }
+        }
         tx.commit();
     }
 
@@ -541,6 +567,12 @@ try {
     }
     if (name || fades || themes) {
         emit serviceChanged(service_id);
+    }
+    if (at) {
+        emit serviceDateChanged(service_id);
+    }
+    if (timers) {
+        emit timersChanged();
     }
     return {};
 } catch (const std::exception& ex) {
@@ -571,8 +603,7 @@ try {
     if (!svc) {
         return {};
     }
-    const QDateTime at = QDateTime::fromString(QString::fromStdString(svc->service_at),
-                                               QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    const QDateTime at = db::service_date(svc->service_at);
     QStringList tags;
     for (const auto& t : svc->tags) {
         tags.push_back(QString::fromStdString(t));

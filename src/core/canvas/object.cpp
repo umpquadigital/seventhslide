@@ -38,6 +38,7 @@ constexpr Named<IndicatorShows> k_indicator_shows[] = {
 constexpr Named<ClockMode> k_clock_modes[] = {
     {ClockMode::WallClock, "wall_clock"},
     {ClockMode::Countdown, "countdown"},
+    {ClockMode::Timer, "timer"},
 };
 
 void write_typeface(nlohmann::json& j, const BoxType& t)
@@ -87,6 +88,16 @@ std::string_view to_string(ObjectType type) noexcept
 ObjectType object_type_from_string(std::string_view s) noexcept
 {
     return value_of(k_object_types, s);
+}
+
+std::string_view to_string(ClockMode mode) noexcept
+{
+    return name_of(k_clock_modes, mode);
+}
+
+ClockMode clock_mode_from_string(std::string_view name) noexcept
+{
+    return value_of(k_clock_modes, name);
 }
 
 bool paints_frame(const Object& obj) noexcept
@@ -439,7 +450,10 @@ void to_json(nlohmann::json& j, const Object& v)
         j["clock_24h"] = v.clock_24h;
         j["clock_seconds"] = v.clock_seconds;
         if (v.clock_mode != ClockMode::WallClock) {
-            j["clock_mode"] = std::string(name_of(k_clock_modes, v.clock_mode));
+            j["clock_mode"] = std::string(to_string(v.clock_mode));
+        }
+        if (v.clock_timer != ClockTimer{}) {
+            j["clock_timer"] = v.clock_timer;
         }
         break;
     case ObjectType::Image:
@@ -637,6 +651,9 @@ void from_json(const nlohmann::json& j, Object& v)
     v.clock_24h = bool_or(j, "clock_24h", false);
     v.clock_seconds = bool_or(j, "clock_seconds", false);
     v.clock_mode = enum_or(j, "clock_mode", k_clock_modes, ClockMode::WallClock);
+    if (const auto* timer = json::find(j, "clock_timer"); timer != nullptr && timer->is_object()) {
+        v.clock_timer = timer->get<ClockTimer>();
+    }
     if (const auto* tr = json::find(j, "transition")) {
         v.transition = model::optional_transition_from_json(*tr).value_or(model::Transition{});
     }

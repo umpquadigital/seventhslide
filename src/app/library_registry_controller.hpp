@@ -88,6 +88,9 @@ public:
 
 signals:
     void librariesChanged();
+    /// Library ``id`` is off the list: whoever keeps anything for it on this
+    /// computer forgets it.
+    void libraryRemoved(const QString& id);
     /// Opening another library changes the profile set; the facade relays
     /// this to the profile controller.
     void profilesChanged();

@@ -5,7 +5,9 @@
 #include "refusals.hpp"
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
+#include "timers_controller.hpp"
 
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -17,6 +19,7 @@
 #include <QVariantMap>
 
 #include <utility>
+#include <vector>
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::SlideEditSession;
@@ -176,7 +179,8 @@ TEST_CASE("SessionFacade exposes the slide editor as session.slideEdit, split fo
     require_properties_notify(edit, {"documentChanged"});
     // canvasObjectsChanged follows each documentChanged, once the list is rebuilt.
     require_properties_notify(edit->objects(), {"documentChanged", "selectionChanged",
-                                                "clipboardChanged", "canvasObjectsChanged"});
+                                                "clipboardChanged", "canvasObjectsChanged",
+                                                "clockTimersChanged"});
     for (const QObject* child : {static_cast<QObject*>(edit->slides()),
                                  static_cast<QObject*>(edit->cues()),
                                  static_cast<QObject*>(edit->fields()),
@@ -814,6 +818,60 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
         CHECK(undone.style == direct.style);
         CHECK(undone == direct);
     }
+}
+
+TEST_CASE("A clock is offered every timer by name, and follows one in one step", "[app][slide-edit][timers]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto first = facade.library()->createService(QStringLiteral("Sabbath"));
+    const auto second = facade.library()->createService(QStringLiteral("Vespers"));
+    seventhslide::db::TimerRepository timers(*facade.open_library().database());
+    std::vector<seventhslide::model::Timer> made{{.service_id = first, .name = "Sermon"},
+                                                 {.service_id = second, .name = "sermon"},
+                                                 {.name = "Sermon"},
+                                                 {.name = "Break"}};
+    for (auto& timer : made) {
+        (void)timers.create(timer);
+    }
+    facade.timers()->refresh();
+
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+    auto* objects = edit->objects();
+    REQUIRE(objects->insert(QStringLiteral("clock")).isEmpty());
+    REQUIRE(objects->setSelectedProperty(QStringLiteral("clock_mode"), QStringLiteral("timer")).isEmpty());
+    const auto offered = [&] {
+        QStringList out;
+        for (const auto& timer : objects->clockTimers()) {
+            out << timer.toMap().value(QStringLiteral("value")).toString();
+        }
+        return out;
+    };
+    const auto all = offered();
+    // One name, however many services have a timer called that.
+    CHECK(all.size() == 4);
+    CHECK(all.front() == QStringLiteral("service_start"));
+    CHECK(all.contains(QStringLiteral("library/Sermon")));
+    CHECK(all.contains(QStringLiteral("library/Break")));
+    CHECK(all.filter(QStringLiteral("service/"), Qt::CaseInsensitive).size() == 1);
+
+    QSignalSpy changed(objects, &seventhslide::app::SlideObjectsSession::clockTimersChanged);
+    REQUIRE(objects->followTimer(QStringLiteral("library/Break")).isEmpty());
+    CHECK(changed.count() >= 1);
+    CHECK(objects->clockTimer() == QStringLiteral("library/Break"));
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(objects->clockTimer() == QStringLiteral("service_start"));
+    CHECK(objects->selection().value(QStringLiteral("clock_timer_name")).toString().isEmpty());
+    REQUIRE(edit->redo().isEmpty());
+    CHECK(objects->clockTimer() == QStringLiteral("library/Break"));
+
+    // One called something else since is still said, not silently another.
+    REQUIRE(objects->followTimer(QStringLiteral("service/Welcome")).isEmpty());
+    CHECK(offered().size() == 5);
+    CHECK(offered().contains(QStringLiteral("service/Welcome")));
+    CHECK(objects->clockText(objects->selection()) == QStringLiteral("5:00"));
 }
 
 TEST_CASE("The slide editor's ribbon takes its effects and limits from the session",

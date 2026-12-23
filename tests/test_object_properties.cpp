@@ -459,6 +459,11 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"indicator_gap", 0.5},
         {"clock_24h", true},
         {"clock_seconds", true},
+        {"clock_mode", "timer"},
+        {"clock_follows", "service"},
+        {"clock_timer_name", "Sermon"},
+        {"clock_at_end", "keep_counting"},
+        {"clock_over_color", "#0000ff"},
         {"upcoming_color", "#606060"},
         {"upcoming_font_size", 36},
     };
@@ -489,6 +494,19 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         REQUIRE(set_element_property(again, name, value));
         CHECK(again == el);
     }
+}
+
+TEST_CASE("Only a theme's video countdown counts a video down", "[freeform][properties]")
+{
+    Object clock;
+    clock.type = ObjectType::Clock;
+    CHECK_FALSE(set_object_property(clock, "clock_mode", "countdown"));
+    CHECK_FALSE(set_object_property(clock, "clock_mode", "stopwatch"));
+    CHECK_FALSE(set_object_property(clock, "clock_follows", "nothing"));
+    CHECK(clock.clock_mode == seventhslide::canvas::ClockMode::WallClock);
+
+    clock.clock_mode = seventhslide::canvas::ClockMode::Countdown;
+    CHECK(set_object_property(clock, "clock_mode", "countdown"));
 }
 
 TEST_CASE("properties read as they paint, geometry in whole pixels", "[freeform][properties]")

@@ -43,7 +43,7 @@ QString count_of(std::string_view kind, int n)
         std::string_view kind;
         const char* counted;
     };
-    static constexpr std::array<Noun, 14> k_nouns{{
+    static constexpr std::array<Noun, 15> k_nouns{{
         {"song", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln song(s)")},
         {"service", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln service(s)")},
         {"freeform", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln Freeform item(s)")},
@@ -57,6 +57,7 @@ QString count_of(std::string_view kind, int n)
         {"output", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln output(s)")},
         {"style_profile", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln style profile(s)")},
         {"program", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln signage program(s)")},
+        {"timer", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln timer(s)")},
         {"", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln item(s)")},
     }};
     const auto* noun = &k_nouns.back();
@@ -72,7 +73,7 @@ QString count_of(std::string_view kind, int n)
 /// The glyph a record of ``kind`` is drawn with (``glyphs.cpp``).
 QString glyph_of(std::string_view kind)
 {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 13> k_glyphs{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 14> k_glyphs{{
         {"song", "song"},
         {"service", "list"},
         {"freeform", "freeform"},
@@ -86,6 +87,7 @@ QString glyph_of(std::string_view kind)
         {"output", "display"},
         {"style_profile", "themes"},
         {"program", "tv"},
+        {"timer", "timer"},
     }};
     for (const auto& [k, glyph] : k_glyphs) {
         if (k == kind) {
@@ -118,8 +120,15 @@ QString field_words(std::string_view kind, std::string_view field)
     }
     if (kind == "service") {
         if (field == "items") return say("items");
+        if (field == "timers") return say("timers");
         if (field == "service_at") return say("date");
         if (field == "theme_map") return say("theme");
+    }
+    if (kind == "timer") {
+        if (field == "kind") return say("type");
+        if (field == "length_s") return say("length");
+        if (field == "limit_s") return say("limit");
+        if (field == "time_of_day_s") return say("time");
     }
     if (kind == "program") {
         if (field == "outputs") return say("outputs");

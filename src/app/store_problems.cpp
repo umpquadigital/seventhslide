@@ -82,6 +82,19 @@ std::optional<QString> store_problem_to_tell(const library::AudioMixStore& store
                                   "saved until the file can be read or is moved aside."));
 }
 
+std::optional<QString> store_problem_to_tell(const library::TimerRunStore& store)
+{
+    return tell(store.store_file(),
+                QT_TRANSLATE_NOOP("StoreProblem",
+                                  "The file that keeps how this computer's timers run, %1, is "
+                                  "damaged. It is left as it is, and running timers are lost when "
+                                  "SeventhSlide closes until the file is put right or moved aside."),
+                QT_TRANSLATE_NOOP("StoreProblem",
+                                  "The file that keeps how this computer's timers run, %1, cannot be "
+                                  "read. It is left as it is, and running timers are lost when "
+                                  "SeventhSlide closes until the file can be read or is moved aside."));
+}
+
 std::optional<QString> store_problem_to_tell(const library::MachineStore& store)
 {
     if (!take(store.store_file())) {

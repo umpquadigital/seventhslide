@@ -206,8 +206,8 @@ Window {
             anchors.fill: parent
             spacing: 0
 
-            // The Controller, with the Service, Library, Outputs and Audio
-            // Mixer panels docked round it.
+            // The Controller, with the Service, Library, Outputs, Audio Mixer
+            // and Timers panels docked round it.
             DockArea {
                 id: dock
                 Layout.fillWidth: true
@@ -299,6 +299,19 @@ Window {
                         session: root.session
                         show: root.show
                         onFailed: message => operationErrorDialog.ask(message)
+                    }
+                }
+
+                DockPanel {
+                    area: dock
+                    dockId: "timers"
+                    title: qsTr("Timers")
+
+                    TimersPanel {
+                        anchors.fill: parent
+                        session: root.session
+                        onServiceTimersRequested: servicePanel.serviceSettings().openDialog("timers")
+                        onGlobalTimersRequested: root.settings().openPage("timers")
                     }
                 }
             }

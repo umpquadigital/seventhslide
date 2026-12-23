@@ -15,6 +15,7 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/editions_in.hpp>
 #include <seventhslide/model/content.hpp>
@@ -24,6 +25,7 @@
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/render/text_painter.hpp>
 #include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/program.hpp>
@@ -421,6 +423,43 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 2"; }, 20000));
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 3"; }, 20000));
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 1"; }, 20000));
+}
+
+TEST_CASE("A clock that follows a timer shows nothing on a machine, which has none", "[signage][machine][send]")
+{
+    seventhslide::test::ensure_qt_application();
+    Screens screens;
+    OnNetwork net(&screens.player);
+    const auto display = seventhslide::test::first_display_key(screens.host);
+    auto program = seventhslide::signage::new_program("Lobby", "UTC");
+    auto slide = seventhslide::freeform::make_document("Doors", {program.outputs.front().id});
+    seventhslide::freeform::Object clock;
+    clock.type = seventhslide::freeform::ObjectType::Clock;
+    clock.w = 400;
+    clock.h = 100;
+    clock.clock_mode = seventhslide::canvas::ClockMode::Timer;
+    clock.clock_timer = {.follows = seventhslide::canvas::ClockFollows::Library, .name = "Doors"};
+    clock.font_family.clear();  // the tests ship no font, and a named one would keep it off
+    slide.decks[0].slides[0].objects.push_back(clock);
+    seventhslide::model::SignageEntry entry;
+    entry.item_type = "freeform";
+    entry.data = {{"title", "Doors"}, {"document", slide.to_json()}};
+    entry.speed_ms = 10000;
+    program.entries = {entry};
+    const auto made = program_of(net, net.id(), program, display);
+    CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
+
+    const seventhslide::scene::SceneFrame* frame = nullptr;
+    REQUIRE(seventhslide::test::wait_until(
+        [&] {
+            auto* window = screens.host.window(QString::fromStdString(made.second));
+            frame = window != nullptr ? window->presenter()->current_frame() : nullptr;
+            return frame != nullptr && !frame->objects.empty();
+        },
+        20000));
+    REQUIRE(frame->objects.front().object);
+    CHECK_FALSE(seventhslide::render::clock_face(*frame->objects.front().object,
+                                                 {.clock_timers = frame->clock_timers.get()}));
 }
 
 TEST_CASE("A song copied into a program plays on a machine with the program's theme its chip names",

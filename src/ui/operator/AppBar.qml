@@ -158,7 +158,8 @@ Rectangle {
         { id: "service", label: qsTr("Service") },
         { id: "library", label: qsTr("Library") },
         { id: "outputs", label: qsTr("Outputs"), orientable: true },
-        { id: "mixer", label: qsTr("Audio Mixer"), orientable: true }
+        { id: "mixer", label: qsTr("Audio Mixer"), orientable: true },
+        { id: "timers", label: qsTr("Timers") }
     ]
 
     implicitHeight: Style.appBarH

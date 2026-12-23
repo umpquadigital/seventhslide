@@ -12,6 +12,8 @@
 
 #include <map>
 #include <span>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -147,5 +149,14 @@ struct SectionCursor {
                                                int second,
                                                bool clock_24h,
                                                bool clock_seconds);
+
+/// A timer's time: ``4:05``, ``1:04:05`` from an hour up, ``-0:45`` in
+/// overtime.
+[[nodiscard]] std::string format_timer(std::int64_t seconds);
+
+/// The seconds of a length of time as people type one: minutes ("30"),
+/// "4:05" or "1:04:05". None for anything else, or one longer than a timer
+/// counts (``model::k_timer_max_length_s``).
+[[nodiscard]] std::optional<int> parse_timer(std::string_view text);
 
 }  // namespace seventhslide::scene

@@ -1,9 +1,9 @@
 #pragma once
 
 // What the operator is told when a file this computer keeps for itself (the
-// destinations, the console, the Audio Mixer's levels, its settings, the
-// addresses typed for other computers) is there but cannot be read, or is
-// damaged.
+// destinations, the console, the Audio Mixer's levels, how its timers run, its
+// settings, the addresses typed for other computers) is there but cannot be
+// read, or is damaged.
 //
 // Such a file is never written over (library::JsonStoreFile), so what it
 // holds is not lost; but nothing changed meanwhile is saved, and the operator
@@ -14,12 +14,14 @@
 // Translated in a context of their own, "StoreProblem", as they belong to no
 // one class.
 //
-// Seam: Qt Core. Call on the GUI thread, which the stores belong to.
+// Seam: Qt Core. Call on the thread the store is used on: the GUI thread, but
+// for the timers' (TimersController).
 
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
 #include <seventhslide/library/destination_store.hpp>
 #include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/library/timer_run_store.hpp>
 #include <seventhslide/link/reach.hpp>
 
 #include <QString>
@@ -36,6 +38,7 @@ namespace seventhslide::app {
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::DestinationStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::ConsoleStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::AudioMixStore& store);
+[[nodiscard]] std::optional<QString> store_problem_to_tell(const library::TimerRunStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::MachineStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const link::Reach& reach);
 

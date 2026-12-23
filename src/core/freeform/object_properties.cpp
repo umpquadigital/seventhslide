@@ -776,6 +776,35 @@ constexpr std::array k_properties = {
                                        k_indicator_gap_range),
     flag_row<&Object::clock_24h>("clock_24h"),
     flag_row<&Object::clock_seconds>("clock_seconds"),
+    Property{"clock_mode",
+             [](const Property&, Object& o, const json& v) {
+                 const auto mode = pv::named(
+                     v, [](std::string_view s) { return canvas::clock_mode_from_string(s); },
+                     [](canvas::ClockMode m) { return canvas::to_string(m); });
+                 // A video's countdown is a theme's element of its own.
+                 if (!mode || (*mode == canvas::ClockMode::Countdown && o.clock_mode != *mode)) {
+                     return EditResult::fail("invalid clock");
+                 }
+                 o.clock_mode = *mode;
+                 return EditResult::success();
+             },
+             read_name<&Object::clock_mode>},
+    // The timer a clock follows, and what it does once time runs out.
+    enum_row<&canvas::clock_follows_from_string, &Object::clock_timer, &canvas::ClockTimer::follows>(
+        "clock_follows", "invalid timer"),
+    Property{"clock_timer_name",
+             [](const Property&, Object& o, const json& v) {
+                 auto s = pv::text(v);
+                 if (!s) {
+                     return EditResult::fail("expected a timer's name");
+                 }
+                 o.clock_timer.name = std::move(*s);
+                 return EditResult::success();
+             },
+             read_member<&Object::clock_timer, &canvas::ClockTimer::name>},
+    enum_row<&canvas::clock_end_from_string, &Object::clock_timer, &canvas::ClockTimer::at_end>(
+        "clock_at_end", "invalid end"),
+    color_row<&Object::clock_timer, &canvas::ClockTimer::over_color>("clock_over_color"),
     reading(color_row<&Object::upcoming_color>("upcoming_color"),
             [](const Seen& s) -> json {
                 return s.obj.upcoming_color.empty() ? std::string(k_default_upcoming_color)

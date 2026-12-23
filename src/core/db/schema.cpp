@@ -299,6 +299,23 @@ CREATE TABLE service_items (
     db.exec("CREATE INDEX idx_service_items_service ON service_items(service_id)");
     db.exec("CREATE INDEX idx_service_items_type ON service_items(item_type)");
 
+    // The library's own timers have no service.
+    db.exec(R"SQL(
+CREATE TABLE timers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_id INTEGER,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'countdown',
+    length_s INTEGER NOT NULL DEFAULT 300,
+    limit_s INTEGER NOT NULL DEFAULT 0,
+    time_of_day_s INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+    uid TEXT,
+    FOREIGN KEY(service_id) REFERENCES services(id) ON DELETE CASCADE
+)
+)SQL");
+    db.exec("CREATE INDEX idx_timers_service ON timers(service_id)");
+
     db.exec(R"SQL(
 CREATE TABLE outputs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -487,7 +504,7 @@ CREATE TABLE sync_media (
     // Every table that syncs record by record has uids (see sync_tables.hpp
     // for how each table syncs).
     for (const std::string_view table :
-         {"songs", "services", "service_items", "freeform_folders", "freeform_items",
+         {"songs", "services", "service_items", "timers", "freeform_folders", "freeform_items",
           "image_folders", "video_folders", "audio_folders", "bibles", "style_profiles",
           "web_folders", "web_pages", "signage_programs", "signage_outputs",
           "signage_entries", "signage_sends"}) {

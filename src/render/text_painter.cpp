@@ -680,34 +680,41 @@ void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const P
                  [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
 }
 
-namespace {
-
-/// The string a clock object paints: the wall clock, or what is left of the
-/// video it shows with. Without one a countdown shows a sample, so the theme
-/// designer can place it against something the right size.
-[[nodiscard]] std::string clock_object_text(const canvas::Object& clock,
-                                            const QDateTime& when,
-                                            const SourceClock* video)
-{
-    if (clock.clock_mode == scene::ClockMode::Countdown) {
-        if (video == nullptr) {
-            return "-0:12";
-        }
-        return media::format_video_countdown(video->position_sec, video->duration_sec);
-    }
-    return scene::format_wall_clock_hms(when.time().hour(), when.time().minute(),
-                                        when.time().second(), clock.clock_24h,
-                                        clock.clock_seconds);
-}
-
-}  // namespace
-
-void paint_clock_object(QPainter& painter, const canvas::Object& clock,
-                        const PaintContext& ctx)
+std::optional<ClockFace> clock_face(const canvas::Object& clock, const PaintContext& ctx)
 {
     const QDateTime when = ctx.now.isValid() ? ctx.now : QDateTime::currentDateTime();
-    const auto text = clock_object_text(clock, when, ctx.video_clock);
-    if (text.empty()) {
+    switch (clock.clock_mode) {
+    case scene::ClockMode::Countdown:
+        return ClockFace{.text = ctx.video_clock == nullptr
+                                     ? "-0:12"
+                                     : media::format_video_countdown(ctx.video_clock->position_sec,
+                                                                     ctx.video_clock->duration_sec)};
+    case scene::ClockMode::Timer: {
+        if (ctx.clock_timers == nullptr) {
+            return ClockFace{.text = std::string(scene::k_sample_timer_text)};
+        }
+        auto reading = ctx.clock_timers->read_clock(clock.clock_timer, when.toMSecsSinceEpoch());
+        if (!reading) {
+            return std::nullopt;
+        }
+        ClockFace face{.text = std::move(reading->text)};
+        if (reading->over) {
+            face.color = clock.clock_timer.over_color;
+        }
+        return face;
+    }
+    case scene::ClockMode::WallClock:
+        break;
+    }
+    return ClockFace{.text = scene::format_wall_clock_hms(when.time().hour(), when.time().minute(),
+                                                          when.time().second(), clock.clock_24h,
+                                                          clock.clock_seconds)};
+}
+
+void paint_clock_object(QPainter& painter, const canvas::Object& clock,
+                        const ClockFace& face, const PaintContext& ctx)
+{
+    if (face.text.empty()) {
         return;
     }
     // A clock is a text box whose words arrive at paint time, so it lays out
@@ -716,11 +723,14 @@ void paint_clock_object(QPainter& painter, const canvas::Object& clock,
     layout::OverlayBox box;
     static_cast<canvas::BoxRect&>(box) = clock;
     static_cast<canvas::BoxType&>(box) = clock;
+    if (!face.color.empty()) {
+        box.font_color = face.color;
+    }
     box.rotation = clock.rotation;
     canvas::fill_type_defaults(box, freeform::type_defaults(freeform::ObjectType::Clock));
     box.line_height = canvas::k_default_line_height;
     box.effects = clock.effects;
-    box.lines.push_back(layout::styled_line(model::RichLine{model::TextSpan{text, {}}},
+    box.lines.push_back(layout::styled_line(model::RichLine{model::TextSpan{face.text, {}}},
                                             clock.bold, clock.italic, false));
 
     painter.save();
@@ -730,6 +740,37 @@ void paint_clock_object(QPainter& painter, const canvas::Object& clock,
     // The clock's text is part of the box, so each second is its own raster.
     paint_overlay_box(painter, box, ctx);
     painter.restore();
+}
+
+std::optional<int> next_clock_change_ms(const scene::SceneFrame& frame, const QDateTime& now)
+{
+    std::optional<std::int64_t> soonest;
+    const auto sooner = [&](std::int64_t ms) { soonest = std::min(soonest.value_or(ms), ms); };
+    for (const auto& obj : frame.objects) {
+        if (!obj.object || obj.object->type != canvas::ObjectType::Clock) {
+            continue;
+        }
+        // One standing still is looked at each second all the same: a timer
+        // comes back by itself (a time of day's, the next day), and the
+        // computer's clock can be set.
+        std::int64_t in = 1000;
+        if (obj.object->clock_mode == scene::ClockMode::WallClock) {
+            in = 1000 - now.time().msec();
+        } else if (obj.object->clock_mode == scene::ClockMode::Timer && frame.clock_timers) {
+            const auto reading =
+                frame.clock_timers->read_clock(obj.object->clock_timer, now.toMSecsSinceEpoch());
+            if (reading && reading->changes_in_ms > 0) {
+                in = reading->changes_in_ms;
+            }
+        }
+        sooner(in);
+    }
+    for (const auto& layer : frame.stacked_below) {
+        if (const auto in = next_clock_change_ms(*layer, now)) {
+            sooner(*in);
+        }
+    }
+    return soonest ? std::optional(static_cast<int>(std::clamp<std::int64_t>(*soonest, 1, 1000))) : std::nullopt;
 }
 
 bool scene_frame_has_clock(const scene::SceneFrame& frame)

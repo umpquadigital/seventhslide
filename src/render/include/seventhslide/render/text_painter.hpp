@@ -12,7 +12,11 @@
 #include "seventhslide/render/paint_context.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
+#include <QDateTime>
 #include <QPainter>
+
+#include <optional>
+#include <string>
 
 namespace seventhslide::render {
 
@@ -37,20 +41,40 @@ void paint_overlay_box(QPainter& painter,
                        const layout::OverlayBox& box,
                        const PaintContext& ctx = {});
 
+/// What a clock object shows at one moment.
+struct ClockFace {
+    /// Empty for a countdown whose video has no length to count.
+    std::string text;
+    /// The color its text has for now; empty for the object's own.
+    std::string color;
+};
+
+/// What ``clock`` shows at ``ctx.now`` (invalid = the current time): the time,
+/// what is left of the video it shows with (``ctx.video_clock``), or the timer
+/// it follows (``ctx.clock_timers``). Without those two it is a sample, so a
+/// designer has something to place. None when it shows nothing, its frame
+/// included: a timer that is not there, or hidden at its end.
+[[nodiscard]] std::optional<ClockFace> clock_face(const canvas::Object& clock,
+                                                  const PaintContext& ctx = {});
+
 /**
- * One clock object (design px). ``ctx.now`` invalid = current time.
+ * One clock object (design px), showing ``face``.
  *
  * The time lays out inside the object's box like any other text, so align,
- * vertical align and a resize all behave. ``ctx.video_clock`` supplies the
- * remaining time for a Countdown clock; without one it paints a sample so the
- * theme designer has something to place.
+ * vertical align and a resize all behave.
  */
 void paint_clock_object(QPainter& painter,
                         const canvas::Object& clock,
+                        const ClockFace& face,
                         const PaintContext& ctx = {});
 
 /// True when ``frame`` (or a stack under it) shows a clock object, whose text is
 /// only known at paint time and so needs a repaint even when the frame is unchanged.
 [[nodiscard]] bool scene_frame_has_clock(const scene::SceneFrame& frame);
+
+/// In how long a clock on ``frame`` (or a stack under it) changes what it
+/// shows, from ``now``: 1 to 1000 ms. None when it shows no clock.
+[[nodiscard]] std::optional<int> next_clock_change_ms(const scene::SceneFrame& frame,
+                                                      const QDateTime& now);
 
 }  // namespace seventhslide::render

@@ -13,6 +13,7 @@
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
+#include "seventhslide/scene/clock_timers.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -386,6 +387,11 @@ struct SceneFrame {
 
     /// Lower stacks, back-to-front. Empty for a single occupied stack.
     StackedFrames stacked_below;
+
+    /// What this frame's clocks that follow a timer read, each stack's frame
+    /// its own; null where there are none (a design, a thumbnail), and they
+    /// show a sample.
+    std::shared_ptr<const ClockTimers> clock_timers;
 
     /// How the body (lyrics, passage, overlay) changes to this frame.
     model::Transition content_transition;

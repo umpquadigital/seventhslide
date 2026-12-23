@@ -19,11 +19,13 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QDateTime>
 #include <QHash>
 #include <QSet>
 #include <QTimer>
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -55,7 +57,10 @@ ShowEngine::ShowEngine(IShowResources& resources,
     }
     web_sources_->set_factory(resources_.web_renderer_factory());
     live_sources_->set_factory(resources_.live_receiver_factory());
-    clock_tick_->setInterval(1000);
+    // On the second, not up to a tick late: two outputs, and a timer and its
+    // list, change together.
+    clock_tick_->setSingleShot(true);
+    clock_tick_->setTimerType(Qt::PreciseTimer);
     connect(clock_tick_, &QTimer::timeout, this, [this]() { on_clock_tick(); });
     connect(playback_.get(), &PlaybackController::repaintRequested, this, &ShowEngine::present);
     // A step that moves what is live is followed and presented here, whatever
@@ -231,17 +236,27 @@ void ShowEngine::queue_present()
 
 void ShowEngine::on_clock_tick()
 {
-    // Only the time moved, and only on the outputs showing a clock: recompose
-    // those.
+    // Only the time or a timer moved, and only on the outputs showing a
+    // clock: recompose those.
+    bool any = false;
     for (const auto& [output_id, frame] : shown_frames_) {
         if (!render::scene_frame_has_clock(*frame)) {
             continue;
         }
+        any = true;
         if (auto fresh = session_.scene_frame(output_id)) {
             presented_frames_.push_back(scene::share_frame(std::move(*fresh)));
         }
     }
-    publish_frames(false);
+    if (any) {
+        publish_frames(false);
+    }
+}
+
+void ShowEngine::set_clock_timers(std::shared_ptr<const scene::ClockTimers> timers)
+{
+    session_.set_clock_timers(std::move(timers));
+    on_clock_tick();
 }
 
 void ShowEngine::present()
@@ -348,13 +363,18 @@ void ShowEngine::publish_frames(bool every_output)
     emit framesChanged();
     presented_frames_.clear();
 
-    // The clock ticks while an output shows one.
-    const bool clock_shown = std::ranges::any_of(shown_frames_, [](const auto& entry) {
-        return render::scene_frame_has_clock(*entry.second);
-    });
-    if (clock_shown && !clock_tick_->isActive()) {
-        clock_tick_->start();
-    } else if (!clock_shown && clock_tick_->isActive()) {
+    // The clock ticks while an output shows one, as the first of them changes.
+    const auto now = QDateTime::currentDateTime();
+    std::optional<int> soonest;
+    for (const auto& [output_id, frame] : shown_frames_) {
+        if (const auto in = render::next_clock_change_ms(*frame, now)) {
+            soonest = std::min(soonest.value_or(*in), *in);
+        }
+    }
+    if (soonest) {
+        // A moment past it: the times are whole milliseconds.
+        clock_tick_->start(*soonest + 1);
+    } else {
         clock_tick_->stop();
     }
 }

@@ -4,10 +4,11 @@ import QtQuick
 import SeventhSlide
 
 // A service's settings, in a WindowShell: its title, date, time and tags
-// (General), its theme and audio fades on each screen (Themes), and the
-// service saved as a package or as images (Export). The service toolbar opens
-// it on the open service, the Services window on the one picked there.
-// Nothing is kept until Save; an export runs when it is asked for.
+// (General), its theme and audio fades on each screen (Themes), its own
+// timers (Timers), and the service saved as a package or as images (Export).
+// The service toolbar opens it on the open service, the Services window on the
+// one picked there. Nothing is kept until Save; an export runs when it is
+// asked for.
 ModalWindow {
     id: root
     // Over the Services window, which opens it on the service picked there.
@@ -19,7 +20,7 @@ ModalWindow {
     readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
 
     property string errorText: ""
-    property string tab: "general" // general | themes | export
+    property string tab: "general" // general | themes | timers | export
     property var serviceId: -1
     property alias themeMap: themeMapEditor.themeMap
     /// The theme map as it was opened, to tell whether it changed.
@@ -35,7 +36,7 @@ ModalWindow {
     }
 
     /// The open service's settings, on General (the service toolbar's ⋯ menu),
-    /// or on page ``page`` ("themes", "export").
+    /// or on page ``page`` ("themes", "timers", "export").
     function openDialog(page) {
         if (!root.session)
             return
@@ -57,6 +58,7 @@ ModalWindow {
         root.themeMap = root.session.library.getServiceThemeMap(which)
         root.loadedThemeMap = JSON.stringify(root.themeMap)
         audio.load(details.audioFades)
+        timers.load(which)
         root.errorText = ""
         root.tab = "general"
         root.open = true
@@ -78,8 +80,12 @@ ModalWindow {
             root.closed()
     }
 
-    /// The theme picker over it, when it is up.
+    /// A timer's name being typed is dropped, and the theme picker closed when
+    /// it is up.
     function dismissInner() {
+        const timersShown = timersPage.item as TimerTable
+        if (timersShown)
+            timersShown.endEdit(false, "")
         if (!themePicker.open)
             return false
         themePicker.close()
@@ -87,7 +93,7 @@ ModalWindow {
     }
 
     function hasChanges() {
-        return root.open && (general.hasChanges() || audio.hasChanges()
+        return root.open && (general.hasChanges() || audio.hasChanges() || timers.hasChanges()
                              || JSON.stringify(root.themeMap) !== root.loadedThemeMap)
     }
 
@@ -105,6 +111,8 @@ ModalWindow {
             change.themeMap = root.themeMap
         if (audio.hasChanges())
             change.audioFades = audio.fadesSet()
+        if (timers.hasChanges())
+            change.timers = timers.change()
         const err = root.session.library.updateService(root.serviceId, change)
         if (err.length) {
             root.errorText = err
@@ -122,6 +130,12 @@ ModalWindow {
     /// Themes' audio fades, each output's, kept on Save.
     ServiceAudioState {
         id: audio
+    }
+
+    /// The service's own timers, kept on Save.
+    ServiceTimersState {
+        id: timers
+        session: root.session
     }
 
     /// Export's choices; it exports with the themes this window holds, and
@@ -144,13 +158,16 @@ ModalWindow {
         pages: [
             { id: "general", label: qsTr("General"), icon: "settings" },
             { id: "themes", label: qsTr("Themes"), icon: "image" },
+            { id: "timers", label: qsTr("Timers"), icon: "timer" },
             { id: "export", label: qsTr("Export"), icon: "export" }
         ]
         page: root.tab
         onPageActivated: function (id) { root.tab = id }
         errorText: root.errorText
         onCanceled: root.cancel()
-        onAccepted: root.save()
+        onAccepting: root.errorText = ""
+        // Not while what was being typed will not do, or is asked about.
+        onAccepted: if (!root.errorText.length && !timerConfirm.open) root.save()
 
         ServiceGeneralPage {
             id: generalPage
@@ -159,7 +176,7 @@ ModalWindow {
             dialog: general
         }
 
-        // Themes and Export are made the first time they show, and kept.
+        // The other pages are made the first time they show, and kept.
         LazyPage {
             objectName: "serviceThemesPage"
             shown: root.tab === "themes"
@@ -217,6 +234,20 @@ ModalWindow {
         }
 
         LazyPage {
+            id: timersPage
+            objectName: "serviceTimersPage"
+            shown: root.tab === "timers"
+            sourceComponent: ServiceTimersPage {
+                anchors.fill: parent
+                dialog: timers
+                onReported: function (error) { root.errorText = error }
+                onConfirmWanted: function (deleting, question, act) {
+                    timerConfirm.askThen(deleting, question, act)
+                }
+            }
+        }
+
+        LazyPage {
             objectName: "serviceExportPage"
             shown: root.tab === "export"
             sourceComponent: ServiceExportPage {
@@ -246,6 +277,10 @@ ModalWindow {
         inheritChoices: [{ id: "", slotName: qsTr("Output Default"),
                            caption: qsTr("Output Default"), label: "", previous: false,
                            outputDefault: true }]
+    }
+
+    TimerConfirm {
+        id: timerConfirm
     }
 
     // How an export ended, over the main window if this one has closed.

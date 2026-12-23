@@ -13,6 +13,7 @@
 // document's, which reads an object through here (freeform/document.hpp).
 
 #include "seventhslide/canvas/box.hpp"
+#include "seventhslide/canvas/clock_timer.hpp"
 #include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
@@ -87,11 +88,16 @@ inline constexpr Range k_indicator_gap_range{k_min_indicator_gap, k_max_indicato
 [[nodiscard]] double clamp_indicator_gap(double gap) noexcept;
 
 /// What a clock object counts. ``Countdown`` reads the playing video's
-/// remaining time; a theme's Countdown element is a Clock with this mode.
+/// remaining time; a theme's Countdown element is a Clock with this mode, and
+/// no editor sets it otherwise. ``Timer`` is one of the timers
+/// (``Object::clock_timer``).
 enum class ClockMode {
     WallClock,
     Countdown,
+    Timer,
 };
+[[nodiscard]] std::string_view to_string(ClockMode mode) noexcept;
+[[nodiscard]] ClockMode clock_mode_from_string(std::string_view name) noexcept;
 
 /// A vertical alignment read from stored or edited data: ``top``, ``middle``
 /// or ``bottom``, or empty for the object type's own default. Anything else
@@ -146,6 +152,8 @@ struct Object : BoxFrame, BoxType {
     bool clock_24h = false;
     bool clock_seconds = false;
     ClockMode clock_mode = ClockMode::WallClock;
+    /// What it follows as a ``ClockMode::Timer``, kept while it is not one.
+    ClockTimer clock_timer;
 
     /// How the object comes and goes: a cut unless it dissolves. Per object;
     /// there is no document or slide value to inherit.

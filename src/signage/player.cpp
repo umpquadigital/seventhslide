@@ -22,6 +22,7 @@
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/platform/paths.hpp"
 #include "seventhslide/render/output_window_host.hpp"
+#include "seventhslide/session/timer_board.hpp"
 #include "seventhslide/signage/needs.hpp"
 #include "seventhslide/util/leaf_filename.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -175,6 +176,9 @@ struct Player::Show {
         , schedule({engine.session(), engine.advance(),
                     [this](std::string_view stack_id) { return engine.program_in_trouble(stack_id); }})
     {
+        // An edition carries no timers: a clock that follows one shows nothing
+        // here, not the sample a design has.
+        engine.set_clock_timers(std::make_shared<const session::TimerBoard>());
     }
 };
 

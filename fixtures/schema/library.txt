@@ -247,6 +247,18 @@ table sync_state
   key TEXT pk1
   value TEXT not-null
 
+table timers autoincrement
+  id INTEGER pk1
+  service_id INTEGER
+  name TEXT not-null
+  kind TEXT not-null default 'countdown'
+  length_s INTEGER not-null default 300
+  limit_s INTEGER not-null default 0
+  time_of_day_s INTEGER not-null default 0
+  sort_order INTEGER default 0
+  uid TEXT
+  foreign key service_id -> services(id) on update NO ACTION on delete CASCADE
+
 table verses autoincrement
   id INTEGER pk1
   bible_id INTEGER not-null
@@ -391,6 +403,12 @@ index idx_songs_uid on songs
 
 index idx_style_profiles_uid on style_profiles
   CREATE UNIQUE INDEX idx_style_profiles_uid ON style_profiles(uid)
+
+index idx_timers_service on timers
+  CREATE INDEX idx_timers_service ON timers(service_id)
+
+index idx_timers_uid on timers
+  CREATE UNIQUE INDEX idx_timers_uid ON timers(uid)
 
 index idx_verses_lookup on verses
   CREATE UNIQUE INDEX idx_verses_lookup ON verses(bible_id, book, chapter, verse_num)
@@ -682,6 +700,18 @@ trigger trg_style_profiles_sync_update on style_profiles
 
 trigger trg_style_profiles_uid on style_profiles
   CREATE TRIGGER trg_style_profiles_uid AFTER INSERT ON style_profiles FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE style_profiles SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_timers_sync_delete on timers
+  CREATE TRIGGER trg_timers_sync_delete AFTER DELETE ON timers FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'timers', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'timers' AND record_key = k); END
+
+trigger trg_timers_sync_insert on timers
+  CREATE TRIGGER trg_timers_sync_insert AFTER INSERT ON timers FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'timers', k FROM (SELECT NEW.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'timers' AND record_key = k); END
+
+trigger trg_timers_sync_update on timers
+  CREATE TRIGGER trg_timers_sync_update AFTER UPDATE ON timers FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'timers', k FROM (SELECT OLD.uid AS k UNION SELECT NEW.uid) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'timers' AND record_key = k); END
+
+trigger trg_timers_uid on timers
+  CREATE TRIGGER trg_timers_uid AFTER INSERT ON timers FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE timers SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
 
 trigger trg_verses_sync_delete on verses
   CREATE TRIGGER trg_verses_sync_delete AFTER DELETE ON verses FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'bibles', k FROM (SELECT (SELECT uid FROM bibles WHERE id = OLD.bible_id) AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'bibles' AND record_key = k); END

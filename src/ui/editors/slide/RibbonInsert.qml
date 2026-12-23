@@ -111,7 +111,7 @@ Row {
                 objectName: "ribbonInsertCountdown"
                 visible: tab.kindOffered("countdown") && tab.dialog.isTextTheme
                 icon: "timer"
-                label: qsTr("Countdown")
+                label: qsTr("Video countdown")
                 onClicked: tab.dialog.insert("countdown")
             }
         ]

@@ -16,10 +16,11 @@ namespace {
 using nlohmann::json;
 
 /// What each table's records are to people; the tables left out are not noted.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 19> k_kinds{{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 20> k_kinds{{
     {"songs", "song"},
     {"services", "service"},
     {"service_items", "service"},
+    {"timers", "timer"},
     {"freeform_items", "freeform"},
     {"freeform_folders", "folder"},
     {"image_folders", "folder"},
@@ -39,7 +40,8 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 19> k_kinds{
 }};
 
 /// A table whose records are parts of another's, as people know them: the
-/// column naming that record, and the field it says changed there.
+/// column naming that record, and the field it says changed there. A record
+/// that names none (one of the library's own timers) is noted by itself.
 struct PartOf {
     std::string_view table;
     const char* owner_column;
@@ -47,8 +49,9 @@ struct PartOf {
     std::string_view field;
 };
 
-constexpr std::array<PartOf, 3> k_parts_of{{
+constexpr std::array<PartOf, 4> k_parts_of{{
     {"service_items", "service_id", "service", "items"},
+    {"timers", "service_id", "service", "timers"},
     {"signage_outputs", "program_id", "program", "outputs"},
     {"signage_entries", "program_id", "program", "schedule"},
 }};
@@ -150,7 +153,7 @@ void differing(const json& before, const json& after, const char* name, std::set
 /// Only moved among its neighbours: what it is did not change.
 bool only_moved(const SentRecord& r)
 {
-    return !r.added && !r.removed && part_of(r.table) == nullptr && !r.fields.empty()
+    return !r.added && !r.removed && r.owner.empty() && !r.fields.empty()
            && std::ranges::all_of(r.fields, [](const std::string& f) { return f == "sort_order" || f == "order_num"; });
 }
 
@@ -236,8 +239,11 @@ ChangeNotes change_notes(db::Database& db, const std::vector<SentRecord>& sent)
         if (const auto* part = part_of(r.table)) {
             if (!r.owner.empty()) {
                 note(std::string(part->kind), r.owner, {}, "changed", {std::string(part->field)});
+                continue;
             }
-            continue;
+            if (*kind == part->kind) {
+                continue;
+            }
         }
         if (r.table == "style_profiles") {
             for (const auto& song : r.verse_orders) {

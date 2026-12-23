@@ -218,6 +218,9 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_section_labels.cpp
         test_scene_frame.cpp
         test_schema.cpp
+        test_timer_board.cpp
+        test_timer_repository.cpp
+        test_timer_run_store.cpp
         test_section_play.cpp
         test_serial_worker.cpp
         test_session.cpp
@@ -372,6 +375,7 @@ seventhslide_add_tests(app APP
         test_service_browser.cpp
         test_service_order.cpp
         test_session_facade.cpp
+        test_timers_controller.cpp
         test_shape_path.cpp
         test_shipped_bibles.cpp
         test_show_setup.cpp
@@ -527,6 +531,7 @@ seventhslide_add_tests(ui QML
         test_ui_list_inserts.cpp
         test_ui_loads.cpp
         test_ui_mixer.cpp
+        test_ui_timers.cpp
         test_ui_output_general.cpp
         test_ui_programs.cpp
         test_ui_selection.cpp

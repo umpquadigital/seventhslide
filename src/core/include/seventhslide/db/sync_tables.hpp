@@ -73,6 +73,7 @@ inline constexpr std::array k_sync_tables = {
     SyncTable{"songs", SyncAs::Record},
     SyncTable{"services", SyncAs::Record},
     SyncTable{"service_items", SyncAs::Record},
+    SyncTable{"timers", SyncAs::Record},
     SyncTable{"freeform_folders", SyncAs::Record},
     SyncTable{"freeform_items", SyncAs::Record},
     SyncTable{"image_folders", SyncAs::Record},
@@ -153,6 +154,7 @@ struct SyncReference {
 inline constexpr std::array k_sync_references = {
     // Foreign keys.
     SyncReference{"service_items", "service_id", "services", true},
+    SyncReference{"timers", "service_id", "services", true},
     SyncReference{"freeform_folders", "parent_id", "freeform_folders", true},
     SyncReference{"freeform_items", "folder_id", "freeform_folders", true},
     SyncReference{"web_folders", "parent_id", "web_folders", true},

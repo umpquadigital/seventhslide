@@ -6,8 +6,8 @@ import QtQuick.Dialogs
 import SeventhSlide
 
 // App-wide settings: CCLI, theme priority, Library tabs, libraries and
-// profiles, sync, signage machines, stacks, the web remote, Bibles, fonts and the media tools, as
-// pages in a WindowShell.
+// profiles, sync, signage machines, stacks, timers, the web remote, Bibles,
+// fonts and the media tools, as pages in a WindowShell.
 //
 // Each tab's state and actions are its view-model (Settings*State); this file
 // is the sheet around them: the tabs, Save / Cancel for the fields that wait
@@ -38,7 +38,7 @@ ModalWindow {
     /// Something started here failed once the window had closed (a Bible
     /// import): the shell says so.
     signal failedClosed(string message)
-    property string tab: "general" // general | library | sync | signage | outputs | stacks | remote | bibles | fonts | tools
+    property string tab: "general" // general | library | sync | signage | outputs | stacks | timers | remote | bibles | fonts | tools
 
     SettingsGeneralState {
         id: generalState
@@ -197,6 +197,14 @@ ModalWindow {
         fontState.reread()
     }
 
+    /// A timer's name being typed is dropped.
+    function dismissInner() {
+        const timersShown = timersPage.item as TimerTable
+        if (timersShown)
+            timersShown.endEdit(false, "")
+        return false
+    }
+
     function close() {
         // What is open over it goes with it.
         computerEdit.close()
@@ -276,6 +284,7 @@ ModalWindow {
             { id: "signage", label: qsTr("Signage"), icon: "tv" },
             { id: "outputs", label: qsTr("Outputs"), icon: "display" },
             { id: "stacks", label: qsTr("Stacks"), icon: "layers" },
+            { id: "timers", label: qsTr("Timers"), icon: "timer" },
             { id: "remote", label: qsTr("Web Remote"), icon: "phone" },
             { id: "bibles", label: qsTr("Bibles"), icon: "bible" },
             { id: "fonts", label: qsTr("Fonts"), icon: "textBox" },
@@ -285,7 +294,9 @@ ModalWindow {
         onPageActivated: function (id) { root.tab = id }
         errorText: root.errorText
         onCanceled: root.cancel()
-        onAccepted: root.save()
+        onAccepting: root.errorText = ""
+        // Not while what was being typed will not do, or is asked about.
+        onAccepted: if (!root.errorText.length && !timerConfirm.open) root.save()
 
         // Each page is made the first time it shows, and kept.
         LazyPage {
@@ -334,6 +345,19 @@ ModalWindow {
             sourceComponent: SettingsStacksPanel {
                 anchors.fill: parent
                 dialog: stackState
+            }
+        }
+        LazyPage {
+            id: timersPage
+            shown: root.open && root.tab === "timers"
+            objectName: "SettingsTimersPanel"
+            sourceComponent: SettingsTimersPanel {
+                anchors.fill: parent
+                session: root.session
+                onReported: function (error) { root.errorText = error }
+                onConfirmWanted: function (deleting, question, act) {
+                    timerConfirm.askThen(deleting, question, act)
+                }
             }
         }
         LazyPage {
@@ -438,59 +462,8 @@ ModalWindow {
         onAccepted: fontState.performRemove()
     }
 
-    // What each file added came to.
-    AppDialog {
+    FontResultsDialog {
         id: fontResults
-        property var results: []
-        property string note: ""
-        function show(results, note) {
-            fontResults.results = results
-            fontResults.note = note
-            fontResults.open = true
-        }
-        title: qsTr("Add fonts")
-        acknowledge: true
-        cardWidth: Style.modalWideW
-        onClosed: fontResults.results = []
-
-        ListView {
-            id: fontResultList
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(fontResultList.contentHeight, 300)
-            spacing: 8
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: fontResults.results
-            delegate: Column {
-                id: fontResult
-                required property var modelData
-                width: ListView.view.width
-                spacing: 1
-                Text {
-                    width: parent.width
-                    text: fontResult.modelData.file
-                    color: Style.text
-                    font.pixelSize: Style.fontBody
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideMiddle
-                }
-                Text {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: fontResult.modelData.text
-                    color: fontResult.modelData.ok ? Style.textSoft : Style.textWarning
-                    font.pixelSize: Style.fontSmall
-                }
-            }
-        }
-        Text {
-            Layout.fillWidth: true
-            visible: fontResults.note.length > 0
-            wrapMode: Text.WordWrap
-            text: fontResults.note
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
-        }
     }
 
     AppDialog {
@@ -499,6 +472,10 @@ ModalWindow {
         acceptLabel: qsTr("Delete")
         danger: true
         onAccepted: stackState.performDeleteStack(stackState.selectedStackId)
+    }
+
+    TimerConfirm {
+        id: timerConfirm
     }
 
     AppDialog {

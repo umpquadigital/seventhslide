@@ -293,7 +293,7 @@ QVariantList SlideThemeSession::insertKinds() const
     }
     out.push_back(insert_kind("clock", tr("Clock"), "clock", "clock", "static"));
     if (ctx == theme::ElementContext::Video) {
-        out.push_back(insert_kind("countdown", tr("Countdown"), "clock", "clock", "countdown"));
+        out.push_back(insert_kind("countdown", tr("Video countdown"), "clock", "clock", "countdown"));
     }
     if ((ctx == theme::ElementContext::Video || ctx == theme::ElementContext::Live)
         && !has(theme::ElementBinding::VideoArea)) {

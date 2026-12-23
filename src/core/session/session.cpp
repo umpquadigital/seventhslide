@@ -1231,6 +1231,7 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
         // A held layer may predate a rename.
         layer.frame.output_name = oc.name;
         layer.frame.stack_id = layer.stack_id;
+        layer.frame.clock_timers = clock_timers_;
         if (frozen) {
             layer.frame.is_frozen = true;
         }
@@ -1313,7 +1314,11 @@ std::optional<scene::SceneFrame> Session::scene_frame_at(const Slot& slot,
     if (st == nullptr) {
         return std::nullopt;
     }
-    return st->scene_frame_at(build_context(), output_id, slide_index);
+    auto frame = st->scene_frame_at(build_context(), output_id, slide_index);
+    if (frame) {
+        frame->clock_timers = clock_timers_;
+    }
+    return frame;
 }
 
 AutoAdvanceState Session::auto_advance(std::string_view stack_id) const

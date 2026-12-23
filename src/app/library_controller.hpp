@@ -95,10 +95,13 @@ public:
     /// no date), ``tags`` (tidied, without repeats), ``audioFades`` (by
     /// output id, each any of fade_in_ms, fade_out_ms and overlap_ms, in ms,
     /// each clamped, and on_play_pause; one left out follows that output's
-    /// own) and ``themeMap`` (per-output theme overrides, ``{outputId:
-    /// {text?, bg?}}``; ``{}`` for none). All of it is checked first and kept
-    /// in one step, so a refusal or a failure keeps none of it. The open
-    /// service's name, fades and themes take effect at once. Empty = ok.
+    /// own), ``themeMap`` (per-output theme overrides, ``{outputId:
+    /// {text?, bg?}}``; ``{}`` for none) and ``timers`` (``{kept, removed}``:
+    /// its timers' settings in order, as timer_fields.hpp has them, and the
+    /// uids of those deleted; TimerRepository::save_service). All of it is
+    /// checked first and kept in one step, so a refusal or a failure keeps
+    /// none of it. The open service's name, fades and themes take effect at
+    /// once. Empty = ok.
     Q_INVOKABLE QString updateService(qint64 service_id, const QVariantMap& change);
 
     /// Delete a service and its items. Empty = ok.
@@ -198,6 +201,10 @@ signals:
     void serviceCreated(qint64 serviceId);
     /// Service ``serviceId``'s name, theme picks or audio fades changed.
     void serviceChanged(qint64 serviceId);
+    /// Service ``serviceId``'s date changed, which no show has a copy of.
+    void serviceDateChanged(qint64 serviceId);
+    /// A service's own timers changed.
+    void timersChanged();
     /// Service ``serviceId`` was deleted.
     void serviceDeleted(qint64 serviceId);
     /// An entry point failed and has no return value to carry the reason:
