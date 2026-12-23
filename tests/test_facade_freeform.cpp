@@ -90,7 +90,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     // Refused, it is still listed, and it can be deleted: an item nothing can
     // open must not be one nothing can remove. (The row went in under the
     // controller, so the browser is told to look again.)
-    facade.freeformLibrary()->rebuild_freeform_browser();
+    facade.freeformLibrary()->rebuild_browser();
     auto* browser = facade.freeformLibrary()->browser();
     bool listed = false;
     for (int r = 0; r < browser->rowCount(); ++r) {
@@ -920,7 +920,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     background.kind = seventhslide::freeform::SlideBackgroundKind::Image;
     background.image = "late.png";
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
-    facade.freeformLibrary()->rebuild_freeform_browser();
+    facade.freeformLibrary()->rebuild_browser();
 
     const auto fresh = [&](const QString& url) {
         const QUrlQuery query(QUrl(url).query());
@@ -1001,7 +1001,7 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
     item.name = "Card";
     item.document = doc.to_json();
     const auto id = facade.freeform_repo()->create_item(item);
-    facade.freeformLibrary()->rebuild_freeform_browser();
+    facade.freeformLibrary()->rebuild_browser();
 
     const auto fresh = [&](const QString& url) {
         const QUrlQuery query(QUrl(url).query());

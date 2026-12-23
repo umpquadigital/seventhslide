@@ -80,8 +80,6 @@ public:
     /// reads what is on disk.
     [[nodiscard]] PreviewJob prepare_library_thumb(qint64 freeform_id, const QSize& size);
 
-    /// ``rebuild_browser``.
-    void rebuild_freeform_browser() { rebuild_browser(); }
     /// Times the browser has been built with a library open (tests).
     [[nodiscard]] std::uint64_t browser_builds() const noexcept { return browser_builds_; }
 

@@ -1,9 +1,9 @@
 #include "already_running.hpp"
 #include "app_updater.hpp"
+#include "bible_library_controller.hpp"
 #include "gui_thread.hpp"
 #include "image_providers.hpp"
 #include "interface_setup.hpp"
-#include "library_controller.hpp"
 #include "library_registry_controller.hpp"
 #include "plurals.hpp"
 #include "pointer_confinement.hpp"
@@ -284,7 +284,7 @@ int main(int argc, char* argv[])
     // A shipped Bible still being written is let go of, so the quit does not
     // wait for it.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &session, [&session]() {
-        session.library()->stop_taking_bibles();
+        session.bibles()->stop_taking_bibles();
     });
     // Release image-provider workers blocked on the GUI thread before the
     // engine joins them on teardown.

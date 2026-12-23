@@ -557,9 +557,9 @@ void SessionFacade::wire_show(ShowConsole& show)
     // The Freeform tiles are drawn for the library show's outputs.
     if (&show == library_console_.get()) {
         connect(show.themes(), &ThemeController::libraryChanged, freeform_library_.get(),
-                &FreeformLibraryController::rebuild_freeform_browser);
+                &FreeformLibraryController::rebuild_browser);
         connect(show.outputSettings(), &OutputSettingsController::outputsEdited,
-                freeform_library_.get(), &FreeformLibraryController::rebuild_freeform_browser);
+                freeform_library_.get(), &FreeformLibraryController::rebuild_browser);
         connect(show.stacks(), &StackController::appSettingsChanged, this,
                 &SessionFacade::appSettingsChanged);
     }
@@ -1093,7 +1093,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
     // The Freeform tiles, drawn in the outputs' themes, were built again
     // with the themes above.
     if (!themes_changed && touched({"freeform_folders", "freeform_items"})) {
-        freeform_library_->rebuild_freeform_browser();
+        freeform_library_->rebuild_browser();
     }
     if (touched({"web_folders", "web_pages"})) {
         web_library_->rebuild_browser();
@@ -1356,7 +1356,7 @@ void SessionFacade::refresh_library()
     library_->refresh_songs();
     bibles_->refresh_bibles();
     media_->refresh();
-    freeform_library_->rebuild_freeform_browser();
+    freeform_library_->rebuild_browser();
     web_library_->rebuild_browser();
 }
 

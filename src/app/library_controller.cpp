@@ -88,13 +88,6 @@ void LibraryController::recheck_taking_bibles()
     }
 }
 
-void LibraryController::stop_taking_bibles()
-{
-    if (bibles_ != nullptr) {
-        bibles_->stop_taking_bibles();
-    }
-}
-
 void LibraryController::refresh_services()
 {
     if (!service_repo_) {
