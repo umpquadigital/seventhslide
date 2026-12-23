@@ -28,6 +28,7 @@ public:
         LabelRole,
         IsCurrentRole,
         IsVisibleRole,
+        /// The line the next change starts at; no picture of an image folder is.
         IsNextRole,
         /// The line for a ``Text.StyledText`` item: HTML-escaped text with
         /// only its bold / italic / underline kept.

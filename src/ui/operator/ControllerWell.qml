@@ -27,8 +27,8 @@ ColumnLayout {
     /// Keep the current line in view as it moves (the Controller's option).
     property bool autoScroll: true
     /// The arrow keys drive this well (alone, or the one worked beside
-    /// another): it marks what comes next, the next line's row green and the
-    /// next slide's or image's thumb edged green. The other well does not.
+    /// another): its line list marks the next line's row green. The other
+    /// well's does not.
     property bool keyed: false
     /// It shows its gallery: a Freeform's slides, or a folder's images.
     readonly property bool showsGallery: wellFace.slideGallery && !wellFace.singleImagePreview

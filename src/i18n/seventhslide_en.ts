@@ -168,16 +168,6 @@
     </message>
 </context>
 <context>
-    <name>ControllerGallerySize</name>
-    <message numerus="yes">
-        <source>%n across</source>
-        <translation>
-            <numerusform>%n across</numerusform>
-            <numerusform>%n across</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>ConvertDialog</name>
     <message numerus="yes">
         <source>Convert %n videos</source>

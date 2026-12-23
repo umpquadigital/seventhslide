@@ -494,9 +494,6 @@ QtObject {
     /// The rule after the live line's label, and after the next line's.
     readonly property color lineRuleLive: Qt.rgba(1, 1, 1, 0.18)
     readonly property color lineRuleNext: Qt.rgba(14 / 255, 138 / 255, 14 / 255, 0.45)
-    /// The edge of the next slide's or image's thumb, as see-through as the
-    /// live one's.
-    readonly property color thumbNext: Qt.rgba(18 / 255, 160 / 255, 18 / 255, 0.75)
     /// The rule after an idle line's label.
     readonly property color lineRuleIdle: "#2a2a2a"
     /// A selected cue row.

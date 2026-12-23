@@ -25,10 +25,6 @@ Row {
         size.session.controllerLayout.galleryColumns = Math.max(1, Math.min(size.most, columns))
     }
 
-    HoverHandler {
-        id: hover
-    }
-
     component StepEnd: Item {
         id: end
         property string sign: ""
@@ -81,13 +77,6 @@ Row {
         // The arrow keys stay the slides'.
         focusPolicy: Qt.NoFocus
         Accessible.name: qsTr("Gallery size")
-
-        // Here, not in the row, which would make room for it.
-        HintTip {
-            target: size
-            text: qsTr("%n across", "", size.columns)
-            shown: hover.hovered
-        }
 
         // Delayed, so a range that grows with the window reaches ``from``
         // first and the value is not clamped to the old one.
