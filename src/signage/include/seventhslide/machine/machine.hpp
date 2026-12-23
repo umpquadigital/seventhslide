@@ -205,8 +205,6 @@ public:
     /// the key or a port cannot be had.
     explicit Machine(MachineOptions options, QObject* parent = nullptr);
     ~Machine() override;
-    Machine(const Machine&) = delete;
-    Machine& operator=(const Machine&) = delete;
 
     [[nodiscard]] const sync::Identity& identity() const noexcept { return node_->identity(); }
     [[nodiscard]] link::SyncNode& node() noexcept { return *node_; }

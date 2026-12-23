@@ -105,11 +105,6 @@ public:
     ScheduleController(Show show, std::int64_t program_id, Sources sources, QObject* parent = nullptr);
     ~ScheduleController() override;
 
-    ScheduleController(const ScheduleController&) = delete;
-    ScheduleController& operator=(const ScheduleController&) = delete;
-    ScheduleController(ScheduleController&&) = delete;
-    ScheduleController& operator=(ScheduleController&&) = delete;
-
     [[nodiscard]] std::int64_t program_id() const noexcept { return program_id_; }
     [[nodiscard]] ThemeController* themes() const noexcept { return &show_.themes; }
     [[nodiscard]] QVariantMap entries() const { return entries_; }

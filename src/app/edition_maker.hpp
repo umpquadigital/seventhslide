@@ -35,10 +35,6 @@ public:
 
     EditionMaker(OpenLibrary& library, Pieces pieces, QObject* parent = nullptr);
     ~EditionMaker() override;
-    EditionMaker(const EditionMaker&) = delete;
-    EditionMaker& operator=(const EditionMaker&) = delete;
-    EditionMaker(EditionMaker&&) = delete;
-    EditionMaker& operator=(EditionMaker&&) = delete;
 
     /// Make the edition of program ``program_id`` for ``machine``. ``done``
     /// is called once this returned, whatever came of it, unless this is gone.

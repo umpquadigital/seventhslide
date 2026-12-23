@@ -80,11 +80,6 @@ public:
     /// One still running is stopped, and its part file removed.
     ~VerifiedDownload() override;
 
-    VerifiedDownload(const VerifiedDownload&) = delete;
-    VerifiedDownload& operator=(const VerifiedDownload&) = delete;
-    VerifiedDownload(VerifiedDownload&&) = delete;
-    VerifiedDownload& operator=(VerifiedDownload&&) = delete;
-
     /// Begin. A part file that cannot be made is reported from the event
     /// loop, as every other outcome is (or from the network's own signals).
     void start();

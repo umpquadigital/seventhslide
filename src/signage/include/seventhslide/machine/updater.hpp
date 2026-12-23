@@ -157,10 +157,6 @@ public:
 
     explicit MachineUpdater(Options options, QObject* parent = nullptr);
     ~MachineUpdater() override;
-    MachineUpdater(const MachineUpdater&) = delete;
-    MachineUpdater& operator=(const MachineUpdater&) = delete;
-    MachineUpdater(MachineUpdater&&) = delete;
-    MachineUpdater& operator=(MachineUpdater&&) = delete;
 
     /// Check now: a check already under way is the one asked for.
     void check();

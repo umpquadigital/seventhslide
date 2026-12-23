@@ -49,9 +49,6 @@ public:
              QObject* parent = nullptr);
     ~Listener() override;
 
-    Listener(const Listener&) = delete;
-    Listener& operator=(const Listener&) = delete;
-
     /// The connection from ``address`` and ``port`` is now a WebSocket: no
     /// longer an HTTP connection, and out of time no more.
     void hand_over(const QHostAddress& address, quint16 port);

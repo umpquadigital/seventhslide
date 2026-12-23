@@ -71,10 +71,6 @@ public:
            Factories factories,
            QObject* parent = nullptr);
     ~Player() override;
-    Player(const Player&) = delete;
-    Player& operator=(const Player&) = delete;
-    Player(Player&&) = delete;
-    Player& operator=(Player&&) = delete;
 
     [[nodiscard]] std::string play(const signage::EditionContent& content,
                                    const std::filesystem::path& media) override;

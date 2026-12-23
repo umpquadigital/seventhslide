@@ -141,10 +141,6 @@ public:
 
     explicit SignageMachinesController(OpenLibrary& library, QObject* parent = nullptr);
     ~SignageMachinesController() override;
-    SignageMachinesController(const SignageMachinesController&) = delete;
-    SignageMachinesController& operator=(const SignageMachinesController&) = delete;
-    SignageMachinesController(SignageMachinesController&&) = delete;
-    SignageMachinesController& operator=(SignageMachinesController&&) = delete;
 
     [[nodiscard]] QVariantList all() const { return all_; }
     [[nodiscard]] bool editable() const;

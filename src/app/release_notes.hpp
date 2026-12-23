@@ -51,11 +51,6 @@ public:
     /// A request still running is stopped.
     ~ReleaseNotes() override;
 
-    ReleaseNotes(const ReleaseNotes&) = delete;
-    ReleaseNotes& operator=(const ReleaseNotes&) = delete;
-    ReleaseNotes(ReleaseNotes&&) = delete;
-    ReleaseNotes& operator=(ReleaseNotes&&) = delete;
-
     /// For tests: read release ``v1.4.0`` from ``base`` (a folder URL, ending
     /// in /) instead of GitHub, whatever the build asks: ``<base>v1.4.0``.
     void set_base(const QUrl& base);

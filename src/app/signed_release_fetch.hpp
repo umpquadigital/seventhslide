@@ -73,11 +73,6 @@ public:
     /// One still running is stopped.
     ~SignedReleaseFetch() override;
 
-    SignedReleaseFetch(const SignedReleaseFetch&) = delete;
-    SignedReleaseFetch& operator=(const SignedReleaseFetch&) = delete;
-    SignedReleaseFetch(SignedReleaseFetch&&) = delete;
-    SignedReleaseFetch& operator=(SignedReleaseFetch&&) = delete;
-
     void start();
 
     /// File name to lower-case hex digest, once signed.

@@ -92,11 +92,6 @@ public:
     /// after this.
     ~ToolJobs() override;
 
-    ToolJobs(const ToolJobs&) = delete;
-    ToolJobs& operator=(const ToolJobs&) = delete;
-    ToolJobs(ToolJobs&&) = delete;
-    ToolJobs& operator=(ToolJobs&&) = delete;
-
     /// Queue ``spec`` behind the jobs of its tool. ``on_finished`` runs once,
     /// from the event loop, unless this object is destroyed first. Returns
     /// the job's id.
