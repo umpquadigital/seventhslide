@@ -10,6 +10,7 @@
 
 #include <seventhslide/model/web_page.hpp>
 
+#include <QDeadlineTimer>
 #include <QImage>
 #include <QObject>
 #include <QString>
@@ -18,6 +19,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -35,8 +37,10 @@ public:
     /// After a page loads, how long it is given to settle (fonts, an
     /// opening animation) before its picture is kept.
     static constexpr int k_settle_ms = 1500;
-    /// A page that has not loaded by then is given up on for this run.
+    /// A page that has not loaded by then is given up on.
     static constexpr int k_give_up_ms = 20000;
+    /// How long a page given up on is let be before it is tried again.
+    static constexpr int k_retry_ms = 10 * 60 * 1000;
     /// The longest edge a thumbnail is kept at.
     static constexpr int k_max_edge = 512;
 
@@ -45,10 +49,11 @@ public:
 
     /// How pages are drawn; without one, none get a thumbnail.
     void set_factory(WebRendererFactory factory);
-    /// Tests: settle for ``ms`` rather than ``k_settle_ms``, and give up
-    /// after ``ms`` rather than ``k_give_up_ms``.
+    /// Tests: ``ms`` rather than ``k_settle_ms``, ``k_give_up_ms`` or
+    /// ``k_retry_ms``.
     void set_settle_ms(int ms) noexcept { settle_ms_ = ms; }
     void set_give_up_ms(int ms) noexcept { give_up_ms_ = ms; }
+    void set_retry_ms(int ms) noexcept { retry_ms_ = ms; }
 
     /// The name ``page``'s thumbnail is kept under (its look's hash).
     [[nodiscard]] static std::string key_of(const model::WebPage& page);
@@ -59,13 +64,15 @@ public:
     [[nodiscard]] QString url_for(const model::WebPage& page) const;
 
     /// Make a thumbnail for each of ``pages`` that has none, one after
-    /// another. Pages already waiting, or given up on, are not asked again.
+    /// another. Pages already waiting are not asked again, nor any given up on
+    /// less than ``k_retry_ms`` ago.
     void want(const std::vector<model::WebPage>& pages);
     /// Keep ``picture`` as ``page``'s thumbnail.
     void store(const model::WebPage& page, const QImage& picture);
     /// Delete the thumbnails none of ``pages`` has.
     void prune(const std::vector<model::WebPage>& pages);
-    /// Forget everything waiting, and stop drawing (the library closes).
+    /// Forget everything waiting or given up on, and stop drawing (the library
+    /// closes).
     void stop();
 
     /// Pages waiting, the one being drawn included (tests).
@@ -83,10 +90,12 @@ private:
     WebRendererFactory factory_;
     int settle_ms_ = k_settle_ms;
     int give_up_ms_ = k_give_up_ms;
+    int retry_ms_ = k_retry_ms;
     std::deque<model::WebPage> queue_;
-    /// Keys waiting or being drawn, and keys given up on.
+    /// Keys waiting or being drawn.
     std::set<std::string> asked_;
-    std::set<std::string> failed_;
+    /// Keys given up on, and when each may be tried again.
+    std::map<std::string, QDeadlineTimer> failed_;
     std::unique_ptr<WebRenderer> renderer_;
     model::WebPage current_;
     QTimer settle_;
