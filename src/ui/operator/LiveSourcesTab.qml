@@ -21,7 +21,6 @@ LibraryTab {
     // Streams and device specific sources are added by hand, and forgotten
     // here (a stream edited too); found sources come and go by themselves.
     offersCreate: true
-    createIcon: "plus"
     readonly property bool signage: !!root.session && root.session.liveLibrary.signage
     createChoices: root.signage
                    ? [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" },

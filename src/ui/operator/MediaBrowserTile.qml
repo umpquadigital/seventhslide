@@ -23,17 +23,15 @@ Item {
     required property var entryId
     required property string name
     required property string filename
-    required property int count
     required property string thumbUrl
     required property int index
     /// The preview's inset from the tile's top and sides.
     readonly property int inset: 3
     /// The caption under it: its lines, its inset within the tile's (so an
-    /// ellipsis keeps clear of the border) and the space above and below it.
+    /// ellipsis keeps clear of the border) and the space above it.
     readonly property int captionLines: 2
     readonly property int captionPadX: 2
     readonly property int captionGap: 3
-    readonly property int captionPadBottom: 5
     width: tile.cellW
     // Its parts, as the browser adds them up for the icon grid's cells.
     height: tile.cellH

@@ -11,7 +11,6 @@ import SeventhSlide
 MediaBrowserEntries {
     id: root
     offersCreate: true
-    createIcon: "plus"
     // A Freeform item or a web page is made here; video and sound can come
     // from the internet too, images from this computer, and a PowerPoint
     // presentation's slides as an image folder where PowerPoint is installed.

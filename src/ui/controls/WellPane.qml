@@ -7,15 +7,13 @@ import SeventhSlide
 // (whatever is declared inside) in a ColumnLayout, sized with Layout.* as in
 // any column. ``ruleLeft`` draws the line between it and the pane before.
 //
-// headerHeight: 30 over a column of a browser, Style.wellBarH (40) over a
-// song editor well. A header that starts with a control instead of a title
-// sets ``title: ""`` and puts it in ``leading``.
+// A header that starts with a control instead of a title sets ``title: ""``
+// and puts it in ``leading``.
 Item {
     id: pane
     property string title: ""
     /// A glyph before the title (an Icons URL); none when empty.
     property string iconSource: ""
-    property real headerHeight: 30
     property bool showHeader: true
     /// Title ink: Style.textCaption while another column has the focus.
     property color titleInk: Style.textSoft
@@ -45,7 +43,7 @@ Item {
         Rectangle {
             visible: pane.showHeader
             Layout.fillWidth: true
-            Layout.preferredHeight: pane.headerHeight
+            Layout.preferredHeight: 30
             color: Style.wellHead
 
             Rectangle {

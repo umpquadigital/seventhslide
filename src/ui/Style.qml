@@ -566,8 +566,6 @@ QtObject {
     /// buttons are btnStandardH, bar buttons btnCompactH, the transport
     /// btnCommandH.
     readonly property int controlH: 26
-    /// The bar over a song editor well (Verses, the verse editor).
-    readonly property int wellBarH: 40
     /// A row in a grouped list (settings rows, stacks, outputs).
     readonly property int groupRowH: 40
     /// A row in the slide editor's sidebar, whose controls are compact.

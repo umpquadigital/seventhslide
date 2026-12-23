@@ -3,8 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// One entry of a MediaBrowser in list view: a row, its thumbnail, name and
-// count.
+// One entry of a MediaBrowser in list view: a row, its thumbnail and name.
 Item {
     id: rowWrap
     /// The browser this entry belongs to: its selection, drag and actions.
@@ -15,7 +14,6 @@ Item {
     required property var entryId
     required property string name
     required property string filename
-    required property int count
     required property string thumbUrl
     required property int index
     /// The thumbnail's size, 16:9 or near it.

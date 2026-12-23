@@ -7,7 +7,6 @@ import SeventhSlide
 RowLayout {
     id: section
     property string title: ""
-    property color ink: Style.textCaption
     /// The shortest rule kept beside a long title.
     readonly property int minRule: 12
 
@@ -18,7 +17,7 @@ RowLayout {
         Layout.preferredWidth: Math.min(implicitWidth,
                                         Math.max(0, section.width - section.spacing - section.minRule))
         text: section.title.length ? section.title : qsTr("Section")
-        color: section.ink
+        color: Style.textCaption
         font.pixelSize: Style.fontCaption
         font.bold: true
         font.letterSpacing: 0.8

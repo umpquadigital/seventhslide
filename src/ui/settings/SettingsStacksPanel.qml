@@ -212,7 +212,6 @@ Item {
                                 anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
                                 manyText: qsTr("%n item type(s)", "", receivesField.checkedCount)
-                                noneText: qsTr("Nothing")
                                 model: panel.dialog.receivesModel(stack.stackId).map(function (item) {
                                     item.icon = Icons.url(item.glyph, Style.iconIdle, 2)
                                     return item
