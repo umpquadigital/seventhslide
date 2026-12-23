@@ -40,7 +40,6 @@ Row {
         const t = Object.assign({}, tab.dialog.contextTransition, changes)
         tab.dialog.setContextTransition(String(t.type), Number(t.ms), String(t.direction))
     }
-    spacing: 0
     height: parent ? parent.height : implicitHeight
 
     // ---- a Freeform slide: how it comes in (the first slide's is the

@@ -10,7 +10,6 @@ Row {
     readonly property SessionFacade session: tab.dialog.session
     readonly property bool text: tab.dialog.selSupports("font")
     readonly property bool runs: tab.dialog.selSupports("runs")
-    spacing: 0
     height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
@@ -211,7 +210,6 @@ Row {
         ]
         row2: [
             RibbonMenuButton {
-                id: groupButton
                 objectName: "ribbonGroup"
                 icon: tab.dialog.canUngroupSel ? "ungroup" : "group"
                 label: tab.dialog.canUngroupSel ? qsTr("Ungroup") : qsTr("Group")
@@ -221,7 +219,6 @@ Row {
                 MenuItemRow { icon: "ungroup"; label: qsTr("Ungroup"); shortcut: Platform.shortcutText("Ctrl+Shift+G"); enabled: tab.dialog.canUngroupSel; onTriggered: tab.arrange("ungroup") }
             },
             RibbonMenuButton {
-                id: flipButton
                 objectName: "ribbonFlip"
                 icon: "flipH"
                 label: qsTr("Flip")

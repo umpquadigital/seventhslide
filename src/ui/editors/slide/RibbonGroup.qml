@@ -30,14 +30,12 @@ Item {
     Row {
         id: tallSlot
         x: (group.first ? 0 : 1) + Style.ribbonGroupPad
-        y: 0
         spacing: 6
         height: Style.ribbonTallH
     }
     ColumnLayout {
         id: column
         x: (group.first ? 0 : 1) + Style.ribbonGroupPad + tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
-        y: 0
         height: parent.height
         spacing: Style.ribbonRowGap
         Row {

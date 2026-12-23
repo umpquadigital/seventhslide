@@ -149,7 +149,6 @@ Item {
     }
 
     MouseArea {
-        id: area
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
@@ -316,7 +315,6 @@ Item {
         enabled: false
         color: Style.canvasMarqueeFill
         border.color: Style.canvasGuide
-        border.width: 1
     }
 
     // The selection's eight handles, made once: a drag moves them.
@@ -336,7 +334,6 @@ Item {
             enabled: false
             color: Style.handleFill
             border.color: Style.handleEdge
-            border.width: 1
             x: box ? box.x + dx * box.w - width / 2 : 0
             y: box ? box.y + dy * box.h - height / 2 : 0
         }
@@ -347,7 +344,6 @@ Item {
         // one exactly on the far edge is pulled inside the clipped stage.
         visible: intern.snapV >= 0 && intern.snapV <= root.canvasWidth
         x: Math.min(intern.snapV * root.stageScale(), root.width - width)
-        y: 0
         width: 1
         height: root.height
         z: 5
@@ -357,7 +353,6 @@ Item {
     }
     Rectangle {
         visible: intern.snapH >= 0 && intern.snapH <= root.canvasHeight
-        x: 0
         y: Math.min(intern.snapH * root.stageScale(), root.height - height)
         width: root.width
         height: 1

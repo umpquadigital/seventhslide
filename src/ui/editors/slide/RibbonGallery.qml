@@ -50,7 +50,6 @@ Row {
             border.color: card.on ? Style.selectedBar : "transparent"
 
             Rectangle {
-                id: pic
                 anchors.top: parent.top
                 anchors.topMargin: 4
                 anchors.horizontalCenter: parent.horizontalCenter
