@@ -227,6 +227,7 @@ add_library(seventhslide_core STATIC
     sync/shared_log.cpp
     sync/snapshot.cpp
     sync/state_rules.cpp
+    sync/state_storage.cpp
     sync/sync_engine.cpp
     sync/sync_engine_apply.cpp
     sync/sync_engine_catch_up.cpp

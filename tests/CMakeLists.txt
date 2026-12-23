@@ -457,6 +457,7 @@ seventhslide_add_tests(sync
         sync_order.cpp
         sync_world.cpp
         test_state_rules.cpp
+        test_state_storage.cpp
         test_sync_engine.cpp
         test_sync_members.cpp
         test_sync_order.cpp
