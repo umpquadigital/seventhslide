@@ -228,13 +228,10 @@ qt_policy(SET QTP0001 NEW)
 # ---------------------------------------------------------------------------
 add_subdirectory(src/core)
 
-# Web remote transport - app and tests.
+# What talks to other computers - app, server and tests.
 if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
     add_subdirectory(src/remote)
-endif()
-
-# The sync's connections between SeventhSlides - app, server and tests.
-if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
+    # The sync's connections between SeventhSlides.
     add_subdirectory(src/link)
     # `seventhslide --server`: the same program, no window.
     add_subdirectory(src/server)
@@ -247,10 +244,7 @@ if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS OR SEVENTHSLIDE_BUILD_TOOL
     add_subdirectory(src/audio)
     # Live streams sent out (SRT): the render library's SRT destinations.
     add_subdirectory(src/stream)
-endif()
-
-# Audience windows / paint - app, tests, and render-smoke tool.
-if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS OR SEVENTHSLIDE_BUILD_TOOLS)
+    # Audience windows / paint.
     add_subdirectory(src/render)
 endif()
 
