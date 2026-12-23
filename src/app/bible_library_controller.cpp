@@ -5,6 +5,7 @@
 #include "bible_reference.hpp"
 #include "entry_error.hpp"
 #include "local_file_path.hpp"
+#include "off_gui.hpp"
 #include "refusals.hpp"
 
 #include <seventhslide/db/bible_lookup.hpp>
@@ -406,14 +407,6 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
         return refuse_bible(id, refusal::view_only());
     }
     const auto path = local_path_from_qml(local_path);
-    if (db_->is_memory()) {
-        // No other connection can open it: read there, written here.
-        run_off_gui(this, bible_imports_pool_, [path] { return read_bible_file(path); },
-                    [this, id, generation = generation_](const OffGui<parse::ParsedBible>& bible) {
-                        emit bibleImported(id, insert_bible(bible, generation));
-                    });
-        return id;
-    }
     std::erase_if(bible_imports_, [](const auto& write) { return write->closed(); });
     auto write = std::make_shared<BibleWrite>();
     bible_imports_.push_back(write);
@@ -469,28 +462,6 @@ qint64 BibleLibraryController::refuse_bible(qint64 id, const QString& why)
         this, [this, id, why] { emit bibleImported(id, import_failed(why)); },
         Qt::QueuedConnection);
     return id;
-}
-
-QVariantMap BibleLibraryController::insert_bible(const OffGui<parse::ParsedBible>& bible,
-                                                 std::uint64_t generation)
-try {
-    if (bible.error) {
-        return import_failed(bible.error_text("importBible"));
-    }
-    if (generation != generation_ || !bible_repo_ || !bible.value) {
-        return import_failed(library_changed());
-    }
-    const auto& parsed = *bible.value;
-    if (parsed.verses.empty()) {
-        return import_failed(no_verses());
-    }
-    const auto id = bible_repo_->import_bible(parsed.name, parsed.copyright, parsed.verses);
-    refresh_bibles();
-    return {{QStringLiteral("id"), static_cast<qint64>(id)},
-            {QStringLiteral("name"), QString::fromStdString(parsed.name)},
-            {QStringLiteral("verseCount"), static_cast<int>(parsed.verses.size())}};
-} catch (const std::exception& ex) {
-    return import_failed(app::report_entry_error("importBible", ex));
 }
 
 std::optional<model::BiblePassage> BibleLibraryController::bible_passage(qint64 bible_id,

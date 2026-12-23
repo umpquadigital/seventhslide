@@ -1615,7 +1615,7 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
     SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    REQUIRE(facade.open_database(tmp / "library.db"));
 
     std::filesystem::create_directories(tmp / "images");
     std::filesystem::create_directories(tmp / "videos");
