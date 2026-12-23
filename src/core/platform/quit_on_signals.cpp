@@ -11,7 +11,9 @@
 #else
 #include <QSocketNotifier>
 
+#include <cerrno>
 #include <csignal>
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -56,10 +58,13 @@ int g_signal_pipe[2] = {-1, -1};
 
 void on_signal(int)
 {
+    // What the signal interrupted may be about to read errno.
+    const int before = errno;
     const char one = 1;
     if (::write(g_signal_pipe[0], &one, 1) < 0) {
-        // nothing more a signal handler can do
+        // Full: a quit is on its way already.
     }
+    errno = before;
 }
 
 #endif
@@ -76,10 +81,18 @@ void quit_on_signals()
     if (::socketpair(AF_UNIX, SOCK_STREAM, 0, g_signal_pipe) != 0) {
         return;
     }
+    for (const int fd : g_signal_pipe) {
+        ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+        ::fcntl(fd, F_SETFL, O_NONBLOCK);
+    }
     auto* notifier = new QSocketNotifier(g_signal_pipe[1], QSocketNotifier::Read, QCoreApplication::instance());
     QObject::connect(notifier, &QSocketNotifier::activated, notifier, [] {
-        char got = 0;
-        if (::read(g_signal_pipe[1], &got, 1) >= 0) {
+        char got[64];
+        bool told = false;
+        while (::read(g_signal_pipe[1], got, sizeof got) > 0) {
+            told = true;
+        }
+        if (told) {
             QCoreApplication::quit();
         }
     });
