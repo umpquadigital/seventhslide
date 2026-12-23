@@ -91,11 +91,6 @@ public:
     /// is refused.
     bool save(std::string_view library_id, const LibraryMix& mix) const;
 
-    /// Forget a deleted stack's or output's strip. Nothing is written for a
-    /// library this computer has kept no mixer for. False as ``save``.
-    bool remove_stack(std::string_view library_id, std::string_view stack_id) const;
-    bool remove_output(std::string_view library_id, std::string_view output_id) const;
-
     /// Forget a library removed from the registry, so a later library given the
     /// same id starts as new. False as ``save``.
     bool remove_library(std::string_view library_id) const;

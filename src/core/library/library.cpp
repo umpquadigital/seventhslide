@@ -1,5 +1,6 @@
 #include "seventhslide/library/library.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/random_id.hpp"
@@ -193,19 +194,10 @@ nlohmann::json LibraryEntry::to_json() const
 
 std::optional<LibraryEntry> LibraryEntry::from_json(const nlohmann::json& j)
 {
-    if (!j.is_object()) {
-        return std::nullopt;
-    }
     LibraryEntry entry;
-    if (const auto it = j.find("id"); it != j.end() && it->is_string()) {
-        entry.id = util::trim(it->get<std::string>());
-    }
-    if (const auto it = j.find("name"); it != j.end() && it->is_string()) {
-        entry.name = util::trim(it->get<std::string>());
-    }
-    if (const auto it = j.find("path"); it != j.end() && it->is_string()) {
-        entry.root = fs::path{it->get<std::string>()};
-    }
+    entry.id = util::trim(json::str_or(j, "id"));
+    entry.name = util::trim(json::str_or(j, "name"));
+    entry.root = fs::path{json::str_or(j, "path")};
     if (entry.id.empty() || entry.root.empty()) {
         return std::nullopt;
     }
@@ -488,9 +480,7 @@ LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name
     if (clean.empty()) {
         return LibraryResult::failure("Library name cannot be empty");
     }
-    const auto it = std::find_if(entries_.begin(), entries_.end(), [&](const LibraryEntry& e) {
-        return e.id == id;
-    });
+    const auto it = std::ranges::find(entries_, id, &LibraryEntry::id);
     if (it == entries_.end()) {
         return LibraryResult::failure("Unknown library");
     }
@@ -508,9 +498,7 @@ LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name
 
 LibraryResult LibraryRegistry::remove(std::string_view id)
 {
-    const auto it = std::find_if(entries_.begin(), entries_.end(), [&](const LibraryEntry& e) {
-        return e.id == id;
-    });
+    const auto it = std::ranges::find(entries_, id, &LibraryEntry::id);
     if (it == entries_.end()) {
         return LibraryResult::failure("Unknown library");
     }

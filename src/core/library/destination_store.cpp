@@ -1,5 +1,7 @@
 #include "seventhslide/library/destination_store.hpp"
 
+#include "seventhslide/json/read.hpp"
+
 #include <string>
 
 namespace seventhslide::library {
@@ -51,10 +53,7 @@ std::optional<nlohmann::json> DestinationStore::read() const
     }
     auto out = empty_doc();
     for (const char* key : {"libraries", "outputs_off"}) {
-        const auto it = got.doc.find(key);
-        if (it != got.doc.end() && it->is_object()) {
-            out[key] = *it;
-        }
+        out[key] = json::object_or_empty(got.doc, key);
     }
     return out;
 }
