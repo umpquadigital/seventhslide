@@ -16,7 +16,6 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QVariant>
-#include <QVariantList>
 
 #include <algorithm>
 #include <exception>
@@ -222,23 +221,19 @@ try {
 
 QVariantMap BibleLibraryController::resolveBibleRef(const QString& reference)
 try {
-    QVariantMap out;
-    out.insert(QStringLiteral("success"), false);
-
-    auto fail = [&](const QString& message) -> QVariantMap {
+    const auto fail = [this]() -> QVariantMap {
         bible_verses_model_.clear();
-        out.insert(QStringLiteral("message"), message);
-        return out;
+        return {{QStringLiteral("success"), false}};
     };
 
     if (!bible_repo_ || !selected_bible_id_) {
-        return fail(refusal::no_bible_chosen());
+        return fail();
     }
 
     const auto found = db::resolve_reference(*bible_repo_, *selected_bible_id_,
                                              reference.toStdString());
     if (!found.ok) {
-        return fail(QString::fromStdString(found.message));
+        return fail();
     }
 
     // Align the browse selection, so playBible and the rundown's Bible add
@@ -247,31 +242,15 @@ try {
     selected_bible_chapter_ = found.chapter;
     bible_verses_model_.set_verses(found.verses);
 
-    QVariantList verse_rows;
-    verse_rows.reserve(static_cast<int>(found.verses.size()));
-    for (const auto& v : found.verses) {
-        QVariantMap row;
-        row.insert(QStringLiteral("verse_num"), v.verse_num);
-        row.insert(QStringLiteral("text"), QString::fromStdString(v.text));
-        verse_rows.push_back(row);
-    }
-
-    out.insert(QStringLiteral("success"), true);
-    out.insert(QStringLiteral("bible_id"), static_cast<qint64>(*selected_bible_id_));
-    out.insert(QStringLiteral("book"), selected_bible_book_);
-    out.insert(QStringLiteral("chapter"), found.chapter);
-    out.insert(QStringLiteral("verse_start"), found.verse_start);
-    out.insert(QStringLiteral("verse_end"), found.verse_end);
-    out.insert(QStringLiteral("ref"), QString::fromStdString(found.ref));
-    out.insert(QStringLiteral("verses"), verse_rows);
     emit bibleBrowseChanged();
-    return out;
+    return {{QStringLiteral("success"), true},
+            {QStringLiteral("verse_start"), found.verse_start},
+            {QStringLiteral("verse_end"), found.verse_end}};
 } catch (const std::exception& ex) {
     // Runs on every keystroke of the search field, which answers a reference
-    // that does not resolve with books to choose from, not with its
-    // "message". A library that cannot be read is not such a reference, so
-    // the shell says so, once; the field carries on as for one that did not
-    // resolve.
+    // that does not resolve with books to choose from. A library that cannot
+    // be read is not such a reference, so the shell says so, once; the field
+    // carries on as for one that did not resolve.
     bible_verses_model_.clear();
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {{QStringLiteral("success"), false}};
