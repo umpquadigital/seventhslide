@@ -8,7 +8,6 @@
 
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
-#include <seventhslide/render/web_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QColor>

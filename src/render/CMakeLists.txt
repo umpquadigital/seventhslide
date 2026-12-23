@@ -53,6 +53,7 @@ add_library(seventhslide_render STATIC
     fade.cpp
     frame_rate.cpp
     image_painter.cpp
+    media_painter.cpp
     mpv_media_player.cpp
     ndi_output.cpp
     ndi_runtime.cpp
@@ -74,9 +75,6 @@ add_library(seventhslide_render STATIC
     srt_output.cpp
     static_assets.cpp
     text_painter.cpp
-    video_painter.cpp
-    web_painter.cpp
-    live_painter.cpp
     source_frames.cpp
     virtual_camera.cpp
     include/seventhslide/render/application_end.hpp
@@ -97,6 +95,7 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/frame_rate.hpp
     include/seventhslide/render/latest_frame.hpp
     include/seventhslide/render/image_painter.hpp
+    include/seventhslide/render/media_painter.hpp
     include/seventhslide/render/mpv_media_player.hpp
     include/seventhslide/render/ndi_abi.hpp
     include/seventhslide/render/ndi_output.hpp
@@ -119,9 +118,6 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/srt_output.hpp
     include/seventhslide/render/static_assets.hpp
     include/seventhslide/render/text_painter.hpp
-    include/seventhslide/render/video_painter.hpp
-    include/seventhslide/render/web_painter.hpp
-    include/seventhslide/render/live_painter.hpp
     include/seventhslide/render/source_frames.hpp
     include/seventhslide/render/virtual_camera.hpp
 )

@@ -5,11 +5,9 @@
 #include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/image_painter.hpp>
-#include <seventhslide/render/live_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/render/text_painter.hpp>
-#include <seventhslide/render/video_painter.hpp>
-#include <seventhslide/render/web_painter.hpp>
 #include <seventhslide/scene/paint_order.hpp>
 
 #include <QColor>
@@ -115,28 +113,6 @@ void paint_background_pass(QPainter& painter,
                   == live_shown_clear(*layer.current, res.source_frames);
 }
 
-/// The area ``frame``'s media paints in, in canvas coordinates.
-[[nodiscard]] QRectF media_area_rect(const scene::SceneFrame& frame)
-{
-    switch (frame.mode) {
-    case scene::SceneMode::Image:
-        return image_area_rect(frame);
-    case scene::SceneMode::Video:
-        return video_area_rect(frame);
-    case scene::SceneMode::Web:
-        return web_area_rect(frame);
-    case scene::SceneMode::Live:
-        return live_area_rect(frame);
-    case scene::SceneMode::Empty:
-    case scene::SceneMode::Song:
-    case scene::SceneMode::Bible:
-    case scene::SceneMode::Freeform:
-    case scene::SceneMode::Audio:
-        break;
-    }
-    return {};
-}
-
 /// ``frame``'s picture, video, page and live source, in canvas coordinates:
 /// each from its own source, whatever layer it is on. A design preview's
 /// stand-in covers the area as the media will: the output's black plate, its
@@ -156,9 +132,7 @@ void paint_media(QPainter& painter, const scene::SceneFrame& frame, const PaintC
         return;
     }
     paint_image_media(painter, frame, ctx);
-    paint_video_media(painter, frame, ctx.source_frames, ctx.video_layer);
-    paint_web_media(painter, frame, ctx.source_frames);
-    paint_live_media(painter, frame, ctx.source_frames);
+    paint_source_media(painter, frame, ctx);
 }
 
 /// Run ``paint`` with ``painter`` in canvas coordinates: ``fit`` applied.

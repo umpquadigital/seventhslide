@@ -7,8 +7,8 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/media_player.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
-#include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QCoreApplication>
@@ -27,9 +27,9 @@
 #include <thread>
 
 using seventhslide::media::format_video_countdown;
+using seventhslide::render::media_area_rect;
 using seventhslide::render::MpvMediaPlayer;
-using seventhslide::render::paint_video_media;
-using seventhslide::render::video_area_rect;
+using seventhslide::render::paint_source_media;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneVideoMedia;
@@ -699,21 +699,22 @@ TEST_CASE("A player that played leaves its core and its file to the thread that 
     CHECK(MpvMediaPlayer::last_core_gone_on_for_tests() != std::this_thread::get_id());
 }
 
-TEST_CASE("video_area_rect zero size fills canvas", "[render]")
+TEST_CASE("A video's area of zero size fills the canvas", "[render]")
 {
     SceneFrame frame;
+    frame.mode = SceneMode::Video;
     frame.canvas_width = 1280;
     frame.canvas_height = 720;
     SceneVideoMedia media;
     media.url = "/static/videos/a.mp4";
     media.area = {.enabled = true, .x = 5, .y = 10, .width = 0, .height = 0};
     frame.video = media;
-    const QRectF r = video_area_rect(frame);
+    const QRectF r = media_area_rect(frame);
     REQUIRE(r.width() == Catch::Approx(1280.0));
     REQUIRE(r.height() == Catch::Approx(720.0));
 }
 
-TEST_CASE("paint_video_media black plate", "[render]")
+TEST_CASE("paint_source_media black plate", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -731,7 +732,7 @@ TEST_CASE("paint_video_media black plate", "[render]")
     QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
     out.fill(QColor(0x11, 0x22, 0x33));
     QPainter p(&out);
-    paint_video_media(p, frame);
+    paint_source_media(p, frame);
     p.end();
 
     REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 0, 0));

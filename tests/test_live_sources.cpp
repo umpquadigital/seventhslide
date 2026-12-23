@@ -20,7 +20,7 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
-#include <seventhslide/render/live_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/render/output_window_host.hpp>

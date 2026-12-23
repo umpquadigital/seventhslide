@@ -5,9 +5,9 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/render/image_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/source_frames.hpp>
-#include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QColor>
@@ -17,10 +17,10 @@
 
 #include <cmath>
 
-using seventhslide::render::paint_video_media;
+using seventhslide::render::media_area_rect;
+using seventhslide::render::paint_source_media;
 using seventhslide::render::SourceClock;
 using seventhslide::render::SourceFrames;
-using seventhslide::render::video_area_rect;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneVideoMedia;
@@ -45,7 +45,7 @@ SceneFrame make_video_frame()
 
 }  // namespace
 
-TEST_CASE("paint_video_media honors video_enabled", "[render][video]")
+TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -53,7 +53,7 @@ TEST_CASE("paint_video_media honors video_enabled", "[render][video]")
     src.fill(QColor(255, 0, 0));
 
     SceneFrame frame = make_video_frame();
-    REQUIRE(video_area_rect(frame) == QRectF(0, 0, 100, 100));
+    REQUIRE(media_area_rect(frame) == QRectF(0, 0, 100, 100));
     // Its own video's picture, by its source.
     const SourceFrames frames{{"content 1", {src, {}}}};
 
@@ -63,7 +63,7 @@ TEST_CASE("paint_video_media honors video_enabled", "[render][video]")
     {
         out.fill(QColor(0, 255, 0));
         QPainter p(&out);
-        paint_video_media(p, frame, &frames);
+        paint_source_media(p, frame, {.source_frames = &frames});
         p.end();
         // contain into 100x100: 100x50 band at y=25, letterboxed on black.
         REQUIRE(nearly_rgb(out.pixel(50, 50), 255, 0, 0));
@@ -77,7 +77,18 @@ TEST_CASE("paint_video_media honors video_enabled", "[render][video]")
         frame.video->area.enabled = false;
         out.fill(QColor(0, 255, 0));
         QPainter p(&out);
-        paint_video_media(p, frame, &frames);
+        paint_source_media(p, frame, {.source_frames = &frames});
+        p.end();
+        REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 255, 0));
+        REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 255, 0));
+    }
+
+    SECTION("a video with no url paints nothing, not even the plate")
+    {
+        frame.video->url.clear();
+        out.fill(QColor(0, 255, 0));
+        QPainter p(&out);
+        paint_source_media(p, frame, {.source_frames = &frames});
         p.end();
         REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 255, 0));
         REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 255, 0));
@@ -89,7 +100,7 @@ TEST_CASE("paint_video_media honors video_enabled", "[render][video]")
 
         out.fill(QColor(0, 0, 0));
         QPainter p(&out);
-        paint_video_media(p, frame, &frames);
+        paint_source_media(p, frame, {.source_frames = &frames});
         p.end();
 
         for (int y = 0; y < out.height(); ++y) {

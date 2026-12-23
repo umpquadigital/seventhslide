@@ -3,7 +3,7 @@
 
 #include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
-#include <seventhslide/render/object_fit.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/picture_painter.hpp>
 #include <seventhslide/render/shape_painter.hpp>
 #include <seventhslide/render/table_painter.hpp>
@@ -31,13 +31,6 @@
 
 namespace seventhslide::render {
 
-QRectF image_area_rect(const scene::SceneFrame& frame)
-{
-    const auto area = (frame.image ? frame.image->area : scene::SceneMediaArea{})
-                          .on_canvas(frame.canvas_width, frame.canvas_height);
-    return QRectF(area.x, area.y, area.width, area.height);
-}
-
 QImage fill_picture(const canvas::Fill& fill, const PaintContext& ctx)
 {
     const auto url = canvas::fill_picture_url(fill);
@@ -58,7 +51,7 @@ void paint_image_media(QPainter& painter,
         return;
     }
 
-    const QRectF area = image_area_rect(frame);
+    const QRectF area = media_area_rect(frame);
     if (!area.isValid()) {
         return;
     }
@@ -71,25 +64,10 @@ void paint_image_media(QPainter& painter,
         return;
     }
 
-    const ObjectFitPlacement place =
-        object_fit(frame.image->fit, img.width(), img.height(), area.x(), area.y(), area.width(),
-                   area.height());
-    if (place.empty()) {
-        return;
-    }
-
     ElementPlacement placement;
     placement.bounds = area;
     draw_element(painter, ctx.rasters, *frame.image, ElementInputs{nullptr, img.cacheKey(), area},
-                 placement, [&](QPainter& p) {
-                     p.save();
-                     p.setClipRect(area, Qt::IntersectClip);
-                     // Black plate under contain/cover letterboxing.
-                     p.fillRect(area, QColor(Qt::black));
-                     p.drawImage(QRectF(place.dst_x, place.dst_y, place.dst_w, place.dst_h), img,
-                                 QRectF(place.src_x, place.src_y, place.src_w, place.src_h));
-                     p.restore();
-                 });
+                 placement, [&](QPainter& p) { paint_plate(p, area, &img, frame.image->fit); });
 }
 
 namespace {
