@@ -18,14 +18,8 @@ WellPane {
     /// The song being edited.
     required property SongEditState dialog
     /// The picked change's place in ``dialog.themeChipList``, or -1.
-    readonly property int selectedIndex: {
-        const list = listPane.dialog.themeChipList
-        for (let i = 0; i < list.length; ++i) {
-            if (Number(list[i].orderIndex) === listPane.dialog.selectedThemePlace)
-                return i
-        }
-        return -1
-    }
+    readonly property int selectedIndex: listPane.dialog.themeChipList.findIndex(
+        change => Number(change.orderIndex) === listPane.dialog.selectedThemePlace)
     /// The screen the pictures show: the first.
     readonly property var outputs: listPane.dialog.show ? listPane.dialog.show.outputs : null
     readonly property string outputName: listPane.outputs && listPane.outputs.names.length
