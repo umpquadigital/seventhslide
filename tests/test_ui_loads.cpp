@@ -344,9 +344,9 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     // Off, saved with the dialog: the device stays picked for when it is on.
     REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(false))));
     CHECK(listen->property("text").toString() == QStringLiteral("Off"));
-    CHECK_FALSE(facade.listenOff());
+    CHECK_FALSE(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    CHECK(facade.listenOff());
+    CHECK(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
     CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString()
           == QStringLiteral("usb-headset"));
 
@@ -356,7 +356,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     REQUIRE(QMetaObject::invokeMethod(listen, "picked", Q_ARG(QVariant, QVariant(QStringLiteral("")))));
     CHECK(listen->property("text").toString() == QStringLiteral("System default"));
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
-    CHECK_FALSE(facade.listenOff());
+    CHECK_FALSE(facade.getAppSettings().value(QStringLiteral("listenOff")).toBool());
     CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString().isEmpty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

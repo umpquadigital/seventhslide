@@ -12,7 +12,6 @@
 #include "stack_controller.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
-#include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 
@@ -39,6 +38,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
+using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
@@ -425,7 +425,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("The Audio Mixer says where Listen plays", "[ui][audio]")
+TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]")
 {
     seventhslide::test::ensure_qt_application();
     forget_tab();
@@ -433,20 +433,14 @@ TEST_CASE("The Audio Mixer says where Listen plays", "[ui][audio]")
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
-    QQuickItem* panel = dock_panel(ui, QStringLiteral("mixer"));
-    const auto says = [&](const char* caption) {
-        return seventhslide::test::wait_until([&] {
-            return seventhslide::test::visible_text_under(panel, QString::fromUtf8(caption))
-                   != nullptr;
-        });
-    };
-
-    // A test's mixer keeps to its timer: no device plays Listen.
-    CHECK(says("Listen: not connected"));
-    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenOff"), true}}).isEmpty());
-    CHECK(says("Listen: off"));
-    REQUIRE(facade.updateAppSettings({{QStringLiteral("listenOff"), false}}).isEmpty());
-    CHECK(says("Listen: not connected"));
+    laid_out(ui.window());
+    auto* panel = qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel"));
+    REQUIRE(panel != nullptr);
+    QQuickItem* strips = list_view_of(panel, facade.library_show().mixer()->stacks());
+    REQUIRE(strips != nullptr);
+    REQUIRE(strips->height() > 0);
+    const double foot = strips->mapToItem(panel, QPointF(0, strips->height())).y();
+    CHECK(std::abs(foot - panel->height()) < 1.0);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

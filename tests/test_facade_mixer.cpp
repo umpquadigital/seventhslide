@@ -418,6 +418,4 @@ TEST_CASE("Listen's choices are the sound devices last found, the one picked kep
 
     // A test never asked for a Listen device, so a change opens none.
     CHECK(facade.audio().device_name().empty());
-    CHECK_FALSE(facade.listenPlaying());
-    CHECK(facade.listenDeviceName().isEmpty());
 }

@@ -661,30 +661,27 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
         auto cur = facade.getAppSettings();
         CHECK(cur.value(listen_device).toString().isEmpty());
         CHECK_FALSE(cur.value(listen_off).toBool());
-        CHECK_FALSE(facade.listenOff());
 
         QSignalSpy devices(&facade, &SessionFacade::listenDevicesChanged);
         QSignalSpy settings(&facade, &SessionFacade::appSettingsChanged);
         REQUIRE(facade.updateAppSettings({{listen_device, QStringLiteral("usb-headset")},
                                           {listen_off, true}})
                     .isEmpty());
-        CHECK(facade.listenOff());
+        CHECK(facade.getAppSettings().value(listen_off).toBool());
         CHECK(settings.size() == 1);
         // The device's row may change: the choices are read again.
         CHECK(devices.size() == 1);
         // Turned back on, the device is still the one picked; the device
         // Listen is on (listenDeviceKey) is told again.
         REQUIRE(facade.updateAppSettings({{listen_off, false}}).isEmpty());
-        CHECK_FALSE(facade.listenOff());
         CHECK(devices.size() == 2);
         cur = facade.getAppSettings();
+        CHECK_FALSE(cur.value(listen_off).toBool());
         CHECK(cur.value(listen_device).toString() == QStringLiteral("usb-headset"));
 
         // No test asks for a Listen device: the mixer stays on its timer.
         CHECK(facade.audio().running());
         CHECK(facade.audio().device_name().empty());
-        CHECK_FALSE(facade.listenPlaying());
-        CHECK(facade.listenDeviceName().isEmpty());
     }
     // This computer's, not the library's, and there at the next start.
     const auto library = library_settings(tmp.path / "libraries" / "default");
