@@ -16,11 +16,7 @@ namespace seventhslide::test {
 /// ``fixtures/<sub>`` in the source tree.
 [[nodiscard]] inline std::filesystem::path fixtures_dir(std::string_view sub)
 {
-#ifdef SEVENTHSLIDE_FIXTURES_DIR
     return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / sub;
-#else
-    return std::filesystem::path{"fixtures"} / sub;
-#endif
 }
 
 /// The layout oracle's songs and their manifest (fixtures/oracle).
