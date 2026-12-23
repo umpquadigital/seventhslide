@@ -26,12 +26,7 @@ namespace {
 
 }  // namespace
 
-void SongPlayOrder::setChips(const QStringList& chips)
-{
-    set_chips(chips);
-}
-
-void SongPlayOrder::set_chips(QStringList chips)
+void SongPlayOrder::setChips(QStringList chips)
 {
     if (chips == chips_) {
         return;
@@ -114,7 +109,7 @@ QVariantList SongPlayOrder::themeChips() const
 
 void SongPlayOrder::append(const QString& code)
 {
-    set_chips(chips_ + QStringList{code});
+    setChips(chips_ + QStringList{code});
     setPicked(static_cast<int>(chips_.size()) - 1);
     setThemeOpen(false);
 }
@@ -149,15 +144,7 @@ QString SongPlayOrder::pick(int index)
 
 void SongPlayOrder::pickVerse(const QString& code)
 {
-    const auto want = code.toUpper();
-    int at = -1;
-    for (int i = 0; i < chips_.size(); ++i) {
-        if (chips_.at(i).toUpper() == want) {
-            at = i;
-            break;
-        }
-    }
-    setPicked(at);
+    setPicked(static_cast<int>(chips_.indexOf(code, 0, Qt::CaseInsensitive)));
 }
 
 void SongPlayOrder::insert(const QString& code, int at)
@@ -166,7 +153,7 @@ void SongPlayOrder::insert(const QString& code, int at)
     const int pos = at < 0 || at > count ? count : at;
     auto next = chips_;
     next.insert(pos, code);
-    set_chips(std::move(next));
+    setChips(std::move(next));
     if (picked_ >= pos) {
         setPicked(picked_ + 1);
     }
@@ -183,7 +170,7 @@ void SongPlayOrder::remove(int index)
     const auto code = chips_.at(index).toUpper();
     auto next = chips_;
     next.removeAt(index);
-    set_chips(std::move(next));
+    setChips(std::move(next));
     if (picked_ == index) {
         setPicked(std::min(index, static_cast<int>(chips_.size()) - 1));
     } else if (picked_ > index) {
@@ -195,10 +182,7 @@ void SongPlayOrder::remove(int index)
     if (SongText::isThemeCode(code)) {
         // Its map goes with its last place in the order: a change that still
         // plays elsewhere keeps it.
-        const bool still_plays = std::any_of(chips_.cbegin(), chips_.cend(), [&](const QString& chip) {
-            return chip.toUpper() == code;
-        });
-        if (!still_plays) {
+        if (!chips_.contains(code, Qt::CaseInsensitive)) {
             auto maps = maps_;
             maps.remove(code);
             setMaps(maps);
@@ -222,7 +206,7 @@ void SongPlayOrder::move(int from, int insertBefore)
     }
     auto next = chips_;
     next.move(from, to);
-    set_chips(std::move(next));
+    setChips(std::move(next));
     if (picked_ >= 0) {
         setPicked(index_after_move(picked_, from, to));
     }
@@ -254,7 +238,7 @@ void SongPlayOrder::resetTheme()
 
 void SongPlayOrder::load(const QString& order, const QVariantMap& maps)
 {
-    set_chips(SongText::orderTokens(order.trimmed()));
+    setChips(SongText::orderTokens(order.trimmed()));
     setMaps(SongText::chipMaps(maps));
     setPicked(chips_.isEmpty() ? -1 : 0);
     resetTheme();
