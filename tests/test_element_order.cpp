@@ -8,6 +8,7 @@
 
 #include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -18,7 +19,6 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
-#include <QTemporaryDir>
 #include <QTransform>
 
 #include <algorithm>
@@ -49,23 +49,21 @@ constexpr int k_spot_y = 50;
 /// A picture file, decoded through a cache, and the frames' video, page and
 /// live sources, every one solid red.
 struct Media {
-    QTemporaryDir dir;
+    const seventhslide::test::TempDir root;
     BackgroundImageCache cache;
     SourceFrames sources;
 
     Media()
     {
-        REQUIRE(dir.isValid());
-        const auto root = std::filesystem::path(dir.path().toStdString());
-        std::filesystem::create_directories(root / "images");
+        std::filesystem::create_directories(root.path / "images");
         for (const auto& [name, colour] :
              {std::pair{"red", QColor(255, 0, 0)}, std::pair{"blue", QColor(0, 0, 255)}}) {
             QImage picture(40, 20, QImage::Format_ARGB32_Premultiplied);
             picture.fill(colour);
             REQUIRE(picture.save(
-                QString::fromStdString((root / "images" / (std::string(name) + ".png")).string())));
+                QString::fromStdString((root.path / "images" / (std::string(name) + ".png")).string())));
         }
-        cache.set_static_root(root);
+        cache.set_static_root(root.path);
         QImage red(k_w, k_h, QImage::Format_ARGB32_Premultiplied);
         red.fill(QColor(255, 0, 0));
         for (const char* source : {"video", "page", "camera"}) {

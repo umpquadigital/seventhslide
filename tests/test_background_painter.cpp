@@ -3,6 +3,7 @@
 
 #include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/cover_fit.hpp>
@@ -14,11 +15,9 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
-#include <QTemporaryDir>
 
 #include <cmath>
 #include <filesystem>
-#include <utility>
 
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::background_hides_stacks;
@@ -33,6 +32,22 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 
 using seventhslide::test::nearly_rgb;
+
+namespace {
+
+/// A red canvas of 320x180, for a stack below.
+SceneFrame lower_red()
+{
+    SceneFrame lower;
+    lower.mode = SceneMode::Image;
+    lower.canvas_width = 320;
+    lower.canvas_height = 180;
+    lower.background.type = seventhslide::layout::BackgroundType::Color;
+    lower.background.color = "#ff0000";
+    return lower;
+}
+
+}  // namespace
 
 TEST_CASE("cover_source matches CSS background-size:cover crop", "[render]")
 {
@@ -144,10 +159,8 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
     SECTION("image cover paints from the media folder")
     {
-        QTemporaryDir tmp;
-        REQUIRE(tmp.isValid());
-        const auto root = std::filesystem::path(tmp.path().toStdString());
-        const auto dir = root / "theme_backgrounds";
+        const seventhslide::test::TempDir root;
+        const auto dir = root.path / "theme_backgrounds";
         std::filesystem::create_directories(dir);
 
         QImage src(100, 50, QImage::Format_RGB32);
@@ -162,7 +175,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         REQUIRE(src.save(QString::fromStdString((dir / "bg.png").string()), "PNG"));
 
         BackgroundImageCache cache;
-        cache.set_static_root(root);
+        cache.set_static_root(root.path);
         REQUIRE_FALSE(cache.get("/static/theme_backgrounds/bg.png").isNull());
 
         QImage dest(50, 50, QImage::Format_ARGB32_Premultiplied);
@@ -180,10 +193,8 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
 
     SECTION("scaled ensure shrinks oversized sources")
     {
-        QTemporaryDir tmp;
-        REQUIRE(tmp.isValid());
-        const auto root = std::filesystem::path(tmp.path().toStdString());
-        const auto dir = root / "images";
+        const seventhslide::test::TempDir root;
+        const auto dir = root.path / "images";
         std::filesystem::create_directories(dir);
 
         QImage src(800, 600, QImage::Format_RGB32);
@@ -191,7 +202,7 @@ TEST_CASE("paint_background color / transparent / image", "[render]")
         REQUIRE(src.save(QString::fromStdString((dir / "big.png").string()), "PNG"));
 
         BackgroundImageCache cache;
-        cache.set_static_root(root);
+        cache.set_static_root(root.path);
         REQUIRE(cache.ensure("/static/images/big.png", 200));
         const QImage loaded = cache.get("/static/images/big.png", 200);
         REQUIRE_FALSE(loaded.isNull());
@@ -240,19 +251,17 @@ TEST_CASE("blank keeps background; resolve_static_asset", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    std::filesystem::create_directories(root / "images");
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
     QImage src(16, 16, QImage::Format_RGB32);
     src.fill(QColor(30, 30, 200));
-    REQUIRE(src.save(QString::fromStdString((root / "images" / "t.png").string()), "PNG"));
+    REQUIRE(src.save(QString::fromStdString((root.path / "images" / "t.png").string()), "PNG"));
 
-    REQUIRE(resolve_static_asset("/static/images/t.png", root).has_value());
-    REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root).has_value());
+    REQUIRE(resolve_static_asset("/static/images/t.png", root.path).has_value());
+    REQUIRE_FALSE(resolve_static_asset("/static/../images/t.png", root.path).has_value());
 
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
 
     SceneFrame frame;
     frame.mode = SceneMode::Song;
@@ -371,15 +380,13 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
 {
     seventhslide::test::ensure_qt_application();
 
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const auto root = std::filesystem::path(tmp.path().toStdString());
-    std::filesystem::create_directories(root / "images");
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
     QImage picture(160, 90, QImage::Format_RGB32);
     picture.fill(QColor(0, 200, 0));
-    REQUIRE(picture.save(QString::fromStdString((root / "images" / "bg.png").string()), "PNG"));
+    REQUIRE(picture.save(QString::fromStdString((root.path / "images" / "bg.png").string()), "PNG"));
     BackgroundImageCache cache;
-    cache.set_static_root(root);
+    cache.set_static_root(root.path);
     REQUIRE_FALSE(cache.get("/static/images/bg.png").isNull());
 
     // A 16:9 canvas in a taller viewport: 320x180 centred in 320x240, with
@@ -451,15 +458,9 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
 
     SECTION("a colour on the stack below shows in the bars around a picture")
     {
-        SceneFrame lower;
-        lower.mode = SceneMode::Image;
-        lower.canvas_width = 320;
-        lower.canvas_height = 180;
-        lower.background.type = seventhslide::layout::BackgroundType::Color;
-        lower.background.color = "#ff0000";
         frame.background.type = seventhslide::layout::BackgroundType::Image;
         frame.background.image = "/static/images/bg.png";
-        frame.stacked_below.push_back(seventhslide::scene::share_frame(std::move(lower)));
+        frame.stacked_below.push_back(seventhslide::scene::share_frame(lower_red()));
         const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
         CHECK(bars_are(img, qRgb(255, 0, 0)));
         CHECK(nearly_rgb(img.pixel(160, 120), 0, 200, 0, 8));
@@ -473,104 +474,63 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
     // Green is the unpainted letterbox. A culled stack leaves it behind, so a
     // red lower stack cannot pass by accident.
     const QColor letterbox(0, 255, 0);
-    const auto exact = fit_canvas(320, 180, 320, 180);
-    const auto wide = fit_canvas(320, 180, 400, 180);
 
-    const auto lower_red = [] {
-        SceneFrame lower;
-        lower.mode = SceneMode::Image;
-        lower.canvas_width = 320;
-        lower.canvas_height = 180;
-        lower.background.type = seventhslide::layout::BackgroundType::Color;
-        lower.background.color = "#ff0000";
-        return lower;
-    };
-
-    const auto with_lower = [&](SceneFrame top) {
+    // The middle pixel of a frame with ``bg`` over a red one, which it hides
+    // or not, in a window ``width`` wide.
+    const auto over_red = [&](const SceneBackground& bg, bool hides, int width = 320,
+                              SceneMode mode = SceneMode::Song) {
+        REQUIRE(background_hides_stacks(bg, fit_canvas(320, 180, width, 180), nullptr) == hides);
+        SceneFrame top;
+        top.mode = mode;
         top.canvas_width = 320;
         top.canvas_height = 180;
+        top.background = bg;
         top.stacked_below.push_back(seventhslide::scene::share_frame(lower_red()));
-        return top;
+        return render_scene_frame_image(top, width, 180, letterbox).pixel(width / 2, 90);
     };
-
-    const auto center_px = [](const QImage& img) {
-        return img.pixel(img.width() / 2, img.height() / 2);
-    };
+    SceneBackground bg;
 
     SECTION("transparent on an exact fit shows the stack")
     {
-        SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Transparent;
-        REQUIRE_FALSE(background_hides_stacks(bg, exact, nullptr));
-
-        SceneFrame top;
-        top.mode = SceneMode::Song;
-        top.background.type = seventhslide::layout::BackgroundType::Transparent;
-        const QImage img = render_scene_frame_image(with_lower(top), 320, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(255, 0, 0));
+        REQUIRE(over_red(bg, false) == qRgb(255, 0, 0));
     }
 
     SECTION("the same stack shows when the output is letterboxed")
     {
-        SceneFrame top;
-        top.mode = SceneMode::Song;
-        top.background.type = seventhslide::layout::BackgroundType::Transparent;
-        REQUIRE_FALSE(background_hides_stacks(top.background, wide, nullptr));
-        const QImage img = render_scene_frame_image(with_lower(std::move(top)), 400, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(255, 0, 0));
+        bg.type = seventhslide::layout::BackgroundType::Transparent;
+        REQUIRE(over_red(bg, false, 400) == qRgb(255, 0, 0));
     }
 
     SECTION("an opaque top fill still covers the stack")
     {
-        SceneFrame top;
-        top.mode = SceneMode::Song;
-        top.background.type = seventhslide::layout::BackgroundType::Color;
-        top.background.color = "#000000";
-        REQUIRE(background_hides_stacks(top.background, exact, nullptr));
-        const QImage img = render_scene_frame_image(with_lower(std::move(top)), 320, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(0, 0, 0));
+        bg.type = seventhslide::layout::BackgroundType::Color;
+        bg.color = "#000000";
+        REQUIRE(over_red(bg, true) == qRgb(0, 0, 0));
     }
 
     SECTION("a layered image whose background was cleared does not wipe the image under it")
     {
         // clear_media_wipe_if_layered does this to every image/video layer
         // above the bottom, so the upper frame will not paint over the stack.
-        SceneFrame top;
-        top.mode = SceneMode::Image;
-        top.background.type = seventhslide::layout::BackgroundType::Transparent;
-        top.background.color.clear();
-        top.background.image.clear();
-        top.background.video.clear();
-        REQUIRE_FALSE(background_hides_stacks(top.background, exact, nullptr));
-        const QImage img = render_scene_frame_image(with_lower(std::move(top)), 320, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(255, 0, 0));
+        bg.type = seventhslide::layout::BackgroundType::Transparent;
+        bg.color.clear();
+        bg.image.clear();
+        bg.video.clear();
+        REQUIRE(over_red(bg, false, 320, SceneMode::Image) == qRgb(255, 0, 0));
     }
 
     SECTION("a video with no frame and no poster shows the stack")
     {
-        SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Video;
         bg.color.clear();
-        REQUIRE_FALSE(background_hides_stacks(bg, exact, nullptr));
-
-        SceneFrame top;
-        top.mode = SceneMode::Song;
-        top.background = bg;
-        const QImage img = render_scene_frame_image(with_lower(std::move(top)), 320, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(255, 0, 0));
+        REQUIRE(over_red(bg, false) == qRgb(255, 0, 0));
     }
 
     SECTION("a video with no frame and an opaque poster still covers the stack")
     {
-        SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Video;
         bg.color = "#0000ff";
-        REQUIRE(background_hides_stacks(bg, exact, nullptr));
-
-        SceneFrame top;
-        top.mode = SceneMode::Song;
-        top.background = bg;
-        const QImage img = render_scene_frame_image(with_lower(std::move(top)), 320, 180, letterbox);
-        REQUIRE(center_px(img) == qRgb(0, 0, 255));
+        REQUIRE(over_red(bg, true) == qRgb(0, 0, 255));
     }
 }

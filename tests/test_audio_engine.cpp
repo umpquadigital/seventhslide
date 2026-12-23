@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "../src/audio/devices_internal.hpp"
 
@@ -18,7 +19,6 @@
 #include <QFile>
 #include <QProcess>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 
 #include <algorithm>
 #include <atomic>
@@ -112,10 +112,10 @@ float ramp_at(std::size_t frame, std::size_t frames)
 
 /// A 32-bit float WAV at 48 kHz: ``frames`` frames of ramp_at, stereo
 /// (right = -left) or mono.
-std::filesystem::path write_ramp_wav(const QTemporaryDir& dir, const char* name,
+std::filesystem::path write_ramp_wav(const std::filesystem::path& dir, const char* name,
                                      std::size_t frames, int channels = 2)
 {
-    const auto path = std::filesystem::path(dir.path().toStdString()) / name;
+    const auto path = dir / name;
     std::ofstream out(path, std::ios::binary);
     const auto put32 = [&](std::uint32_t v) { out.write(reinterpret_cast<const char*>(&v), 4); };
     const auto put16 = [&](std::uint16_t v) { out.write(reinterpret_cast<const char*>(&v), 2); };
@@ -1188,10 +1188,9 @@ TEST_CASE("DriftBuffer drops nothing when the sender comes back at its own pace"
 TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting frames",
           "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;  // 1 s
-    const auto wav = write_ramp_wav(dir, "ramp.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1242,9 +1241,8 @@ TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting fr
 #if !defined(_WIN32)
 TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto pipe = std::filesystem::path(dir.path().toStdString()) / "slow";
+    const seventhslide::test::TempDir dir;
+    const auto pipe = dir.path / "slow";
     REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
     // Read and write: the pipe has a writer, so opening it to read does not
     // wait, and writing to it never fails for want of a reader.
@@ -1287,9 +1285,8 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
 
 TEST_CASE("AudioFilePlayer paused with its sound decoded ahead waits without looking", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto wav = write_ramp_wav(dir, "ramp.wav", audio::k_sample_rate);
+    const seventhslide::test::TempDir dir;
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", audio::k_sample_rate);
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
     REQUIRE(player.wait_buffered(5s));
@@ -1314,10 +1311,9 @@ TEST_CASE("AudioFilePlayer paused with its sound decoded ahead waits without loo
 
 TEST_CASE("AudioFilePlayer loaded at a place plays from there", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;  // 1 s
-    const auto wav = write_ramp_wav(dir, "ramp.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false, 0.5));
@@ -1344,10 +1340,9 @@ TEST_CASE("AudioFilePlayer loaded at a place plays from there", "[audio][player]
 
 TEST_CASE("AudioFilePlayer fades its level over a transition's length", "[audio][player][transition]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;  // 1 s
-    const auto wav = write_ramp_wav(dir, "ramp.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
     REQUIRE(player.wait_buffered(5s));
@@ -1376,10 +1371,9 @@ TEST_CASE("AudioFilePlayer fades its level over a transition's length", "[audio]
 
 TEST_CASE("AudioFilePlayer seeks to the frame", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;
-    const auto wav = write_ramp_wav(dir, "ramp.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1414,11 +1408,10 @@ TEST_CASE("AudioFilePlayer seeks to the frame", "[audio][player]")
 
 TEST_CASE("AudioFilePlayer fades out a file replaced while it plays", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;
-    const auto first = write_ramp_wav(dir, "first.wav", frames);
-    const auto second = write_ramp_wav(dir, "second.wav", frames / 2);
+    const auto first = write_ramp_wav(dir.path, "first.wav", frames);
+    const auto second = write_ramp_wav(dir.path, "second.wav", frames / 2);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(first.string(), false));
@@ -1450,10 +1443,9 @@ TEST_CASE("AudioFilePlayer fades out a file replaced while it plays", "[audio][p
 
 TEST_CASE("AudioFilePlayer loops without a gap, its clock starting over", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;  // 0.25 s
-    const auto wav = write_ramp_wav(dir, "short.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), true));
@@ -1471,10 +1463,9 @@ TEST_CASE("AudioFilePlayer loops without a gap, its clock starting over", "[audi
 TEST_CASE("AudioFilePlayer seeks within a looping file, and loops on from there",
           "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;  // 0.25 s
-    const auto wav = write_ramp_wav(dir, "short.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), true));
@@ -1495,10 +1486,9 @@ TEST_CASE("AudioFilePlayer seeks within a looping file, and loops on from there"
 
 TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir, "short.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1513,10 +1503,9 @@ TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][play
 
 TEST_CASE("AudioFilePlayer stops at the end, and restarts", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir, "short.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1537,10 +1526,9 @@ TEST_CASE("AudioFilePlayer stops at the end, and restarts", "[audio][player]")
 
 TEST_CASE("AudioFilePlayer sought back from its end stays paused there", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir, "short.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1564,10 +1552,9 @@ TEST_CASE("AudioFilePlayer sought back from its end stays paused there", "[audio
 
 TEST_CASE("AudioFilePlayer plays mono at full level on both sides", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir, "mono.wav", frames, 1);
+    const auto wav = write_ramp_wav(dir.path, "mono.wav", frames, 1);
 
     audio::AudioFilePlayer player;
     REQUIRE(player.load(wav.string(), false));
@@ -1644,18 +1631,16 @@ TEST_CASE("AudioFilePlayer keeps a video's time: a late sound track starts late"
 
 TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     audio::AudioFilePlayer player;
 
     // Not there: refused at once.
-    REQUIRE_FALSE(player.load((std::filesystem::path(dir.path().toStdString()) / "gone.mp3").string(),
-                              false));
+    REQUIRE_FALSE(player.load((dir.path / "gone.mp3").string(), false));
     REQUIRE_FALSE(player.has_media());
     REQUIRE_FALSE(player.load("", false));
 
     // There, but not sound: refused a moment later, as mpv did.
-    const auto text = std::filesystem::path(dir.path().toStdString()) / "notes.mp3";
+    const auto text = dir.path / "notes.mp3";
     std::ofstream(text) << "not audio at all\n";
     REQUIRE(player.load(text.string(), false));
     REQUIRE(wait_until([&] { return !player.has_media(); }));
@@ -1667,7 +1652,7 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
     REQUIRE(wait_until([&] { return !player.has_media(); }));
 
     // Unloaded: nothing, and silence.
-    const auto wav = write_ramp_wav(dir, "ramp.wav", 4800);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", 4800);
     REQUIRE(player.load(wav.string(), false));
     player.play();
     player.unload();
@@ -1683,10 +1668,9 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
 
 TEST_CASE("AudioEngine: a file through a stack and an output to Listen", "[audio][engine]")
 {
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
+    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir, "ramp.wav", frames);
+    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
 
     audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
     auto& mixer = engine.mixer();
@@ -2316,9 +2300,8 @@ TEST_CASE("PipeWireSource offers an output's mix as a microphone", "[audio][pipe
     if (!recorder.isEmpty()) {
         // An app records from it: what it hears is the output's mix, each
         // side at its level.
-        QTemporaryDir dir;
-        REQUIRE(dir.isValid());
-        const QString file = dir.filePath(QStringLiteral("mic.wav"));
+        const seventhslide::test::TempDir dir;
+        const QString file = QString::fromStdString((dir.path / "mic.wav").string());
         QProcess record;
         record.start(recorder, {QStringLiteral("--target"), QString::fromStdString(mic.node_name()),
                                 QStringLiteral("--format"), QStringLiteral("f32"),
