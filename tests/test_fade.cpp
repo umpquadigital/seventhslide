@@ -27,11 +27,7 @@ using seventhslide::render::BackgroundFadePresenter;
 using seventhslide::render::FadeConfig;
 using seventhslide::render::FadePresentAction;
 using seventhslide::render::FadePresenter;
-using seventhslide::render::background_payload_key;
-using seventhslide::render::effective_transition_key;
 using seventhslide::render::fade_config_from_spec;
-using seventhslide::render::should_crossfade;
-using seventhslide::render::should_crossfade_background;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
@@ -71,27 +67,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("background payload key names what a background paints", "[render]")
-{
-    using seventhslide::layout::BackgroundType;
-    seventhslide::scene::SceneBackground black;
-    black.type = BackgroundType::Color;
-    black.color = "#000000";
-    REQUIRE(background_payload_key(black) == background_payload_key(black));
-    REQUIRE(background_payload_key(black) == "color|#000000||");
-
-    seventhslide::scene::SceneBackground a;
-    a.type = BackgroundType::Image;
-    a.image = "/static/a.jpg";
-    auto b = a;
-    b.image = "/static/b.jpg";
-    REQUIRE(background_payload_key(a) != background_payload_key(b));
-    auto clear = black;
-    clear.type = BackgroundType::Transparent;
-    REQUIRE(background_payload_key(clear) != background_payload_key(black));
-}
-
-TEST_CASE("fade_config_from_spec + should_crossfade", "[render]")
+TEST_CASE("fade_config_from_spec", "[render]")
 {
     SECTION("a cut does not fade")
     {
@@ -107,27 +83,6 @@ TEST_CASE("fade_config_from_spec + should_crossfade", "[render]")
         REQUIRE(cfg.enable);
         REQUIRE(cfg.duration_ms == 250);
     }
-
-    SECTION("first paint cuts; another item plays the incoming transition")
-    {
-        FadeConfig on{.enable = true, .duration_ms = 400};
-        REQUIRE_FALSE(should_crossfade(on, ""));
-        REQUIRE(should_crossfade(on, "song"));
-        // The incoming side decides, whatever changed.
-        REQUIRE(should_crossfade(on, "song"));
-        REQUIRE_FALSE(should_crossfade(FadeConfig{}, "song"));
-        REQUIRE_FALSE(should_crossfade(FadeConfig{.enable = true, .duration_ms = 0}, "song"));
-    }
-
-    SECTION("effective key falls back to mode")
-    {
-        SceneFrame frame;
-        frame.mode = SceneMode::Bible;
-        frame.transition_key = "";
-        REQUIRE(effective_transition_key(frame) == "bible");
-        frame.transition_key = "item:3";
-        REQUIRE(effective_transition_key(frame) == "item:3");
-    }
 }
 
 TEST_CASE("FadePresenter snap vs crossfade", "[render]")
@@ -139,7 +94,6 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         const auto a = fp.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 300, "A")));
         REQUIRE(a == FadePresentAction::Snap);
         REQUIRE_FALSE(fp.is_fading());
-        REQUIRE(fp.last_key() == "song");
     }
 
     SECTION("same key with fade starts crossfade")
@@ -170,7 +124,6 @@ TEST_CASE("FadePresenter snap vs crossfade", "[render]")
         REQUIRE(fp.present(seventhslide::scene::share_frame(make_frame("bible", SceneMode::Bible, true, 300, "Jn 1")))
                 == FadePresentAction::StartFade);
         REQUIRE(fp.is_fading());
-        REQUIRE(fp.last_key() == "bible");
     }
 
     SECTION("a blank comes and goes by the slide's transition")
@@ -277,12 +230,27 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         REQUIRE_FALSE(bp.is_fading());
     }
 
-    SECTION("should_crossfade_background")
+    SECTION("a dissolve of no length cuts")
     {
-        REQUIRE_FALSE(should_crossfade_background(dissolve, "", "color|#000||"));
-        REQUIRE(should_crossfade_background(dissolve, "color|#000||", "color|#fff||"));
-        REQUIRE_FALSE(should_crossfade_background(dissolve, "color|#000||", "color|#000||"));
-        REQUIRE(background_payload_key(a) == "color|#000000||");
+        const Transition none{TransitionType::Fade, 0};
+        REQUIRE(bp.present(a, none) == FadePresentAction::Snap);
+        REQUIRE(bp.present(b, none) == FadePresentAction::Snap);
+        REQUIRE_FALSE(bp.is_fading());
+    }
+
+    SECTION("another image, and the same color under another type, are changes")
+    {
+        SceneBackground picture;
+        picture.type = seventhslide::layout::BackgroundType::Image;
+        picture.image = "/static/a.jpg";
+        SceneBackground other = picture;
+        other.image = "/static/b.jpg";
+        SceneBackground clear = a;
+        clear.type = seventhslide::layout::BackgroundType::Transparent;
+        REQUIRE(bp.present(picture, dissolve) == FadePresentAction::Snap);
+        REQUIRE(bp.present(other, dissolve) == FadePresentAction::StartFade);
+        REQUIRE(bp.present(a, dissolve) == FadePresentAction::StartFade);
+        REQUIRE(bp.present(clear, dissolve) == FadePresentAction::StartFade);
     }
 }
 

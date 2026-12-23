@@ -822,7 +822,7 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.content.finish();
         }
         if (bg_action == FadePresentAction::StartFade) {
-            layer.background_clock.start(layer.background.last_duration_ms());
+            layer.background_clock.start(layer.background.last_spec().duration_ms);
         } else if (bg_action != FadePresentAction::Noop) {
             layer.background_clock.stop();
             layer.background.finish();

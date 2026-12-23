@@ -22,38 +22,6 @@ FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept
     return cfg;
 }
 
-std::string effective_transition_key(const scene::SceneFrame& frame)
-{
-    if (!frame.transition_key.empty()) {
-        return frame.transition_key;
-    }
-    return std::string(scene::to_string(frame.mode));
-}
-
-bool should_crossfade(const FadeConfig& config,
-                      std::string_view prev_key) noexcept
-{
-    if (!config.enable || config.duration_ms <= 0) {
-        return false;
-    }
-    return !prev_key.empty();
-}
-
-std::string background_payload_key(const scene::SceneBackground& bg)
-{
-    const auto type = layout::to_string(bg.type);
-    std::string key;
-    key.reserve(type.size() + bg.color.size() + bg.image.size() + bg.video.size() + 3);
-    key.append(type);
-    key.push_back('|');
-    key.append(bg.color);
-    key.push_back('|');
-    key.append(bg.image);
-    key.push_back('|');
-    key.append(bg.video);
-    return key;
-}
-
 namespace {
 
 // The two comparisons below name every field they compare, and leave out
@@ -97,122 +65,28 @@ namespace {
 
 }  // namespace
 
-bool should_crossfade_background(const model::Transition& spec,
-                                 std::string_view prev_payload,
-                                 std::string_view next_payload) noexcept
-{
-    if (!spec.plays()) {
-        return false;
-    }
-    if (prev_payload.empty()) {
-        return false;
-    }
-    return prev_payload != next_payload;
-}
-
 FadePresentAction FadePresenter::present(scene::SharedSceneFrame next)
 {
-    const FadeConfig cfg = fade_config_of(*next);
-    last_config_ = cfg;
-    const std::string next_key = effective_transition_key(*next);
-
+    last_config_ = fade_config_of(*next);
     if (current_ && paints_same(*current_, *next)) {
         // Keep the latest freeze and video clock.
         current_ = std::move(next);
         return FadePresentAction::Noop;
     }
-
     // A blank (the operator's) coming or going is a change like any other:
     // it plays the incoming frame's transition, which core makes the
     // slide's own (PlayerController::settle).
-    if (should_crossfade(cfg, last_key_) && current_) {
-        outgoing_ = std::move(current_);
-        current_ = std::move(next);
-        last_key_ = next_key;
-        fading_ = true;
-        progress_ = 0.0;
-        return FadePresentAction::StartFade;
-    }
-
-    outgoing_.reset();
-    current_ = std::move(next);
-    last_key_ = next_key;
-    fading_ = false;
-    progress_ = 1.0;
-    return FadePresentAction::Snap;
-}
-
-void FadePresenter::set_progress(double t) noexcept
-{
-    if (!fading_) {
-        progress_ = 1.0;
-        return;
-    }
-    progress_ = std::clamp(t, 0.0, 1.0);
-    if (progress_ >= 1.0) {
-        finish();
-    }
-}
-
-void FadePresenter::hold_progress(double t) noexcept
-{
-    if (fading_) {
-        progress_ = std::clamp(t, 0.0, 1.0);
-    }
-}
-
-void FadePresenter::finish() noexcept
-{
-    outgoing_.reset();
-    fading_ = false;
-    progress_ = 1.0;
+    return change(std::move(next), last_config_.enable);
 }
 
 FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,
                                                    const model::Transition& spec)
 {
     last_spec_ = spec;
-    const std::string next_payload = background_payload_key(next);
-
-    if (current_ && last_payload_ == next_payload) {
-        current_ = std::move(next);
+    if (current_ == next) {
         return FadePresentAction::Noop;
     }
-
-    if (should_crossfade_background(spec, last_payload_, next_payload) && current_.has_value()) {
-        outgoing_ = std::move(current_);
-        current_ = std::move(next);
-        last_payload_ = next_payload;
-        fading_ = true;
-        progress_ = 0.0;
-        return FadePresentAction::StartFade;
-    }
-
-    outgoing_.reset();
-    current_ = std::move(next);
-    last_payload_ = next_payload;
-    fading_ = false;
-    progress_ = 1.0;
-    return FadePresentAction::Snap;
-}
-
-void BackgroundFadePresenter::set_progress(double t) noexcept
-{
-    if (!fading_) {
-        progress_ = 1.0;
-        return;
-    }
-    progress_ = std::clamp(t, 0.0, 1.0);
-    if (progress_ >= 1.0) {
-        finish();
-    }
-}
-
-void BackgroundFadePresenter::finish() noexcept
-{
-    outgoing_.reset();
-    fading_ = false;
-    progress_ = 1.0;
+    return change(std::move(next), spec.plays());
 }
 
 }  // namespace seventhslide::render

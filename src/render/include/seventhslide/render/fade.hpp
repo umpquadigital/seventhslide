@@ -9,9 +9,9 @@
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
+#include <algorithm>
 #include <optional>
-#include <string>
-#include <string_view>
+#include <utility>
 
 namespace seventhslide::render {
 
@@ -27,29 +27,6 @@ struct FadeConfig {
 /// when they outlast it. Builds alone still make it a change.
 [[nodiscard]] FadeConfig fade_config_of(const scene::SceneFrame& frame) noexcept;
 
-/// ``transition_key`` if non-empty, else ``to_string(mode)``: a change of key is
-/// what makes a transition play.
-[[nodiscard]] std::string effective_transition_key(const scene::SceneFrame& frame);
-
-/**
- * True when the next present should transition rather than cut.
- *
- * False on first paint (empty ``prev_key``), a cut, or a non-positive
- * duration. A change of key (another item, another content kind) plays the
- * incoming transition like any other change: nothing snaps for it.
- */
-[[nodiscard]] bool should_crossfade(const FadeConfig& config,
-                                    std::string_view prev_key) noexcept;
-
-/// True when the background fill payload changed and its transition plays.
-[[nodiscard]] bool should_crossfade_background(const model::Transition& spec,
-                                               std::string_view prev_payload,
-                                               std::string_view next_payload) noexcept;
-
-/// Everything ``bg`` paints, as one string: two backgrounds with the same key
-/// paint the same, so moving between them is not a background change.
-[[nodiscard]] std::string background_payload_key(const scene::SceneBackground& bg);
-
 enum class FadePresentAction {
     Noop,       // identical to current settled frame
     Snap,       // show next immediately
@@ -57,70 +34,94 @@ enum class FadePresentAction {
 };
 
 /**
- * Double-buffer state for one stack's content fade on an output. A frame
- * handed in may carry the stacks below it (the top stack's is the output's
- * whole frame); they are layers of their own, and do not count here.
+ * What shows, and while it changes also what it changes from. A change that
+ * plays starts a fade from one to the other; one that does not, or the first
+ * thing shown, is there at once.
  *
- * ``progress`` 0 = fully outgoing, 1 = fully current.
+ * ``progress`` 0 = fully outgoing, 1 = fully current. ``T`` is empty (tests
+ * false) for nothing.
  */
-class FadePresenter {
+template <class T>
+class Crossfade {
 public:
-    [[nodiscard]] FadePresentAction present(scene::SharedSceneFrame next);
-
-    void set_progress(double t) noexcept;
+    /// 1 finishes it.
+    void set_progress(double t) noexcept
+    {
+        hold_progress(t);
+        if (progress_ >= 1.0) {
+            finish();
+        }
+    }
     /// ``t`` without finishing at 1: the transition is in, its builds play on.
-    void hold_progress(double t) noexcept;
-    void finish() noexcept;
+    void hold_progress(double t) noexcept
+    {
+        if (fading_) {
+            progress_ = std::clamp(t, 0.0, 1.0);
+        }
+    }
+    void finish() noexcept
+    {
+        outgoing_ = T{};
+        fading_ = false;
+        progress_ = 1.0;
+    }
 
     [[nodiscard]] bool is_fading() const noexcept { return fading_; }
     [[nodiscard]] double progress() const noexcept { return progress_; }
-    [[nodiscard]] const scene::SharedSceneFrame& current() const noexcept { return current_; }
-    [[nodiscard]] const scene::SharedSceneFrame& outgoing() const noexcept { return outgoing_; }
-    [[nodiscard]] FadeConfig last_config() const noexcept { return last_config_; }
+    [[nodiscard]] const T& current() const noexcept { return current_; }
+    [[nodiscard]] const T& outgoing() const noexcept { return outgoing_; }
 
-    // ---- For tests ----------------------------------------------------
-    /// The transition key of the last frame handed in.
-    [[nodiscard]] const std::string& last_key() const noexcept { return last_key_; }
+protected:
+    /// Show ``next``, fading to it when the change ``plays``.
+    [[nodiscard]] FadePresentAction change(T next, bool plays)
+    {
+        finish();
+        if (plays && current_) {
+            outgoing_ = std::move(current_);
+            fading_ = true;
+            progress_ = 0.0;
+        }
+        current_ = std::move(next);
+        return fading_ ? FadePresentAction::StartFade : FadePresentAction::Snap;
+    }
+
+    T current_{};
 
 private:
-    scene::SharedSceneFrame current_;
-    scene::SharedSceneFrame outgoing_;
-    std::string last_key_;
-    FadeConfig last_config_;
+    T outgoing_{};
     bool fading_ = false;
     double progress_ = 1.0;
 };
 
-/// Independent background dual-buffer. Fades only on payload change.
-class BackgroundFadePresenter {
+/**
+ * One stack's content fade on an output. A frame handed in may carry the
+ * stacks below it (the top stack's is the output's whole frame); they are
+ * layers of their own, and do not count here.
+ *
+ * A frame plays its own transition, whatever changed: another slide, another
+ * item or content kind, a blank.
+ */
+class FadePresenter : public Crossfade<scene::SharedSceneFrame> {
+public:
+    [[nodiscard]] FadePresentAction present(scene::SharedSceneFrame next);
+
+    [[nodiscard]] FadeConfig last_config() const noexcept { return last_config_; }
+
+private:
+    FadeConfig last_config_;
+};
+
+/// The background's own fade: only when what it paints changes.
+class BackgroundFadePresenter : public Crossfade<std::optional<scene::SceneBackground>> {
 public:
     [[nodiscard]] FadePresentAction present(scene::SceneBackground next,
                                             const model::Transition& spec);
 
-    void set_progress(double t) noexcept;
-    void finish() noexcept;
-
-    [[nodiscard]] bool is_fading() const noexcept { return fading_; }
-    [[nodiscard]] double progress() const noexcept { return progress_; }
-    [[nodiscard]] const std::optional<scene::SceneBackground>& current() const noexcept
-    {
-        return current_;
-    }
-    [[nodiscard]] const std::optional<scene::SceneBackground>& outgoing() const noexcept
-    {
-        return outgoing_;
-    }
-    [[nodiscard]] int last_duration_ms() const noexcept { return last_spec_.duration_ms; }
     /// The transition the background is changing by.
     [[nodiscard]] const model::Transition& last_spec() const noexcept { return last_spec_; }
 
 private:
-    std::optional<scene::SceneBackground> current_;
-    std::optional<scene::SceneBackground> outgoing_;
-    std::string last_payload_;
     model::Transition last_spec_;
-    bool fading_ = false;
-    double progress_ = 1.0;
 };
 
 }  // namespace seventhslide::render
