@@ -21,7 +21,6 @@
 //
 // SessionFacade owns one and exposes it as `session.slideEdit`.
 
-#include "canvas_commands.hpp"
 #include "canvas_ops_qml.hpp"
 #include "element_draft_source.hpp"
 #include "freeform_document_store.hpp"
@@ -80,8 +79,8 @@ enum class SlideEditMode {
 
 /// The canvas: the selection, the objects on the stage, and the commands on
 /// them. Those the two editors share (picking, undo, gestures, the
-/// clipboard, arranging, typed text, transitions) go through CanvasCommands
-/// to whichever is open.
+/// clipboard, arranging, typed text, transitions) go through
+/// canvas::EditorCommands to whichever is open.
 class SlideObjectsSession final : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -227,7 +226,7 @@ private:
     };
 
     /// Drive another editor from now on (the one the document open uses).
-    void rebind(CanvasCommands& canvas) noexcept { canvas_ = &canvas; }
+    void rebind(canvas::EditorCommands& canvas) noexcept { canvas_ = &canvas; }
     /// ``result`` as QML sees it: on success the slide list follows, then
     /// the change signals and ""; else why it was refused.
     QString apply(const freeform::EditResult& result, Touched touched = Touched::Anything);
@@ -243,7 +242,7 @@ private:
     [[nodiscard]] QVariantList build_canvas_objects() const;
 
     SlideEditSession& owner_;
-    CanvasCommands* canvas_;
+    canvas::EditorCommands* canvas_;
     /// The document's revision when the gesture began; none outside one.
     std::optional<int> gesture_revision_;
     QVariantList canvas_objects_;
@@ -746,7 +745,7 @@ private:
     [[nodiscard]] bool freeform_mode() const noexcept { return mode_ == SlideEditMode::Freeform; }
     [[nodiscard]] bool text_theme_mode() const noexcept { return mode_ == SlideEditMode::TextTheme; }
     /// Objects can be edited on a canvas: a Freeform item or a text theme is
-    /// open (what CanvasCommands drives).
+    /// open (what canvas::EditorCommands drives).
     [[nodiscard]] bool canvas_open() const noexcept { return freeform_mode() || text_theme_mode(); }
     /// The kind of the text theme open (song, Bible or media themes).
     [[nodiscard]] theme::ThemeKind text_theme_kind() const noexcept;
@@ -795,8 +794,6 @@ private:
     SlideEditMode mode_ = SlideEditMode::None;
     freeform::Editor freeform_;
     theme::Editor theme_editor_;
-    CanvasCommandsFor<freeform::Editor> freeform_commands_{freeform_};
-    CanvasCommandsFor<theme::Editor> theme_commands_{theme_editor_};
     qint64 item_id_ = -1;
     /// Bumped whenever a document opens or closes, so a background copy that
     /// lands later knows whether it is still wanted.
