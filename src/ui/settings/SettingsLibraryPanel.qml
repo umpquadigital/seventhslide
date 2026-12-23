@@ -89,9 +89,9 @@ Item {
                     iconSource: Icons.url("sliders", profilesColumn.titleInk, 2)
                     focused: !panel.onLibraries
                     model: panel.dialog.showsProfiles ? panel.dialog.profileRows : []
-                    emptyText: !panel.library ? ""
-                               : panel.dialog.showsProfiles && !panel.library.missing
-                               ? qsTr("No profiles yet") : qsTr("No profiles to show")
+                    emptyTitle: !panel.library ? ""
+                                : panel.dialog.showsProfiles && !panel.library.missing
+                                ? qsTr("No profiles yet") : qsTr("No profiles to show")
                     emptyHint: !panel.library ? ""
                                : panel.library.missing ? qsTr("This library’s folder is missing.")
                                : panel.dialog.showsProfiles ? ""
@@ -229,9 +229,8 @@ Item {
         property bool focused: false
         property var model: []
         property Component delegate: null
-        property string emptyText: ""
-        /// What to do about it, under ``emptyText``; "" for nothing.
-        property string emptyHint: ""
+        property alias emptyTitle: list.emptyTitle
+        property alias emptyHint: list.emptyHint
 
         titleInk: column.focused ? Style.textSoft : Style.textCaption
 
@@ -239,16 +238,6 @@ Item {
             id: list
             model: column.model
             delegate: column.delegate
-
-            EmptyListNote {
-                visible: list.count === 0 && column.emptyText.length > 0
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 14
-                title: column.emptyText
-                hint: column.emptyHint
-            }
         }
     }
 }

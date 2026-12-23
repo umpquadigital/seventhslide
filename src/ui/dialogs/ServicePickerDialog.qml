@@ -278,6 +278,11 @@ ModalWindow {
                         id: serviceList
                         // Inset and apart, as Settings' tables' rows are.
                         model: services.browser
+                        emptyTitle: root.searching || root.filtering ? qsTr("No matches")
+                                                                     : qsTr("No services yet")
+                        emptyHint: root.searching ? qsTr("Nothing found for “%1”.").arg(services.search.trim())
+                                   : root.filtering ? qsTr("No service has every tag picked.")
+                                                    : qsTr("Use New to make one.")
 
                         // One row per service, keyed by the model: a change to
                         // a service updates its row in place.
@@ -295,21 +300,6 @@ ModalWindow {
                             selected: services.selectedId === serviceRow.serviceId
                             onClicked: services.select(serviceRow.serviceId)
                             onDoubleClicked: services.openService(serviceRow.serviceId)
-                        }
-
-                        // Nothing to list: no services, none with the tags, or none found.
-                        EmptyListNote {
-                            visible: serviceList.count === 0
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 14
-                            title: root.searching || root.filtering ? qsTr("No matches")
-                                                                    : qsTr("No services yet")
-                            hint: root.searching
-                              ? qsTr("Nothing found for “%1”.").arg(services.search.trim())
-                              : root.filtering ? qsTr("No service has every tag picked.")
-                                               : qsTr("Use New to make one.")
                         }
                     }
                 }

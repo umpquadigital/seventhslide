@@ -129,6 +129,8 @@ Item {
                     id: familyList
                     objectName: "fontFamilies"
                     model: panel.dialog.familyRows
+                    emptyTitle: panel.searching ? qsTr("No matches") : ""
+                    emptyHint: qsTr("Nothing found for “%1”.").arg(panel.dialog.searchText.trim())
 
                     // The missing, then the library's, headed only to tell them
                     // apart. The view shows every section's item whatever its
@@ -165,16 +167,6 @@ Item {
                         selected: shown && panel.dialog.selectedFaces.length === 0
                         trail: shown && panel.dialog.selectedFaces.length > 0
                         onClicked: panel.dialog.selectFamily(String(modelData.name))
-                    }
-
-                    EmptyListNote {
-                        visible: familyList.count === 0 && panel.searching
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 14
-                        title: qsTr("No matches")
-                        hint: qsTr("Nothing found for “%1”.").arg(panel.dialog.searchText.trim())
                     }
                 }
             }
