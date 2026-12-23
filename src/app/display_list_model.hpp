@@ -1,6 +1,6 @@
 #pragma once
 
-// Display / output-strip helpers.
+// The screens a destination can use, for its dropdown.
 
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
