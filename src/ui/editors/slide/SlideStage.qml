@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 import "../../js/ChordLabels.js" as ChordLabels
 import "../../js/TextKeys.js" as TextKeys
@@ -184,12 +183,10 @@ Rectangle {
                     height: slide.height
                     visible: stage.dialog.isTheme && whole !== stage.dialog.draftLifted
                     fillMode: Image.Stretch
-                    asynchronous: false
                     cache: false
                     // Painted at the size it shows, words and all: a full-size
                     // raster squeezed by the GPU shimmers and goes jagged.
                     sourceSize: Qt.size(slide.width * Screen.devicePixelRatio, slide.height * Screen.devicePixelRatio)
-                    smooth: true
                     // The whole draft stays loaded under a lift: a move
                     // that changes nothing shows it again as it was.
                     source: (whole ? stage.dialog.isTheme : visible) && stage.dialog.show
@@ -348,7 +345,6 @@ Rectangle {
                                         && Number(box.obj.stroke_width) > 0))
                         sourceComponent: Item {
                             FreeformShapeItem {
-                                id: frameItem
                                 readonly property real pad: Math.ceil(Math.max(0, box.strokePx) * 0.5 + box.effectsPx) + 1
                                 anchors.fill: parent
                                 anchors.margins: -pad

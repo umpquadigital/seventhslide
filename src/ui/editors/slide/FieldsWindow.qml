@@ -209,7 +209,6 @@ Item {
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 9
-                        spacing: 0
                         // A field's name is typed; a token's is read.
                         DialogField {
                             objectName: "fieldName"

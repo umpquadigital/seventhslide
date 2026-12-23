@@ -623,7 +623,6 @@ Rectangle {
                 visible: sorterPane.sorterDragging
                 width: sorter.width - Style.scrollGutter(sorter)
                 height: 28
-                x: 0
                 y: Math.max(0, Math.min(sorter.height - 28, sorterDrag.mouseY - 14))
                 z: 40
                 radius: Style.radiusSmall
@@ -646,7 +645,6 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
                 height: 2
-                radius: 0
                 color: Style.accent
                 z: 30
                 visible: sorterPane.sorterDragging

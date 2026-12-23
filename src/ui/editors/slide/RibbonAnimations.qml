@@ -41,7 +41,6 @@ Row {
         { value: "down", label: qsTr("Bottom") }
     ]
     readonly property bool sided: !!tab.current && !!tab.current.sided
-    spacing: 0
     height: parent ? parent.height : implicitHeight
 
     RibbonGroup {

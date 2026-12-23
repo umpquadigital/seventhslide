@@ -45,7 +45,6 @@ Row {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            x: 0
             width: swatch.face
             spacing: 1
             Text {

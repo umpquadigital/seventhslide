@@ -35,7 +35,6 @@ Row {
                        draw("polyline", "pen", qsTr("Freeform")))
         return cells
     }
-    spacing: 0
     height: parent ? parent.height : implicitHeight
 
     function kindOffered(id) {

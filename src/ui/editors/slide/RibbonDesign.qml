@@ -15,7 +15,6 @@ Row {
     readonly property bool assetCopying: !!(tab.show && tab.show.themes.copyingAsset)
     readonly property int assetCopyPercent: tab.show
         ? Math.round(tab.show.themes.assetCopyProgress * 100) : 0
-    spacing: 0
     height: parent ? parent.height : implicitHeight
 
     // A colour background just picked opens its picker under its swatch.
