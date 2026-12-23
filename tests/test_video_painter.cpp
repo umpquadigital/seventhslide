@@ -76,11 +76,11 @@ TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
     {
         frame.video->area.enabled = false;
         out.fill(QColor(0, 255, 0));
+        const QImage before = out;
         QPainter p(&out);
         paint_source_media(p, frame, {.source_frames = &frames});
         p.end();
-        REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 255, 0));
-        REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 255, 0));
+        REQUIRE(out == before);
     }
 
     SECTION("a video with no url paints nothing, not even the plate")
@@ -92,22 +92,6 @@ TEST_CASE("paint_source_media honors video_enabled", "[render][video]")
         p.end();
         REQUIRE(nearly_rgb(out.pixel(50, 50), 0, 255, 0));
         REQUIRE(nearly_rgb(out.pixel(50, 10), 0, 255, 0));
-    }
-
-    SECTION("a disabled area paints nothing at all")
-    {
-        frame.video->area.enabled = false;
-
-        out.fill(QColor(0, 0, 0));
-        QPainter p(&out);
-        paint_source_media(p, frame, {.source_frames = &frames});
-        p.end();
-
-        for (int y = 0; y < out.height(); ++y) {
-            for (int x = 0; x < out.width(); ++x) {
-                REQUIRE(qRed(out.pixel(x, y)) == 0);
-            }
-        }
     }
 }
 
