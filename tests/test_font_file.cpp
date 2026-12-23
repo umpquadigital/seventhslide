@@ -429,10 +429,16 @@ TEST_CASE("No two faces of a collection share a slot", "[fonts]")
     CHECK(read.faces[1].family == "Avenir Roman");
     CHECK(read.faces[1].style == "Regular");
 
-    // The same one twice, with no word to tell them apart even so.
-    const auto twice = read_font_file(collection_of(
-        {renamed(font, "Avenir", "Regular"), renamed(font, "Avenir", "Regular"),
-         renamed(font, "Avenir", "Regular")}));
+    // "Regular" tells it from "Roman" as well as any word does.
+    const auto regular = read_font_file(
+        collection_of({renamed(font, "Avenir", "Roman"), renamed(font, "Avenir", "Regular")}));
+    CHECK(regular.refusal.empty());
+    REQUIRE(regular.faces.size() == 2);
+    CHECK(regular.faces[1].family == "Avenir Regular");
+
+    // The same one twice.
+    const auto twice = read_font_file(
+        collection_of({renamed(font, "Avenir", "Regular"), renamed(font, "Avenir", "Regular")}));
     CHECK(twice.refusal == "This font collection has the same font in it twice.");
     CHECK(twice.faces.empty());
 }

@@ -424,14 +424,18 @@ struct StyleWords {
 /// Whether ``faces`` can each have a slot of their own. Two that would share
 /// one take care of it by name where the file says more: "Book" and "Roman" are
 /// both regular, so the second is the family "Avenir Roman". False when the file
-/// has the same face twice.
+/// has the same face twice: one family and style, whatever their case.
 [[nodiscard]] bool settle_slots(std::vector<FontFileFace>& faces)
 {
+    std::set<std::pair<std::string, std::string>> named;
     std::set<std::tuple<std::string, bool, bool>> taken;
     const auto take = [&](const FontFileFace& face) {
         return taken.emplace(util::to_lower(face.family), face.bold, face.italic).second;
     };
     for (auto& face : faces) {
+        if (!named.emplace(util::to_lower(face.family), util::to_lower(face.style)).second) {
+            return false;
+        }
         if (take(face)) {
             continue;
         }
