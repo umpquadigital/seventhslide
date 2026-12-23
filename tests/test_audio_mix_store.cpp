@@ -1,12 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "store_file_helpers.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/library/audio_mix_store.hpp>
 
 #include <nlohmann/json.hpp>
-
-#include <QTemporaryDir>
 
 #include <fstream>
 #include <limits>
@@ -16,6 +15,7 @@ using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
 using seventhslide::library::LibraryMix;
 using seventhslide::test::file_bytes;
+using seventhslide::test::TempDir;
 using seventhslide::test::UnreadableFile;
 using seventhslide::test::write_file_bytes;
 using nlohmann::json;
@@ -69,9 +69,8 @@ TEST_CASE("A strip reads back what it wrote, levels normalized", "[library][audi
 
 TEST_CASE("AudioMixStore keeps each library's mixer apart", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
 
     // Nothing kept yet: the caller applies first use.
     REQUIRE_FALSE(store.load("default").has_value());
@@ -100,9 +99,8 @@ TEST_CASE("AudioMixStore keeps each library's mixer apart", "[library][audio]")
 
 TEST_CASE("A library left all at the defaults is still known", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
 
     // The operator turned the first output's Listen off again: that is a
     // choice, and first use must not undo it at the next start.
@@ -119,9 +117,8 @@ TEST_CASE("A library left all at the defaults is still known", "[library][audio]
 
 TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
 
     LibraryMix mix;
     mix.stacks["main"] = {-6.0, false, false};
@@ -139,9 +136,8 @@ TEST_CASE("AudioMixStore forgets removed libraries", "[library][audio]")
 
 TEST_CASE("AudioMixStore writes its version", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
     LibraryMix mix;
     mix.outputs["out-main"] = {0.0, false, true};
     REQUIRE(store.save("default", mix));
@@ -153,9 +149,8 @@ TEST_CASE("AudioMixStore writes its version", "[library][audio]")
 
 TEST_CASE("A damaged Audio Mixer file is never written over", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
     const std::string damaged = R"({"version": 1, "libraries": {"default": {"stacks": {"main": )";
     write_file_bytes(store.file(), damaged);
 
@@ -175,9 +170,8 @@ TEST_CASE("A damaged Audio Mixer file is never written over", "[library][audio]"
 
 TEST_CASE("An Audio Mixer file that cannot be read is never written over", "[library][audio]")
 {
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const AudioMixStore store(tmp.path().toStdString());
+    const TempDir tmp;
+    const AudioMixStore store(tmp.path);
     LibraryMix mix;
     mix.stacks["main"] = {-6.0, false, false};
     REQUIRE(store.save("default", mix));
