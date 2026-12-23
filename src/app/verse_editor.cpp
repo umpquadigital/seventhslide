@@ -510,9 +510,6 @@ QString plain_lyric_preview(const QString& markup)
 
 void load_verse_document(QTextDocument* doc, const QString& markup, const QString& break_label)
 {
-    if (!doc) {
-        return;
-    }
     const QTextCharFormat base = lyric_base_format(doc);
 
     doc->setDefaultFont(base.font());
@@ -577,7 +574,7 @@ QString verse_document_markup(const QTextDocument* doc)
 
 void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& tag)
 {
-    if (!doc || tag.isEmpty() || start == end) {
+    if (tag.isEmpty() || start == end) {
         return;
     }
     if (end < start) {
@@ -613,7 +610,7 @@ void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& 
 
 bool verse_has_format(const QTextDocument* doc, int start, int end, const QString& tag)
 {
-    if (!doc || tag.isEmpty()) {
+    if (tag.isEmpty()) {
         return false;
     }
     if (end < start) {
@@ -638,9 +635,6 @@ bool verse_has_format(const QTextDocument* doc, int start, int end, const QStrin
 
 void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
 {
-    if (!doc) {
-        return;
-    }
     QTextCharFormat base;
     base.setFont(doc->defaultFont());
     pos = std::clamp(pos, 0, doc->characterCount() > 0 ? doc->characterCount() - 1 : 0);
@@ -682,9 +676,6 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
 
 int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QString& text)
 {
-    if (!doc) {
-        return start;
-    }
     const int last = std::max(0, doc->characterCount() - 1);
     start = std::clamp(start, 0, last);
     end = std::clamp(end, 0, last);
@@ -729,9 +720,6 @@ int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QStrin
 
 void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chord)
 {
-    if (!doc) {
-        return;
-    }
     if (end < start) {
         std::swap(start, end);
     }
@@ -808,9 +796,6 @@ void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chor
 
 void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
 {
-    if (!doc) {
-        return;
-    }
     doc->setDocumentMargin(0);
     if (text_width > 32.0) {
         doc->setTextWidth(text_width);
@@ -859,9 +844,6 @@ void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
 
 void split_verse_soft_breaks(QTextDocument* doc)
 {
-    if (!doc) {
-        return;
-    }
     // From the end, so the positions still to visit stay where they were.
     // A break takes one position as the line separator did, so text after it
     // keeps its position too. The new line copies the line's block and char
@@ -889,9 +871,6 @@ void split_verse_soft_breaks(QTextDocument* doc)
 
 void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label)
 {
-    if (!doc) {
-        return;
-    }
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
     QTextBlock block = doc->begin();
@@ -932,9 +911,6 @@ bool verse_pos_in_break(const QTextDocument* doc, int pos)
 
 void delete_verse_break_at(QTextDocument* doc, int pos)
 {
-    if (!doc) {
-        return;
-    }
     QTextBlock block = doc->findBlock(pos);
     if (!block.isValid() || !is_break_block(block)) {
         return;
@@ -958,9 +934,6 @@ void delete_verse_break_at(QTextDocument* doc, int pos)
 
 int place_after_verse_break(QTextDocument* doc, int pos)
 {
-    if (!doc) {
-        return pos;
-    }
     QTextBlock block = doc->findBlock(pos);
     if (!block.isValid() || !is_break_block(block)) {
         return pos;
@@ -983,9 +956,6 @@ void verse_break_selection(const QTextDocument* doc, int pos, int& start, int& e
 {
     start = pos;
     end = pos;
-    if (!doc) {
-        return;
-    }
     const QTextBlock block = doc->findBlock(pos);
     if (!block.isValid() || !is_break_block(block)) {
         return;
@@ -996,9 +966,6 @@ void verse_break_selection(const QTextDocument* doc, int pos, int& start, int& e
 
 QString verse_chord_at(const QTextDocument* doc, int pos)
 {
-    if (!doc) {
-        return {};
-    }
     const QTextBlock block = doc->findBlock(pos);
     if (!block.isValid() || is_break_block(block)) {
         return {};
