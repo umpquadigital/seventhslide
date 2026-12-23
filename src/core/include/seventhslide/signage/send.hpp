@@ -51,8 +51,6 @@ struct Send {
 
 /// Now, by this computer's clock, in a Send's form.
 [[nodiscard]] std::string send_time_now();
-/// ``ms`` milliseconds from now, by this computer's clock, in a Send's form.
-[[nodiscard]] std::string send_time_from_now(std::int64_t ms);
 /// The first time after ``t`` (a Send's time) in that form: one millisecond on.
 [[nodiscard]] std::string send_time_after(std::string_view t);
 /// The time a new Send is dated: now, or just after ``newest`` (the newest

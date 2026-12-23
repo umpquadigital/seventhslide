@@ -208,17 +208,6 @@ FontStore::Added FontStore::import_file(const std::filesystem::path& path)
     return add_checked(check_and_write(path, folder_.parent_path()));
 }
 
-std::string FontStore::remove(std::string_view filename)
-{
-    try {
-        fonts_.remove(filename);
-    } catch (const std::exception& ex) {
-        return report_entry_error("removing a font", ex).toStdString();
-    }
-    remove_font_file(folder_, filename);
-    return {};
-}
-
 std::string FontStore::remove_rows(const std::vector<db::LibraryFont>& rows)
 {
     try {

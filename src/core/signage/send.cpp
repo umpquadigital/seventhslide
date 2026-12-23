@@ -65,11 +65,6 @@ std::string send_time_now()
     return text_of_time(QDateTime::currentDateTimeUtc());
 }
 
-std::string send_time_from_now(std::int64_t ms)
-{
-    return text_of_time(QDateTime::currentDateTimeUtc().addMSecs(ms));
-}
-
 std::string send_time_after(std::string_view t)
 {
     const auto read = time_of(t);

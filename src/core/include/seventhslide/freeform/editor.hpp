@@ -100,8 +100,6 @@ public:
     [[nodiscard]] EditResult add_indicator();
     [[nodiscard]] EditResult add_clock();
 
-    /// The selected box's words.
-    [[nodiscard]] EditResult set_text(std::string text);
     /// What was typed into box ``id`` (ObjectEditor::set_text); a box linked
     /// to cues shows the cues' words, and refuses it.
     [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold, bool italic,

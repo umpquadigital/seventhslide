@@ -269,7 +269,5 @@ void to_json(nlohmann::json& j, const Slide& v);
 void from_json(const nlohmann::json& j, Slide& v);
 void to_json(nlohmann::json& j, const Deck& v);
 void from_json(const nlohmann::json& j, Deck& v);
-void to_json(nlohmann::json& j, const Document& v);
-void from_json(const nlohmann::json& j, Document& v);
 
 } // namespace seventhslide::freeform

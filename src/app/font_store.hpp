@@ -71,12 +71,9 @@ public:
     /// file says, read now); one left out loses the file this check wrote.
     [[nodiscard]] Added add_checked(const Checked& checked, bool keep_occupied = false);
 
-    /// Take ``filename`` and its file out of the library. Why it could not be,
-    /// in words for people, or empty.
-    [[nodiscard]] std::string remove(std::string_view filename);
     /// Take the slots of ``filenames`` out of the library, all or none: each file,
     /// and any other that two computers adding apart left in its slot, or the next
-    /// would only show up.
+    /// would only show up. Why it could not be, in words for people, or empty.
     [[nodiscard]] std::string remove_faces(const std::vector<std::string>& filenames);
     /// Take every face of ``family`` out of the library.
     [[nodiscard]] std::string remove_family(std::string_view family);

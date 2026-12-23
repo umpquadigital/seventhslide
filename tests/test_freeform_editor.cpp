@@ -213,7 +213,7 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     Editor ed;
     ed.load(two_outputs(), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("Hello {title}\n{-subtitle}"));
+    REQUIRE(ed.set_text(ed.selected_id(), "Hello {title}\n{-subtitle}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
     REQUIRE(ed.set_field("speaker", "Jane"));
     auto rows = ed.field_rows();
@@ -279,7 +279,7 @@ TEST_CASE("Editor rename_field rewrites every token and carries the value", "[fr
     Editor ed;
     ed.load(two_outputs(), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("{title} — {title}\n{-title}"));
+    REQUIRE(ed.set_text(ed.selected_id(), "{title} — {title}\n{-title}", false, false, false));
     REQUIRE(ed.set_field("title", "Sunday"));
 
     REQUIRE(ed.rename_field("title", "header"));
@@ -299,7 +299,7 @@ TEST_CASE("Editor delete_field strips the tokens it owned", "[freeform][editor][
     Editor ed;
     ed.load(two_outputs(), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("Hi {name}, welcome"));
+    REQUIRE(ed.set_text(ed.selected_id(), "Hi {name}, welcome", false, false, false));
     REQUIRE(ed.set_field("name", "Jane"));
 
     REQUIRE(ed.delete_field("name"));
@@ -399,7 +399,7 @@ TEST_CASE("Editor: a value refused inside a gesture leaves the box as it was", "
     Editor ed;
     ed.load(two_outputs(), "out-main");
     REQUIRE(ed.add_text());
-    REQUIRE(ed.set_text("<p=before:50,after:25,indent:100>One\nTwo"));
+    REQUIRE(ed.set_text(ed.selected_id(), "<p=before:50,after:25,indent:100>One\nTwo", false, false, false));
     const auto typed = ed.selected_item()->text;
     REQUIRE(typed.find("<p=") != std::string::npos);
     ed.begin_gesture();
@@ -756,7 +756,7 @@ TEST_CASE("Editor cue-linked boxes refuse typing and snapshot on unlink", "[free
     REQUIRE(ed.rename_cue("Owned"));
     REQUIRE(ed.set_cue_linked(true));
     REQUIRE(ed.selected_item()->cue_linked);
-    REQUIRE_FALSE(ed.set_text("typed"));
+    REQUIRE_FALSE(ed.set_text(ed.selected_id(), "typed", false, false, false));
     REQUIRE(ed.selected_item()->text != "typed");
     REQUIRE(ed.set_show_upcoming(true));
     REQUIRE(ed.selected_item()->show_upcoming);
@@ -788,7 +788,7 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
     REQUIRE(ed.set_linked_style("<color=#ff0000>Hel</color>\n<color=#ff0000>lo</color>\n<size=80>World</size>"));
     REQUIRE(ed.selected_item()->cue_overlays.at(id0).find("Hel") != std::string::npos);
     REQUIRE(ed.selected_item()->cue_overlays.at(id1).find("World") != std::string::npos);
-    REQUIRE_FALSE(ed.set_text("typed"));
+    REQUIRE_FALSE(ed.set_text(ed.selected_id(), "typed", false, false, false));
     REQUIRE(ed.document().cues[0].text == "Hello");
     REQUIRE(ed.document().cues[1].text == "World");
 

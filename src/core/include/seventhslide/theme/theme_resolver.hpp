@@ -56,9 +56,8 @@ struct ThemeIds {
     const std::vector<model::ThemeEntry>& themes,
     std::string_view theme_id);
 
-[[nodiscard]] const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
-                                                          const ThemeSelection& sel);
-/// The same, for ``ids`` already resolved for ``sel`` on ``oc``.
+/// The theme ``sel``'s text takes on ``oc``, or null when it takes none.
+/// ``ids`` is what ``resolve_theme_ids`` gives for ``oc`` and ``sel``.
 [[nodiscard]] const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
                                                           const ThemeSelection& sel,
                                                           const ThemeIds& ids);

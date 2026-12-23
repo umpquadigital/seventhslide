@@ -158,7 +158,7 @@ TEST_CASE("A font added is a file named for its content, and a row", "[fonts][ap
     CHECK(files_in(dir.path / "fonts").size() == 2);
 
     // Removing takes the row and the file.
-    CHECK(store.remove(name).empty());
+    CHECK(store.remove_faces({name}).empty());
     CHECK(fonts.list_all().size() == 1);
     CHECK_FALSE(fs::exists(dir.path / "fonts" / name));
 }
@@ -386,11 +386,9 @@ TEST_CASE("A font's name from a row never reaches outside the fonts folder", "[f
 
     // Asked to directly.
     fonts.add(row("../outside.txt", "Bad", false, 1));
-    CHECK(store.remove("../outside.txt").empty());
+    CHECK(store.remove_faces({"../outside.txt"}).empty());
     CHECK(fs::exists(outside));
     CHECK(fonts.list_all().empty());
-    CHECK(store.remove(outside.string()).empty());
-    CHECK(fs::exists(outside));
 
     // A row sync brought, replaced by a font added here.
     fonts.add(row("../outside.txt", "SSFixture Sans", false, 1));

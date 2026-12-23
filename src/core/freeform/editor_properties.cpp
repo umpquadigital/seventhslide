@@ -10,18 +10,6 @@
 #include <utility>
 
 namespace seventhslide::freeform {
-EditResult Editor::set_text(std::string text)
-{
-    const auto* obj = selected_item();
-    if (obj && obj->cue_linked) {
-        return EditResult::fail("linked to cues");
-    }
-    return mutate_selected([&](Object& o) {
-        o.text = std::move(text);
-        return EditResult::success();
-    });
-}
-
 EditResult Editor::set_text(std::string_view id, std::string text, bool bold, bool italic,
                             bool underline)
 {

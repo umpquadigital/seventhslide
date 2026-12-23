@@ -415,14 +415,4 @@ Document Document::from_json(const nlohmann::json& j)
     return d;
 }
 
-void to_json(nlohmann::json& j, const Document& v)
-{
-    j = v.to_json();
-}
-
-void from_json(const nlohmann::json& j, Document& v)
-{
-    v = Document::from_json(j);
-}
-
 } // namespace seventhslide::freeform

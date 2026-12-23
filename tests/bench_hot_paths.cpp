@@ -1561,7 +1561,7 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
                   REQUIRE(ed.set_geometry(id, 100 + (++n % 50), 120, 600, 200, 0));
               }));
     report_us("editor: typing step (set_text in a gesture)", ms_per_call(200, [&] {
-                  REQUIRE(ed.set_text("Typed " + std::to_string(++n)));
+                  REQUIRE(ed.set_text(ed.selected_id(), "Typed " + std::to_string(++n), false, false, false));
               }));
     ed.end_gesture();
     report_us("editor: undo + redo", ms_per_call(50, [&] {
