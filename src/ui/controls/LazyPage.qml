@@ -1,6 +1,6 @@
 import QtQuick
 
-// One page of a settings window, over the others: made the first time it
+// One page of a window or panel, over the others: made the first time it
 // shows, then kept. ``shown`` says it is the page showing.
 LazyLoader {
     id: page

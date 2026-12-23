@@ -77,45 +77,25 @@ Item {
         onChosen: function (index) { side.dialog.sidebarTab = side.tabIds[index] }
     }
 
-    // ---- Build: the slide's animations in order, each step's number on
-    // the one that starts it; picked to edit on the Animations tab, dragged
-    // to reorder, played over the stage
-    Loader {
-        id: buildSlot
+    // Build and Notes are made the first time they show, then kept.
+    Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: tabs.bottom
         anchors.bottom: parent.bottom
         anchors.topMargin: side.tabbed ? 8 : 0
-        // Made the first time its tab shows, then kept.
-        property bool kept: false
-        active: side.tab === "build" || buildSlot.kept
-        visible: side.tab === "build"
-        onLoaded: buildSlot.kept = true
-        sourceComponent: Component {
-            SidebarBuildPane {
-                dialog: side.dialog
-            }
-        }
-    }
 
-    // ---- Notes: the slide's speaker notes, saved with the slide
-    Loader {
-        id: notesSlot
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: tabs.bottom
-        anchors.bottom: parent.bottom
-        anchors.topMargin: side.tabbed ? 8 : 0
-        // Made the first time its tab shows, then kept.
-        property bool kept: false
-        active: side.tab === "notes" || notesSlot.kept
-        visible: side.tab === "notes"
-        onLoaded: notesSlot.kept = true
-        sourceComponent: Component {
-            SidebarNotesPane {
-                dialog: side.dialog
-            }
+        // ---- Build: the slide's animations in order, each step's number on
+        // the one that starts it; picked to edit on the Animations tab, dragged
+        // to reorder, played over the stage
+        LazyPage {
+            shown: side.tab === "build"
+            sourceComponent: SidebarBuildPane { dialog: side.dialog }
+        }
+        // ---- Notes: the slide's speaker notes, saved with the slide
+        LazyPage {
+            shown: side.tab === "notes"
+            sourceComponent: SidebarNotesPane { dialog: side.dialog }
         }
     }
 
