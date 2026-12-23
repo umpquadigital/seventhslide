@@ -2190,6 +2190,28 @@ TEST_CASE("Service panel: Live sends the selected item straight live, past a Pre
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Service panel: an open service with nothing in it says so, and no service says nothing",
+          "[ui][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(rundown->serviceId() < 0);
+    QQuickItem* list = list_view_of(ui.window(), rundown->items());
+    REQUIRE(list != nullptr);
+    CHECK(visible_qml_items_of(list, "EmptyListNote").empty());
+
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) >= 0);
+    REQUIRE(rundown->serviceId() >= 0);
+    CHECK(visible_qml_items_of(list, "EmptyListNote").size() == 1);
+    CHECK(wait_until([&] { return visible_text_under(list, QStringLiteral("Nothing here yet")) != nullptr; }, 5000));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Service Settings: Export saves the service as the kind picked, and tells a failure "
           "after the window closes",
           "[ui][services][export]")
