@@ -528,6 +528,33 @@ TEST_CASE("A media folder whose files cannot be taken out is not deleted either"
     CHECK(repo->get_file(MediaKind::Video, "clip.mp4").has_value());
 }
 
+TEST_CASE("Deleting a media folder leaves a file outside the media folder", "[app][media-browser]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto root = tmp.path / "media";
+    const auto inside = root / "images" / "in.png";
+    const auto outside = tmp.path / "outside.png";
+    std::filesystem::create_directories(inside.parent_path());
+    std::ofstream(inside, std::ios::binary) << "x";
+    std::ofstream(outside, std::ios::binary) << "x";
+    SessionFacade facade;
+    facade.set_media_root(root);
+    REQUIRE(facade.open_memory_database());
+    using seventhslide::db::MediaKind;
+    auto* repo = facade.media_repo();
+    const auto folder = repo->folders(MediaKind::Image).create("Clips");
+    // A name only a damaged library holds.
+    (void)repo->add_folder_item(MediaKind::Image, folder, "../../outside.png");
+    (void)repo->add_folder_item(MediaKind::Image, folder, "in.png");
+    facade.refresh_library();
+
+    auto* images = facade.media()->library(MediaKindQml::Image);
+    CHECK(images->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
+    CHECK(std::filesystem::exists(outside));
+    CHECK_FALSE(std::filesystem::exists(inside));
+}
+
 TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();

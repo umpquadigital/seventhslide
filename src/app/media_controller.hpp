@@ -308,15 +308,9 @@ private:
     /// the kind's registry (for images, the image list as well).
     enum class Reread { FoldersOnly, Files };
 
-    /// Take ``filenames`` out of ``kind``'s library: out of their folders and
-    /// out of the registry, in a transaction of their own, or in the caller's
-    /// when there is one. One something still shows or plays is hidden and
-    /// kept instead. Returns the names whose files are to go off the disk once
-    /// that commits (``delete_unlisted_files``).
-    [[nodiscard]] std::vector<std::string> unlist_library_files(
-        db::MediaKind kind, const std::vector<std::string>& filenames);
-    /// The files ``unlist_library_files`` took out of the library, and their
-    /// thumbnails, off the disk.
+    /// Delete the files ``removed`` names, and their thumbnails, from the disk:
+    /// only once the transaction that took them out of ``kind``'s library has
+    /// committed.
     void delete_unlisted_files(db::MediaKind kind, const std::vector<std::string>& removed);
     /// Delete a library file. Empty return = ok.
     /// One still shown or played by a service, a signage program or a Freeform
