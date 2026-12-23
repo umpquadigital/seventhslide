@@ -23,7 +23,7 @@ Rectangle {
     property string page: ""
     signal pageActivated(string id)
 
-    /// A quiet note at the footer's left (a song edited only in its service).
+    /// A quiet note at the footer's left (why a computer's role can't be changed).
     property string note: ""
     /// Why Save was refused; shown in place of the note.
     property string errorText: ""

@@ -300,6 +300,8 @@ qt_add_qml_module(seventhslide_ui
         editors/song/SongVersePicker.qml
         editors/song/SongVerseTools.qml
         editors/song/SongDetailsPanel.qml
+        editors/song/SongPlayPanel.qml
+        editors/song/SongPlayRows.qml
         editors/song/SongTopicsPanel.qml
         editors/song/SongThemeChangeList.qml
         editors/song/SongThemeScreens.qml

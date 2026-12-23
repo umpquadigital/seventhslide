@@ -2039,7 +2039,10 @@ std::vector<Scene> song_editor_scenes()
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                          set(dialog, "tab", QStringLiteral("authors"));
                          Shooter::settle(*ui.window());
-                         auto* key_row = dialog->findChild<QQuickItem*>(QStringLiteral("playUp"));
+                         // The Details page's: the Key & Capo page has one too.
+                         QObject* page = seventhslide::test::qml_object(dialog, "SongDetailsPanel");
+                         REQUIRE(page != nullptr);
+                         auto* key_row = page->findChild<QQuickItem*>(QStringLiteral("playUp"));
                          REQUIRE(key_row != nullptr);
                          // The Music rows, the Key field over Play in.
                          seventhslide::test::scrolled_to(key_row, 120);
@@ -2061,8 +2064,8 @@ std::vector<Scene> song_editor_scenes()
                      REQUIRE(state != nullptr);
                      call(state, "askChordRewrite");
                  }});
-    // The Lyrics page of a song played moved: the chords as written, the
-    // header saying so, and a marker that is no chord name under the cursor.
+    // The Lyrics page of a song played moved: the chords as written, and a
+    // marker that is no chord name under the cursor.
     s.push_back({"song_edit_lyrics_moved", [](F& facade, OperatorUi& ui, const L&) {
                      seventhslide::model::Song song;
                      song.title = "Amazing Grace";
@@ -2090,19 +2093,25 @@ std::vector<Scene> song_editor_scenes()
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(component(ui, "SongEditDialog"), "openItem", id);
                  }});
-    s.push_back({"song_edit_rundown_item_moved", [](F& facade, OperatorUi& ui, const L&) {
-                     const auto id = facade.library_show().rundown()->items()->data(
-                         facade.library_show().rundown()->items()->index(0, 0),
-                         seventhslide::app::ServiceItemModel::ItemIdRole);
-                     QObject* dialog = component(ui, "SongEditDialog");
-                     call(dialog, "openItem", id);
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
-                     // Played up two from its own key, with a capo.
-                     set(state, "keyText", QStringLiteral("G"));
-                     set(state, "transposeSteps", 2);
-                     set(state, "capoFret", 2);
-                 }});
+    // A service item's Key & Capo page: from a known key, into one with two
+    // names (two_names), and with no key to name (no_key).
+    for (const MusicScene m : {MusicScene{"moved", "G", 2, 2}, MusicScene{"two_names", "E", 2, 0},
+                               MusicScene{"no_key", "", 3, 0}}) {
+        s.push_back({std::string("song_edit_rundown_play_") + m.name,
+                     [m](F& facade, OperatorUi& ui, const L&) {
+                         const auto id = facade.library_show().rundown()->items()->data(
+                             facade.library_show().rundown()->items()->index(0, 0),
+                             seventhslide::app::ServiceItemModel::ItemIdRole);
+                         QObject* dialog = component(ui, "SongEditDialog");
+                         call(dialog, "openItem", id);
+                         set(dialog, "tab", QStringLiteral("play"));
+                         QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                         REQUIRE(state != nullptr);
+                         set(state, "keyText", QString::fromUtf8(m.key));
+                         set(state, "transposeSteps", m.transpose);
+                         set(state, "capoFret", m.capo);
+                     }});
+    }
     s.push_back({"song_edit_new", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "SongEditDialog"), "openNewLibrary");
                  }});

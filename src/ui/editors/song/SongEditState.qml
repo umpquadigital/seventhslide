@@ -100,7 +100,7 @@ QtObject {
     readonly property string form: state.open ? state.savedForm() : ""
     /// What Save would have written when the song was opened (``savedForm``).
     property string loadedForm: ""
-    property string tab: "lyrics" // lyrics | authors | topics
+    property string tab: "lyrics" // lyrics | authors | topics | play
     property string lyricsMode: "guided" // guided | raw
     property var verses: []          // [{label, content}, ...]
     property alias orderChips: playOrder.chips      // ["V1", "C1", ...]
@@ -175,16 +175,6 @@ QtObject {
         state.keyText,
         state.libraryMode && !state.keyText.trim().length ? state.lyricsAsEdited() : "",
         state.transposeSteps, state.capoFret, state.playSpelling)
-    /// Over the verses, when the chords are played moved: what they are
-    /// written in and what they are played in. "" when they are not moved.
-    readonly property string chordsNote: {
-        const view = state.keyView
-        if (!view.moved)
-            return ""
-        if (view.readable)
-            return qsTr("Chords as written in %1 · played in %2").arg(view.written).arg(view.playing)
-        return qsTr("Chords as written · played %1").arg(state.offsetText(view.offset))
-    }
     /// Under Play in: how far it is moved from how the chords are written.
     readonly property string playHint: {
         const view = state.keyView
@@ -194,7 +184,7 @@ QtObject {
         return view.readable ? qsTr("%1 from %2").arg(by).arg(view.written)
                              : qsTr("%1 from as written").arg(by)
     }
-    /// Beside the capo: the shapes it is played with.
+    /// Under Capo: the shapes it is played with.
     readonly property string capoHint: state.keyView.shapes.length
                                        ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
                                        : state.capoFret > 0 ? "" : qsTr("No capo")
