@@ -23,6 +23,7 @@
 #include <seventhslide/link/sync_settings.hpp>
 #include <seventhslide/machine/machine.hpp>
 #include <seventhslide/machine/run.hpp>
+#include <seventhslide/platform/quit_on_signals.hpp>
 #include <seventhslide/signage/pairing.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/version.hpp>
@@ -40,16 +41,23 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 #ifdef Q_OS_WIN
 // MSG whole: a connection to a signal with JSON in it asks whether QDebug
 // writes that, which weighs QCoreApplication's operator<< for a MSG.
 #include <qt_windows.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
 #endif
 
 #include <algorithm>
+#include <cerrno>
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -1159,3 +1167,54 @@ TEST_CASE("The program runs as a signage machine, and ends cleanly when the syst
     CHECK(machine.exitCode() == 0);
 #endif
 }
+
+#ifndef Q_OS_WIN
+TEST_CASE("Signals end the program however many come at once, and its sockets for them are its own",
+          "[signage][platform]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto sockets = [] {
+        std::vector<int> out;
+        for (int fd = 0; fd < 1024; ++fd) {
+            struct stat info {};
+            if (::fstat(fd, &info) == 0 && S_ISSOCK(info.st_mode)) {
+                out.push_back(fd);
+            }
+        }
+        return out;
+    };
+    constexpr int k_signals[] = {SIGTERM, SIGINT, SIGHUP};
+    struct sigaction before[std::size(k_signals)] {};
+    for (std::size_t i = 0; i < std::size(k_signals); ++i) {
+        REQUIRE(::sigaction(k_signals[i], nullptr, &before[i]) == 0);
+    }
+    const auto had = sockets();
+    seventhslide::platform::quit_on_signals();
+
+    // A program this one starts gets neither end.
+    int made = 0;
+    for (const int fd : sockets()) {
+        if (std::ranges::find(had, fd) == had.end()) {
+            ++made;
+            CHECK((::fcntl(fd, F_GETFD) & FD_CLOEXEC) != 0);
+        }
+    }
+    CHECK(made == 2);
+
+    // More than the sockets hold, none read yet.
+    errno = EDOM;
+    for (int i = 0; i < 10000; ++i) {
+        ::raise(SIGTERM);
+    }
+    const int left = errno;
+    CHECK(left == EDOM);
+    QTimer lost;
+    lost.callOnTimeout([] { QCoreApplication::exit(1); });
+    lost.start(20000);
+    CHECK(QCoreApplication::exec() == 0);
+
+    for (std::size_t i = 0; i < std::size(k_signals); ++i) {
+        CHECK(::sigaction(k_signals[i], &before[i], nullptr) == 0);
+    }
+}
+#endif
