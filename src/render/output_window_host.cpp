@@ -331,7 +331,7 @@ bool OutputWindowHost::set_destination_camera(const QString& dest_id, const QStr
     if (dest == nullptr || dest->kind != DestinationKind::Vcam) {
         return fail(QStringLiteral("Invalid destination"));
     }
-    if (device_path.isEmpty() || !is_virtual_camera_device(device_path)) {
+    if (!is_virtual_camera_device(device_path)) {
         return fail(virtual_camera_missing_message());
     }
     dest->target_key = device_path;
@@ -844,7 +844,7 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
         dest.target_key = registry_.unused_camera_key();
         dest.label = DeviceCatalog::camera_label(dest.target_key);
     }
-    if (dest.target_key.isEmpty() || !is_virtual_camera_device(dest.target_key)) {
+    if (!is_virtual_camera_device(dest.target_key)) {
         return fail(virtual_camera_missing_message());
     }
     disable_others_on_target(DestinationKind::Vcam, dest.target_key, dest.id);
