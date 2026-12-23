@@ -73,7 +73,6 @@ Item {
                 source: rowWrap.kind === "file" ? rowWrap.thumbUrl : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
-                cache: true
                 sourceSize: Qt.size(rowWrap.thumbW * 2, rowWrap.thumbH * 2)
             }
             // The glyph until the thumbnail is in, and in its place when
@@ -91,7 +90,6 @@ Item {
                     return Icons.url("tile/" + rowWrap.browser.kindText.glyph, Style.textCaption)
                 }
                 fillMode: Image.PreserveAspectFit
-                cache: true
                 sourceSize: Qt.size(18, 18)
             }
         }

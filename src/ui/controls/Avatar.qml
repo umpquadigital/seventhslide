@@ -56,7 +56,6 @@ Item {
         visible: avatar.image.length > 0
         source: avatar.image.length ? "data:image/png;base64," + avatar.image : ""
         sourceSize: Qt.size(avatar.size * 2, avatar.size * 2)
-        smooth: true
         mipmap: true
         fillMode: Image.PreserveAspectFit
     }

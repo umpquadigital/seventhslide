@@ -209,7 +209,6 @@ GridView {
                 }
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: true
                 sourceSize: galleryView.pictureSize
                 retainWhileLoading: true
             }

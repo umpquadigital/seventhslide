@@ -19,7 +19,6 @@ MouseArea {
     anchors.fill: parent
     anchors.margins: -area.bleed
     z: 20
-    hoverEnabled: false
     acceptedButtons: Qt.LeftButton
     preventStealing: true
 

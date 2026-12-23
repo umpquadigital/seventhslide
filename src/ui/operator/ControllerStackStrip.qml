@@ -189,7 +189,6 @@ Item {
                                       stackTab.active ? Style.textStrong
                                       : (stackTab.hovered ? Style.textHover : Style.textMuted), 2)
                         sourceSize: Qt.size(12, 12)
-                        smooth: true
                     }
 
                     // Always shown, at the width reserved for DemiBold.

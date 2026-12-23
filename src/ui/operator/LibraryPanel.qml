@@ -371,7 +371,6 @@ Item {
                         height: 12
                         source: Icons.url("search", Style.textCaption)
                         sourceSize: Qt.size(12, 12)
-                        smooth: true
                     }
 
                     TextInput {

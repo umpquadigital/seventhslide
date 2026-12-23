@@ -92,7 +92,6 @@ Item {
                         source: tile.kind === "file" ? tile.thumbUrl : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        cache: true
                         sourceSize: Qt.size(tile.cellW * 2, tile.previewH * 2)
                     }
                     // The glyph until the thumbnail is in, and in its place
@@ -110,7 +109,6 @@ Item {
                             return Icons.url("tile/" + tile.browser.kindText.glyph, Style.textCaption)
                         }
                         fillMode: Image.PreserveAspectFit
-                        cache: true
                         sourceSize: Qt.size(28, 28)
                     }
                     // A file not here yet says where it is.
