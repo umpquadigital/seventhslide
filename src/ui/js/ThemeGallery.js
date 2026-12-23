@@ -18,19 +18,9 @@ function filterAndSort(themes, opts) {
         if (opts.defaultsOnly && defaults.indexOf(t.id) < 0)
             return false
         const tags = opts.tagsOf(t)
-        for (let i = 0; i < wanted.length; ++i) {
-            if (tags.indexOf(wanted[i]) < 0)
-                return false
-        }
-        if (!q.length)
-            return true
-        if (String(t.name || "").toLowerCase().indexOf(q) >= 0)
-            return true
-        for (let i = 0; i < tags.length; ++i) {
-            if (tags[i].indexOf(q) >= 0)
-                return true
-        }
-        return false
+        return wanted.every(tag => tags.indexOf(tag) >= 0)
+                && (String(t.name || "").toLowerCase().indexOf(q) >= 0
+                    || tags.some(tag => tag.indexOf(q) >= 0))
     })
     list.sort(function (a, b) {
         let cmp = compare(String(a.name || "").toLowerCase(), String(b.name || "").toLowerCase())

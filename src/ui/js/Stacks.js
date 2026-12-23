@@ -3,13 +3,7 @@
 // Lookups over the session's stack lists ({id, name, icon, ...} arrays).
 
 function findById(stacks, id) {
-    if (!stacks || !id)
-        return null
-    for (let i = 0; i < stacks.length; ++i) {
-        if (stacks[i].id === id)
-            return stacks[i]
-    }
-    return null
+    return (stacks || []).find(stack => stack.id === id) || null
 }
 
 function displayName(stack) {

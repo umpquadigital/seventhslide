@@ -10,16 +10,7 @@ const ids = ["songs", "freeform", "bibles", "videos", "images", "audio", "browse
 
 /// Every tab's id, in order ``order``.
 function arranged(order) {
-    const out = []
-    for (let i = 0; i < order.length; ++i) {
-        if (ids.indexOf(order[i]) >= 0 && out.indexOf(order[i]) < 0)
-            out.push(order[i])
-    }
-    for (let i = 0; i < ids.length; ++i) {
-        if (out.indexOf(ids[i]) < 0)
-            out.push(ids[i])
-    }
-    return out
+    return [...new Set(order.filter(id => ids.indexOf(id) >= 0).concat(ids))]
 }
 
 /// The ids in ``stored`` that hide a tab. Not all of them: the strip keeps one.

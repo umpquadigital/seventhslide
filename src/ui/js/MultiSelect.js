@@ -8,33 +8,12 @@ function isRange(modifiers) {
     return !!(modifiers & Qt.ShiftModifier)
 }
 
-function idIndex(arr, id) {
-    const n = Number(id)
-    for (let i = 0; i < arr.length; ++i) {
-        if (Number(arr[i]) === n)
-            return i
-    }
-    return -1
-}
-
 function containsId(arr, id) {
-    return idIndex(arr, id) >= 0
+    return arr.some(other => Number(other) === Number(id))
 }
 
 function uniqueSortedInts(arr) {
-    const nums = []
-    const seen = {}
-    if (!arr)
-        return nums
-    for (let i = 0; i < arr.length; ++i) {
-        const n = Number(arr[i])
-        if (!(n > 0) || seen[n])
-            continue
-        seen[n] = true
-        nums.push(n)
-    }
-    nums.sort(function (a, b) { return a - b })
-    return nums
+    return [...new Set((arr || []).map(Number).filter(n => n > 0))].sort((a, b) => a - b)
 }
 
 /// Merge adjacent integers into inclusive {start, end} runs (1,2,3,7,9 -> 1-3, 7, 9).
@@ -61,15 +40,10 @@ function passedThreshold(dx, dy, t) {
 
 /// Start a drag only after a deliberate move. Brief clicks and the two
 /// presses of a double-click often jitter a few pixels; those must not arm
-/// a service ghost. Before ``holdMs`` a larger distance is required so a
+/// a service ghost. In the first 120 ms a larger distance is required so a
 /// fast flick still counts as a drag.
-function shouldStartDrag(dx, dy, threshold, pressAgeMs, holdMs) {
-    const t = (threshold === undefined || threshold === null) ? 12 : Number(threshold)
-    const hold = (holdMs === undefined || holdMs === null) ? 120 : Number(holdMs)
-    const age = (pressAgeMs === undefined || pressAgeMs === null) ? hold : Number(pressAgeMs)
-    if (age < hold)
-        return passedThreshold(dx, dy, t * 2)
-    return passedThreshold(dx, dy, t)
+function shouldStartDrag(dx, dy, threshold, pressAgeMs) {
+    return passedThreshold(dx, dy, pressAgeMs < 120 ? threshold * 2 : threshold)
 }
 
 function modelValue(model, row, role) {
@@ -78,8 +52,7 @@ function modelValue(model, row, role) {
     return model.data(model.index(row, 0), role)
 }
 
-function firstIndexFromY(view, x, y, yEnd, step) {
-    const s = step || 4
+function firstIndexFromY(view, x, y, yEnd) {
     const dir = yEnd >= y ? 1 : -1
     const maxSteps = 500
     let yy = y
@@ -89,7 +62,7 @@ function firstIndexFromY(view, x, y, yEnd, step) {
             return idx
         if ((dir > 0 && yy >= yEnd) || (dir < 0 && yy <= yEnd))
             break
-        yy += dir * s
+        yy += dir * 4
     }
     return -1
 }
@@ -102,8 +75,8 @@ function listIndexRangeInContent(view, x1, y1, x2, y2) {
     const midX = (x1 + x2) / 2
     const x = Math.max(view.contentX + 4,
                        Math.min(view.contentX + Math.max(8, view.width - 8), midX))
-    let start = firstIndexFromY(view, x, top, bot, 4)
-    let end = firstIndexFromY(view, x, bot, top, 4)
+    let start = firstIndexFromY(view, x, top, bot)
+    let end = firstIndexFromY(view, x, bot, top)
     if (start < 0 && end < 0)
         return []
     if (start < 0)
