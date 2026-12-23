@@ -119,7 +119,6 @@ private:
     audio::MixerLink link_{*this};
 
     void worker_loop(BmdDisplayModeInfo mode);
-    [[nodiscard]] BmdDisplayModeInfo resolve_mode() const;
 };
 
 }  // namespace seventhslide::render
