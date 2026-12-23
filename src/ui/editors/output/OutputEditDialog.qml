@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Dialogs
 import SeventhSlide
 
@@ -120,41 +119,27 @@ ModalWindow {
                 root.clearFieldFocus()
             }
 
-            ColumnLayout {
+            // ========== BROWSE: General ==========
+            OutputGeneralPanel {
                 anchors.fill: parent
-                spacing: 0
+                visible: outputEditState.tab === "general"
+                dialog: outputEditState
+            }
 
-                // Body: the window's page area; a ScrollPage runs to the
-                // window's edges.
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+            // ========== BROWSE: Destinations ==========
+            OutputDestinationsPanel {
+                anchors.fill: parent
+                visible: outputEditState.tab === "destinations"
+                dialog: outputEditState.destState
+            }
 
-                    // ========== BROWSE: General ==========
-                    OutputGeneralPanel {
-                        id: outGeneralFlick
-                        anchors.fill: parent
-                        visible: outputEditState.tab === "general"
-                        dialog: outputEditState
-                    }
-
-                    // ========== BROWSE: Destinations ==========
-                    OutputDestinationsPanel {
-                        anchors.fill: parent
-                        visible: outputEditState.tab === "destinations"
-                        dialog: outputEditState.destState
-                    }
-
-                    // ========== BROWSE: Theme gallery (each theme library) ==========
-                    OutputThemeGallery {
-                        id: themeGallery
-                        anchors.fill: parent
-                        visible: outputEditState.onThemeTab
-                        dialog: outputEditState
-                        focusSink: modalClickAway
-                    }
-
-                } // Body
+            // ========== BROWSE: Theme gallery (each theme library) ==========
+            OutputThemeGallery {
+                id: themeGallery
+                anchors.fill: parent
+                visible: outputEditState.onThemeTab
+                dialog: outputEditState
+                focusSink: modalClickAway
             }
         }
     }
