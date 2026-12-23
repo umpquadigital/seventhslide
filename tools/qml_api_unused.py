@@ -41,9 +41,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, closing, line_of, report, source_files, unused
-
-CPP = {".cpp", ".hpp", ".h", ".mm"}
+from _check import CPP, blank, closing, line_of, report, source_files, unused
 
 # "Class::name": why a test needs it by name. None today.
 ALLOWED: dict[str, str] = {}

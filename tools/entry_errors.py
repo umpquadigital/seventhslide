@@ -46,9 +46,7 @@ why; an allowance that matches nothing fails too.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
-
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
+from _check import CPP, blank, line_of, problem_at, report, source_files, unused
 
 # Each file whose refusal literals no one is shown, and why.
 ALLOWED = {
@@ -125,15 +123,13 @@ def without_heads(start: str) -> str:
 
 def what_problems(rel: str, text: str) -> list[str]:
     code = blank(text)
-    lines = text.split("\n")
     out = []
     for m in WHAT.finditer(code):
         if LOG_CALLS & set(enclosing_calls(code, m.start())):
             continue
         if LOG_STATEMENT.match(without_heads(statement_start(code, m.start()))):
             continue  # a stream: qWarning() << ..., std::cerr << ...
-        n = line_of(text, m.start())
-        out.append(f"{rel}:{n}: {lines[n - 1].strip()} (what() is for the log: report_entry_error)")
+        out.append(f"{problem_at(rel, text, m.start())} (what() is for the log: report_entry_error)")
     return out
 
 
@@ -326,12 +322,12 @@ def refusal_problems(rel: str, text: str) -> list[str]:
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(["src/app", "src/remote"], SUFFIXES):
+    for rel, text in source_files(["src/app", "src/remote"], CPP):
         problems += what_problems(rel, text)
-    for rel, text in source_files(["src/link", "src/server", "src/signage"], SUFFIXES):
+    for rel, text in source_files(["src/link", "src/server", "src/signage"], CPP):
         problems += reply_problems(rel, text)
     used = set()
-    for rel, text in source_files(["src/app"], SUFFIXES):
+    for rel, text in source_files(["src/app"], CPP):
         found = refusal_problems(rel, text)
         if rel not in ALLOWED:
             problems += found

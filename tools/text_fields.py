@@ -17,7 +17,7 @@ that matches nothing fails too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, own_text, report, source_files, unused
+from _check import blank, own_text, problem_at, report, source_files, unused
 
 CONTROLS = "src/ui/controls/"
 # (file, the field's id): why the field is its own.
@@ -47,7 +47,6 @@ def main() -> int:
     for rel, text in source_files(["src/ui"], {".qml"}):
         if rel.startswith(CONTROLS):
             continue
-        lines = text.split("\n")
         code = blank(text)
         for m in FIELD.finditer(code):
             own = own_text(code, m.end() - 1)
@@ -58,8 +57,7 @@ def main() -> int:
             if field in ALLOWED:
                 used.add(field)
                 continue
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (a DialogField, or a control built on one)")
+            problems.append(f"{problem_at(rel, text, m.start())} (a DialogField, or a control built on one)")
     problems += unused("text_fields.py", [f"{f}: {i}" for f, i in sorted(set(ALLOWED) - used)])
     return report("text fields", problems)
 

@@ -17,9 +17,8 @@ functions, with ``std::`` or without, or one passed by its qualified name
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import CPP, blank, problem_at, report, source_files, unused
 
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 FUNCTIONS = r"is(?:space|alpha|digit|alnum|upper|lower|xdigit|punct|print|cntrl|graph|blank)|to(?:lower|upper)"
 # A call: ``std::isspace(``, ``::isspace(`` or a bare ``isspace(``, but not
 # a member (``.isspace(``) or a longer name (``util::is_space``, ``my_isspace``);
@@ -41,11 +40,10 @@ ALLOWED = {
 def main() -> int:
     problems = []
     seen = set()
-    for rel, text in source_files(["src"], SUFFIXES):
+    for rel, text in source_files(["src"], CPP):
         # Strings and comments blanked, includes kept: an include's <...> is
         # not a string.
         code = blank(text)
-        lines = text.split("\n")
         found = [m.start() for m in INCLUDE.finditer(blank(text, strings=False))]
         found += [m.start() for m in CALL.finditer(code)]
         if not found:
@@ -54,8 +52,7 @@ def main() -> int:
             seen.add(rel)
             continue
         for pos in sorted(found):
-            n = line_of(text, pos)
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (util/strings.hpp)")
+            problems.append(f"{problem_at(rel, text, pos)} (util/strings.hpp)")
     problems += unused("cctype_calls.py", sorted(set(ALLOWED) - seen))
     return report("cctype calls", problems)
 

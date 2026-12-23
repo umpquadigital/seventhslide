@@ -16,7 +16,7 @@ fails too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, own_text, report, source_files, unused
+from _check import blank, own_text, problem_at, report, source_files, unused
 
 BASE = "AppButton"
 # (file, the button's id): why its glyph says it all.
@@ -73,9 +73,7 @@ def main() -> int:
                 if button in ALLOWED:
                     used.add(button)
                     continue
-                n = line_of(code, m.start())
-                problems.append(f"{rel}:{n}: {texts[rel].split(chr(10))[n - 1].strip()} "
-                                "(an icon-only button: give it a hint)")
+                problems.append(f"{problem_at(rel, texts[rel], m.start())} (an icon-only button: give it a hint)")
     problems += unused("button_hints.py", [f"{f}: {i}" for f, i in sorted(set(ALLOWED) - used)])
     return report("button hints", problems)
 

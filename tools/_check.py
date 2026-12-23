@@ -10,6 +10,8 @@ import pathlib
 from collections.abc import Iterable, Iterator
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The suffixes of C++ files.
+CPP = {".cpp", ".hpp", ".h", ".mm"}
 
 
 def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
@@ -33,6 +35,13 @@ def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
 def line_of(text: str, pos: int) -> int:
     """The line (from 1) that ``pos`` in ``text`` is on."""
     return text.count("\n", 0, pos) + 1
+
+
+def problem_at(rel: str, text: str, pos: int) -> str:
+    """How a problem at ``pos`` in ``text``, the file ``rel``, starts: its
+    place and its line, ``src/a.cpp:12: x = 1;``."""
+    n = line_of(text, pos)
+    return f"{rel}:{n}: {text.split(chr(10))[n - 1].strip()}"
 
 
 def in_number(text: str, pos: int) -> bool:

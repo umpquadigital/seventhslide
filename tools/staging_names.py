@@ -13,20 +13,17 @@ seventhslide/library/library.hpp and src/core/library/library.cpp.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files
+from _check import CPP, blank, problem_at, report, source_files
 
-SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 SKIPPED = {"src/core/include/seventhslide/library/library.hpp", "src/core/library/library.cpp"}
 NAME = re.compile(r"\bk_staging_(?:prefix|suffix)\b")
 
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(["src"], SUFFIXES, skip=SKIPPED):
-        lines = text.split("\n")
+    for rel, text in source_files(["src"], CPP, skip=SKIPPED):
         for m in NAME.finditer(blank(text)):
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (library::staging_path or is_staging_name)")
+            problems.append(f"{problem_at(rel, text, m.start())} (library::staging_path or is_staging_name)")
     return report("staging names", problems)
 
 

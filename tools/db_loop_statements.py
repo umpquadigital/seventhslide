@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, closing, line_of, report, source_files, unused
+from _check import blank, closing, problem_at, report, source_files, unused
 
 LOOP = re.compile(r"\b(?:for|while)\s*\(|\bdo\s*\{")
 CALL = re.compile(r"\b(?:prepare|prepare_forward_only|next_order)\s*\(|\bexec\s*\(\s*\*?(?:db_?|database)\b\s*[,)]")
@@ -89,7 +89,6 @@ def main() -> int:
         if rel.rsplit("/", 1)[-1].startswith(SKIP):
             continue
         code = blank(text)
-        lines = text.split("\n")
         loops = [(b, e) for b, e, header in bodies(code) if not OVER_TABLES.search(header)]
         for m in CALL.finditer(code):
             if not any(b <= m.start() < e for b, e in loops):
@@ -98,8 +97,7 @@ def main() -> int:
             if key in ALLOWED:
                 seen.add(key)
                 continue
-            n = line_of(text, m.start())
-            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} ({key})")
+            problems.append(f"{problem_at(rel, text, m.start())} ({key})")
     problems += unused("db_loop_statements.py", sorted(set(ALLOWED) - seen))
     return report("db loop statements", problems)
 
