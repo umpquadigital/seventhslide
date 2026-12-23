@@ -251,6 +251,15 @@ void AudioFilePlayer::Impl::run()
     std::int64_t pass_frames = 0;
     bool pass_from_start = true;
 
+    // Nothing more to decode: tell whoever waits on it, then rest until a
+    // seek or the end of the player.
+    const auto rest = [&](bool failed) {
+        decoder_failed = decoder_failed || failed;
+        decoder_ended = true;
+        buffered.notify_all();
+        wake.wait(lock, [&] { return stop || done_generation != generation; });
+    };
+
     lock.lock();
     for (;;) {
         if (stop) {
@@ -269,10 +278,7 @@ void AudioFilePlayer::Impl::run()
             const bool ok = decoder.seek(target);
             lock.lock();
             if (!ok) {
-                decoder_failed = true;
-                decoder_ended = true;
-                buffered.notify_all();
-                wake.wait(lock, [&] { return stop || done_generation != generation; });
+                rest(true);
             }
             continue;
         }
@@ -319,10 +325,7 @@ void AudioFilePlayer::Impl::run()
                 const bool ok = decoder.seek(0.0);
                 lock.lock();
                 if (!ok) {
-                    decoder_failed = true;
-                    decoder_ended = true;
-                    buffered.notify_all();
-                    wake.wait(lock, [&] { return stop || done_generation != generation; });
+                    rest(true);
                     continue;
                 }
                 file_ended = false;
@@ -330,9 +333,7 @@ void AudioFilePlayer::Impl::run()
                 pass_from_start = true;
                 continue;
             }
-            decoder_ended = true;
-            buffered.notify_all();
-            wake.wait(lock, [&] { return stop || done_generation != generation; });
+            rest(false);
             continue;
         }
 
