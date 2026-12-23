@@ -365,7 +365,6 @@ TEST_CASE("theme_library points a slot at an owned asset, and pruning drops the 
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    std::filesystem::create_directories(tmp);
 
     const auto owned = give_owned_asset(*theme, "bg", tmp, "PNG");
     const auto url = theme->style.at("background_image").get<std::string>();
@@ -402,7 +401,6 @@ TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    std::filesystem::create_directories(tmp);
     const auto owned = give_owned_asset(*theme, "bg", tmp, "PNG1");
     const auto url = theme->style.at("background_image").get<std::string>();
 
@@ -432,7 +430,6 @@ TEST_CASE("A background address stored as something other than text reads as non
     theme->style["background_video"] = nlohmann::json::array({"x"});
 
     const seventhslide::test::TempDir tmp_dir;
-    std::filesystem::create_directories(tmp_dir.path);
     CHECK(seventhslide::theme::theme_asset_url(*theme, "bg").empty());
     CHECK(seventhslide::theme::theme_asset_url(*theme, "bg_video").empty());
     CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(*theme, tmp_dir.path));
@@ -457,7 +454,6 @@ TEST_CASE("theme_library sync gives a shared background its own file at once", "
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    std::filesystem::create_directories(tmp);
     const auto a_file = give_owned_asset(*a, "bg", tmp, "POOL");
     const auto a_url = a->style.at("background_image").get<std::string>();
 
@@ -500,7 +496,6 @@ TEST_CASE("theme_library sync hands back a shared background it cannot link", "[
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    std::filesystem::create_directories(tmp);
     const auto a_file = give_owned_asset(*a, "bg", tmp, "POOL");
     const auto a_url = a->style.at("background_image").get<std::string>();
     b->style["background_image"] = a_url;
