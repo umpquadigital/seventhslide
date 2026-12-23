@@ -387,12 +387,6 @@ ModalWindow {
     }
 
     // Enter opens what is picked, as Open does (a field takes its own).
-    Keys.onReturnPressed: function (event) {
-        root.openSelected()
-        event.accepted = true
-    }
-    Keys.onEnterPressed: function (event) {
-        root.openSelected()
-        event.accepted = true
-    }
+    Keys.onReturnPressed: root.openSelected()
+    Keys.onEnterPressed: root.openSelected()
 }
