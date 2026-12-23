@@ -229,7 +229,6 @@ GroupList {
                                     font.bold: true
                                 }
                                 Image {
-                                    id: chipX
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 10
                                     height: 10

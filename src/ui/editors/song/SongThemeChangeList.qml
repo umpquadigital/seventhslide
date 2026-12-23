@@ -145,7 +145,6 @@ WellPane {
                         topRightRadius: Style.radiusLarge
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        cache: true
                         sourceSize: Qt.size(Math.max(160, preview.width * 2),
                                             Math.max(90, preview.height * 2))
                         source: cell.index < listPane.looks.length

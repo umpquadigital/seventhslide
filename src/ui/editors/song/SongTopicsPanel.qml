@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import SeventhSlide
 
 // Topics & Comments page of the song editor (library songs only): the words

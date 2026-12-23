@@ -590,7 +590,6 @@ ScrollPage {
                     }
 
                     TableTextCell {
-                        id: bookCell
                         Layout.fillWidth: true
                         text: book.name
                         open: panel.editingSongbook === book.index && panel.editingField === "name"
