@@ -10,14 +10,11 @@ import SeventhSlide
 // scrim, keys and confirms stay with the window; this is only the box. Size and centre it where the window puts it.
 //
 // ``pages`` are { id, label, icon, count } (icon: an Icons glyph; count,
-// when given, sits at the right: Services' tags) or { heading } for a quiet
-// label between groups of pages; none, no rail. A long rail scrolls.
-// ``railSearchPlaceholder`` puts a search under the heading marked
-// { heading, search: true }, its words in ``railSearchText``: the window
-// narrows the pages after it by them (Services, its tags).
+// when given, sits at the right) or { heading } for a quiet label between
+// groups of pages; none, no rail. A long rail scrolls.
 // The window owns which page shows: bind ``page`` and switch on
 // ``pageActivated``. What is declared inside is the page area, inset by the
-// page padding unless ``fullBleed``.
+// page padding.
 Rectangle {
     id: shell
 
@@ -25,20 +22,12 @@ Rectangle {
     property var pages: []
     property string page: ""
     signal pageActivated(string id)
-    /// The rail's search: its placeholder, "" for none; and what it holds.
-    property string railSearchPlaceholder: ""
-    property string railSearchText: ""
-    /// Where the rail's search goes: after this entry of ``pages``; -1, none.
-    readonly property int railSearchAt: shell.railSearchPlaceholder.length
-                                        ? shell.pages.findIndex(function (p) { return !!p.search })
-                                        : -1
 
     /// A quiet note at the footer's left (a song edited only in its service).
     property string note: ""
     /// Why Save was refused; shown in place of the note.
     property string errorText: ""
     property string acceptLabel: qsTr("Save")
-    property string cancelLabel: qsTr("Cancel")
     property bool acceptEnabled: true
     /// A lone Close (a page whose changes apply as they are made); it emits
     /// ``canceled``.
@@ -60,8 +49,6 @@ Rectangle {
             button.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    /// The page area without its padding (a well that runs to the edges).
-    property bool fullBleed: false
     default property alias content: body.data
     /// The page area, for layers that place things in its coordinates.
     readonly property alias body: body
@@ -102,8 +89,7 @@ Rectangle {
         color: railItem.on ? Style.railItemOn
              : (railHover.containsMouse && !railItem.heading ? Style.ghostHover
                                                              : "transparent")
-        // A heading sits at the rail's edge, as a label over a field does:
-        // over the search under it, and the pages' own edges.
+        // A heading sits at the rail's edge, over the pages' own edges.
         Text {
             visible: railItem.heading
             x: 1
@@ -243,39 +229,7 @@ Rectangle {
                     spacing: 2
 
                     Repeater {
-                        model: shell.railSearchAt >= 0 ? shell.pages.slice(0, shell.railSearchAt + 1)
-                                                       : shell.pages
-                        delegate: RailItem {
-                            current: shell.page
-                            onActivated: function (id) { shell.pageActivated(id) }
-                        }
-                    }
-                    // The rail's search, close under its heading and a little
-                    // over the pages it narrows; outside them, so narrowing
-                    // them leaves it as it is, typing.
-                    Item {
-                        visible: shell.railSearchAt >= 0
-                        width: railColumn.width
-                        height: Style.controlH + 4
-                        SearchField {
-                            id: railSearch
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            placeholder: shell.railSearchPlaceholder
-                            text: shell.railSearchText
-                            onTextChanged: shell.railSearchText = text
-                            // Escape empties it, then leaves it.
-                            onEscaped: {
-                                if (shell.railSearchText.length)
-                                    shell.railSearchText = ""
-                                else
-                                    railSearch.blur()
-                            }
-                        }
-                    }
-                    Repeater {
-                        model: shell.railSearchAt >= 0 ? shell.pages.slice(shell.railSearchAt + 1) : []
+                        model: shell.pages
                         delegate: RailItem {
                             current: shell.page
                             onActivated: function (id) { shell.pageActivated(id) }
@@ -299,10 +253,10 @@ Rectangle {
                 Item {
                     id: body
                     anchors.fill: parent
-                    anchors.leftMargin: shell.fullBleed ? 0 : Style.windowPagePadX
-                    anchors.rightMargin: shell.fullBleed ? 0 : Style.windowPagePadX
-                    anchors.topMargin: shell.fullBleed ? 0 : Style.windowPagePadTop
-                    anchors.bottomMargin: shell.fullBleed ? 0 : Style.windowPagePadBottom
+                    anchors.leftMargin: Style.windowPagePadX
+                    anchors.rightMargin: Style.windowPagePadX
+                    anchors.topMargin: Style.windowPagePadTop
+                    anchors.bottomMargin: Style.windowPagePadBottom
                 }
             }
         }
@@ -337,7 +291,6 @@ Rectangle {
                 }
                 FooterButtons {
                     acceptLabel: shell.acceptLabel
-                    cancelLabel: shell.cancelLabel
                     acceptEnabled: shell.acceptEnabled
                     closeOnly: shell.closeOnly
                     saveKeyScope: shell.saveKeyScope
@@ -348,7 +301,7 @@ Rectangle {
         }
     }
 
-    // The outline, over everything, so full-bleed content cannot hide it.
+    // The outline, over everything, so no page can hide it.
     Rectangle {
         anchors.fill: parent
         radius: shell.radius
