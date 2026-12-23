@@ -23,9 +23,7 @@ struct CanvasFit {
 /**
  * Uniformly scale ``canvas_w``x``canvas_h`` to fit ``viewport_w``x``viewport_h``.
  *
- * Matches JS ``Math.min(vw/cw, vh/ch)`` (and ``scale > 0 ? scale : 1``).
- * When any dimension is <= 0, returns scale 1 with zero offsets (JS early-return
- * leaves the prior CSS var; callers with no prior state get identity).
+ * When any dimension is <= 0, returns scale 1 with zero offsets.
  * Offsets center the scaled stage (letterbox / pillarbox).
  */
 [[nodiscard]] CanvasFit fit_canvas(

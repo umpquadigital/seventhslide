@@ -32,26 +32,15 @@ namespace {
     return percent ? v * full / 100.0 : v;
 }
 
-/// One ``rgb()`` component: ``0-255``, or ``0-100%`` scaled onto 0-255.
-[[nodiscard]] bool parse_channel(std::string_view token, int& out)
+/// A component of ``rgb()`` or its alpha onto 0-255: ``0`` to ``full``, or
+/// ``0-100%`` of it.
+[[nodiscard]] std::optional<int> parse_component(std::string_view token, double full)
 {
-    const auto v = parse_number(token, 255.0);
+    const auto v = parse_number(token, full);
     if (!v) {
-        return false;
+        return std::nullopt;
     }
-    out = std::clamp(static_cast<int>(std::lround(*v)), 0, 255);
-    return true;
-}
-
-/// Alpha: ``0-1`` (CSS) or ``0-100%``.
-[[nodiscard]] bool parse_alpha(std::string_view token, int& out)
-{
-    const auto v = parse_number(token, 1.0);
-    if (!v) {
-        return false;
-    }
-    out = std::clamp(static_cast<int>(std::lround(*v * 255.0)), 0, 255);
-    return true;
+    return std::clamp(static_cast<int>(std::lround(*v * (255.0 / full))), 0, 255);
 }
 
 /// ``rgb(...)`` / ``rgba(...)``. Accepts comma or whitespace separators and the
@@ -98,18 +87,11 @@ namespace {
         return {};
     }
 
-    int r = 0;
-    int g = 0;
-    int b = 0;
-    if (!parse_channel(parts[0], r) || !parse_channel(parts[1], g)
-        || !parse_channel(parts[2], b)) {
-        return {};
-    }
-    int a = 255;
-    if (!alpha_token.empty() && !parse_alpha(alpha_token, a)) {
-        return {};
-    }
-    return QColor(r, g, b, a);
+    const auto r = parse_component(parts[0], 255.0);
+    const auto g = parse_component(parts[1], 255.0);
+    const auto b = parse_component(parts[2], 255.0);
+    const auto a = alpha_token.empty() ? std::optional(255) : parse_component(alpha_token, 1.0);
+    return r && g && b && a ? QColor(*r, *g, *b, *a) : QColor();
 }
 
 } // namespace
@@ -123,8 +105,7 @@ QColor css_color(std::string_view css)
     if (const QColor fn = parse_functional(s); fn.isValid()) {
         return fn;
     }
-    const QColor c(QString::fromUtf8(s));
-    return c.isValid() ? c : QColor();
+    return QColor(QString::fromUtf8(s));
 }
 
 QColor css_color_or(std::string_view css, const QColor& fallback)

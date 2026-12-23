@@ -14,50 +14,41 @@ ObjectFitPlacement object_fit(std::string_view fit,
                               double dest_w,
                               double dest_h) noexcept
 {
-    ObjectFitPlacement out;
     if (img_w <= 0 || img_h <= 0 || dest_w <= 0 || dest_h <= 0) {
-        return out;
+        return {};
     }
 
     if (fit == "fill") {
-        out.src_x = 0;
-        out.src_y = 0;
-        out.src_w = img_w;
-        out.src_h = img_h;
-        out.dst_x = dest_x;
-        out.dst_y = dest_y;
-        out.dst_w = dest_w;
-        out.dst_h = dest_h;
-        return out;
+        return {.src_w = static_cast<double>(img_w),
+                .src_h = static_cast<double>(img_h),
+                .dst_x = dest_x,
+                .dst_y = dest_y,
+                .dst_w = dest_w,
+                .dst_h = dest_h};
     }
 
     if (fit == "cover") {
         const CoverSource crop = cover_source(img_w, img_h, dest_w, dest_h);
-        if (crop.src_w <= 0 || crop.src_h <= 0) {
-            return out;
-        }
-        out.src_x = crop.src_x;
-        out.src_y = crop.src_y;
-        out.src_w = crop.src_w;
-        out.src_h = crop.src_h;
-        out.dst_x = dest_x;
-        out.dst_y = dest_y;
-        out.dst_w = dest_w;
-        out.dst_h = dest_h;
-        return out;
+        return {.src_x = crop.src_x,
+                .src_y = crop.src_y,
+                .src_w = crop.src_w,
+                .src_h = crop.src_h,
+                .dst_x = dest_x,
+                .dst_y = dest_y,
+                .dst_w = dest_w,
+                .dst_h = dest_h};
     }
 
     // contain (default): uniform scale = min(dw/iw, dh/ih), centered in dest
     const double scale = std::min(dest_w / img_w, dest_h / img_h);
-    out.src_x = 0;
-    out.src_y = 0;
-    out.src_w = img_w;
-    out.src_h = img_h;
-    out.dst_w = img_w * scale;
-    out.dst_h = img_h * scale;
-    out.dst_x = dest_x + (dest_w - out.dst_w) * 0.5;
-    out.dst_y = dest_y + (dest_h - out.dst_h) * 0.5;
-    return out;
+    const double w = img_w * scale;
+    const double h = img_h * scale;
+    return {.src_w = static_cast<double>(img_w),
+            .src_h = static_cast<double>(img_h),
+            .dst_x = dest_x + (dest_w - w) * 0.5,
+            .dst_y = dest_y + (dest_h - h) * 0.5,
+            .dst_w = w,
+            .dst_h = h};
 }
 
 } // namespace seventhslide::render
