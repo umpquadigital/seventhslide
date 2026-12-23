@@ -402,6 +402,11 @@ private:
     /// window's Sound too, which is set to none.
     void disable_others_on_target(DestinationKind kind, const QString& target_key,
                                   const QString& keep_id);
+    /// Refuse, with ``why`` as ``last_error``: always false.
+    bool fail(QString why);
+    /// ``dest_id``'s destination, to edit it: ``last_error`` is about this
+    /// edit from here on. Null when there is none.
+    [[nodiscard]] Destination* find_to_edit(const QString& dest_id);
     /// Finish an edit to ``dest``: with ``reopen``, start it again so the edit
     /// takes effect, disabling it if that fails; then announce the edit.
     /// Returns false when it could not reopen.
