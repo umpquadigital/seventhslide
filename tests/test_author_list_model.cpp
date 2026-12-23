@@ -124,7 +124,7 @@ TEST_CASE("AuthorListModel saves named rows only", "[app][authors]")
     model.remove(0);
     CHECK(model.name_at(0) == QStringLiteral("B"));
     model.remove(9);
-    model.clear();
+    model.load({});
     CHECK(model.count() == 0);
 }
 

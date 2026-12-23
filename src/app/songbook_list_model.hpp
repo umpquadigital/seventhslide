@@ -44,7 +44,6 @@ public:
     /// Replace the rows with ``songbooks`` (``[{name, entry, tune}]`` as a
     /// song stores them).
     Q_INVOKABLE void load(const QVariantList& songbooks);
-    Q_INVOKABLE void clear();
     /// A new, empty row at the end.
     Q_INVOKABLE void append();
     void remove(int row) override;

@@ -68,11 +68,6 @@ void AuthorListModel::load(const QVariantList& authors)
     emit countChanged();
 }
 
-void AuthorListModel::clear()
-{
-    load({});
-}
-
 void AuthorListModel::append(const QString& name)
 {
     beginInsertRows({}, count(), count());

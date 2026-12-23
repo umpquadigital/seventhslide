@@ -40,7 +40,6 @@ public:
     /// them): names trimmed, unnamed authors and credits without a type left
     /// out.
     Q_INVOKABLE void load(const QVariantList& authors);
-    Q_INVOKABLE void clear();
     /// A new row named ``name``, with no credits.
     Q_INVOKABLE void append(const QString& name);
     void remove(int row) override;

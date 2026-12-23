@@ -56,11 +56,6 @@ void SongbookListModel::load(const QVariantList& songbooks)
     emit countChanged();
 }
 
-void SongbookListModel::clear()
-{
-    load({});
-}
-
 void SongbookListModel::append()
 {
     beginInsertRows({}, count(), count());
