@@ -813,15 +813,14 @@ TEST_CASE("the cached fade blend matches painting both sides live", "[render][of
         // Without scratch surfaces the compositor repaints both sides every
         // frame; with them it blends two cached bitmaps. The pictures must
         // agree, or the optimisation is changing what an audience sees.
-        seventhslide::render::SceneResources live;
         const QImage painted = seventhslide::render::render_scene_presentation_image(
-            pres, k_canvas_w, k_canvas_h, QColor(Qt::black), live);
+            pres, k_canvas_w, k_canvas_h, QColor(Qt::black));
 
         seventhslide::render::SceneFadeLayers layers;
-        seventhslide::render::SceneResources cached;
+        seventhslide::render::ScenePresentation cached = pres;
         cached.fade_layers = &layers;
         const QImage blended = seventhslide::render::render_scene_presentation_image(
-            pres, k_canvas_w, k_canvas_h, QColor(Qt::black), cached);
+            cached, k_canvas_w, k_canvas_h, QColor(Qt::black));
 
         INFO("progress " << progress);
         REQUIRE(seventhslide::test::mean_abs_diff(painted, blended) < 1.5);

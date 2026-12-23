@@ -418,7 +418,7 @@ public:
     /// Paint ``was`` (stack ``was.key`` as it stood) into every shape's
     /// carried picture for change ``generation``, the outgoing side of a
     /// change that came during another. Worker only.
-    void carry(const LayerSnap& was, std::uint64_t generation, bool top, const Snapshot& res_snap)
+    void carry(const LayerSnap& was, std::uint64_t generation, const Snapshot& res_snap)
     {
         const SceneResources res = resources(res_snap);
         for (Surface& surface : surfaces_) {
@@ -435,8 +435,7 @@ public:
             const CanvasFit fit = fit_canvas(was.current->canvas_width, was.current->canvas_height,
                                              surface.size.width(), surface.size.height());
             paint_layer_content(painter, now, fit,
-                                QRectF(0, 0, surface.size.width(), surface.size.height()), res,
-                                top);
+                                QRectF(0, 0, surface.size.width(), surface.size.height()), res);
             painter.end();
             surface.carried[was.key] = {generation, std::move(picture)};
         }
@@ -786,8 +785,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
         // changing.
         const bool was_fading = layer.content.is_fading();
         const LayerSnap was = snap_layer(layer);
-        const bool was_top = !previous.empty() && it != previous.end()
-                             && it == std::prev(previous.end());
 
         const FadePresentAction bg_action =
             layer.background.present(layer_frame->background, layer_frame->background_transition);
@@ -805,7 +802,7 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             // anything of the new change.
             auto res = snapshot();
             compositor_->post([compositor = compositor_.get(), was, generation = layer.generation,
-                               was_top, res] { compositor->carry(was, generation, was_top, *res); });
+                               res] { compositor->carry(was, generation, *res); });
         }
         changed = changed || content_action != FadePresentAction::Noop
                   || bg_action != FadePresentAction::Noop;
