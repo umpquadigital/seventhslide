@@ -14,6 +14,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <cstddef>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -156,7 +157,7 @@ QHash<int, QByteArray> SongListModel::roleNames() const
     };
 }
 
-std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entries, const QString& filter)
+std::vector<SongListModel::Row> SongListModel::visible_rows(const Entries& entries, const QString& filter)
 {
     const db::SearchQuery search(filter);
     const QString& query = search.typed();
@@ -190,23 +191,26 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entri
     // 2 lyrics only; when the search reads as a key, -2 the key played and
     // -1 the key written.
     struct Ranked {
-        Hit hit;
+        Row row;
         int tier = 0;
     };
     std::vector<Ranked> ranked;
     ranked.reserve(entries.size());
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-        const Entry& e = *entries[i];
+    for (const auto& entry : entries) {
+        const Entry& e = *entry;
+        const auto add = [&](int tier, int line = -1) {
+            ranked.push_back({{e.id.value_or(-1), entry, line}, tier});
+        };
         if (key_search && same_key(e.played, searched_key)) {
-            ranked.push_back({{i, -1}, -2});
+            add(-2);
             continue;
         }
         if (key_search && same_key(e.written, searched_key)) {
-            ranked.push_back({{i, -1}, -1});
+            add(-1);
             continue;
         }
         if (query.isEmpty() || has(e.title, e.title_folded)) {
-            ranked.push_back({{i, -1}, 0});
+            add(0);
             continue;
         }
         bool in_topics = false;
@@ -219,7 +223,7 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entri
         });
         if (in_topics || in_songbooks || has(e.authors, e.authors_folded)
             || (!e.key.isEmpty() && e.key == key_query)) {
-            ranked.push_back({{i, -1}, 1});
+            add(1);
             continue;
         }
         if (folded_query.isEmpty()) {
@@ -230,7 +234,7 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entri
             continue;
         }
         const auto line = std::ranges::upper_bound(e.line_starts, static_cast<int>(at));
-        ranked.push_back({{i, static_cast<int>(line - e.line_starts.begin()) - 1}, 2});
+        add(2, static_cast<int>(line - e.line_starts.begin()) - 1);
     }
 
     const QCollator& c = db::name_collator();
@@ -238,19 +242,17 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entri
         if (x.tier != y.tier) {
             return x.tier < y.tier;
         }
-        const Entry& a = *entries[x.hit.entry];
-        const Entry& b = *entries[y.hit.entry];
-        const int t = c.compare(a.title, b.title);
+        const int t = c.compare(x.row.entry->title, y.row.entry->title);
         if (t != 0) {
             return t < 0;
         }
-        return a.id.value_or(-1) < b.id.value_or(-1);
+        return x.row.id < y.row.id;
     });
 
-    std::vector<Hit> rows;
+    std::vector<Row> rows;
     rows.reserve(ranked.size());
-    for (const auto& r : ranked) {
-        rows.push_back(r.hit);
+    for (auto& r : ranked) {
+        rows.push_back(std::move(r.row));
     }
     return rows;
 }
@@ -258,25 +260,15 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entri
 std::vector<SongListModel::Found> SongListModel::search(const QString& query) const
 {
     std::vector<Found> found;
-    for (const Hit& hit : visible_rows(songs_, query)) {
-        const Entry& e = *songs_[hit.entry];
+    for (const Row& row : visible_rows(songs_, query)) {
+        const Entry& e = *row.entry;
         if (!e.id) {
             continue;
         }
         found.push_back({*e.id, e.title, e.authors,
-                         hit.line >= 0 ? e.lyric_lines.at(hit.line) : QString()});
+                         row.line >= 0 ? e.lyric_lines.at(row.line) : QString()});
     }
     return found;
-}
-
-std::vector<SongListModel::Row> SongListModel::rows_of(const Entries& entries, const QString& filter)
-{
-    std::vector<Row> rows;
-    for (const Hit& hit : visible_rows(entries, filter)) {
-        const auto& entry = entries[hit.entry];
-        rows.push_back({entry->id.value_or(-1), entry, hit.line});
-    }
-    return rows;
 }
 
 QStringList SongListModel::songbookNames() const
@@ -386,7 +378,7 @@ std::vector<std::int64_t> SongListModel::song_ids() const
 
 void SongListModel::replace(Entries songs)
 {
-    auto next = rows_of(songs, filter_);
+    auto next = visible_rows(songs, filter_);
     // The rows hold their own songs: the view reads them, not songs_.
     songs_ = std::move(songs);
     RowSteps::replace(*this, visible_, std::move(next), &Row::id);
@@ -399,7 +391,7 @@ void SongListModel::setFilter(const QString& filter)
     }
     beginResetModel();
     filter_ = filter;
-    visible_ = rows_of(songs_, filter_);
+    visible_ = visible_rows(songs_, filter_);
     endResetModel();
     emit filterChanged();
 }
