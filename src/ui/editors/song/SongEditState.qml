@@ -150,11 +150,8 @@ QtObject {
     readonly property alias selectedThemePlace: playOrder.themePlace
     readonly property alias themeChipList: playOrder.themeChips
     readonly property string activeArrangementName: {
-        for (let i = 0; i < state.arrangements.length; ++i) {
-            if (String(state.arrangements[i].id) === state.activeArrangementId)
-                return state.arrangementLabel(state.arrangements[i].name)
-        }
-        return state.arrangementLabel("")
+        const active = state.findArrangement(state.activeArrangementId)
+        return state.arrangementLabel(active ? active.name : "")
     }
     /// What a theme change's slot takes when it has no theme of its own:
     /// Previous (unset), what the change before it played with, or Above
@@ -354,21 +351,14 @@ QtObject {
     }
 
     function findArrangement(id) {
-        const want = String(id || "")
-        for (let i = 0; i < state.arrangements.length; ++i) {
-            if (String(state.arrangements[i].id) === want)
-                return state.arrangements[i]
-        }
-        return null
+        return state.arrangements.find(a => String(a.id) === String(id || "")) || null
     }
 
     function persistActiveArrangement() {
-        const id = state.activeArrangementId
-        if (!id.length)
+        if (!state.activeArrangementId.length)
             return
         state.flushSelectedChipMap()
-        if (state.arrangements.some(a => String(a.id) === id))
-            state.arrangements = state.arrangementsAsEdited()
+        state.arrangements = state.arrangementsAsEdited()
     }
 
     /// The arrangements with the active one as the editor holds it (its
@@ -894,60 +884,39 @@ QtObject {
             return
         if (mode === "new") {
             state.persistActiveArrangement()
-            const id = SongText.nextArrangementId(state.arrangements)
-            const next = state.arrangements.slice()
-            next.push({
-                id: id,
-                name: name,
-                order: state.orderChips.join(" "),
-                chips: SongText.chipMaps(state.chipMaps)
-            })
-            state.arrangements = next
-            state.activeArrangementId = id
+            state.addArrangement(name)
             return
         }
-        const arrs = state.arrangements.slice()
-        for (let i = 0; i < arrs.length; ++i) {
-            if (String(arrs[i].id) !== state.activeArrangementId)
-                continue
-            arrs[i] = {
-                id: arrs[i].id,
-                // The draft starts as the shown name: unchanged, keep what is stored.
-                name: name === state.arrangementLabel(arrs[i].name) ? arrs[i].name : name,
-                order: arrs[i].order,
-                chips: arrs[i].chips
-            }
-            state.arrangements = arrs
-            return
-        }
+        // The draft starts as the shown name: unchanged, keep what is stored.
+        state.arrangements = state.arrangements.map(
+                    a => String(a.id) !== state.activeArrangementId
+                         || name === state.arrangementLabel(a.name)
+                         ? a : Object.assign({}, a, { name: name }))
+    }
+
+    /// Add arrangement ``name`` with the order and theme changes on screen, and show it.
+    function addArrangement(name) {
+        const id = SongText.nextArrangementId(state.arrangements)
+        state.arrangements = state.arrangements.concat([{
+            id: id,
+            name: name,
+            order: state.orderChips.join(" "),
+            chips: SongText.chipMaps(state.chipMaps)
+        }])
+        state.activeArrangementId = id
     }
 
     function duplicateArrangement() {
         state.persistActiveArrangement()
         const src = state.findArrangement(state.activeArrangementId)
-        if (!src)
-            return
-        const id = SongText.nextArrangementId(state.arrangements)
-        const next = state.arrangements.slice()
-        next.push({
-            id: id,
-            name: qsTr("%1 copy").arg(state.arrangementLabel(src.name)),
-            order: state.orderChips.join(" "),
-            chips: SongText.chipMaps(state.chipMaps)
-        })
-        state.arrangements = next
-        state.activeArrangementId = id
+        if (src)
+            state.addArrangement(qsTr("%1 copy").arg(state.arrangementLabel(src.name)))
     }
 
     function deleteArrangement() {
         if (state.arrangements.length < 2)
             return
-        const id = state.activeArrangementId
-        const next = []
-        for (let i = 0; i < state.arrangements.length; ++i) {
-            if (String(state.arrangements[i].id) !== id)
-                next.push(state.arrangements[i])
-        }
+        const next = state.arrangements.filter(a => String(a.id) !== state.activeArrangementId)
         if (!next.length)
             return
         state.arrangements = next

@@ -26,7 +26,7 @@ LIMIT = 800
 ALLOWED = {
     "src/ui/editors/slide/SlideEditState.qml": 987,
     "src/ui/editors/slide/SlideStage.qml": 1019,
-    "src/ui/editors/song/SongEditState.qml": 1119,
+    "src/ui/editors/song/SongEditState.qml": 1088,
     "src/ui/settings/AppSettingsDialog.qml": 866,
 }
 
