@@ -161,7 +161,7 @@ public:
     /// Stop the download in progress, and keep nothing of it.
     Q_INVOKABLE void cancelDownload();
     /// Check the downloaded file again, then install it; nothing while
-    /// ``busy``. ``installFinished`` reports once.
+    /// ``busy``. ``status`` says how it goes.
     Q_INVOKABLE void install();
     /// After a deb or an rpm is installed: close, and open the new version
     /// once this one has gone.
@@ -220,7 +220,6 @@ signals:
     void stateChanged();
     void checked(bool ok, const QString& message);
     void downloadFinished(bool ok, const QString& message);
-    void installFinished(bool ok, const QString& message);
     /// The window closes as it does when the user closes it: the installer
     /// replaces the app only once it has quit, or the new version opens
     /// once it has (``restart``).
@@ -278,8 +277,6 @@ private:
     void clear_download_dir() const;
     /// ``status`` becomes ``message``; true when it is not a failure.
     void report(bool ok, const QString& message);
-    /// ``report``, then ``installFinished``.
-    void finish_install(bool ok, const QString& message);
     QNetworkAccessManager& network();
 
     update::Version running_;

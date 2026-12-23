@@ -95,19 +95,6 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-QString FolderLibrary::deleteFolder(qint64 folder_id)
-try {
-    if (!attached()) {
-        return refusal::no_library();
-    }
-    if (folder_id < 0) {
-        return refusal::folder_gone();
-    }
-    return delete_items({}, {folder_id});
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
-}
-
 QString FolderLibrary::deleteItems(const QVariantList& items, const QVariantList& folders)
 try {
     if (!attached()) {

@@ -72,14 +72,11 @@ public:
     Q_INVOKABLE qint64 createFolder(const QString& name);
     /// Empty on success, else why not.
     Q_INVOKABLE QString renameFolder(qint64 folder_id, const QString& name);
-    /// The folder, the folders under it and what is in them. Empty on
-    /// success, else why not.
-    Q_INVOKABLE QString deleteFolder(qint64 folder_id);
     /// ``items`` (as this library keys them: see ``move_items``) and
-    /// ``folders`` (as deleteFolder does each), all or none: a refusal leaves
-    /// every one as it was. An item already gone is passed over (an item
-    /// library refuses only when none was left). Empty on success, else why
-    /// not.
+    /// ``folders`` (each with the folders under it and what is in them), all
+    /// or none: a refusal leaves every one as it was. An item already gone is
+    /// passed over (an item library refuses only when none was left). Empty on
+    /// success, else why not.
     Q_INVOKABLE QString deleteItems(const QVariantList& items, const QVariantList& folders);
     Q_INVOKABLE bool moveFolder(qint64 folder_id, qint64 new_parent_id);
     /// ``items`` (as this library keys them: see ``move_items``) into

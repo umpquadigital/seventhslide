@@ -140,11 +140,11 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         CHECK(lib.moveFolder(spare, hymns));
         CHECK_FALSE(lib.moveFolder(hymns, spare));  // not into itself
         lib.setFolder(spare);
-        CHECK(lib.deleteFolder(hymns).isEmpty());
+        CHECK(lib.deleteItems({}, {hymns}).isEmpty());
         CHECK(lib.folderId() == -1);
         CHECK(lib.browser()->entryIds(QStringLiteral("folder")).isEmpty());
         CHECK(lib.moveItems({}, spare) == refusal::folder_gone());  // went with it
-        CHECK(lib.deleteFolder(-1) == refusal::folder_gone());
+        CHECK(lib.deleteItems({}, {-1}) == refusal::folder_gone());
     }
 }
 

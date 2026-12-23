@@ -201,14 +201,14 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
     const auto row = facade.service_repo()->add_item(service, seventhslide::model::k_item_type_freeform,
                                                      seventhslide::model::freeform_item_data(*item));
 
-    REQUIRE(facade.freeformLibrary()->delete_item(id).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
     // The row gone too, the next opening of the library takes the file.
     REQUIRE(facade.service_repo()->remove_item(row));
     CHECK(pruned(facade, ff::own_media_path(facade.media_root(), *own)));
     // The copy keeps its own.
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
-    REQUIRE(facade.freeformLibrary()->delete_item(copy).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({copy}, {}).isEmpty());
     CHECK(pruned(facade, ff::own_media_dir(facade.media_root(), copy_own->owner)));
 }
 
@@ -249,7 +249,7 @@ TEST_CASE("An item's own files a signage program's copy shows stay, opening afte
     CHECK(stored.data.dump().find(url) != std::string::npos);
 
     // The item gone, and the library opened again, the file stays.
-    REQUIRE(facade.freeformLibrary()->delete_item(id).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     facade.freeformLibrary()->prune_own_media();
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
 
@@ -408,7 +408,7 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     CHECK(own->owner == uid_of(facade, id));
 
     // Deleted while it is live, its files stay until it leaves the screen.
-    REQUIRE(facade.freeformLibrary()->delete_item(id).isEmpty());
+    REQUIRE(facade.freeformLibrary()->deleteItems({id}, {}).isEmpty());
     CHECK(fs::exists(ff::own_media_path(media_dir, *own)));
     facade.library_show().stacks()->clearAllStacks();
     facade.freeformLibrary()->prune_own_media();

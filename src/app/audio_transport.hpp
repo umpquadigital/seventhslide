@@ -55,7 +55,6 @@ public:
     /// A Pause is fading out: the sound still plays, but not as far as the
     /// session is concerned.
     void set_pausing(bool pausing) noexcept { pausing_ = pausing; }
-    [[nodiscard]] bool pausing() const noexcept { return pausing_; }
 
 private:
     bool do_load(std::string_view path, bool loop, double start_sec) override

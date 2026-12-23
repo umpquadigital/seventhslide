@@ -686,7 +686,7 @@ TEST_CASE("SessionFacade library song CRUD", "[app]")
                 .toString()
             == QStringLiteral("Renamed"));
 
-    REQUIRE(facade.library()->delete_song(song_id).isEmpty());
+    REQUIRE(facade.library()->deleteSongs({song_id}).isEmpty());
     REQUIRE(facade.library()->songs()->rowCount() == 0);
     REQUIRE(facade.library()->getSong(song_id).isEmpty());
 }
@@ -2001,18 +2001,18 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade closed;
-    CHECK(closed.library()->delete_song(1) == refusal::no_library());
+    CHECK(closed.library()->deleteSongs({1}) == refusal::no_library());
 
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
-    CHECK(library->delete_song(-1) == refusal::song_gone());
+    CHECK(library->deleteSongs({-1}) == refusal::song_gone());
     CHECK(facade.bibles()->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
     CHECK(facade.library_show().rundown()->updateSongItem(-1, {}, {}, {}, {}) == refusal::service_item_gone());
-    CHECK(facade.freeformLibrary()->deleteFolder(-1) == refusal::folder_gone());
-    CHECK(facade.media()->library(MediaKindQml::Image)->deleteFolder(-1)
+    CHECK(facade.freeformLibrary()->deleteItems({}, {-1}) == refusal::folder_gone());
+    CHECK(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {-1})
           == refusal::folder_gone());
 
     // A kind outside the enum (a bare number from QML) has no library, and
@@ -2058,7 +2058,7 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision", "it is well"});
     REQUIRE(library->updateSong(well, QStringLiteral("Abide With Me"), lyrics, {}, {}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Abide With Me", "Amazing Grace", "Be Thou My Vision"});
-    REQUIRE(library->delete_song(well).isEmpty());
+    REQUIRE(library->deleteSongs({well}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision"});
     // A search finds a song saved since.
     library->songs()->setFilter(QStringLiteral("vision"));
@@ -2096,7 +2096,7 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     auto* songs = facade.library()->songs();
     REQUIRE(songs->rowCount() == 4);
     auto* library = facade.library();
-    REQUIRE(library->delete_song(ids[1]).isEmpty());
+    REQUIRE(library->deleteSongs({static_cast<qint64>(ids[1])}).isEmpty());
     REQUIRE(songs->rowCount() == 3);
 
     // Alpha and Charlie, the first two rows left, go as one run of rows.
@@ -2132,13 +2132,13 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     const auto folder = freeform->createFolder(QStringLiteral("Folder"));
     REQUIRE(folder >= 0);
     REQUIRE(freeform->moveItems({id(c)}, folder).isEmpty());
-    REQUIRE(freeform->delete_item(b).isEmpty());
+    REQUIRE(freeform->deleteItems({b}, {}).isEmpty());
     CHECK(freeform->deleteItems({id(a), id(b)}, {id(folder)}).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(a).has_value());
     CHECK_FALSE(facade.freeform_repo()->get_item(c).has_value());
     CHECK(facade.freeform_repo()->folders().list().empty());
     CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
-    CHECK(freeform->delete_item(-1) == refusal::freeform_gone());
+    CHECK(freeform->deleteItems({-1}, {}) == refusal::freeform_gone());
     CHECK(freeform->deleteItems({}, {id(-1)}) == refusal::folder_gone());
 
     auto* web = facade.webLibrary();

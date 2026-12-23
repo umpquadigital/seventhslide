@@ -287,7 +287,7 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app
     write_png(src);
 
     const auto id = media.import_files(MediaKind::Image, {qpath(src)}, folder);
-    REQUIRE(media.library(MediaKindQml::Image)->deleteFolder(folder).isEmpty());
+    REQUIRE(media.library(MediaKindQml::Image)->deleteItems({}, {folder}).isEmpty());
 
     const auto result = wait_for_import(media, id);
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
@@ -306,7 +306,7 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
     auto& media = *facade.media();
     const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
     REQUIRE(folder > 0);
-    REQUIRE(media.library(MediaKindQml::Image)->deleteFolder(folder).isEmpty());
+    REQUIRE(media.library(MediaKindQml::Image)->deleteItems({}, {folder}).isEmpty());
     fs::create_directories(facade.media_root() / "images");
     const auto staged = facade.media_root() / "images" / "staged-slide.png";
     write_png(staged);

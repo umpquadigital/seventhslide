@@ -406,11 +406,6 @@ try {
     return -1;
 }
 
-QString FreeformLibraryController::delete_item(qint64 freeform_id)
-{
-    return deleteItems({freeform_id}, {});
-}
-
 std::unordered_map<std::int64_t, int> FreeformLibraryController::folder_item_counts()
 {
     return repo_->folder_item_counts();
