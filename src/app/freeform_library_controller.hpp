@@ -31,7 +31,6 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <cstdint>
 #include <functional>

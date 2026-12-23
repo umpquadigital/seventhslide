@@ -59,8 +59,6 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
-#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>

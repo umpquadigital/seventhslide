@@ -9,10 +9,8 @@
 #include <QByteArray>
 #include <QHash>
 #include <QString>
-#include <QStringList>
 
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 

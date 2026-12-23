@@ -12,7 +12,6 @@
 #include "open_library.hpp"
 #include "refusals.hpp"
 
-#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
@@ -46,13 +45,9 @@
 
 #include <algorithm>
 #include <chrono>
-#include <fstream>
 #include <functional>
 #include <map>
-#include <optional>
 #include <set>
-#include <stdexcept>
-#include <system_error>
 #include <utility>
 
 namespace seventhslide::app {

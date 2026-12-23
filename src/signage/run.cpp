@@ -24,7 +24,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 
 #include <seventhslide/json/read.hpp>
-#include <seventhslide/link/local_control.hpp>
 #include <seventhslide/link/tls.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/quit_on_signals.hpp>

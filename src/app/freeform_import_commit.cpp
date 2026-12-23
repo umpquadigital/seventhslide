@@ -39,12 +39,7 @@
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/unique_name.hpp>
 
-#include <QByteArray>
-#include <QMetaObject>
-#include <QTemporaryDir>
-
 #include <algorithm>
-#include <chrono>
 #include <fstream>
 #include <functional>
 #include <map>

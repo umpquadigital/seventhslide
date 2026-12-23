@@ -38,7 +38,6 @@
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
 

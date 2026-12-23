@@ -17,7 +17,6 @@
 #include <exception>
 #include <filesystem>
 #include <optional>
-#include <string>
 #include <system_error>
 
 namespace seventhslide::app {
