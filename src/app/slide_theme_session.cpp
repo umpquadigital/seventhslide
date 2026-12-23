@@ -137,10 +137,7 @@ void SlideThemeSession::setContextTransition(const QString& type, int duration_m
     if (!owner_.text_theme_mode()) {
         return;
     }
-    model::Transition spec;
-    spec.type = model::transition_type_from_string(type.toStdString());
-    spec.duration_ms = std::max(0, duration_ms);
-    spec.direction = model::transition_direction_from_string(direction.toStdString());
+    const auto spec = spec_from_qml(type, duration_ms, direction).value_or(model::Transition{});
     auto style = owner_.theme_editor_.design().style;
     theme::set_context_transition(style, theme::element_context_from_string(owner_.theme_context_),
                                   spec);
