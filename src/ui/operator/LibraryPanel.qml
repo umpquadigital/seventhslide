@@ -470,8 +470,6 @@ Item {
             SongsTab {
                 id: songsTab
                 tabId: "songs"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === songsTab
                 session: root.session
                 show: root.show
@@ -485,8 +483,6 @@ Item {
             MediaBrowser {
                 id: freeformBrowser
                 tabId: "freeform"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === freeformBrowser
                 session: root.session
                 show: root.show
@@ -498,8 +494,6 @@ Item {
             BiblesTab {
                 id: biblesTab
                 tabId: "bibles"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === biblesTab
                 session: root.session
                 show: root.show
@@ -514,8 +508,6 @@ Item {
             MediaBrowser {
                 id: videoBrowser
                 tabId: "videos"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === videoBrowser
                 session: root.session
                 show: root.show
@@ -527,8 +519,6 @@ Item {
             MediaBrowser {
                 id: imageBrowser
                 tabId: "images"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === imageBrowser
                 session: root.session
                 show: root.show
@@ -540,8 +530,6 @@ Item {
             MediaBrowser {
                 id: audioBrowser
                 tabId: "audio"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === audioBrowser
                 session: root.session
                 show: root.show
@@ -553,8 +541,6 @@ Item {
             MediaBrowser {
                 id: browserTab
                 tabId: "browser"
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === browserTab
                 session: root.session
                 show: root.show
@@ -565,8 +551,6 @@ Item {
 
             LiveSourcesTab {
                 id: liveTab
-                anchors.fill: parent
-                anchors.margins: Style.wellPad
                 current: root.activeTab === liveTab
                 session: root.session
                 show: root.show

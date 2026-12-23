@@ -94,6 +94,8 @@ FocusScope {
     /// first, as its Delete button does.
     signal deleteAsked()
 
+    anchors.fill: parent
+    anchors.margins: Style.wellPad
     visible: tab.current
 
     /// The tab was switched to, or away from.
