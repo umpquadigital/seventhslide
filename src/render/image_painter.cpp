@@ -38,6 +38,15 @@ QRectF image_area_rect(const scene::SceneFrame& frame)
     return QRectF(area.x, area.y, area.width, area.height);
 }
 
+QImage fill_picture(const canvas::Fill& fill, const PaintContext& ctx)
+{
+    const auto url = canvas::fill_picture_url(fill);
+    if (!url || ctx.cache == nullptr) {
+        return {};
+    }
+    return ctx.cache->get(*url);
+}
+
 void paint_image_media(QPainter& painter,
                        const scene::SceneFrame& frame,
                        const PaintContext& ctx)
@@ -115,17 +124,6 @@ void apply_object_transform(QPainter& painter, const canvas::BoxFrame& box)
     to_object_space(t, box);
     // A pixel of slack: the bounds only have to cover the element.
     return t.mapRect(local).adjusted(-1, -1, 1, 1);
-}
-
-/// The picture a fill paints with, decoded, or null: nothing until the file
-/// is in the cache.
-[[nodiscard]] QImage fill_picture(const canvas::Fill& fill, const PaintContext& ctx)
-{
-    const auto url = canvas::fill_picture_url(fill);
-    if (!url || ctx.cache == nullptr) {
-        return {};
-    }
-    return ctx.cache->get(*url);
 }
 
 void paint_shape_object(QPainter& painter,

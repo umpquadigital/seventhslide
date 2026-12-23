@@ -8,6 +8,7 @@
 #include "seventhslide/scene/paint_order.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
+#include <QImage>
 #include <QPainter>
 #include <QRectF>
 #include <QSizeF>
@@ -15,6 +16,10 @@
 #include <optional>
 
 namespace seventhslide::render {
+
+/// The picture a fill paints with, decoded, or null: nothing until the file
+/// is in the cache.
+[[nodiscard]] QImage fill_picture(const canvas::Fill& fill, const PaintContext& ctx);
 
 /**
  * Paint ``frame.image`` into the themed image area when mode is Image.
