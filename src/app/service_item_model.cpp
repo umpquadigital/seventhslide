@@ -203,24 +203,19 @@ void ServiceItemModel::rebuild_derived()
     derived_ = {};
     derived_.item_ids.reserve(items.size());
     derived_.display_numbers.reserve(items.size());
+    derived_.section_ids.reserve(items.size());
 
     int num = 0;
-    for (const auto& item : items) {
-        derived_.item_ids.push_back(item.item_id ? *item.item_id : -1);
-        if (item.item_type == model::k_item_type_divider) {
-            derived_.display_numbers.push_back(0);
-        } else {
-            derived_.display_numbers.push_back(++num);
-        }
-    }
-
-    // Each row's section: the divider over it.
-    derived_.section_ids.reserve(items.size());
+    // The divider over the row.
     std::int64_t section = -1;
     for (const auto& item : items) {
-        if (item.item_type == model::k_item_type_divider) {
-            section = item.item_id.value_or(-1);
+        const auto id = item.item_id.value_or(-1);
+        const bool divider = item.item_type == model::k_item_type_divider;
+        if (divider) {
+            section = id;
         }
+        derived_.item_ids.push_back(id);
+        derived_.display_numbers.push_back(divider ? 0 : ++num);
         derived_.section_ids.push_back(section);
     }
 
