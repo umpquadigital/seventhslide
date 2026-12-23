@@ -58,13 +58,6 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     return true;
   }
 
-  function setEmpty(message) {
-    setMode('empty');
-    if (box.dataset.emptyMsg === message && box.querySelector('.empty')) return;
-    box.dataset.emptyMsg = message;
-    box.replaceChildren(emptyNote(message));
-  }
-
   /* The side's picture while ``kind`` (web, live) moves on it. The revision
      counts each kind's pictures apart, so the kind is in the name too. A
      Preview's is its current slide on its own deck. */
@@ -80,9 +73,9 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   }
 
   function ensureMediaStage(mode, alt) {
-    const rebuilt = setMode(mode);
+    setMode(mode);
     let stage = box.querySelector('.media-preview');
-    if (rebuilt || !stage) {
+    if (!stage) {
       stage = el('div', 'media-preview');
       const fit = el('div', 'media-fit');
       const img = el('img', 'media-preview-img');
@@ -95,24 +88,20 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     return stage.querySelector('img');
   }
 
-  function swapImage(img, src, moving) {
+  function swapImage(img, src) {
     if (!src) return;
-    if (moving) {
-      pictureSwap.img = null;
-      pictureSwap.src = '';
-    }
+    pictureSwap.img = null;
+    pictureSwap.src = '';
     if (img.dataset.shownSrc === src || img.dataset.loadingSrc === src) return;
-    if (moving) {
-      const now = performance.now();
-      const wait = pictureSwap.at + PICTURE_MIN_MS - now;
-      if (wait > 0) {
-        pictureSwap.img = img;
-        pictureSwap.src = src;
-        if (!pictureSwap.timer) pictureSwap.timer = setTimeout(swapWaiting, wait);
-        return;
-      }
-      pictureSwap.at = now;
+    const now = performance.now();
+    const wait = pictureSwap.at + PICTURE_MIN_MS - now;
+    if (wait > 0) {
+      pictureSwap.img = img;
+      pictureSwap.src = src;
+      if (!pictureSwap.timer) pictureSwap.timer = setTimeout(swapWaiting, wait);
+      return;
     }
+    pictureSwap.at = now;
     const probe = new Image();
     img.dataset.loadingSrc = src;
     probe.onload = () => {
@@ -134,7 +123,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     pictureSwap.timer = 0;
     pictureSwap.img = null;
     pictureSwap.src = '';
-    if (img && img.isConnected) swapImage(img, src, true);
+    if (img && img.isConnected) swapImage(img, src);
   }
 
   /* A web page or a live source: its picture, and over it why it does not
@@ -145,7 +134,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     const s = session();
     // No alt text: the note over the frame says what a missing picture means.
     const img = ensureMediaStage(kind, '');
-    swapImage(img, pictureUrl(kind), true);
+    swapImage(img, pictureUrl(kind));
     const stage = img.closest('.media-preview');
     const fit = img.parentElement;
     fit.querySelector('.media-rim').classList.toggle('is-lost', kind === 'live' && !!s.liveSourceLost);
@@ -174,8 +163,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
   /* Nothing to show in words or pictures (nothing there, a video, audio):
      the app's mark, faint, as the console's Controller shows it. */
   function renderMark() {
-    setMode('mark');
-    if (!box.querySelector('.well-mark')) {
+    if (setMode('mark')) {
       const mark = el('div', 'well-mark');
       mark.appendChild(glyph('logo'));
       box.replaceChildren(mark);
@@ -207,18 +195,8 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
 
   function lineIsVisible(row, active) {
     if (row.lineIndex === active) return false;
-    const maps = slideMaps();
     const slides = currentSlides();
-    if (maps.length && slides.length) {
-      const n = Math.min(maps.length, slides.length);
-      for (let k = 0; k < n; k += 1) {
-        const mapped = maps[k] && maps[k][row.lineIndex] !== undefined
-          ? maps[k][row.lineIndex] : 0;
-        if (mapped === slides[k]) return true;
-      }
-      return false;
-    }
-    return !!row.isVisible;
+    return slidesAtLine(row.lineIndex).some((slide, k) => slide === slides[k]);
   }
 
   function lineClass(row, active) {
@@ -330,16 +308,13 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     const pl = images();
     const files = pl.images || [];
     if (!files.length) {
-      setEmpty('No images');
+      if (setMode('empty')) box.replaceChildren(emptyNote('No images'));
       return;
     }
     if (files.length === 1) {
       const src = `/api/thumb/images/${encodeURIComponent(files[0])}?w=640`;
       const img = ensureMediaStage('image-single', files[0]);
-      if (img.getAttribute('src') !== src) {
-        img.src = src;
-        img.dataset.shownSrc = src;
-      }
+      if (img.getAttribute('src') !== src) img.src = src;
       return;
     }
     setMode('images');
@@ -401,8 +376,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
     follow.lastCursor = s.lineCursor;
     follow.lastItem = s.serviceItemIndex;
     const mode = box.dataset.mode;
-    const reduce = window.matchMedia
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let target = null;
     if (mode === 'lines') {
       const idx = cursor();
