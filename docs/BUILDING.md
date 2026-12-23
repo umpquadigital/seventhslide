@@ -397,8 +397,7 @@ FFmpeg has it; Homebrew's doesn't.
 The DeckLink SDK 16.6 headers are vendored in `third_party/decklink`. The
 driver (Desktop Video 16.0 or later) is loaded at run time. DeckLink output is
 available on Linux and macOS only. On Linux, `seventhslide_tests_bmd_driver`
-tests the DeckLink code against a fake driver; see
-`third_party/decklink/README.md`.
+tests the DeckLink code against a fake driver.
 
 ### NDI
 
