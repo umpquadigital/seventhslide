@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <string>
 
@@ -118,7 +119,9 @@ private:
     /// After d_: it leaves the mixer before d_'s buffer goes.
     audio::MixerLink link_{*this};
 
-    void worker_loop(BmdDisplayModeInfo mode);
+    /// The writer thread. ``opened`` is told once why the card could not be
+    /// opened, or an empty text when it was.
+    void worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened);
 };
 
 }  // namespace seventhslide::render
