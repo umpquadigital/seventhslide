@@ -31,6 +31,15 @@ EditResult Editor::set_text(std::string_view id, std::string text, bool bold, bo
     return Base::set_text(id, std::move(text), bold, italic, underline);
 }
 
+template <class Fn>
+EditResult Editor::edit_slide(Fn&& fn)
+{
+    return commit_here([&](Document& doc) {
+        auto* slide = find_slide(doc, output_id_, slide_index_);
+        return slide != nullptr ? fn(*slide) : EditResult::fail("unknown slide");
+    });
+}
+
 EditResult Editor::set_slide_notes(std::string notes)
 {
     const auto* slide = current_slide();
@@ -40,12 +49,8 @@ EditResult Editor::set_slide_notes(std::string notes)
     if (slide->notes == notes) {
         return EditResult::success();
     }
-    return commit_here([&](Document& doc) {
-        auto* target = find_slide(doc, output_id_, slide_index_);
-        if (!target) {
-            return EditResult::fail("unknown slide");
-        }
-        target->notes = std::move(notes);
+    return edit_slide([&](Slide& target) {
+        target.notes = std::move(notes);
         return EditResult::success();
     });
 }
@@ -81,12 +86,8 @@ EditResult Editor::set_slide_background(SlideBackground background)
         }
         break;
     }
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        slide->background = std::move(background);
+    return edit_slide([&](Slide& slide) {
+        slide.background = std::move(background);
         return EditResult::success();
     });
 }
@@ -160,17 +161,13 @@ EditResult Editor::add_animation(canvas::AnimationEffect effect)
     if (ids.empty()) {
         return EditResult::fail("nothing selected");
     }
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        auto all = animations_in_order(*slide);
+    return edit_slide([&](Slide& slide) {
+        auto all = animations_in_order(slide);
         renumber(all);
         int order = static_cast<int>(all.size());
         bool first = true;
         for (const auto& id : ids) {
-            for (auto& obj : slide->objects) {
+            for (auto& obj : slide.objects) {
                 if (obj.id != id) {
                     continue;
                 }
@@ -189,12 +186,8 @@ EditResult Editor::add_animation(canvas::AnimationEffect effect)
 
 EditResult Editor::set_animation(std::string_view object_id, int order, canvas::Animation value)
 {
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        for (auto& [obj, animation] : animations_in_order(*slide)) {
+    return edit_slide([&](Slide& slide) {
+        for (auto& [obj, animation] : animations_in_order(slide)) {
             if (obj->id == object_id && animation->order == order) {
                 value.order = order;
                 value.duration_ms = std::clamp(value.duration_ms, 0, canvas::k_max_animation_ms);
@@ -212,19 +205,15 @@ EditResult Editor::set_animation(std::string_view object_id, int order, canvas::
 
 EditResult Editor::remove_animation(std::string_view object_id, int order)
 {
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        for (auto& obj : slide->objects) {
+    return edit_slide([&](Slide& slide) {
+        for (auto& obj : slide.objects) {
             if (obj.id != object_id) {
                 continue;
             }
             const auto before = obj.animations.size();
             std::erase_if(obj.animations, [order](const canvas::Animation& a) { return a.order == order; });
             if (obj.animations.size() != before) {
-                auto all = animations_in_order(*slide);
+                auto all = animations_in_order(slide);
                 renumber(all);
                 return EditResult::success();
             }
@@ -235,12 +224,8 @@ EditResult Editor::remove_animation(std::string_view object_id, int order)
 
 EditResult Editor::move_animation(int from, int to)
 {
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        auto all = animations_in_order(*slide);
+    return edit_slide([&](Slide& slide) {
+        auto all = animations_in_order(slide);
         const int n = static_cast<int>(all.size());
         if (from < 0 || from >= n || to < 0 || to >= n) {
             return EditResult::fail("no such animation");
@@ -267,24 +252,16 @@ EditResult Editor::set_slide_transition(std::optional<model::Transition> spec, b
             return EditResult::success();
         });
     }
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        slide->transition = std::move(spec);
+    return edit_slide([&](Slide& slide) {
+        slide.transition = std::move(spec);
         return EditResult::success();
     });
 }
 
 EditResult Editor::set_slide_background_transition(std::optional<model::Transition> spec)
 {
-    return commit_here([&](Document& doc) {
-        auto* slide = find_slide(doc, output_id_, slide_index_);
-        if (!slide) {
-            return EditResult::fail("unknown slide");
-        }
-        slide->background_transition = std::move(spec);
+    return edit_slide([&](Slide& slide) {
+        slide.background_transition = std::move(spec);
         return EditResult::success();
     });
 }

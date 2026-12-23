@@ -18,6 +18,16 @@ constexpr std::string_view k_section_token_taken = "that name shows the verse pl
 
 }  // namespace
 
+template <class Fn>
+EditResult Editor::edit_cue(Fn&& fn)
+{
+    if (cue_index_ < 0) {
+        return EditResult::fail("no cue selected");
+    }
+    const int index = cue_index_;
+    return commit_document([&](Document& doc) { return fn(doc, index); });
+}
+
 EditResult Editor::set_linked_style(std::string markup)
 {
     const auto target = linked_text_target();
@@ -261,11 +271,8 @@ EditResult Editor::insert_cue(std::string text)
 
 EditResult Editor::delete_cue()
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
     const int index = cue_index_;
-    const auto r = commit_document([&](Document& doc) { return freeform::delete_cue(doc, index); });
+    const auto r = edit_cue(freeform::delete_cue);
     if (r) {
         cue_index_ = std::min(index, static_cast<int>(doc_.cues.size()) - 1);
         clamp_view();
@@ -283,42 +290,28 @@ bool Editor::can_delete_cue() const noexcept
 
 EditResult Editor::rename_cue(std::string text)
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
-    const int index = cue_index_;
-    return commit_document([&](Document& doc) { return freeform::rename_cue(doc, index, std::move(text)); });
+    return edit_cue([&](Document& doc, int index) {
+        return freeform::rename_cue(doc, index, std::move(text));
+    });
 }
 
 EditResult Editor::set_cue_verse(std::string type, int number)
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
-    const int index = cue_index_;
-    return commit_document([&](Document& doc) {
+    return edit_cue([&](Document& doc, int index) {
         return freeform::set_cue_verse(doc, index, std::move(type), number);
     });
 }
 
 EditResult Editor::set_cue_scripture(int chapter, int verse)
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
-    const int index = cue_index_;
-    return commit_document([&](Document& doc) {
+    return edit_cue([&](Document& doc, int index) {
         return freeform::set_cue_scripture(doc, index, chapter, verse);
     });
 }
 
 EditResult Editor::set_cue_ref_shown(bool shown)
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
-    const int index = cue_index_;
-    return commit_document([&](Document& doc) {
+    return edit_cue([&](Document& doc, int index) {
         const auto result = freeform::set_cue_ref_shown(doc, index, shown);
         // Shown here means shown on this output, if it had verse numbers off.
         if (auto* deck = find_deck(doc, output_id_); result && deck != nullptr && shown) {
@@ -330,11 +323,7 @@ EditResult Editor::set_cue_ref_shown(bool shown)
 
 EditResult Editor::set_cue_section_start(bool on)
 {
-    if (cue_index_ < 0) {
-        return EditResult::fail("no cue selected");
-    }
-    const int index = cue_index_;
-    return commit_document([&](Document& doc) {
+    return edit_cue([&](Document& doc, int index) {
         return freeform::set_cue_section_start(doc, index, on);
     });
 }
