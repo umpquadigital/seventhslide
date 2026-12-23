@@ -289,6 +289,20 @@ TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[
     }
 }
 
+namespace {
+
+/// Pulls frames, as the playback tick does, until ``done`` or ``ms`` pass.
+template <typename Fn>
+bool plays_until(const MpvMediaPlayer& p, Fn&& done, int ms = 10000)
+{
+    return QTest::qWaitFor([&] {
+        (void)p.current_frame();
+        return done();
+    }, ms);
+}
+
+}  // namespace
+
 TEST_CASE("A player loaded at a place starts there, and loops round to the file's start",
           "[media][mpv]")
 {
@@ -298,24 +312,15 @@ TEST_CASE("A player loaded at a place starts there, and loops round to the file'
     // It stands there at once, and plays on from there.
     CHECK(p.position_sec() == Catch::Approx(8.0).margin(0.05));
     p.play();
-    REQUIRE(QTest::qWaitFor([&] {
-        (void)p.current_frame();
-        return p.clock_running() && p.position_sec() > 8.2;
-    }, 10000));
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 8.2; }));
     CHECK(p.position_sec() < 10.0);
 
     // Started part way, a looping file still comes round to its start.
     REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4",
                    true, 2.0));
     p.play();
-    REQUIRE(QTest::qWaitFor([&] {
-        (void)p.current_frame();
-        return p.clock_running() && p.position_sec() > 2.2;
-    }, 10000));
-    REQUIRE(QTest::qWaitFor([&] {
-        (void)p.current_frame();
-        return p.position_sec() < 1.0;
-    }, 10000));
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 2.2; }));
+    REQUIRE(plays_until(p, [&] { return p.position_sec() < 1.0; }));
 }
 
 TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
@@ -330,12 +335,11 @@ TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
     // Running means the picture moves: mpv stops being idle a moment before
     // its first frame moves, and the sound waits for the picture itself.
     bool ran_still = false;
-    REQUIRE(QTest::qWaitFor([&] {
-        (void)p.current_frame();
+    REQUIRE(plays_until(p, [&] {
         const bool running = p.clock_running();
         ran_still = ran_still || (running && p.position_sec() == 0.0);
         return running && p.position_sec() > 0.3;
-    }, 10000));
+    }));
     CHECK_FALSE(ran_still);
     CHECK(p.duration_sec() == Catch::Approx(20.0).margin(0.1));
     CHECK(p.frame_rate() > 0.0);
@@ -345,10 +349,7 @@ TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
     p.seek(5.0);
     CHECK(p.position_sec() == Catch::Approx(5.0).margin(0.05));
     CHECK_FALSE(p.clock_running());
-    REQUIRE(QTest::qWaitFor([&] {
-        (void)p.current_frame();
-        return p.clock_running();
-    }, 3000));
+    REQUIRE(plays_until(p, [&] { return p.clock_running(); }, 3000));
     CHECK(p.position_sec() >= 5.0);
     CHECK(p.position_sec() < 6.0);
 
@@ -388,16 +389,6 @@ TEST_CASE("A file mpv cannot open is not media", "[media][mpv]")
 }
 
 namespace {
-
-/// Pulls frames, as the playback tick does, until ``done`` or ``ms`` pass.
-template <typename Fn>
-bool plays_until(const MpvMediaPlayer& p, Fn&& done, int ms = 10000)
-{
-    return QTest::qWaitFor([&] {
-        (void)p.current_frame();
-        return done();
-    }, ms);
-}
 
 /// While it lives, no mpv core starts.
 struct CoresFail {
