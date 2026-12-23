@@ -80,9 +80,6 @@ void to_json(nlohmann::json& j, const ThemeEntry& t)
 void from_json(const nlohmann::json& j, ThemeEntry& t)
 {
     t = ThemeEntry{};
-    if (!j.is_object()) {
-        return;
-    }
     t.id = json::str_or(j, "id");
     t.name = json::str_or(j, "name");
     t.style = json::object_or_empty(j, "style");
@@ -114,9 +111,6 @@ nlohmann::json OutputConfig::to_persist_dict() const
 OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
 {
     OutputConfig oc;
-    if (!d.is_object()) {
-        return oc;
-    }
     read_field(d, "id", oc.id);
     read_field(d, "name", oc.name);
     // A canvas no output may declare (another computer's, a damaged row) is

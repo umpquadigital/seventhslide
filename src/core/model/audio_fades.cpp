@@ -48,9 +48,6 @@ AudioFades AudioFades::from_json(const nlohmann::json& j)
 nlohmann::json set_audio_fades(const nlohmann::json& j)
 {
     nlohmann::json out = nlohmann::json::object();
-    if (!j.is_object()) {
-        return out;
-    }
     for (const char* key : k_fields) {
         if (const auto* v = json::find(j, key); v != nullptr && v->is_number()) {
             out[key] = clamp_ms(json::int_or(j, key, 0));

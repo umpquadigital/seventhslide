@@ -53,9 +53,6 @@ nlohmann::json MachineSettings::to_json() const
 MachineSettings MachineSettings::from_json(const nlohmann::json& j)
 {
     MachineSettings s;
-    if (!j.is_object()) {
-        return s;
-    }
     // The constants name string literals, so ``data()`` is NUL-terminated.
     s.remote_enabled = json::bool_or(j, k_setting_remote_enabled.data(), false);
     s.remote_pin = util::trim(json::str_or(j, k_setting_remote_pin.data()));

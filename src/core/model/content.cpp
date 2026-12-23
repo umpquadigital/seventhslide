@@ -48,9 +48,6 @@ nlohmann::json Song::to_json() const
 Song Song::from_json(const nlohmann::json& j)
 {
     Song s;
-    if (!j.is_object()) {
-        return s;
-    }
     s.title = str_or(j, "title");
     s.lyrics = str_or(j, "lyrics");
     s.verse_order = str_or(j, "verse_order");
@@ -213,9 +210,6 @@ nlohmann::json BiblePassage::to_json() const
 BiblePassage BiblePassage::from_json(const nlohmann::json& j)
 {
     BiblePassage p;
-    if (!j.is_object()) {
-        return p;
-    }
     p.book = str_or(j, "book");
     p.chapter = int_or(j, "chapter", 0);
     p.verse_start = int_or(j, "verse_start", 0);
