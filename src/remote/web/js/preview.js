@@ -35,7 +35,7 @@ let fadeAsked = null;
 
 /* How long this computer's Fade takes, in ms. */
 function fadeMs() {
-  const kept = Number(state.stacks && state.stacks.takeFadeMs) || 500;
+  const kept = Number(state.stacks.takeFadeMs) || 500;
   if (fadeAsked !== null && fadeAsked !== kept) return fadeAsked;
   fadeAsked = null;
   return kept;
@@ -66,14 +66,14 @@ function renderFade(ms) {
 /* A take on this device's stack would move something: what is cued goes
    live, or what is live goes back to an empty Preview. */
 function canTake() {
-  const p = state.preview || {};
+  const p = state.preview;
   return !!p.available && (!!p.occupied || !!p.liveOccupied);
 }
 
 /* The stack whose Preview this is: the section says, as it may come before
    the stacks section that moves this device's tab. */
 function previewStackId() {
-  return (state.preview && state.preview.stackId) || focusedStackId();
+  return state.preview.stackId || focusedStackId();
 }
 
 /* Trade the sides, what is cued going live and what was live going back: by
@@ -89,7 +89,7 @@ function take(type) {
 
 /* Show the Preview and the take while this device's stack has a Preview. */
 export function renderPreview() {
-  const p = state.preview || {};
+  const p = state.preview;
   const on = !!p.available;
   $('wells').classList.toggle('has-preview', on);
   $('previewCol').hidden = !on;
@@ -158,5 +158,5 @@ export function wirePreview() {
   $('btnPreviewBlank').onclick = () =>
     send('toggleStackBlank', { stackId: previewStackId(), side: 'preview' });
   $('btnPreviewPlay').onclick = () =>
-    preview.command((state.preview || {}).videoPlaying ? 'videoPause' : 'videoPlay');
+    preview.command(state.preview.videoPlaying ? 'videoPause' : 'videoPlay');
 }
