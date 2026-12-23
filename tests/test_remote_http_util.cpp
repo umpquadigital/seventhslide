@@ -1,9 +1,8 @@
 // Shared HTTP helpers behind the web remote.
 //
 // ``is_private_address`` is the only thing standing between the remote and the
-// open internet when ``private_networks_only`` is set, so it is pinned here as
-// a table rather than left to the end-to-end server test, which can only ever
-// reach it from loopback.
+// open internet, so it is pinned here as a table rather than left to the
+// end-to-end server test, which can only ever reach it from loopback.
 
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
