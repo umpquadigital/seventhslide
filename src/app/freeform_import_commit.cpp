@@ -810,7 +810,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
         for (const auto kind : committer.folders_made()) {
             media_.refresh_folders(kind);
         }
-        freeform_.rebuild_freeform_browser();
+        freeform_.rebuild_browser();
         if (committer.service_id() >= 0) {
             library_.refresh_services();
         }

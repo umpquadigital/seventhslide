@@ -53,9 +53,9 @@ ALLOWED = {
     # A service's first slide, from the rows it reads out of the library.
     "service_thumbs.hpp": {"LibraryController"},
     # The shipped Bibles' calls the sync code makes on the library
-    # (set_may_take_shipped, recheck_taking_bibles, stop_taking_bibles) are
-    # the Bible library's; the library passes them on, as that code is
-    # another team's and calls them here.
+    # (set_may_take_shipped, recheck_taking_bibles) are the Bible library's;
+    # the library passes them on, as that code is another team's and calls
+    # them here.
     "library_controller.hpp": {"BibleLibraryController"},
     # Parts of one area: they are their controller's.
     "media_library.hpp": {"MediaController"},

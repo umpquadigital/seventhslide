@@ -62,7 +62,7 @@ public:
     void attach(db::Database& db);
     void detach();
 
-    /// The Bibles, which the three calls below pass to. SessionFacade sets
+    /// The Bibles, which the two calls below pass to. SessionFacade sets
     /// it once both exist; without it they do nothing.
     void set_bibles(BibleLibraryController* bibles) noexcept { bibles_ = bibles; }
     /// BibleLibraryController::set_may_take_shipped, kept here for the sync
@@ -71,9 +71,6 @@ public:
     /// BibleLibraryController::recheck_taking_bibles, kept here for the sync
     /// code's calls.
     void recheck_taking_bibles();
-    /// BibleLibraryController::stop_taking_bibles, kept here for the sync
-    /// code's calls.
-    void stop_taking_bibles();
     [[nodiscard]] bool attached() const noexcept { return service_repo_ != nullptr; }
 
     // --- The list of services ---

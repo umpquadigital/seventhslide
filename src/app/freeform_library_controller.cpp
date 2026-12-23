@@ -202,7 +202,7 @@ try {
     own_files(owned, item->uid);
     item->document = owned.to_json();
     repo_->update_item(*item);
-    rebuild_freeform_browser();
+    rebuild_browser();
     // Stacks playing this library item show the saved version in place. The
     // saved item is never sent anywhere it was not already live, and rundown
     // rows keep their own snapshot.
@@ -248,7 +248,7 @@ qint64 FreeformLibraryController::add_document(freeform::Document doc, std::stri
     own_files(doc, owner);
     item.document = doc.to_json();
     const auto id = repo_->create_item(item, owner);
-    rebuild_freeform_browser();
+    rebuild_browser();
     return static_cast<qint64>(id);
 }
 
@@ -369,7 +369,7 @@ try {
     freeform::normalize(doc);
     item.document = doc.to_json();
     const auto id = repo_->create_item(item);
-    rebuild_freeform_browser();
+    rebuild_browser();
     return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -399,7 +399,7 @@ try {
         copy.document = doc->to_json();
     }
     const auto id = repo_->create_item(copy, owner);
-    rebuild_freeform_browser();
+    rebuild_browser();
     return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -484,7 +484,7 @@ QString FreeformLibraryController::delete_items(const QVariantList& items,
     if (!owners.empty()) {
         prune_own_media(owners);
     }
-    rebuild_freeform_browser();
+    rebuild_browser();
     return {};
 }
 
