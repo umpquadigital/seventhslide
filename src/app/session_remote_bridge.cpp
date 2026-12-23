@@ -9,9 +9,9 @@
 #include "live_library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_thumb_provider.hpp"
-#include "output_list_model.hpp"
 #include "output_preview_controller.hpp"
 #include "preview_job.hpp"
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
@@ -31,6 +31,7 @@
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/util/find.hpp>
@@ -46,16 +47,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using remote::Section;
 using namespace bridge_internal;
 
@@ -130,29 +128,6 @@ remote::PendingThumb pending(PreviewJob job, bool photographic)
         return encode(finish_preview(job), photographic);
     }};
 }
-
-// What each model row sends, under its wire names. Listed, not taken from
-// roleNames(): QML-only roles (the line map's cursor flags and styled text,
-// the output list's screen fields) stay off the wire, and renaming a role for
-// QML cannot change what a client receives.
-constexpr WireField k_rundown_fields[] = {
-    {"id", ServiceItemModel::ItemIdRole},
-    {"title", ServiceItemModel::TitleRole},
-    {"type", ServiceItemModel::ItemTypeRole},
-    {"number", ServiceItemModel::DisplayNumberRole},
-    {"live", ServiceItemModel::SelectedRole},
-    {"cued", ServiceItemModel::CuedRole},
-    {"stack", ServiceItemModel::StackIdRole},
-    {"alsoPlay", ServiceItemModel::AlsoPlayIdsRole},
-    {"filename", ServiceItemModel::ImageFileRole},
-};
-// Status only, of the outputs on; the destinations section has the rest.
-constexpr WireField k_output_fields[] = {
-    {"id", OutputListModel::IdRole},
-    {"name", OutputListModel::NameRole},
-    {"blank", OutputListModel::IsBlankRole},
-    {"frozen", OutputListModel::IsFrozenRole},
-};
 
 /// Resolve a scripture reference against a specific bible without touching the
 /// operator console's browse selection.
@@ -319,9 +294,6 @@ nlohmann::json SessionRemoteBridge::section_stacks() const
     nlohmann::json list = nlohmann::json::array();
     for (const auto& def : session.stack_defs()) {
         const auto* stack = session.find_stack(def.id);
-        if (stack == nullptr) {
-            continue;
-        }
         // Inline SVG data: URIs, so a client can draw them without another
         // round trip. A tab strip tints its glyph by state and a data: URI
         // cannot be recoloured once it is in an <img>, so each tint travels
@@ -350,51 +322,62 @@ nlohmann::json SessionRemoteBridge::section_stacks() const
 
 nlohmann::json SessionRemoteBridge::section_outputs() const
 {
-    return {{"primary", or_null(primary_output_id())},
-            {"list", model_rows(*facade_.library_show().outputsOn(), k_output_fields)}};
+    // Status only, of the outputs on; the destinations section has the rest.
+    const auto& session = facade_.library_show().session();
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& oc : session.outputs_on()) {
+        list.push_back({{"id", oc.id},
+                        {"name", oc.name},
+                        {"blank", session.output_is_blank(oc.id)},
+                        {"frozen", session.output_is_frozen(oc.id)}});
+    }
+    return {{"primary", or_null(primary_output_id())}, {"list", std::move(list)}};
 }
 
 nlohmann::json SessionRemoteBridge::section_rundown() const
 {
-    auto* rundown = facade_.library_show().rundown();
-    // The model names rows by local id; the wire by uid.
+    auto& show = facade_.library_show();
+    auto* rundown = show.rundown();
+    // The session names rows by local id; the wire by uid.
     WireIds ids(facade_.open_library().database());
     nlohmann::json service;
     if (auto uid = ids.uid("services", rundown->service_id()); !uid.empty()) {
         service = {{"id", std::move(uid)}, {"name", rundown->name().toStdString()}};
     }
-    nlohmann::json items = model_rows(*rundown->items(), k_rundown_fields);
-    const auto null_if_empty = [](nlohmann::json& field) {
-        if (field == "") {
-            field = nullptr;
-        }
-    };
-    const QVariantList playing = facade_.library_show().sections()->playingIds();
-    for (auto& item : items) {
-        const qint64 local_id = qi(item, "id");
-        item["id"] = or_null(ids.uid(k_items, local_id));
-        if (item["number"] == 0) {
-            item["number"] = nullptr;
-        }
-        null_if_empty(item["stack"]);
-        null_if_empty(item["filename"]);
+    const auto& listed = *rundown->items();
+    const auto& rows = show.session().service_items();
+    const QVariantList playing = show.sections()->playingIds();
+    nlohmann::json items = nlohmann::json::array();
+    for (int r = 0; std::cmp_less(r, rows.size()); ++r) {
+        const auto& row = rows[static_cast<std::size_t>(r)];
+        // What the console's list works out of the rows and the stacks.
+        const auto shown = [&listed, r](int role) { return listed.data(listed.index(r), role); };
+        const int number = shown(ServiceItemModel::DisplayNumberRole).toInt();
         nlohmann::json also = nlohmann::json::array();
-        for (const auto& id : item["alsoPlay"]) {
-            const std::int64_t local = id.is_number_integer() ? id.get<std::int64_t>() : -1;
-            if (auto uid = ids.uid(k_items, local); !uid.empty()) {
+        for (const auto id : model::service_item_also_play(row)) {
+            if (auto uid = ids.uid(k_items, id); !uid.empty()) {
                 also.push_back(std::move(uid));
             }
         }
-        item["alsoPlay"] = std::move(also);
-        item["section"] = nullptr;
-        if (item["type"] == model::k_item_type_divider) {
-            const QVariantMap kept = rundown->divider(local_id);
-            item["section"] = {
-                {"playing", playing.contains(QVariant::fromValue(local_id))},
-                {"intervalSec", kept.value(QStringLiteral("advanceMs")).toInt() / 1000},
-                {"loop", kept.value(QStringLiteral("loop")).toBool()},
-            };
+        nlohmann::json section;
+        if (row.item_type == model::k_item_type_divider) {
+            const auto kept = model::section_of(row);
+            section = {{"playing", playing.contains(QVariant::fromValue(qml_id(row.item_id)))},
+                       {"intervalSec", kept.advance_ms / 1000},
+                       {"loop", kept.loop}};
         }
+        items.push_back({
+            {"id", or_null(ids.uid(k_items, row.item_id))},
+            {"title", row.title()},
+            {"type", row.item_type},
+            {"number", number > 0 ? nlohmann::json(number) : nlohmann::json()},
+            {"live", shown(ServiceItemModel::SelectedRole).toBool()},
+            {"cued", shown(ServiceItemModel::CuedRole).toBool()},
+            {"stack", or_null(model::service_item_stack_id(row))},
+            {"alsoPlay", std::move(also)},
+            {"filename", or_null(shown(ServiceItemModel::ImageFileRole).toString())},
+            {"section", std::move(section)},
+        });
     }
     return {{"service", std::move(service)}, {"items", std::move(items)}};
 }
@@ -585,16 +568,12 @@ ShowKeys SessionRemoteBridge::show_keys() const
     keys.service = ids.uid("services", show.rundown()->service_id());
     keys.rundown = session.service_items_revision();
     // Every stack, not only the one the console shows.
-    for (const auto& def : session.stack_defs()) {
-        const auto* stack = session.find_stack(def.id);
-        if (stack == nullptr) {
-            continue;
-        }
-        keys.stacks.push_back({.id = def.id,
-                               .live = side_keys(&stack->program),
-                               .cued = side_keys(stack->side(session::StackSide::Preview)),
-                               .blank = session.stack_is_blank(def.id),
-                               .frozen = session.stack_is_frozen(def.id)});
+    for (const auto& stack : session.stacks()) {
+        keys.stacks.push_back({.id = stack.id(),
+                               .live = side_keys(&stack.program),
+                               .cued = side_keys(stack.side(session::StackSide::Preview)),
+                               .blank = session.stack_is_blank(stack.id()),
+                               .frozen = session.stack_is_frozen(stack.id())});
     }
     for (const auto& oc : session.outputs_on()) {
         keys.outputs.push_back({.id = oc.id,
@@ -652,11 +631,9 @@ nlohmann::json SessionRemoteBridge::event_data(const ShowEvent& event) const
     case Event::OutputFrozen:
         return {{"output", event.output}, {"frozen", event.on}};
     case Event::ServiceOpened: {
-        auto uid = ids.uid("services", show.rundown()->service_id());
-        if (uid.empty()) {
-            return {{"service", nullptr}, {"name", nullptr}};
-        }
-        return {{"service", std::move(uid)}, {"name", or_null(show.rundown()->name())}};
+        const auto uid = ids.uid("services", show.rundown()->service_id());
+        return {{"service", or_null(uid)},
+                {"name", uid.empty() ? nlohmann::json() : or_null(show.rundown()->name())}};
     }
     case Event::RundownChanged:
         return {{"service", or_null(ids.uid("services", show.rundown()->service_id()))}};
@@ -801,26 +778,26 @@ QString what_is_gone(SessionFacade& facade, remote::Command command, const nlohm
     }
     if (const auto kind = file_kind(command)) {
         auto* repo = facade.media_repo();
-        if (repo == nullptr || !repo->get_file(*kind, qs(args, "filename").toStdString())) {
+        if (repo == nullptr || !repo->get_file(*kind, json::str_or(args, "filename"))) {
             return refusal::media_file_gone();
         }
     }
-    if (sent(args, "source") && !source_named(facade, qs(args, "source").toStdString())) {
+    if (sent(args, "source") && !source_named(facade, json::str_or(args, "source"))) {
         return refusal::live_source_gone();
     }
     const auto& show = facade.library_show();
     if (sent(args, "output")
-        && model::find_output_by_id(show.session().outputs(), qs(args, "output").toStdString())
+        && model::find_output_by_id(show.session().outputs(), json::str_or(args, "output"))
                == nullptr) {
         return refusal::output_gone();
     }
     const auto& items = show.session().service_items();
-    if (sent(args, "item") && item_arg(ids, items, args, "item") < 0) {
+    if (sent(args, "item") && item_row(ids, items, json::str_or(args, "item")) < 0) {
         return refusal::service_item_gone();
     }
     if (sent(args, "items")
         && std::ranges::any_of(args.at("items"), [&](const nlohmann::json& uid) {
-               return open_item_id(ids, items, uid) < 0;
+               return item_row(ids, items, uid.get_ref<const std::string&>()) < 0;
            })) {
         return refusal::items_gone();
     }
@@ -833,7 +810,7 @@ CommandResult SessionRemoteBridge::invoke(remote::Command command,
                                           const nlohmann::json& a,
                                           remote::View& view)
 {
-    const std::string named = qs(a, "stack").toStdString();
+    const std::string named = json::str_or(a, "stack");
     // Only rundown.setStack takes an empty one: the item goes by its type.
     const bool by_type = command == remote::Command::RundownSetStack && named.empty();
     if (sent(a, "stack") && !by_type
@@ -884,6 +861,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     WireIds ids(facade_.open_library().database());
     const QString stack = qs(a, "stack");
     const std::string stack_id = stack.toStdString();
+    const QString output = qs(a, "output");
     // The side named (the protocol checked the name): of the stack worked,
     // for a command that moves or plays what is on it.
     const bool cued = qs(a, "side") == QLatin1String("preview");
@@ -928,7 +906,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::PlaybackPause:
         return from_bool(side->mediaPause(), tr("No video or sound is playing."));
     case Command::PlaybackSeek:
-        return from_bool(side->mediaSeek(qd(a, "positionSec")),
+        return from_bool(side->mediaSeek(json::num_or(a, "positionSec", 0.0)),
                          tr("No video or sound is playing."));
     case Command::PlaybackRestart:
         return from_bool(side->mediaRestart(), tr("No video or sound is playing."));
@@ -956,18 +934,13 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
 
     // One output
     case Command::OutputBlank:
-    case Command::OutputFreeze: {
-        const QString output = qs(a, "output");
-        const std::string output_id = output.toStdString();
-        if (command == Command::OutputBlank) {
-            return from_bool(!to_toggle(a, session.output_is_blank(output_id))
-                                 || live->toggleOutputBlank(output),
-                             refusal::output_gone());
-        }
-        return from_bool(!to_toggle(a, session.output_is_frozen(output_id))
+        return from_bool(!to_toggle(a, session.output_is_blank(output.toStdString()))
+                             || live->toggleOutputBlank(output),
+                         refusal::output_gone());
+    case Command::OutputFreeze:
+        return from_bool(!to_toggle(a, session.output_is_frozen(output.toStdString()))
                              || live->toggleOutputFreeze(output),
                          refusal::output_gone());
-    }
 
     // One stack
     case Command::StackBlank:
@@ -1053,7 +1026,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::WebPagePlay:
         return played(live->playWebPage(id_arg(ids, a, "page", "web_pages"), at_once, stack));
     case Command::LiveSourcePlay: {
-        const auto source = source_named(facade_, qs(a, "source").toStdString());
+        const auto source = source_named(facade_, json::str_or(a, "source"));
         return played(source
                       && live->playLiveSource(QString::fromStdString(source->kind),
                                               controller_name(*source), at_once, stack));
@@ -1062,7 +1035,7 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         // Stateless: a client resolving a passage must not move the
         // operator's own bible browse selection on the console.
         return resolve_bible_ref(*facade_.bible_repo(), id_arg(ids, a, "bible", "bibles"),
-                                 qs(a, "bible").toStdString(), qs(a, "reference"));
+                                 json::str_or(a, "bible"), qs(a, "reference"));
     case Command::BibleSuggestBooks: {
         const std::int64_t bible_id = id_arg(ids, a, "bible", "bibles");
         // Each with the reference as picking it makes it, so the phone
@@ -1190,9 +1163,6 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
         // it is.
         const std::int64_t id =
             WireIds(facade_.open_library().database()).id("freeform_items", r.name);
-        if (id < 0) {
-            return {};
-        }
         return pending(
             facade_.freeformLibrary()->prepare_library_thumb(id, QSize(r.width, r.width)),
             /*photographic=*/false);
@@ -1203,7 +1173,7 @@ remote::PendingThumb SessionRemoteBridge::thumb(const remote::ThumbRequest& r) c
         auto* repo = web->repo();
         const std::int64_t id =
             WireIds(facade_.open_library().database()).id("web_pages", r.name);
-        const auto page = repo != nullptr && id >= 0 ? repo->get_item(id) : std::nullopt;
+        const auto page = repo != nullptr ? repo->get_item(id) : std::nullopt;
         if (!page) {
             return {};
         }

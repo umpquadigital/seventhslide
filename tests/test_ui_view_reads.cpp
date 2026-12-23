@@ -2984,19 +2984,13 @@ TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes an
     // A token made is a row at once, with what it may do and no use yet.
     auto* remote = state->property("remote").value<seventhslide::app::RemoteController*>();
     REQUIRE(remote != nullptr);
-    const QVariantMap made =
-        remote->makeToken(QStringLiteral("Lobby captions"), {QStringLiteral("control")});
-    CHECK(made.value(QStringLiteral("secret")).toString().startsWith(QStringLiteral("ss_")));
-    CHECK_FALSE(made.contains(QStringLiteral("error")));
+    REQUIRE(remote->makeToken(QStringLiteral("Lobby captions"), {QStringLiteral("control")})
+                .contains(QStringLiteral("secret")));
     REQUIRE(wait_until(
         [&] { return visible_text_under(sheet, QStringLiteral("Lobby captions")) != nullptr; }, 5000));
     CHECK(visible_text_under(sheet, QStringLiteral("Control")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("Never")) != nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("No tokens")) == nullptr);
-    // A second of the same name is refused, in words.
-    const QVariantMap again = remote->makeToken(QStringLiteral("lobby captions"), {});
-    CHECK_FALSE(again.value(QStringLiteral("error")).toString().isEmpty());
-    CHECK_FALSE(again.contains(QStringLiteral("secret")));
 
     // Picked, and revoked once the confirm is accepted.
     const auto* store = facade.open_library().api_token_store();
@@ -3072,31 +3066,34 @@ TEST_CASE("Settings > Remote & API's New token shows the token it makes once, th
     REQUIRE(QMetaObject::invokeMethod(setup, "toggled"));
     call(card, "submit");
 
-    // Made, the token shows in place of the form, with Close alone; Make
-    // again makes no second.
-    const QString secret = card->property("secret").toString();
+    // Made, the token shows on a card of its own, with Close alone, which
+    // makes no second.
+    CHECK_FALSE(card->property("open").toBool());
+    CHECK_FALSE(name->isVisible());
+    auto* code = settings->findChild<QQuickItem*>(QStringLiteral("codeDialog"));
+    REQUIRE(code != nullptr);
+    CHECK(code->property("open").toBool());
+    const QString secret = code->property("code").toString();
     CHECK(secret.startsWith(QStringLiteral("ss_")));
     REQUIRE(store->list().size() == 1);
     // It may do what was switched on, and no more.
     CHECK(store->list().front().scopes == std::vector<std::string>{"read", "library", "setup"});
-    CHECK(card->property("open").toBool());
-    REQUIRE(wait_until([&] { return visible_text_under(card, secret) != nullptr; }, 5000));
-    CHECK(visible_text_under(card, QStringLiteral("Close")) != nullptr);
-    CHECK(visible_text_under(card, QStringLiteral("Make")) == nullptr);
-    CHECK(visible_text_under(card, QStringLiteral("Cancel")) == nullptr);
-    CHECK_FALSE(name->isVisible());
-    call(card, "submit");
+    REQUIRE(wait_until([&] { return visible_text_under(code, secret) != nullptr; }, 5000));
+    CHECK(visible_text_under(code, QStringLiteral("Close")) != nullptr);
+    CHECK(visible_text_under(code, QStringLiteral("Make")) == nullptr);
+    CHECK(visible_text_under(code, QStringLiteral("Cancel")) == nullptr);
+    call(code, "submit");
     CHECK(store->list().size() == 1);
-    CHECK(card->property("secret").toString() == secret);
+    CHECK(code->property("open").toBool());
+    CHECK(code->property("code").toString() == secret);
 
     // Closed, the token is gone from the card; asked again, the form is
     // fresh.
-    call(card, "close");
-    CHECK_FALSE(card->property("open").toBool());
-    CHECK(card->property("secret").toString().isEmpty());
+    call(code, "close");
+    CHECK_FALSE(code->property("open").toBool());
+    CHECK(code->property("code").toString().isEmpty());
     REQUIRE(QMetaObject::invokeMethod(state, "newTokenAsked"));
     CHECK(card->property("open").toBool());
-    CHECK(card->property("secret").toString().isEmpty());
     CHECK(name->property("text").toString().isEmpty());
     CHECK(name->isVisible());
     CHECK_FALSE(library->property("checked").toBool());

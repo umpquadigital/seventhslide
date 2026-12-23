@@ -78,11 +78,6 @@ std::filesystem::path ApiTokenStore::file() const
     return file_.path();
 }
 
-void ApiTokenStore::hold(std::string why)
-{
-    held_ = std::move(why);
-}
-
 std::optional<ApiTokenStore::Stamp> ApiTokenStore::stamp() const
 {
     std::error_code ec;
@@ -102,7 +97,7 @@ void ApiTokenStore::ensure_read() const
     // Refused, it is read again until it is put right or moved aside; held,
     // when the other program has written it (a token revoked there). Only
     // a held store looks at the file each time: a cheap look, not a read.
-    if (read_ && !file_.refusing() && (held_.empty() || stamp() == read_stamp_)) {
+    if (read_ && !file_.refusing() && (!held_ || stamp() == read_stamp_)) {
         return;
     }
     read_ = true;
@@ -180,7 +175,7 @@ std::string ApiTokenStore::read_entries(const nlohmann::json& doc, std::vector<E
 
 bool ApiTokenStore::keep(std::vector<Entry> entries)
 {
-    if (!held_.empty()) {
+    if (held_) {
         return false;
     }
     nlohmann::json tokens = nlohmann::json::array();
@@ -245,15 +240,13 @@ std::optional<MadeToken> ApiTokenStore::make(std::string_view name,
 {
     ensure_read();
     const auto given = scopes_from(scopes);
-    if (!given || !name_problem(name).empty() || !held_.empty() || file_.refusing()) {
+    if (!given || !name_problem(name).empty()) {
         return std::nullopt;
     }
     MadeToken made;
     try {
         made.secret = std::string(k_secret_prefix) + crypto::to_base64url(crypto::random_bytes(32));
-        do {
-            made.token.id = crypto::to_hex(crypto::random_bytes(k_id_bytes));
-        } while (find_id(made.token.id));
+        made.token.id = crypto::to_hex(crypto::random_bytes(k_id_bytes));
     } catch (const std::exception&) {
         return std::nullopt;  // the system has no random bytes to give
     }

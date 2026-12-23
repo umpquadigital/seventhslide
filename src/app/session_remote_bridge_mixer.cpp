@@ -24,7 +24,6 @@
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using namespace bridge_internal;
 
 namespace {
@@ -40,12 +39,6 @@ nlohmann::json strip_state(const library::ChannelMix& mix)
     };
 }
 
-/// Stack ``id``'s cue strip, for its Preview; null for a stack with none.
-const MixerChannelModel::Row* cue_strip(const MixerChannelModel& stacks, const std::string& id)
-{
-    return util::find_by(stacks.rows(), audio::cue_strip_id(id), &MixerChannelModel::Row::id);
-}
-
 } // namespace
 
 nlohmann::json SessionRemoteBridge::section_mixer() const
@@ -57,7 +50,8 @@ nlohmann::json SessionRemoteBridge::section_mixer() const
             continue;
         }
         nlohmann::json strip = strip_state(row.mix);
-        const auto* cue = cue_strip(*mixer->stacks(), row.id);
+        const auto* cue = util::find_by(mixer->stacks()->rows(), audio::cue_strip_id(row.id),
+                                        &MixerChannelModel::Row::id);
         strip["preview"] = cue != nullptr ? strip_state(cue->mix) : nlohmann::json();
         stacks[row.id] = std::move(strip);
     }
@@ -76,30 +70,22 @@ CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,
     auto* mixer = show.mixer();
     const bool of_output = command == Command::OutputSetGain || command == Command::OutputMute
                            || command == Command::OutputListen;
-    const std::string named = qs(a, of_output ? "output" : "stack").toStdString();
+    const std::string named = json::str_or(a, of_output ? "output" : "stack");
+    const bool cue = !of_output && qs(a, "side") == QLatin1String("preview");
 
-    const MixerChannelModel::Row* strip = nullptr;
-    if (of_output) {
-        strip = util::find_by(mixer->outputs()->rows(), named, &MixerChannelModel::Row::id);
-        if (strip == nullptr) {
-            return refused(tr("That output is switched off."));
-        }
-    } else if (qs(a, "side") == QLatin1String("preview")) {
-        strip = cue_strip(*mixer->stacks(), named);
-        if (strip == nullptr) {
-            return refused(refusal::no_preview());
-        }
-    } else {
-        strip = util::find_by(mixer->stacks()->rows(), named, &MixerChannelModel::Row::id);
-        if (strip == nullptr) {
-            return refused(refusal::stack_gone());
-        }
+    const auto& rows = (of_output ? mixer->outputs() : mixer->stacks())->rows();
+    const auto* strip = util::find_by(rows, cue ? audio::cue_strip_id(named) : named,
+                                      &MixerChannelModel::Row::id);
+    if (strip == nullptr) {
+        return refused(of_output ? tr("That output is switched off.")
+                       : cue     ? refusal::no_preview()
+                                 : refusal::stack_gone());
     }
 
     const QString kind = of_output ? QStringLiteral("output") : QStringLiteral("stack");
     const QString id = QString::fromStdString(strip->id);
     if (command == Command::StackSetGain || command == Command::OutputSetGain) {
-        return from_error(mixer->setGainDb(kind, id, qd(a, "gainDb")));
+        return from_error(mixer->setGainDb(kind, id, json::num_or(a, "gainDb", 0.0)));
     }
     if (command == Command::StackMute || command == Command::OutputMute) {
         return from_error(mixer->setMuted(kind, id, qb(a, "on", !strip->mix.muted)));

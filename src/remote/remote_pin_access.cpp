@@ -77,6 +77,8 @@ const PinAccess& pin_access()
 
 namespace {
 
+constexpr const char* k_needs_token = "This needs a token.";
+
 /// Why a token that grants ``scopes`` may not do what needs ``scope``; empty
 /// when it may.
 std::string scope_refusal(const std::vector<protocol::Scope>& scopes, protocol::Scope scope)
@@ -102,81 +104,66 @@ std::string command_refusal(const Access& access,
                             const protocol::CommandSpec& spec,
                             const nlohmann::json& args)
 {
-    switch (access.kind) {
-    case Access::Kind::Token:
-        return access.token ? scope_refusal(access.token->scopes, spec.scope)
-                            : "This needs a token.";
-    case Access::Kind::Remote: {
-        const auto& listed = pin_access().commands;
-        const auto it = listed.find(spec.command);
-        if (it == listed.end()) {
-            return "The web remote may not run " + std::string(spec.name) + ": this needs a token.";
-        }
-        // An argument sent as null is one not sent, as validate_args reads it.
-        for (const auto& [key, value] : args.items()) {
-            if (!value.is_null() && std::ranges::find(it->second, key) == it->second.end()) {
-                return "The web remote may not send " + std::string(spec.name) + " with '" + key
-                       + "': this needs a token.";
-            }
-        }
-        return {};
+    if (access.token) {
+        return scope_refusal(access.token->scopes, spec.scope);
     }
-    case Access::Kind::None:
-        break;
+    if (access.kind != Access::Kind::Remote) {
+        return k_needs_token;
     }
-    return "This needs a token.";
+    const auto& listed = pin_access().commands;
+    const auto it = listed.find(spec.command);
+    if (it == listed.end()) {
+        return "The web remote may not run " + std::string(spec.name) + ": this needs a token.";
+    }
+    // An argument sent as null is one not sent, as validate_args reads it.
+    for (const auto& [key, value] : args.items()) {
+        if (!value.is_null() && std::ranges::find(it->second, key) == it->second.end()) {
+            return "The web remote may not send " + std::string(spec.name) + " with '" + key
+                   + "': this needs a token.";
+        }
+    }
+    return {};
 }
 
 const std::vector<Section>& sections_of(const Access& access)
 {
     static const std::vector<Section> none;
-    switch (access.kind) {
-    case Access::Kind::Token: return all_sections();
-    case Access::Kind::Remote: return pin_access().sections;
-    case Access::Kind::None: break;
+    if (access.token) {
+        return all_sections();
     }
-    return none;
+    return access.kind == Access::Kind::Remote ? pin_access().sections : none;
 }
 
 std::string route_refusal(const Access& access, std::string_view route)
 {
-    switch (access.kind) {
-    case Access::Kind::Token:
-        return access.token ? scope_refusal(access.token->scopes, protocol::Scope::Read)
-                            : "This needs a token.";
-    case Access::Kind::Remote:
-        if (std::ranges::find(pin_access().reads, route) != pin_access().reads.end()) {
-            return {};
-        }
-        return "The web remote may not use this: this needs a token.";
-    case Access::Kind::None:
-        break;
+    if (access.token) {
+        return scope_refusal(access.token->scopes, protocol::Scope::Read);
     }
-    return "This needs a token.";
+    if (access.kind != Access::Kind::Remote) {
+        return k_needs_token;
+    }
+    const auto& reads = pin_access().reads;
+    if (std::ranges::find(reads, route) != reads.end()) {
+        return {};
+    }
+    return "The web remote may not use this: this needs a token.";
 }
 
 std::string event_refusal(const Access& access, const std::vector<Event>& events)
 {
-    switch (access.kind) {
-    case Access::Kind::Token:
-        if (!access.token) {
-            return "This needs a token.";
-        }
-        for (const Event event : events) {
-            const protocol::Scope scope =
-                protocol::event_table().at(static_cast<std::size_t>(event)).scope;
-            if (std::string why = scope_refusal(access.token->scopes, scope); !why.empty()) {
-                return why;
-            }
-        }
-        return {};
-    case Access::Kind::Remote:
-        // Its bundled client listens for none.
-        return "The web remote is not sent events.";
-    case Access::Kind::None:
-        break;
+    if (!access.token) {
+        // The web remote's bundled client listens for none.
+        return access.kind == Access::Kind::Remote ? "The web remote is not sent events."
+                                                   : k_needs_token;
     }
-    return "This needs a token.";
+    for (const Event event : events) {
+        const protocol::Scope scope =
+            protocol::event_table().at(static_cast<std::size_t>(event)).scope;
+        if (std::string why = scope_refusal(access.token->scopes, scope); !why.empty()) {
+            return why;
+        }
+    }
+    return {};
 }
 
 }  // namespace seventhslide::remote

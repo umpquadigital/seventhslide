@@ -2,11 +2,12 @@
 // (fixtures/remote/schema.json, which a C++ test keeps as the program has
 // it) is sent by the bundled client or held to what it does by a bridge test
 // (tests/test_session_remote_bridge.cpp, by its enumerator: `SlideGoTo` for
-// slide.goTo). What the client sends is a command the API has, with the
-// arguments it takes, and one the web remote may send with them
-// (fixtures/remote/pin_access.json, which a C++ test keeps as the program has
-// it); and the web remote may send nothing the client does not. Every message
-// type the client handles is one docs/API.md describes. lint.mjs runs it.
+// slide.goTo). What the client sends is on the web remote's list, with those
+// arguments (fixtures/remote/pin_access.json, which C++ tests keep as the
+// program has it, and to the API's commands and arguments), and has the
+// arguments the command needs; and the web remote may send nothing the client
+// does not. Every message type the client handles is one docs/API.md
+// describes. lint.mjs runs it.
 //
 // The client names each command and its arguments where it sends them
 // (`send('slide.goTo', { line })`, or `command(...)` in a well, which adds the
@@ -139,32 +140,12 @@ export function checkCommands() {
       }
     }
   }
-  for (const { file, names, args, more } of calls) {
-    for (const name of names) {
-      const takes = commands.get(name);
-      if (!takes) {
-        problems.push(`${file}: sends ${name}, which is no command`);
-        continue;
-      }
-      for (const arg of args) {
-        if (!takes.some((a) => a.name === arg)) {
-          problems.push(`${file}: sends ${name} with '${arg}', which it does not take`);
-        }
-      }
-      for (const { name: arg, required } of takes) {
-        if (required && !more && !args.includes(arg)) {
-          problems.push(`${file}: sends ${name} without '${arg}', which it needs`);
-        }
-      }
-    }
-  }
-
   // The client and the web remote's list say the same: each command it
   // sends is on the list with each argument it sends it with, and each the
   // list has is sent so, but where the client spreads arguments in.
   const pin = pinCommands();
   if (!pin.size) problems.push('no commands found in fixtures/remote/pin_access.json');
-  for (const { file, names, args } of calls) {
+  for (const { file, names, args, more } of calls) {
     for (const name of names) {
       const may = pin.get(name);
       if (!may) {
@@ -175,6 +156,11 @@ export function checkCommands() {
         if (!may.includes(arg)) {
           problems.push(`${file}: sends ${name} with '${arg}', which the web remote may not `
             + 'send it with (pin_access.json)');
+        }
+      }
+      for (const { name: arg, required } of commands.get(name) ?? []) {
+        if (required && !more && !args.includes(arg)) {
+          problems.push(`${file}: sends ${name} without '${arg}', which it needs`);
         }
       }
     }

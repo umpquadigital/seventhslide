@@ -19,7 +19,8 @@
 namespace seventhslide::session {
 namespace {
 
-[[nodiscard]] std::uint64_t next_build_id() noexcept
+/// A number no other build, and no other arrival, has.
+[[nodiscard]] std::uint64_t next_id() noexcept
 {
     static std::atomic<std::uint64_t> counter{0};
     return ++counter;
@@ -32,12 +33,6 @@ namespace {
 }
 
 [[nodiscard]] std::uint64_t next_web_tab() noexcept
-{
-    static std::atomic<std::uint64_t> counter{0};
-    return ++counter;
-}
-
-[[nodiscard]] std::uint64_t next_arrival() noexcept
 {
     static std::atomic<std::uint64_t> counter{0};
     return ++counter;
@@ -572,20 +567,20 @@ void StackRuntime::refresh(const StackBuildContext& ctx)
 void StackRuntime::set_scene_extras(scene::SceneExtras extras)
 {
     scene_extras_ = std::move(extras);
-    build_id_ = next_build_id();
+    build_id_ = next_id();
 }
 
 void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
 {
     if (!keep_position) {
         ++content_run_;
-        arrival_ = next_arrival();
+        arrival_ = next_id();
     }
     const int cursor = player_.line_cursor();
     const auto steps = player_.steps();
     last_build_ = build::build_slides(make_build_input(ctx), ctx.outputs, ctx.measurer);
     has_build_ = true;
-    build_id_ = next_build_id();
+    build_id_ = next_id();
     player_.apply_build_result(last_build_);
     if (keep_position) {
         // The same place, as built: nothing plays again for a rebuild.

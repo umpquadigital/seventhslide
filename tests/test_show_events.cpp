@@ -24,8 +24,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QString>
-#include <QVariant>
-#include <QVariantMap>
 
 #include <cstdint>
 #include <set>
@@ -50,6 +48,8 @@ using seventhslide::remote::Event;
 using seventhslide::remote::Section;
 using seventhslide::session::Land;
 using seventhslide::session::StackSide;
+using seventhslide::test::demo_song;
+using seventhslide::test::make_output;
 using seventhslide::test::record_uid;
 
 namespace {
@@ -281,28 +281,6 @@ TEST_CASE("Events: one change's events come in the documented order", "[app][eve
 
 namespace {
 
-seventhslide::model::OutputConfig make_output(std::string name)
-{
-    seventhslide::model::OutputConfig oc;
-    oc.id = "out-" + name;
-    oc.name = std::move(name);
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    return oc;
-}
-
-/// Two slides, of two lines each: v1 and v2.
-Song demo_song()
-{
-    Song out;
-    out.title = "Test Song";
-    out.lyrics =
-        "---[Verse:1]---\nPraise to the Lord\nThe Almighty\n\n"
-        "---[Verse:2]---\nO my soul praise Him\nFor He is thy health";
-    out.verse_order = "v1 v2";
-    return out;
-}
-
 /// ``slides`` slides of one line each.
 Song song(const char* title, int slides)
 {
@@ -351,11 +329,9 @@ struct Feed {
         facade.set_outputs({make_output("Main")});
         auto* stacks = facade.library_show().stacks();
         REQUIRE(stacks->addStack(QStringLiteral("Lower thirds"), QStringLiteral("info")).isEmpty());
-        const auto id = [](const QVariant& row) {
-            return row.toMap().value(QStringLiteral("id")).toString().toStdString();
-        };
-        main = id(stacks->stacks().front());
-        lower = id(stacks->stacks().back());
+        const auto& defs = facade.library_show().session().stack_defs();
+        main = defs.front().id;
+        lower = defs.back().id;
         stacks->setFocusedStackId(QString::fromStdString(main));
     }
 
@@ -404,9 +380,12 @@ struct Feed {
     {
         bridge.settle(view);
         const auto result = bridge.invoke(command, args, view);
-        INFO(result.error);
+        UNSCOPED_INFO(result.error);  // for the caller's check
         return result.ok;
     }
+
+    /// ``stored`` put in the library; its id.
+    [[nodiscard]] std::int64_t store(Song stored) { return facade.song_repo()->insert(stored); }
 
     /// The open service's items, by uid, in order.
     [[nodiscard]] std::vector<std::string> items()
@@ -430,11 +409,8 @@ struct Feed {
 std::vector<std::string> linked_rundown(Feed& fx)
 {
     auto& facade = fx.facade;
-    auto stored = demo_song();
-    const auto hymn = facade.song_repo()->insert(stored);
-    auto notice = demo_song();
-    notice.title = "Notices";
-    const auto notices = facade.song_repo()->insert(notice);
+    const auto hymn = fx.store(demo_song());
+    const auto notices = fx.store(song("Notices", 2));
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), hymn));
     REQUIRE(add_song(*facade.library_show().rundown(), notices));
@@ -494,8 +470,7 @@ TEST_CASE("Feed: a library song is item.live with no item; a rundown item names 
     const auto items = linked_rundown(fx);
     fx.listen();
 
-    auto stored = demo_song();
-    const auto hymn = fx.facade.song_repo()->insert(stored);
+    const auto hymn = fx.store(demo_song());
     REQUIRE(fx.facade.library_show().live()->playSong(hymn, false, fx.q(fx.main)));
     auto heard = fx.take();
     REQUIRE(heard.size() == 1);
@@ -642,8 +617,7 @@ TEST_CASE("Feed: a section played from its divider is item.live for each item it
     REQUIRE(show.rundown()->addDivider(QStringLiteral("Before we start"), -1,
                                        {{QStringLiteral("advanceMs"), 1000}}));
     for (const char* title : {"Opening", "Closing"}) {
-        auto stored = song(title, 1);
-        REQUIRE(add_song(*show.rundown(), fx.facade.song_repo()->insert(stored)));
+        REQUIRE(add_song(*show.rundown(), fx.store(song(title, 1))));
     }
     const auto items = fx.items();
     REQUIRE(items.size() == 3);
@@ -665,8 +639,7 @@ TEST_CASE("Feed: a service opened, closed and edited, from the console, a comman
     Feed fx;
     auto& facade = fx.facade;
     auto* rundown = facade.library_show().rundown();
-    auto stored = demo_song();
-    const auto hymn = facade.song_repo()->insert(stored);
+    const auto hymn = fx.store(demo_song());
     const auto evening = facade.library()->createService(QStringLiteral("Evening"));
     const auto sunday = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(evening > 0);
@@ -712,8 +685,7 @@ TEST_CASE("Feed: the rundown read again unchanged is no rundown.changed", "[app]
     Feed fx;
     auto& facade = fx.facade;
     auto& show = facade.library_show();
-    auto stored = demo_song();
-    const auto hymn = facade.song_repo()->insert(stored);
+    const auto hymn = fx.store(demo_song());
     const auto sunday = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(add_song(*show.rundown(), hymn));
     fx.listen();

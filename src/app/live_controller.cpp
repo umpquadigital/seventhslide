@@ -76,26 +76,20 @@ QString LiveController::resolvePlannedStack(const QString& item_type,
         item_type.trimmed().toStdString(), item_override.trimmed().toStdString()));
 }
 
-// Blank and freeze change what outputs paint, not which rows the models hold.
 void LiveController::toggleGlobalBlank()
-try {
-    session_.toggle_global_blank();
-    changed(false);
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-}
-
-void LiveController::set_global_blank(bool on)
-try {
-    session_.set_global_blank(on);
-    changed(false);
-} catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
+{
+    set_global_blank(!global_blank());
 }
 
 void LiveController::toggleGlobalFreeze()
+{
+    set_global_freeze(!global_freeze());
+}
+
+// Blank and freeze change what outputs paint, not which rows the models hold.
+void LiveController::set_global_blank(bool on)
 try {
-    session_.toggle_global_freeze();
+    session_.set_global_blank(on);
     changed(false);
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));

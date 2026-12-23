@@ -94,8 +94,8 @@ public:
     [[nodiscard]] qint64 create_service(const QString& name);
 
     /// Make a copy of service ``service_id`` called ``name``, dated now, with
-    /// everything it holds, and do not open it. Its id; -1 when there is no
-    /// such service. Throws when it cannot be written.
+    /// everything it holds, and do not open it. Its id; -1 with no library, no
+    /// such service or a blank name. Throws when it cannot be written.
     [[nodiscard]] qint64 duplicate_service(qint64 service_id, const QString& name);
 
     /// Change service ``service_id``: ``change`` holds any of ``name`` (not

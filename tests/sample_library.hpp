@@ -8,6 +8,9 @@
 
 #include "session_facade.hpp"
 
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/output_config.hpp>
+
 #include <QtTypes>
 
 #include <cstdint>
@@ -36,5 +39,11 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade);
 /// read with a query of its own. The record must be there.
 [[nodiscard]] std::string record_uid(app::SessionFacade& facade, std::string_view table,
                                      std::int64_t id);
+
+/// An output of 1920 by 1080, its id "out-" and its name.
+[[nodiscard]] model::OutputConfig make_output(std::string name);
+
+/// "Test Song", in no library: two slides of two lines each, v1 and v2.
+[[nodiscard]] model::Song demo_song();
 
 }  // namespace seventhslide::test

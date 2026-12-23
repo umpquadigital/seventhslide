@@ -560,6 +560,9 @@ ModalWindow {
         objectName: "ApiTokenDialog"
         sourceComponent: ApiTokenDialog {
             dialog: remoteState
+            onMade: secret => codeDialog.show(qsTr("Copy the token"),
+                qsTr("Copy it now: it is not shown again. Give it to the program that will use the API."),
+                secret, false)
         }
     }
 
@@ -708,10 +711,10 @@ ModalWindow {
         }
     }
 
-    // A code shown once: an invite to pass on, or a recovery code to write
-    // down.
+    // A code shown once: an invite, a recovery code or an API token.
     AppDialog {
         id: codeDialog
+        objectName: "codeDialog"
         property string code: ""
         property bool qr: false
         function show(title, blurb, code, qr) {

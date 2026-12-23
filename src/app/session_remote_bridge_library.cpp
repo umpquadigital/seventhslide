@@ -29,6 +29,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -237,11 +238,15 @@ void list_bible_parts(Listing& l)
     }
 }
 
+/// How long a read of the Live tab keeps sources looked for: the client
+/// reads it again well within it while its tab shows.
+constexpr std::chrono::milliseconds k_live_lease{5000};
+
 void list_live_sources(Listing& l)
 {
     auto* live = l.facade.liveLibrary();
     // Read again while a client shows them; looked for until then.
-    live->keep_searching_for(SessionRemoteBridge::k_live_lease);
+    live->keep_searching_for(k_live_lease);
     const auto thumbs = live->thumbnails_revision();
     for (const QVariant& entry : live->sources()) {
         const QVariantMap source = entry.toMap();

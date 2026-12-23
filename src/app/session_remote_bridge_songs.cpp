@@ -26,7 +26,6 @@
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using namespace bridge_internal;
 
 namespace {
@@ -39,7 +38,7 @@ constexpr const char* k_auto_spelling = "auto";
 void null_empties(nlohmann::json& object)
 {
     for (auto& value : object) {
-        if (value.is_string() && value.get_ref<const std::string&>().empty()) {
+        if (value == "") {
             value = nullptr;
         }
     }
@@ -73,18 +72,17 @@ nlohmann::json song_fields(QVariantMap fields)
 
 /// The fields sent in ``args``, by the song editor's names, for a call that
 /// takes them (song_with_qml_fields). One not sent is not in it, and so
-/// stays; the title, the words and their order go beside it.
+/// stays. The title, words and order are in it too, but the call sets those
+/// from its own arguments; it ignores the ids.
 QVariantMap sent_song_fields(const nlohmann::json& args)
 {
     QVariantMap out;
     for (const auto& [key, value] : args.items()) {
-        if (value.is_null() || key == "song" || key == "item" || key == "title" || key == "lyrics"
-            || key == "verseOrder") {
-            continue;
+        if (!value.is_null()) {
+            out.insert(QString::fromStdString(key),
+                       key == "playSpelling" && value == k_auto_spelling ? QVariant(QString())
+                                                                        : to_qvariant(value));
         }
-        out.insert(QString::fromStdString(key),
-                   key == "playSpelling" && value == k_auto_spelling ? QVariant(QString())
-                                                                    : to_qvariant(value));
     }
     return out;
 }
@@ -145,7 +143,8 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
         auto& show = facade_.library_show();
         auto* rundown = show.rundown();
         const auto& items = show.session().service_items();
-        const auto& item = items[static_cast<std::size_t>(item_row(ids, items, a))];
+        const auto& item =
+            items[static_cast<std::size_t>(item_row(ids, items, json::str_or(a, "item")))];
         if (item.item_type != model::k_item_type_song) {
             return refused(refusal::not_a_song());
         }
@@ -156,7 +155,7 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
             return CommandResult::good(std::move(answer));
         }
         return from_error(rundown->updateSongItem(
-            item_arg(ids, items, a, "item"), sent_or(a, "title", song.title),
+            id_arg(ids, a, "item", k_items), sent_or(a, "title", song.title),
             sent_or(a, "lyrics", song.lyrics), sent_or(a, "verseOrder", song.verse_order), {},
             sent_song_fields(a)));
     }

@@ -1,14 +1,6 @@
 #pragma once
 
-// QVariant / QAbstractItemModel -> nlohmann::json.
-//
-// The remote mirrors state the operator UI already projects through
-// QAbstractListModels, and those models are not dumb: LineMapModel strips
-// bible-reference prefixes and truncates labels, ServiceItemModel computes
-// display ordinals and resolves stack icons. Serialising the models rather than
-// re-deriving their contents keeps one implementation of that logic. Which
-// fields go on the wire, and under what names, is the remote's own list
-// (WireField): a role QML adds or renames does not change what a phone gets.
+// QVariant <-> nlohmann::json, and a JSON object's fields by their QML names.
 
 #include <nlohmann/json.hpp>
 
@@ -16,10 +8,6 @@
 
 #include <span>
 #include <string_view>
-
-QT_BEGIN_NAMESPACE
-class QAbstractItemModel;
-QT_END_NAMESPACE
 
 namespace seventhslide::app {
 
@@ -47,16 +35,5 @@ struct QmlField {
 void apply_qml_fields(nlohmann::json& object,
                       const QVariantMap& patch,
                       std::span<const QmlField> fields);
-
-/// One field of a model row on the wire: its name there, and the role it reads.
-struct WireField {
-    const char* key;
-    int role;
-};
-
-/// Every row of ``model`` as a JSON array of objects holding ``fields``. A
-/// field the model does not answer is null rather than missing.
-[[nodiscard]] nlohmann::json model_rows(const QAbstractItemModel& model,
-                                        std::span<const WireField> fields);
 
 } // namespace seventhslide::app

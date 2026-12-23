@@ -40,7 +40,9 @@
 #include <QVariantMap>
 #include <QWebSocket>
 
+#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,6 +86,30 @@ void turn_on(SessionFacade& facade, int port, bool web_remote = true)
                                     {QStringLiteral("remotePort"), port}})
                 .isEmpty());
 }
+
+/// A library in a data folder of its own, with the API on at ``port``.
+struct ApiOn {
+    seventhslide::test::QtBootstrap qt_;
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    const int port = free_port();
+    /// Made once the settings are read, as the app makes it.
+    std::optional<RemoteController> controller;
+
+    ApiOn()
+    {
+        REQUIRE(facade.init_libraries(tmp.path));
+        turn_on(facade, port);
+        controller.emplace(facade);
+        REQUIRE(controller->running());
+    }
+
+    /// The secret of a new token ``name``, which may only read.
+    [[nodiscard]] QString token(const QString& name)
+    {
+        return controller->makeToken(name, {}).value(QStringLiteral("secret")).toString();
+    }
+};
 
 /// A program on the API's WebSocket at ``port``, with token ``secret``, and
 /// what it was sent.
@@ -153,17 +179,10 @@ struct Program {
 /// Whether a patch's stacks show something live.
 bool shows_live(const nlohmann::json& patch)
 {
-    const auto& sections = patch.at("sections");
-    const auto stacks = sections.find("stacks");
-    if (stacks == sections.end()) {
-        return false;
-    }
-    for (const auto& stack : stacks->at("list")) {
-        if (stack.at("live") == true) {
-            return true;
-        }
-    }
-    return false;
+    const auto stacks = patch.value(nlohmann::json::json_pointer("/sections/stacks/list"),
+                                    nlohmann::json::array());
+    return std::ranges::any_of(
+        stacks, [](const nlohmann::json& stack) { return stack.at("live") == true; });
 }
 
 /// Two slides, of one line each.
@@ -180,14 +199,8 @@ seventhslide::model::Song demo_song()
 
 TEST_CASE("A token is made and revoked at once, and the server takes it from the store", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
+    ApiOn api;
+    auto& remote = *api.controller;
     QSignalSpy changed(&remote, &RemoteController::tokensChanged);
 
     const QVariantMap made = remote.makeToken(QStringLiteral(" Stream Deck "), {QStringLiteral("control")});
@@ -206,8 +219,8 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     CHECK_FALSE(row.values().contains(secret));
 
     // Every token may read; a wrong one may not.
-    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
-    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), QStringLiteral("ss_") + QString(43, u'x')) == 401);
+    CHECK(status_of(api.port, QStringLiteral("/api/v1/schema"), secret) == 200);
+    CHECK(status_of(api.port, QStringLiteral("/api/v1/schema"), QStringLiteral("ss_") + QString(43, u'x')) == 401);
     // Its use shows on the page.
     CHECK_FALSE(remote.tokens().front().toMap().value(QStringLiteral("lastUsed")).toString().isEmpty());
 
@@ -243,47 +256,35 @@ TEST_CASE("A token is made and revoked at once, and the server takes it from the
     CHECK(remote.revokeToken(id).isEmpty());
     CHECK(changed.size() == 1);
     CHECK(remote.tokens().size() == 5);
-    CHECK(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 401);
+    CHECK(status_of(api.port, QStringLiteral("/api/v1/schema"), secret) == 401);
     CHECK_FALSE(remote.revokeToken(id).isEmpty());
 }
 
 TEST_CASE("When each token was last used is written when it is saved, not at each use", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    const QString secret =
-        remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
-    REQUIRE(status_of(port, QStringLiteral("/api/v1/schema"), secret) == 200);
+    ApiOn api;
+    const QString secret = api.token(QStringLiteral("Captions"));
+    REQUIRE(status_of(api.port, QStringLiteral("/api/v1/schema"), secret) == 200);
 
     const auto last_used = [&] {
-        const seventhslide::library::ApiTokenStore reread(tmp.path);
+        const seventhslide::library::ApiTokenStore reread(api.tmp.path);
         const auto tokens = reread.list();
         REQUIRE(tokens.size() == 1);
         return tokens.front().last_used;
     };
     // Each use is not a write.
     CHECK(last_used().empty());
-    remote.save_last_used();
+    api.controller->save_last_used();
     CHECK_FALSE(last_used().empty());
 }
 
 TEST_CASE("The web remote is turned off and on without the API restarting", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
-    const QString secret =
-        remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
+    ApiOn api;
+    auto& facade = api.facade;
+    auto& remote = *api.controller;
+    const int port = api.port;
+    const QString secret = api.token(QStringLiteral("Captions"));
     CHECK(status_of(port, QStringLiteral("/")) == 200);
 
     QSignalSpy status(&remote, &RemoteController::statusChanged);
@@ -346,21 +347,13 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
 
 TEST_CASE("A program that subscribes hears what the console does, after the state shows it", "[app][remote][events]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
-    const QString secret =
-        remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
-    Program listening(port, secret);
-    Program other(port, secret);
+    ApiOn api;
+    const QString secret = api.token(QStringLiteral("Captions"));
+    Program listening(api.port, secret);
+    Program other(api.port, secret);
     REQUIRE(listening.subscribe(nlohmann::json::array({"item.live", "slide.changed"})));
 
-    auto& show = facade.library_show();
+    auto& show = api.facade.library_show();
     show.live()->play_song(demo_song(), Land::Live, show.session().focused_stack_id());
     REQUIRE(show.program()->nextSlide());
     REQUIRE(seventhslide::test::wait_until(
@@ -382,18 +375,10 @@ TEST_CASE("A program that subscribes hears what the console does, after the stat
 
 TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
-    Program program(port, remote.makeToken(QStringLiteral("Desk"), {})
-                              .value(QStringLiteral("secret")).toString());
+    ApiOn api;
+    Program program(api.port, api.token(QStringLiteral("Desk")));
 
-    auto& show = facade.library_show();
+    auto& show = api.facade.library_show();
     const std::string stack = show.session().stack_defs().front().id;
     const std::string output = show.session().outputs().front().id;
     const auto shown = [&](const char* tab, const std::string& id, double db) {
@@ -412,21 +397,14 @@ TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "
 
 TEST_CASE("A program is sent a destination as it is switched on the console", "[app][remote]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    ApiOn api;
+    auto& facade = api.facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     const QString output =
         QString::fromStdString(facade.library_show().session().outputs().front().id);
     const QString dest = host.add_destination(output, QStringLiteral("window"));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
-    Program program(port, remote.makeToken(QStringLiteral("Rack"), {})
-                              .value(QStringLiteral("secret")).toString());
+    Program program(api.port, api.token(QStringLiteral("Rack")));
 
     const auto shown = [&](const char* state) {
         return program.at("patch", 0, [&](const nlohmann::json& m) {
@@ -445,20 +423,12 @@ TEST_CASE("A program is sent a destination as it is switched on the console", "[
 TEST_CASE("Closing the library: a subscriber gets the patch that shows it, then service.opened and stack.cleared",
           "[app][remote][events]")
 {
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
-    const int port = free_port();
-    turn_on(facade, port);
-    RemoteController remote(facade);
-    REQUIRE(remote.running());
-    const QString secret =
-        remote.makeToken(QStringLiteral("Captions"), {}).value(QStringLiteral("secret")).toString();
+    ApiOn api;
+    auto& facade = api.facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     auto& show = facade.library_show();
     show.live()->play_song(demo_song(), Land::Live, show.session().focused_stack_id());
-    Program listening(port, secret);
+    Program listening(api.port, api.token(QStringLiteral("Captions")));
     REQUIRE(listening.subscribe(nlohmann::json::array({"service.opened", "stack.cleared"})));
     const std::size_t before = listening.received.size();
 

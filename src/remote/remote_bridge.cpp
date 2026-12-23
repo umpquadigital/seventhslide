@@ -1,6 +1,45 @@
 #include <seventhslide/remote/remote_bridge.hpp>
 
+#include <seventhslide/util/enum_names.hpp>
+
+#include <cstddef>
+#include <iterator>
+
 namespace seventhslide::remote {
+
+namespace {
+
+constexpr util::Named<Section> k_sections[] = {
+    {Section::Show, "show"},                   {Section::Stacks, "stacks"},
+    {Section::Outputs, "outputs"},             {Section::Destinations, "destinations"},
+    {Section::Rundown, "rundown"},             {Section::AutoAdvance, "autoAdvance"},
+    {Section::Mixer, "mixer"},                 {Section::Program, "program"},
+    {Section::ProgramLines, "programLines"},   {Section::ProgramImages, "programImages"},
+    {Section::Preview, "preview"},             {Section::PreviewLines, "previewLines"},
+    {Section::PreviewImages, "previewImages"},
+};
+static_assert(std::size(k_sections) == static_cast<std::size_t>(Section::PreviewImages) + 1);
+
+constexpr util::Named<Event> k_events[] = {
+    {Event::ItemLive, "item.live"},             {Event::ItemCued, "item.cued"},
+    {Event::SlideChanged, "slide.changed"},     {Event::MediaEnded, "media.ended"},
+    {Event::StackCleared, "stack.cleared"},     {Event::StackBlanked, "stack.blanked"},
+    {Event::StackFrozen, "stack.frozen"},       {Event::OutputBlanked, "output.blanked"},
+    {Event::OutputFrozen, "output.frozen"},     {Event::ServiceOpened, "service.opened"},
+    {Event::RundownChanged, "rundown.changed"},
+};
+static_assert(std::size(k_events) == k_event_count);
+
+constexpr util::Named<ErrorCode> k_errors[] = {
+    {ErrorCode::Failed, "failed"},            {ErrorCode::UnknownCommand, "unknown_command"},
+    {ErrorCode::InvalidArgs, "invalid_args"}, {ErrorCode::Unauthorized, "unauthorized"},
+    {ErrorCode::Forbidden, "forbidden"},      {ErrorCode::Refused, "refused"},
+    {ErrorCode::NotFound, "not_found"},       {ErrorCode::TooLarge, "too_large"},
+    {ErrorCode::TooMany, "too_many"},         {ErrorCode::Busy, "busy"},
+};
+static_assert(std::size(k_errors) == static_cast<std::size_t>(ErrorCode::Failed) + 1);
+
+} // namespace
 
 const std::vector<Section>& all_sections()
 {
@@ -16,22 +55,7 @@ const std::vector<Section>& all_sections()
 
 std::string_view section_name(Section s) noexcept
 {
-    switch (s) {
-    case Section::Show: return "show";
-    case Section::Stacks: return "stacks";
-    case Section::Outputs: return "outputs";
-    case Section::Destinations: return "destinations";
-    case Section::Rundown: return "rundown";
-    case Section::AutoAdvance: return "autoAdvance";
-    case Section::Mixer: return "mixer";
-    case Section::Program: return "program";
-    case Section::ProgramLines: return "programLines";
-    case Section::ProgramImages: return "programImages";
-    case Section::Preview: return "preview";
-    case Section::PreviewLines: return "previewLines";
-    case Section::PreviewImages: return "previewImages";
-    }
-    return "unknown";
+    return util::name_of(k_sections, s);
 }
 
 const std::vector<Event>& all_events()
@@ -47,37 +71,12 @@ const std::vector<Event>& all_events()
 
 std::string_view event_name(Event event) noexcept
 {
-    switch (event) {
-    case Event::ItemLive: return "item.live";
-    case Event::ItemCued: return "item.cued";
-    case Event::SlideChanged: return "slide.changed";
-    case Event::MediaEnded: return "media.ended";
-    case Event::StackCleared: return "stack.cleared";
-    case Event::StackBlanked: return "stack.blanked";
-    case Event::StackFrozen: return "stack.frozen";
-    case Event::OutputBlanked: return "output.blanked";
-    case Event::OutputFrozen: return "output.frozen";
-    case Event::ServiceOpened: return "service.opened";
-    case Event::RundownChanged: return "rundown.changed";
-    }
-    return "unknown";
+    return util::name_of(k_events, event);
 }
 
 std::string_view error_name(ErrorCode code) noexcept
 {
-    switch (code) {
-    case ErrorCode::UnknownCommand: return "unknown_command";
-    case ErrorCode::InvalidArgs: return "invalid_args";
-    case ErrorCode::Unauthorized: return "unauthorized";
-    case ErrorCode::Forbidden: return "forbidden";
-    case ErrorCode::Refused: return "refused";
-    case ErrorCode::NotFound: return "not_found";
-    case ErrorCode::TooLarge: return "too_large";
-    case ErrorCode::TooMany: return "too_many";
-    case ErrorCode::Busy: return "busy";
-    case ErrorCode::Failed: return "failed";
-    }
-    return "failed";
+    return util::name_of(k_errors, code);
 }
 
 } // namespace seventhslide::remote

@@ -18,13 +18,11 @@
 
 #include <QString>
 
-#include <string>
 #include <utility>
 #include <vector>
 
 namespace seventhslide::app {
 
-using remote::CommandResult;
 using namespace bridge_internal;
 
 namespace {
@@ -78,11 +76,8 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
     auto& show = facade_.library_show();
     const bool on = qb(a, "on");
     if (command == Command::OutputSetOn) {
-        const auto* output = model::find_output_by_id(show.session().outputs(),
-                                                      qs(a, "output").toStdString());
-        if (output == nullptr) {
-            return not_found(refusal::output_gone());
-        }
+        const auto* output =
+            model::find_output_by_id(show.session().outputs(), json::str_or(a, "output"));
         return from_error(
             show.outputSettings()->setOutputOn(QString::fromStdString(output->name), on));
     }
@@ -94,9 +89,6 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
     if (command == Command::ShowSetLive) {
         destinations->setLiveOn(on);
         return CommandResult::good();
-    }
-    if (command != Command::DestinationSetOn) {
-        return refused(refusal::unknown_command());
     }
     const QString id = qs(a, "destination");
     const auto states = destinations->states();

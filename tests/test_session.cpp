@@ -217,7 +217,7 @@ TEST_CASE("Session service select + nav + blank commands", "[session]")
     REQUIRE(session.focused_stack().program.player().line_cursor() == 0);
 
     // Global blank sets the output's own toggle, so its button lifts it.
-    session.toggle_global_blank();
+    session.set_global_blank(true);
     REQUIRE(session.output_is_blank("out-main"));
     REQUIRE(session.global_blank());
     REQUIRE(session.toggle_output_blank("out-main"));
@@ -802,7 +802,7 @@ TEST_CASE("Session freeze holds the paint packet while the cursor moves", "[sess
     const auto frozen_text = first_line_text(first[0]);
     REQUIRE_FALSE(frozen_text.empty());
 
-    session.toggle_global_freeze();
+    session.set_global_freeze(true);
     REQUIRE(session.global_freeze());
     REQUIRE(session.output_is_frozen("out-main"));
     REQUIRE_FALSE(session.output_is_frozen("out-fold"));

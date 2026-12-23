@@ -77,10 +77,11 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 /// shows it), an IPv6 one without its scope.
 [[nodiscard]] QString address_key(const QHostAddress& address);
 
-/// Who ``address`` counts as for wrong PINs: an IPv4 address as itself (also
-/// ``::ffff:``-mapped), an IPv6 one as its whole /64, in which a device can
-/// make itself any number of addresses. This is the link's rule for one
-/// source (link::same_source); a test holds the two together.
+/// Who ``address`` counts as, for wrong PINs and the limits per sender: an
+/// IPv4 address as itself (also ``::ffff:``-mapped), an IPv6 one as its whole
+/// /64, in which a device can make itself any number of addresses. This is
+/// the link's rule for one source (link::same_source); a test holds the two
+/// together.
 [[nodiscard]] QString sender_key(const QHostAddress& address);
 
 } // namespace seventhslide::remote::http

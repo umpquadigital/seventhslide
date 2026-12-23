@@ -969,16 +969,6 @@ bool Session::global_freeze() const
     return global_on(&model::OutputConfig::exempt_from_global_freeze, &OutputToggles::frozen);
 }
 
-void Session::toggle_global_blank()
-{
-    set_global_blank(!global_blank());
-}
-
-void Session::toggle_global_freeze()
-{
-    set_global_freeze(!global_freeze());
-}
-
 void Session::set_global_blank(bool on)
 {
     for (const auto& oc : outputs_on()) {

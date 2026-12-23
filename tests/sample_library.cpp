@@ -23,6 +23,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
@@ -188,6 +190,24 @@ std::string record_uid(app::SessionFacade& facade, std::string_view table, std::
     auto* database = facade.open_library().database();
     REQUIRE(database != nullptr);
     return record_uid(*database, table, id);
+}
+
+model::OutputConfig make_output(std::string name)
+{
+    model::OutputConfig oc;
+    oc.id = "out-" + name;
+    oc.name = std::move(name);
+    oc.canvas_width = 1920;
+    oc.canvas_height = 1080;
+    return oc;
+}
+
+model::Song demo_song()
+{
+    return song("Test Song",
+                "---[Verse:1]---\nPraise to the Lord\nThe Almighty\n\n"
+                "---[Verse:2]---\nO my soul praise Him\nFor He is thy health",
+                "v1 v2");
 }
 
 }  // namespace seventhslide::test

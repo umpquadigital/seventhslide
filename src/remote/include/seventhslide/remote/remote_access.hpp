@@ -30,7 +30,8 @@ struct TokenGrant {
     std::vector<protocol::Scope> scopes;
 };
 
-/// The app's tokens, as the server reaches them.
+/// The app's tokens, as the server reaches them: all three, or none, and then
+/// no token is known.
 struct Tokens {
     /// The token whose secret this is; none for one that is not a token's.
     /// Looks only: it notes no use.

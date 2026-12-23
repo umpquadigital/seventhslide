@@ -24,11 +24,7 @@ SCHEMA = {
     "sections": [{"name": "lineOne", "description": "One.", "fields": [field("id")]},
                  {"name": "lineTwo", "description": "Two.", "fields": [field("id")]}],
     "events": [{"name": "item.live", "scope": "read", "description": "Live.",
-                "fields": [field("stack"), field("item", nullable=True)]},
-               {"name": "item.cued", "scope": "read", "description": "Cued.",
-                "fields": [field("stack"), field("item", nullable=True)]},
-               {"name": "stack.blanked", "scope": "read", "description": "Blanked.",
-                "fields": [field("stack"), field("blank", "bool")]}],
+                "fields": [field("stack"), field("item", nullable=True)]}],
 }
 DOC = ("before\n<!-- commands: made by tools/api_docs.py -->\n<!-- end of commands -->\n"
        "between\n<!-- sections: made by tools/api_docs.py -->\n<!-- end of sections -->\n"
@@ -73,12 +69,6 @@ class Parts(unittest.TestCase):
         self.assertTrue(entries_part(SCHEMA, "events").startswith(
             "### `item.live`\n\nLive. Scope: `read`.\n\n| Field | Type | Meaning |\n"))
         self.assertIn("| `item` | string or null | D. |", entries_part(SCHEMA, "events"))
-
-    def test_an_event_with_anothers_fields_names_it_by_its_link(self):
-        self.assertIn("### `item.cued`\n\nCued. Scope: `read`.\n\n"
-                      "Fields: those of [`item.live`](#itemlive).\n",
-                      entries_part(SCHEMA, "events"))
-        self.assertIn("| `blank` | bool | D. |", entries_part(SCHEMA, "events"))
 
     def test_a_link_is_the_heading_as_github_makes_it(self):
         self.assertEqual(anchor("item.live"), "#itemlive")

@@ -13,6 +13,7 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
+#include <exception>
 #include <utility>
 
 namespace seventhslide::app {
@@ -52,6 +53,11 @@ void stack_events(const StackKeys& was, const StackKeys& now, std::vector<ShowEv
     if (was.frozen != now.frozen) {
         add(Event::StackFrozen, StackSide::Program, now.frozen);
     }
+}
+
+void log_failure(const std::exception& ex)
+{
+    qCWarning(lc_api_events).noquote() << "Could not read the show for the API's events:" << ex.what();
 }
 
 }  // namespace
@@ -108,10 +114,8 @@ void ShowEventFeed::listeners_changed()
                                      [this](Event event) { return listener_.wants(event); });
     if (!listening_) {
         keys_.reset();
-        return;
-    }
-    if (!keys_) {
-        take_keys();
+    } else if (!keys_) {
+        follow();
     }
 }
 
@@ -120,60 +124,35 @@ void ShowEventFeed::follow()
     if (!listening_) {
         return;
     }
-    if (!keys_) {
-        // Reading the show failed last time: begin from here.
-        take_keys();
-        return;
-    }
     try {
         auto after = bridge_.show_keys();
-        for (const auto& event : events_between(*keys_, after)) {
-            if (!listener_.wants(event.event)) {
-                continue;
-            }
-            if (auto data = bridge_.event_data(event); !data.is_null()) {
-                listener_.raise(event.event, data);
-            }
-        }
+        const auto events = keys_ ? events_between(*keys_, after) : std::vector<ShowEvent>{};
+        // Before the raises: a change made during one is compared with this one.
         keys_ = std::move(after);
+        for (const auto& event : events) {
+            raise(event);
+        }
     } catch (const std::exception& ex) {
-        start_over(ex);
+        log_failure(ex);
     }
 }
 
 void ShowEventFeed::media_ended(const QString& stack_id)
 {
-    if (!listener_.wants(Event::MediaEnded)) {
+    try {
+        raise({.event = Event::MediaEnded, .stack = stack_id.toStdString()});
+    } catch (const std::exception& ex) {
+        log_failure(ex);
+    }
+}
+
+void ShowEventFeed::raise(const ShowEvent& event)
+{
+    if (!listener_.wants(event.event)) {
         return;
     }
-    try {
-        const ShowEvent ended{.event = Event::MediaEnded, .stack = stack_id.toStdString()};
-        if (auto data = bridge_.event_data(ended); !data.is_null()) {
-            listener_.raise(Event::MediaEnded, data);
-        }
-    } catch (const std::exception& ex) {
-        start_over(ex);
-    }
-}
-
-void ShowEventFeed::take_keys()
-{
-    try {
-        keys_ = bridge_.show_keys();
-    } catch (const std::exception& ex) {
-        keys_.reset();
-        qCWarning(lc_api_events).noquote()
-            << "Could not read the show for the API's events:" << ex.what();
-    }
-}
-
-void ShowEventFeed::start_over(const std::exception& ex)
-{
-    qCWarning(lc_api_events).noquote()
-        << "Could not read the show for the API's events, so some were not sent:" << ex.what();
-    keys_.reset();
-    if (listening_) {
-        take_keys();
+    if (const auto data = bridge_.event_data(event); !data.is_null()) {
+        listener_.raise(event.event, data);
     }
 }
 

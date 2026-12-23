@@ -17,7 +17,6 @@
 #include <QString>
 
 #include <cstdint>
-#include <exception>
 #include <functional>
 #include <optional>
 #include <string>
@@ -98,16 +97,12 @@ public:
 
 private:
     /// The show changed, or the library closed or opened: raise what that
-    /// did.
+    /// did. With no keys to compare it with, only take them.
     void follow();
     /// What stack ``stack_id``'s Program plays reached its end.
     void media_ended(const QString& stack_id);
-    /// Take the keys from the show as it is now; none, should reading it
-    /// fail (the next change tries again).
-    void take_keys();
-    /// Reading the show for an event failed: say so, and begin again from
-    /// the show as it is.
-    void start_over(const std::exception& ex);
+    /// Tell those who listen for ``event``, if anyone does, with its data.
+    void raise(const ShowEvent& event);
 
     SessionFacade& facade_;
     const SessionRemoteBridge& bridge_;

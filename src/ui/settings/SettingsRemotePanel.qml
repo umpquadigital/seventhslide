@@ -327,10 +327,8 @@ ScrollPage {
         width: panel.columnWidth
         topPadding: 12
         wrapMode: Text.WordWrap
-        text: !panel.dialog.remoteAvailable
-              ? qsTr("This build of SeventhSlide has no API, so it has no tokens.")
-              : qsTr("Tokens work while the API is on. Making or revoking one takes effect at once, "
-                     + "not when you save.")
+        text: qsTr("Tokens work while the API is on. Making or revoking one takes effect at once, "
+                   + "not when you save.")
         color: Style.noteInk
         font.pixelSize: Style.fontSmall
     }
