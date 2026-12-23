@@ -4,7 +4,6 @@
 #include <QJSValue>
 #include <QMetaType>
 #include <QString>
-#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -36,29 +35,6 @@ nlohmann::json to_json(const QVariant& value)
         return value.toDouble();
     case QMetaType::QString:
         return value.toString().toStdString();
-    case QMetaType::QStringList: {
-        nlohmann::json out = nlohmann::json::array();
-        for (const QString& s : value.toStringList()) {
-            out.push_back(s.toStdString());
-        }
-        return out;
-    }
-    case QMetaType::QVariantList: {
-        nlohmann::json out = nlohmann::json::array();
-        for (const QVariant& v : value.toList()) {
-            out.push_back(to_json(v));
-        }
-        return out;
-    }
-    case QMetaType::QVariantMap:
-    case QMetaType::QVariantHash: {
-        nlohmann::json out = nlohmann::json::object();
-        const QVariantMap map = value.toMap();
-        for (auto it = map.cbegin(); it != map.cend(); ++it) {
-            out[it.key().toStdString()] = to_json(it.value());
-        }
-        return out;
-    }
     default:
         break;
     }
@@ -74,7 +50,7 @@ nlohmann::json to_json(const QVariant& value)
         }
     }
 
-    // Any other wrapper a map or a list can be read from.
+    // A map or a list, or anything one can be read from.
     if (value.canConvert<QVariantMap>()) {
         const QVariantMap map = value.toMap();
         nlohmann::json out = nlohmann::json::object();
