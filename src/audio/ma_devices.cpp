@@ -102,42 +102,46 @@ void Context::close()
     }
 }
 
-std::optional<std::vector<DeviceInfo>> Context::list()
+std::optional<std::span<const ma_device_info>> Context::devices()
 {
     ma_context* context = get();
     ma_device_info* infos = nullptr;
     ma_uint32 count = 0;
     if (context == nullptr
         || ma_context_get_devices(context, &infos, &count, nullptr, nullptr) != MA_SUCCESS) {
+        return std::nullopt;
+    }
+    return std::span<const ma_device_info>(infos, count);
+}
+
+std::optional<std::vector<DeviceInfo>> Context::list()
+{
+    const auto found = devices();
+    if (!found) {
         close();
         return std::nullopt;
     }
     std::vector<DeviceInfo> out;
-    for (ma_uint32 i = 0; i < count; ++i) {
-        out.push_back({device_key(context->backend, infos[i]), infos[i].name,
-                       infos[i].isDefault != 0});
+    for (const auto& info : *found) {
+        out.push_back({device_key(context_.backend, info), info.name, info.isDefault != 0});
     }
     return out;
 }
 
 bool Context::list_ids(std::string_view key, ma_device_id& out, bool& listed)
 {
-    listed = false;
-    ma_context* context = get();
-    ma_device_info* infos = nullptr;
-    ma_uint32 count = 0;
-    if (context == nullptr
-        || ma_context_get_devices(context, &infos, &count, nullptr, nullptr) != MA_SUCCESS) {
+    const auto found = devices();
+    listed = found.has_value();
+    if (!found) {
         return false;
     }
-    listed = true;
-    const auto* found = std::find_if(infos, infos + count, [&](const ma_device_info& info) {
-        return device_key(context->backend, info) == key;
+    const auto info = std::ranges::find_if(*found, [&](const ma_device_info& i) {
+        return device_key(context_.backend, i) == key;
     });
-    if (found == infos + count) {
+    if (info == found->end()) {
         return false;
     }
-    out = found->id;
+    out = info->id;
     return true;
 }
 
