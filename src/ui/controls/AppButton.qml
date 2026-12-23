@@ -50,56 +50,33 @@ Rectangle {
     readonly property bool hasIcon: root.iconSource.length > 0
     readonly property bool iconOnly: root.hasIcon && root.label.length === 0
 
-    readonly property int _h: {
-        if (root.size === "command")
-            return Style.btnCommandH
-        if (root.size === "compact")
-            return Style.btnCompactH
-        if (root.size === "control")
-            return Style.controlH
-        if (root.size === "ribbon")
-            return Style.ribbonH
-        return Style.btnStandardH
+    /// What each size measures: its height, its text, its icon, a split one's
+    /// caret, and the padding at its ends.
+    readonly property var _metrics: {
+        switch (root.size) {
+        case "command":
+            // A command button's caret is a target of its own size beside a big face.
+            return { h: Style.btnCommandH, font: Style.btnCommandFont, icon: Style.btnCommandIcon,
+                     split: 28, pad: 16 }
+        case "compact":
+            return { h: Style.btnCompactH, font: Style.btnCompactFont, icon: Style.btnCompactIcon,
+                     split: 15, pad: 10 }
+        case "control":
+            return { h: Style.controlH, font: Style.btnStandardFont, icon: Style.btnStandardIcon,
+                     split: 17, pad: 10 }
+        case "ribbon":
+            return { h: Style.ribbonH, font: Style.ribbonFont, icon: Style.ribbonIcon,
+                     split: Style.ribbonSplitW, pad: Style.ribbonPad }
+        default:
+            return { h: Style.btnStandardH, font: Style.btnStandardFont, icon: Style.btnStandardIcon,
+                     split: 17, pad: 12 }
+        }
     }
-    readonly property int _font: {
-        if (root.size === "command")
-            return Style.btnCommandFont
-        if (root.size === "compact")
-            return Style.btnCompactFont
-        if (root.size === "ribbon")
-            return Style.ribbonFont
-        return Style.btnStandardFont
-    }
-    readonly property int _icon: {
-        if (root.size === "command")
-            return Style.btnCommandIcon
-        if (root.size === "compact")
-            return Style.btnCompactIcon
-        if (root.size === "ribbon")
-            return Style.ribbonIcon
-        return Style.btnStandardIcon
-    }
-    // A command button's is a target of its own size beside a big face.
-    readonly property int _splitW: root.size === "compact" ? 15
-                                 : root.size === "ribbon" ? Style.ribbonSplitW
-                                 : root.size === "command" ? 28 : 17
-    readonly property int _pad: {
-        if (root.size === "command")
-            return 16
-        if (root.size === "compact" || root.size === "control")
-            return 10
-        if (root.size === "ribbon")
-            return Style.ribbonPad
-        return 12
-    }
+    readonly property int _splitW: root._metrics.split
 
     readonly property string _role: {
-        if (root.toggled && root.toggledKind === "on")
-            return "on"
-        if (root.toggled && root.toggledKind === "blank")
-            return "blank"
-        if (root.toggled && root.toggledKind === "freeze")
-            return "freeze"
+        if (root.toggled && root.toggledKind.length)
+            return root.toggledKind
         if (root.primary || root.toggled)
             return "primary"
         if (root.danger)
@@ -129,82 +106,53 @@ Rectangle {
     }
 
     readonly property var _face: {
-        const role = root._role
         const hov = root.hovered
         const press = root.down
-        const face = { top: Style.btnNeutralTop, bot: Style.btnNeutralBot, edge: Style.btnEdge, sheen: 0.03 }
-        if (role === "ghost") {
-            face.top = press ? Style.btnGhostPress
-                     : (hov ? Style.btnGhostHover : Style.btnGhost)
-            face.bot = face.top
-            face.edge = hov && !press ? Style.btnEdgeHover : Style.btnEdge
-            face.sheen = 0
-            return face
+        const pick = (idle, over, pressed) => press ? pressed : hov ? over : idle
+        const edge = (idle, over) => hov && !press ? over : idle
+        const flat = (fill, edgeInk) => ({ top: fill, bot: fill, edge: edgeInk, sheen: 0 })
+        switch (root._role) {
+        case "ghost":
+            return flat(pick(Style.btnGhost, Style.btnGhostHover, Style.btnGhostPress),
+                        edge(Style.btnEdge, Style.btnEdgeHover))
+        case "bare":
+            return flat("transparent", "transparent")
+        case "on":
+            return flat(Style.onTint, Style.onEdge)
+        case "danger":
+            return flat(pick(Style.btnDangerFill, Style.btnDangerHover, Style.btnDangerPress),
+                        edge(Style.btnDangerEdge, Style.btnDangerEdgeHover))
+        case "primary":
+            return { top: pick(Style.btnPrimaryTop, Style.btnPrimaryHoverTop, Style.btnPrimaryPressTop),
+                     bot: pick(Style.btnPrimaryBot, Style.btnPrimaryHoverBot, Style.btnPrimaryPressBot),
+                     edge: hov ? Style.btnPrimaryEdgeHover : Style.btnPrimaryEdge,
+                     sheen: pick(0.06, 0.08, 0.03) }
+        case "blank":
+            return { top: hov ? Style.btnBlankOnHoverTop : Style.btnBlankOnTop,
+                     bot: hov ? Style.btnBlankOnHoverBot : Style.btnBlankOnBot,
+                     edge: Style.btnBlankOnEdge, sheen: 0.06 }
+        case "freeze":
+            return { top: hov ? Style.btnFreezeOnHoverTop : Style.btnFreezeOnTop,
+                     bot: hov ? Style.btnFreezeOnHoverBot : Style.btnFreezeOnBot,
+                     edge: Style.btnFreezeOnEdge, sheen: 0.06 }
+        default:
+            return { top: pick(Style.btnNeutralTop, Style.btnNeutralHoverTop, Style.btnNeutralPressTop),
+                     bot: pick(Style.btnNeutralBot, Style.btnNeutralHoverBot, Style.btnNeutralPressBot),
+                     edge: edge(Style.btnEdge, Style.btnEdgeHover),
+                     sheen: pick(0.03, 0.05, 0.02) }
         }
-        if (role === "bare") {
-            face.top = "transparent"
-            face.bot = face.top
-            face.edge = "transparent"
-            face.sheen = 0
-            return face
-        }
-        if (role === "on") {
-            face.top = Style.onTint
-            face.bot = Style.onTint
-            face.edge = Style.onEdge
-            face.sheen = 0
-            return face
-        }
-        if (role === "danger") {
-            face.top = press ? Style.btnDangerPress
-                     : (hov ? Style.btnDangerHover : Style.btnDangerFill)
-            face.bot = face.top
-            face.edge = hov && !press ? Style.btnDangerEdgeHover : Style.btnDangerEdge
-            face.sheen = 0
-            return face
-        }
-        if (role === "primary") {
-            face.top = press ? Style.btnPrimaryPressTop
-                     : (hov ? Style.btnPrimaryHoverTop : Style.btnPrimaryTop)
-            face.bot = press ? Style.btnPrimaryPressBot
-                     : (hov ? Style.btnPrimaryHoverBot : Style.btnPrimaryBot)
-            face.edge = hov ? Style.btnPrimaryEdgeHover : Style.btnPrimaryEdge
-            face.sheen = press ? 0.03 : (hov ? 0.08 : 0.06)
-            return face
-        }
-        if (role === "blank") {
-            face.top = hov ? Style.btnBlankOnHoverTop : Style.btnBlankOnTop
-            face.bot = hov ? Style.btnBlankOnHoverBot : Style.btnBlankOnBot
-            face.edge = Style.btnBlankOnEdge
-            face.sheen = 0.06
-            return face
-        }
-        if (role === "freeze") {
-            face.top = hov ? Style.btnFreezeOnHoverTop : Style.btnFreezeOnTop
-            face.bot = hov ? Style.btnFreezeOnHoverBot : Style.btnFreezeOnBot
-            face.edge = Style.btnFreezeOnEdge
-            face.sheen = 0.06
-            return face
-        }
-        face.top = press ? Style.btnNeutralPressTop
-                 : (hov ? Style.btnNeutralHoverTop : Style.btnNeutralTop)
-        face.bot = press ? Style.btnNeutralPressBot
-                 : (hov ? Style.btnNeutralHoverBot : Style.btnNeutralBot)
-        face.edge = hov && !press ? Style.btnEdgeHover : Style.btnEdge
-        face.sheen = press ? 0.02 : (hov ? 0.05 : 0.03)
-        return face
     }
 
     signal clicked()
     signal pressed()
     signal menuClicked()
 
-    implicitHeight: root._h
+    implicitHeight: root._metrics.h
     /// What its face asks for with its padding: the icon, the gap and the
     /// label (whole pixels: a fractional text width would leave an edge
     /// between pixels, half drawn, when the button is anchored by that edge).
     readonly property int contentWidth: Math.ceil(
-        root._pad * 2 + (root.hasIcon ? root._icon + (root.label.length ? 6 : 0) : 0)
+        root._metrics.pad * 2 + (root.hasIcon ? root._metrics.icon + (root.label.length ? 6 : 0) : 0)
         + labelText.implicitWidth)
     /// Laid out narrower than that (a transport beside a Preview): it closes
     /// its icon up to its label, rather than keep the gap while the label
@@ -220,8 +168,8 @@ Rectangle {
     implicitWidth: {
         const split = root.splitMenu ? root._splitW : 0
         if (root.iconOnly)
-            return Math.max(root._h, root.minWidth) + split
-        return Math.max(root._h, root.minWidth, root.contentWidth) + split
+            return Math.max(root._metrics.h, root.minWidth) + split
+        return Math.max(root._metrics.h, root.minWidth, root.contentWidth) + split
     }
 
     Accessible.role: Accessible.Button
@@ -291,11 +239,11 @@ Rectangle {
             layoutDirection: root.iconAfter ? Qt.RightToLeft : Qt.LeftToRight
             Image {
                 visible: root.hasIcon
-                width: root._icon
-                height: root._icon
+                width: root._metrics.icon
+                height: root._metrics.icon
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.iconSource
-                sourceSize: Qt.size(root._icon, root._icon)
+                sourceSize: Qt.size(root._metrics.icon, root._metrics.icon)
                 smooth: true
                 asynchronous: false
                 cache: true
@@ -306,7 +254,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.label
                 color: root.ink
-                font.pixelSize: root._font
+                font.pixelSize: root._metrics.font
                 font.bold: root._emphasis || root.size === "command"
             }
         }
