@@ -102,39 +102,37 @@ namespace fs = std::filesystem;
     return bytes;
 }
 
+std::string title_stem(std::string_view title, std::string_view extension)
+{
+    if (!extension.empty() && title.size() > extension.size()
+        && util::iequals(title.substr(title.size() - extension.size()), extension)) {
+        title.remove_suffix(extension.size());
+    }
+    return util::portable_file_name(title, "Untitled");
+}
+
+ExportProgress::ExportProgress(std::shared_ptr<std::atomic<bool>> cancelled,
+                               std::function<void(double)> post)
+    : cancelled_(std::move(cancelled))
+    , post_(std::move(post))
+{
+}
+
+void ExportProgress::report(double fraction) const
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (fraction < 1.0 && now - last_ < k_interval) {
+        return;
+    }
+    last_ = now;
+    post_(std::clamp(fraction, 0.0, 1.0));
+}
+
 namespace {
 
-/// Progress reaches the GUI thread at most this often.
-constexpr auto k_progress_interval = std::chrono::milliseconds(100);
 /// The part of an image export that is laying the slides out; painting and
 /// encoding them is the rest.
 constexpr double k_layout_share = 0.15;
-
-class QueuedProgress final : public ExportProgress {
-public:
-    QueuedProgress(std::shared_ptr<std::atomic<bool>> cancelled, std::function<void(double)> post)
-        : cancelled_(std::move(cancelled))
-        , post_(std::move(post))
-    {
-    }
-
-    [[nodiscard]] bool stopped() const override { return cancelled_->load(); }
-
-    void report(double fraction) const override
-    {
-        const auto now = std::chrono::steady_clock::now();
-        if (fraction < 1.0 && now - last_ < k_progress_interval) {
-            return;
-        }
-        last_ = now;
-        post_(std::clamp(fraction, 0.0, 1.0));
-    }
-
-private:
-    std::shared_ptr<std::atomic<bool>> cancelled_;
-    std::function<void(double)> post_;
-    mutable std::chrono::steady_clock::time_point last_{};
-};
 
 /// What ``dir`` already holds, by lower-case name, for ``unique_file_name``
 /// and ``place_at_free_name``: a first guess at the names taken.
@@ -560,18 +558,6 @@ struct MediaExportFolder {
     return total;
 }
 
-/// ``file``'s name in the export: its title, keeping the library file's
-/// extension (once, whether the title has it or not).
-[[nodiscard]] std::string media_file_stem(const MediaExportFile& file)
-{
-    std::string_view title = file.title;
-    if (!file.extension.empty() && title.size() > file.extension.size()
-        && util::iequals(title.substr(title.size() - file.extension.size()), file.extension)) {
-        title.remove_suffix(file.extension.size());
-    }
-    return util::portable_file_name(title, "Untitled");
-}
-
 class MediaCopier {
 public:
     MediaCopier(const ExportProgress& progress, std::uintmax_t total_bytes, ExportOutcome& out)
@@ -647,7 +633,7 @@ private:
         // Under the first name free when it is put there, whatever has
         // come into the folder while it copied.
         const auto name = util::place_at_free_name(
-            taken, media_file_stem(file), file.extension,
+            taken, title_stem(file.title, file.extension), file.extension,
             [&](const std::string& n) { return util::move_new_file_durably(staged, dir / n); });
         if (!name) {
             fs::remove(staged, ec);
@@ -770,7 +756,7 @@ qint64 ExportController::start(const fs::path& folder, Work work)
     ++pending_;
     emit progressChanged();
     pool_.start([this, id, work = std::move(work), cancelled = cancelled_]() {
-        const QueuedProgress progress(cancelled, [this](double fraction) {
+        const ExportProgress progress(cancelled, [this](double fraction) {
             QMetaObject::invokeMethod(
                 this, [this, fraction] { set_running_fraction(fraction); }, Qt::QueuedConnection);
         });
