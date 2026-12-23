@@ -58,7 +58,6 @@ QtObject {
     property var narrowOnRelease: null
 
     property bool marqueeActive: false
-    property bool marqueeAdditive: false
     property real marqueeX1: 0
     property real marqueeY1: 0
     property real marqueeX2: 0
@@ -290,7 +289,6 @@ QtObject {
             return
         const p = item.mapToItem(sel.view.contentItem, x, y)
         sel.narrowOnRelease = null
-        sel.marqueeAdditive = additive
         sel.marqueeBase = additive ? sel.keys.slice() : []
         sel.marqueeX1 = p.x
         sel.marqueeY1 = p.y
@@ -323,6 +321,5 @@ QtObject {
 
     function endMarquee() {
         sel.marqueeActive = false
-        sel.marqueeAdditive = false
     }
 }

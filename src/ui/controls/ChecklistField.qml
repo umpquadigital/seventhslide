@@ -12,8 +12,6 @@ DropdownField {
     id: field
     property var model: []
     property var checkedIds: []
-    /// What the field says when nothing is ticked.
-    property string noneText: qsTr("Nothing")
     /// How many of ``model`` are ticked.
     readonly property int checkedCount: (field.model || []).filter(m => field.isChecked(m.id)).length
     /// What it says when more than three are ticked, counting
@@ -38,7 +36,7 @@ DropdownField {
     }
 
     readonly property string _said: field.summary()
-    text: field._said.length ? field._said : field.noneText
+    text: field._said.length ? field._said : qsTr("Nothing")
     placeholder: !field._said.length
     open: menu.visible
     onClicked: menu.toggle()

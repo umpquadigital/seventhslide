@@ -14,10 +14,9 @@ QtObject {
     /// The list's rows, and their pitch while they are equal.
     property int count: 0
     property real rowHeight: Style.listRowH
-    property real rowGap: 0
     /// The list, for rows that differ in height: the slot under the pointer
     /// is the view's (Reorder.slotInView), and ``follow``'s ``y`` is in its
-    /// content. Null for equal rows (``rowHeight``, ``rowGap``).
+    /// content. Null for equal rows (``rowHeight``).
     property ListView view: null
 
     /// The row pressed, or -1.
@@ -57,7 +56,7 @@ QtObject {
     function follow(y, item, itemX, itemY) {
         drag.insertBefore = drag.view
                 ? Reorder.slotInView(drag.view, y)
-                : Reorder.slotByPitch(drag.count, drag.rowHeight, drag.rowGap, y)
+                : Reorder.slotByPitch(drag.count, drag.rowHeight, 0, y)
         drag.ghostMoved(item, itemX, itemY)
     }
 

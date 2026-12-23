@@ -26,7 +26,6 @@ FocusScope {
     property bool open: false
     /// Over the whole window it is in; off, over the item it is in.
     property bool coverWindow: true
-    property color scrimTint: Style.sheetScrim
     /// Where the keys go on closing when what held them before is gone.
     property Item returnFocusTo: null
     /// The discard confirm's objectName, for tests, and its words.
@@ -100,7 +99,7 @@ FocusScope {
 
     ModalScrim {
         anchors.fill: parent
-        tint: modal.scrimTint
+        tint: Style.sheetScrim
         onClicked: modal.cancel()
     }
 

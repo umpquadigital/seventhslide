@@ -12,7 +12,6 @@ Row {
     property var arrival: ({})
     /// Widest the mark may be: the words are cut short to fit.
     property real maxWidth: 1e6
-    property color ink: Style.textMuted
 
     readonly property string arrivalState: mark.arrival && mark.arrival.state ? String(mark.arrival.state) : ""
     readonly property bool missing: mark.arrivalState === "missing"
@@ -32,7 +31,7 @@ Row {
         text: mark.arrival && mark.arrival.text ? String(mark.arrival.text) : ""
         // It may hold another computer's name.
         textFormat: Text.PlainText
-        color: mark.missing ? Style.textDanger : mark.ink
+        color: mark.missing ? Style.textDanger : Style.textMuted
         font.pixelSize: Style.fontCaption
         elide: Text.ElideRight
     }

@@ -48,7 +48,6 @@ FocusScope {
 
     // The toolbar buttons this tab shows.
     property bool offersCreate: false
-    property string createIcon: "plus"
     /// Ways to create, as ``[{id, label, icon}]``; ``createChosen(id)`` runs
     /// the one picked. The create button runs the only one at once, and
     /// opens a menu of them otherwise.

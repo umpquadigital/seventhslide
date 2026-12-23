@@ -17,7 +17,6 @@ Rectangle {
     property bool dropAbove: false
     property bool dropBelow: false
     property bool lifted: false
-    property bool ruleAbove: !row.Positioner.isFirstItem
     readonly property bool hovered: area.containsMouse
     signal clicked()
     signal doubleClicked()
@@ -56,7 +55,7 @@ Rectangle {
         anchors.top: parent.top
         height: 1
         color: Style.groupRule
-        visible: row.ruleAbove
+        visible: !row.Positioner.isFirstItem
     }
     Rectangle {
         visible: row.dropAbove || row.dropBelow

@@ -22,7 +22,6 @@ Rectangle {
     id: row
     property string title: ""
     property string code: ""
-    property color codeInk: Style.chipVerseInk
     property string subtitle: ""
     /// Lines the second line may take: 1 elides, 0 shows it all, wrapped.
     property int subtitleLines: 1
@@ -114,7 +113,7 @@ Rectangle {
                     id: codeLabel
                     visible: row.code.length > 0
                     text: row.code
-                    color: row.codeInk
+                    color: Style.chipVerseInk
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold
                     textFormat: Text.PlainText

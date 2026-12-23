@@ -9,14 +9,12 @@ Canvas {
     property real value: 0
     property real lineWidth: 2
     property color track: Style.controlEdge
-    property color fill: Style.focusEdge
 
     implicitWidth: 13
     implicitHeight: 13
 
     onValueChanged: ring.requestPaint()
     onTrackChanged: ring.requestPaint()
-    onFillChanged: ring.requestPaint()
     onWidthChanged: ring.requestPaint()
     onHeightChanged: ring.requestPaint()
 
@@ -36,7 +34,7 @@ Canvas {
         const v = Math.max(0, Math.min(1, ring.value))
         if (v <= 0)
             return
-        ctx.strokeStyle = ring.fill
+        ctx.strokeStyle = Style.focusEdge
         ctx.beginPath()
         ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * v)
         ctx.stroke()

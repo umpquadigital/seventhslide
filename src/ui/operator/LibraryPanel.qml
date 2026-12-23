@@ -215,7 +215,7 @@ Item {
                         id: createButton
                         hint: qsTr("New")
                         visible: root.activeTab.offersCreate
-                        icon: root.activeTab.createIcon
+                        icon: "plus"
                         enabled: root.sessionReady
                         onClicked: {
                             const choices = root.activeTab.createChoices

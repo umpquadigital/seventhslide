@@ -11,7 +11,6 @@ OptionField {
     id: field
 
     property OutputListModel outputs: null
-    property string allLabel: qsTr("All outputs")
 
     value: ""
     options: field._options
@@ -19,7 +18,7 @@ OptionField {
     property var _options: []
 
     function _rebuild() {
-        const options = [{ value: "", label: field.allLabel }]
+        const options = [{ value: "", label: qsTr("All outputs") }]
         const model = field.outputs
         for (let i = 0; model && i < model.rowCount(); ++i) {
             const ix = model.index(i, 0)
@@ -33,7 +32,6 @@ OptionField {
 
     Component.onCompleted: field._rebuild()
     onOutputsChanged: field._rebuild()
-    onAllLabelChanged: field._rebuild()
 
     Connections {
         target: field.outputs
