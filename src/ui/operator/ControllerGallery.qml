@@ -185,7 +185,6 @@ GridView {
         height: galleryView.cellHeight
 
         Rectangle {
-            id: thumb
             objectName: "wellThumb"
             // Pull each column left by what the gutter took from the cells before it.
             x: galleryView.gap / 2 + (cell.index % galleryView.columnCount)

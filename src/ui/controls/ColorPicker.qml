@@ -306,7 +306,6 @@ Item {
                         }
 
                         Item {
-                            id: hueBar
                             width: parent.width
                             height: 14
 
@@ -333,7 +332,6 @@ Item {
 
                         // Opacity: from clear to the colour itself.
                         Item {
-                            id: opacityBar
                             visible: root.alpha
                             width: parent.width
                             height: 14

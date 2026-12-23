@@ -54,7 +54,6 @@ Row {
     spacing: 8
 
     Shortcut {
-        id: saveKey
         // Every binding the platform gives Save (macOS has more than one).
         sequences: footer.saveKeyScope ? [StandardKey.Save] : []
         context: Qt.WindowShortcut

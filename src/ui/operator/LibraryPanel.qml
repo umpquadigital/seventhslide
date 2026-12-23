@@ -180,7 +180,6 @@ Item {
 
         // The tab's tools, then its search, flat on the panel.
         Rectangle {
-            id: toolbar
             Layout.fillWidth: true
             Layout.preferredHeight: 8 + Style.controlH + 6 + Style.controlH + 8
             color: Style.panelBg

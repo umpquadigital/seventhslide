@@ -622,7 +622,6 @@ Rectangle {
         spacing: 0
 
         ServiceToolbar {
-            id: svcToolbar
             panel: root
             stackMenu: stackMenu
         }

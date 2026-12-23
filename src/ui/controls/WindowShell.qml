@@ -171,7 +171,6 @@ Rectangle {
         spacing: 0
 
         Rectangle {
-            id: titleBar
             Layout.fillWidth: true
             Layout.preferredHeight: Style.windowBarH
             color: Style.windowBar
@@ -201,7 +200,6 @@ Rectangle {
             spacing: 0
 
             Rectangle {
-                id: rail
                 visible: shell.pages.length > 0
                 Layout.preferredWidth: Style.windowRailW
                 Layout.fillHeight: true
@@ -262,7 +260,6 @@ Rectangle {
         }
 
         Rectangle {
-            id: footerBar
             Layout.fillWidth: true
             Layout.preferredHeight: Style.windowBarH
             color: Style.windowBar

@@ -445,7 +445,6 @@ Window {
     // A library that will not open leaves every action disabled. Say why, so it
     // does not read as "my songs are gone".
     AppDialog {
-        id: databaseErrorDialog
         // With the library list refused there is no library to name.
         title: root.session && !root.session.libraries.activeId
                ? qsTr("Could not read the library list") : qsTr("Could not open the library")
