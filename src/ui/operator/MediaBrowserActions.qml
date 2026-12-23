@@ -152,30 +152,27 @@ MediaBrowserEntries {
             return
         const exporter = root.session.exporter
         const folders = root.keysInListOrder("folder").map(Number)
-        if (id === "images" && root.isFreeform) {
+        if (root.isFreeform) {
             const items = root.keysInListOrder("item").map(Number)
             const single = items.length === 1 && !folders.length
             const oneFolder = !items.length && folders.length === 1
-            const name = (single && root.itemName(items[0]))
-                         || (oneFolder && root.folderName(folders[0])) || qsTr("Freeform")
-            const subject = single || oneFolder ? name
-                            : !folders.length ? qsTr("%n item(s)", "", items.length)
-                            : !items.length ? qsTr("%n folder(s)", "", folders.length)
-                            : qsTr("%1 and %2").arg(qsTr("%n item(s)", "", items.length))
-                                               .arg(qsTr("%n folder(s)", "", folders.length))
-            root.exportImages(subject, qsTr("Freeform"), name, (outputId, file) =>
-                              exporter.exportFreeformImages(items, folders, outputId, file))
-        } else if (id === "file" && root.isFreeform) {
-            const items = root.keysInListOrder("item").map(Number)
-            const single = items.length === 1 && !folders.length
-            const oneFolder = !items.length && folders.length === 1
-            const name = (single && root.itemName(items[0]))
-                         || (oneFolder && root.folderName(folders[0])) || qsTr("Freeform")
-            const suffix = exporter.freeformFileExtension(items.length, folders.length > 0)
-            const filter = qsTr("Freeform files (*%1)").arg(suffix)
-            root.exportToFile(qsTr("Export as a Freeform file"), filter, suffix.slice(1),
-                              exporter.suggestedFileWith(name, suffix),
-                              file => exporter.exportFreeformFile(items, folders, file))
+            const name = (single && root.entryName("file", items[0]))
+                         || (oneFolder && root.entryName("folder", folders[0])) || qsTr("Freeform")
+            if (id === "images") {
+                const subject = single || oneFolder ? name
+                                : !folders.length ? qsTr("%n item(s)", "", items.length)
+                                : !items.length ? qsTr("%n folder(s)", "", folders.length)
+                                : qsTr("%1 and %2").arg(qsTr("%n item(s)", "", items.length))
+                                                   .arg(qsTr("%n folder(s)", "", folders.length))
+                root.exportImages(subject, qsTr("Freeform"), name, (outputId, file) =>
+                                  exporter.exportFreeformImages(items, folders, outputId, file))
+            } else if (id === "file") {
+                const suffix = exporter.freeformFileExtension(items.length, folders.length > 0)
+                const filter = qsTr("Freeform files (*%1)").arg(suffix)
+                root.exportToFile(qsTr("Export as a Freeform file"), filter, suffix.slice(1),
+                                  exporter.suggestedFileWith(name, suffix),
+                                  file => exporter.exportFreeformFile(items, folders, file))
+            }
         } else if (id === "files" && !root.isItemLibrary) {
             const files = root.keysInListOrder("file")
             root.exportToFolder(qsTr("Export to a folder"), folder =>
@@ -272,7 +269,7 @@ MediaBrowserEntries {
             return
         root.renameLockedExt = ""
         folderNameMode = "rename"
-        folderNameDialog.ask(root.folderName(root.selectedFolderId) || qsTr("Folder"))
+        folderNameDialog.ask(root.entryName("folder", root.selectedFolderId) || qsTr("Folder"))
     }
 
     function displayNameForFile(filename) {
