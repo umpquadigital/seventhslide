@@ -30,10 +30,7 @@ model::FreeformItem item_from_row(QSqlQuery& q)
     }
     item.sort_order = q.value(3).toLongLong();
     item.tags = json::strings_in(parse_json_text(q.value(4).toString(), nlohmann::json::array()));
-    item.document = parse_json_text(q.value(5).toString(), nlohmann::json::object());
-    if (!item.document.is_object()) {
-        item.document = nlohmann::json::object();
-    }
+    item.document = parse_json_object(q.value(5).toString());
     item.thumb_output_id = q.value(6).toString().toStdString();
     item.thumb_key = q.value(7).toString().toStdString();
     item.uid = q.value(8).toString().toStdString();

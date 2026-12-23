@@ -27,10 +27,7 @@ model::ServiceItem item_from_row(QSqlQuery& q)
     item.item_id = q.value(0).toLongLong();
     item.order_num = q.value(1).toLongLong();
     item.item_type = q.value(2).toString().toStdString();
-    item.data = parse_json_text(q.value(3).toString(), nlohmann::json::object());
-    if (!item.data.is_object()) {
-        item.data = nlohmann::json::object();
-    }
+    item.data = parse_json_object(q.value(3).toString());
     return item;
 }
 
@@ -48,10 +45,7 @@ model::Service service_from_row(QSqlQuery& q)
     model::Service s;
     s.id = q.value(0).toLongLong();
     s.name = q.value(1).toString().toStdString();
-    s.theme_map = parse_json_text(q.value(2).toString(), nlohmann::json::object());
-    if (!s.theme_map.is_object()) {
-        s.theme_map = nlohmann::json::object();
-    }
+    s.theme_map = parse_json_object(q.value(2).toString());
     const auto tags = parse_json_text(q.value(3).toString(), nlohmann::json::array());
     s.tags = model::normalize_service_tags(json::strings_in(tags));
     s.created_at = q.value(4).toString().toStdString();

@@ -31,6 +31,16 @@ namespace seventhslide::db {
     return parse_json_text(text.toStdString(), std::move(fallback));
 }
 
+/// The JSON object a column holds; an empty one when it holds anything else.
+[[nodiscard]] inline nlohmann::json parse_json_object(const QString& text)
+{
+    auto parsed = parse_json_text(text, nlohmann::json::object());
+    if (!parsed.is_object()) {
+        parsed = nlohmann::json::object();
+    }
+    return parsed;
+}
+
 [[nodiscard]] inline QString json_to_qstring(const nlohmann::json& j)
 {
     return QString::fromStdString(j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));

@@ -96,10 +96,7 @@ void read_stacks(const QVariant& stacks_text,
     e.id = q.value(0).toLongLong();
     e.uid = q.value(1).toString().toStdString();
     e.item_type = q.value(2).toString().toStdString();
-    e.data = parse_json_text(q.value(3).toString(), nlohmann::json::object());
-    if (!e.data.is_object()) {
-        e.data = nlohmann::json::object();
-    }
+    e.data = parse_json_object(q.value(3).toString());
     e.starts_at = q.value(4).toString().toStdString();
     e.ends_at = q.value(5).toString().toStdString();
     e.speed_ms = q.value(6).toLongLong();

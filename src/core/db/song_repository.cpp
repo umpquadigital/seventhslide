@@ -110,10 +110,7 @@ model::Song song_from_query(QSqlQuery& q)
     song.authors = model::authors_from_json(parse_json_text(next(), nlohmann::json::array()));
     song.songbooks =
         model::songbooks_from_json(parse_json_text(next(), nlohmann::json::array()));
-    song.theme_map = parse_json_text(next(), nlohmann::json::object());
-    if (!song.theme_map.is_object()) {
-        song.theme_map = nlohmann::json::object();
-    }
+    song.theme_map = parse_json_object(next());
     song.copyright = next().toStdString();
     song.ccli_song_number = next().toStdString();
     song.show_copyright = q.value(at++).toInt() != 0;
