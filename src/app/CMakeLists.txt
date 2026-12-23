@@ -411,32 +411,19 @@ else()
     message(WARNING "App icon not found at ${SEVENTHSLIDE_ICON_PNG}")
 endif()
 
-target_include_directories(seventhslide
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
+# applib passes on core, render, remote, the Qt modules it is built on, and
+# its headers.
 target_link_libraries(seventhslide
     PRIVATE
         SeventhSlide::applib
         SeventhSlide::server
         SeventhSlide::signage
-        SeventhSlide::core
-        SeventhSlide::render
-        SeventhSlide::remote
         SeventhSlide::ui
         seventhslide_uiplugin
         seventhslide_applibplugin
         seventhslide_signageplugin
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Qml
-        Qt6::Quick
         Qt6::QuickLayouts
         Qt6::QuickDialogs2
-        Qt6::Sql
-        Qt6::Network
-        Qt6::Svg
 )
 target_link_libraries(seventhslide PRIVATE seventhslide_warnings)
 
