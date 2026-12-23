@@ -29,6 +29,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // MPV_EVENT_START_FILE / END_FILE carry the playlist entry they are about.
@@ -104,14 +105,15 @@ struct State {
     bool idle = true;
 };
 
+/// What a property is set to: a flag (0 or 1, as mpv reads one), a number or
+/// a text.
+using Value = std::variant<int, double, std::string>;
+
 /// A change for mpv: a property to set, or a command.
 struct Request {
     std::uint64_t id = 0;
     std::string property;  // empty for a command
-    mpv_format format = MPV_FORMAT_NONE;
-    int flag = 0;
-    double real = 0.0;
-    std::string text;
+    Value value;
     std::vector<std::string> command;
 };
 
@@ -545,40 +547,22 @@ struct MpvMediaPlayer::Impl {
     /// Set ``property`` in mpv, after every change asked for before it. One
     /// not sent yet takes the new value instead (lip sync sets the speed
     /// every tick). Returns the request's number.
-    std::uint64_t set(const char* property, mpv_format format, int flag, double real,
-                      std::string text = {})
+    std::uint64_t set(const char* property, Value value)
     {
         for (auto& waiting : requests) {
             if (waiting.property == property) {
-                waiting.flag = flag;
-                waiting.real = real;
-                waiting.text = std::move(text);
+                waiting.value = std::move(value);
                 return waiting.id;
             }
         }
         Request r;
         r.id = next_request++;
         r.property = property;
-        r.format = format;
-        r.flag = flag;
-        r.real = real;
-        r.text = std::move(text);
+        r.value = std::move(value);
         const auto id = r.id;
         requests.push_back(std::move(r));
         send_next();
         return id;
-    }
-    std::uint64_t set_flag(const char* property, bool on)
-    {
-        return set(property, MPV_FORMAT_FLAG, on ? 1 : 0, 0.0);
-    }
-    std::uint64_t set_double(const char* property, double value)
-    {
-        return set(property, MPV_FORMAT_DOUBLE, 0, value);
-    }
-    std::uint64_t set_string(const char* property, std::string value)
-    {
-        return set(property, MPV_FORMAT_STRING, 0, 0.0, std::move(value));
     }
 
     /// Run a command in mpv, after every change asked for before it.
@@ -608,13 +592,13 @@ struct MpvMediaPlayer::Impl {
                 }
                 argv.push_back(nullptr);
                 error = mpv_command_async(mpv, r.id, argv.data());
-            } else if (r.format == MPV_FORMAT_FLAG) {
-                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), r.format, &r.flag);
-            } else if (r.format == MPV_FORMAT_DOUBLE) {
-                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), r.format, &r.real);
+            } else if (auto* flag = std::get_if<int>(&r.value)) {
+                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), MPV_FORMAT_FLAG, flag);
+            } else if (auto* real = std::get_if<double>(&r.value)) {
+                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), MPV_FORMAT_DOUBLE, real);
             } else {
-                const char* text = r.text.c_str();
-                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), r.format, &text);
+                const char* text = std::get<std::string>(r.value).c_str();
+                error = mpv_set_property_async(mpv, r.id, r.property.c_str(), MPV_FORMAT_STRING, &text);
             }
             if (error < 0) {
                 answered(r.id, error, nullptr);
@@ -708,8 +692,24 @@ struct MpvMediaPlayer::Impl {
         Request r;
         r.id = next_request++;
         r.property = "start";
-        r.format = MPV_FORMAT_STRING;
+        r.value = std::string{};
         return &*requests.insert(load, std::move(r));
+    }
+
+    /// Go to ``position_sec``, 0 or more, which stands until mpv plays from
+    /// there.
+    void seek_to(double position_sec)
+    {
+        if (auto* start = waiting_start()) {
+            // mpv takes no seek until the file has started: the place it starts
+            // at moves instead, and the load's own start is what the clock waits for.
+            start_set = position_sec > 0.0;
+            start->value = start_set ? seconds_text(position_sec) : "none";
+        } else {
+            expect_restart(set("time-pos", position_sec));
+        }
+        state.time_pos = position_sec;
+        state.eof = false;
     }
 
     /// Forget what was asked about the file: a core still being made has
@@ -842,7 +842,7 @@ struct MpvMediaPlayer::Impl {
                 if (start_set && load_answered) {
                     // The file has started where it was asked to.
                     start_set = false;
-                    (void)set_string("start", "none");
+                    (void)set("start", "none");
                 }
                 if (restarting && restart_begun) {
                     restarted();
@@ -1049,11 +1049,11 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     // on its own nor shows a frame from elsewhere; then the file. All
     // answered later: this returns at once. A play asked for before the
     // pause has gone takes its place, and the file opens playing.
-    (void)impl_->set_flag("pause", true);
-    (void)impl_->set_string("loop-file", loop ? "inf" : "no");
+    (void)impl_->set("pause", 1);
+    (void)impl_->set("loop-file", loop ? "inf" : "no");
     impl_->start_set = start_sec > 0.0;
     impl_->load_answered = false;
-    (void)impl_->set_string("start", impl_->start_set ? seconds_text(start_sec) : "none");
+    (void)impl_->set("start", impl_->start_set ? seconds_text(start_sec) : "none");
     impl_->load_request = impl_->run({"loadfile", impl_->path, "replace"});
     impl_->expect_restart(impl_->load_request);
     impl_->has = true;
@@ -1070,7 +1070,7 @@ void MpvMediaPlayer::play()
     if (impl_->state.paused) {
         impl_->await_motion();
     }
-    (void)impl_->set_flag("pause", false);
+    (void)impl_->set("pause", 0);
     impl_->state.paused = false;
 }
 
@@ -1081,7 +1081,7 @@ void MpvMediaPlayer::pause()
         return;
     }
     impl_->pump_events();
-    (void)impl_->set_flag("pause", true);
+    (void)impl_->set("pause", 1);
     impl_->state.paused = true;
 }
 
@@ -1091,20 +1091,8 @@ void MpvMediaPlayer::seek(double position_sec)
     if (!impl_->has) {
         return;
     }
-    if (position_sec < 0.0) {
-        position_sec = 0.0;
-    }
     impl_->pump_events();
-    if (auto* start = impl_->waiting_start()) {
-        // mpv takes no seek until the file has started: the place it starts
-        // at moves instead, and the load's own start is what the clock waits for.
-        impl_->start_set = position_sec > 0.0;
-        start->text = impl_->start_set ? seconds_text(position_sec) : "none";
-    } else {
-        impl_->expect_restart(impl_->set_double("time-pos", position_sec));
-    }
-    impl_->state.time_pos = position_sec;
-    impl_->state.eof = false;
+    impl_->seek_to(position_sec < 0.0 ? 0.0 : position_sec);
 }
 
 void MpvMediaPlayer::restart()
@@ -1114,17 +1102,9 @@ void MpvMediaPlayer::restart()
         return;
     }
     impl_->pump_events();
-    if (auto* start = impl_->waiting_start()) {
-        // As seek: the file is to start at its start.
-        impl_->start_set = false;
-        start->text = "none";
-    } else {
-        impl_->expect_restart(impl_->set_double("time-pos", 0.0));
-    }
-    (void)impl_->set_flag("pause", false);
-    impl_->state.time_pos = 0.0;
+    impl_->seek_to(0.0);
+    (void)impl_->set("pause", 0);
     impl_->state.paused = false;
-    impl_->state.eof = false;
 }
 
 void MpvMediaPlayer::unload()
@@ -1216,7 +1196,7 @@ void MpvMediaPlayer::set_speed(double speed)
         return;
     }
     impl_->pump_events();
-    (void)impl_->set_double("speed", speed);
+    (void)impl_->set("speed", speed);
 }
 
 QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
