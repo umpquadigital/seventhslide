@@ -295,7 +295,7 @@ void extend_follow_across_theme_segments(
         }
         const bool has_overlay = gi < overlays.size() && !overlays[gi].empty();
         if (gi < slide_themes.size()
-            && build::should_show_title_upcoming(true, *slide_themes[gi], has_overlay)) {
+            && build::should_show_title_upcoming(*slide_themes[gi], has_overlay)) {
             (void)build::show_upcoming_on_title(layout, gi,
                                                 slide_themes[gi]->behavior.active_lines_only);
         }

@@ -28,7 +28,6 @@ namespace seventhslide::build {
  * overlay of its own (follow-lines + ``title_slide_show_lines``).
  */
 [[nodiscard]] bool should_show_title_upcoming(
-    bool title_mode_active,
     const theme::ResolvedTheme& theme,
     bool this_output_has_overlay) noexcept;
 

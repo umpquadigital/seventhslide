@@ -53,13 +53,13 @@ TEST_CASE("title slide policy helpers", "[layout][title]")
     seventhslide::theme::ResolvedTheme theme;
     theme.behavior.follow_lines = 2;
     theme.behavior.title_slide_show_lines = true;
-    REQUIRE(should_show_title_upcoming(true, theme, false));
-    REQUIRE_FALSE(should_show_title_upcoming(true, theme, true));
+    REQUIRE(should_show_title_upcoming(theme, false));
+    REQUIRE_FALSE(should_show_title_upcoming(theme, true));
     theme.behavior.follow_lines = 0;
-    REQUIRE_FALSE(should_show_title_upcoming(true, theme, false));
+    REQUIRE_FALSE(should_show_title_upcoming(theme, false));
     theme.behavior.follow_lines = 2;
     theme.behavior.title_slide_show_lines = false;
-    REQUIRE_FALSE(should_show_title_upcoming(true, theme, false));
+    REQUIRE_FALSE(should_show_title_upcoming(theme, false));
 }
 
 TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
