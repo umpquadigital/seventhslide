@@ -87,47 +87,43 @@ export async function liveBibleSearch() {
   bible.verses = [];
   bible.selected = 0;
   if (bible.current.id < 0) {
-    if (gen === bibleSearchGen) renderLibrary();
+    renderLibrary();
     return;
   }
   const reference = bible.search;
   if (!reference.trim()) {
     bible.suggestions = [];
-    if (gen === bibleSearchGen) renderLibrary();
+    renderLibrary();
     return;
   }
-  try {
-    const ack = await send('resolveBibleRef', {
-      reference, bibleId: bible.current.id,
-    });
-    if (gen !== bibleSearchGen) return;
-    const data = (ack && ack.data) || {};
-    if (data.success) {
-      bible.resolved = true;
-      bible.current.book = data.book;
-      bible.current.chapter = data.chapter;
-      bible.verses = data.verses || [];
-      bible.selected = 0;
-      bible.suggestions = [];
-      closeBibleSuggest();
-      renderLibrary();
-      return;
-    }
-    await refreshBibleSuggestions();
-    if (gen !== bibleSearchGen) return;
-    // Books to choose from answer a reference still being typed; without
-    // them, say why it found nothing (or why it was not looked up).
-    if (!bible.suggestions.length) bible.reason = data.message || ack.error || '';
+  const ack = await send('resolveBibleRef', {
+    reference, bibleId: bible.current.id,
+  });
+  if (gen !== bibleSearchGen) return;
+  const data = ack.data || {};
+  if (data.success) {
+    bible.resolved = true;
+    bible.current.book = data.book;
+    bible.current.chapter = data.chapter;
+    bible.verses = data.verses || [];
+    bible.selected = 0;
+    bible.suggestions = [];
+    closeBibleSuggest();
     renderLibrary();
-  } catch {
-    if (gen === bibleSearchGen) renderLibrary();
+    return;
   }
+  await refreshBibleSuggestions();
+  if (gen !== bibleSearchGen) return;
+  // Books to choose from answer a reference still being typed; without
+  // them, say why it found nothing (or why it was not looked up).
+  if (!bible.suggestions.length) bible.reason = data.message || ack.error || '';
+  renderLibrary();
 }
 
 /** The books to offer for ``reference`` as typed; [] for none. */
 async function bibleBooksFor(reference) {
   const ack = await send('suggestBibleBooks', { reference, bibleId: bible.current.id });
-  return (ack && ack.data && ack.data.books) || [];
+  return (ack.data && ack.data.books) || [];
 }
 
 async function refreshBibleSuggestions() {
@@ -136,16 +132,11 @@ async function refreshBibleSuggestions() {
     closeBibleSuggest();
     return;
   }
-  try {
-    const reference = bible.search;
-    bible.suggestions = await bibleBooksFor(reference);
-    bible.suggestedFor = reference;
-    bible.suggestIndex = 0;
-    renderBibleSuggest();
-  } catch {
-    bible.suggestions = [];
-    closeBibleSuggest();
-  }
+  const reference = bible.search;
+  bible.suggestions = await bibleBooksFor(reference);
+  bible.suggestedFor = reference;
+  bible.suggestIndex = 0;
+  renderBibleSuggest();
 }
 
 function renderBibleSuggest() {
@@ -178,7 +169,6 @@ function renderBibleSuggest() {
 }
 
 async function acceptBibleSuggestion(book) {
-  if (!book) return;
   let picked = book;
   // Typed on since the books came: the book goes into the reference as it
   // reads now, asked again until nothing more is typed while asking. A
@@ -186,12 +176,7 @@ async function acceptBibleSuggestion(book) {
   // stays as it is.
   while (picked && bible.suggestedFor !== bible.search) {
     const reference = bible.search;
-    let books;
-    try {
-      books = await bibleBooksFor(reference);
-    } catch {
-      return;
-    }
+    const books = await bibleBooksFor(reference);
     bible.suggestedFor = reference;
     picked = books.find((b) => b.name === book.name);
   }
@@ -209,7 +194,6 @@ async function acceptBibleSuggestion(book) {
 
 export function closeBibleSuggest() {
   const box = $('bibleSuggest');
-  if (!box) return;
   box.hidden = true;
   box.classList.remove('open');
   box.textContent = '';
@@ -238,17 +222,13 @@ export function closeBibleMenu() {
 
 function pickBible(id, name) {
   bible.current = { id, name, book: '', chapter: 0 };
-  bible.verses = [];
-  bible.selected = 0;
-  bible.resolved = false;
   syncLibToolbar();
   liveBibleSearch();
 }
 
 async function quickBibleSearch() {
   if (bible.suggestions.length) {
-    const i = Math.max(0, Math.min(bible.suggestIndex, bible.suggestions.length - 1));
-    acceptBibleSuggestion(bible.suggestions[i]);
+    acceptBibleSuggestion(bible.suggestions[bible.suggestIndex]);
     return;
   }
   if (!bible.resolved) await liveBibleSearch();
@@ -281,8 +261,7 @@ export function wireBible() {
       renderBibleSuggest();
     } else if (e.key === 'Tab' && bible.suggestions.length) {
       e.preventDefault();
-      const i = Math.max(0, Math.min(bible.suggestIndex, bible.suggestions.length - 1));
-      acceptBibleSuggestion(bible.suggestions[i]);
+      acceptBibleSuggestion(bible.suggestions[bible.suggestIndex]);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       quickBibleSearch();
