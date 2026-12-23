@@ -395,9 +395,12 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     // A start typed as Service Settings' date is: today, at nine, until
     // changed; February 30 is no date, and a time left out is asked for. A
     // start gone by, so Run schedule plays it below.
-    REQUIRE(QMetaObject::invokeMethod(settings, "setWhen", Q_ARG(QVariant, true),
-                                      Q_ARG(QVariant, true)));
-    CHECK(settings->property("draftStartsAt").toString().endsWith(QStringLiteral("T09:00:00")));
+    auto* starts = settings->property("starts").value<QObject*>();
+    REQUIRE(starts != nullptr);
+    QVariant today;
+    REQUIRE(QMetaObject::invokeMethod(settings, "today", Q_RETURN_ARG(QVariant, today)));
+    REQUIRE(QMetaObject::invokeMethod(starts, "choose", Q_ARG(QVariant, true), Q_ARG(QVariant, today)));
+    CHECK(starts->property("at").toString().endsWith(QStringLiteral("T09:00:00")));
     // Its day, month and year fields show.
     const auto visible_named = [&](const char* name) {
         for (QQuickItem* item :
@@ -410,17 +413,17 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     };
     CHECK(visible_named("entryStartsD"));
     CHECK(visible_named("entryStartsY"));
-    settings->setProperty("startsDay", QStringLiteral("30"));
-    settings->setProperty("startsMonth", QStringLiteral("02"));
-    settings->setProperty("startsYear", QStringLiteral("20"));
-    CHECK(settings->property("draftStartsAt").isNull());
+    starts->setProperty("day", QStringLiteral("30"));
+    starts->setProperty("month", QStringLiteral("02"));
+    starts->setProperty("year", QStringLiteral("20"));
+    CHECK(starts->property("at").isNull());
     CHECK(settings->property("refusal").toString().contains(QStringLiteral("is not a date")));
-    settings->setProperty("startsDay", QStringLiteral("1"));
-    settings->setProperty("startsMonth", QStringLiteral("12"));
-    settings->setProperty("startsTime", QString());
+    starts->setProperty("day", QStringLiteral("1"));
+    starts->setProperty("month", QStringLiteral("12"));
+    starts->setProperty("time", QString());
     CHECK(settings->property("refusal").toString().startsWith(QStringLiteral("Say what time it starts")));
-    settings->setProperty("startsTime", QStringLiteral("7:30 pm"));
-    CHECK(settings->property("draftStartsAt").toString() == QStringLiteral("2020-12-01T19:30:00"));
+    starts->setProperty("time", QStringLiteral("7:30 pm"));
+    CHECK(starts->property("at").toString() == QStringLiteral("2020-12-01T19:30:00"));
     CHECK(settings->property("refusal").toString().isEmpty());
     call(settings, "save");
     CHECK_FALSE(settings->property("open").toBool());
