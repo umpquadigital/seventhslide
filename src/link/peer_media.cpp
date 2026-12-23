@@ -1,6 +1,7 @@
-// Peer: media shared between connections. How good a way this one is, a
-// file handed over to a better one, what each end says is on its way, and
-// what came of a file coming in (``MediaIn``).
+// Peer: media shared between connections. What this one may be asked for and
+// how good a way it is, the files the link gives it to fetch or takes from it,
+// what each end says is on its way, and what came of a file coming in
+// (``MediaIn``).
 
 #include "seventhslide/link/peer.hpp"
 
@@ -35,7 +36,7 @@ std::set<std::string> Peer::media_coming(const std::string& library) const
     }
     if (const auto owed = shared_.owed_media.find(library); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!lacks(library, st->second, item("media", path))) {
+            if (!said_missing(library, path)) {
                 out.insert(path);
             }
         }
@@ -55,8 +56,8 @@ std::set<std::string> Peer::media_going(const std::string& library) const
 
 bool Peer::said_missing(const std::string& library, const std::string& path) const
 {
-    const auto st = state_.find(library);
-    return st != state_.end() && lacks(library, st->second, item("media", path));
+    constexpr auto lacks = FetchTable::flag(FetchTable::Said::Missing) | FetchTable::flag(FetchTable::Said::Refused);
+    return (fetches_.said(library, this, item("media", path)) & lacks) != 0;
 }
 
 std::int64_t Peer::library_size(const std::string& library) const
@@ -79,124 +80,113 @@ Route Peer::route() const
 
 void Peer::measure(double seconds)
 {
-    // Bytes came, so they were due; none came while some were, and that counts
-    // as slow. Nothing due counts for nothing.
-    const bool expecting = media_bytes_in_ > 0 || (!closed_ && !halted() && media_in_.expecting());
-    in_rate_.sample(std::exchange(media_bytes_in_, 0), seconds, expecting);
+    in_rate_.sample(std::exchange(media_bytes_in_, 0), seconds, !closed_ && !halted() && media_in_.expecting());
 }
 
-bool Peer::could_take(const std::string& library, const db::MediaDigest& file) const
+std::optional<MediaSource> Peer::media_source() const
 {
-    const auto st = state_.find(library);
-    const auto* lib = this->library(library);
-    if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || st == state_.end()
-        || !st->second.their_have || fetches_.quiet(library, this) || lib == nullptr || list_only(*lib)) {
-        return false;
+    if (!ready_ || closed_ || failing_ || halted()) {
+        return std::nullopt;
     }
-    const auto name = item("media", file.path);
-    const auto& s = st->second;
-    return !s.requested.contains(name) && !blocked(library, s, name) && media_room(file.size);
+    MediaSource out{.by = this, .libraries = {}, .route = route()};
+    for (const auto& [uid, st] : state_) {
+        if (const auto* lib = library(uid); lib != nullptr && allowed_.contains(uid) && !undecided_.contains(uid)
+                                            && st.their_have && !fetches_.quiet(uid, this) && !list_only(*lib)) {
+            out.libraries.insert(uid);
+        }
+        for (const auto& name : st.requested) {
+            if (!name.starts_with("media/")) {
+                continue;
+            }
+            ++out.files;
+            const auto expected = st.media_expected.find(name.substr(6));
+            if (expected != st.media_expected.end() && expected->second.size >= k_large_media) {
+                ++out.large;
+            }
+        }
+        for (const auto& [path, file] : media_in_.to_come(uid)) {
+            out.left += file.left;
+        }
+    }
+    return out.libraries.empty() ? std::nullopt : std::optional(std::move(out));
 }
 
-bool Peer::fetching_media() const
+std::vector<MediaWanted> Peer::media_waited_for() const
 {
-    return std::ranges::any_of(state_, [](const auto& entry) {
-        return std::ranges::any_of(entry.second.requested,
-                                   [](const std::string& name) { return name.starts_with("media/"); });
+    std::vector<MediaWanted> out;
+    for (const auto& [uid, st] : state_) {
+        MediaWanted wanted{.library = uid, .files = {}, .only = this};
+        for (const auto& pending : st.pending) {
+            for (const auto& path : pending.needs) {
+                if (const auto digest = st.media_expected.find(path); digest != st.media_expected.end()) {
+                    wanted.files.push_back(digest->second);
+                }
+            }
+        }
+        if (!wanted.files.empty()) {
+            out.push_back(std::move(wanted));
+        }
+    }
+    return out;
+}
+
+std::vector<MediaOnWay> Peer::media_on_way() const
+{
+    std::vector<MediaOnWay> out;
+    for (const auto& [uid, st] : state_) {
+        const auto* lib = library(uid);
+        if (closed_ || lib == nullptr || list_only(*lib)) {
+            continue;
+        }
+        for (const auto& [path, file] : media_in_.to_come(uid)) {
+            const auto digest = st.media_expected.find(path);
+            if (digest != st.media_expected.end() && media_in_.free_to_begin(uid, path)
+                && std::ranges::none_of(st.pending, [&](const Pending& p) { return p.needs.contains(path); })) {
+                out.push_back({uid, digest->second, file.unwritten});
+            }
+        }
+    }
+    return out;
+}
+
+void Peer::ask_media(const std::string& uid, const std::vector<db::MediaDigest>& files)
+{
+    const auto* lib = library(uid);
+    if (closed_ || failing_ || lib == nullptr) {
+        return;
+    }
+    contained([&] {
+        auto& st = state_[uid];
+        json media = json::array();
+        for (const auto& file : files) {
+            const auto name = item("media", file.path);
+            // Claimed first: the part on the disk is then this connection's to
+            // write.
+            if (!media_in_.free_to_begin(uid, file.path) || !fetches_.claim(uid, name, this, shared_.now())) {
+                continue;
+            }
+            st.media_expected[file.path] = file;
+            st.requested.insert(name);
+            media.push_back({{"path", file.path}, {"offset", media_in_.begin(*lib, file)}});
+        }
+        if (!media.empty()) {
+            send({{"type", "want"}, {"library", uid}, {"media", std::move(media)}});
+        }
     });
 }
 
-std::map<std::string, Flowing> Peer::media_flowing(const std::string& library) const
-{
-    return closed_ ? std::map<std::string, Flowing>{} : media_in_.flowing(library);
-}
-
-void Peer::hand_over(const std::string& library, const std::string& path, Peer& to)
+void Peer::let_go_of_media(const std::string& uid, const std::string& path)
 {
     if (closed_ || failing_) {
         return;
     }
     contained([&] {
-        if (media_in_.hand_over(library, path)) {
-            handing_to_[{library, path}] = &to;
-        }
+        const auto name = item("media", path);
+        media_in_.forget(uid, path);
+        state_[uid].requested.erase(name);
+        fetches_.release(uid, name, this);
+        send({{"type", "cancel"}, {"library", uid}, {"path", path}});
     });
-}
-
-bool Peer::take_over(const std::string& library, const db::MediaDigest& file)
-{
-    const auto* lib = this->library(library);
-    const auto name = item("media", file.path);
-    if (lib == nullptr || !could_take(library, file) || !media_in_.free_to_begin(library, file.path)
-        || !fetches_.claim(library, name, this, shared_.now())) {
-        return false;
-    }
-    auto& st = state_[library];
-    st.media_expected[file.path] = file;
-    send({{"type", "want"},
-          {"library", library},
-          {"media", json::array({{{"path", file.path}, {"offset", media_in_.begin(*lib, file)}}})}});
-    st.requested.insert(name);
-    return true;
-}
-
-void Peer::handed_over(const std::string& uid, const std::string& path)
-{
-    // What else of it is on its way is let by.
-    send({{"type", "cancel"}, {"library", uid}, {"path", path}});
-    auto& st = state_[uid];
-    const auto name = item("media", path);
-    st.requested.erase(name);
-    fetches_.release(uid, name, this);
-    const auto to = handing_to_.extract({uid, path});
-    const auto digest = st.media_expected.find(path);
-    const bool taken = to && to.mapped() && digest != st.media_expected.end()
-                       && to.mapped()->take_over(uid, digest->second);
-    if (!taken) {
-        emit let_go(uid);  // whoever may, this one too
-    }
-    if (st.requested.empty() && !asking(uid)) {
-        want_more(uid);
-    } else {
-        want_media(uid);
-    }
-}
-
-void Peer::ask_again_for_what_it_left()
-{
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([this] {
-        for (const auto& uid : std::exchange(left_, {})) {
-            want_media(uid);
-        }
-    });
-}
-
-Peer::MediaFree Peer::media_free() const
-{
-    std::size_t files = 0;
-    std::size_t large = 0;
-    for (const auto& [uid, st] : state_) {
-        for (const auto& name : st.requested) {
-            if (!name.starts_with("media/")) {
-                continue;
-            }
-            ++files;
-            const auto expected = st.media_expected.find(name.substr(6));
-            if (expected != st.media_expected.end() && expected->second.size >= k_large_media) {
-                ++large;
-            }
-        }
-    }
-    return {k_media_at_once - std::min(files, k_media_at_once), k_large_at_once - std::min(large, k_large_at_once)};
-}
-
-bool Peer::media_room(std::int64_t size) const
-{
-    const auto free = media_free();
-    return free.files > 0 && (size < k_large_media || free.large > 0);
 }
 
 void Peer::tell_coming(const std::string& library, const std::set<std::string>& paths)
@@ -239,7 +229,7 @@ void Peer::media_arrived(const std::string& uid, const std::string& path)
 void Peer::take_have_media(const SyncedLibrary& lib, const json& message)
 {
     // Come there since it said it had not got it: it may be asked again.
-    if (state_[lib.uid].missing_there.erase(item("media", media_path_of(message))) > 0) {
+    if (fetches_.has_now(lib.uid, this, item("media", media_path_of(message)))) {
         want_more(lib.uid);
     }
 }

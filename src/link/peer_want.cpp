@@ -11,12 +11,9 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <filesystem>
 #include <map>
-#include <memory>
 #include <set>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -103,17 +100,6 @@ Peer::Have Peer::read_have(const json& message)
         have.admin_keys.push_back(fp.get<std::string>());
     }
     return have;
-}
-
-bool Peer::blocked(const std::string& uid, const LibraryState& st, const std::string& name) const
-{
-    return st.missing_there.contains(name) || fetches_.blocked(uid, this, name);
-}
-
-bool Peer::lacks(const std::string& uid, const LibraryState& st, const std::string& name) const
-{
-    return st.missing_there.contains(name)
-           || (fetches_.said(uid, this, name) & FetchTable::flag(FetchTable::Said::Refused)) != 0;
 }
 
 bool Peer::asked(const std::string& uid, const std::string& name) const
@@ -223,7 +209,7 @@ try {
     // Owed by a file stored without it, unless it will not come from them.
     if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!lacks(uid, st, item("media", path))) {
+            if (!said_missing(uid, path)) {
                 return true;
             }
         }
@@ -237,8 +223,7 @@ try {
     // not got it. A file they do not have holds nothing back.
     if (!halted() && lib->missing_media) {
         for (const auto& digest : lib->missing_media()) {
-            const auto name = item("media", digest.path);
-            if (!blocked(uid, st, name)) {
+            if (!fetches_.blocked(uid, this, item("media", digest.path))) {
                 return true;
             }
         }
@@ -378,8 +363,6 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     auto& st = state_[lib.uid];
     st.their_have = std::move(have);
     st.yet_to_say = false;
-    st.missing_there.clear();
-    st.unanswered.clear();
     fetches_.new_have(lib.uid, this);
     want_more(lib.uid);
 }
@@ -559,7 +542,7 @@ void Peer::ask_more(const std::string& uid)
     const auto claim = [&](const std::string& name) { return fetches_.claim(uid, name, this, now); };
     json want{{"type", "want"},           {"library", uid},           {"members", json::array()},
               {"log", json::array()},        {"admin_keys", json::array()}, {"changes", json::array()},
-              {"snapshots", json::array()}, {"parts", json::array()},     {"media", json::array()}};
+              {"snapshots", json::array()}, {"parts", json::array()}};
     const auto numbered = [&](const std::vector<std::pair<std::string, std::int64_t>>& files, const char* key,
                               const char* field) {
         for (const auto& [machine, n] : files) {
@@ -595,12 +578,10 @@ void Peer::ask_more(const std::string& uid)
         return;
     }
     ask_parts(uid, want);
-    std::set<Peer*> better;
-    ask_media(uid, want, better);
     if (asked_more()) {
         send(want);
     }
-    leave_to(better, uid);
+    emit media_wanted();
 }
 
 void Peer::ask_parts(const std::string& uid, json& want)
@@ -637,106 +618,12 @@ void Peer::want_media(const std::string& uid)
         || !st->second.their_have || fetches_.quiet(uid, this) || list_only(*lib)) {
         return;
     }
-    json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}, {"media", json::array()}};
+    json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}};
     ask_parts(uid, want);
-    std::set<Peer*> better;
-    ask_media(uid, want, better);
-    if (!want["media"].empty() || !want["parts"].empty()) {
+    if (!want["parts"].empty()) {
         send(want);
     }
-    leave_to(better, uid);
-}
-
-void Peer::ask_media(const std::string& uid, json& want, std::set<Peer*>& better)
-{
-    auto& st = state_[uid];
-    const auto* lib = library(uid);
-    if (lib == nullptr) {
-        return;
-    }
-    // What is left to each better connection so far: no more than it has room
-    // for, so that this one fetches the rest meanwhile, rather than wait.
-    std::map<const Peer*, MediaFree> leaving;
-    // ``anyones``: missing here, or owed, so any connection may fetch it, and a
-    // better one should. What a change file held here waits for, the others do
-    // not know of.
-    const auto ask = [&](const std::string& path, bool anyones) {
-        const auto name = item("media", path);
-        const auto expected = st.media_expected.find(path);
-        if (expected == st.media_expected.end() || st.requested.contains(name) || blocked(uid, st, name)
-            || fetches_.claimed(uid, name)
-            || !media_in_.free_to_begin(uid, path) || !media_room(expected->second.size)) {
-            return;
-        }
-        if (anyones && shared_.better_for) {
-            if (auto* other = shared_.better_for(*this, uid, expected->second)) {
-                const bool large = expected->second.size >= k_large_media;
-                const auto room = other->media_free();
-                auto& left = leaving[other];
-                if (left.files < room.files && (!large || left.large < room.large)) {
-                    ++left.files;
-                    left.large += large ? 1 : 0;
-                    better.insert(other);
-                    left_.insert(uid);
-                    return;
-                }
-            }
-        }
-        if (!fetches_.claim(uid, name, this, shared_.now())) {
-            return;
-        }
-        // Claimed: the part on the disk is this connection's to write.
-        want["media"].push_back({{"path", path}, {"offset", media_in_.begin(*lib, expected->second)}});
-        st.requested.insert(name);
-    };
-    for (const auto& p : st.pending) {
-        for (const auto& path : p.needs) {
-            ask(path, false);
-        }
-    }
-    if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
-        auto room = lib->media_room ? lib->media_room() : std::int64_t{-1};
-        for (auto it = owed->second.begin(); it != owed->second.end();) {
-            std::error_code ec;
-            if (std::filesystem::exists(lib->media / it->first, ec)) {
-                it = owed->second.erase(it);  // come meanwhile, by another way
-                continue;
-            }
-            if (room >= 0) {
-                // Past the size limit as it is now: owed no longer, and
-                // fetched only if the library finds room for it.
-                if (it->second.size > room) {
-                    it = owed->second.erase(it);
-                    continue;
-                }
-                room -= it->second.size;
-            }
-            st.media_expected[it->first] = it->second;
-            ask(it->first, true);
-            ++it;
-        }
-    }
-    // Not looked through once there is no room: a file that comes makes room
-    // for one, and a library may be missing thousands.
-    if (lib->missing_media && media_free().files > 0) {
-        for (const auto& digest : lib->missing_media()) {
-            st.media_expected[digest.path] = digest;
-            ask(digest.path, true);
-            if (media_free().files == 0) {
-                break;
-            }
-        }
-    }
-}
-
-void Peer::leave_to(const std::set<Peer*>& better, const std::string& uid)
-{
-    // Not at once: that one may be asking, or this may be one of its own asks.
-    for (auto* other : better) {
-        QMetaObject::invokeMethod(
-            other, [other, uid] { other->contained([other, &uid] { other->want_media(uid); }); },
-            Qt::QueuedConnection);
-    }
+    emit media_wanted();
 }
 
 void Peer::serve(const SyncedLibrary& lib, const json& want)
@@ -831,7 +718,7 @@ void Peer::got(const std::string& uid, const std::string& name, Got how)
     }
     if (name.starts_with("media/")) {
         media_in_.forget(uid, name.substr(6));
-        handing_to_.erase({uid, name.substr(6)});
+        emit media_wanted();  // room for another, of any library
     }
     // A file held for its media stays this connection's until it is kept.
     if (how != Got::Held) {
@@ -844,7 +731,7 @@ void Peer::got(const std::string& uid, const std::string& name, Got how)
     // wait behind a video.
     if (st.requested.empty() && !asking(uid)) {
         want_more(uid);
-    } else if (how == Got::Held || name.starts_with("media/") || is_item(StoreFile::Part, name)) {
+    } else if (how == Got::Held || is_item(StoreFile::Part, name)) {
         want_media(uid);  // room for another, or what it waits for
     }
 }
@@ -867,7 +754,7 @@ void Peer::take_missing(const SyncedLibrary& lib, const json& m)
             p.needs.erase(path);  // kept without it; fetched once someone has it
         }
         settle_pending(lib.uid);
-        st.missing_there.insert(item("media", path));
+        fetches_.say(lib.uid, this, item("media", path), FetchTable::Said::Missing);
         got(lib.uid, item("media", path), Got::NotHere);
         return;
     }

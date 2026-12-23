@@ -247,10 +247,13 @@ public:
     {
         return [this] { return now(); };
     }
-    /// ``on``'s connections go by this clock; it outlives them.
+    /// ``on``'s connections go by this clock; it outlives them. It is moved on
+    /// to the real time first: no earlier than what ``on`` noted by that.
     void use_for(Link& on)
     {
         link_ = &on;
+        const std::chrono::nanoseconds behind = std::chrono::steady_clock::now() - now();
+        moved_ += std::max<std::int64_t>(0, behind.count());
         on.shared().clock = reader();
     }
     /// Run the event loop until each connection ready now has looked twice

@@ -11,6 +11,8 @@
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
+#include <QPointer>
+
 #include <algorithm>
 #include <chrono>
 #include <filesystem>

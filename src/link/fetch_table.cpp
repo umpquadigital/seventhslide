@@ -237,6 +237,20 @@ void FetchTable::new_have(const std::string& library, Owner by)
     it->second.quiet = false;
 }
 
+bool FetchTable::has_now(const std::string& library, Owner by, const std::string& item)
+{
+    if ((said(library, by, item) & flag(Said::Missing)) == 0) {
+        return false;
+    }
+    auto& by_item = libraries_[library].answers[by].said;
+    const auto it = by_item.find(item);
+    it->second &= ~flag(Said::Missing);
+    if (it->second == 0) {
+        by_item.erase(it);
+    }
+    return true;
+}
+
 void FetchTable::answered_late(const std::string& library, Owner by)
 {
     const auto lib = libraries_.find(library);

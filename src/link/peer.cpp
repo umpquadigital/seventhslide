@@ -87,10 +87,7 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
                  [this](const std::string& uid, const std::string& path) {
                      contained([&] { media_placed(uid, path); });
                  },
-                 [this] { read_frames(); },
-                 [this](const std::string& uid, const std::string& path) {
-                     contained([&] { handed_over(uid, path); });
-                 }})
+                 [this] { read_frames(); }})
 {
     // A computer on this network is not held to the upload speed cap: the cap
     // keeps room on the uplink, which it does not use.
@@ -523,20 +520,11 @@ void Peer::handle(const json& message)
         heard_answer();
     }
     if (late) {
-        answered_late(uid);
+        fetches_.answered_late(uid, this);
     }
     (this->*handler->second)(*lib, message);
     if (late && !closed_ && allowed_.contains(uid)) {
         want_more(uid);
-    }
-}
-
-void Peer::answered_late(const std::string& uid)
-{
-    fetches_.answered_late(uid, this);
-    auto& st = state_[uid];
-    for (const auto& name : std::exchange(st.unanswered, {})) {
-        st.missing_there.erase(name);
     }
 }
 
@@ -638,7 +626,6 @@ void Peer::halt()
     const auto editions = [&signage](const std::string& uid) { return signage.contains(uid); };
     outbox_.drop_files(editions);
     media_in_.forget_all_but(editions);
-    handing_to_.clear();
     arrived_.clear();
     read_soon();
     if (incoming_ && !editions(incoming_->library)) {
@@ -718,7 +705,6 @@ bool Peer::release_asked(const std::string& uid, bool halting, std::set<std::str
         it = st.requested.erase(it);
         if (media) {
             media_in_.forget(uid, name.substr(6));
-            handing_to_.erase({uid, name.substr(6)});
         }
         drop(name);
     }
@@ -761,8 +747,6 @@ void Peer::new_session(const std::string& uid)
     auto& st = it->second;
     // Nothing is asked for again until it says what it has.
     st.their_have.reset();
-    st.missing_there.clear();
-    st.unanswered.clear();
     fetches_.new_have(uid, this);
     st.coming_there.clear();
     // It may have forgotten: told again at the next look.
@@ -847,9 +831,6 @@ void Peer::let_go_of_unanswered()
             if (is_entry_or_file(name)) {
                 fetches_.say(uid, this, name, FetchTable::Said::Missing);
                 fetches_.say(uid, this, name, FetchTable::Said::Unanswered);
-            } else if (!name.starts_with("media/")) {
-                st.missing_there.insert(name);
-                st.unanswered.insert(name);
             }
         }
     }

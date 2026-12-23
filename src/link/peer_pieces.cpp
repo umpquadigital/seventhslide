@@ -174,10 +174,8 @@ void Peer::take_piece(const SyncedLibrary& lib, const Incoming& in, const QByteA
                          .arg(QString::fromStdString(in.path)));
         if (in.file == StoreFile::Part) {
             drop_waiting(lib.uid, in.name);
-        } else if (is_entry_or_file(in.path)) {
-            fetches_.say(lib.uid, this, in.path, FetchTable::Said::Missing);
         } else {
-            st.missing_there.insert(in.path);
+            fetches_.say(lib.uid, this, in.path, FetchTable::Said::Missing);
         }
         got(lib.uid, in.path, Got::NotHere);
         return;

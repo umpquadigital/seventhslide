@@ -1535,41 +1535,36 @@ TEST_CASE("A computer that reads nothing and asks for much is read no more until
 TEST_CASE("What throws as a connection's work comes back closes that connection alone", "[link][hardening]")
 {
     Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    // What the library misses is asked for as the connection asks for more:
-    // once, it throws.
-    std::atomic<bool> fail = false;
-    church.link.add_library({church.uid, church.me.machine, church.shared_store, church.media, church.pieces,
-                             [&] {
+    laptop.share(church.uid);
+    // The room for media is asked as a change file comes back from being
+    // checked, off the link's thread: once, it throws.
+    std::atomic<bool> fail = true;
+    laptop.link.add_library({church.uid, laptop.me.machine, laptop.shared_store, laptop.media, laptop.pieces, {},
+                             [&]() -> std::int64_t {
                                  if (fail.exchange(false)) {
                                      throw std::runtime_error("the library could not say");
                                  }
-                                 return missing_media(church.engine);
+                                 return -1;
                              },
                              {}, {}});
-    RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
-    const auto next = church.store.sequences(Numbered::Changes, "church").back() + 1;
-    raw.send({{"type", "have"}, {"library", church.uid}, {"changes", {{"church", next}}}});
-    REQUIRE(raw.run_until("want"));
-    // Checked off the link's thread, refused, and then more is asked for.
-    fail = true;
-    raw.send({{"type", "change"},
-              {"library", church.uid},
-              {"machine", "church"},
-              {"sequence", next},
-              {"text", "not a change file"}});
-    REQUIRE(seventhslide::test::wait_until([&] { return !raw.connected(); }, seventhslide::test::scaled(5000)));
-    CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("could not say"));
+    laptop.members().join(
+        seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin)));
+    const auto connect = [&] {
+        laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, laptop.join_entry()}});
+    };
+    connect();
+    REQUIRE(seventhslide::test::wait_until([&] { return !laptop.closed.empty(); }));
+    CHECK_THAT(laptop.closed.back().toStdString(), ContainsSubstring("could not say"));
+    CHECK_FALSE(fail);
 
-    // The church goes on.
-    Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
-    REQUIRE(settle({&church, &laptop}));
-    CHECK(laptop.store.sequences(Numbered::Changes, "church") == church.store.sequences(Numbered::Changes, "church"));
+    // The laptop goes on over another.
+    connect();
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return laptop.store.sequences(Numbered::Changes, "church") == church.store.sequences(Numbered::Changes, "church");
+    }));
+    CHECK(laptop.closed.size() == 1);
 }
 
 TEST_CASE("A computer that keeps sending what is refused is closed", "[link][hardening]")
@@ -2234,6 +2229,20 @@ std::vector<std::string> parts_wanted(const RawPeer& raw)
     return out;
 }
 
+/// Every media file ``raw`` was asked for, in turn.
+std::vector<std::string> media_wanted(const RawPeer& raw)
+{
+    std::vector<std::string> out;
+    for (const auto& m : raw.got) {
+        if (m.value("type", "") == "want" && m.contains("media")) {
+            for (const auto& file : m.at("media")) {
+                out.push_back(file.at("path").get<std::string>());
+            }
+        }
+    }
+    return out;
+}
+
 /// A library of several snapshot parts on ``church``, with ``laptop`` joined
 /// and the two no longer connected, then the church's snapshot: what a
 /// computer standing in for another passes on to the laptop (``RawPeer``).
@@ -2601,8 +2610,10 @@ TEST_CASE("A snapshot's parts are asked for at once, not behind the media asked 
                                [video] { return std::vector<seventhslide::db::MediaDigest>{video}; }, {}, {}});
     RawPeer raw("office");
     s.offer(raw);
-    const auto* want = raw.first("want");
-    REQUIRE(want->at("media").size() == 1);
+    REQUIRE(seventhslide::test::wait_until([&] {
+        raw.read();
+        return !media_wanted(raw).empty();
+    }));
     const auto parts = std::min(s.parts.size(), seventhslide::link::k_parts_at_once);
     REQUIRE(seventhslide::test::wait_until([&] {
         raw.read();
@@ -5178,8 +5189,8 @@ TEST_CASE("What connections from strangers cost the thread the link runs on", "[
     measure(Kind::Nothing, "quiet again", 0);
 }
 
-// Better routes (routes.hpp): media shared between connections, held to the
-// upload speed cap, and moved to a better route as it comes.
+// Media shared between connections (media_plan.hpp), and held to the upload
+// speed cap (routes.hpp).
 
 namespace {
 
@@ -5251,6 +5262,35 @@ Peer* connection_to(Computer& c, const seventhslide::crypto::PublicKey& key)
         }
     }
     return nullptr;
+}
+
+/// Every media file ``raw`` was told is not wanted of it after all, in turn.
+std::vector<std::string> media_cancelled(const RawPeer& raw)
+{
+    std::vector<std::string> out;
+    for (const auto& m : raw.got) {
+        if (m.value("type", "") == "cancel") {
+            out.push_back(m.at("path").get<std::string>());
+        }
+    }
+    return out;
+}
+
+/// ``raw`` sends the bytes ``from`` to ``to`` of media file ``path``, whose own
+/// are ``bytes``, in frames.
+void send_media(RawPeer& raw, const std::string& library, const std::string& path, const std::string& bytes,
+                std::int64_t from, std::int64_t to)
+{
+    while (from < to) {
+        const auto n = std::min(seventhslide::link::k_media_piece, to - from);
+        raw.send({{"type", "media"},
+                  {"library", library},
+                  {"path", path},
+                  {"offset", from},
+                  {"last", from + n == static_cast<std::int64_t>(bytes.size())}});
+        raw.send_bytes(QByteArray(bytes.data() + from, static_cast<qsizetype>(n)));
+        from += n;
+    }
 }
 
 }  // namespace
@@ -5360,6 +5400,8 @@ TEST_CASE("A file is left to a connection to a computer on this network", "[link
     // As many as the church's connection has room for, and more: the rest the
     // server sends meanwhile, rather than wait.
     const auto count = GENERATE(10, 24);
+    // Held still: none is long enough on its way to go to another.
+    FakeClock clock;
     Computer church{"church", "Church PC"};
     Computer server{"server", "Church server"};
     Computer laptop{"laptop", "Laptop"};
@@ -5379,6 +5421,7 @@ TEST_CASE("A file is left to a connection to a computer on this network", "[link
 
     // Both have it all; the church is on the laptop's network, the server is not.
     laptop.link.shared().close_by = [&](const Peer& peer) { return peer.key() == church.key(); };
+    clock.use_for(laptop.link);
     std::map<std::string, int> came;
     for (auto* peer : laptop.link.peers()) {
         QObject::connect(peer, &Peer::media_done, [&, peer](const std::string&, const std::string&) {
@@ -5401,158 +5444,131 @@ TEST_CASE("A file is left to a connection to a computer on this network", "[link
     CHECK(came["server"] == count - std::min(count, room));
 }
 
-TEST_CASE("A computer that comes later and is faster takes the files over, from the end of their last piece",
+TEST_CASE("A video coming slowly goes on from a better computer that comes later, once its piece is whole",
           "[link][routes]")
 {
+    // The one that comes is on this network, or was never measured.
+    const bool close = GENERATE(true, false);
+    CAPTURE(close);
+    // How long each has been fetching, and how fast, is by this clock.
+    FakeClock clock;
     Computer church{"church", "Church PC"};
-    Computer server{"server", "Church server"};
     Computer laptop{"laptop", "Laptop"};
-    std::map<std::string, std::string> videos;
-    for (int i = 0; i < 4; ++i) {
-        videos["videos/v" + std::to_string(i) + ".mp4"] = big_video(3 * static_cast<std::size_t>(k_media_piece_bytes) + i);
-    }
+    clock.use_for(laptop.link);
+    const std::string begun = "videos/a.mp4";
+    const std::string not_begun = "videos/b.mp4";
+    const std::map<std::string, std::string> videos{
+        {begun, big_video(5 * static_cast<std::size_t>(k_media_piece_bytes))},
+        {not_begun, big_video(2 * static_cast<std::size_t>(k_media_piece_bytes) + 1)}};
     const auto founded = put_online_with_files(church, videos);
-    pair_server(church, server, founded);
-    // The server is slow to the laptop; the church, once it is there, is not.
-    server.link.set_upload_cap(1'000'000);
-    laptop.link.set_hold_for_media(300);
-    laptop.link.set_rebalance_every(250);
-    std::vector<std::string> moved;
-    QObject::connect(&laptop.link, &Link::media_moved,
-                     [&](const std::string&, const std::string& path) { moved.push_back(path); });
+    join_and_lose(church, laptop, founded, videos);
+    seventhslide::test::TempDir scratch;
+    laptop.link.shared().close_by = [&](const Peer& peer) { return close && peer.key() == church.key(); };
 
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, server.key(), server.port());
-    // The server measured, a piece of one video here from it.
+    RawPeer slow("slow");
+    REQUIRE(slow.connect_to(laptop.port()));
+    slow.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
+    REQUIRE(slow.run_until("have"));
+    slow.send({{"type", "have"}, {"library", church.uid}});
     REQUIRE(wait_until([&] {
-        auto* peer = connection_to(laptop, server.key());
-        return peer != nullptr && peer->route().per_second && !laptop.link.media_arriving(church.uid).empty()
-               && std::ranges::any_of(laptop.link.media_arriving(church.uid), [](const auto& entry) {
-                      return entry.second.bytes >= k_media_piece_bytes;
-                  });
-    }, 30000));
-    CHECK(moved.empty());
+        slow.read();
+        return media_wanted(slow).size() == videos.size();
+    }));
+    for (const auto& [path, bytes] : videos) {
+        slow.send({{"type", "pieces"}, {"library", church.uid}, {"path", path}});
+        slow.send_bytes(Arrivals::hashes_of(bytes, scratch.path / "scratch"));
+    }
+    // A piece and a half of one, the piece written, and nothing of the other
+    // yet.
+    const auto half = k_media_piece_bytes / 2;
+    send_media(slow, church.uid, begun, videos.at(begun), 0, k_media_piece_bytes + half);
+    REQUIRE(wait_until([&] {
+        std::error_code ec;
+        const auto written = std::filesystem::file_size(laptop.media / (begun + ".part"), ec);
+        if (ec || written != static_cast<std::uintmax_t>(k_media_piece_bytes)) {
+            return false;
+        }
+        return std::ranges::any_of(laptop.link.peers(), [&](const Peer* peer) {
+            return std::ranges::any_of(peer->media_on_way(), [&](const auto& coming) {
+                return coming.file.path == begun && coming.unwritten == half;
+            });
+        });
+    }));
 
-    laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, laptop.join_entry()}});
-    REQUIRE(wait_until([&] { return connection_to(laptop, church.key()) != nullptr; }));
-    // Where each file began over the church's connection.
+    laptop.link.connect_to("127.0.0.1", church.port(), church.key());
+    REQUIRE(wait_until([&] {
+        const auto* peer = connection_to(laptop, church.key());
+        return peer != nullptr && peer->told(church.uid);
+    }));
+    // How much of each is here once the church has sent some of it.
     std::map<std::string, std::int64_t> first_written;
     QObject::connect(connection_to(laptop, church.key()), &Peer::media_progress,
                      [&](const std::string&, const std::string& path, std::int64_t bytes) {
                          first_written.try_emplace(path, bytes);
                      });
-    QElapsedTimer timer;
-    timer.start();
-    REQUIRE(settle({&church, &server, &laptop}, seventhslide::test::scaled(60000)));
-    INFO("laptop: " << why(laptop));
+    // Each is shown as coming until it is here, whoever sends it.
+    bool shown = true;
+    const auto comes = [&](const std::string& wanted) {
+        return wait_until([&] {
+            slow.read();
+            const auto coming = laptop.link.media_coming(church.uid);
+            for (const auto& [path, bytes] : videos) {
+                shown = shown && (coming.contains(path) || laptop.has_file(path));
+            }
+            return laptop.has_file(wanted);
+        });
+    };
+
+    // Long enough that what came of the piece is more than two seconds' work.
+    clock.advance(static_cast<int>(1000 * seventhslide::link::Throughput::k_window_seconds));
+    REQUIRE(comes(not_begun));
+    // Half a piece is not thrown away.
+    CHECK(media_cancelled(slow) == std::vector{not_begun});
+    send_media(slow, church.uid, begun, videos.at(begun), k_media_piece_bytes + half, 2 * k_media_piece_bytes);
+    REQUIRE(comes(begun));
+    CHECK(media_cancelled(slow) == std::vector{not_begun, begun});
+    CHECK(shown);
+    // What the slow one sent is not fetched again.
+    CHECK(first_written[begun] == 3 * k_media_piece_bytes);
+    CHECK(first_written[not_begun] == k_media_piece_bytes);
     for (const auto& [path, bytes] : videos) {
         CHECK(laptop.file(path) == bytes);
         CHECK_FALSE(std::filesystem::exists(laptop.media / (path + ".part")));
     }
-    // Well before the server alone would have sent the rest, some forty
-    // seconds: a file part way through a piece there finishes it first.
-    CHECK(timer.elapsed() < 20000);
-    CHECK_FALSE(moved.empty());
-    // At least one went on from a piece the server sent: the next piece is the
-    // first written over the church's connection.
-    CHECK(std::ranges::any_of(first_written, [](const auto& entry) { return entry.second > k_media_piece_bytes; }));
-    // Each moved once.
-    auto once = moved;
-    std::ranges::sort(once);
-    CHECK(std::ranges::adjacent_find(once) == once.end());
     CHECK(laptop.refused.empty());
 }
 
-TEST_CASE("Two routes about as fast do not pass files to and fro", "[link][routes]")
-{
-    Computer church{"church", "Church PC"};
-    Computer server{"server", "Church server"};
-    Computer laptop{"laptop", "Laptop"};
-    // Large: each connection takes two at most, so both have work from the start.
-    std::map<std::string, std::string> videos;
-    for (int i = 0; i < 4; ++i) {
-        videos["videos/v" + std::to_string(i) + ".mp4"] =
-            big_video(static_cast<std::size_t>(seventhslide::link::k_large_media) + i);
-    }
-    const auto founded = put_online_with_files(church, videos);
-    pair_server(church, server, founded);
-    church.link.set_upload_cap(8'000'000);
-    server.link.set_upload_cap(8'000'000);
-    laptop.link.set_hold_for_media(300);
-    laptop.link.set_rebalance_every(250);
-    std::vector<std::string> moved;
-    QObject::connect(&laptop.link, &Link::media_moved,
-                     [&](const std::string&, const std::string& path) { moved.push_back(path); });
-
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
-    laptop.link.connect_to("127.0.0.1", server.port(), server.key(), {{church.uid, laptop.join_entry()}});
-    REQUIRE(settle({&church, &server, &laptop}, seventhslide::test::scaled(60000)));
-    INFO("laptop: " << why(laptop));
-    for (const auto& [path, bytes] : videos) {
-        CHECK(laptop.file(path) == bytes);
-    }
-    // Neither is clearly better, so nothing moves for it.
-    CHECK(moved.empty());
-    auto once = moved;
-    std::ranges::sort(once);
-    CHECK(std::ranges::adjacent_find(once) == once.end());
-    CHECK(laptop.refused.empty());
-}
-
-TEST_CASE("A file handed over is taken to the end of its piece, and gone on from there without a read through",
+TEST_CASE("A file let go of within a piece is gone on from by another connection, from the end of the last one "
+          "written and without a read through",
           "[link][routes]")
 {
     Arrivals a;
     const auto video = big_video(3 * k_media_piece_bytes);
     const auto digest = Arrivals::digest_of("videos/cd34.mp4", video, a.root.path / "scratch");
     const auto hashes = Arrivals::hashes_of(video, a.root.path / "scratch");
-    int handed = 0;
-    std::unique_ptr<seventhslide::link::MediaIn> first;
-    {
-        // A connection's events, and when what was handed over is written.
-        auto events = seventhslide::link::MediaIn::Events{
-            [&](const std::string&, const std::string&, std::int64_t bytes) { a.progress.push_back(bytes); },
-            [&](const std::string&, const std::string&, const QString& why) { a.refused.push_back(why.toStdString()); },
-            [&](const std::string&, const std::string&, const QString& why) { a.failed.push_back(why.toStdString()); },
-            [&](const std::string&, const std::string&, const QString& why) { a.again.push_back(why.toStdString()); },
-            [&](const std::string&, const std::string&) { ++a.done; },
-            [] {},
-            [&](const std::string&, const std::string&) { ++handed; }};
-        first = std::make_unique<seventhslide::link::MediaIn>(a.shared, a.libraries, std::move(events));
-    }
+    const auto part = a.lib().media / "videos/cd34.mp4.part";
+    auto first = a.connection();
     REQUIRE(first->begin(a.lib(), digest) == 0);
     first->take_hashes("lib", digest.path, hashes);
-    const auto frame = seventhslide::link::k_media_piece;
-    // A piece and a half: handed over part way through the second.
-    std::int64_t at = 0;
-    for (; at < k_media_piece_bytes + k_media_piece_bytes / 2; at += frame) {
-        first->take_bytes("lib", digest.path, at, QByteArray(video.data() + at, static_cast<qsizetype>(frame)), false);
-    }
-    REQUIRE(first->hand_over("lib", digest.path));
-    CHECK(first->flowing("lib").empty());
-    // The rest of that piece is still taken, and nothing after it.
-    for (; at < 2 * k_media_piece_bytes; at += frame) {
-        REQUIRE(first->expects_bytes("lib", digest.path, at));
-        first->take_bytes("lib", digest.path, at, QByteArray(video.data() + at, static_cast<qsizetype>(frame)), false);
-    }
-    CHECK_FALSE(first->expects_bytes("lib", digest.path, at));
-    REQUIRE(Arrivals::wait([&] { return handed == 1; }));
+    const auto sent = k_media_piece_bytes + k_media_piece_bytes / 2;
+    Arrivals::send(*first, digest.path, video.substr(0, static_cast<std::size_t>(sent)), 0, false);
+    REQUIRE(Arrivals::wait([&] { return a.progress.size() == 1 && first->free_to_begin("lib", digest.path); }));
+    first->forget("lib", digest.path);
+    // What was on its way is let by.
+    CHECK_FALSE(first->expects_bytes("lib", digest.path, sent));
     CHECK(first->arriving("lib").empty());
-    CHECK(first->free_to_begin("lib", digest.path));
-    CHECK(std::filesystem::file_size(a.lib().media / "videos/cd34.mp4.part")
-          == static_cast<std::uintmax_t>(2 * k_media_piece_bytes));
+    CHECK(std::filesystem::file_size(part) == static_cast<std::uintmax_t>(k_media_piece_bytes));
 
     // Marked, so a read through would be seen: it would cut this back.
     {
-        std::fstream file(a.lib().media / "videos/cd34.mp4.part", std::ios::in | std::ios::out | std::ios::binary);
+        std::fstream file(part, std::ios::in | std::ios::out | std::ios::binary);
         file.seekp(100);
         file.put(static_cast<char>(video[100] ^ 1));
     }
     auto second = a.connection();
-    REQUIRE(second->begin(a.lib(), digest) == 2 * k_media_piece_bytes);
+    REQUIRE(second->begin(a.lib(), digest) == k_media_piece_bytes);
     second->take_hashes("lib", digest.path, hashes);
-    Arrivals::send(*second, digest.path, video, 2 * k_media_piece_bytes);
+    Arrivals::send(*second, digest.path, video, k_media_piece_bytes);
     REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
     CHECK(a.again.empty());
     CHECK(a.refused.empty());
@@ -6211,6 +6227,76 @@ TEST_CASE("A computer removed while what is here cannot be said is taken back al
             return peer->libraries().contains(church.uid);
         });
     }));
+}
+
+namespace {
+
+/// ``TwoJoined``, the laptop missing pictures the church has: of the church's
+/// library more than a connection is asked for at once, and one of the school's.
+struct TwoLacking : TwoJoined {
+    using Lacking = std::function<std::vector<seventhslide::db::MediaDigest>()>;
+    Lacking of_church = lacking(church.media, laptop.media, 2 * static_cast<int>(k_media_at_once));
+    Lacking of_school = lacking(second.path / "church" / "media", second.path / "laptop" / "media", 1);
+    TwoLacking()
+    {
+        laptop.link.add_library({church.uid, laptop.me.machine, laptop.shared_store, laptop.media, laptop.pieces,
+                                 of_church, {}, {}});
+        laptop.link.add_library(
+            {school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, of_school, {}, {}});
+    }
+
+private:
+    /// ``count`` pictures put in ``there``: those not in ``here`` yet.
+    [[nodiscard]] Lacking lacking(const std::filesystem::path& there, const std::filesystem::path& here, int count) const
+    {
+        std::vector<seventhslide::db::MediaDigest> files;
+        for (const auto& [path, bytes] : pictures(count)) {
+            std::filesystem::create_directories((there / path).parent_path());
+            std::ofstream(there / path, std::ios::binary) << bytes;
+            files.push_back(Arrivals::digest_of(path, bytes, second.path / "scratch"));
+        }
+        return [files, here] {
+            auto out = files;
+            std::erase_if(out, [&](const auto& file) { return std::filesystem::exists(here / file.path); });
+            return out;
+        };
+    }
+};
+
+}  // namespace
+
+TEST_CASE("The media of every library shared over a connection comes, however much one of them is missing",
+          "[link][routes]")
+{
+    TwoLacking j;
+    REQUIRE(wait_until([&] { return j.of_church().empty() && j.of_school().empty(); }));
+    REQUIRE(settle({&j.church, &j.laptop}));
+    CHECK(fetches_nothing(j.laptop));
+    CHECK(j.laptop.refused.empty());
+}
+
+TEST_CASE("Media a computer stops sending of one library leaves its room to another's", "[link][routes]")
+{
+    FakeClock clock;
+    TwoLacking j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    clock.use_for(laptop.link);
+    {
+        // The church's pictures take all the room there is, and none is sent:
+        // the church's computer takes its library offline, without a word.
+        const HeldThread held(church.link.shared().checks);
+        REQUIRE(wait_until([&] {
+            return laptop.link.media_coming(church.uid).size() >= k_media_at_once
+                   && laptop.link.peers().front()->told(j.school);
+        }));
+        church.link.remove_library(church.uid);
+    }
+    REQUIRE(clock.looked());
+    CHECK_FALSE(j.of_school().empty());
+    clock.advance(laptop.link.shared().unanswered_ms);
+    REQUIRE(wait_until([&] { return j.of_school().empty(); }));
+    CHECK_FALSE(j.of_church().empty());
 }
 
 TEST_CASE("A library whose member list cannot be read as a connection is made is shared over it once it can",
