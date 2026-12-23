@@ -1,7 +1,9 @@
 #include "seventhslide/media/media_player.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 namespace seventhslide::media {
 
@@ -32,7 +34,9 @@ std::string format_video_countdown(double position_sec, double duration_sec)
     }
     // currentTime - duration gives the negative remaining time.
     const double delta = position_sec - duration_sec;
-    const int total = static_cast<int>(std::ceil(std::abs(delta)));
+    // The length is the file's own word: a damaged one may claim any number.
+    const int total = static_cast<int>(
+        std::min<double>(std::ceil(std::abs(delta)), std::numeric_limits<int>::max()));
     const int minutes = total / 60;
     const int seconds = total % 60;
     char buf[16];
