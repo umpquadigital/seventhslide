@@ -197,7 +197,14 @@ bool OutputWindowHost::move_destination(const QString& dest_id, int step)
 
 void OutputWindowHost::announce_edit()
 {
-    emit destinationsEdited();
+    announce(true);
+}
+
+void OutputWindowHost::announce(bool edited)
+{
+    if (edited) {
+        emit destinationsEdited();
+    }
     emit changed();
 }
 
@@ -817,8 +824,7 @@ void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
     outputs_off_ = std::move(output_ids);
     bool closed = false;
     for (const auto& d : registry_.all()) {
-        if (outputs_off_.contains(d.output_id)
-            && (surfaces_.has_window(d.id) || surfaces_.has_sink(d.id))) {
+        if (outputs_off_.contains(d.output_id) && is_running(d)) {
             destroy_destination(d.id);
             closed = true;
         }
@@ -826,6 +832,14 @@ void OutputWindowHost::set_outputs_off(QSet<QString> output_ids)
     if (closed) {
         emit changed();
     }
+}
+
+bool OutputWindowHost::start_sink(const Destination& dest, OffscreenSink* sink)
+{
+    // Before it starts, so the sound starts with the sender.
+    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
+    return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
+                                last_error_);
 }
 
 bool OutputWindowHost::start_vcam_sink(Destination& dest)
@@ -845,10 +859,7 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
     // Named as its NDI source would be; before it starts, so the microphone
     // comes with the camera.
     sink->set_microphone_name(ndi_default_source_name(registry_.output_label(dest.output_id)));
-    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
-    // The whole canvas: the camera takes its part of it, then clamps that to
-    // what a camera accepts (VirtualCameraSink::negotiate_size).
-    return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id), last_error_);
+    return start_sink(dest, sink);
 }
 
 bool OutputWindowHost::start_ndi_sink(Destination& dest)
@@ -865,10 +876,7 @@ bool OutputWindowHost::start_ndi_sink(Destination& dest)
 
     auto* sink = new NdiSink(&surfaces_);
     sink->set_alpha_enabled(dest.alpha);
-    // Before it starts, so the sound starts with the sender.
-    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
-    return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
-                                last_error_);
+    return start_sink(dest, sink);
 }
 
 bool OutputWindowHost::start_bmd_sink(Destination& dest)
@@ -894,10 +902,7 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
     sink->set_alpha_enabled(dest.alpha);
     sink->set_external_key(dest.external_key);
     sink->set_premultiplied_fill(dest.premultiplied);
-    // Before it starts, so the sound starts with the card.
-    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
-    if (!surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
-                              last_error_)) {
+    if (!start_sink(dest, sink)) {
         return false;
     }
     // Record the mode actually opened, so a destination created before any
@@ -944,11 +949,9 @@ bool OutputWindowHost::start_sound_sink(Destination& dest)
 
     auto* sink = new SoundDeviceSink(sound_backend_, &surfaces_);
     sink->set_layout(dest.sound);
-    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
     // Started whether or not its device is there: unplugged, it stays on,
     // and plays once it is back (retry_sounds).
-    if (!surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
-                              last_error_)) {
+    if (!start_sink(dest, sink)) {
         return false;
     }
     if (const QString name = sink->device_name(); !name.isEmpty()) {
@@ -969,9 +972,7 @@ bool OutputWindowHost::start_srt_sink(Destination& dest)
 
     auto* sink = new SrtSink(&surfaces_);
     sink->set_settings(dest.stream);
-    sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
-    return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),
-                                last_error_);
+    return start_sink(dest, sink);
 }
 
 bool OutputWindowHost::open_dest_window(Destination& dest)
@@ -1132,11 +1133,7 @@ void OutputWindowHost::on_screen_removed(QScreen* screen)
     surfaces_.close_windows_on(screen);
     const bool moved = follow_screen_keys();
     sync_display_sounds();
-    if (moved) {
-        announce_edit();
-    } else {
-        emit changed();
-    }
+    announce(moved);
 }
 
 void OutputWindowHost::watch_screen(QScreen* screen)
@@ -1168,11 +1165,7 @@ void OutputWindowHost::on_screen_geometry_changed(QScreen* screen)
         DeviceCatalog::apply_screen(*dest, screen);
         edited = edited || dest->target_key != key || dest->bounds != bounds || dest->label != label;
     }
-    if (edited) {
-        announce_edit();
-    } else {
-        emit changed();
-    }
+    announce(edited);
 }
 
 void OutputWindowHost::restack()
@@ -1192,11 +1185,7 @@ void OutputWindowHost::on_screen_added(QScreen* screen)
     // A display's sound comes back with its window.
     sync_display_sounds();
     surfaces_.refit();
-    if (edited) {
-        announce_edit();
-    } else {
-        emit changed();
-    }
+    announce(edited);
 }
 
 void OutputWindowHost::on_screens_settled()
@@ -1209,11 +1198,7 @@ void OutputWindowHost::on_screens_settled()
         restore_enabled_windows();
         sync_display_sounds();
     }
-    if (edited) {
-        announce_edit();
-    } else {
-        emit changed();
-    }
+    announce(edited);
 }
 
 bool OutputWindowHost::screen_keys_distinct()
@@ -1234,13 +1219,9 @@ bool OutputWindowHost::follow_screen_keys()
     const auto screens = QGuiApplication::screens();
     // A screen gone takes its key with it: its destinations keep theirs, to
     // find it when it is back.
-    for (auto it = known_keys_.begin(); it != known_keys_.end();) {
-        if (std::find(screens.cbegin(), screens.cend(), it.key()) == screens.cend()) {
-            it = known_keys_.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    known_keys_.removeIf([&screens](auto it) {
+        return std::find(screens.cbegin(), screens.cend(), it.key()) == screens.cend();
+    });
     if (!screen_keys_distinct()) {
         return false;
     }
