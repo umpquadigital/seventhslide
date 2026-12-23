@@ -186,7 +186,6 @@ int RemoteServer::client_count() const
 
 void RemoteServer::set_pin(const QString& pin)
 {
-    cfg_.pin = pin;
     // Settings are saved for many reasons; the same PIN again changes
     // nothing, and every signed-in device stays.
     if (!auth_.set_pin(pin)) {
