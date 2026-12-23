@@ -2,8 +2,8 @@
 
 // A Bible reference while it is being typed (``1 Cor 13:4``): which part of
 // it is the book, the books to offer for that part, and the reference with a
-// picked book in its place. The Bibles tab (LibraryController) and the web
-// remote (SessionRemoteBridge) both call these. Text is compared as people
+// picked book in its place. The Bibles tab (BibleLibraryController) and the
+// web remote (SessionRemoteBridge) both call these. Text is compared as people
 // read it: any space, any letter's case.
 
 #include <QString>

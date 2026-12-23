@@ -1,6 +1,7 @@
 #pragma once
 
-// Library list models for bibles, images, videos, and strings.
+// List models of the library: Bibles, a passage's verses, and the rows of a
+// tab with folders.
 
 #include <seventhslide/model/library.hpp>
 
