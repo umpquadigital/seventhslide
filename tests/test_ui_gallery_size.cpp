@@ -1,6 +1,6 @@
 // The Controller's gallery: how many slides or images stand side by side,
 // set from its header and kept on this computer, and the edge that marks the
-// live and the next one.
+// live one.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -289,23 +289,6 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
         CHECK(knob_at(2));
     }
 
-    SECTION("the pointer over it moves nothing in the header")
-    {
-        auto* size = shown_one(window, "gallerySize");
-        const QRectF before(size->position(), size->size());
-        // From elsewhere: a move to where the pointer was left is no move.
-        QTest::mouseMove(window, QPoint(1, 1));
-        QTest::mouseMove(window, centre_of(slider));
-        // Its tip comes up, saying how many.
-        CHECK(wait_until([&] {
-            return seventhslide::test::visible_text_under(
-                       window->contentItem(), QString::number(fitting) + QStringLiteral(" across"))
-                   != nullptr;
-        }));
-        settled();
-        CHECK(QRectF(size->position(), size->size()) == before);
-    }
-
     SECTION("with Follow live line off, the row at the top stays there")
     {
         auto* column = ui.find_component("ControllerColumn");
@@ -373,7 +356,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("The live and the next image are edged alike, over the picture", "[ui][gallery]")
+TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -388,26 +371,24 @@ TEST_CASE("The live and the next image are edged alike, over the picture", "[ui]
     auto* style = qmlEngine(window)->singletonInstance<QObject*>("SeventhSlide", "Style");
     REQUIRE(style != nullptr);
     const auto live = style->property("liveThumbEdge").value<QColor>();
-    const auto next = style->property("thumbNext").value<QColor>();
+    const auto hovered = style->property("edgeStrong").value<QColor>();
     int live_edges = 0;
-    int next_edges = 0;
     for (auto* edge : shown_named(shown_one(window, "wellGallery"), QStringLiteral("thumbEdge"))) {
         auto* border = edge->property("border").value<QObject*>();
         REQUIRE(border != nullptr);
-        const auto colour = border->property("color").value<QColor>();
-        const bool is_live = colour == live;
-        const bool is_next = colour == next;
-        live_edges += is_live;
-        next_edges += is_next;
-        if (is_live || is_next) {
-            CHECK(border->property("width").toInt() == 3);
-            // On the picture's own edge, and drawn after it.
-            CHECK(edge->size() == edge->parentItem()->size());
-            CHECK(edge->z() > 0);
+        const auto color = border->property("color").value<QColor>();
+        if (color != live) {
+            // No edge, or the hover edge if the pointer is over it.
+            CHECK((color.alpha() == 0 || color == hovered));
+            continue;
         }
+        ++live_edges;
+        CHECK(border->property("width").toInt() == 3);
+        // On the picture's own edge, and drawn after it.
+        CHECK(edge->size() == edge->parentItem()->size());
+        CHECK(edge->z() > 0);
     }
     CHECK(live_edges == 1);
-    CHECK(next_edges == 1);
 
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

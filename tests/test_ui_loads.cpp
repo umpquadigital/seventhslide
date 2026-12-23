@@ -28,8 +28,6 @@
 #include <functional>
 
 #include <QVariant>
-#include <QQmlEngine>
-#include <QColor>
 #include <QElapsedTimer>
 #include <QPoint>
 #include <QQuickItem>
@@ -1126,31 +1124,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     const auto shown = [&](const QString& name) {
         return shown_in(window->contentItem(), name);
     };
-    // How many of ``well``'s thumbs are edged as the next one.
-    auto* style = qmlEngine(window)->singletonInstance<QObject*>("SeventhSlide", "Style");
-    REQUIRE(style != nullptr);
-    const auto next_edge = style->property("thumbNext").value<QColor>();
-    REQUIRE(next_edge.isValid());
-    const auto next_thumbs = [&next_edge](QQuickItem* well) {
-        int count = 0;
-        std::vector<QQuickItem*> todo{well};
-        while (!todo.empty()) {
-            QQuickItem* item = todo.back();
-            todo.pop_back();
-            if (!item->isVisible()) {
-                continue;
-            }
-            if (item->objectName() == QStringLiteral("thumbEdge")) {
-                auto* border = item->property("border").value<QObject*>();
-                REQUIRE(border != nullptr);
-                count += border->property("color").value<QColor>() == next_edge;
-            }
-            for (auto* child : item->childItems()) {
-                todo.push_back(child);
-            }
-        }
-        return count;
-    };
 
     // One well while the stack has no Preview.
     CHECK_FALSE(preview_well->isVisible());
@@ -1174,11 +1147,9 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(take->isEnabled());
 
-    // The keys drive the Program's well until the Preview's is worked: it
-    // alone marks what is next.
+    // The keys drive the Program's well until the Preview's is worked.
     CHECK(program_well->property("keyed").toBool());
     CHECK_FALSE(preview_well->property("keyed").toBool());
-    CHECK(next_thumbs(preview_well) == 0);
     QTest::keyClick(window, Qt::Key_Right);
     CHECK(facade.library_show().preview()->lineCursor() == 0);
     // Its face's corner, clear of the thumbnails.
@@ -1187,7 +1158,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     click(window, point_in(face, QPointF(3, 3)));
     CHECK(preview_well->property("keyed").toBool());
     CHECK_FALSE(program_well->property("keyed").toBool());
-    CHECK(next_thumbs(preview_well) == 1);
     QTest::keyClick(window, Qt::Key_Right);
     CHECK(facade.library_show().preview()->lineCursor() == 1);
 
@@ -1199,7 +1169,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Nothing cued, but what is live can go back.
     CHECK(take->isEnabled());
     CHECK(program_well->property("keyed").toBool());
-    CHECK(next_thumbs(program_well) == 1);
     QTest::keyClick(window, Qt::Key_Right);
     CHECK(facade.library_show().program()->lineCursor() == 2);
 

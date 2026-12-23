@@ -377,21 +377,21 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     REQUIRE(map->data(map->index(2), LineMapModel::LabelRole).toString()
             == QStringLiteral("3"));
 
-    // Current follows the playlist index, and next is simply the one after it.
+    // Current follows the playlist index.
     REQUIRE_FALSE(role_bool(*map, 0, LineMapModel::IsCurrentRole));
     REQUIRE(role_bool(*map, 1, LineMapModel::IsCurrentRole));
-    REQUIRE(role_bool(*map, 2, LineMapModel::IsNextRole));
-    REQUIRE_FALSE(role_bool(*map, 1, LineMapModel::IsNextRole));
 
     // Pictures are numbered, not grouped: none starts a section.
     for (int row = 0; row < map->rowCount(); ++row) {
         CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
     }
 
-    // Only one image is on screen at a time, so nothing is ever "also visible".
+    // Only one image is on screen at a time, so nothing is ever "also visible",
+    // and none is marked next.
     for (int row = 0; row < map->rowCount(); ++row) {
         INFO("row " << row);
         REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsVisibleRole));
+        REQUIRE_FALSE(role_bool(*map, row, LineMapModel::IsNextRole));
     }
 }
 

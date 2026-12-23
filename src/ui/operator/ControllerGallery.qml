@@ -5,9 +5,9 @@ import QtQuick.Controls
 import SeventhSlide
 
 // A well's slides or images as thumbnails in the primary output's shape, each
-// over its number: the live one edged blue, the next green. As many stand
-// side by side as the Controller's size slider asks (ControllerGallerySize),
-// or as fit at ~220px. The live one is kept in view as it moves.
+// over its number: the live one edged blue. As many stand side by side as the
+// Controller's size slider asks (ControllerGallerySize), or as fit at ~220px.
+// The live one is kept in view as it moves.
 GridView {
     id: galleryView
     /// Untyped, since ControllerWell makes this type and Qt refuses the cycle;
@@ -172,14 +172,9 @@ GridView {
         required property string text
         required property string label
         required property bool isCurrent
-        required property bool isNext
         /// The slide's build steps, and which is live.
         required property int steps
         required property int currentStep
-        /// Marked next: only in the well the keys drive.
-        readonly property bool marksNext: cell.isNext && galleryView.well.keyed
-        /// Outlined, as live or next.
-        readonly property bool marked: cell.isCurrent || cell.marksNext
 
         width: galleryView.cellWidth
         height: galleryView.cellHeight
@@ -280,19 +275,16 @@ GridView {
                 z: 3.5
             }
 
-            // Its edge, over the picture: live (blue), next (green) or
-            // under the pointer.
+            // Its edge, over the picture: live (blue) or under the pointer.
             Rectangle {
                 objectName: "thumbEdge"
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
-                border.width: cell.marked ? 3 : 2
+                border.width: cell.isCurrent ? 3 : 2
                 border.color: {
                     if (cell.isCurrent)
                         return Style.liveThumbEdge
-                    if (cell.marksNext)
-                        return Style.thumbNext
                     return thumbHover.containsMouse ? Style.edgeStrong : "transparent"
                 }
                 z: 4

@@ -164,9 +164,7 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
         case IsCurrentRole:
             return row == pl.index;
         case IsVisibleRole:
-            return false;
         case IsNextRole:
-            return row == pl.index + 1;
         case SectionStartRole:
             return false;
         default:
@@ -269,9 +267,7 @@ LineMapModel::FlagSpan LineMapModel::flagged_rows() const
         return span;
     }
     if (shown().image_mode_active()) {
-        const auto& pl = shown().image_playlist();
-        span.add(pl.index);
-        span.add(pl.index + 1 < rows ? pl.index + 1 : -1);
+        span.add(shown().image_playlist().index);
         return span;
     }
     span.add(shown().player().line_cursor());
