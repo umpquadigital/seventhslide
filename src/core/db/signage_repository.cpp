@@ -212,11 +212,6 @@ bool SignageRepository::delete_program(std::int64_t id)
     return q.numRowsAffected() > 0;
 }
 
-void SignageRepository::reorder_programs(const std::vector<std::int64_t>& ordered_ids)
-{
-    reorder_rows(db_, programs_list(), ordered_ids);
-}
-
 void SignageRepository::set_column(std::int64_t id, const char* column, const QVariant& value)
 {
     exec(db_,
@@ -251,12 +246,6 @@ void SignageRepository::set_stack_loops(std::int64_t id,
                                         const std::map<std::string, bool, std::less<>>& loops)
 {
     set_column(id, "stack_loops", json_to_qstring(loops_to_json(loops)));
-}
-
-void SignageRepository::set_theme_priority(std::int64_t id, std::vector<std::string> priority)
-{
-    set_column(id, "theme_priority",
-               json_to_qstring(nlohmann::json(model::normalize_theme_priority(std::move(priority)))));
 }
 
 void SignageRepository::set_mix(std::int64_t id, const library::LibraryMix& mix)

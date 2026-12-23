@@ -76,6 +76,7 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
     made.entries[0].starts_at = "2026-12-01T09:00:00";
     made.entries[0].ends_at = "2026-12-24T17:00:00";
     made.mix.stacks["main"].gain_db = -6.0;
+    made.theme_priority = {"global", "content", "service"};
     const auto stored = repo.create_program(made);
     CHECK(stored.id > 0);
     CHECK(stored.uid.size() == 32);
@@ -109,8 +110,7 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
     REQUIRE(list.size() == 2);
     CHECK(list[0].name == "Lobby");
     CHECK(list[1].name == "Foyer");
-    repo.reorder_programs({second.id, stored.id});
-    CHECK(repo.list_programs().front().name == "Foyer");
+    CHECK(list[1].id == second.id);
     CHECK(repo.delete_program(stored.id));
     CHECK_FALSE(repo.get_program(stored.id));
     CHECK(db.query_int("SELECT COUNT(*) FROM signage_entries", -1) == 0);
@@ -134,7 +134,6 @@ TEST_CASE("Each of a program's settings is written alone", "[db][signage]")
     defaults.for_type("image") = added.id;
     repo.set_stacks(program.id, stacks, defaults);
     repo.set_stack_loops(program.id, {{added.id, true}, {stacks.front().id, false}});
-    repo.set_theme_priority(program.id, {"global", "content", "service"});
     CHECK_FALSE(before->auto_send);
     CHECK(repo.auto_send_programs().empty());
     repo.set_auto_send(program.id, true);
@@ -147,7 +146,6 @@ TEST_CASE("Each of a program's settings is written alone", "[db][signage]")
     CHECK(after->stack_type_defaults.for_type("image") == added.id);
     CHECK(seventhslide::model::stack_loops(*after, added.id));
     CHECK_FALSE(seventhslide::model::stack_loops(*after, stacks.front().id));
-    CHECK(after->theme_priority == std::vector<std::string>{"global", "content", "service"});
     CHECK(after->auto_send);
     CHECK(repo.list_programs().front().auto_send);
     CHECK(repo.auto_send_programs() == std::set<std::string>{program.uid});

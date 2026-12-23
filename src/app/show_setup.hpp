@@ -6,8 +6,8 @@
 // whose show it is: the library's are its `outputs` table and its settings.
 // The controllers that edit a show's outputs, their themes and its stacks
 // read and keep them through this, and never through the library directly.
-// The theme priority is only read here: whoever owns the show edits it with
-// the rest of its settings (the library's in Settings).
+// The theme priority is only read here: the library's is edited in Settings,
+// and a signage program's is the one it was made with.
 //
 // This computer keeps some things of its own for each show: which outputs
 // are off, where each output paints and which stacks have a Preview. Those
