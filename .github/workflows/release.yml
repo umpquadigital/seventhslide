@@ -110,15 +110,12 @@ jobs:
 
       # dpkg-shlibdeps names what the program and its Qt need from the system
       # by the packages those libraries are in, so each must be installed
-      # here: Qt's X11 platform, its WebEngine and its sound, and GTK, which
-      # the GTK platform theme (the system's file dialogs) loads.
+      # here. linux-deps installs what Qt's X11 platform, its WebEngine and its
+      # sound need; these are the rest, with GTK, which the GTK platform theme
+      # (the system's file dialogs) loads.
       - name: Install what the package depends on
         run: |
-          sudo apt-get install -y dpkg-dev file \
-            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
-            libxcb-xkb1 libxkbcommon-x11-0 libxkbfile1 libnss3 libxcomposite1 \
-            libxdamage1 libxrandr2 libxtst6 libgbm1 libasound2t64 libgtk-3-0t64
+          sudo apt-get install -y dpkg-dev file libxcb-xinerama0 libgtk-3-0t64
 
       - name: Configure
         run: cmake --preset ubuntu-24.04-deb -DSEVENTHSLIDE_VERSION_LABEL="$LABEL"
