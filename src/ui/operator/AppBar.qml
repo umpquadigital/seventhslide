@@ -64,13 +64,10 @@ Rectangle {
         return out.sort((a, b) => a.title.localeCompare(b.title))
     }
     readonly property bool joining: bar.joins.length > 0
-    readonly property bool working: bar.importing || bar.exporting || bar.converting
-                                    || bar.downloading || bar.presenting || bar.bringing || bar.joining
     /// How many kinds of work are going on, for the button's words.
-    readonly property int workKinds: (bar.importing ? 1 : 0) + (bar.exporting ? 1 : 0)
-                                     + (bar.converting ? 1 : 0) + (bar.downloading ? 1 : 0)
-                                     + (bar.presenting ? 1 : 0) + (bar.bringing ? 1 : 0)
-                                     + (bar.joining ? 1 : 0)
+    readonly property int workKinds: [bar.importing, bar.exporting, bar.converting, bar.downloading,
+                                      bar.presenting, bar.bringing, bar.joining].filter(on => on).length
+    readonly property bool working: bar.workKinds > 0
     /// 0 to 1 across all of it: each conversion, download, presentation and
     /// library being joined counting once, and imports, then exports, once
     /// between them. A library being joined counts not at all until how far
@@ -172,118 +169,177 @@ Rectangle {
         color: Style.border
     }
 
-    BarButton {
-        id: libraryButton
+    Row {
         anchors.left: parent.left
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1
-        icon: "database"
-        enabled: !!bar.session && bar.session.ready
-        onClicked: bar.librariesRequested()
+        spacing: 4
 
-        Text {
-            visible: bar.libraryName.length > 0
-            text: bar.libraryName
-            color: Style.textSoft
-            font.pixelSize: Style.fontSmall
-            font.weight: Font.DemiBold
-        }
-        StatusBadge {
-            visible: !!bar.session && bar.session.readOnly
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("View only")
-        }
-        Text {
-            visible: bar.libraryName.length > 0 && bar.profileName.length > 0
-            text: "/"
-            color: Style.textFaint
-            font.pixelSize: Style.fontSmall
-        }
-        Text {
-            visible: bar.profileName.length > 0
-            text: bar.profileName
-            color: Style.textCaption
-            font.pixelSize: Style.fontSmall
-        }
-    }
+        BarButton {
+            icon: "database"
+            enabled: !!bar.session && bar.session.ready
+            onClicked: bar.librariesRequested()
 
-    // A synced library's sync: how it stands in a word or two. Opens
-    // Settings › Sync, which says it whole.
-    BarButton {
-        id: syncButton
-        objectName: "syncButton"
-        anchors.left: libraryButton.right
-        anchors.leftMargin: 4
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
-        visible: !!bar.syncState.state
-        enabled: !!bar.session && bar.session.ready
-        onClicked: bar.syncRequested()
-
-        Image {
-            id: syncIcon
-            objectName: "syncIcon"
-            anchors.verticalCenter: parent.verticalCenter
-            width: 13
-            height: 13
-            source: Icons.url("sync", bar.syncState.trouble ? Style.textWarning
-                                      : bar.syncState.state === "uptodate" && !bar.syncing
-                                        ? Style.runningDot : Style.textCaption)
-            sourceSize: Qt.size(13, 13)
-            // Turning while under way; a turn begun is finished.
-            RotationAnimation on rotation {
-                running: bar.syncing
-                from: 0
-                to: 360
-                duration: 1200
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
+            Text {
+                visible: bar.libraryName.length > 0
+                text: bar.libraryName
+                color: Style.textSoft
+                font.pixelSize: Style.fontSmall
+                font.weight: Font.DemiBold
+            }
+            StatusBadge {
+                visible: !!bar.session && bar.session.readOnly
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("View only")
+            }
+            Text {
+                visible: bar.libraryName.length > 0 && bar.profileName.length > 0
+                text: "/"
+                color: Style.textFaint
+                font.pixelSize: Style.fontSmall
+            }
+            Text {
+                visible: bar.profileName.length > 0
+                text: bar.profileName
+                color: Style.textCaption
+                font.pixelSize: Style.fontSmall
             }
         }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: bar.syncLabel
-            color: bar.syncState.trouble ? Style.textWarning : Style.textCaption
-            font.pixelSize: Style.fontSmall
-        }
-    }
 
-    // Live: its dot lit red while the enabled destinations send. Turning it
-    // off while something is sending asks first.
-    BarButton {
-        id: liveButton
-        objectName: "liveButton"
-        readonly property bool liveOn: !!bar.libraryShow && bar.libraryShow.destinations.liveOn
-        anchors.left: syncButton.visible ? syncButton.right : libraryButton.right
-        anchors.leftMargin: 4
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
-        enabled: !!bar.session && bar.session.ready
-        onClicked: {
-            const destinations = bar.libraryShow.destinations
-            if (!liveButton.liveOn)
-                destinations.setLiveOn(true)
-            else if (destinations.liveOffStops())
-                liveOffConfirm.open = true
-            else
-                destinations.setLiveOn(false)
+        // A synced library's sync: how it stands in a word or two. Opens
+        // Settings › Sync, which says it whole.
+        BarButton {
+            objectName: "syncButton"
+            visible: !!bar.syncState.state
+            enabled: !!bar.session && bar.session.ready
+            onClicked: bar.syncRequested()
+
+            Image {
+                objectName: "syncIcon"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 13
+                height: 13
+                source: Icons.url("sync", bar.syncState.trouble ? Style.textWarning
+                                          : bar.syncState.state === "uptodate" && !bar.syncing
+                                            ? Style.runningDot : Style.textCaption)
+                sourceSize: Qt.size(13, 13)
+                // Turning while under way; a turn begun is finished.
+                RotationAnimation on rotation {
+                    running: bar.syncing
+                    from: 0
+                    to: 360
+                    duration: 1200
+                    loops: Animation.Infinite
+                    alwaysRunToEnd: true
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: bar.syncLabel
+                color: bar.syncState.trouble ? Style.textWarning : Style.textCaption
+                font.pixelSize: Style.fontSmall
+            }
         }
 
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 8
-            height: 8
-            radius: 4
-            color: liveButton.liveOn ? Style.liveDot : "transparent"
-            border.width: liveButton.liveOn ? 0 : 1
-            border.color: Style.textCaption
+        // Live: its dot lit red while the enabled destinations send. Turning it
+        // off while something is sending asks first.
+        BarButton {
+            id: liveButton
+            objectName: "liveButton"
+            readonly property bool liveOn: !!bar.libraryShow && bar.libraryShow.destinations.liveOn
+            enabled: !!bar.session && bar.session.ready
+            onClicked: {
+                const destinations = bar.libraryShow.destinations
+                if (!liveButton.liveOn)
+                    destinations.setLiveOn(true)
+                else if (destinations.liveOffStops())
+                    liveOffConfirm.open = true
+                else
+                    destinations.setLiveOn(false)
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 8
+                height: 8
+                radius: 4
+                color: liveButton.liveOn ? Style.liveDot : "transparent"
+                border.width: liveButton.liveOn ? 0 : 1
+                border.color: Style.textCaption
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Live")
+                color: Style.textCaption
+                font.pixelSize: Style.fontSmall
+            }
         }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Live")
-            color: Style.textCaption
-            font.pixelSize: Style.fontSmall
+
+        // Text showing in something other than its font. Opens Settings › Fonts,
+        // where they are added.
+        BarButton {
+            objectName: "fontsButton"
+            visible: bar.missingFonts > 0
+            enabled: !!bar.session && bar.session.ready
+            onClicked: bar.fontsRequested()
+
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 13
+                height: 13
+                source: Icons.url("textBox", Style.textWarning)
+                sourceSize: Qt.size(13, 13)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("%n font(s) missing", "", bar.missingFonts)
+                color: Style.textWarning
+                font.pixelSize: Style.fontSmall
+            }
+        }
+
+        // Imports, exports, conversions, downloads and libraries being joined: a
+        // ring filling across them all, the list above it.
+        BarButton {
+            id: jobsButton
+            objectName: "jobsButton"
+            visible: bar.working
+            on: jobsMenu.visible
+            onClicked: jobsMenu.visible ? jobsMenu.close() : jobsMenu.openAt()
+
+            ProgressRing {
+                anchors.verticalCenter: parent.verticalCenter
+                value: bar.workProgress
+            }
+            // What is going on, without how far: the list says that, where it is
+            // known.
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: {
+                    if (bar.workKinds > 1)
+                        return bar.workKinds === 2 && bar.converting && bar.downloading
+                               ? qsTr("Converting and downloading") : qsTr("Working")
+                    if (bar.importing)
+                        return qsTr("Importing")
+                    if (bar.exporting)
+                        return qsTr("Exporting")
+                    if (bar.bringing || bar.presenting)
+                        return qsTr("Importing")
+                    if (bar.converting) {
+                        const n = bar.session.convert.jobs.length
+                        return n > 1 ? qsTr("Converting %n file(s)", "", n) : qsTr("Converting")
+                    }
+                    if (bar.joining) {
+                        const n = bar.joins.length
+                        return n > 1 ? qsTr("Joining %n libraries", "", n) : qsTr("Joining a library")
+                    }
+                    const n = bar.downloading ? bar.session.download.jobs.length : 0
+                    return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
+                }
+                color: jobsButton.on ? Style.onInk : Style.textCaption
+                font.pixelSize: Style.fontSmall
+            }
         }
     }
 
@@ -298,81 +354,6 @@ Rectangle {
         acceptLabel: qsTr("Turn off")
         danger: true
         onAccepted: bar.libraryShow.destinations.setLiveOn(false)
-    }
-
-    // Text showing in something other than its font. Opens Settings › Fonts,
-    // where they are added.
-    BarButton {
-        id: fontsButton
-        objectName: "fontsButton"
-        anchors.left: liveButton.right
-        anchors.leftMargin: 4
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
-        visible: bar.missingFonts > 0
-        enabled: !!bar.session && bar.session.ready
-        onClicked: bar.fontsRequested()
-
-        Image {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 13
-            height: 13
-            source: Icons.url("textBox", Style.textWarning)
-            sourceSize: Qt.size(13, 13)
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("%n font(s) missing", "", bar.missingFonts)
-            color: Style.textWarning
-            font.pixelSize: Style.fontSmall
-        }
-    }
-
-    // Imports, exports, conversions, downloads and libraries being joined: a
-    // ring filling across them all, the list above it.
-    BarButton {
-        id: jobsButton
-        objectName: "jobsButton"
-        anchors.left: fontsButton.visible ? fontsButton.right : liveButton.right
-        anchors.leftMargin: 4
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
-        visible: bar.working
-        on: jobsMenu.visible
-        onClicked: jobsMenu.visible ? jobsMenu.close() : jobsMenu.openAt()
-
-        ProgressRing {
-            anchors.verticalCenter: parent.verticalCenter
-            value: bar.workProgress
-        }
-        // What is going on, without how far: the list says that, where it is
-        // known.
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: {
-                if (bar.workKinds > 1)
-                    return bar.workKinds === 2 && bar.converting && bar.downloading
-                           ? qsTr("Converting and downloading") : qsTr("Working")
-                if (bar.importing)
-                    return qsTr("Importing")
-                if (bar.exporting)
-                    return qsTr("Exporting")
-                if (bar.bringing || bar.presenting)
-                    return qsTr("Importing")
-                if (bar.converting) {
-                    const n = bar.session.convert.jobs.length
-                    return n > 1 ? qsTr("Converting %n file(s)", "", n) : qsTr("Converting")
-                }
-                if (bar.joining) {
-                    const n = bar.joins.length
-                    return n > 1 ? qsTr("Joining %n libraries", "", n) : qsTr("Joining a library")
-                }
-                const n = bar.downloading ? bar.session.download.jobs.length : 0
-                return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
-            }
-            color: jobsButton.on ? Style.onInk : Style.textCaption
-            font.pixelSize: Style.fontSmall
-        }
     }
 
     AppMenu {
@@ -474,74 +455,49 @@ Rectangle {
             id: layoutButton
             objectName: "layoutButton"
             icon: "layout"
+            label: qsTr("Layout")
             on: bar.layout.editMode
             caret: true
             onClicked: layoutMenu.visible ? layoutMenu.close() : layoutMenu.openAt()
-
-            Text {
-                text: qsTr("Layout")
-                color: layoutButton.on ? Style.onInk : Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
         }
         // The open library's shared log, while it syncs.
         BarButton {
             objectName: "collaborationButton"
             icon: "users"
+            label: qsTr("Collaboration")
             visible: !!bar.sync && bar.sync.log.available
             dot: !!bar.sync && bar.sync.log.unread
             enabled: !!bar.session && bar.session.ready
             onClicked: bar.collaborationRequested()
-
-            Text {
-                text: qsTr("Collaboration")
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
         }
         // A newer SeventhSlide. It only waits here: nothing opens by itself
         // during a service.
         BarButton {
             objectName: "updateButton"
             icon: "download"
+            label: qsTr("Update available")
             dot: true
             visible: !!bar.session && bar.session.updates.available
                      && !bar.session.updates.installed
             enabled: !!bar.session && bar.session.ready
             onClicked: bar.updatesRequested()
-
-            Text {
-                text: qsTr("Update available")
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
         }
         // A newer build of the app's own yt-dlp, found by a check. Like the
         // app's, it only waits here, for Settings' Update button.
         BarButton {
             objectName: "ytdlpUpdateButton"
             icon: "download"
+            label: qsTr("yt-dlp update")
             dot: true
             visible: !!bar.session && bar.session.tools.ytdlp.available
             enabled: !!bar.session && bar.session.ready
             onClicked: bar.updatesRequested()
-
-            Text {
-                text: qsTr("yt-dlp update")
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
         }
         BarButton {
             icon: "settings"
+            label: qsTr("Settings")
             enabled: !!bar.session && bar.session.ready
             onClicked: bar.settingsRequested()
-
-            Text {
-                text: qsTr("Settings")
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
         }
     }
 
@@ -585,12 +541,13 @@ Rectangle {
         }
     }
 
-    // A flat button for the bar: an icon, what is declared inside, and a
-    // caret when it opens a menu; tinted while ``on``. ``dot`` marks the icon's
-    // corner, for something waiting behind it.
+    // A flat button for the bar: an icon, ``label``, what is declared inside,
+    // and a caret when it opens a menu; tinted while ``on``. ``dot`` marks the
+    // icon's corner, for something waiting behind it.
     component BarButton: Rectangle {
         id: button
         property string icon: ""
+        property string label: ""
         property bool on: false
         property bool caret: false
         property bool dot: false
@@ -637,6 +594,12 @@ Rectangle {
                     border.color: buttonArea.containsMouse ? Qt.tint(Style.appBarBg, Style.ghostHover)
                                                            : Style.appBarBg
                 }
+            }
+            Text {
+                visible: button.label.length > 0
+                text: button.label
+                color: button.on ? Style.onInk : Style.textCaption
+                font.pixelSize: Style.fontSmall
             }
         }
         Image {
