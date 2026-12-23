@@ -1,0 +1,15 @@
+name: Compiler cache
+description: Compiles cached between runs (ccache), by the job that uses this.
+
+runs:
+  using: composite
+  steps:
+    # Keyed by the job. Only main's runs save the cache, which every branch's
+    # runs start from, and it keeps only what this run compiled.
+    - name: Restore the compiler cache
+      uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      with:
+        key: ${{ runner.os }}-${{ github.job }}
+        max-size: 1G
+        evict-old-files: job
+        save: ${{ github.ref == 'refs/heads/main' }}
