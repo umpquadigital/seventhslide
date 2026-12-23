@@ -48,7 +48,9 @@ namespace {
     return "#" + lower.substr(hex_start, digits);
 }
 
-/// ``<name=NN>`` with NN = 1-3 digits; ``open`` is ``"<name="``.
+/// ``<name=NN>`` with NN = 1-3 digits; ``open`` is ``"<name="``. ``size`` is a
+/// percent of the surrounding font size, ``rise`` of the box's, and ``gap`` of
+/// the run's own.
 [[nodiscard]] std::optional<int> match_number_open(std::string_view raw_tag,
                                                    std::string_view open)
 {
@@ -68,24 +70,6 @@ namespace {
         value = value * 10 + (c - '0');
     }
     return value;
-}
-
-/// ``<size=NN>`` with NN = 1-3 digits.
-[[nodiscard]] std::optional<int> match_size_open(std::string_view raw_tag)
-{
-    return match_number_open(raw_tag, "<size=");
-}
-
-/// ``<rise=NN>`` with NN = 1-3 digits (percent of the box font size).
-[[nodiscard]] std::optional<int> match_rise_open(std::string_view raw_tag)
-{
-    return match_number_open(raw_tag, "<rise=");
-}
-
-/// ``<gap=NN>`` with NN = 1-3 digits (percent of the run's own size).
-[[nodiscard]] std::optional<int> match_gap_open(std::string_view raw_tag)
-{
-    return match_number_open(raw_tag, "<gap=");
 }
 
 /// ``<font=Name>`` - 1-64 chars, no ``<>&``. Quotes around the name are optional.
@@ -147,82 +131,55 @@ struct StyleState {
         return s;
     }
 
-    void apply_open(std::string_view base, std::optional<int> size)
+    void open(const MarkupTag& tag)
     {
-        if (size) {
-            size_stack.push_back(clamp_size_pct(*size));
-            return;
-        }
-        if (base == "b") {
+        if (tag.name == "size") {
+            size_stack.push_back(clamp_size_pct(tag.number));
+        } else if (tag.name == "rise") {
+            rise_stack.push_back(clamp_rise_pct(tag.number));
+        } else if (tag.name == "gap") {
+            gap_stack.push_back(std::clamp(tag.number, 0, k_max_gap_pct));
+        } else if (tag.name == "color") {
+            color_stack.push_back(tag.value);
+        } else if (tag.name == "font") {
+            font_stack.push_back(tag.value);
+        } else if (tag.name == "b") {
             ++bold;
-        } else if (base == "i") {
+        } else if (tag.name == "i") {
             ++italic;
-        } else if (base == "u") {
+        } else if (tag.name == "u") {
             ++underline;
-        } else if (base == "super") {
+        } else if (tag.name == "super") {
             ++super;
         }
     }
 
-    void apply_rise(int pct)
+    /// A closer with nothing open changes nothing.
+    void close(std::string_view name)
     {
-        rise_stack.push_back(clamp_rise_pct(pct));
-    }
-
-    void apply_gap(int pct)
-    {
-        gap_stack.push_back(std::clamp(pct, 0, k_max_gap_pct));
-    }
-
-    void apply_color(std::string hex)
-    {
-        color_stack.push_back(std::move(hex));
-    }
-
-    void apply_font(std::string family)
-    {
-        font_stack.push_back(std::move(family));
-    }
-
-    void apply_close(std::string_view base)
-    {
-        if (base == "size") {
-            if (size_stack.size() > 1) {
-                size_stack.pop_back();
+        // The first of each stack is the style outside every tag.
+        const auto pop = [](auto& stack) {
+            if (stack.size() > 1) {
+                stack.pop_back();
             }
-            return;
-        }
-        if (base == "color") {
-            if (color_stack.size() > 1) {
-                color_stack.pop_back();
-            }
-            return;
-        }
-        if (base == "font") {
-            if (font_stack.size() > 1) {
-                font_stack.pop_back();
-            }
-            return;
-        }
-        if (base == "rise") {
-            if (rise_stack.size() > 1) {
-                rise_stack.pop_back();
-            }
-            return;
-        }
-        if (base == "gap") {
-            if (gap_stack.size() > 1) {
-                gap_stack.pop_back();
-            }
-            return;
-        }
-        if (base == "b" && bold > 0) {
+        };
+        if (name == "size") {
+            pop(size_stack);
+        } else if (name == "rise") {
+            pop(rise_stack);
+        } else if (name == "gap") {
+            pop(gap_stack);
+        } else if (name == "color") {
+            pop(color_stack);
+        } else if (name == "font") {
+            pop(font_stack);
+        } else if (name == "b" && bold > 0) {
             --bold;
-        } else if (base == "i" && italic > 0) {
+        } else if (name == "i" && italic > 0) {
             --italic;
-        } else if (base == "u" && underline > 0) {
+        } else if (name == "u" && underline > 0) {
             --underline;
-        } else if (base == "super" && super > 0) {
+        } else if (name == "super" && super > 0) {
             --super;
         }
     }
@@ -236,96 +193,53 @@ void append_wrapped_span(std::string& out, const TextSpan& span)
     if (span.text.empty()) {
         return;
     }
-    const std::string color = canonical_color_tag(span.style.color);
-    if (!color.empty()) {
-        out += "<color=";
-        out += color;
-        out += ">";
+    const TextStyle& style = span.style;
+    std::string closing;
+    const auto wrap = [&](const std::string& open, std::string_view close) {
+        out += open;
+        closing.insert(0, close);
+    };
+    if (const std::string color = canonical_color_tag(style.color); !color.empty()) {
+        wrap("<color=" + color + ">", "</color>");
     }
-    if (!span.style.font_family.empty()) {
-        out += "<font=";
-        out += span.style.font_family;
-        out += ">";
+    if (!style.font_family.empty()) {
+        wrap("<font=" + style.font_family + ">", "</font>");
     }
-    if (span.style.size_pct != 100) {
-        out += "<size=";
-        out += std::to_string(span.style.size_pct);
-        out += ">";
+    if (style.size_pct != 100) {
+        wrap("<size=" + std::to_string(style.size_pct) + ">", "</size>");
     }
-    const bool super = span.style.baseline_rise_pct == k_super_rise_pct;
-    const bool rise = span.style.baseline_rise_pct != 0 && !super;
-    if (super) {
-        out += "<super>";
-    } else if (rise) {
-        out += "<rise=";
-        out += std::to_string(span.style.baseline_rise_pct);
-        out += ">";
+    if (style.baseline_rise_pct == k_super_rise_pct) {
+        wrap("<super>", "</super>");
+    } else if (style.baseline_rise_pct != 0) {
+        wrap("<rise=" + std::to_string(style.baseline_rise_pct) + ">", "</rise>");
     }
-    if (span.style.margin_for_space) {
-        out += "<gap=";
-        out += std::to_string(std::clamp(span.style.margin_right_pct, 0, k_max_gap_pct));
-        out += ">";
+    if (style.margin_for_space) {
+        wrap("<gap=" + std::to_string(std::clamp(style.margin_right_pct, 0, k_max_gap_pct)) + ">",
+             "</gap>");
     }
-    if (span.style.bold) {
-        out += "<b>";
+    if (style.bold) {
+        wrap("<b>", "</b>");
     }
-    if (span.style.italic) {
-        out += "<i>";
+    if (style.italic) {
+        wrap("<i>", "</i>");
     }
-    if (span.style.underline) {
-        out += "<u>";
+    if (style.underline) {
+        wrap("<u>", "</u>");
     }
     out += escape_markup_text(span.text);
-    if (span.style.underline) {
-        out += "</u>";
-    }
-    if (span.style.italic) {
-        out += "</i>";
-    }
-    if (span.style.bold) {
-        out += "</b>";
-    }
-    if (span.style.margin_for_space) {
-        out += "</gap>";
-    }
-    if (super) {
-        out += "</super>";
-    } else if (rise) {
-        out += "</rise>";
-    }
-    if (span.style.size_pct != 100) {
-        out += "</size>";
-    }
-    if (!span.style.font_family.empty()) {
-        out += "</font>";
-    }
-    if (!color.empty()) {
-        out += "</color>";
-    }
+    out += closing;
 }
 
 } // namespace
 
 int clamp_size_pct(int raw) noexcept
 {
-    if (raw < 10) {
-        return 10;
-    }
-    if (raw > 400) {
-        return 400;
-    }
-    return raw;
+    return std::clamp(raw, 10, 400);
 }
 
 int clamp_rise_pct(int raw) noexcept
 {
-    if (raw < 0) {
-        return 0;
-    }
-    if (raw > 100) {
-        return 100;
-    }
-    return raw;
+    return std::clamp(raw, 0, 100);
 }
 
 bool TextStyle::has_inline_style() const noexcept
@@ -447,20 +361,12 @@ std::optional<MarkupTag> match_markup_tag(std::string_view text)
         tag.close = true;
         return tag;
     }
-    if (const auto size = match_size_open(raw)) {
-        tag.name = "size";
-        tag.number = *size;
-        return tag;
-    }
-    if (const auto rise = match_rise_open(raw)) {
-        tag.name = "rise";
-        tag.number = *rise;
-        return tag;
-    }
-    if (const auto gap = match_gap_open(raw)) {
-        tag.name = "gap";
-        tag.number = *gap;
-        return tag;
+    for (const std::string_view open : {"<size=", "<rise=", "<gap="}) {
+        if (const auto number = match_number_open(raw, open)) {
+            tag.name = open.substr(1, open.size() - 2);
+            tag.number = *number;
+            return tag;
+        }
     }
     if (auto color = match_color_open(raw)) {
         tag.name = "color";
@@ -519,19 +425,9 @@ RichLine parse_inline_markup(std::string_view text)
                 append_styled(line, pending, state.current());
                 pending.clear();
                 if (tag->close) {
-                    state.apply_close(tag->name);
-                } else if (tag->name == "size") {
-                    state.apply_open("size", tag->number);
-                } else if (tag->name == "rise") {
-                    state.apply_rise(tag->number);
-                } else if (tag->name == "gap") {
-                    state.apply_gap(tag->number);
-                } else if (tag->name == "color") {
-                    state.apply_color(tag->value);
-                } else if (tag->name == "font") {
-                    state.apply_font(tag->value);
+                    state.close(tag->name);
                 } else {
-                    state.apply_open(tag->name, std::nullopt);
+                    state.open(*tag);
                 }
                 i += tag->length;
                 continue;
