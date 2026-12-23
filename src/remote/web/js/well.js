@@ -262,7 +262,6 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
 
   function makeThumb(cell) {
     const btn = el('button');
-    btn.type = 'button';
     btn.dataset.key = cell.key;
     const img = el('img');
     img.alt = cell.label;

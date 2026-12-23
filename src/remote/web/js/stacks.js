@@ -27,8 +27,7 @@ export function renderStackTabs() {
   for (const stack of occupied) {
     let btn = existing.get(stack.id);
     if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
+      btn = el('button');
       btn.dataset.stackId = stack.id;
       bindStackTab(btn);
     }
@@ -42,7 +41,7 @@ export function renderStackTabs() {
     const iconUrl = active ? stack.iconUrlActive : stack.iconUrlIdle;
     if (iconUrl) {
       if (!icon) {
-        icon = document.createElement('img');
+        icon = el('img');
         icon.alt = '';
         btn.prepend(icon);
       }
@@ -55,9 +54,8 @@ export function renderStackTabs() {
     // width through data-label, so focus never changes a tab's width.
     let name = btn.querySelector('.tab-name');
     if (!name) {
-      name = document.createElement('span');
-      name.className = 'tab-name';
-      name.appendChild(document.createElement('span'));
+      name = el('span', 'tab-name');
+      name.appendChild(el('span'));
       btn.appendChild(name);
     }
     const label = stack.name || stack.id;
@@ -158,7 +156,6 @@ function fillStackMoreMenu() {
     if (!stack) continue;
     const chosen = id === focusedId;
     const item = el('button', 'menu-item' + (chosen ? ' is-chosen' : ''));
-    item.type = 'button';
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(chosen));
     const iconUrl = chosen ? stack.iconUrlActive : stack.iconUrlIdle;

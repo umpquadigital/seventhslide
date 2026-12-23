@@ -110,7 +110,6 @@ function showTab(kind) {
 
 function tabButton(t) {
   const btn = el('button', 'tab-btn' + (t.kind === lib.kind ? ' active' : ''), t.label);
-  btn.type = 'button';
   btn.setAttribute('aria-pressed', String(t.kind === lib.kind));
   btn.onclick = () => showTab(t.kind);
   return btn;
@@ -118,7 +117,6 @@ function tabButton(t) {
 
 function arrowButton(name, label, onMore) {
   const btn = el('button', 'tab-arrow');
-  btn.type = 'button';
   btn.setAttribute('aria-label', label);
   btn.replaceChildren(glyph(name));
   btn.onclick = () => {
@@ -371,7 +369,6 @@ function syncMore() {
   if (reading.failed) {
     end.append('Couldn’t load more. ');
     const retry = el('button', 'lib-more-retry', 'Retry');
-    retry.type = 'button';
     retry.onclick = () => {
       reading.failed = false;
       loadLibrary(false);
