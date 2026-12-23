@@ -202,8 +202,6 @@ GroupList {
                                 (group.dialog.chipDragActive
                                  || (group.dialog.verseDragActive && group.dialog.orderDropHover))
                                 && group.dialog.chipDropHover === index
-                            readonly property bool dropBefore: chip.dropHere && group.dialog.chipDropBefore
-                            readonly property bool dropAfter: chip.dropHere && !group.dialog.chipDropBefore
 
                             height: 20
                             width: chipRow.implicitWidth + 10
@@ -298,23 +296,12 @@ GroupList {
                             }
 
                             Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
+                                x: group.dialog.chipDropBefore ? 0 : parent.width - width
                                 width: 2
+                                height: parent.height
                                 radius: 1
                                 color: Style.dropIndicator
-                                visible: chip.dropBefore
-                                z: 3
-                            }
-                            Rectangle {
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: 2
-                                radius: 1
-                                color: Style.dropIndicator
-                                visible: chip.dropAfter
+                                visible: chip.dropHere
                                 z: 3
                             }
                         }
