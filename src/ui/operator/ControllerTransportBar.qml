@@ -28,6 +28,24 @@ RowLayout {
         return false
     }
 
+    readonly property bool playing: bar.well.ready && bar.well.view.mediaPlaying
+
+    /// What each button says and does, and the glyph beside its word: the
+    /// steps' and the player's own, as the web remote draws them.
+    readonly property var actions: ({
+        prev: { label: qsTr("Previous"), glyph: "chevronLeft", run: () => bar.well.navigatePrev() },
+        next: { label: qsTr("Next"), glyph: "chevronRight", run: () => bar.well.navigateNext() },
+        blank: { label: qsTr("Blank"), glyph: "", run: () => bar.well.toggleBlank() },
+        freeze: { label: qsTr("Freeze"), glyph: "", run: () => bar.well.toggleStackFreeze() },
+        clear: { label: qsTr("Clear"), glyph: "", run: () => bar.well.clearCue() },
+        mediaToggle: { label: bar.playing ? qsTr("Pause") : qsTr("Play"), glyph: bar.playing ? "pause" : "play",
+                       run: () => bar.well.view.mediaPlaying ? bar.well.view.mediaPause()
+                                                             : bar.well.view.mediaPlay() },
+        mediaRestart: { label: qsTr("Restart"), glyph: "reset", run: () => bar.well.view.mediaRestart() },
+        webReload: { label: qsTr("Reload"), glyph: "reload", run: () => bar.well.view.reloadWeb() },
+        webBack: { label: qsTr("Previous"), glyph: "chevronLeft", run: () => bar.well.view.webGoBack() }
+    })
+
     Repeater {
         id: buttons
         model: bar.well.mediaControls ? bar.well.mediaTransport
@@ -37,48 +55,15 @@ RowLayout {
             id: transportBtn
             required property string modelData
             readonly property string action: modelData
+            readonly property var act: bar.actions[action]
 
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             Layout.minimumWidth: 0
             Layout.preferredHeight: 38
             size: "command"
-            label: {
-                switch (transportBtn.action) {
-                case "prev": return qsTr("Previous")
-                case "next": return qsTr("Next")
-                case "blank": return qsTr("Blank")
-                case "freeze": return qsTr("Freeze")
-                case "clear": return qsTr("Clear")
-                case "mediaRestart": return qsTr("Restart")
-                case "webReload": return qsTr("Reload")
-                case "webBack": return qsTr("Previous")
-                default:
-                    return bar.well.ready && bar.well.view.mediaPlaying ? qsTr("Pause")
-                                                                    : qsTr("Play")
-                }
-            }
-            // The steps and the player's own buttons, drawn as the web
-            // remote's are: the way it goes beside the word.
-            readonly property string glyph: {
-                switch (transportBtn.action) {
-                case "prev":
-                case "webBack":
-                    return "chevronLeft"
-                case "next":
-                    return "chevronRight"
-                case "mediaRestart":
-                    return "reset"
-                case "webReload":
-                    return "reload"
-                case "mediaToggle":
-                    return bar.well.ready && bar.well.view.mediaPlaying ? "pause"
-                                                                                       : "play"
-                default:
-                    return ""
-                }
-            }
-            iconSource: glyph.length ? Icons.url(glyph, ink) : ""
+            label: act.label
+            iconSource: act.glyph.length ? Icons.url(act.glyph, ink) : ""
             iconAfter: transportBtn.action === "next"
             closeUp: bar.squeezed
             readonly property bool stackToggle: transportBtn.action === "blank"
@@ -104,40 +89,7 @@ RowLayout {
                      && (transportBtn.action !== "clear" || bar.well.view.occupied)
             objectName: "transport_" + transportBtn.action
             onPressed: bar.well.interacted()
-            onClicked: {
-                switch (transportBtn.action) {
-                case "prev":
-                    bar.well.navigatePrev()
-                    break
-                case "next":
-                    bar.well.navigateNext()
-                    break
-                case "blank":
-                    bar.well.toggleBlank()
-                    break
-                case "freeze":
-                    bar.well.toggleStackFreeze()
-                    break
-                case "clear":
-                    bar.well.clearCue()
-                    break
-                case "mediaToggle":
-                    if (bar.well.view.mediaPlaying)
-                        bar.well.view.mediaPause()
-                    else
-                        bar.well.view.mediaPlay()
-                    break
-                case "mediaRestart":
-                    bar.well.view.mediaRestart()
-                    break
-                case "webReload":
-                    bar.well.view.reloadWeb()
-                    break
-                case "webBack":
-                    bar.well.view.webGoBack()
-                    break
-                }
-            }
+            onClicked: act.run()
         }
     }
 }
