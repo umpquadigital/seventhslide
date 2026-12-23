@@ -430,3 +430,22 @@ TEST_CASE("An upcoming lines box shows a laid-out song's lines without chords",
     REQUIRE_FALSE(next.empty());
     CHECK(next.front() == rest.front());
 }
+
+TEST_CASE("Syllables wider than the box are split between slides by the rows they are drawn in",
+          "[layout][song][chords]")
+{
+    // Three syllables of ten 20 px characters in a box five wide: two rows
+    // each, 75 px a row (48 px lyric, 27 px chord row), two rows a slide.
+    ApproxTextMeasurer measurer;
+    const auto theme = resolved_from_flat({{"font_family", "X"}, {"font_size", 40}, {"width_px", 100},
+                                           {"height_px", 160}, {"show_chords", true}});
+    const auto layout = compute_song_layout(
+        theme, measurer, "---[Verse:1]---\n[G]abcdefghij[C]klmnopqrst[D]uvwxyzabcd\n", "v1");
+    REQUIRE(layout.lines.size() == 3);
+    CHECK(layout.lines[0].chord_text == "[G]abcdefghij");
+    CHECK(layout.lines[1].chord_text == "[C]klmnopqrst");
+    CHECK(layout.lines[2].chord_text == "[D]uvwxyzabcd");
+    for (const auto& line : layout.lines) {
+        CHECK(line.base_height_px == 150);
+    }
+}
