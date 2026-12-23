@@ -180,6 +180,22 @@ inline constexpr std::array k_sync_references = {
                   "the value of that setting (k_active_profile_setting)"},
 };
 
+/// A key column of an entry (``is_entry``) that names a record by that
+/// record's own key, so by no local id: a folder's item its file. A signage
+/// machine is named by nothing: a route or source is made for any machine
+/// heard of, with a record here or not.
+struct SyncKeyName {
+    std::string_view table;
+    std::string_view column;
+    std::string_view target;
+};
+
+inline constexpr std::array k_sync_key_names = {
+    SyncKeyName{"image_folder_items", "filename", "image_files"},
+    SyncKeyName{"video_folder_items", "filename", "video_files"},
+    SyncKeyName{"audio_folder_items", "filename", "audio_files"},
+};
+
 /// Where a record names the files it owns.
 enum class FileIn : std::uint8_t {
     /// The record is a file's: its key is the file's name (a media registry

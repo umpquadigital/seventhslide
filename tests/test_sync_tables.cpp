@@ -322,6 +322,20 @@ TEST_CASE("A row refers in a column of its own only to what it goes with", "[db]
     }
 }
 
+TEST_CASE("A folder item's key names its file, and no other key a record but its owner", "[db][sync]")
+{
+    namespace sdb = seventhslide::db;
+    for (const auto kind : sdb::k_media_kinds) {
+        const auto media = sdb::media_tables(kind);
+        INFO(media.items);
+        CHECK(sdb::is_entry(media.items));
+        CHECK(std::ranges::count_if(sdb::k_sync_key_names, [&](const auto& n) {
+                  return n.table == media.items && n.column == sdb::k_filename_column && n.target == media.files;
+              }) == 1);
+    }
+    CHECK(sdb::k_sync_key_names.size() == sdb::k_media_kinds.size());
+}
+
 TEST_CASE("A table whose records name nothing is tied to no other", "[db][sync]")
 {
     for (const auto table : seventhslide::db::k_sync_names_nothing) {
