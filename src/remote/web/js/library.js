@@ -82,7 +82,7 @@ let liveTimer = null;
 let stripOnMore = false;
 
 function tab() {
-  return TABS.find((t) => t.kind === lib.kind) || TABS[0];
+  return TABS.find((t) => t.kind === lib.kind);
 }
 
 /* The tab the device showed last, or Songs. */
@@ -90,16 +90,13 @@ function savedKind() {
   const kind = sessionValue('ss_lib_tab', 'songs');
   return TABS.some((t) => t.kind === kind) ? kind : 'songs';
 }
-function saveKind(kind) {
-  keepSessionValue('ss_lib_tab', kind);
-}
 
 function showTab(kind) {
   if (kind === lib.kind) return;
   lib.kind = kind;
   lib.folder = -1;
   lib.crumbs = [];
-  saveKind(kind);
+  keepSessionValue('ss_lib_tab', kind);
   closeBibleMenu();
   closeBibleSuggest();
   renderLibTabs();
@@ -129,10 +126,10 @@ function arrowButton(name, label, onMore) {
 /* Show the strip's page, and keep the one out of view from the keyboard. */
 function syncStripPage() {
   const nav = $('libTabs');
-  const pages = nav.querySelectorAll('.tab-page');
-  const onMore = pages.length > 1 && stripOnMore;
-  nav.classList.toggle('on-more', onMore);
-  pages.forEach((page, i) => { page.inert = (i === 1) !== onMore; });
+  nav.classList.toggle('on-more', stripOnMore);
+  nav.querySelectorAll('.tab-page').forEach((page, i) => {
+    page.inert = (i === 1) !== stripOnMore;
+  });
 }
 
 /* The tab strip: the first tabs, then an arrow to the rest and back. The
@@ -146,16 +143,12 @@ export function renderLibTabs() {
 
   const pages = el('div', 'tab-pages');
   const page = el('div', 'tab-page');
-  page.append(...first.map(tabButton));
-  pages.appendChild(page);
-  if (more.length) {
-    page.appendChild(arrowButton('chevronRight', 'More tabs', true));
-    const back = el('div', 'tab-page is-more');
-    back.append(arrowButton('chevronLeft', 'Back to the first tabs', false), ...more.map(tabButton));
-    pages.appendChild(back);
-  }
+  page.append(...first.map(tabButton), arrowButton('chevronRight', 'More tabs', true));
+  const back = el('div', 'tab-page is-more');
+  back.append(arrowButton('chevronLeft', 'Back to the first tabs', false), ...more.map(tabButton));
+  pages.append(page, back);
   // On its page before it is shown, so drawing it again does not slide it.
-  nav.classList.toggle('on-more', more.length > 0 && stripOnMore);
+  nav.classList.toggle('on-more', stripOnMore);
   nav.replaceChildren(pages);
   syncStripPage();
 }
@@ -285,7 +278,7 @@ async function refreshLive() {
 function emptyText() {
   if ((lib.queries[lib.kind] || '').trim()) return 'Nothing matches your search.';
   const t = tab();
-  return lib.folder >= 0 && t.emptyFolder ? t.emptyFolder : t.empty || 'Nothing here.';
+  return lib.folder >= 0 && t.emptyFolder ? t.emptyFolder : t.empty;
 }
 
 /* Draw the list. ``top`` puts it at its start (a new tab, folder or

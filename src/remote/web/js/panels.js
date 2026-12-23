@@ -33,17 +33,11 @@ function setDrawer(open) {
   document.body.classList.toggle('drawer-left-open', open);
   $('btnDrawer').setAttribute('aria-expanded', String(open));
 }
-function toggleDrawer() {
-  setDrawer(!document.body.classList.contains('drawer-left-open'));
-}
-function closeDrawers() {
-  setDrawer(false);
-}
 
 export function wirePanels() {
   wireSplitter();
   $('svcHeader').onclick = () => toggleLeftPanel('service');
   $('libHeader').onclick = () => toggleLeftPanel('library');
-  $('btnDrawer').onclick = toggleDrawer;
-  $('drawerBackdrop').onclick = closeDrawers;
+  $('btnDrawer').onclick = () => setDrawer(!document.body.classList.contains('drawer-left-open'));
+  $('drawerBackdrop').onclick = () => setDrawer(false);
 }
