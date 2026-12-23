@@ -37,15 +37,21 @@ std::filesystem::path import_fixture(std::string_view name)
     return seventhslide::test::fixtures_dir("songs") / "import" / std::string(name);
 }
 
-/// The one song in fixture ``name``, read as ``format``.
-ImportedSong read_one(std::string_view name, SongFormat format)
+/// The one song ``file`` holds.
+ImportedSong only_song(const SongFile& file)
 {
-    const SongFile file = read_song_file(import_fixture(name));
     INFO(file.error);
     REQUIRE(file.error.empty());
     REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].format == format);
     return file.songs[0];
+}
+
+/// The one song in fixture ``name``, read as ``format``.
+ImportedSong read_one(std::string_view name, SongFormat format)
+{
+    const auto imported = only_song(read_song_file(import_fixture(name)));
+    CHECK(imported.format == format);
+    return imported;
 }
 
 std::vector<std::string> author_names(const Song& song)
@@ -231,11 +237,10 @@ TEST_CASE("A line in braces makes a song ChordPro only when nothing else writes 
 
 TEST_CASE("A note in braces leaves a plain text song its sections", "[parse][song_import]")
 {
-    const auto file = read_song_bytes(
-        "a.txt", "Title\n\nVerse 1\nOne\n\nChorus\nTwo\n{Repeat chorus}\n\nVerse 2\nThree\n\n{Chorus x2}\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].format == SongFormat::PlainText);
-    const auto& song = file.songs[0].song;
+    const auto imported = only_song(read_song_bytes(
+        "a.txt", "Title\n\nVerse 1\nOne\n\nChorus\nTwo\n{Repeat chorus}\n\nVerse 2\nThree\n\n{Chorus x2}\n"));
+    CHECK(imported.format == SongFormat::PlainText);
+    const auto& song = imported.song;
     CHECK(song.title == "Title");
     CHECK(song.lyrics
           == "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n{Repeat chorus}\n\n---[Verse:2]---\nThree");
@@ -369,11 +374,10 @@ TEST_CASE("A ChordPro {meta} sets the one field it names, and never another {met
         nested += "meta ";
     }
     nested += "artist Someone}\n";
-    const auto file = read_song_bytes(
+    const auto imported = only_song(read_song_bytes(
         "x.cho", "{meta: title Named}\n{meta: composer Wallis Willis}\n" + nested
-                     + "{meta: meta copyright Twice}\n{meta: lonely}\n[G]Words\n");
-    REQUIRE(file.songs.size() == 1);
-    const auto& song = file.songs[0].song;
+                     + "{meta: meta copyright Twice}\n{meta: lonely}\n[G]Words\n"));
+    const auto& song = imported.song;
     CHECK(song.title == "Named");
     CHECK(song.copyright.empty());
     REQUIRE(song.authors.size() == 1);
@@ -382,18 +386,16 @@ TEST_CASE("A ChordPro {meta} sets the one field it names, and never another {met
 
 TEST_CASE("SongSelect's dashes beside chords go, however many", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("x.cho", "{title: Held}\nHeld  - [G] - on - [D] -  long - [C]\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.lyrics == "---[Verse:1]---\nHeld[G]on[D]long[C]");
+    const auto imported = only_song(read_song_bytes(
+        "x.cho", "{title: Held}\nHeld  - [G] - on - [D] -  long - [C]\n"));
+    CHECK(imported.song.lyrics == "---[Verse:1]---\nHeld[G]on[D]long[C]");
 }
 
 TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][song_import]")
 {
-    const auto file = read_song_bytes(
+    const auto imported = only_song(read_song_bytes(
         "x.cho", "{t: Moved}\n{key: G}\n{capo: 3rd fret}\n{transpose: 14}\n[G]Words\n"
-                 "{transpose: 1}\n[C]More\n");
-    REQUIRE(file.songs.size() == 1);
-    const auto& imported = file.songs[0];
+                 "{transpose: 1}\n[C]More\n"));
     CHECK(imported.song.capo == 3);
     CHECK(imported.song.transpose == 2);
     // The chords stay as written, and a move part way through is not made.
@@ -403,21 +405,20 @@ TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][s
     CHECK(imported.warnings == std::vector<std::string>{"Played as written: a {transpose} part way through"});
 
     // A capo that names no fret is kept as a note.
-    const auto odd = read_song_bytes("x.cho", "{t: Odd}\n{capo: none}\n{transpose: up}\nWords\n");
-    REQUIRE(odd.songs.size() == 1);
-    CHECK(odd.songs[0].song.capo == 0);
-    CHECK(odd.songs[0].song.transpose == 0);
-    CHECK(odd.songs[0].song.comments == "Capo: none");
-    CHECK(odd.songs[0].warnings.empty());
+    const auto odd = only_song(read_song_bytes(
+        "x.cho", "{t: Odd}\n{capo: none}\n{transpose: up}\nWords\n"));
+    CHECK(odd.song.capo == 0);
+    CHECK(odd.song.transpose == 0);
+    CHECK(odd.song.comments == "Capo: none");
+    CHECK(odd.warnings.empty());
 }
 
 TEST_CASE("A ChordPro key part way through is a change of key", "[parse][song_import]")
 {
-    const auto file = read_song_bytes(
+    const auto imported = only_song(read_song_bytes(
         "x.cho", "{t: Up}\n{key: G}\n[G]Words\n\n{key: A}\n{soc}\n[A]Higher\n[E]still\n{eoc}\n"
-                 "{key: somewhere}\n{key: A}\n[D]Last\n{key: Bb}\n[Bb]Top\n{key: A#}\n[A#]Same\n");
-    REQUIRE(file.songs.size() == 1);
-    const auto& song = file.songs[0].song;
+                 "{key: somewhere}\n{key: A}\n[D]Last\n{key: Bb}\n[Bb]Top\n{key: A#}\n[A#]Same\n"));
+    const auto& song = imported.song;
     CHECK(song.key == "G");
     // On the next line of words, whatever comes between. One naming the key
     // already in force (A#, after Bb) is no change, and what names no key is
@@ -426,20 +427,20 @@ TEST_CASE("A ChordPro key part way through is a change of key", "[parse][song_im
     CHECK(song.lyrics.find("\n[D]Last\n[=Bb][Bb]Top\n[A#]Same") != std::string::npos);
     CHECK(song.lyrics.find("[=s") == std::string::npos);
     CHECK(song.comments == "Key: somewhere");
-    CHECK(file.songs[0].warnings.empty());
+    CHECK(imported.warnings.empty());
 
     // Before the words, the first is the song's and a second changes nothing.
-    const auto twice = read_song_bytes("x.cho", "{t: Twice}\n{key: G}\n{key: A}\n[G]Words\n");
-    REQUIRE(twice.songs.size() == 1);
-    CHECK(twice.songs[0].song.key == "G");
-    CHECK(twice.songs[0].song.lyrics.find("[=") == std::string::npos);
+    const auto twice = only_song(read_song_bytes(
+        "x.cho", "{t: Twice}\n{key: G}\n{key: A}\n[G]Words\n"));
+    CHECK(twice.song.key == "G");
+    CHECK(twice.song.lyrics.find("[=") == std::string::npos);
 }
 
 TEST_CASE("ChordPro without a title takes the first line of words", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("x.cho", "{key: A}\n[A]Hallelu[E]jah!\nPraise him\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.title == "Hallelujah");
+    const auto imported = only_song(read_song_bytes(
+        "x.cho", "{key: A}\n[A]Hallelu[E]jah!\nPraise him\n"));
+    CHECK(imported.song.title == "Hallelujah");
 
     const auto two = read_song_bytes("x.cho", "{t: One}\nWords\n{new_song}\n{t: Two}\nMore\n");
     REQUIRE(two.songs.size() == 2);
@@ -489,11 +490,9 @@ TEST_CASE("A capo value names a fret a capo goes on", "[parse][song_import]")
 TEST_CASE("An OpenSong capo that names no fret is kept as a note", "[parse][song_import]")
 {
     const auto read = [](std::string_view capo) {
-        const auto file = read_song_bytes(
+        return only_song(read_song_bytes(
             "song", "<?xml version=\"1.0\"?><song><title>T</title><capo print=\"false\">"
-                        + std::string(capo) + "</capo><lyrics>[V1]\n Words</lyrics></song>");
-        REQUIRE(file.songs.size() == 1);
-        return file.songs[0].song;
+                        + std::string(capo) + "</capo><lyrics>[V1]\n Words</lyrics></song>")).song;
     };
     CHECK(read("3").capo == 3);
     CHECK(read("").capo == 0);
@@ -536,12 +535,10 @@ TEST_CASE("A key at the start of the words is the song's key", "[parse][song_imp
         return read_song_bytes("song.xml", xml);
     };
     const auto read = [&](std::string_view properties, std::string_view lines, bool crlf = false) {
-        const auto file = read_file(properties, "<verse name=\"v1\"><lines>" + std::string(lines)
-                                                    + "</lines></verse><verse name=\"v2\"><lines>More</lines></verse>",
-                                    crlf);
-        INFO(file.error);
-        REQUIRE(file.songs.size() == 1);
-        return file.songs[0];
+        return only_song(read_file(
+            properties, "<verse name=\"v1\"><lines>" + std::string(lines)
+                            + "</lines></verse><verse name=\"v2\"><lines>More</lines></verse>",
+            crlf));
     };
 
     // The same key: nothing to say.
@@ -564,13 +561,13 @@ TEST_CASE("A key at the start of the words is the song's key", "[parse][song_imp
     }
 
     // A verse of its own goes, and leaves the order.
-    const auto verse = read_file("<verseOrder>v1 v2 v1</verseOrder>",
-                                 "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>"
-                                 "<verse name=\"v2\"><lines>More</lines></verse>");
-    REQUIRE(verse.songs.size() == 1);
-    CHECK(verse.songs[0].song.key == "D");
-    CHECK(verse.songs[0].song.lyrics == "---[Verse:2]---\nMore");
-    CHECK(verse.songs[0].song.verse_order == "v2");
+    const auto verse = only_song(read_file(
+        "<verseOrder>v1 v2 v1</verseOrder>",
+        "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>"
+        "<verse name=\"v2\"><lines>More</lines></verse>"));
+    CHECK(verse.song.key == "D");
+    CHECK(verse.song.lyrics == "---[Verse:2]---\nMore");
+    CHECK(verse.song.verse_order == "v2");
 
     // A song with nothing else has no words.
     const auto empty = read_file("", "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>");
@@ -583,9 +580,8 @@ TEST_CASE("A key at the start of the words is the song's key", "[parse][song_imp
     CHECK(odd.warnings.empty());
 
     // Only OpenLyrics: another format's brackets are its own.
-    const auto chordpro = read_song_bytes("x.cho", "{title: T}\n[=G]Words\n");
-    REQUIRE(chordpro.songs.size() == 1);
-    CHECK(chordpro.songs[0].song.key.empty());
+    const auto chordpro = only_song(read_song_bytes("x.cho", "{title: T}\n[=G]Words\n"));
+    CHECK(chordpro.song.key.empty());
 }
 
 TEST_CASE("SongSelect .usr in Windows-1252 with sections named in German", "[parse][song_import]")
@@ -629,10 +625,9 @@ TEST_CASE("plain text: a title apart, verses, chords over words", "[parse][song_
     CHECK(song.verse_order == "v1 c1 v2");
 
     // A first line that runs on into the words is words; the file names it.
-    const auto untitled = read_song_bytes("My Song.txt", "Line one\nLine two\n");
-    REQUIRE(untitled.songs.size() == 1);
-    CHECK(untitled.songs[0].song.title == "My Song");
-    CHECK(untitled.songs[0].song.lyrics == "---[Verse:1]---\nLine one\nLine two");
+    const auto untitled = only_song(read_song_bytes("My Song.txt", "Line one\nLine two\n"));
+    CHECK(untitled.song.title == "My Song");
+    CHECK(untitled.song.lyrics == "---[Verse:1]---\nLine one\nLine two");
 }
 
 TEST_CASE("OpenLyrics 0.9: chords, notes, languages, instruments", "[parse][song_import]")
@@ -671,19 +666,17 @@ TEST_CASE("Import notes are short", "[parse][song_import]")
     <verse name="v1" lang="he" translit="en"><lines>Milim</lines></verse>
   </lyrics>
 </song>)";
-    const auto file = read_song_bytes("T.xml", languages);
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].warnings
+    const auto imported = only_song(read_song_bytes("T.xml", languages));
+    CHECK(imported.warnings
           == std::vector<std::string>{"Newer OpenLyrics: 1.0, read as 0.9",
                                       "Dropped languages: PT-BR, HE/EN",
                                       "Dropped invalid verse order"});
-    CHECK(file.songs[0].song.verse_order == "v1");
+    CHECK(imported.song.verse_order == "v1");
 
-    const auto opensong = read_song_bytes(
-        "T", "<song><title>T</title><presentation>V9</presentation><lyrics>[V1]\n Words</lyrics></song>");
-    REQUIRE(opensong.songs.size() == 1);
-    CHECK(opensong.songs[0].warnings == std::vector<std::string>{"Dropped invalid verse order"});
-    CHECK(opensong.songs[0].song.verse_order == "v1");
+    const auto opensong = only_song(read_song_bytes(
+        "T", "<song><title>T</title><presentation>V9</presentation><lyrics>[V1]\n Words</lyrics></song>"));
+    CHECK(opensong.warnings == std::vector<std::string>{"Dropped invalid verse order"});
+    CHECK(opensong.song.verse_order == "v1");
 }
 
 TEST_CASE("fill_verse_order gives an order only to a song that has none", "[parse]")
@@ -701,7 +694,7 @@ TEST_CASE("fill_verse_order gives an order only to a song that has none", "[pars
 
 TEST_CASE("A song file that gives no verse order plays its verses as written", "[parse][song_import]")
 {
-    const auto openlyrics = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+    const auto openlyrics = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
   <properties><titles><title>T</title></titles></properties>
   <lyrics>
@@ -709,13 +702,12 @@ TEST_CASE("A song file that gives no verse order plays its verses as written", "
     <verse name="c1"><lines>Sing</lines></verse>
     <verse name="v2"><lines>Two</lines></verse>
   </lyrics>
-</song>)");
-    REQUIRE(openlyrics.songs.size() == 1);
-    CHECK(openlyrics.songs[0].song.verse_order == "v1 c1 v2");
+</song>)"));
+    CHECK(openlyrics.song.verse_order == "v1 c1 v2");
 
     // The chorus written out again, a verse in parts apart, names of no known
     // type, and a title.
-    const auto repeated = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+    const auto repeated = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
   <properties><titles><title>T</title></titles></properties>
   <lyrics>
@@ -727,23 +719,20 @@ TEST_CASE("A song file that gives no verse order plays its verses as written", "
     <verse name="c1"><lines>Sing<br/>it</lines></verse>
     <verse name="y1"><lines>Hush</lines></verse>
   </lyrics>
-</song>)");
-    REQUIRE(repeated.songs.size() == 1);
-    const auto& song = repeated.songs[0].song;
+</song>)"));
+    const auto& song = repeated.song;
     CHECK(song.verse_order == "o1 v1 c1 v2 c1 o2");
     CHECK(song.lyrics.starts_with("---[Title:1]---\nTitle\n"));
     CHECK(seventhslide::parse::parse_verses(song.lyrics, song.verse_order).verses
           == std::vector<std::string>{"Hum", "One", "Sing\nit", "Two", "Sing\nit", "Hush"});
 
-    const auto opensong = read_song_bytes(
-        "T", "<song><title>T</title><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>");
-    REQUIRE(opensong.songs.size() == 1);
-    CHECK(opensong.songs[0].song.verse_order == "c1 v1");
+    const auto opensong = only_song(read_song_bytes(
+        "T", "<song><title>T</title><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>"));
+    CHECK(opensong.song.verse_order == "c1 v1");
 
-    const auto ordered = read_song_bytes(
-        "T", "<song><title>T</title><presentation>V1 C V1</presentation><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>");
-    REQUIRE(ordered.songs.size() == 1);
-    CHECK(ordered.songs[0].song.verse_order == "v1 c1 v1");
+    const auto ordered = only_song(read_song_bytes(
+        "T", "<song><title>T</title><presentation>V1 C V1</presentation><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>"));
+    CHECK(ordered.song.verse_order == "v1 c1 v1");
 
     const auto titled = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
@@ -759,10 +748,10 @@ TEST_CASE("OpenLyrics this app wrote reads back as SeventhSlide", "[parse][song_
     Song song;
     song.title = "Mine";
     song.lyrics = "---[Verse:1]---\nWords";
-    const auto file = read_song_bytes("Mine.xml", seventhslide::parse::write_song_xml(song, "SeventhSlide 2.0"));
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].format == SongFormat::SeventhSlide);
-    CHECK(file.songs[0].song.lyrics == song.lyrics);
+    const auto imported = only_song(read_song_bytes(
+        "Mine.xml", seventhslide::parse::write_song_xml(song, "SeventhSlide 2.0")));
+    CHECK(imported.format == SongFormat::SeventhSlide);
+    CHECK(imported.song.lyrics == song.lyrics);
 }
 
 // --- OpenLyrics as its schema has it ----------------------------------------
@@ -816,26 +805,25 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
 
 TEST_CASE("OpenSong words with no leading space keep their first letter", "[parse][song_import]")
 {
-    const auto file = read_song_bytes(
-        "T", "<song><title>T</title><lyrics>[V1]\nAmazing grace\n how sweet</lyrics></song>");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.lyrics == "---[Verse:1]---\nAmazing grace\nhow sweet");
+    const auto imported = only_song(read_song_bytes(
+        "T", "<song><title>T</title><lyrics>[V1]\nAmazing grace\n how sweet</lyrics></song>"));
+    CHECK(imported.song.lyrics == "---[Verse:1]---\nAmazing grace\nhow sweet");
 }
 
 TEST_CASE("A ChordPro footer line above the words does not swallow them", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("T.cho", "{title: T}\n\xC2\xA9 2020 Someone\n\n[G]Words here\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.copyright == "\xC2\xA9 2020 Someone");
-    CHECK(file.songs[0].song.lyrics == "---[Verse:1]---\n[G]Words here");
+    const auto imported = only_song(read_song_bytes(
+        "T.cho", "{title: T}\n\xC2\xA9 2020 Someone\n\n[G]Words here\n"));
+    CHECK(imported.song.copyright == "\xC2\xA9 2020 Someone");
+    CHECK(imported.song.lyrics == "---[Verse:1]---\n[G]Words here");
 }
 
 TEST_CASE("A CCLI line of any spelling is the number, not a writer", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("T.cho", "{title: T}\n[G]Words here\n\nCCLI: 12345\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.ccli_song_number == "12345");
-    CHECK(file.songs[0].song.authors.empty());
+    const auto imported = only_song(read_song_bytes(
+        "T.cho", "{title: T}\n[G]Words here\n\nCCLI: 12345\n"));
+    CHECK(imported.song.ccli_song_number == "12345");
+    CHECK(imported.song.authors.empty());
 }
 
 TEST_CASE("Documents and web pages are not read as lyrics", "[parse][song_import]")
@@ -928,7 +916,7 @@ TEST_CASE("A song nested far too deep is refused, not walked", "[parse][song_imp
 
 TEST_CASE("One OpenSong chord line serves one numbered line of each verse", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("T", R"(<song><title>T</title><lyrics>[V]
+    const auto imported = only_song(read_song_bytes("T", R"(<song><title>T</title><lyrics>[V]
 .G
 1One
 2Two
@@ -940,9 +928,8 @@ TEST_CASE("One OpenSong chord line serves one numbered line of each verse", "[pa
  Seven
 [C]
  Refrain
-</lyrics></song>)");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.lyrics
+</lyrics></song>)"));
+    CHECK(imported.song.lyrics
           == "---[Verse:1]---\n[G]One\nThree\nFour\n[C]Five\nSeven\n\n"
              "---[Verse:2]---\n[G]Two\n[C]Six\n\n"
              "---[Chorus:1]---\nRefrain");
@@ -950,10 +937,9 @@ TEST_CASE("One OpenSong chord line serves one numbered line of each verse", "[pa
 
 TEST_CASE("A SongSelect .usr keeps words in parentheses", "[parse][song_import]")
 {
-    const auto file = read_song_bytes(
-        "T.usr", "[File]\nTitle=T\nFields=Misc 1\nWords=(Oh how I love you)/nLine two\n");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.lyrics == "---[Other:1]---\n(Oh how I love you)\nLine two");
+    const auto imported = only_song(read_song_bytes(
+        "T.usr", "[File]\nTitle=T\nFields=Misc 1\nWords=(Oh how I love you)/nLine two\n"));
+    CHECK(imported.song.lyrics == "---[Other:1]---\n(Oh how I love you)\nLine two");
 }
 
 TEST_CASE("A file far too big for a song is not read whole", "[parse][song_import]")
@@ -971,7 +957,7 @@ TEST_CASE("A file far too big for a song is not read whole", "[parse][song_impor
 
 TEST_CASE("OpenLyrics verse names spelled out are read as what they say", "[parse][song_import]")
 {
-    const auto file = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
+    const auto imported = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
   <properties><titles><title>T</title></titles></properties>
   <lyrics>
@@ -981,9 +967,8 @@ TEST_CASE("OpenLyrics verse names spelled out are read as what they say", "[pars
     <verse name="Tag"><lines>Tagged</lines></verse>
     <verse name="Zed"><lines>Own</lines></verse>
   </lyrics>
-</song>)");
-    REQUIRE(file.songs.size() == 1);
-    CHECK(file.songs[0].song.lyrics
+</song>)"));
+    CHECK(imported.song.lyrics
           == "---[Verse:2]---\nTwo\n\n---[Chorus:1]---\nRefrain\n\n---[Chorus:2]---\nPart\n\n"
              "---[Other:1]---\nTagged\n\n---[Zed]---\nOwn");
 }
