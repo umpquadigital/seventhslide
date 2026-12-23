@@ -171,10 +171,6 @@ bool VirtualCameraSink::on_start(QSize size)
     // leaves the rest unreachable, which MSVC warns about (C4702).
 #if defined(__linux__)
     const QString device_path = target();
-    if (device_path.isEmpty()) {
-        set_last_error(virtual_camera_missing_message());
-        return false;
-    }
     if (!is_virtual_camera_device(device_path)) {
         set_last_error(virtual_camera_missing_message());
         return false;
@@ -248,12 +244,6 @@ bool VirtualCameraSink::on_resize(QSize size)
 
 void VirtualCameraSink::on_frame_rate()
 {
-    // Stated alone: the format, and the picture an app is reading, stay.
-    state_frame_rate();
-}
-
-void VirtualCameraSink::state_frame_rate()
-{
 #if defined(__linux__)
     if (fd_ < 0) {
         return;
@@ -310,7 +300,7 @@ bool VirtualCameraSink::configure_format(QSize size)
         set_output_size(QSize(even_dim(int(fmt.fmt.pix.width)),
                               even_dim(int(fmt.fmt.pix.height))));
 
-        state_frame_rate();
+        on_frame_rate();
 
         int type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
         ioctl(fd_, VIDIOC_STREAMON, &type);

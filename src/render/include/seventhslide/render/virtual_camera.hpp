@@ -36,6 +36,7 @@ struct VirtualCameraDeviceInfo {
     QString label;
 };
 
+/// ``path`` is a camera device to send to; never for an empty one.
 [[nodiscard]] bool is_virtual_camera_device(const QString& path);
 [[nodiscard]] std::vector<VirtualCameraDeviceInfo> list_virtual_camera_devices();
 [[nodiscard]] QString virtual_camera_missing_message();
@@ -75,13 +76,13 @@ protected:
     void on_stop() override;
     void deliver(const QImage& image, bool changed) override;
     bool on_resize(QSize size) override;
+    /// Tell the device how often pictures come (``frame_rate``). Stated
+    /// alone: the format, and the picture an app is reading, stay.
     void on_frame_rate() override;
     [[nodiscard]] QSize negotiate_size(QSize want) const override;
 
 private:
     bool configure_format(QSize size);
-    /// Tell the device how often pictures come (``frame_rate``).
-    void state_frame_rate();
     void ensure_writer();
     void stop_writer();
     void writer_loop();
