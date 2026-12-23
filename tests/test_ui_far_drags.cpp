@@ -357,12 +357,7 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
     const auto id = facade.song_repo()->insert(song);
 
     OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("SongEditDialog");
-    REQUIRE(dialog != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
-                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
-    QObject* state = qml_object(dialog, "SongEditState");
-    REQUIRE(state != nullptr);
+    const auto [dialog, state] = ui.open_song(id);
     REQUIRE(QMetaObject::invokeMethod(state, "setLyricsMode", Q_ARG(QVariant, QStringLiteral("guided"))));
     QTest::qWait(50);
     QObject* pane = qml_object(dialog, "SongVerseList");
