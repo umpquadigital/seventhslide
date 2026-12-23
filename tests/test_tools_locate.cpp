@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace fs = std::filesystem;
 using seventhslide::platform::default_extra_dirs;
@@ -70,6 +71,18 @@ ToolSearch local_search(const fs::path& tmp)
     return search;
 }
 
+/// Check that ``search`` finds ``tool`` at ``path``, and says it is from
+/// ``source``.
+void check_found(std::string_view tool, const ToolSearch& search, const fs::path& path,
+                 ToolSource source, const fs::path& chosen = {})
+{
+    INFO(path.string());
+    const auto found = find_tool(tool, search, chosen);
+    REQUIRE(found.has_value());
+    CHECK(found->path == path);
+    CHECK(found->source == source);
+}
+
 } // namespace
 
 TEST_CASE("A tool nowhere is not found", "[tools]")
@@ -84,27 +97,16 @@ TEST_CASE("PATH is searched in order, after the app's own places", "[tools]")
     const auto search = local_search(tmp.path);
 
     const auto second = write_tool(tool_in(tmp.path / "bin2", "ffmpeg"));
-    auto found = find_tool(k_tool_ffmpeg, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == second);
-    CHECK(found->source == ToolSource::System);
+    check_found(k_tool_ffmpeg, search, second, ToolSource::System);
 
     const auto first = write_tool(tool_in(tmp.path / "bin1", "ffmpeg"));
-    found = find_tool(k_tool_ffmpeg, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == first);
+    check_found(k_tool_ffmpeg, search, first, ToolSource::System);
 
     const auto bundled = write_tool(tool_in(tmp.path / "app", "ffmpeg"));
-    found = find_tool(k_tool_ffmpeg, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == bundled);
-    CHECK(found->source == ToolSource::Bundled);
+    check_found(k_tool_ffmpeg, search, bundled, ToolSource::Bundled);
 
     const auto managed = write_tool(tool_in(tmp.path / "tools", "ffmpeg"));
-    found = find_tool(k_tool_ffmpeg, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == managed);
-    CHECK(found->source == ToolSource::Managed);
+    check_found(k_tool_ffmpeg, search, managed, ToolSource::Managed);
 }
 
 TEST_CASE("A chosen path wins when it is executable, and is ignored when it is not", "[tools]")
@@ -113,15 +115,11 @@ TEST_CASE("A chosen path wins when it is executable, and is ignored when it is n
     const auto search = local_search(tmp.path);
     const auto managed = write_tool(tool_in(tmp.path / "tools", "yt-dlp"));
 
-    auto found = find_tool(k_tool_ytdlp, search, tmp.path / "nowhere" / "yt-dlp");
-    REQUIRE(found.has_value());
-    CHECK(found->path == managed);
+    check_found(k_tool_ytdlp, search, managed, ToolSource::Managed,
+                tmp.path / "nowhere" / "yt-dlp");
 
     const auto chosen = write_tool(tmp.path / "mine" / "yt-dlp-nightly");
-    found = find_tool(k_tool_ytdlp, search, chosen);
-    REQUIRE(found.has_value());
-    CHECK(found->path == chosen);
-    CHECK(found->source == ToolSource::Chosen);
+    check_found(k_tool_ytdlp, search, chosen, ToolSource::Chosen, chosen);
 }
 
 TEST_CASE("A file that cannot run, or a folder, is not a tool", "[tools]")
@@ -151,15 +149,10 @@ TEST_CASE("The places a GUI app's PATH misses are looked last", "[tools]")
     CHECK(search.extra_dirs[1] == fs::path{"/usr/local/bin"});
 
     const auto local = write_tool(tool_in(tmp.path / "home" / ".local" / "bin", "yt-dlp"));
-    auto found = find_tool(k_tool_ytdlp, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == local);
-    CHECK(found->source == ToolSource::System);
+    check_found(k_tool_ytdlp, search, local, ToolSource::System);
 
     const auto on_path = write_tool(tool_in(tmp.path / "bin2", "yt-dlp"));
-    found = find_tool(k_tool_ytdlp, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == on_path);
+    check_found(k_tool_ytdlp, search, on_path, ToolSource::System);
 
     const auto mac = default_extra_dirs("macos", tmp.path / "home");
     REQUIRE(mac.size() == 2);
@@ -201,9 +194,7 @@ TEST_CASE("On Windows a tool is an .exe, and PATH splits on semicolons", "[tools
     // Not executable by its bits, which Windows does not have.
     const auto exe = write_tool(tmp.path / "b" / "ffmpeg.exe", false);
     write_tool(tmp.path / "a" / "ffmpeg");
-    const auto found = find_tool(k_tool_ffmpeg, search);
-    REQUIRE(found.has_value());
-    CHECK(found->path == exe);
+    check_found(k_tool_ffmpeg, search, exe, ToolSource::System);
 }
 
 TEST_CASE("ToolSearch::from takes PATH, the platform and the tools dir from the app's paths",
