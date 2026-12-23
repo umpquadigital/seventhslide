@@ -3,6 +3,7 @@
 #include "app_updater.hpp"
 
 #include "release_notes.hpp"
+#include "utf8_text.hpp"
 
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/platform/paths.hpp>
@@ -36,11 +37,6 @@ constexpr qint64 k_check_every_s = 24 * 60 * 60;
 /// once pkexec runs it as root, closing the app cannot stop it, and a pipe
 /// with no reader would.
 constexpr const char* k_install_log = "install.log";
-
-QString from_std(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 QString path_text(const std::filesystem::path& path)
 {
@@ -176,7 +172,7 @@ QNetworkAccessManager& AppUpdater::network()
 
 QString AppUpdater::version() const
 {
-    return from_std(running_.text());
+    return q(running_.text());
 }
 
 bool AppUpdater::autoCheck() const
@@ -241,12 +237,12 @@ void AppUpdater::reconsider()
 
 QString AppUpdater::latestVersion() const
 {
-    return offer_ ? from_std(offer_->version.text()) : QString{};
+    return offer_ ? q(offer_->version.text()) : QString{};
 }
 
 QString AppUpdater::releaseUrl() const
 {
-    return offer_ ? from_std(offer_->page_url) : QString{};
+    return offer_ ? q(offer_->page_url) : QString{};
 }
 
 const update::ReleaseFile* AppUpdater::own_file() const
@@ -396,10 +392,10 @@ void AppUpdater::fail_check(const QString& message)
 QUrl AppUpdater::release_file(const update::Release& release, std::string_view name) const
 {
     if (!download_base_.isEmpty()) {
-        return download_base_.resolved(QUrl(from_std(release.tag + "/" + std::string(name))));
+        return download_base_.resolved(QUrl(q(release.tag + "/" + std::string(name))));
     }
     const update::ReleaseFile* file = release.file(name);
-    return file != nullptr ? QUrl(from_std(file->url)) : QUrl{};
+    return file != nullptr ? QUrl(q(file->url)) : QUrl{};
 }
 
 void AppUpdater::verify_next()
@@ -468,7 +464,7 @@ void AppUpdater::finish_check()
     if (newest != nullptr && (!offer_ || offer_->version != newest->version)) {
         const QString message = tr("SeventhSlide %1 is on GitHub, but it is not signed with "
                                    "SeventhSlide’s release key, so it is not offered.")
-                                    .arg(from_std(newest->version.text()));
+                                    .arg(q(newest->version.text()));
         report(false, message);
         emit checked(false, message);
         return;
@@ -511,7 +507,7 @@ void AppUpdater::download()
     // Long enough for a slow network, as long as something keeps arriving.
     spec.timeout = download_timeout_;
     download_ = new VerifiedDownload(network(), std::move(spec), this);
-    const QString version = from_std(target.version.text());
+    const QString version = q(target.version.text());
     connect(download_, &VerifiedDownload::progress, this,
             [this, version](qint64 got, qint64 total) {
                 if (total <= 0) {
@@ -579,7 +575,7 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
     downloaded_path_ = download_dir() / target.file.name;
     downloaded_ = target;
     const QString message = tr("SeventhSlide %1 is downloaded and ready to install.")
-                                .arg(from_std(target.version.text()));
+                                .arg(q(target.version.text()));
     report(true, message);
     emit downloadFinished(true, message);
 }
@@ -592,7 +588,7 @@ void AppUpdater::install()
         return;
     }
     const Target target = *downloaded_;
-    const QString version = from_std(target.version.text());
+    const QString version = q(target.version.text());
     // The file sat in a folder this user can write to since it was checked:
     // check it again, so a changed file is said to be one. A deb or an rpm
     // is checked once more by root, on a copy no user can change
@@ -633,10 +629,10 @@ void AppUpdater::install()
     }
     QStringList args;
     for (std::size_t i = 1; i < command.size(); ++i) {
-        args << from_std(command[i]);
+        args << q(command[i]);
     }
     installer_ = new QProcess(this);
-    installer_->setProgram(from_std(command.front()));
+    installer_->setProgram(q(command.front()));
     installer_->setArguments(args);
     installer_->setProcessChannelMode(QProcess::MergedChannels);
     installer_->setStandardOutputFile(path_text(download_dir() / k_install_log));
@@ -657,7 +653,7 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
     const std::filesystem::path log = download_dir() / k_install_log;
     if (how == QProcess::NormalExit && exit_code == 0 && downloaded_) {
         installed_version_ = downloaded_->version;
-        const QString version = from_std(downloaded_->version.text());
+        const QString version = q(downloaded_->version.text());
         // Installed: the package is not needed again.
         std::error_code ec;
         std::filesystem::remove(downloaded_path_, ec);
