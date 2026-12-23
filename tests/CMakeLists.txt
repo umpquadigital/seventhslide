@@ -68,7 +68,6 @@ add_library(seventhslide_test_base STATIC qt_plain_look.cpp)
 target_link_libraries(seventhslide_test_base
     PUBLIC Catch2::Catch2 Qt6::Gui Qt6::Test
     PRIVATE seventhslide_warnings)
-target_compile_features(seventhslide_test_base PRIVATE cxx_std_20)
 
 # What a program with the app has: the bootstrap in the app's look, and the
 # sample library (sample_library.hpp). Only where the app is built.
@@ -77,7 +76,6 @@ if(SEVENTHSLIDE_BUILD_APP)
     target_link_libraries(seventhslide_test_support
         PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
         PRIVATE seventhslide_warnings)
-    target_compile_features(seventhslide_test_support PRIVATE cxx_std_20)
     target_compile_definitions(seventhslide_test_support
         PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
 endif()
@@ -88,7 +86,6 @@ add_library(seventhslide_fault_store STATIC fault_store.cpp)
 target_link_libraries(seventhslide_fault_store
     PUBLIC SeventhSlide::link SeventhSlide::core
     PRIVATE seventhslide_warnings)
-target_compile_features(seventhslide_fault_store PRIVATE cxx_std_20)
 
 # The program seventhslide_tests_<name>: test_main.cpp, its watchdog
 # (shutdown_watchdog.hpp), and the files after
@@ -125,7 +122,6 @@ function(seventhslide_add_tests name)
             PRIVATE SeventhSlide::ui seventhslide_uiplugin seventhslide_applibplugin Qt6::QuickTest)
         qt_import_qml_plugins(${target})
     endif()
-    target_compile_features(${target} PRIVATE cxx_std_20)
     target_compile_definitions(${target}
         PRIVATE
             SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures"
@@ -571,7 +567,6 @@ endif()
 add_executable(seventhslide_bench_sync_memory EXCLUDE_FROM_ALL bench_sync_memory.cpp)
 target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core Catch2::Catch2WithMain Qt6::Core
                                                              Qt6::Sql seventhslide_warnings)
-target_compile_features(seventhslide_bench_sync_memory PRIVATE cxx_std_20)
 set_target_properties(seventhslide_bench_sync_memory PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 # The helper a deb or an rpm installs the app's own updates with, as root
@@ -642,7 +637,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             PRIVATE ${CMAKE_SOURCE_DIR}/third_party/decklink/linux/include)
         target_compile_definitions(${_ss_target} PRIVATE
             FAKE_DECKLINK_API_VERSION=${_ss_version} FAKE_DECKLINK_ITERATOR=${_ss_iterator})
-        target_compile_features(${_ss_target} PRIVATE cxx_std_20)
         target_link_libraries(${_ss_target} PRIVATE seventhslide_warnings)
         add_dependencies(seventhslide_tests_bmd_driver ${_ss_target})
         string(TOUPPER ${_ss_name} _ss_upper)

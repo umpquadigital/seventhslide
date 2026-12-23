@@ -261,7 +261,6 @@ target_include_directories(seventhslide_core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 
 target_link_libraries(seventhslide_core
@@ -278,10 +277,6 @@ if(APPLE)
         "-framework CoreFoundation" "-framework SystemConfiguration")
 endif()
 
-target_compile_features(seventhslide_core PUBLIC cxx_std_20)
-
-
 set_target_properties(seventhslide_core PROPERTIES
-    OUTPUT_NAME seventhslide_core
     POSITION_INDEPENDENT_CODE ON
 )

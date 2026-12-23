@@ -16,5 +16,3 @@ target_include_directories(seventhslide_devsupport
 
 target_link_libraries(seventhslide_devsupport PUBLIC SeventhSlide::core)
 target_link_libraries(seventhslide_devsupport PRIVATE seventhslide_warnings)
-
-target_compile_features(seventhslide_devsupport PRIVATE cxx_std_20)

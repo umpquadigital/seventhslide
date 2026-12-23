@@ -24,7 +24,6 @@ add_library(SeventhSlide::remote ALIAS seventhslide_remote)
 target_include_directories(seventhslide_remote
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 
 target_link_libraries(seventhslide_remote
@@ -36,8 +35,6 @@ target_link_libraries(seventhslide_remote
         Qt6::WebSockets
 )
 target_link_libraries(seventhslide_remote PRIVATE seventhslide_warnings)
-
-target_compile_features(seventhslide_remote PUBLIC cxx_std_20)
 
 # The web app is embedded rather than installed alongside the binary, so a
 # package cannot lose it.

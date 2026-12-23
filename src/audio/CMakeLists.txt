@@ -41,7 +41,6 @@ add_library(SeventhSlide::audio ALIAS seventhslide_audio)
 target_include_directories(seventhslide_audio
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 
 target_link_libraries(seventhslide_audio
@@ -58,10 +57,7 @@ if(PIPEWIRE_FOUND)
     target_compile_definitions(seventhslide_audio PRIVATE SEVENTHSLIDE_WITH_PIPEWIRE=1)
 endif()
 
-target_compile_features(seventhslide_audio PUBLIC cxx_std_20)
-
 set_target_properties(seventhslide_audio PROPERTIES
-    OUTPUT_NAME seventhslide_audio
     POSITION_INDEPENDENT_CODE ON
     # No Qt here, so nothing for moc.
     AUTOMOC OFF

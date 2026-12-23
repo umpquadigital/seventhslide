@@ -164,7 +164,6 @@ endif()
 target_include_directories(seventhslide_render
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
 )
 # PRIVATE on purpose: bmd_runtime.hpp exposes no SDK type, so nothing downstream
 # needs (or gets) the DeckLink headers. SYSTEM: vendored, not held to our warnings.
@@ -195,12 +194,8 @@ target_link_libraries(seventhslide_render PRIVATE seventhslide_warnings)
 
 target_compile_definitions(seventhslide_render PUBLIC SEVENTHSLIDE_WITH_MPV=1)
 
-target_compile_features(seventhslide_render PUBLIC cxx_std_20)
-
 set_target_properties(seventhslide_render PROPERTIES
-    OUTPUT_NAME seventhslide_render
     POSITION_INDEPENDENT_CODE ON
-    AUTOMOC ON
 )
 
 # ---------------------------------------------------------------------------
@@ -233,6 +228,5 @@ if(SEVENTHSLIDE_NDI_VERIFY_ABI)
             ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${NDI_SDK_INCLUDE_DIR}
     )
-    target_compile_features(seventhslide_ndi_abi_check PRIVATE cxx_std_20)
     set_target_properties(seventhslide_ndi_abi_check PROPERTIES AUTOMOC OFF)
 endif()
