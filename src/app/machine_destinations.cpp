@@ -4,6 +4,7 @@
 #include "entry_error.hpp"
 #include "open_library.hpp"
 #include "refusals.hpp"
+#include "utf8_text.hpp"
 
 #include <seventhslide/audio/device_sink.hpp>
 #include <seventhslide/db/database.hpp>
@@ -21,11 +22,6 @@ namespace {
 
 using nlohmann::json;
 using render::DestinationKind;
-
-[[nodiscard]] QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 /// What the machine calls screen ``key``; empty when it has none of that key.
 [[nodiscard]] QString screen_label(const model::MachineHardware& hardware, const QString& key)

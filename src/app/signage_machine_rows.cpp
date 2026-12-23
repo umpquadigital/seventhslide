@@ -1,5 +1,7 @@
 #include "signage_machine_rows.hpp"
 
+#include "utf8_text.hpp"
+
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/update/releases.hpp>
 #include <seventhslide/version.hpp>
@@ -14,11 +16,6 @@
 
 namespace seventhslide::app {
 namespace {
-
-[[nodiscard]] QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 [[nodiscard]] QVariantList devices(const std::vector<model::MachineHardware::Device>& list)
 {

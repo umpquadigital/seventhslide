@@ -6,6 +6,7 @@
 // and the small helpers both use. Private to src/app.
 
 #include "freeform_import_controller.hpp"
+#include "utf8_text.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
@@ -36,11 +37,6 @@ namespace seventhslide::app {
 [[nodiscard]] inline QString stopped_text()
 {
     return FreeformImportController::tr("The import was stopped.");
-}
-
-[[nodiscard]] inline QString q(std::string_view s)
-{
-    return QString::fromUtf8(s);
 }
 
 /// The media kind a rundown row's files are, or nullopt for a row with none.

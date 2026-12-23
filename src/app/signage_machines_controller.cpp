@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "open_library.hpp"
 #include "refusals.hpp"
+#include "utf8_text.hpp"
 
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
@@ -27,11 +28,6 @@ namespace {
 Q_LOGGING_CATEGORY(lc_signage_machines, "seventhslide.signage")
 
 using nlohmann::json;
-
-[[nodiscard]] QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 /// How long settings just told a machine stand for what it has, until it
 /// says so itself.

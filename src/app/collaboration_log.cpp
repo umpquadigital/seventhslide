@@ -1,5 +1,7 @@
 #include "collaboration_log.hpp"
 
+#include "utf8_text.hpp"
+
 #include <seventhslide/link/off_thread.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/read_file.hpp>
@@ -27,11 +29,6 @@ constexpr qint64 k_follow_on_s = 5 * 60;
 
 constexpr int k_read_format = 1;
 constexpr const char* k_read_filename = "collaboration_read.json";
-
-QString q(const std::string& s)
-{
-    return QString::fromStdString(s);
-}
 
 /// ``text`` in the operator's words.
 QString say(const char* text)
@@ -141,7 +138,7 @@ QString field_words(std::string_view kind, std::string_view field)
     if (field == "url") return say("address");
     if (field == "data") return say("settings");
     if (field == "library_visible" || field == "enabled") return say("visibility");
-    QString words = q(std::string(field));
+    QString words = q(field);
     words.replace(QLatin1Char('_'), QLatin1Char(' '));
     return words;
 }
