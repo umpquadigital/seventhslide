@@ -147,12 +147,9 @@ function renderBibleSuggest() {
     return;
   }
   bible.suggestions.forEach((book, i) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'menu-item' + (i === bible.suggestIndex ? ' is-current' : '');
+    const btn = el('button', 'menu-item' + (i === bible.suggestIndex ? ' is-current' : ''), book.name);
     btn.setAttribute('role', 'option');
     btn.setAttribute('aria-selected', String(i === bible.suggestIndex));
-    btn.textContent = book.name;
     btn.onmouseenter = () => {
       bible.suggestIndex = i;
       for (const option of box.querySelectorAll('.menu-item')) option.classList.remove('is-current');
@@ -205,12 +202,9 @@ function fillBibleMenu() {
   const menu = $('bibleMenu');
   menu.textContent = '';
   for (const b of bible.list) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'menu-item' + (b.id === bible.current.id ? ' is-chosen' : '');
+    const btn = el('button', 'menu-item' + (b.id === bible.current.id ? ' is-chosen' : ''), b.name);
     btn.setAttribute('role', 'menuitemradio');
     btn.setAttribute('aria-checked', String(b.id === bible.current.id));
-    btn.textContent = b.name;
     btn.onclick = () => pickBible(b.id, b.name);
     menu.appendChild(btn);
   }
