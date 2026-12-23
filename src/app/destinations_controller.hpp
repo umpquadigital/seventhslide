@@ -51,8 +51,6 @@ public:
     /// The host whose sinks these are; null detaches (tests, headless).
     void set_output_host(render::OutputWindowHost* host);
 
-    /// There are outputs to work: false while they are set up again.
-    [[nodiscard]] bool has_output_host() const noexcept { return host_ != nullptr; }
     /// Every output's destinations and how they are doing; none with no host.
     [[nodiscard]] std::vector<DestinationState> states() const;
 

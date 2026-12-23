@@ -27,7 +27,6 @@
 #include <QHash>
 #include <QPromise>
 #include <QObject>
-#include <QPointer>
 #include <QString>
 #include <QThreadPool>
 #include <QTimer>
@@ -45,6 +44,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <QHttpServerResponse>
@@ -139,9 +139,8 @@ public:
 
     /// The app's tokens. Until this is called no token is known.
     void set_tokens(Tokens tokens);
-    /// A token was made or revoked: every socket a revoked token opened is
-    /// closed.
-    void tokens_changed();
+    /// Token ``id`` was revoked: every socket it opened is closed.
+    void token_revoked(std::string_view id);
 
     /// Note that a section changed. Patches are coalesced and flushed on a
     /// short timer, so callers may mark freely; a single service open marking
@@ -155,7 +154,7 @@ public:
 
     /// Whether a client listens for ``event``.
     [[nodiscard]] bool wants(Event event) const;
-    /// Send ``event`` to each client that listens for it now, after the next
+    /// Send ``event`` to each client that listens for it, after the next
     /// patch, so whoever hears it has already been sent the state that shows
     /// it. Nothing is kept when no one listens.
     void send_event(Event event, const nlohmann::json& data);
@@ -166,18 +165,12 @@ public:
 
 Q_SIGNALS:
     void runningChanged();
-    /// A client subscribed, or one that listened left or the server stopped:
-    /// who listens for what changed.
-    void eventsWantedChanged();
 
 private:
     struct Client {
         QWebSocket* socket = nullptr;  ///< never null in clients_
         /// Who it is: the web remote, or a program and its token.
         Access access;
-        /// Whether it may still send its token (``auth``): it holds none,
-        /// and has sent nothing else yet.
-        bool may_auth = true;
         /// Has had its first snapshot; only greeted clients get patches.
         bool greeted = false;
         /// Pings sent since it was last heard from.
@@ -216,15 +209,6 @@ private:
         std::optional<QHttpServerResponse> refusal;
     };
 
-    /// An event raised and not yet sent: it goes after the next patch.
-    struct PendingEvent {
-        Event event;
-        /// Its frame, made once for every client.
-        QString text;
-        /// The clients that listened for it when it was raised.
-        std::vector<QPointer<QWebSocket>> to;
-    };
-
     /// A thumbnail missing from the cache; its requests wait in waiting_
     /// under ``key``.
     struct ThumbDraw {
@@ -252,9 +236,9 @@ private:
     /// The first message of a socket waiting for its token.
     void on_token_message(QWebSocket* socket, const QString& text);
     void on_text_message(QWebSocket* socket, const QString& text);
-    /// An ``auth`` message from ``client``; ``may_auth``, as the client's
-    /// was before it.
-    void on_auth(Client& client, const protocol::ClientMessage& msg, bool may_auth);
+    /// An ``auth`` message from ``client``: it is the token's from now on,
+    /// unless it has one already.
+    void on_auth(Client& client, const protocol::ClientMessage& msg);
     /// A ``subscribe`` message from ``client``: the events it names are all
     /// it listens for from now on, if it may hear them.
     void on_subscribe(Client& client, const protocol::ClientMessage& msg);
@@ -272,8 +256,8 @@ private:
     /// The token whose secret ``secret`` is, sent from ``from``: its use
     /// noted; or none, and a wrong one logged (at most once a minute from
     /// each sender).
-    [[nodiscard]] std::optional<TokenGrant> grant_for(std::string_view secret,
-                                                      const QHostAddress& from);
+    [[nodiscard]] std::optional<library::ApiToken> token_for(std::string_view secret,
+                                                             const QHostAddress& from);
 
     /// Ping and tick every client; close those that answer no more.
     void beat();
@@ -283,8 +267,7 @@ private:
     /// Send the pending patch, then the events raised since the last.
     void flush_dirty();
     void broadcast_dirty();
-    /// Send each pending event to those it was raised for that are still
-    /// clients and still listen for it.
+    /// Send each pending event to those who listen for it.
     void send_pending_events();
     /// Send ``c`` the hello frame, with its token's scopes, and a snapshot.
     void greet(Client& c);
@@ -317,8 +300,8 @@ private:
     [[nodiscard]] std::optional<QHttpServerResponse> refused_read(
         const QHttpServerRequest& request, std::string_view route);
     /// A browser's question before it sends a request from another page:
-    /// 204 to anyone on a network the server serves, which allows the request
-    /// only when it will carry a token (``Authorization``).
+    /// yes, to anyone on a network the server serves. Without a token the
+    /// request itself is then refused.
     [[nodiscard]] QHttpServerResponse answer_preflight(const QHttpServerRequest& request) const;
     /// The state, or its section ``section``.
     [[nodiscard]] QHttpServerResponse answer_state(const QHttpServerRequest& request,
@@ -408,13 +391,13 @@ private:
     QTimer flush_timer_;
     QTimer beat_timer_;
     QHash<int, bool> dirty_;
-    /// Events raised since the last flush, in the order raised.
-    std::vector<PendingEvent> pending_events_;
+    /// Events raised since the last flush, in the order raised, each with its
+    /// frame.
+    std::vector<std::pair<Event, QString>> pending_events_;
     /// Each sender's reads of the state since state_reads_since_, which
     /// starts again each second.
     QHash<QString, int> state_reads_;
     std::chrono::steady_clock::time_point state_reads_since_;
-    quint64 revision_ = 0;
     /// Thumbnail encoders. Destroyed first (declared last), which waits for
     /// any still running; they hold only their own pixels.
     QThreadPool encode_pool_;

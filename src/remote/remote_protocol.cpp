@@ -518,11 +518,6 @@ std::string_view scope_name(Scope scope) noexcept
     return util::name_of(k_scopes, scope);
 }
 
-std::optional<Scope> scope_named(std::string_view name) noexcept
-{
-    return util::find_value(k_scopes, name);
-}
-
 const std::vector<CommandSpec>& command_table()
 {
     static const std::vector<CommandSpec> table = build_table();
@@ -550,8 +545,7 @@ std::string validate_args(const CommandSpec& spec, const nlohmann::json& args)
 Dispatch dispatch(IRemoteBridge& bridge,
                   std::string_view name,
                   const nlohmann::json& args,
-                  View& view,
-                  const Refusal& refusal)
+                  View& view)
 {
     const CommandSpec* spec = find_command(name);
     if (spec == nullptr) {
@@ -562,9 +556,6 @@ Dispatch dispatch(IRemoteBridge& bridge,
     const nlohmann::json effective = args.is_null() ? nlohmann::json::object() : args;
     if (const std::string problem = validate_args(*spec, effective); !problem.empty()) {
         return {CommandResult::fail(problem, ErrorCode::InvalidArgs), {}};
-    }
-    if (std::string why = refusal ? refusal(*spec, effective) : std::string(); !why.empty()) {
-        return {CommandResult::fail(std::move(why), ErrorCode::Forbidden), {}};
     }
     CommandResult result;
     try {
@@ -619,13 +610,13 @@ Subscription read_subscription(const nlohmann::json& names)
     Subscription out;
     for (const nlohmann::json& name : names) {
         const std::string& text = name.get_ref<const std::string&>();
-        const auto it = std::ranges::find(all_events(), std::string_view(text), &event_name);
-        if (it == all_events().end()) {
+        const auto event = event_named(text);
+        if (!event) {
             // A typing mistake does not go unseen, as with arguments.
             return {{}, "No event is named \"" + text + "\"."};
         }
-        if (std::ranges::find(out.events, *it) == out.events.end()) {
-            out.events.push_back(*it);
+        if (std::ranges::find(out.events, *event) == out.events.end()) {
+            out.events.push_back(*event);
         }
     }
     return out;
@@ -652,11 +643,9 @@ nlohmann::json section_bodies(const IRemoteBridge& bridge, const View& view,
 }
 
 nlohmann::json snapshot_frame(const IRemoteBridge& bridge, const View& view,
-                              const std::vector<Section>& sections, std::uint64_t rev)
+                              const std::vector<Section>& sections)
 {
-    return {{"type", "snapshot"},
-            {"rev", rev},
-            {"sections", section_bodies(bridge, view, sections)}};
+    return {{"type", "snapshot"}, {"sections", section_bodies(bridge, view, sections)}};
 }
 
 nlohmann::json result_body(const CommandResult& result)

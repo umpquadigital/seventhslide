@@ -8,9 +8,11 @@
 // bundled web remote does and no more (``pin_access``), whatever later
 // commands are added beside those.
 //
-// The server never sees the tokens' store: the app gives it three functions
-// (``Tokens``) and tells it when tokens change (RemoteServer::tokens_changed).
+// The server never sees the tokens' store: the app gives it two functions
+// (``Tokens``) and tells it when a token is revoked
+// (RemoteServer::token_revoked).
 
+#include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 
@@ -23,27 +25,15 @@
 
 namespace seventhslide::remote {
 
-/// A token, as the server needs it.
-struct TokenGrant {
-    std::string id;    ///< names it in the store
-    std::string name;  ///< what the operator called it, for the log
-    std::vector<protocol::Scope> scopes;
-};
-
-/// The app's tokens, as the server reaches them: all three, or none, and then
+/// The app's tokens, as the server reaches them: both, or neither, and then
 /// no token is known.
 struct Tokens {
     /// The token whose secret this is; none for one that is not a token's.
     /// Looks only: it notes no use.
-    std::function<std::optional<TokenGrant>(std::string_view secret)> find;
-    /// Whether token ``id`` is still one (not revoked).
-    std::function<bool(std::string_view id)> live;
+    std::function<std::optional<library::ApiToken>(std::string_view secret)> find;
     /// Token ``id`` was used: a request, or a command on a socket.
     std::function<void(std::string_view id)> used;
 };
-
-/// ``grant``'s scopes by name, as ``hello`` tells a program what it holds.
-[[nodiscard]] nlohmann::json scope_names(const TokenGrant& grant);
 
 /// Who a request or socket is.
 struct Access {
@@ -53,7 +43,7 @@ struct Access {
         Token,   ///< a program, with ``token``
     };
     Kind kind = Kind::None;
-    std::optional<TokenGrant> token;
+    std::optional<library::ApiToken> token;
 };
 
 /// What the web remote may do: what its bundled client does.
@@ -73,9 +63,9 @@ struct PinAccess {
 /// fixtures/remote/pin_access.json.
 [[nodiscard]] const PinAccess& pin_access();
 
-/// Why ``access`` may not run ``spec`` with ``args``, which are valid for it,
-/// for the client (``forbidden``); empty when it may. A token needs the
-/// command's scope; the web remote, the command and each argument on its
+/// Why ``access`` may not run ``spec`` with ``args``, as sent and not yet
+/// checked, for the client (``forbidden``); empty when it may. A token needs
+/// the command's scope; the web remote, the command and each argument on its
 /// list.
 [[nodiscard]] std::string command_refusal(const Access& access,
                                           const protocol::CommandSpec& spec,
@@ -88,9 +78,5 @@ struct PinAccess {
 /// without ``/api/v1/``, for the client (``forbidden``); empty when it may. A
 /// token needs ``read``; the web remote, the route on its list.
 [[nodiscard]] std::string route_refusal(const Access& access, std::string_view route);
-/// Why ``access`` may not hear ``events``, for the client (``forbidden``);
-/// empty when it may. A token needs each event's scope. The web remote is
-/// sent no events, and may not subscribe even to none.
-[[nodiscard]] std::string event_refusal(const Access& access, const std::vector<Event>& events);
 
 }  // namespace seventhslide::remote

@@ -192,7 +192,6 @@ test('the live picture ends on the last of two revisions close together', async 
   // once the server is held back, patches of the test's own.
   let program = null;
   let outputs = null;
-  let rev = 0;
   let held = false;
   let toPage = null;
   await page.routeWebSocket(/\/ws/, (ws) => {
@@ -203,7 +202,6 @@ test('the live picture ends on the last of two revisions close together', async 
       const msg = JSON.parse(String(message));
       if (msg.sections?.program) program = msg.sections.program;
       if (msg.sections?.outputs) outputs = msg.sections.outputs;
-      if (typeof msg.rev === 'number') rev = msg.rev;
       ws.send(message);
     });
     toPage = (msg) => ws.send(JSON.stringify(msg));
@@ -218,7 +216,6 @@ test('the live picture ends on the last of two revisions close together', async 
   const web = { url: 'https://example.com/', loading: false, problem: null, canGoBack: false };
   const picture = (pictureRevision) => toPage({
     type: 'patch',
-    rev: ++rev,
     sections: { program: { ...program, content: 'web', web, pictureRevision } },
   });
   picture(1);

@@ -33,12 +33,9 @@ as `remote_web_lint`). It finds a name used but never declared or imported,
 which the browser reports only when that line runs. Before ESLint, and
 without anything installed, it checks what no browser reports at all:
 
-- `commands.mjs`: every command the client sends is on the web remote's list
-  (`fixtures/remote/pin_access.json`), with those arguments, and has the
-  arguments the API's schema (`fixtures/remote/schema.json`) says it needs;
-  the list has nothing the client does not send; every command in the schema
-  is sent by the client or has a bridge test; and every message type the
-  client handles is in `docs/API.md`;
+- `commands.mjs`: the client sends just what the web remote's list
+  (`fixtures/remote/pin_access.json`) allows, and every command is sent by the
+  client or has a bridge test;
 - `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
   module looks up exists;
@@ -61,9 +58,9 @@ other's changes and any number can run at once:
    thirds", which the reading in "Sunday Service" plays on), a third with a
    Preview ("Stage", which the one song of a "Stage cues" service plays on),
    the remote on a free port with PIN 246810, and an API token for the
-   observer (`harness/observer.mjs`), which may do everything. It writes
-   `fixture.json`, what the library holds (ids, the output, the stack, the
-   observer's token), for the test to read as `app.fixture`.
+   observer (`harness/observer.mjs`), which may run the show and change
+   services. It writes `fixture.json`, what the library holds (ids, the
+   stack, the observer's token), for the test to read as `app.fixture`.
 2. The app starts on it offscreen, with its own config, cache and data
    directories, and with no sound (no sound server or ALSA to reach, so
    the Audio Mixer runs without a device, which still keeps time).

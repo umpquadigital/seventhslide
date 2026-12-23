@@ -15,8 +15,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <cstdint>
-#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -55,8 +53,6 @@ enum class Scope {
 
 /// A scope's name in the schema and in a token (``read``).
 [[nodiscard]] std::string_view scope_name(Scope scope) noexcept;
-/// The scope named ``name``; none for a name that is none.
-[[nodiscard]] std::optional<Scope> scope_named(std::string_view name) noexcept;
 
 struct ArgSpec {
     std::string_view key;
@@ -134,8 +130,6 @@ struct SectionSpec {
 
 struct EventSpec {
     Event event;
-    /// What a client needs to hear it.
-    Scope scope;
     /// When it is raised, for the reference (docs/API.md).
     std::string_view description;
     /// What its ``data`` holds.
@@ -150,19 +144,14 @@ struct EventSpec {
 /// /api/v1/schema answers and docs/API.md's tables are generated from.
 [[nodiscard]] nlohmann::json schema();
 
-/// Why whoever sent this command, with these valid arguments, may not run it;
-/// empty when they may.
-using Refusal = std::function<std::string(const CommandSpec& spec, const nlohmann::json& args)>;
-
-/// Run one command. In order: a name the table lacks is ``unknown_command``,
-/// arguments the command does not take ``invalid_args``, and what ``refusal``
-/// turns down ``forbidden``. Never throws: a bridge that throws is reported as
-/// a failed command.
+/// Run one command, for a client that may (remote_access.hpp's
+/// command_refusal). A name the table lacks is ``unknown_command``, arguments
+/// the command does not take ``invalid_args``. Never throws: a bridge that
+/// throws is reported as a failed command.
 [[nodiscard]] Dispatch dispatch(IRemoteBridge& bridge,
                                 std::string_view name,
                                 const nlohmann::json& args,
-                                View& view,
-                                const Refusal& refusal = {});
+                                View& view);
 
 // --- client -> server frames ---
 
@@ -222,8 +211,7 @@ struct Subscription {
 /// (remote_access.hpp's sections_of).
 [[nodiscard]] nlohmann::json snapshot_frame(const IRemoteBridge& bridge,
                                             const View& view,
-                                            const std::vector<Section>& sections,
-                                            std::uint64_t rev);
+                                            const std::vector<Section>& sections);
 /// How a command went, as HTTP answers it: ``ok``, with ``data`` or with
 /// ``error`` and ``code``.
 [[nodiscard]] nlohmann::json result_body(const CommandResult& result);

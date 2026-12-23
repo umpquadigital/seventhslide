@@ -31,12 +31,6 @@ export function patchServiceChrome() {
   }
 }
 
-/* The items another one brings with it: the other end of a link shows it
-   too, as on the console. */
-function broughtAlong(items) {
-  return new Set(items.flatMap((item) => item.alsoPlay.filter((uid) => uid !== item.id)));
-}
-
 export function renderService() {
   const list = $('serviceItems');
   const { service, items } = state.rundown;
@@ -48,12 +42,12 @@ export function renderService() {
   // console's does.
   if (!items.length) return;
 
-  const brought = broughtAlong(items);
+  // The other end of a link shows it too, as on the console.
+  const brought = new Set(items.flatMap((item) => item.alsoPlay));
   let selectedStill = false;
   items.forEach((item) => {
     const uid = item.id || '';
     const divider = item.type === 'divider';
-    const isLive = item.live || (!!uid && uid === state.program.item);
     const selected = !!uid && rundown.selected === uid;
     if (selected) selectedStill = true;
 
@@ -65,8 +59,7 @@ export function renderService() {
       return;
     }
 
-    const row = el('div', 'list-item' + (isLive ? ' playing' : '')
-      + (selected ? ' marquee-selected' : ''));
+    const row = el('div', 'list-item' + (selected ? ' marquee-selected' : ''));
     row.dataset.itemId = uid;
     row.setAttribute('role', 'option');
     row.setAttribute('aria-selected', String(selected));
@@ -86,6 +79,7 @@ export function renderService() {
   });
 
   if (!selectedStill) rundown.selected = '';
+  patchServiceChrome();
 }
 
 function stackBadge(item) {

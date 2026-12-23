@@ -51,7 +51,7 @@ struct OutputKeys {
 
 /// What events compare of the show: before a change and after it.
 struct ShowKeys {
-    std::string service;        ///< the open service's uid; empty for none
+    std::optional<std::int64_t> service;  ///< the open service; none when none is
     std::uint64_t rundown = 0;  ///< Session::service_items_revision
     std::vector<StackKeys> stacks;    ///< in stack_defs order
     std::vector<OutputKeys> outputs;  ///< the outputs that are on, in order
@@ -75,8 +75,8 @@ struct ShowEvent {
                                                     const ShowKeys& after);
 
 /// Raises the library show's events for whoever listens (the API's server).
-/// Reads nothing while no one listens; starts from the show as it is when
-/// someone starts listening, so nothing from before then is raised.
+/// Follows the show from the start, so an event is what happened since the
+/// change before it, whoever has come to listen since.
 class ShowEventFeed final : public QObject {
     Q_OBJECT
 
@@ -91,13 +91,9 @@ public:
     ShowEventFeed(SessionFacade& facade, const SessionRemoteBridge& bridge,
                   Listener listener, QObject* parent = nullptr);
 
-    /// Whether anyone listens, or for what, changed: begin from the show as
-    /// it is now, or stop reading it.
-    void listeners_changed();
-
 private:
     /// The show changed, or the library closed or opened: raise what that
-    /// did. With no keys to compare it with, only take them.
+    /// did.
     void follow();
     /// What stack ``stack_id``'s Program plays reached its end.
     void media_ended(const QString& stack_id);
@@ -107,10 +103,8 @@ private:
     SessionFacade& facade_;
     const SessionRemoteBridge& bridge_;
     Listener listener_;
-    /// Someone listens for something.
-    bool listening_ = false;
-    /// The show as last read; empty while no one listens.
-    std::optional<ShowKeys> keys_;
+    /// The show as last read.
+    ShowKeys keys_;
 };
 
 }  // namespace seventhslide::app

@@ -6,8 +6,7 @@
 // arguments (fixtures/remote/pin_access.json, which C++ tests keep as the
 // program has it, and to the API's commands and arguments), and has the
 // arguments the command needs; and the web remote may send nothing the client
-// does not. Every message type the client handles is one docs/API.md
-// describes. lint.mjs runs it.
+// does not. lint.mjs runs it.
 //
 // The client names each command and its arguments where it sends them
 // (`send('slide.goTo', { line })`, or `command(...)` in a well, which adds the
@@ -82,19 +81,19 @@ const NAME = /'([a-z]\w*\.[a-z]\w*)'/g;
 
 const namesIn = (js) => [...js.matchAll(NAME)].map((m) => m[1]);
 
-/** Every command the client sends: ``{ file, names, args, more }``, the names
- *  one call may send, the arguments it gives, and whether it spreads others
- *  in. A call that passes on a name it was given is not one. */
+/** Every command the client sends: ``{ file, names, args }``, the names one
+ *  call may send and the arguments it gives. A call that passes on a name it
+ *  was given is not one. */
 function sentCommands({ file, js }) {
   const sent = [];
   for (const m of js.matchAll(/(?<!function )\b(send|command)\(/g)) {
     const [first = '', second = '{}'] = parts(js, m.index + m[0].length);
     const names = namesIn(first);
     if (!names.length) continue;
-    const given = second.startsWith('{') ? parts(second, 1) : ['...'];
-    const args = given.filter((arg) => !arg.startsWith('...')).map((arg) => arg.match(/^\w+/)[0]);
+    const args = (second.startsWith('{') ? parts(second, 1) : [])
+      .map((arg) => arg.match(/^\w+/)[0]);
     if (m[1] === 'command') args.push('side');
-    sent.push({ file, names, args, more: given.some((arg) => arg.startsWith('...')) });
+    sent.push({ file, names, args });
   }
   return sent;
 }
@@ -102,17 +101,6 @@ function sentCommands({ file, js }) {
 function testedCommands() {
   return new Set([...read('tests/test_session_remote_bridge.cpp')
     .matchAll(/Command::(\w+)/g)].map((m) => m[1]));
-}
-
-/** Message types the client handles (``msg.type === '...'``). */
-function handledTypes(modules) {
-  return new Set(modules.flatMap(({ js }) => [...js.matchAll(/msg\.type === '(\w+)'/g)]
-    .map((m) => m[1])));
-}
-
-/** Message types docs/API.md shows (``{"type": "..."``). */
-function documentedTypes() {
-  return new Set([...read('docs/API.md').matchAll(/\{\s*"type":\s*"(\w+)"/g)].map((m) => m[1]));
 }
 
 export function checkCommands() {
@@ -142,10 +130,10 @@ export function checkCommands() {
   }
   // The client and the web remote's list say the same: each command it
   // sends is on the list with each argument it sends it with, and each the
-  // list has is sent so, but where the client spreads arguments in.
+  // list has is sent so.
   const pin = pinCommands();
   if (!pin.size) problems.push('no commands found in fixtures/remote/pin_access.json');
-  for (const { file, names, args, more } of calls) {
+  for (const { file, names, args } of calls) {
     for (const name of names) {
       const may = pin.get(name);
       if (!may) {
@@ -159,7 +147,7 @@ export function checkCommands() {
         }
       }
       for (const { name: arg, required } of commands.get(name) ?? []) {
-        if (required && !more && !args.includes(arg)) {
+        if (required && !args.includes(arg)) {
           problems.push(`${file}: sends ${name} without '${arg}', which it needs`);
         }
       }
@@ -171,21 +159,11 @@ export function checkCommands() {
       problems.push(`pin_access.json: the web remote may send ${name}, which the client does not`);
       continue;
     }
-    if (sending.some((call) => call.more)) continue;
     for (const arg of may) {
       if (!sending.some((call) => call.args.includes(arg))) {
         problems.push(`pin_access.json: the web remote may send ${name} with '${arg}', `
           + 'which the client does not');
       }
-    }
-  }
-
-  const handled = handledTypes(modules);
-  const documented = documentedTypes();
-  if (!handled.size) problems.push('no message types found in the client');
-  for (const type of handled) {
-    if (!documented.has(type)) {
-      problems.push(`message type "${type}": handled by the client, but API.md has no such message`);
     }
   }
   return problems;

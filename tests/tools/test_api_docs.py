@@ -23,7 +23,7 @@ SCHEMA = {
                  {"name": "a.stop", "scope": "control", "description": "Stop.", "args": []}],
     "sections": [{"name": "lineOne", "description": "One.", "fields": [field("id")]},
                  {"name": "lineTwo", "description": "Two.", "fields": [field("id")]}],
-    "events": [{"name": "item.live", "scope": "read", "description": "Live.",
+    "events": [{"name": "item.live", "description": "Live.",
                 "fields": [field("stack"), field("item", nullable=True)]}],
 }
 DOC = ("before\n<!-- commands: made by tools/api_docs.py -->\n<!-- end of commands -->\n"
@@ -65,9 +65,9 @@ class Parts(unittest.TestCase):
         self.assertTrue(entries_part(SCHEMA, "sections").endswith(
             "### `lineTwo`\n\nTwo.\n\nFields: those of [`lineOne`](#lineone).\n"))
 
-    def test_an_event_says_its_scope_and_its_fields(self):
+    def test_an_event_says_its_fields(self):
         self.assertTrue(entries_part(SCHEMA, "events").startswith(
-            "### `item.live`\n\nLive. Scope: `read`.\n\n| Field | Type | Meaning |\n"))
+            "### `item.live`\n\nLive.\n\n| Field | Type | Meaning |\n"))
         self.assertIn("| `item` | string or null | D. |", entries_part(SCHEMA, "events"))
 
     def test_a_link_is_the_heading_as_github_makes_it(self):

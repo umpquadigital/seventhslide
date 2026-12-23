@@ -83,14 +83,13 @@ def anchor(heading: str) -> str:
 
 def entries_part(schema: dict, key: str) -> str:
     """Each of the schema's ``key`` (sections, events) under a heading: what
-    it is, its scope if it has one, and its fields. One with the fields of an
+    it is, and its fields. One with the fields of an
     entry before it names that one instead."""
     lines: list[str] = []
     seen: list[tuple[list[dict], str]] = []
     for entry in schema[key]:
         name, fields = entry["name"], entry["fields"]
-        scope = f" Scope: `{entry['scope']}`." if "scope" in entry else ""
-        lines += [f"### `{name}`", "", entry["description"] + scope]
+        lines += [f"### `{name}`", "", entry["description"]]
         same = next((other for known, other in seen if known == fields), None)
         if same:
             lines += ["", f"Fields: those of [`{same}`]({anchor(same)})."]

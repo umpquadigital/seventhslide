@@ -10,7 +10,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -67,11 +66,10 @@ enum class Event {
 /// How many events there are: one past the last.
 inline constexpr std::size_t k_event_count = static_cast<std::size_t>(Event::RundownChanged) + 1;
 
-/// Every event, in Event order.
-[[nodiscard]] const std::vector<Event>& all_events();
-
 /// What a client calls ``event``: ``noun.pastTense`` (``item.live``).
 [[nodiscard]] std::string_view event_name(Event event) noexcept;
+/// The event a client calls ``name``; none for a name that is none.
+[[nodiscard]] std::optional<Event> event_named(std::string_view name) noexcept;
 
 /// Everything a client may ask the session to do. remote_protocol's table
 /// gives each its wire name, its arguments and the sections it invalidates;

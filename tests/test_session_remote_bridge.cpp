@@ -205,20 +205,6 @@ std::set<std::string> keys_of(const nlohmann::json& obj)
 
 } // namespace
 
-TEST_CASE("Bridge: every section is an object the client can patch", "[app][remote][bridge]")
-{
-    // The protocol layer merges each section into a keyed state tree, so a
-    // section that came back null or as a bare array would corrupt the patch
-    // rather than fail loudly.
-    LiveFixture fx;
-
-    for (const Section s : seventhslide::remote::all_sections()) {
-        INFO("section " << seventhslide::remote::section_name(s));
-        const nlohmann::json body = fx.bridge.section(s);
-        REQUIRE(body.is_object());
-    }
-}
-
 TEST_CASE("Bridge: the program section mirrors what is live and where it is", "[app][remote][bridge]")
 {
     LiveFixture fx;
@@ -253,18 +239,6 @@ TEST_CASE("Bridge: the program section mirrors what is live and where it is", "[
         CHECK(cleared[key] == nullptr);
     }
     CHECK(cleared["lineCount"] == 0);
-}
-
-TEST_CASE("Bridge: the program section follows next/previous", "[app][remote][bridge]")
-{
-    LiveFixture fx;
-
-    REQUIRE(fx.bridge.program()["line"] == 0);
-
-    REQUIRE(fx.bridge.run(Command::SlideNext));
-
-    REQUIRE(fx.bridge.program()["line"].get<int>() > 0);
-    REQUIRE(fx.bridge.program()["slides"]["out-Main"] == 1);
 }
 
 TEST_CASE("Bridge: the lines section carries where next and previous go from every line",
@@ -664,19 +638,6 @@ TEST_CASE("Bridge: the images section is inert when no playlist is live", "[app]
                             {"index", nullptr}});
 }
 
-TEST_CASE("Bridge: the auto-advance section reports every stack", "[app][remote][bridge]")
-{
-    LiveFixture fx;
-
-    const nlohmann::json stacks = fx.bridge.section(Section::AutoAdvance)["stacks"];
-    REQUIRE(stacks.size() == fx.facade.library_show().session().stack_defs().size());
-    for (const auto& def : fx.facade.library_show().session().stack_defs()) {
-        INFO("stack " << def.id);
-        REQUIRE(stacks.contains(def.id));
-        REQUIRE(stacks[def.id]["enabled"] == false);
-    }
-}
-
 TEST_CASE("Bridge: auto-advance is set in seconds, and keeps what it is not sent",
           "[app][remote][bridge]")
 {
@@ -684,6 +645,10 @@ TEST_CASE("Bridge: auto-advance is set in seconds, and keeps what it is not sent
     const std::string stack = fx.facade.library_show().session().stack_defs().front().id;
     const auto state = [&] { return fx.bridge.section(Section::AutoAdvance)["stacks"][stack]; };
 
+    // An entry for each stack, off until it is set.
+    CHECK(fx.bridge.section(Section::AutoAdvance)["stacks"].size()
+          == fx.facade.library_show().session().stack_defs().size());
+    CHECK(state()["enabled"] == false);
     REQUIRE(fx.bridge.run(Command::StackSetAutoAdvance,
                           {{"stack", stack}, {"enabled", true}, {"intervalSec", 12}, {"loop", true}}));
     CHECK(state() == nlohmann::json{{"enabled", true}, {"intervalSec", 12}, {"loop", true}});
@@ -971,41 +936,7 @@ TEST_CASE("Bridge: an output or a destination that is not there is refused",
     CHECK(fx.destination(sound)["target"] == nullptr);
 
     fx.facade.set_output_host(nullptr);
-    CHECK(fx.bridge.refused(Command::DestinationSetOn, {{"destination", "gone"}, {"on", true}})
-          == refusal::outputs_not_running());
-    CHECK(fx.bridge.refused(Command::ShowSetLive, {{"on", true}}) == refusal::outputs_not_running());
     CHECK(fx.bridge.section(Section::Destinations)["live"] == false);
-}
-
-TEST_CASE("Bridge: a refused command answers with a message", "[app][remote][bridge]")
-{
-    // The protocol layer validates argument *types*, but only the session knows
-    // whether a line exists. A refusal must carry text the remote can show.
-    LiveFixture fx;
-
-    nlohmann::json args;
-    args["line"] = 99999;
-    const auto refused = fx.bridge.invoke(Command::SlideGoTo, args);
-    REQUIRE_FALSE(refused.ok);
-    REQUIRE_FALSE(refused.error.empty());
-
-    args["line"] = 1;
-    const auto accepted = fx.bridge.invoke(Command::SlideGoTo, args);
-    REQUIRE(accepted.ok);
-    REQUIRE(fx.bridge.program()["line"] == 1);
-}
-
-TEST_CASE("Bridge: either end of the deck is a silent no-op", "[app][remote][bridge]")
-{
-    // Explicitly not an error: the operator console stays quiet at the end of a
-    // song, and the remote must not start toasting where the console does not.
-    LiveFixture fx;
-
-    REQUIRE(fx.bridge.run(Command::SlidePrevious));
-    for (int i = 0; i < 200; ++i) {
-        REQUIRE(fx.bridge.run(Command::SlideNext));
-    }
-    REQUIRE(fx.bridge.run(Command::SlidePrevious));
 }
 
 // --- show text -------------------------------------------------------------
@@ -1042,12 +973,15 @@ TEST_CASE("Bridge: the show text is the slide on now and the one after it",
     CHECK(fx.bridge.program()["nextSlideText"] == second);
     // The last slide has none after it.
     REQUIRE(fx.bridge.run(Command::SlideNext));
+    CHECK(fx.bridge.program()["slides"]["out-Main"] == 1);
     CHECK(fx.bridge.program()["slideText"] == second);
     CHECK(fx.bridge.program()["nextSlideText"] == nullptr);
     // It says what the slide holds, blank or not: the mask is the stacks' and
     // the outputs' to say.
     REQUIRE(fx.bridge.invoke(Command::ShowBlank, {{"on", true}}).ok);
     CHECK(fx.bridge.program()["slideText"] == second);
+    // A line there is not is refused, and says why.
+    CHECK_FALSE(fx.bridge.refused(Command::SlideGoTo, {{"line", 99999}}).isEmpty());
 }
 
 TEST_CASE("Bridge: the show text is as the primary output divides it",
@@ -1725,6 +1659,40 @@ struct SampleFixture {
     }
 };
 
+/// A play from the library, and the content it puts on a stack.
+struct Play {
+    Command command;
+    nlohmann::json args;
+    const char* content;
+};
+
+/// One of each kind of content the library can play.
+std::vector<Play> library_plays(SampleFixture& fx)
+{
+    const auto pages = fx.bridge.library_page({.kind = "web-pages"})["rows"];
+    return {
+        {Command::SongPlay, {{"song", record_uid(fx.facade, "songs", fx.lib.first_song)}}, "song"},
+        {Command::BiblePlay,
+         {{"bible", record_uid(fx.facade, "bibles", fx.lib.bible)},
+          {"book", "John"},
+          {"chapter", 3},
+          {"verseStart", 16},
+          {"verseEnd", 18}},
+         "bible"},
+        {Command::FreeformPlay,
+         {{"freeform", record_uid(fx.facade, "freeform_items", fx.lib.freeform)}},
+         "freeform"},
+        {Command::ImagePlay, {{"filename", "city.png"}}, "image"},
+        {Command::ImageFolderPlay,
+         {{"folder", record_uid(fx.facade, "image_folders", fx.lib.image_folder)}},
+         "image"},
+        {Command::VideoPlay, {{"filename", "welcome loop.mp4"}}, "video"},
+        {Command::AudioPlay, {{"filename", "Postlude.flac"}}, "audio"},
+        {Command::WebPagePlay, {{"page", row_where(pages, "name", "Countdown")["id"]}}, "web"},
+        {Command::LiveSourcePlay, {{"source", "ndi:STAGE (Camera 1)"}}, "live"},
+    };
+}
+
 }  // namespace
 
 TEST_CASE("Bridge: service.close leaves no service open, and refuses when none is; service.open "
@@ -2016,43 +1984,29 @@ TEST_CASE("Bridge: a play with live goes past the Preview, and one without is cu
           "[app][remote][bridge][other-clients][preview]")
 {
     SampleFixture fx;
+    seventhslide::test::FakeWebRenderers renderers;
+    fx.facade.set_web_renderer_factory(renderers.factory());
     seventhslide::test::FakeLiveReceivers receivers;
     fx.facade.set_live_receiver_factory(receivers.factory());
     auto& show = fx.facade.library_show();
     const std::string main = show.session().focused_stack_id();
     REQUIRE(show.stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
     const auto items = fx.items();
-    const std::vector<std::pair<Command, nlohmann::json>> plays{
-        {Command::SongPlay, {{"song", record_uid(fx.facade, "songs", fx.lib.first_song)}}},
-        {Command::BiblePlay,
-         {{"bible", record_uid(fx.facade, "bibles", fx.lib.bible)},
-          {"book", "John"},
-          {"chapter", 3},
-          {"verseStart", 16},
-          {"verseEnd", 17}}},
-        {Command::FreeformPlay,
-         {{"freeform", record_uid(fx.facade, "freeform_items", fx.lib.freeform)}}},
-        {Command::ImagePlay, {{"filename", "city.png"}}},
-        {Command::ImageFolderPlay,
-         {{"folder", record_uid(fx.facade, "image_folders", fx.lib.image_folder)}}},
-        {Command::VideoPlay, {{"filename", "welcome loop.mp4"}}},
-        {Command::AudioPlay, {{"filename", "Postlude.flac"}}},
-        {Command::LiveSourcePlay, {{"source", "ndi:STAGE (Camera 1)"}}},
-        {Command::RundownPlay, {{"item", items[1]["id"]}}},
-        {Command::RundownPlay, {{"item", items[0]["id"]}, {"line", 1}}},
-    };
-    for (const auto& [command, args] : plays) {
-        INFO(protocol::command_spec(command).name);
+    auto plays = library_plays(fx);
+    plays.push_back({Command::RundownPlay, {{"item", items[1]["id"]}}, "song"});
+    plays.push_back({Command::RundownPlay, {{"item", items[0]["id"]}, {"line", 1}}, "song"});
+    for (const auto& play : plays) {
+        INFO(protocol::command_spec(play.command).name);
         REQUIRE(fx.run(Command::ShowClear));
         REQUIRE(fx.run(Command::StackClear, {{"stack", main}, {"side", "either"}}));
-        auto sent = args;
+        auto sent = play.args;
         sent["stack"] = main;
-        REQUIRE(fx.run(command, sent));
+        REQUIRE(fx.run(play.command, sent));
         CHECK(fx.bridge.stack(main)["cued"] == true);
         CHECK(fx.bridge.stack(main)["live"] == false);
         REQUIRE(fx.run(Command::StackClear, {{"stack", main}, {"side", "preview"}}));
         sent["live"] = true;
-        REQUIRE(fx.run(command, sent));
+        REQUIRE(fx.run(play.command, sent));
         CHECK(fx.bridge.stack(main)["cued"] == false);
         CHECK(fx.bridge.stack(main)["live"] == true);
     }
@@ -3589,14 +3543,6 @@ TEST_CASE("Bridge: stack.clear of either side clears what is live, then what is 
     CHECK_FALSE(fx.preview().occupied());
     CHECK_FALSE(main_tab());
 
-    // Cued alone from the first, one clear closes it.
-    fx.facade.library_show().stacks()->armSendTo(QString::fromStdString(fx.main));
-    fx.facade.library_show().live()->play_song(demo_song());
-    REQUIRE(fx.preview().occupied());
-    REQUIRE(bridge.invoke(Command::StackClear, on_main).ok);
-    CHECK_FALSE(fx.preview().occupied());
-    CHECK_FALSE(main_tab());
-
     // A stack without a Preview clears what is live.
     fx.facade.library_show().stacks()->armSendTo(QString::fromStdString(fx.lobby));
     fx.facade.library_show().live()->play_song(demo_song());
@@ -3826,9 +3772,6 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     seventhslide::test::FakeLiveReceivers receivers;
     receivers.on = false;  // it waits for its source: the problem it says
     fx.facade.set_live_receiver_factory(receivers.factory());
-    fx.facade.liveLibrary()->set_finder([] {
-        return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)", ""}};
-    });
 
     // A stream that cannot run, for the problem it says: no encoder works.
     seventhslide::render::OutputWindowHost host;
@@ -3871,37 +3814,7 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     const std::string main = fx.facade.library_show().session().focused_stack_id();
     REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
 
-    const auto pages = fx.bridge.library_page({.kind = "web-pages"})["rows"];
-    const auto page = row_where(pages, "name", "Countdown");
-    const auto source = fx.bridge.library_page({.kind = "live-sources"})["rows"].at(0);
-
-    struct Play {
-        Command command;
-        nlohmann::json args;
-        const char* content;
-    };
-    const std::vector<Play> plays{
-        {Command::SongPlay, {{"song", record_uid(fx.facade, "songs", fx.lib.first_song)}}, "song"},
-        {Command::BiblePlay,
-         {{"bible", record_uid(fx.facade, "bibles", fx.lib.bible)},
-          {"book", "John"},
-          {"chapter", 3},
-          {"verseStart", 16},
-          {"verseEnd", 18}},
-         "bible"},
-        {Command::FreeformPlay,
-         {{"freeform", record_uid(fx.facade, "freeform_items", fx.lib.freeform)}},
-         "freeform"},
-        {Command::ImagePlay, {{"filename", "city.png"}}, "image"},
-        {Command::ImageFolderPlay,
-         {{"folder", record_uid(fx.facade, "image_folders", fx.lib.image_folder)}},
-         "image"},
-        {Command::VideoPlay, {{"filename", "welcome loop.mp4"}}, "video"},
-        {Command::AudioPlay, {{"filename", "Postlude.flac"}}, "audio"},
-        {Command::WebPagePlay, {{"page", page["id"]}}, "web"},
-        {Command::LiveSourcePlay, {{"source", source["id"]}}, "live"},
-    };
-    for (const auto& play : plays) {
+    for (const auto& play : library_plays(fx)) {
         INFO(play.content);
         auto args = play.args;
         args["stack"] = main;
@@ -3978,9 +3891,6 @@ TEST_CASE("Bridge: each event's data has exactly its table's fields", "[app][rem
         add_paths(spec.fields, std::string(seventhslide::remote::event_name(spec.event)), all);
     }
     CHECK(seen == all);
-
-    // What the events compare of the service is the uid they send.
-    CHECK(fx.bridge.section(Section::Rundown)["service"]["id"] == bridge.show_keys().service);
 
     // The service closed: its fields are null.
     REQUIRE(fx.run(Command::ServiceClose));

@@ -90,10 +90,7 @@ CommandResult SessionRemoteBridge::invoke_mixer_command(remote::Command command,
     if (command == Command::StackMute || command == Command::OutputMute) {
         return from_error(mixer->setMuted(kind, id, qb(a, "on", !strip->mix.muted)));
     }
-    if (command == Command::StackListen || command == Command::OutputListen) {
-        return from_error(mixer->setListen(kind, id, qb(a, "on", !strip->mix.listen)));
-    }
-    return refused(refusal::unknown_command());
+    return from_error(mixer->setListen(kind, id, qb(a, "on", !strip->mix.listen)));
 }
 
 } // namespace seventhslide::app

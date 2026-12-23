@@ -6,7 +6,7 @@
 // is worked from the console only.
 
 import { $, clock, setPlayButton } from './dom.js';
-import { focusedEntry, focusedStackId, previewCursor, stackEntry, state } from './state.js';
+import { focusedEntry, previewCursor, stackEntry, state } from './state.js';
 import { send } from './connection.js';
 import { makeWell } from './well.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
@@ -63,15 +63,11 @@ function renderFade(ms) {
   if (document.activeElement !== field) field.value = seconds(ms);
 }
 
-/* The stack whose Preview this is: its own section says, which may come
-   without the program section that moves this device's tab. */
-function previewStackId() {
-  return state.preview.stack || focusedStackId();
-}
-
-/* The stack has a Preview. */
+/* The stack has a Preview. Which stack is read from the Preview's own
+   section, which may come without the program section that moves this
+   device's tab. */
 function hasPreview() {
-  return !!stackEntry(previewStackId())?.hasPreview;
+  return !!stackEntry(state.preview.stack)?.hasPreview;
 }
 
 /* A take on this device's stack would move something: what is cued goes
@@ -86,7 +82,7 @@ function canTake() {
    length). */
 function take(type) {
   if (!canTake()) return;
-  const stack = previewStackId();
+  const stack = state.preview.stack;
   if (!type) send('stack.take', { stack });
   else if (type === 'cut') send('stack.take', { stack, transition: type, durationMs: 0 });
   else send('stack.take', { stack, transition: type, durationMs: fadeMs() });
@@ -101,7 +97,7 @@ export function renderPreview() {
   if (!on) return;
 
   const { content, playback } = state.preview;
-  const blank = stackEntry(previewStackId()).previewBlank;
+  const blank = stackEntry(state.preview.stack).previewBlank;
   $('btnPreviewClear').disabled = !content;
   // Turning it off always works.
   $('btnPreviewBlank').disabled = !content && !blank;
@@ -161,9 +157,9 @@ export function wirePreview() {
     else renderFade(fadeMs());
   };
   $('btnPreviewClear').onclick = () =>
-    send('stack.clear', { stack: previewStackId(), side: 'preview' });
+    send('stack.clear', { stack: state.preview.stack, side: 'preview' });
   $('btnPreviewBlank').onclick = () =>
-    send('stack.blank', { stack: previewStackId(), side: 'preview' });
+    send('stack.blank', { stack: state.preview.stack, side: 'preview' });
   $('btnPreviewPlay').onclick = () =>
     preview.command(state.preview.playback?.playing ? 'playback.pause' : 'playback.play');
 }

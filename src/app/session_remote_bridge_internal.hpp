@@ -32,10 +32,7 @@ using remote::CommandResult;
 
 inline QString qs(const nlohmann::json& args, const char* key)
 {
-    const auto it = args.find(key);
-    return it != args.end() && it->is_string()
-        ? QString::fromStdString(it->get_ref<const std::string&>())
-        : QString();
+    return QString::fromStdString(json::str_or(args, key));
 }
 
 inline bool qb(const nlohmann::json& args, const char* key, bool fallback = false)
@@ -84,16 +81,10 @@ public:
     }
 
     /// The uid of ``table``'s record ``local``; empty when there is none.
-    std::string uid(std::string_view table, std::int64_t local)
-    {
-        auto found = uids_ && local >= 0 ? uids_->uid_of(table, local) : std::nullopt;
-        return found ? std::move(*found) : std::string();
-    }
-
-    /// ``uid`` for a record that may be absent.
     std::string uid(std::string_view table, std::optional<std::int64_t> local)
     {
-        return local ? uid(table, *local) : std::string();
+        auto found = uids_ && local ? uids_->uid_of(table, *local) : std::nullopt;
+        return found ? std::move(*found) : std::string();
     }
 
 private:
@@ -125,9 +116,7 @@ inline bool sent(const nlohmann::json& args, const char* key)
 /// to change.
 inline int item_row(WireIds& ids, const std::vector<model::ServiceItem>& items, std::string_view uid)
 {
-    const std::int64_t id = ids.id(k_items, uid);
-    const auto it = std::ranges::find_if(
-        items, [id](const model::ServiceItem& item) { return id >= 0 && item.item_id == id; });
+    const auto it = std::ranges::find(items, ids.id(k_items, uid), &model::ServiceItem::item_id);
     return it != items.end() ? static_cast<int>(it - items.begin()) : -1;
 }
 

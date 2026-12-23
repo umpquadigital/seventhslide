@@ -31,12 +31,12 @@ const TABS = [
   {
     kind: 'videos', label: 'Videos', search: 'Search videos…', empty: 'No videos',
     emptyFolder: 'No media in this folder', folders: true,
-    row: (r) => mediaRow(r, 'videos', 'video.play'),
+    row: (r) => mediaRow(r, 'videos', () => send('video.play', { filename: r.filename })),
   },
   {
     kind: 'images', label: 'Images', search: 'Search images…', empty: 'No images',
     emptyFolder: 'No media in this folder', folders: true,
-    row: (r) => mediaRow(r, 'images', 'image.play'),
+    row: (r) => mediaRow(r, 'images', () => send('image.play', { filename: r.filename })),
   },
   {
     kind: 'audio', label: 'Audio', search: 'Search audio…', empty: 'No audio',
@@ -467,14 +467,14 @@ function freeformRow(row) {
 // Each media kind's glyph while its row has no picture.
 const MEDIA_GLYPHS = { videos: 'video', images: 'image' };
 
-function mediaRow(row, kind, command) {
+function mediaRow(row, kind, activate) {
   return makeRow({
     cls: 'lib-media',
     thumb: thumbBox(MEDIA_GLYPHS[kind],
       `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`),
     title: row.title || row.filename,
     key: `${kind}:${row.filename}`,
-    activate: () => send(command, { filename: row.filename }),
+    activate,
   });
 }
 

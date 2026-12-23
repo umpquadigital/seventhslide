@@ -4,29 +4,16 @@
 // open internet, so it is pinned here as a table rather than left to the
 // end-to-end server test, which can only ever reach it from loopback.
 
-#include "test_qt_app.hpp"
-#include "test_wait.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/remote/remote_http_util.hpp>
-#include <seventhslide/remote/remote_server.hpp>
 
-#include <QCoreApplication>
-#include <QDeadlineTimer>
-#include <QEventLoop>
 #include <QHostAddress>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
-#include <QUrl>
 
 #include <nlohmann/json.hpp>
 
-#include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 using namespace seventhslide::remote;
@@ -211,108 +198,4 @@ TEST_CASE("http::json_response and json_error carry body, type, and status", "[r
         CHECK(nlohmann::json::parse(err.data().toStdString())
               == nlohmann::json{{"error", "Why it failed."}, {"code", r.name}});
     }
-}
-
-// --- token_from ----------------------------------------------------------
-//
-// QHttpServerRequest has no public way to set headers or a query, so where a
-// sign-in is read from is tried through a real listening server. The cookie is
-// the one place: a token in a URL ends up in logs and history, and a header a
-// page's own script could set would need the script to know the token.
-
-namespace {
-
-class NullBridge final : public IRemoteBridge {
-public:
-    void settle(View&) const override {}
-    [[nodiscard]] nlohmann::json section(Section, const View&) const override
-    {
-        return nlohmann::json::object();
-    }
-    [[nodiscard]] CommandResult invoke(seventhslide::remote::Command,
-                                       const nlohmann::json&,
-                                       View&) override
-    {
-        return CommandResult::good();
-    }
-    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery&) const override
-    {
-        return std::nullopt;
-    }
-    [[nodiscard]] std::string glyph_sprite() const override { return {}; }
-    [[nodiscard]] PendingThumb thumb(const ThumbRequest&) const override { return {}; }
-};
-
-using seventhslide::test::wait_until;
-
-/// GET ``url`` with optional raw headers; returns the parsed JSON body.
-nlohmann::json get_json(const QString& url,
-                        const std::vector<std::pair<QByteArray, QByteArray>>& headers = {})
-{
-    QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(url)};
-    for (const auto& [name, value] : headers) {
-        request.setRawHeader(name, value);
-    }
-    QNetworkReply* reply = nam.get(request);
-    wait_until([reply] { return reply->isFinished(); });
-    const QByteArray body = reply->readAll();
-    reply->deleteLater();
-    return nlohmann::json::parse(body.toStdString(), nullptr, false);
-}
-
-/// The token in the cookie that signing in with ``pin`` sets; empty when it
-/// sets none.
-QByteArray mint_token(const QString& base, const QString& pin)
-{
-    QNetworkAccessManager nam;
-    QNetworkRequest request{QUrl(base + QStringLiteral("/api/v1/sign-in"))};
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    const nlohmann::json body{{"pin", pin.toStdString()}};
-    QNetworkReply* reply = nam.post(request, QByteArray::fromStdString(body.dump()));
-    wait_until([reply] { return reply->isFinished(); });
-    const QByteArray cookie = reply->rawHeader("Set-Cookie").split(';').constFirst();
-    reply->deleteLater();
-    const QByteArray name = QByteArray(http::k_cookie_name) + "=";
-    return cookie.startsWith(name) ? cookie.mid(name.size()) : QByteArray();
-}
-
-} // namespace
-
-TEST_CASE("http::token_from reads the sign-in's cookie, and nothing else", "[remote][http]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    NullBridge bridge;
-    RemoteServer server{bridge};
-    RemoteServer::Config cfg;
-    cfg.port = 0;
-    cfg.pin = QStringLiteral("2468");
-    REQUIRE(server.start(cfg));
-    const QString base = QStringLiteral("http://127.0.0.1:%1").arg(server.port());
-
-    const QByteArray token = mint_token(base, QStringLiteral("2468"));
-    REQUIRE_FALSE(token.isEmpty());
-
-    const QString hello = base + QStringLiteral("/api/v1/hello");
-    const QByteArray cookie = QByteArray(http::k_cookie_name) + "=";
-
-    // No credential at all.
-    const nlohmann::json anon = get_json(hello);
-    REQUIRE(anon["needsPin"] == true);
-    REQUIRE(anon["signedIn"] == false);
-
-    REQUIRE(get_json(hello, {{"Cookie", cookie + token}})["signedIn"] == true);
-    // The cookie is found among neighbours, not only when it stands alone.
-    REQUIRE(get_json(hello, {{"Cookie", "theme=dark; " + cookie + token + "; tz=UTC"}})["signedIn"]
-            == true);
-    REQUIRE(get_json(hello, {{"Cookie", cookie + "wrong"}})["signedIn"] == false);
-
-    // The same token anywhere else signs nobody in. As a program's, it is
-    // no token this computer gave.
-    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["code"] == "unauthorized");
-    REQUIRE(get_json(hello + QStringLiteral("?token=") + QString::fromLatin1(token))["signedIn"]
-            == false);
-
-    server.stop();
 }

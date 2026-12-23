@@ -12,7 +12,7 @@
 // default library holds the sample library (sample_library.hpp) plus what
 // only the remote needs, and serves the remote on the port with PIN 246810.
 // The tests' observer (remote_web/harness/observer.mjs) is a program with a
-// token of its own, which may do everything.
+// token of its own, which may run the show and change services.
 // The app opens no service when it starts, so a test opens the one it wants.
 // out/fixture.json says what the library holds, for the test to read. The
 // library registry names libraries by absolute path, so out/data cannot be
@@ -185,8 +185,6 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString());
     REQUIRE(observer);
 
-    const auto& outputs = facade.library_show().session().outputs();
-    REQUIRE_FALSE(outputs.empty());
     // Records are named by uid on the wire.
     using seventhslide::test::record_uid;
     return {
@@ -194,7 +192,6 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         {"observerToken", observer->secret},
         {"secondStack", {{"id", second_stack}, {"name", k_second_stack}}},
         {"previewStack", {{"id", preview_stack}, {"name", k_preview_stack}}},
-        {"primaryOutputId", outputs.front().id},
         {"firstSongId", record_uid(facade, "songs", lib.first_song)},
         {"serviceId", record_uid(facade, "services", lib.service)},
         {"mediaServiceId", record_uid(facade, "services", media_service)},

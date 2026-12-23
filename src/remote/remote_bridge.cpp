@@ -58,20 +58,14 @@ std::string_view section_name(Section s) noexcept
     return util::name_of(k_sections, s);
 }
 
-const std::vector<Event>& all_events()
-{
-    static const std::vector<Event> events{
-        Event::ItemLive,     Event::ItemCued,      Event::SlideChanged,
-        Event::MediaEnded,   Event::StackCleared,  Event::StackBlanked,
-        Event::StackFrozen,  Event::OutputBlanked, Event::OutputFrozen,
-        Event::ServiceOpened, Event::RundownChanged,
-    };
-    return events;
-}
-
 std::string_view event_name(Event event) noexcept
 {
     return util::name_of(k_events, event);
+}
+
+std::optional<Event> event_named(std::string_view name) noexcept
+{
+    return util::find_value(k_events, name);
 }
 
 std::string_view error_name(ErrorCode code) noexcept

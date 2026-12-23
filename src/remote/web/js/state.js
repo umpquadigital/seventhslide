@@ -33,7 +33,7 @@ export const state = {
 
 /* This device's stack: the one what is live on its tab is on. */
 export function focusedStackId() {
-  return state.program.stack || '';
+  return state.program.stack;
 }
 
 /* Stack ``id``, whatever it holds; null for one not in the list (yet). */

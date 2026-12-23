@@ -235,7 +235,7 @@ std::vector<SectionSpec> build_sections()
         {S::Program, "What is live on the tab.", side_fields()},
         {S::ProgramLines, "The lines of what is live.", line_fields()},
         {S::ProgramImages, "The picture folder that is live.", image_fields()},
-        {S::Preview, "What is cued on the tab. Its fields are program's.", side_fields()},
+        {S::Preview, "What is cued on the tab.", side_fields()},
         {S::PreviewLines, "The lines of what is cued.", line_fields()},
         {S::PreviewImages, "The picture folder that is cued.", image_fields()},
     };
@@ -262,33 +262,33 @@ std::vector<EventSpec> build_events()
     const FieldSpec blank{"blank", F::Bool, false, "It is blank now."};
     const FieldSpec frozen{"frozen", F::Bool, false, "It is frozen now."};
     return {
-        {E::ItemLive, Scope::Read,
+        {E::ItemLive,
          "Something new is live on a stack: sent there, taken from its Preview, or sent again.",
          content_fields()},
-        {E::ItemCued, Scope::Read,
+        {E::ItemCued,
          "Something new is cued in a stack's Preview: sent there, or sent back there by a take.",
          content_fields()},
-        {E::SlideChanged, Scope::Read,
+        {E::SlideChanged,
          "What is live on a stack went to another line, or another build of its slide.",
          {stack,
           {"line", F::Int, false, "The line, or the picture in a picture folder, counted from 0."},
           {"step", F::Int, false, "The slide's build, counted from 0."},
           {"label", F::String, true, "The line's label, as v1, c2 or 3:16."}}},
-        {E::MediaEnded, Scope::Read,
+        {E::MediaEnded,
          "A video or sound live on a stack played to its end. Never while it loops.",
          content_fields()},
-        {E::StackCleared, Scope::Read, "A side of a stack that held something holds nothing.",
+        {E::StackCleared, "A side of a stack that held something holds nothing.",
          {stack,
           {"side", F::String, false,
            "Which side: program (what was live) or preview (what was cued)."}}},
-        {E::StackBlanked, Scope::Read, "A stack's blank went on or off.", {stack, blank}},
-        {E::StackFrozen, Scope::Read, "A stack's freeze went on or off.", {stack, frozen}},
-        {E::OutputBlanked, Scope::Read, "An output's blank went on or off.", {output, blank}},
-        {E::OutputFrozen, Scope::Read, "An output's freeze went on or off.", {output, frozen}},
-        {E::ServiceOpened, Scope::Read, "Another service is open, or none.",
+        {E::StackBlanked, "A stack's blank went on or off.", {stack, blank}},
+        {E::StackFrozen, "A stack's freeze went on or off.", {stack, frozen}},
+        {E::OutputBlanked, "An output's blank went on or off.", {output, blank}},
+        {E::OutputFrozen, "An output's freeze went on or off.", {output, frozen}},
+        {E::ServiceOpened, "Another service is open, or none.",
          {{"service", F::String, true, "The service's id; null when none is open."},
           {"name", F::String, true, "Its name; null when none is open."}}},
-        {E::RundownChanged, Scope::Read,
+        {E::RundownChanged,
          "The open service's items changed: added, removed, moved, linked or edited, here or on "
          "another computer.",
          {{"service", F::String, false, "The open service's id."}}},
@@ -379,7 +379,6 @@ nlohmann::json schema()
     nlohmann::json events = nlohmann::json::array();
     for (const EventSpec& event : event_table()) {
         events.push_back({{"name", event_name(event.event)},
-                          {"scope", scope_name(event.scope)},
                           {"description", event.description},
                           {"fields", fields_json(event.fields)}});
     }

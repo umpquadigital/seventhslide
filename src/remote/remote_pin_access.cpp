@@ -7,8 +7,8 @@
 #include <seventhslide/remote/remote_access.hpp>
 
 #include <algorithm>
-#include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::remote {
@@ -81,24 +81,16 @@ constexpr const char* k_needs_token = "This needs a token.";
 
 /// Why a token that grants ``scopes`` may not do what needs ``scope``; empty
 /// when it may.
-std::string scope_refusal(const std::vector<protocol::Scope>& scopes, protocol::Scope scope)
+std::string scope_refusal(const std::vector<std::string>& scopes, protocol::Scope scope)
 {
-    if (std::ranges::find(scopes, scope) != scopes.end()) {
+    const std::string_view name = protocol::scope_name(scope);
+    if (std::ranges::find(scopes, name) != scopes.end()) {
         return {};
     }
-    return "This needs a token with the " + std::string(protocol::scope_name(scope)) + " scope.";
+    return "This needs a token with the " + std::string(name) + " scope.";
 }
 
 }  // namespace
-
-nlohmann::json scope_names(const TokenGrant& grant)
-{
-    nlohmann::json names = nlohmann::json::array();
-    for (const protocol::Scope scope : grant.scopes) {
-        names.push_back(protocol::scope_name(scope));
-    }
-    return names;
-}
 
 std::string command_refusal(const Access& access,
                             const protocol::CommandSpec& spec,
@@ -147,23 +139,6 @@ std::string route_refusal(const Access& access, std::string_view route)
         return {};
     }
     return "The web remote may not use this: this needs a token.";
-}
-
-std::string event_refusal(const Access& access, const std::vector<Event>& events)
-{
-    if (!access.token) {
-        // The web remote's bundled client listens for none.
-        return access.kind == Access::Kind::Remote ? "The web remote is not sent events."
-                                                   : k_needs_token;
-    }
-    for (const Event event : events) {
-        const protocol::Scope scope =
-            protocol::event_table().at(static_cast<std::size_t>(event)).scope;
-        if (std::string why = scope_refusal(access.token->scopes, scope); !why.empty()) {
-            return why;
-        }
-    }
-    return {};
 }
 
 }  // namespace seventhslide::remote

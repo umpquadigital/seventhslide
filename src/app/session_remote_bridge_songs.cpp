@@ -34,16 +34,6 @@ namespace {
 /// as "": on the wire that would be a null, and a null is not sent.
 constexpr const char* k_auto_spelling = "auto";
 
-/// Each empty text of ``object`` made null, as the wire says "nothing".
-void null_empties(nlohmann::json& object)
-{
-    for (auto& value : object) {
-        if (value == "") {
-            value = nullptr;
-        }
-    }
-}
-
 /// A song as the wire has it, from the song editor's ``fields`` of it
 /// (song_to_qml). Its theme picks are left out: the API names no theme.
 nlohmann::json song_fields(QVariantMap fields)
@@ -56,17 +46,21 @@ nlohmann::json song_fields(QVariantMap fields)
         }
     }
     for (auto& book : song["songbooks"]) {
-        null_empties(book);
+        for (auto& value : book) {
+            if (value == "") {
+                value = nullptr;
+            }
+        }
     }
     if (song["playSpelling"] == "") {
         song["playSpelling"] = k_auto_spelling;
     }
     // A song always has a title and lyrics, though the lyrics may be empty.
-    const nlohmann::json title = song["title"];
-    const nlohmann::json lyrics = song["lyrics"];
-    null_empties(song);
-    song["title"] = title;
-    song["lyrics"] = lyrics;
+    for (const auto& [key, value] : song.items()) {
+        if (value == "" && key != "title" && key != "lyrics") {
+            value = nullptr;
+        }
+    }
     return song;
 }
 

@@ -28,17 +28,13 @@ function renderAll() {
   renderAdvance();
 }
 
-/* Redraw what reads the sections a patch brought: a view that comes to read
-   another is added to its line here. */
+/* Redraw what reads the sections a patch brought. */
 function renderPatched(keys) {
-  const touched = new Set(keys);
-  const any = (...sections) => sections.some((s) => touched.has(s));
+  const any = (...sections) => sections.some((s) => keys.includes(s));
   if (any('rundown', 'stacks')) renderService();
   else if (any('program')) patchServiceChrome();
-  if (any('show', 'stacks', 'outputs', 'autoAdvance', 'program', 'programLines', 'programImages',
-    'preview', 'previewLines', 'previewImages')) {
-    renderLive();
-  }
+  // All but the rundown show in the controller.
+  if (keys.some((key) => key !== 'rundown')) renderLive();
   if (any('autoAdvance', 'stacks', 'program')) renderAdvance();
 }
 

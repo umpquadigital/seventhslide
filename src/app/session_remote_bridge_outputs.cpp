@@ -83,9 +83,6 @@ CommandResult SessionRemoteBridge::invoke_setup_command(remote::Command command,
     }
 
     auto* destinations = show.destinations();
-    if (!destinations->has_output_host()) {
-        return refused(refusal::outputs_not_running());
-    }
     if (command == Command::ShowSetLive) {
         destinations->setLiveOn(on);
         return CommandResult::good();
