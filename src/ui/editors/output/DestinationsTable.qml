@@ -160,7 +160,6 @@ Item {
 
             // ---- The destinations ----
             WellPane {
-                id: listPane
                 Layout.fillHeight: true
                 Layout.preferredWidth: Math.max(190, Math.floor(panel.width * 0.36))
                 title: qsTr("Sending to")

@@ -6,8 +6,6 @@ import SeventhSlide
 // per group a model lists); as wide as its widest item asks to be, as the
 // menu's own items are.
 Item {
-    id: section
-
     property alias title: heading.text
     default property alias items: column.data
 
