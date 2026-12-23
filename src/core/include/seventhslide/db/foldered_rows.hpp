@@ -26,38 +26,6 @@
 
 namespace seventhslide::db {
 
-class FolderedRows {
-public:
-    /// ``table`` holds the rows and ``folder_table`` their folders; both are
-    /// names from the code, never user input. ``noun`` names one row in
-    /// error messages ("web page").
-    FolderedRows(Database& db, std::string_view table, std::string_view folder_table,
-                 std::string_view noun);
-
-    /// How many rows each folder holds, for the folders that hold any.
-    [[nodiscard]] std::unordered_map<std::int64_t, int> counts() const;
-    /// Row ``id`` into ``folder`` (nullopt: the root), at its end. False when
-    /// there is no such row.
-    bool move(std::int64_t id, std::optional<std::int64_t> folder);
-    /// Each of ``ids`` into ``folder``, at its end in that order, all or none.
-    /// Returns how many there were.
-    int move_all(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder);
-    /// ``folder``'s rows in the order ``ids`` gives; only those that move are
-    /// written.
-    void reorder(std::optional<std::int64_t> folder, const std::vector<std::int64_t>& ids);
-    /// False when there is no such row.
-    bool remove(std::int64_t id);
-    /// Folder ``id``, the folders under it and every row in them, all or
-    /// none. Returns the rows' ids, for what goes with them.
-    std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
-
-private:
-    Database& db_;
-    std::string table_;
-    std::string folder_table_;
-    std::string noun_;
-};
-
 /// A repository whose rows are filed so: what its controllers call to file
 /// them. The repository adds how a row is made, read and written.
 class FolderedRepository {
@@ -83,11 +51,11 @@ public:
     bool remove_item(std::int64_t id);
 
 protected:
-    /// As ``FolderedRows``: names from the code.
+    /// ``table`` holds the rows and ``folder_table`` their folders; both are
+    /// names from the code, never user input. ``noun`` names one row in
+    /// error messages ("web page").
     FolderedRepository(Database& db, std::string_view table, std::string_view folder_table,
                        std::string_view noun);
-
-    [[nodiscard]] FolderedRows rows() const;
 
     Database& db_;
 
