@@ -128,6 +128,8 @@ Item {
                 WellList {
                     id: outputList
                     model: panel.dialog.outputs
+                    emptyTitle: qsTr("No outputs")
+                    emptyHint: qsTr("Nothing is shown until there is one. Use New to add an output.")
 
                     delegate: TableRow {
                         id: output
@@ -208,17 +210,6 @@ Item {
                                 onToggled: panel.dialog.setOutputOn(output.outputId, !output.isOn)
                             }
                         }
-                    }
-
-                    // None: nothing is shown anywhere until there is one.
-                    EmptyListNote {
-                        visible: outputList.count === 0
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 14
-                        title: qsTr("No outputs")
-                        hint: qsTr("Nothing is shown until there is one. Use New to add an output.")
                     }
                 }
             }

@@ -137,6 +137,10 @@ Item {
                 WellList {
                     id: bibleList
                     model: panel.dialog.bibleRows
+                    emptyTitle: panel.searching ? qsTr("No matches") : qsTr("No Bibles imported")
+                    emptyHint: panel.searching
+                               ? qsTr("Nothing found for “%1”.").arg(panel.dialog.bibleSearchText.trim())
+                               : qsTr("Use Import to add a Zefania, OSIS or OpenSong XML file.")
 
                     delegate: BibleTableRow {
                         id: bibleRow
@@ -153,19 +157,6 @@ Item {
                         onEdited: function (field, text) { panel.endEdit(true, text) }
                         onEditCanceled: panel.endEdit(false, "")
                         onToggled: panel.dialog.setEnabled(bibleRow.modelData.id, !bibleRow.on)
-                    }
-
-                    // Nothing to list: none imported, or none match.
-                    EmptyListNote {
-                        visible: bibleList.count === 0
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 14
-                        title: panel.searching ? qsTr("No matches") : qsTr("No Bibles imported")
-                        hint: panel.searching
-                          ? qsTr("Nothing found for “%1”.").arg(panel.dialog.bibleSearchText.trim())
-                          : qsTr("Use Import to add a Zefania, OSIS or OpenSong XML file.")
                     }
                 }
             }

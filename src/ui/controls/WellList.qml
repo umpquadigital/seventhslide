@@ -15,9 +15,16 @@ import "../js/ListKeys.js" as ListKeys
 // the list. A row takes part by its RowKeys (PickRow, TableRow). Rows made again
 // under the keys give them back to the same control in the same place.
 //
+// With no rows it says ``emptyTitle``, and ``emptyHint`` under it, in their place.
+//
 //   WellPane { WellList { id: list; model: rows; delegate: PickRow { width: list.width - list.leftMargin - list.rightMargin } } }
 ListView {
     id: list
+
+    /// Why there are no rows; "" to say nothing.
+    property string emptyTitle: ""
+    /// What to do about it; "" for nothing.
+    property string emptyHint: ""
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -156,6 +163,16 @@ ListView {
             return
         event.accepted = true
         list._give(Math.max(0, Math.min(to, list.count - 1)), list._keyPath)
+    }
+
+    EmptyListNote {
+        visible: list.count === 0 && list.emptyTitle.length > 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 14
+        title: list.emptyTitle
+        hint: list.emptyHint
     }
 
     // Where Tab finds the list.
