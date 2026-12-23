@@ -23,28 +23,15 @@
 namespace seventhslide::parse {
 namespace {
 
-/// OpenSong's heading letters.
+/// OpenSong's heading letters: the app's own, but "T" is a tag.
 [[nodiscard]] std::string_view type_for_letter(char letter)
 {
-    switch (util::to_lower(letter)) {
-    case 'v':
-        return "Verse";
-    case 'c':
-        return "Chorus";
-    case 'p':
-        return "Pre-Chorus";
-    case 'b':
-        return "Bridge";
-    case 'i':
-        return "Intro";
-    case 'e':
-        return "Ending";
-    case 't':  // Tag
-    case 'o':
+    const char code = util::to_lower(letter);
+    if (code == 't') {
         return "Other";
-    default:
-        return {};
     }
+    const auto* type = verse_type_for_code(code);
+    return type != nullptr ? type->name : std::string_view{};
 }
 
 /// A heading's type and number: "V1", "C", "1" (a verse), "Chorus 2".
@@ -157,11 +144,7 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
         song.authors.emplace_back(std::move(name));
     }
     song.copyright = child_text(root, "copyright");
-    for (const char ch : child_text(root, "ccli")) {
-        if (util::is_digit(ch)) {
-            song.ccli_song_number.push_back(ch);
-        }
-    }
+    song.ccli_song_number = util::digits_in(child_text(root, "ccli"));
     song.key = child_text(root, "key");
     std::vector<std::string> topics;
     add_themes(child_text(root, "theme"), topics);

@@ -67,11 +67,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
     for (const auto raw : split_lines(text)) {
         const auto line = util::trim_view(raw);
         if (line.starts_with("[S ")) {
-            for (const char ch : line.substr(0, line.find(']'))) {
-                if (util::is_digit(ch)) {
-                    song.ccli_song_number.push_back(ch);
-                }
-            }
+            song.ccli_song_number += util::digits_in(line.substr(0, line.find(']')));
             continue;
         }
         const auto eq = line.find('=');

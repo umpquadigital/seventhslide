@@ -311,13 +311,7 @@ std::string canonicalize_verse_type(std::string_view type)
 
 int clamp_verse_number(int number) noexcept
 {
-    if (number < k_min_verse_number) {
-        return k_min_verse_number;
-    }
-    if (number > k_max_verse_number) {
-        return k_max_verse_number;
-    }
-    return number;
+    return std::clamp(number, k_min_verse_number, k_max_verse_number);
 }
 
 std::string verse_code_from_label(std::string_view type, int number)
@@ -343,27 +337,15 @@ VerseLabel verse_label_from_code(std::string_view code)
     if (i != 1) {
         return out;
     }
-    std::string type;
-    if (const auto* found = verse_type_for_code(base[0])) {
-        type = std::string(found->name);
-    }
-    if (type.empty()) {
+    const auto* found = verse_type_for_code(base[0]);
+    if (found == nullptr) {
         return out;
     }
     int number = k_min_verse_number;
-    if (i < base.size()) {
-        int parsed = 0;
-        bool any = false;
-        while (i < base.size() && util::is_digit(base[i])) {
-            any = true;
-            parsed = std::min(parsed * 10 + (base[i] - '0'), k_max_verse_number + 1);
-            ++i;
-        }
-        if (any) {
-            number = parsed;
-        }
+    if (i < base.size() && util::is_digit(base[i])) {
+        number = util::parse_leading_int(base.substr(i)).value_or(k_max_verse_number + 1);
     }
-    out.type = std::move(type);
+    out.type = found->name;
     out.number = clamp_verse_number(number);
     return out;
 }

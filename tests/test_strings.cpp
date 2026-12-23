@@ -23,6 +23,12 @@ TEST_CASE("util::trim strips ASCII whitespace only", "[util][strings]")
     REQUIRE(util::trim("\xC2\xA0x") == "\xC2\xA0x");
 }
 
+TEST_CASE("util::digits_in keeps a text's digits, in order", "[util][strings]")
+{
+    REQUIRE(util::digits_in("CCLI Song # 220-25") == "22025");
+    REQUIRE(util::digits_in("no number").empty());
+}
+
 TEST_CASE("util case folding leaves non-ASCII bytes untouched", "[util][strings]")
 {
     REQUIRE(util::to_lower("Pre-Chorus 1A") == "pre-chorus 1a");
