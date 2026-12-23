@@ -1,8 +1,7 @@
 #pragma once
 
 // QAbstractListModel over Session outputs, every one or only those switched
-// on, with their on / blank / freeze state plus open/screen roles for the
-// output strip.
+// on, with their on / blank / freeze / open state.
 
 #include <seventhslide/session/session.hpp>
 
@@ -35,8 +34,6 @@ public:
         /// Switched on, on this computer (Settings > Outputs).
         IsOnRole,
         IsOpenRole,
-        ScreenKeyRole,
-        ScreenLabelRole,
         /// Stable id: the key for anything stored per output (theme maps).
         IdRole,
         /// One of model::k_output_icons.
@@ -70,7 +67,6 @@ public:
 
     /// Host state of the output ``output_id``.
     void set_open(const QString& output_id, bool open);
-    void set_screen(const QString& output_id, const QString& key, const QString& label);
     void clear_host_state();
 
 signals:
@@ -85,8 +81,6 @@ private:
     /// The rows as last reset: their ids and names.
     std::vector<std::pair<std::string, std::string>> rows_;
     QHash<QString, bool> open_;
-    QHash<QString, QString> screen_keys_;
-    QHash<QString, QString> screen_labels_;
 };
 
 } // namespace seventhslide::app

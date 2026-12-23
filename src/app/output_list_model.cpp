@@ -58,16 +58,6 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
         return session_.output_is_on(oc.id);
     case IsOpenRole:
         return open_.value(qid, false);
-    case ScreenKeyRole:
-        return screen_keys_.value(qid);
-    case ScreenLabelRole: {
-        const auto label = screen_labels_.value(qid);
-        if (!label.isEmpty()) {
-            return label;
-        }
-        const auto key = screen_keys_.value(qid);
-        return key.isEmpty() ? QStringLiteral("Primary") : key;
-    }
     default:
         return {};
     }
@@ -82,8 +72,6 @@ QHash<int, QByteArray> OutputListModel::roleNames() const
         {IsFrozenRole, "isFrozen"},
         {IsOnRole, "isOn"},
         {IsOpenRole, "isOpen"},
-        {ScreenKeyRole, "screenKey"},
-        {ScreenLabelRole, "screenLabel"},
         {IconRole, "icon"},
         {AspectRole, "aspect"},
         {CanvasWidthRole, "canvasWidth"},
@@ -142,22 +130,9 @@ void OutputListModel::set_open(const QString& output_id, bool open)
     open_.insert(output_id, open);
 }
 
-void OutputListModel::set_screen(const QString& output_id, const QString& key, const QString& label)
-{
-    if (key.isEmpty()) {
-        screen_keys_.remove(output_id);
-        screen_labels_.remove(output_id);
-        return;
-    }
-    screen_keys_.insert(output_id, key);
-    screen_labels_.insert(output_id, label);
-}
-
 void OutputListModel::clear_host_state()
 {
     open_.clear();
-    screen_keys_.clear();
-    screen_labels_.clear();
 }
 
 } // namespace seventhslide::app
