@@ -14,6 +14,7 @@
 #include <seventhslide/model/theme_keys.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <set>
 #include <span>
@@ -24,11 +25,6 @@
 using namespace seventhslide::model;
 
 namespace {
-
-std::vector<std::string_view> as_vector(std::span<const std::string_view> keys)
-{
-    return {keys.begin(), keys.end()};
-}
 
 std::set<std::string_view> as_set(std::span<const std::string_view> keys)
 {
@@ -109,34 +105,12 @@ TEST_CASE("theme key tables reached by key_in are sorted", "[model][theme_keys]"
 {
     for (const Table& t : binary_searched_tables()) {
         INFO("table " << t.name);
-        const std::vector<std::string_view> keys = as_vector(t.keys);
-        REQUIRE_FALSE(keys.empty());
+        REQUIRE_FALSE(t.keys.empty());
 
-        auto out_of_order = std::adjacent_find(
-            keys.begin(), keys.end(),
-            [](std::string_view a, std::string_view b) { return a >= b; });
-        if (out_of_order != keys.end()) {
-            // Names the offending pair rather than just failing on a bool.
-            INFO("out of order: \"" << *out_of_order << "\" precedes \""
-                                    << *std::next(out_of_order) << "\"");
-            REQUIRE(std::is_sorted(keys.begin(), keys.end()));
-        }
-        REQUIRE(std::is_sorted(keys.begin(), keys.end()));
-    }
-}
-
-TEST_CASE("theme key tables hold no duplicates", "[model][theme_keys]")
-{
-    const std::vector<Table> tables{
-        {"k_song_theme_keys", k_song_theme_keys},
-        {"k_bible_theme_keys", k_bible_theme_keys},
-        {"k_media_theme_keys", k_media_theme_keys},
-        {"k_bg_theme_keys", k_bg_theme_keys},
-        {"k_default_theme_priority", k_default_theme_priority},
-    };
-    for (const Table& t : tables) {
-        INFO("table " << t.name);
-        REQUIRE(as_set(t.keys).size() == t.keys.size());
+        // Strictly: a key held twice fails too.
+        const auto wrong = std::ranges::adjacent_find(t.keys, std::greater_equal<>{});
+        INFO("out of order or twice: " << (wrong == t.keys.end() ? std::string_view{} : *wrong));
+        REQUIRE(wrong == t.keys.end());
     }
 }
 
@@ -146,22 +120,14 @@ TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]
     const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
     const std::set<std::string_view> output = output_keys();
     REQUIRE_FALSE(output.empty());
+    // A key claimed by both kinds would let a background theme silently
+    // overwrite a text theme's field (and the reverse) when both are applied.
+    INFO("text and background: " << join(overlap(text, bg)));
+    REQUIRE(overlap(text, bg).empty());
     INFO("text and output: " << join(overlap(text, output)));
     REQUIRE(overlap(text, output).empty());
     INFO("background and output: " << join(overlap(bg, output)));
     REQUIRE(overlap(bg, output).empty());
-}
-
-TEST_CASE("text and bg theme keys never overlap", "[model][theme_keys]")
-{
-    // A key claimed by both kinds would let a background theme silently
-    // overwrite a text theme's field (and the reverse) when both are applied.
-    const std::set<std::string_view> text = text_theme_keys();
-    const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
-
-    const std::vector<std::string_view> both = overlap(text, bg);
-    INFO("claimed by both text and bg themes: " << join(both));
-    REQUIRE(both.empty());
 }
 
 TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys]")
@@ -187,6 +153,7 @@ TEST_CASE("theme priority normalization keeps permutations only", "[model][theme
 {
     const std::vector<std::string> defaults(std::begin(k_default_theme_priority),
                                             std::end(k_default_theme_priority));
+    REQUIRE(as_set(k_default_theme_priority).size() == std::size(k_default_theme_priority));
 
     // The default is itself a valid permutation, so it survives normalization.
     REQUIRE(normalize_theme_priority(defaults) == defaults);
