@@ -57,6 +57,42 @@ namespace {
 
 using seventhslide::test::wait_until;
 
+/// Each encoder tried is held until let go, or for 10 s at most, and then
+/// refused.
+struct HeldEncoderTrial {
+    std::atomic<bool> trying{false};
+
+    HeldEncoderTrial()
+    {
+        set_encoder_trial_for_tests([this](const std::string&) {
+            trying = true;
+            std::unique_lock lock(mu_);
+            released_cv_.wait_for(lock, 10s, [this] { return released_; });
+            return false;
+        });
+    }
+    ~HeldEncoderTrial()
+    {
+        let_go();
+        // Waits for the probe still running.
+        set_encoder_trial_for_tests({});
+    }
+
+    void let_go()
+    {
+        {
+            const std::lock_guard lock(mu_);
+            released_ = true;
+        }
+        released_cv_.notify_all();
+    }
+
+private:
+    std::mutex mu_;
+    std::condition_variable released_cv_;
+    bool released_ = false;
+};
+
 /// What a receiver reads for at most: what it waits for comes in a second.
 std::chrono::milliseconds long_enough()
 {
@@ -459,32 +495,7 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     if (!srt_supported()) {
         SKIP("this FFmpeg cannot send SRT");
     }
-    // Each candidate held until let go, or for 10 s at most.
-    std::mutex mu;
-    std::condition_variable let_go;
-    bool released = false;
-    std::atomic<bool> trying{false};
-    set_encoder_trial_for_tests([&](const std::string&) {
-        trying = true;
-        std::unique_lock lock(mu);
-        let_go.wait_for(lock, 10s, [&] { return released; });
-        return false;
-    });
-    struct PutBack {
-        std::mutex& mu;
-        std::condition_variable& let_go;
-        bool& released;
-        ~PutBack()
-        {
-            {
-                std::lock_guard lock(mu);
-                released = true;
-            }
-            let_go.notify_all();
-            // Waits for the probe still running.
-            set_encoder_trial_for_tests({});
-        }
-    } put_back{mu, let_go, released};
+    HeldEncoderTrial held;
 
     StreamSettings s;
     s.port = seventhslide::test::free_udp_port();
@@ -492,7 +503,7 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
-    REQUIRE(wait_until([&] { return trying.load(); }, 5s));
+    REQUIRE(wait_until([&] { return held.trying.load(); }, 5s));
     const auto before = std::chrono::steady_clock::now();
     streamer.stop();
     CHECK(std::chrono::steady_clock::now() - before < 2s);
@@ -512,35 +523,7 @@ TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream
     const std::chrono::milliseconds limit(seventhslide::test::scaled(10000));
     // Any probe still queued or running ends first.
     REQUIRE(SrtStreamer::finish_encoder_probes(limit));
-    // Each candidate held until let go, or for 10 s at most.
-    std::mutex mu;
-    std::condition_variable let_go;
-    bool released = false;
-    std::atomic<bool> trying{false};
-    set_encoder_trial_for_tests([&](const std::string&) {
-        trying = true;
-        std::unique_lock lock(mu);
-        let_go.wait_for(lock, 10s, [&] { return released; });
-        return false;
-    });
-    struct PutBack {
-        std::mutex& mu;
-        std::condition_variable& let_go;
-        bool& released;
-        void now() const
-        {
-            {
-                std::lock_guard lock(mu);
-                released = true;
-            }
-            let_go.notify_all();
-        }
-        ~PutBack()
-        {
-            now();
-            set_encoder_trial_for_tests({});
-        }
-    } put_back{mu, let_go, released};
+    HeldEncoderTrial held;
 
     StreamSettings s;
     s.port = seventhslide::test::free_udp_port();
@@ -548,10 +531,10 @@ TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
-    REQUIRE(wait_until([&] { return trying.load(); }, 5s));
+    REQUIRE(wait_until([&] { return held.trying.load(); }, 5s));
     streamer.stop();
     CHECK_FALSE(SrtStreamer::finish_encoder_probes(0ms));
-    put_back.now();
+    held.let_go();
     REQUIRE(SrtStreamer::finish_encoder_probes(limit));
     CHECK(known_encoders(VideoCodec::H264).has_value());
 }
