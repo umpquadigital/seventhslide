@@ -102,12 +102,37 @@ struct Library {
     FontRepository rows() { return FontRepository(*facade.open_library().database()); }
     FontStore store() { return {*facade.open_library().database(), facade.media_root()}; }
     fs::path font_folder() { return facade.media_root() / "fonts"; }
+    /// Add the fixture font ``file``, as a sync does; gives its one face.
+    seventhslide::db::LibraryFont add(const char* file)
+    {
+        const auto added = store().import_file(seventhslide::test::fixture_font(file));
+        REQUIRE(added.error.empty());
+        REQUIRE(added.faces.size() == 1);
+        fonts().library_fonts_changed();
+        return added.faces.front();
+    }
     /// The files in the library's fonts folder beyond the shipped fonts.
     std::size_t files_held() { return files_in(font_folder()) - shipped_files; }
     auto resolved(const std::string& family)
     {
         return facade.previews().measurer().faces().resolve(
             FontStyle{.family = family, .size_px = 40.0});
+    }
+};
+
+/// Whether something is live, for a font controller that may not reload while
+/// it is.
+struct LiveNow {
+    bool live = false;
+    /// Asked while live: the files are checked, and wait.
+    bool asked_live = false;
+
+    void hold(FontController& fonts)
+    {
+        fonts.set_may_reload([this] {
+            asked_live = asked_live || live;
+            return !live;
+        });
     }
 };
 
@@ -143,10 +168,7 @@ TEST_CASE("A library starts with every shipped family, and its own go beside the
     }));
 
     QSignalSpy changed(&library.fonts(), &FontController::fontsChanged);
-    auto store = library.store();
-    REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"))
-                .error.empty());
-    library.fonts().library_fonts_changed();
+    library.add("SSFixtureSans-Regular.ttf");
     CHECK(changed.count() >= 1);
     CHECK(library.fonts().families().contains(QStringLiteral("SSFixture Sans")));
     CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("SSFixture Sans"));
@@ -224,12 +246,9 @@ TEST_CASE("A library's damaged font shows the stand-in rather than reach the fon
           "[fonts][app]")
 {
     Library library;
-    auto store = library.store();
-    const auto added = store.import_file(seventhslide::test::fixture_font("SSFixturePlain-Regular.ttf"));
-    REQUIRE(added.faces.size() == 1);
-    library.fonts().library_fonts_changed();
+    const auto added = library.add("SSFixturePlain-Regular.ttf");
     // As a sync that went wrong, or a disk, might leave it.
-    const auto file = library.facade.media_root() / "fonts" / added.faces.front().filename;
+    const auto file = library.facade.media_root() / "fonts" / added.filename;
     fs::resize_file(file, 40);
     library.facade.previews().measurer().clear_cache();
     const auto face = library.resolved("SSFixture Plain");
@@ -246,10 +265,7 @@ TEST_CASE("Fonts changing wait until nothing is live", "[fonts][app]")
     library.fonts().set_may_reload([&] { return !live; });
     QSignalSpy reloaded(&library.fonts(), &FontController::fontsReloaded);
 
-    auto store = library.store();
-    REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"))
-                .error.empty());
-    library.fonts().library_fonts_changed();
+    library.add("SSFixtureSans-Regular.ttf");
     CHECK(reloaded.count() == 0);
     CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("Liberation Sans"));
 
@@ -280,10 +296,7 @@ TEST_CASE("A viewer's library is drawn from but not written to", "[fonts][app]")
 TEST_CASE("Another library's fonts do not come along", "[fonts][app]")
 {
     Library library;
-    auto store = library.store();
-    REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"))
-                .error.empty());
-    library.fonts().library_fonts_changed();
+    library.add("SSFixtureSans-Regular.ttf");
     CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("SSFixture Sans"));
 
     library.facade.fonts()->library_closed();
@@ -308,19 +321,16 @@ TEST_CASE("A shipped family's faces are the library's own, each with its file", 
 TEST_CASE("A library's face is shown once it has passed the checks", "[fonts][app]")
 {
     Library library;
-    auto store = library.store();
-    const auto added = store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf"));
-    REQUIRE(added.error.empty());
-    library.fonts().library_fonts_changed();
+    const auto added = library.add("SSFixtureSans-Bold.ttf");
     auto faces = library.fonts().faces(QStringLiteral("ssfixture sans"));
     REQUIRE(faces.size() == 1);
     CHECK(faces.front().toMap().value(QStringLiteral("loaded")).toBool());
     CHECK(faces.front().toMap().value(QStringLiteral("filename")).toString().toStdString()
-          == added.faces.front().filename);
+          == added.filename);
     library.fonts().releasePreviews();
 
     // A file damaged since says so, and can still be removed.
-    const auto file = library.font_folder() / added.faces.front().filename;
+    const auto file = library.font_folder() / added.filename;
     std::ofstream(file, std::ios::binary | std::ios::trunc) << "not a font";
     faces = library.fonts().faces(QStringLiteral("SSFixture Sans"));
     REQUIRE(faces.size() == 1);
@@ -392,21 +402,16 @@ TEST_CASE("Files that finish while something is live wait for it to stop", "[fon
 {
     Library library;
     auto& fonts = library.fonts();
-    bool live = false;
-    // Asked while live: the files are checked, and wait.
-    bool asked_live = false;
-    fonts.set_may_reload([&] {
-        asked_live = asked_live || live;
-        return !live;
-    });
+    LiveNow now;
+    now.hold(fonts);
     QSignalSpy finished(&fonts, &FontController::addFinished);
     fonts.addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
-    live = true;
-    REQUIRE(wait_until([&] { return asked_live; }));
+    now.live = true;
+    REQUIRE(wait_until([&] { return now.asked_live; }));
     CHECK(finished.isEmpty());
     CHECK(fonts.adding());
     CHECK(library.rows().list_family("SSFixture Sans").empty());
-    live = false;
+    now.live = false;
     fonts.retry_waiting();
     CHECK(finished.size() == 1);
     CHECK_FALSE(fonts.adding());
@@ -430,16 +435,11 @@ TEST_CASE("Files on their way to a library that has closed are taken back", "[fo
     }
     SECTION("waiting for something live")
     {
-        bool live = false;
-        // Asked while live: the files are checked, and wait.
-        bool asked_live = false;
-        fonts.set_may_reload([&] {
-            asked_live = asked_live || live;
-            return !live;
-        });
+        LiveNow now;
+        now.hold(fonts);
         fonts.addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
-        live = true;
-        REQUIRE(wait_until([&] { return asked_live; }));
+        now.live = true;
+        REQUIRE(wait_until([&] { return now.asked_live; }));
         CHECK(library.files_held() == 1);
         fonts.library_opened();
         fonts.set_may_reload({});
@@ -481,9 +481,7 @@ TEST_CASE("Nothing is added or removed while something is live, or in a viewer's
 {
     Library library;
     auto& fonts = library.fonts();
-    auto store = library.store();
-    REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")).error.empty());
-    fonts.library_fonts_changed();
+    library.add("SSFixtureSans-Regular.ttf");
 
     bool live = false;
     bool writes = true;
@@ -553,23 +551,18 @@ TEST_CASE("Files that finish after a library turned view only are taken back", "
 {
     Library library;
     auto& fonts = library.fonts();
-    bool live = false;
+    LiveNow now;
     bool writes = true;
-    // Asked while live: the files are checked, and wait.
-    bool asked_live = false;
-    fonts.set_may_reload([&] {
-        asked_live = asked_live || live;
-        return !live;
-    });
+    now.hold(fonts);
     fonts.set_may_write([&writes] { return writes; });
     QSignalSpy finished(&fonts, &FontController::addFinished);
     fonts.addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
-    live = true;
-    REQUIRE(wait_until([&] { return asked_live; }));
+    now.live = true;
+    REQUIRE(wait_until([&] { return now.asked_live; }));
     REQUIRE(fonts.adding());
     REQUIRE(library.files_held() == 1);
     writes = false;
-    live = false;
+    now.live = false;
     fonts.retry_waiting();
     REQUIRE(finished.size() == 1);
     const auto result = finished.front().front().toList().front().toMap();
@@ -597,16 +590,11 @@ TEST_CASE("Files waiting for nothing to be live go when the program does", "[fon
         folder = facade.media_root() / "fonts";
         shipped = files_in(folder);
         auto& fonts = *facade.fonts();
-        bool live = false;
-        // Asked while live: the files are checked, and wait.
-        bool asked_live = false;
-        fonts.set_may_reload([&] {
-            asked_live = asked_live || live;
-            return !live;
-        });
+        LiveNow now;
+        now.hold(fonts);
         fonts.addFiles({fixture_path("SSFixtureSans-Regular.ttf")});
-        live = true;
-        REQUIRE(wait_until([&] { return asked_live; }));
+        now.live = true;
+        REQUIRE(wait_until([&] { return now.asked_live; }));
         REQUIRE(fonts.adding());
         REQUIRE(files_in(folder) == shipped + 1);
         fonts.set_may_reload({});
@@ -618,11 +606,8 @@ TEST_CASE("A face the page could not show is shown once its file is here", "[fon
 {
     Library library;
     auto& fonts = library.fonts();
-    auto store = library.store();
-    const auto added = store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf"));
-    REQUIRE(added.error.empty());
-    fonts.library_fonts_changed();
-    const auto file = library.font_folder() / added.faces.front().filename;
+    const auto added = library.add("SSFixtureSans-Bold.ttf");
+    const auto file = library.font_folder() / added.filename;
     const auto bytes = library.dir.path / "held";
     fs::rename(file, bytes);
 
@@ -812,10 +797,7 @@ TEST_CASE("A library's fonts leave Qt with it", "[fonts][app]")
 {
     {
         Library library;
-        auto store = library.store();
-        REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"))
-                    .error.empty());
-        library.fonts().library_fonts_changed();
+        library.add("SSFixtureSans-Regular.ttf");
         CHECK(library.resolved("SSFixture Sans").font.family() == QStringLiteral("SSFixture Sans"));
         CHECK(QFontDatabase::families().contains(QStringLiteral("SSFixture Sans")));
     }
