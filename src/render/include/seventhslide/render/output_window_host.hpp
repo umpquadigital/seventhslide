@@ -140,7 +140,8 @@ public:
     void refresh_ndi_runtime();
     /// Re-probe for a DeckLink driver installed while we were running.
     void refresh_bmd_runtime();
-    /// Last sink error (enable / bind failures). Empty after success.
+    /// Why the last edit was refused, or could not open its window or sink.
+    /// Empty after one that was done, and when there is no more to say.
     [[nodiscard]] QString last_error() const { return last_error_; }
 
     /// Add a destination to the output ``output_id``. ``type`` is a kind's
