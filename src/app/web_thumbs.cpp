@@ -65,7 +65,8 @@ void WebThumbs::want(const std::vector<model::WebPage>& pages)
             continue;
         }
         const auto key = key_of(page);
-        if (asked_.contains(key) || failed_.contains(key)) {
+        const auto failed = failed_.find(key);
+        if (asked_.contains(key) || (failed != failed_.end() && !failed->second.hasExpired())) {
             continue;
         }
         const auto path = path_of(page);
@@ -115,6 +116,7 @@ void WebThumbs::stop()
     renderer_.reset();
     queue_.clear();
     asked_.clear();
+    failed_.clear();
 }
 
 std::size_t WebThumbs::pending() const noexcept
@@ -156,7 +158,7 @@ void WebThumbs::finish(bool keep)
     if (keep && !picture.isNull()) {
         store(current_, picture);
     } else {
-        failed_.insert(key);
+        failed_.insert_or_assign(key, QDeadlineTimer(retry_ms_));
     }
     // Let go of the renderer once its signal has returned.
     renderer_.release()->deleteLater();
