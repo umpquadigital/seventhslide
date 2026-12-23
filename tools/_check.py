@@ -1,5 +1,5 @@
-"""What the tree checks share: the files they read, where a match is, and how
-they report.
+"""What the tree checks share: the files they read, where a match is, what an
+object or a call holds, and how they report.
 
 Each check imports it as ``_check``; ``python3 tools/X.py`` puts tools/ on
 ``sys.path`` from any directory.
@@ -90,6 +90,37 @@ def blank(text: str, strings: bool = True) -> str:
         else:
             i += 1
     return "".join(out)
+
+
+def closing(code: str, at: int) -> int:
+    """Where the bracket at ``at`` closes, brackets of other kinds not
+    counted; the end of ``code`` when it does not."""
+    opens = code[at]
+    closes = {"(": ")", "[": "]", "{": "}"}[opens]
+    depth = 0
+    for i in range(at, len(code)):
+        if code[i] == opens:
+            depth += 1
+        elif code[i] == closes:
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(code)
+
+
+def own_text(code: str, brace: int, kept: str | None = None) -> str:
+    """The text of the object whose ``{`` is at ``brace``, its children's
+    blanked: what it sets itself. Its braces are found in ``code``; its text
+    is from ``kept``, the same text with its strings, when that is given."""
+    text = code if kept is None else kept
+    depth, own = 0, []
+    for i in range(brace, closing(code, brace)):
+        if code[i] == "{":
+            depth += 1
+        elif code[i] == "}":
+            depth -= 1
+        own.append(text[i] if depth == 1 else " ")
+    return "".join(own)
 
 
 def unused(script: str, entries: Iterable[str]) -> list[str]:

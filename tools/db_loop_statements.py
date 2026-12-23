@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, closing, line_of, report, source_files, unused
 
 LOOP = re.compile(r"\b(?:for|while)\s*\(|\bdo\s*\{")
 CALL = re.compile(r"\b(?:prepare|prepare_forward_only|next_order)\s*\(|\bexec\s*\(\s*\*?(?:db_?|database)\b\s*[,)]")
@@ -45,36 +45,23 @@ OVER_TABLES = re.compile(r":\s*\w*_tables\s*$")
 SKIP = ("sync_",)
 
 
-def closing(code: str, start: int, open_c: str, close_c: str) -> int:
-    """The position just past the ``close_c`` that matches the ``open_c`` at ``start``."""
-    depth = 0
-    for i in range(start, len(code)):
-        if code[i] == open_c:
-            depth += 1
-        elif code[i] == close_c:
-            depth -= 1
-            if depth == 0:
-                return i + 1
-    return len(code)
-
-
 def bodies(code: str) -> list[tuple[int, int, str]]:
     """Each loop's body, ``[begin, end)``, and its header (what it loops over)."""
     out = []
     for m in LOOP.finditer(code):
         if m.group(0).startswith("do"):
             brace = m.end() - 1
-            out.append((brace, closing(code, brace, "{", "}"), ""))
+            out.append((brace, closing(code, brace), ""))
             continue
-        head_end = closing(code, m.end() - 1, "(", ")")
-        header = code[m.end():head_end - 1]
-        rest = head_end
+        head_end = closing(code, m.end() - 1)
+        header = code[m.end():head_end]
+        rest = head_end + 1
         while rest < len(code) and code[rest].isspace():
             rest += 1
         if rest < len(code) and code[rest] == ";":
             continue  # the while of a do loop, or an empty body
         if rest < len(code) and code[rest] == "{":
-            out.append((rest, closing(code, rest, "{", "}"), header))
+            out.append((rest, closing(code, rest), header))
         else:
             out.append((rest, code.find(";", rest) + 1, header))
     return out
@@ -82,8 +69,8 @@ def bodies(code: str) -> list[tuple[int, int, str]]:
 
 def last_argument(text: str, open_paren: int) -> str:
     """The last argument of the call whose ``(`` is at ``open_paren``, as written."""
-    end = closing(blank(text), open_paren, "(", ")") - 1
     code = blank(text)
+    end = closing(code, open_paren)
     depth, start = 0, open_paren + 1
     for i in range(open_paren + 1, end):
         if code[i] in "([{":

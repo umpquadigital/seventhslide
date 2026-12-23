@@ -17,7 +17,7 @@ that matches nothing fails too. Comments are not read.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files, unused
+from _check import blank, line_of, own_text, report, source_files, unused
 
 CONTROLS = "src/ui/controls/"
 # (file, the field's id): why the field is its own.
@@ -41,21 +41,6 @@ ID = re.compile(r"\bid\s*:\s*(\w+)")
 READ_ONLY = re.compile(r"\breadOnly\s*:\s*true\b")
 
 
-def own_lines(code: str, brace: int) -> str:
-    """The text of the object whose ``{`` is at ``brace`` in ``code``, its
-    children's blanked."""
-    depth, own = 0, []
-    for c in code[brace:]:
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        own.append(c if depth == 1 else " ")
-    return "".join(own)
-
-
 def main() -> int:
     problems = []
     used = set()
@@ -65,7 +50,7 @@ def main() -> int:
         lines = text.split("\n")
         code = blank(text)
         for m in FIELD.finditer(code):
-            own = own_lines(code, m.end() - 1)
+            own = own_text(code, m.end() - 1)
             if READ_ONLY.search(own):
                 continue
             found = ID.search(own)

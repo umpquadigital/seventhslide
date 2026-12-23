@@ -16,7 +16,7 @@ wherever the cast breaks its line.
 import re
 import sys
 
-from _check import blank, line_of, report, source_files
+from _check import blank, closing, line_of, report, source_files
 
 SUFFIXES = {".cpp", ".hpp", ".h", ".mm"}
 INTEGER = r"(?:(?:unsigned|signed)\s+)?(?:int|long(?:\s+long)?|short|char)" \
@@ -25,25 +25,13 @@ CAST = re.compile(r"static_cast<\s*(?:" + INTEGER + r")\s*>\s*\(")
 DOUBLE = re.compile(r"get<double>\(\)|\bnum_or\(|\bnumber_or\(|\bnumber_of\(")
 
 
-def argument(text: str, start: int) -> str:
-    """The text inside the parenthesis that opens just before ``start``."""
-    depth, i = 1, start
-    while i < len(text) and depth:
-        if text[i] == "(":
-            depth += 1
-        elif text[i] == ")":
-            depth -= 1
-        i += 1
-    return text[start:i - 1]
-
-
 def main() -> int:
     problems = []
     for rel, text in source_files(["src"], SUFFIXES):
         code = blank(text)
         lines = text.split("\n")
         for m in CAST.finditer(code):
-            if DOUBLE.search(argument(code, m.end())):
+            if DOUBLE.search(code[m.end():closing(code, m.end() - 1)]):
                 n = line_of(text, m.start())
                 problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (json::int_or or util::int_from)")
     return report("json int casts", problems)

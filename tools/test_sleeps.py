@@ -51,7 +51,7 @@ import pathlib
 import re
 import sys
 
-from _check import blank
+from _check import blank, closing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # What the waits are made of: its waits are its callers'.
@@ -222,20 +222,6 @@ NOT_FUNCTIONS = {"if", "while", "for", "switch", "catch", "return", "sizeof",
 # What a test case's body is in: a wait there is the test's own.
 TEST_CASES = {"TEST_CASE", "TEST_CASE_METHOD", "TEMPLATE_TEST_CASE", "TEMPLATE_TEST_CASE_METHOD",
               "TEMPLATE_PRODUCT_TEST_CASE", "TEMPLATE_LIST_TEST_CASE", "SCENARIO", "BENCHMARK"}
-
-
-def closing(text: str, at: int) -> int:
-    """Where the bracket opened at ``at`` closes."""
-    pairs = {"(": ")", "{": "}", "[": "]"}
-    stack = []
-    for k in range(at, len(text)):
-        if text[k] in pairs:
-            stack.append(pairs[text[k]])
-        elif stack and text[k] == stack[-1]:
-            stack.pop()
-            if not stack:
-                return k
-    return len(text) - 1
 
 
 def arguments(text: str, open_paren: int) -> list[str]:
