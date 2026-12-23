@@ -9,10 +9,10 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/image_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/object_fit.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/text_painter.hpp>
-#include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <QColor>
@@ -26,7 +26,7 @@
 
 using seventhslide::model::static_media_url;
 using seventhslide::render::BackgroundImageCache;
-using seventhslide::render::image_area_rect;
+using seventhslide::render::media_area_rect;
 using seventhslide::render::object_fit;
 using seventhslide::render::paint_image_media;
 using seventhslide::render::render_scene_frame_image;
@@ -132,15 +132,16 @@ TEST_CASE("object_fit contain / cover / fill", "[render]")
     }
 }
 
-TEST_CASE("image_area_rect zero size fills canvas", "[render]")
+TEST_CASE("An image's area of zero size fills the canvas", "[render]")
 {
     SceneFrame frame;
+    frame.mode = SceneMode::Image;
     frame.canvas_width = 1920;
     frame.canvas_height = 1080;
     SceneImageMedia media;
     media.area = {.enabled = true, .x = 10, .y = 20, .width = 0, .height = 0};
     frame.image = media;
-    const QRectF r = image_area_rect(frame);
+    const QRectF r = media_area_rect(frame);
     REQUIRE(r.x() == Catch::Approx(10.0));
     REQUIRE(r.y() == Catch::Approx(20.0));
     REQUIRE(r.width() == Catch::Approx(1920.0));
@@ -548,23 +549,26 @@ TEST_CASE("Freeform stacking survives a content transition", "[render][freeform]
 
 TEST_CASE("Image and video areas cover the canvas on an axis whose size is not positive", "[render]")
 {
-    using seventhslide::render::video_area_rect;
+    const auto area_as = [](SceneFrame& shown, SceneMode mode) {
+        shown.mode = mode;
+        return media_area_rect(shown);
+    };
     SceneFrame frame;
     frame.canvas_width = 1280;
     frame.canvas_height = 720;
     // No media at all: the whole canvas.
-    CHECK(image_area_rect(frame) == QRectF(0, 0, 1280, 720));
-    CHECK(video_area_rect(frame) == QRectF(0, 0, 1280, 720));
+    CHECK(area_as(frame, SceneMode::Image) == QRectF(0, 0, 1280, 720));
+    CHECK(area_as(frame, SceneMode::Video) == QRectF(0, 0, 1280, 720));
 
     SceneImageMedia image;
     image.area = {.enabled = true, .x = 10, .y = 20, .width = -5, .height = 30};
     frame.image = image;
-    CHECK(image_area_rect(frame) == QRectF(10, 20, 1280, 30));
+    CHECK(area_as(frame, SceneMode::Image) == QRectF(10, 20, 1280, 30));
 
     seventhslide::scene::SceneVideoMedia video;
     video.area = {.enabled = true, .x = 3, .y = 4, .width = 640, .height = -1};
     frame.video = video;
-    CHECK(video_area_rect(frame) == QRectF(3, 4, 640, 720));
+    CHECK(area_as(frame, SceneMode::Video) == QRectF(3, 4, 640, 720));
 }
 
 TEST_CASE("A rotated or flipped object paints about its own centre, live or cached",

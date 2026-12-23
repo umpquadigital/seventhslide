@@ -2,7 +2,7 @@
 
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/effects_painter.hpp>
-#include <seventhslide/render/live_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
 #include <QThread>

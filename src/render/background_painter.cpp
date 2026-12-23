@@ -3,7 +3,7 @@
 #include <seventhslide/render/cover_fit.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
-#include <seventhslide/render/video_painter.hpp>
+#include <seventhslide/render/media_painter.hpp>
 
 #include <QImageReader>
 #include <QString>

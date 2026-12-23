@@ -10,7 +10,6 @@
 
 #include <QImage>
 #include <QPainter>
-#include <QRectF>
 #include <QSizeF>
 
 #include <optional>
@@ -69,8 +68,5 @@ void paint_object_step(QPainter& painter,
                        double elapsed_ms);
 
 [[nodiscard]] bool scene_objects_have_ids(const scene::SceneFrame& frame);
-
-/// Resolve image area rect in canvas pixels (see SceneMediaArea::on_canvas).
-[[nodiscard]] QRectF image_area_rect(const scene::SceneFrame& frame);
 
 } // namespace seventhslide::render
