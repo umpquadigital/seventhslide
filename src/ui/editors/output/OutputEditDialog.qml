@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Dialogs
 import SeventhSlide
 
 // Output editor: its pages in a WindowShell. A theme opened from its gallery
