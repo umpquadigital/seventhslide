@@ -240,7 +240,7 @@ void OutputSurfaces::retire_window(OutputWindow* win)
 
 bool OutputSurfaces::has_window(const QString& dest_id) const
 {
-    return windows_.value(dest_id, nullptr) != nullptr;
+    return windows_.contains(dest_id);
 }
 
 bool OutputSurfaces::has_sink(const QString& dest_id) const
@@ -268,7 +268,7 @@ bool OutputSurfaces::is_open(const QString& output_id) const
         return true;
     }
     for (const Sink& entry : sinks_) {
-        if (entry.sink != nullptr && entry.sink->is_live() && entry.output_id == output_id) {
+        if (entry.sink->is_live() && entry.output_id == output_id) {
             return true;
         }
     }
@@ -277,9 +277,9 @@ bool OutputSurfaces::is_open(const QString& output_id) const
 
 OutputWindow* OutputSurfaces::window_for_output(const QString& output_id) const
 {
-    for (auto it = windows_.cbegin(); it != windows_.cend(); ++it) {
-        if (it.value() && it.value()->output_id() == output_id) {
-            return it.value();
+    for (OutputWindow* win : windows_) {
+        if (win->output_id() == output_id) {
+            return win;
         }
     }
     return nullptr;
@@ -293,8 +293,8 @@ bool OutputSurfaces::has_output_window(const QString& output_id) const
 QHash<QString, QString> OutputSurfaces::open_screens() const
 {
     QHash<QString, QString> out;
-    for (auto it = windows_.cbegin(); it != windows_.cend(); ++it) {
-        if (OutputWindow* win = it.value(); win != nullptr && !win->desktop()) {
+    for (const OutputWindow* win : windows_) {
+        if (!win->desktop()) {
             out.insert(win->screen_key(), win->output_id());
         }
     }
@@ -304,7 +304,7 @@ QHash<QString, QString> OutputSurfaces::open_screens() const
 bool OutputSurfaces::has_window_on(const QScreen* screen) const
 {
     return std::any_of(windows_.cbegin(), windows_.cend(), [screen](const OutputWindow* win) {
-        return win != nullptr && !win->desktop() && win->target_screen() == screen;
+        return !win->desktop() && win->target_screen() == screen;
     });
 }
 
@@ -312,8 +312,7 @@ QVector<OffscreenSink*> OutputSurfaces::live_sinks(const QString& output_id) con
 {
     QVector<OffscreenSink*> out;
     for (auto it = sinks_.cbegin(); it != sinks_.cend(); ++it) {
-        if (it->sink != nullptr && it->picture && it->sink->is_live()
-            && it->output_id == output_id) {
+        if (it->picture && it->sink->is_live() && it->output_id == output_id) {
             out.push_back(it->sink);
         }
     }
@@ -322,10 +321,8 @@ QVector<OffscreenSink*> OutputSurfaces::live_sinks(const QString& output_id) con
 
 void OutputSurfaces::retitle(const std::function<QString(const QString&)>& label)
 {
-    for (auto it = windows_.cbegin(); it != windows_.cend(); ++it) {
-        if (OutputWindow* win = it.value()) {
-            win->set_output_name(label(win->output_id()));
-        }
+    for (OutputWindow* win : std::as_const(windows_)) {
+        win->set_output_name(label(win->output_id()));
     }
 }
 
@@ -342,9 +339,8 @@ void OutputSurfaces::close_windows_on(const QScreen* screen)
 
 void OutputSurfaces::refit()
 {
-    for (auto it = windows_.begin(); it != windows_.end(); ++it) {
-        OutputWindow* win = it.value();
-        if (!win || win->desktop()) {
+    for (OutputWindow* win : std::as_const(windows_)) {
+        if (win->desktop()) {
             continue;
         }
         if (QScreen* s = win->target_screen(); s != nullptr && QGuiApplication::screens().contains(s)) {
@@ -358,7 +354,7 @@ QStringList OutputSurfaces::refit_on(QScreen* screen)
     QStringList ids;
     for (auto it = windows_.begin(); it != windows_.end(); ++it) {
         OutputWindow* win = it.value();
-        if (win != nullptr && !win->desktop() && win->target_screen() == screen) {
+        if (!win->desktop() && win->target_screen() == screen) {
             win->move_to_screen(screen);
             ids.push_back(it.key());
         }
@@ -369,9 +365,7 @@ QStringList OutputSurfaces::refit_on(QScreen* screen)
 void OutputSurfaces::restack()
 {
     for (OutputWindow* win : std::as_const(windows_)) {
-        if (win != nullptr) {
-            win->apply_stacking();
-        }
+        win->apply_stacking();
     }
 }
 
@@ -416,7 +410,7 @@ QSize OutputSurfaces::canvas_size_for(const QString& output_id) const
 ScenePresenter* OutputSurfaces::presenter_for(const QString& output_id)
 {
     auto it = presenters_.find(output_id);
-    if (it != presenters_.end() && it.value() != nullptr) {
+    if (it != presenters_.end()) {
         return it.value();
     }
     auto* presenter = new ScenePresenter();
@@ -463,9 +457,8 @@ void OutputSurfaces::present(const QString& output_id, scene::SharedSceneFrame f
     for (OffscreenSink* s : sinks) {
         s->presentation_changed();
     }
-    for (auto it = windows_.begin(); it != windows_.end(); ++it) {
-        OutputWindow* win = it.value();
-        if (win != nullptr && win->output_id() == output_id) {
+    for (OutputWindow* win : std::as_const(windows_)) {
+        if (win->output_id() == output_id) {
             win->presentation_changed();
         }
     }
@@ -510,9 +503,7 @@ void OutputSurfaces::forget_missing_pictures(const std::vector<std::string>& url
         return;
     }
     for (ScenePresenter* presenter : presenters_) {
-        if (presenter) {
-            presenter->picture_arrived();
-        }
+        presenter->picture_arrived();
     }
 }
 
@@ -520,9 +511,7 @@ void OutputSurfaces::set_background_video_frame(QImage frame)
 {
     last_bg_video_frame_ = frame;
     for (ScenePresenter* presenter : presenters_) {
-        if (presenter) {
-            presenter->set_background_video_frame(frame);
-        }
+        presenter->set_background_video_frame(frame);
     }
 }
 
@@ -538,9 +527,7 @@ void OutputSurfaces::set_source_frames(std::string_view provider, const SourceFr
         last_source_frames_.insert(own.begin(), own.end());
     }
     for (ScenePresenter* presenter : presenters_) {
-        if (presenter) {
-            presenter->set_source_frames(last_source_frames_);
-        }
+        presenter->set_source_frames(last_source_frames_);
     }
 }
 
@@ -548,9 +535,7 @@ void OutputSurfaces::set_font_faces(const layout::QtFontFaces* faces)
 {
     font_faces_ = faces;
     for (ScenePresenter* presenter : presenters_) {
-        if (presenter) {
-            presenter->set_font_faces(font_faces_);
-        }
+        presenter->set_font_faces(font_faces_);
     }
 }
 
