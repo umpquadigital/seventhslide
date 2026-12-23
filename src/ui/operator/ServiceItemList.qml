@@ -73,10 +73,9 @@ ListView {
             x: 10
             width: Math.max(0, itemList.width - 20)
             topPadding: 24
-            visible: itemList.count === 0
-            title: itemList.panel.serviceOpen ? qsTr("Nothing here yet") : qsTr("No service open")
-            hint: itemList.panel.serviceOpen ? qsTr("Drag items in from the library.")
-                                             : qsTr("Pick one above.")
+            visible: itemList.count === 0 && itemList.panel.serviceOpen
+            title: qsTr("Nothing here yet")
+            hint: qsTr("Drag items in from the library.")
         }
         // A folded panel's list keeps the keys it had but answers none.
         Keys.onPressed: function (event) {
