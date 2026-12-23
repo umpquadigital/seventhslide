@@ -395,6 +395,24 @@ TEST_CASE("A program is sent the Audio Mixer as a fader moves on the console", "
     REQUIRE(seventhslide::test::wait_until([&] { return shown("outputs", output, -9.0); }));
 }
 
+TEST_CASE("A program is sent the open service's new name as it is renamed", "[app][remote]")
+{
+    ApiOn api;
+    auto* library = api.facade.library();
+    const auto service = library->createService(QStringLiteral("Sunday"));
+    REQUIRE(service > 0);
+    Program program(api.port, api.token(QStringLiteral("Planner")));
+
+    REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening")}}).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return program.at("patch", 0, [](const nlohmann::json& m) {
+            const auto rundown = m.at("sections").find("rundown");
+            return rundown != m.at("sections").end()
+                   && rundown->at("service").at("name") == "Evening";
+        }) < program.received.size();
+    }));
+}
+
 TEST_CASE("A program is sent a destination as it is switched on the console", "[app][remote]")
 {
     ApiOn api;

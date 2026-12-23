@@ -8,6 +8,7 @@
 #include "mixer_channel_model.hpp"
 #include "mixer_controller.hpp"
 #include "qml_ids.hpp"
+#include "rundown_controller.hpp"
 #include "session_facade.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
@@ -135,6 +136,9 @@ void RemoteController::wire_facade_signals()
     // let RemoteServer's per-section diff drop the ones that did not change.
     connect(&facade_.library_show(), &ShowConsole::sessionChanged, this,
             [this] { server_.mark_all_dirty(); });
+    // The open service renamed is no change to the session.
+    connect(facade_.library_show().rundown(), &RundownController::nameChanged, this,
+            [this] { server_.mark_dirty(remote::Section::Rundown); });
     StackController* stacks = facade_.library_show().stacks();
     connect(stacks, &StackController::stacksChanged, this,
             [this] { server_.mark_dirty(remote::Section::Stacks); });
