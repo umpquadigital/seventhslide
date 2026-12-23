@@ -366,6 +366,58 @@ TEST_CASE("A destination moves up and down its own output's list", "[render]")
     CHECK(order(main) == QStringList{a, b});
 }
 
+TEST_CASE("last_error is about the last edit, not one before it", "[render]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    OutputWindowHost host;
+    const QString main = QStringLiteral("out-main");
+    const QString a = host.add_destination(main, QStringLiteral("display"));
+    const QString b = host.add_destination(main, QStringLiteral("display"));
+    const QString missing = QStringLiteral("missing");
+    const QString screen =
+        seventhslide::app::display_rows(host).front().toMap().value(QStringLiteral("key")).toString();
+    const auto refuse_another_edit = [&] {
+        REQUIRE_FALSE(host.set_destination_format(a, 0, false));
+        REQUIRE_FALSE(host.last_error().isEmpty());
+    };
+
+    // Refused with nothing to say about why.
+    refuse_another_edit();
+    CHECK_FALSE(host.set_destination_screen(a, QStringLiteral("serial:nope")));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK_FALSE(host.set_destination_name(missing, QStringLiteral("X")));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK_FALSE(host.move_destination(a, -1));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK(host.add_destination(main, QStringLiteral("nothing")).isEmpty());
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK_FALSE(host.remove_destination(missing));
+    CHECK(host.last_error().isEmpty());
+
+    // Done.
+    refuse_another_edit();
+    CHECK(host.set_destination_screen(a, screen));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK(host.set_destination_name(a, QStringLiteral("House Left")));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK(host.move_destination(b, -1));
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    const QString added = host.add_destination(main, QStringLiteral("display"));
+    CHECK_FALSE(added.isEmpty());
+    CHECK(host.last_error().isEmpty());
+    refuse_another_edit();
+    CHECK(host.remove_destination(added));
+    CHECK(host.last_error().isEmpty());
+}
+
 TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
 {
     seventhslide::test::ensure_qt_application();

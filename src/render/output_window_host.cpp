@@ -149,6 +149,7 @@ void OutputWindowHost::disable_others_on_target(DestinationKind kind,
 
 QString OutputWindowHost::add_destination(const QString& output_id, const QString& type)
 {
+    last_error_.clear();
     if (preview_only()) {
         last_error_ = QStringLiteral("This show's outputs are previewed only");
         return {};
@@ -173,6 +174,7 @@ QString OutputWindowHost::add_destination(const QString& output_id, const QStrin
 
 bool OutputWindowHost::remove_destination(const QString& dest_id)
 {
+    last_error_.clear();
     if (registry_.find(dest_id) == nullptr) {
         return false;
     }
@@ -185,6 +187,7 @@ bool OutputWindowHost::remove_destination(const QString& dest_id)
 
 bool OutputWindowHost::move_destination(const QString& dest_id, int step)
 {
+    last_error_.clear();
     if (!registry_.move(dest_id, step)) {
         return false;
     }
@@ -298,6 +301,7 @@ bool OutputWindowHost::may_open(const Destination& dest) const
 
 bool OutputWindowHost::set_destination_screen(const QString& dest_id, const QString& screen_key)
 {
+    last_error_.clear();
     Destination* dest = registry_.find(dest_id);
     if (dest == nullptr || dest->kind != DestinationKind::Display) {
         return false;
@@ -779,6 +783,7 @@ bool OutputWindowHost::set_destination_bmd_mode(const QString& dest_id, const QS
 
 bool OutputWindowHost::set_destination_name(const QString& dest_id, const QString& name)
 {
+    last_error_.clear();
     Destination* dest = registry_.find(dest_id);
     if (dest == nullptr) {
         return false;
