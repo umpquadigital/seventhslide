@@ -1,15 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- SeventhSlide as a server, run by launchd at startup (docs/SERVER.md,
-     "Running as a service"), as a user of its own:
-
-       sudo sysadminctl -addUser _seventhslide -fullName "SeventhSlide server" -UID 450 -roleAccount
-       sudo mkdir -p "/Library/Application Support/SeventhSlide Server" /Library/Logs/SeventhSlide
-       sudo chown _seventhslide "/Library/Application Support/SeventhSlide Server" /Library/Logs/SeventhSlide
-       sudo chmod 700 "/Library/Application Support/SeventhSlide Server"
-       sudo cp com.seventhslide.server.plist /Library/LaunchDaemons/
-       sudo launchctl bootstrap system /Library/LaunchDaemons/com.seventhslide.server.plist
--->
+     "Running as a service"), as a user of its own. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>
