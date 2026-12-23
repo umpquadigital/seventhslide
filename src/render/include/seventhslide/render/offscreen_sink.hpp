@@ -7,7 +7,6 @@
 // Seam: Qt Gui only. Transport specifics live in the subclass.
 
 #include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/render/frame_rate.hpp"
 #include "seventhslide/render/output_view.hpp"
 #include "seventhslide/render/scene_presenter.hpp"
@@ -22,7 +21,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -89,15 +87,9 @@ public:
     /// The presenter was given a new frame by its owner (a shared presenter):
     /// follow its canvas size and deliver.
     void presentation_changed();
-    void set_background_video_frame(QImage frame);
     /// The sources' latest pictures: videos, pages, live sources (see
     /// ScenePresenter::set_source_frames).
     void set_source_frames(const SourceFrames& frames);
-    void set_static_root(std::filesystem::path root);
-    void set_font_faces(const layout::QtFontFaces* faces) noexcept
-    {
-        presenter_->set_font_faces(faces);
-    }
     /// For tests: freeze the fade clocks and drive progress directly, so a
     /// transition can be inspected without waiting on the wall clock.
     void set_fade_progress_for_test(double t);

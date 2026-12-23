@@ -492,9 +492,8 @@ void OutputSurfaces::prefetch_static_urls(const std::vector<std::string>& urls, 
 
 void OutputSurfaces::set_static_root(std::filesystem::path root)
 {
-    static_root_ = std::move(root);
     // Every presenter draws from this cache.
-    pictures_->set_static_root(static_root_);
+    pictures_->set_static_root(std::move(root));
 }
 
 void OutputSurfaces::forget_missing_pictures(const std::vector<std::string>& urls)

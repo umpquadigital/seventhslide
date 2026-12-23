@@ -260,16 +260,6 @@ void OffscreenSink::set_source_frames(const SourceFrames& frames)
     presenter_->set_source_frames(frames);
 }
 
-void OffscreenSink::set_background_video_frame(QImage frame)
-{
-    presenter_->set_background_video_frame(std::move(frame));
-}
-
-void OffscreenSink::set_static_root(std::filesystem::path root)
-{
-    presenter_->set_static_root(std::move(root));
-}
-
 void OffscreenSink::set_solid_key(bool solid)
 {
     if (std::exchange(solid_key_, solid) != solid) {

@@ -321,10 +321,6 @@ public:
     {
         surfaces_.forget_missing_pictures(urls);
     }
-    [[nodiscard]] const std::filesystem::path& static_root() const noexcept
-    {
-        return surfaces_.static_root();
-    }
 
     /// ``provider``'s sources' latest pictures, to every output (see
     /// OutputSurfaces and ScenePresenter).
