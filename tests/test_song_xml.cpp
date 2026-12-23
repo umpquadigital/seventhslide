@@ -1,4 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "fixture_files.hpp"
 
@@ -17,6 +20,8 @@
 #include <utility>
 #include <vector>
 
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::MessageMatches;
 using seventhslide::model::Song;
 using seventhslide::parse::SongXmlError;
 
@@ -82,29 +87,12 @@ void require_matches_golden(const std::string& stem)
 
 } // namespace
 
-TEST_CASE("The OpenLyrics reader: OpenLyrics basic matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader matches the golden files", "[parse][song_xml]")
 {
-    require_matches_golden("openlyrics_basic");
-}
-
-TEST_CASE("The OpenLyrics reader: OpenSong-shaped matches golden", "[parse][song_xml]")
-{
-    require_matches_golden("opensong_shaped");
-}
-
-TEST_CASE("The OpenLyrics reader: multi-song container matches golden", "[parse][song_xml]")
-{
-    require_matches_golden("openlyrics_multi");
-}
-
-TEST_CASE("The OpenLyrics reader: flat lines matches golden", "[parse][song_xml]")
-{
-    require_matches_golden("openlyrics_flat_lines");
-}
-
-TEST_CASE("The OpenLyrics reader: non-song fallback matches golden", "[parse][song_xml]")
-{
-    require_matches_golden("fallback_lines_only");
+    const char* name = GENERATE("openlyrics_basic", "opensong_shaped", "openlyrics_multi",
+                                "openlyrics_flat_lines", "fallback_lines_only");
+    CAPTURE(name);
+    require_matches_golden(name);
 }
 
 TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse][song_xml]")
@@ -189,13 +177,8 @@ TEST_CASE("The OpenLyrics reader: rejects DOCTYPE", "[parse][song_xml]")
 {
     const auto xml = fixtures_dir() / "doctype_rejected.xml";
     REQUIRE(std::filesystem::exists(xml));
-    REQUIRE_THROWS_AS(songs_in_file(xml), SongXmlError);
-    try {
-        (void)songs_in_file(xml);
-        FAIL("expected throw");
-    } catch (const SongXmlError& e) {
-        REQUIRE(std::string(e.what()).find("DOCTYPE") != std::string::npos);
-    }
+    REQUIRE_THROWS_MATCHES(songs_in_file(xml), SongXmlError,
+                           MessageMatches(ContainsSubstring("DOCTYPE")));
 }
 
 TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[parse][song_xml]")
