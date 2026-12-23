@@ -49,7 +49,7 @@ public:
     using QObject::QObject;
 
     [[nodiscard]] QStringList chips() const { return chips_; }
-    void setChips(const QStringList& chips);
+    void setChips(QStringList chips);
     [[nodiscard]] int picked() const { return picked_; }
     void setPicked(int picked);
     [[nodiscard]] QString pickedVerse() const;
@@ -122,7 +122,6 @@ private:
     /// picked stays as it was.
     void pick_theme(const QString& code);
     void pick_theme(const QString& code, int index);
-    void set_chips(QStringList chips);
     void set_theme_index(int index);
     void clear_theme();
     void ensure_theme();
