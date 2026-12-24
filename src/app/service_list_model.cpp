@@ -3,6 +3,7 @@
 #include "qml_ids.hpp"
 #include "role_rows.hpp"
 
+#include <QString>
 #include <QStringList>
 
 namespace seventhslide::app {

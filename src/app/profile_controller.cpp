@@ -7,7 +7,6 @@
 #include <QString>
 #include <QVariantMap>
 
-#include <cstdint>
 #include <exception>
 
 namespace seventhslide::app {

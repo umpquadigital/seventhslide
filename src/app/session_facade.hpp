@@ -35,7 +35,6 @@
 #include "web_renderer.hpp"
 
 #include <seventhslide/freeform/document.hpp>
-#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/output_config.hpp>
 

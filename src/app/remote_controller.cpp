@@ -3,7 +3,6 @@
 #include "destinations_controller.hpp"
 #include "entry_error.hpp"
 #include "line_map_model.hpp"
-#include "live_controller.hpp"
 #include "live_sources.hpp"
 #include "mixer_channel_model.hpp"
 #include "mixer_controller.hpp"

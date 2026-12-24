@@ -5,7 +5,7 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/signage_repository.hpp>
-#include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/output_config.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <utility>
 
 namespace seventhslide::app {

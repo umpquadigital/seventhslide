@@ -12,7 +12,6 @@
 
 #include <QLoggingCategory>
 
-#include <algorithm>
 #include <exception>
 #include <utility>
 

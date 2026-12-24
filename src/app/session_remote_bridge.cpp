@@ -11,7 +11,6 @@
 #include "output_preview_controller.hpp"
 #include "preview_job.hpp"
 #include "qml_ids.hpp"
-#include "qvariant_json.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
 #include "section_controller.hpp"
