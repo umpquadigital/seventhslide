@@ -158,8 +158,8 @@ struct Script {
 [[nodiscard]] Script make_script(unsigned seed, const WorldConfig& config);
 /// The seed edit ``event`` of a world draws its own edits from.
 [[nodiscard]] unsigned edit_seed(unsigned seed, std::size_t event);
-[[nodiscard]] const char* event_name(EventKind kind);
-[[nodiscard]] const char* fault_kind_name(FaultKind kind);
+[[nodiscard]] std::string event_name(EventKind kind);
+[[nodiscard]] std::string fault_kind_name(FaultKind kind);
 [[nodiscard]] std::string to_string(const Event& event);
 /// The script, an event a line.
 [[nodiscard]] std::string to_string(const Script& script);
@@ -312,9 +312,7 @@ enum class Cause : std::uint8_t {
     FounderListUnreadable,
 };
 
-[[nodiscard]] const char* cause_name(Cause cause);
-/// The track a cause points at (sync_redesign_plan.md).
-[[nodiscard]] const char* points_at(Cause cause);
+[[nodiscard]] std::string cause_name(Cause cause);
 
 struct Finding {
     Cause cause = Cause::NeverQuiet;
@@ -367,7 +365,7 @@ enum class Seen : std::uint8_t {
     Flapping,
 };
 
-[[nodiscard]] const char* seen_name(Seen seen);
+[[nodiscard]] std::string seen_name(Seen seen);
 
 struct Judged {
     Finding finding;

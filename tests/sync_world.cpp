@@ -49,32 +49,49 @@ using seventhslide::sync::Numbered;
 
 namespace {
 
+/// An event's name, and how often it is drawn.
 struct Weighted {
-    EventKind kind;
+    EventKind value;
+    std::string_view name;
     int weight;
     /// Drawn only in a world with faults.
     bool fault;
 };
 
 constexpr std::array<Weighted, 14> k_weights{{
-    {EventKind::Edit, 30, false},
-    {EventKind::Join, 6, false},
-    {EventKind::EarlyJoin, 3, false},
-    {EventKind::Leave, 2, false},
-    {EventKind::Remove, 2, false},
-    {EventKind::Rejoin, 2, false},
-    {EventKind::Restart, 5, false},
-    {EventKind::Drop, 8, false},
-    {EventKind::Slowdown, 4, false},
-    {EventKind::Pause, 3, false},
-    {EventKind::Fault, 15, true},
-    {EventKind::Heal, 6, true},
-    {EventKind::ClockJump, 4, false},
-    {EventKind::SyncNow, 2, false},
+    {EventKind::Edit, "Edit", 30, false},
+    {EventKind::Join, "Join", 6, false},
+    {EventKind::EarlyJoin, "EarlyJoin", 3, false},
+    {EventKind::Leave, "Leave", 2, false},
+    {EventKind::Remove, "Remove", 2, false},
+    {EventKind::Rejoin, "Rejoin", 2, false},
+    {EventKind::Restart, "Restart", 5, false},
+    {EventKind::Drop, "Drop", 8, false},
+    {EventKind::Slowdown, "Slowdown", 4, false},
+    {EventKind::Pause, "Pause", 3, false},
+    {EventKind::Fault, "Fault", 15, true},
+    {EventKind::Heal, "Heal", 6, true},
+    {EventKind::ClockJump, "ClockJump", 4, false},
+    {EventKind::SyncNow, "SyncNow", 2, false},
 }};
+static_assert(in_order(k_weights, EventKind::SyncNow));
 
 constexpr std::array<int, 4> k_gaps{0, 30, 200, 1000};
-constexpr int k_fault_kinds = 11;
+
+constexpr util::Named<FaultKind> k_fault_kinds[] = {
+    {FaultKind::UnlistableMembers, "unlistable members/"},
+    {FaultKind::UnlistableAny, "no listing"},
+    {FaultKind::FolderPermission, "folder permission"},
+    {FaultKind::DiskFull, "disk full"},
+    {FaultKind::Unreadable, "Unreadable"},
+    {FaultKind::MisRead, "MisRead"},
+    {FaultKind::Vanished, "Vanished"},
+    {FaultKind::Damaged, "Damaged"},
+    {FaultKind::Slow, "Slow"},
+    {FaultKind::Held, "Held"},
+    {FaultKind::LandedThenFails, "LandedThenFails"},
+};
+static_assert(in_order(k_fault_kinds, FaultKind::LandedThenFails));
 
 /// A library's own retry of a member list it could not read: first after
 /// this long, then twice as long each time, at most ``k_list_retry_most_ms``.
@@ -118,7 +135,7 @@ Script make_script(unsigned seed, const WorldConfig& config)
                 continue;
             }
             if (pick < w.weight) {
-                kind = w.kind;
+                kind = w.value;
                 break;
             }
             pick -= w.weight;
@@ -130,7 +147,7 @@ Script make_script(unsigned seed, const WorldConfig& config)
         e.lasting = 1 + below(3);
         e.other = below(8);
         if (kind == EventKind::Fault) {
-            e.fault = static_cast<FaultKind>(below(k_fault_kinds));
+            e.fault = static_cast<FaultKind>(below(static_cast<int>(std::size(k_fault_kinds))));
             e.prefix = below(static_cast<int>(k_prefixes.size()));
             switch (e.fault) {
             case FaultKind::Unreadable:
@@ -169,68 +186,14 @@ Script make_script(unsigned seed, const WorldConfig& config)
     return s;
 }
 
-const char* event_name(EventKind kind)
+std::string event_name(EventKind kind)
 {
-    switch (kind) {
-    case EventKind::Edit:
-        return "Edit";
-    case EventKind::Join:
-        return "Join";
-    case EventKind::EarlyJoin:
-        return "EarlyJoin";
-    case EventKind::Leave:
-        return "Leave";
-    case EventKind::Remove:
-        return "Remove";
-    case EventKind::Rejoin:
-        return "Rejoin";
-    case EventKind::Restart:
-        return "Restart";
-    case EventKind::Drop:
-        return "Drop";
-    case EventKind::Slowdown:
-        return "Slowdown";
-    case EventKind::Pause:
-        return "Pause";
-    case EventKind::Fault:
-        return "Fault";
-    case EventKind::Heal:
-        return "Heal";
-    case EventKind::ClockJump:
-        return "ClockJump";
-    case EventKind::SyncNow:
-        return "SyncNow";
-    }
-    return "?";
+    return std::string(k_weights.at(static_cast<std::size_t>(kind)).name);
 }
 
-const char* fault_kind_name(FaultKind kind)
+std::string fault_kind_name(FaultKind kind)
 {
-    switch (kind) {
-    case FaultKind::UnlistableMembers:
-        return "unlistable members/";
-    case FaultKind::UnlistableAny:
-        return "no listing";
-    case FaultKind::FolderPermission:
-        return "folder permission";
-    case FaultKind::DiskFull:
-        return "disk full";
-    case FaultKind::Unreadable:
-        return "Unreadable";
-    case FaultKind::MisRead:
-        return "MisRead";
-    case FaultKind::Vanished:
-        return "Vanished";
-    case FaultKind::Damaged:
-        return "Damaged";
-    case FaultKind::Slow:
-        return "Slow";
-    case FaultKind::Held:
-        return "Held";
-    case FaultKind::LandedThenFails:
-        return "LandedThenFails";
-    }
-    return "?";
+    return std::string(util::name_of(k_fault_kinds, kind));
 }
 
 std::string to_string(const Event& e)
@@ -298,80 +261,49 @@ std::string store_path(std::string_view name)
 
 // ---- The judge ----
 
-const char* cause_name(Cause cause)
+namespace {
+
+struct CauseRow {
+    Cause value;
+    std::string_view name;
+    /// The track it points at.
+    std::string_view track;
+};
+
+constexpr auto k_causes = std::to_array<CauseRow>({
+    {Cause::ThrownOutOfLoop, "ThrownOutOfLoop", "L1 (store errors escaping), else by its message"},
+    {Cause::NeverQuiet, "NeverQuiet", "L2"},
+    {Cause::StoresDiffer, "StoresDiffer", "L2, or L1 when the lacking computer's list could not be read"},
+    {Cause::LetGoNeeded, "LetGoNeeded", "prune (L1: nothing irreversible)"},
+    {Cause::AppliedDiffer, "AppliedDiffer", "engine"},
+    {Cause::NotJoined, "NotJoined", "E5 / join"},
+    {Cause::Apart, "Apart", "E5 / join"},
+    {Cause::RecordsDiffer, "RecordsDiffer", "engine"},
+    {Cause::TroubleLeft, "TroubleLeft", "L1"},
+    {Cause::RefusedHonest, "RefusedHonest", "L2 / gate"},
+    {Cause::ClosedOnStore, "ClosedOnStore", "L1"},
+    {Cause::FounderListUnreadable, "FounderListUnreadable", "L1"},
+});
+static_assert(in_order(k_causes, Cause::FounderListUnreadable));
+
+}  // namespace
+
+std::string cause_name(Cause cause)
 {
-    switch (cause) {
-    case Cause::ThrownOutOfLoop:
-        return "ThrownOutOfLoop";
-    case Cause::NeverQuiet:
-        return "NeverQuiet";
-    case Cause::StoresDiffer:
-        return "StoresDiffer";
-    case Cause::LetGoNeeded:
-        return "LetGoNeeded";
-    case Cause::AppliedDiffer:
-        return "AppliedDiffer";
-    case Cause::NotJoined:
-        return "NotJoined";
-    case Cause::Apart:
-        return "Apart";
-    case Cause::RecordsDiffer:
-        return "RecordsDiffer";
-    case Cause::TroubleLeft:
-        return "TroubleLeft";
-    case Cause::RefusedHonest:
-        return "RefusedHonest";
-    case Cause::ClosedOnStore:
-        return "ClosedOnStore";
-    case Cause::FounderListUnreadable:
-        return "FounderListUnreadable";
-    }
-    return "?";
+    return std::string(k_causes.at(static_cast<std::size_t>(cause)).name);
 }
 
-const char* points_at(Cause cause)
+std::string seen_name(Seen seen)
 {
-    switch (cause) {
-    case Cause::ThrownOutOfLoop:
-        return "L1 (store errors escaping), else by its message";
-    case Cause::NeverQuiet:
-        return "L2";
-    case Cause::StoresDiffer:
-        return "L2, or L1 when the lacking computer's list could not be read";
-    case Cause::LetGoNeeded:
-        return "prune (L1: nothing irreversible)";
-    case Cause::AppliedDiffer:
-        return "engine";
-    case Cause::NotJoined:
-    case Cause::Apart:
-        return "E5 / join";
-    case Cause::RecordsDiffer:
-        return "engine";
-    case Cause::TroubleLeft:
-    case Cause::ClosedOnStore:
-    case Cause::FounderListUnreadable:
-        return "L1";
-    case Cause::RefusedHonest:
-        return "L2 / gate";
-    }
-    return "?";
-}
-
-const char* seen_name(Seen seen)
-{
-    switch (seen) {
-    case Seen::End:
-        return "at the end";
-    case Seen::AfterDrop:
-        return "after the drop";
-    case Seen::StallUntilReconnect:
-        return "StallUntilReconnect";
-    case Seen::StallUntilNudge:
-        return "StallUntilNudge";
-    case Seen::Flapping:
-        return "Flapping";
-    }
-    return "?";
+    static constexpr util::Named<Seen> k_names[] = {
+        {Seen::End, "at the end"},
+        {Seen::AfterDrop, "after the drop"},
+        {Seen::StallUntilReconnect, "StallUntilReconnect"},
+        {Seen::StallUntilNudge, "StallUntilNudge"},
+        {Seen::Flapping, "Flapping"},
+    };
+    static_assert(in_order(k_names, Seen::Flapping));
+    return std::string(util::name_of(k_names, seen));
 }
 
 namespace {
@@ -647,13 +579,13 @@ private:
                     continue;
                 }
                 if (is_read(e->op) && (e->fault == Fault::Vanished || e->fault == Fault::Damaged)) {
-                    consider(e->begun, std::string(fault_name(*e->fault)) + " on " + op_name(e->op), true);
+                    consider(e->begun, fault_name(*e->fault) + " on " + op_name(e->op), true);
                 } else if ((e->op == StoreOp::RemovePart || e->op == StoreOp::RemoveSnapshot) && e->answer
                            && *e->answer) {
-                    consider(e->ended, std::string("removed (") + op_name(e->op) + ")", false);
+                    consider(e->ended, "removed (" + op_name(e->op) + ")", false);
                 } else if (is_set_aside_op(e->op)
                            && (e->fault == Fault::Vanished || std::ranges::find(e->still_there, path) == e->still_there.end())) {
-                    consider(e->ended, std::string("set aside (") + op_name(e->op) + ")", false);
+                    consider(e->ended, "set aside (" + op_name(e->op) + ")", false);
                 }
             }
             if (p.folder == "changes") {
@@ -1921,7 +1853,7 @@ struct World::Impl {
         later.clear();
         for (auto& s : nodes) {
             // The product's own, before the settle polls the stores too.
-            for (const auto op : k_store_ops) {
+            for (const auto& [op, name] : k_store_ops) {
                 if (const int c = s.host->faults().on_window_thread(op); c > 0) {
                     s.window_calls[op] = c;
                 }
@@ -2193,7 +2125,7 @@ struct World::Impl {
             if (healed) {
                 life.window_calls = s.window_calls;
             } else {
-                for (const auto op : k_store_ops) {
+                for (const auto& [op, name] : k_store_ops) {
                     if (const int c = s.host->faults().on_window_thread(op); c > 0) {
                         life.window_calls[op] = c;
                     }
@@ -2482,9 +2414,8 @@ std::string report(const std::vector<SeedResult>& results)
         std::set<std::string> causes;
         for (const auto& j : counted) {
             const auto key = j.seen == Seen::End || j.seen == Seen::AfterDrop
-                                 ? std::string(cause_name(j.finding.cause))
-                                       + (j.seen == Seen::AfterDrop ? " (after the drop)" : "")
-                                 : std::string(seen_name(j.seen));
+                                 ? cause_name(j.finding.cause) + (j.seen == Seen::AfterDrop ? " (after the drop)" : "")
+                                 : seen_name(j.seen);
             causes.insert(key);
             if (j.seen == Seen::StallUntilNudge || j.seen == Seen::StallUntilReconnect) {
                 stalls.push_back("seed " + std::to_string(r.seed) + ": " + seen_name(j.seen) + " "
@@ -2508,10 +2439,10 @@ std::string report(const std::vector<SeedResult>& results)
     out << "\n" << failing << " of " << results.size() << " seeds found something.\n";
     out << "\nBy cause (seeds, the track, the first ten):\n";
     for (const auto& [cause, seeds] : by_cause) {
-        std::string track = "stall (L2)";
-        for (int c = 0; c <= static_cast<int>(Cause::FounderListUnreadable); ++c) {
-            if (cause.starts_with(cause_name(static_cast<Cause>(c)))) {
-                track = points_at(static_cast<Cause>(c));
+        std::string_view track = "stall (L2)";
+        for (const auto& row : k_causes) {
+            if (cause.starts_with(row.name)) {
+                track = row.track;
             }
         }
         out << "  " << cause << ": " << seeds.size() << " (" << track << "):";

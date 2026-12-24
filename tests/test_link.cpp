@@ -6870,7 +6870,7 @@ struct Ending {
 std::map<StoreOp, int> calls_by_op(const seventhslide::test::FaultPlan& plan)
 {
     std::map<StoreOp, int> out;
-    for (const auto op : seventhslide::test::k_store_ops) {
+    for (const auto& [op, name] : seventhslide::test::k_store_ops) {
         out[op] = plan.calls(op);
     }
     return out;
@@ -7071,8 +7071,8 @@ TEST_CASE("Every store call failed once, the end is the same", "[link][.faults]"
                 continue;
             }
             for (const int k : std::set<int>{1, (n + 1) / 2, n}) {
-                const auto name = std::string(at_church ? "church " : "laptop ") + seventhslide::test::op_name(op)
-                                  + " " + std::to_string(k) + " of " + std::to_string(n);
+                const auto name = (at_church ? "church " : "laptop ") + seventhslide::test::op_name(op) + " "
+                                  + std::to_string(k) + " of " + std::to_string(n);
                 ++runs;
                 const auto run = run_failing(
                     FailedOnce{at_church, {.ops = {op}, .skip = k - 1, .times = 1, .fault = natural_fault(op)}});
