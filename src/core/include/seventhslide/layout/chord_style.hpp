@@ -3,6 +3,7 @@
 // How a lyrics box draws chords: size, gap and colour.
 // Seam: plain C++20 (no Qt).
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -28,6 +29,11 @@ struct ChordStyle {
 };
 
 /// ``style`` with its percents in range.
-[[nodiscard]] ChordStyle clamped(ChordStyle style) noexcept;
+[[nodiscard]] inline ChordStyle clamped(ChordStyle style) noexcept
+{
+    style.size_pct = std::clamp(style.size_pct, k_min_chord_size_pct, k_max_chord_size_pct);
+    style.gap_pct = std::clamp(style.gap_pct, 0, k_max_chord_gap_pct);
+    return style;
+}
 
 }  // namespace seventhslide::layout

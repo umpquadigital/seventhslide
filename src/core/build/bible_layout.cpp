@@ -119,12 +119,11 @@ struct BibleBoxMetrics {
 };
 
 /// Usable box + the font paint will actually use (``inherit`` sentinels resolved).
-[[nodiscard]] BibleBoxMetrics bible_box_metrics(const theme::ResolvedTheme& theme,
-                                                layout::ITextMeasurer& measurer)
+[[nodiscard]] BibleBoxMetrics bible_box_metrics(const theme::ResolvedTheme& theme)
 {
     BibleBoxMetrics m;
     m.style = layout::make_font_style(theme.bible);
-    m.line_height_px = std::max(1, measurer.line_height_px(m.style));
+    m.line_height_px = layout::css_line_height_px(m.style.size_px, m.style.line_height);
     m.citation_row_px = m.line_height_px;
     if (theme.bible.show_verse_numbers) {
         const int pct = bible_citation_look(theme).size_pct;
@@ -379,7 +378,7 @@ std::vector<std::string> chunk_bible_verse(
         if (!theme) {
             continue;
         }
-        const auto metrics = bible_box_metrics(*theme, measurer);
+        const auto metrics = bible_box_metrics(*theme);
         std::vector<std::string> citations;
         if (theme->bible.show_verse_numbers) {
             citations.push_back(ref);
@@ -432,7 +431,7 @@ BibleOutputSlides build_bible_slides_for_output(
     const BibleChunkPlan& plan,
     layout::ITextMeasurer& measurer)
 {
-    const auto metrics = bible_box_metrics(theme, measurer);
+    const auto metrics = bible_box_metrics(theme);
     const auto citation_look = bible_citation_look(theme);
     SlidePacker packer(metrics, citation_look, measurer);
 

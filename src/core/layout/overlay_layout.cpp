@@ -21,6 +21,17 @@ namespace {
     return style.size_px > 0.0 ? style.size_px : box.font_size * (std::max(1, style.size_pct) / 100.0);
 }
 
+/// ``box``'s font at ``size_px``.
+[[nodiscard]] FontStyle overlay_font(const OverlayBox& box, double size_px)
+{
+    return {.family = box.font_family,
+            .size_px = size_px,
+            .bold = box.bold,
+            .italic = box.italic,
+            .letter_spacing = box.letter_spacing,
+            .text_case = box.text_case};
+}
+
 /// ``spans`` (one logical line, sizes filled in) as rows of words with their
 /// chords over them, the chord row on top of each row's own line box
 /// (``wrap_chord_line``, as a song's chord lines are). ``line_size`` is the
@@ -35,13 +46,7 @@ namespace {
                                       double& y,
                                       OverlayLayout& out)
 {
-    FontStyle lyric;
-    lyric.family = box.font_family;
-    lyric.size_px = run_size_px(box, line_size);
-    lyric.bold = box.bold;
-    lyric.italic = box.italic;
-    lyric.letter_spacing = box.letter_spacing;
-    lyric.text_case = box.text_case;
+    const auto lyric = overlay_font(box, run_size_px(box, line_size));
     const auto chord = chord_font(lyric, box.chords);
     const auto wrapped = wrap_chord_line(parse_chord_line(model::format_inline_markup(spans)),
                                          lyric, box.chords, measurer, max_width);
@@ -49,10 +54,11 @@ namespace {
 
     const double lyric_h = line_box_height_px(lyric.size_px, line_height);
     const auto metrics = measurer.font_metrics(lyric);
-    const double half_leading = std::max(0.0, (lyric_h - metrics.height) * 0.5);
+    // The words' baseline in their own line box, the chord row not yet on top.
+    const double lyric_baseline = baseline_in_line_box(lyric_h, metrics);
     const int chord_row = chord_row_px(measurer, lyric, box.chords);
     const double chord_baseline =
-        half_leading + metrics.ascent - metrics.cap_height + measurer.font_metrics(chord).cap_height;
+        lyric_baseline - metrics.cap_height + measurer.font_metrics(chord).cap_height;
     bool cuts_a_word = false;
     for (std::size_t r = 0; r < wrapped.rows.size(); ++r) {
         const auto [begin, end] = wrapped.rows[r];
@@ -62,9 +68,9 @@ namespace {
         OverlayRow row;
         row.y = y;
         row.height = lyric_h + chord_row;
-        row.overhang = std::max(0.0, half_leading + metrics.ascent + metrics.descent - lyric_h);
+        row.overhang = std::max(0.0, lyric_baseline + metrics.descent - lyric_h);
         row.width = placed.width;
-        const double baseline = half_leading + chord_row + metrics.ascent;
+        const double baseline = lyric_baseline + chord_row;
         model::TextStyle last_style;
         for (std::size_t k = begin; k < end; ++k) {
             const auto& item = items[k];
@@ -194,11 +200,9 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     const double line_gap = overlay_line_gap_px(box);
     const auto& para = box.paragraph;
     // Box bold and italic are already on the runs (``styled_line``).
-    FontStyle base;
-    base.family = box.font_family;
-    base.size_px = box.font_size;
-    base.letter_spacing = box.letter_spacing;
-    base.text_case = box.text_case;
+    auto base = overlay_font(box, box.font_size);
+    base.bold = false;
+    base.italic = false;
     const auto measure = bind_run_measurer(measurer, base);
     const double max_width = overlay_column_width(box);
 
@@ -299,11 +303,7 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
                 size = std::max(size, run_size_px(box, piece.style));
             }
             row.height = line_box_height_px(size, line_height);
-            auto row_font = base;
-            row_font.size_px = size;
-            row_font.bold = box.bold;
-            row_font.italic = box.italic;
-            const auto metrics = measurer.font_metrics(row_font);
+            const auto metrics = measurer.font_metrics(overlay_font(box, size));
             const double baseline = baseline_in_line_box(row.height, metrics);
             row.overhang = std::max(0.0, baseline + metrics.descent - row.height);
             double x = ri == 0 ? first_offset : hang;

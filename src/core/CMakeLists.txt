@@ -134,7 +134,6 @@ add_library(seventhslide_core STATIC
     canvas/parts.cpp
 
     layout/background_fill.cpp
-    layout/chord_style.cpp
     layout/chords.cpp
     layout/editor_html.cpp
     layout/overlay_layout.cpp

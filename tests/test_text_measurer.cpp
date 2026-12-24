@@ -42,6 +42,7 @@ TEST_CASE("css_line_height_px is ceil(size * factor)", "[layout][metrics]")
     REQUIRE(css_line_height_px(11.0) == 14);  // ceil(13.2)
     REQUIRE(css_line_height_px(0.0) == 1);
     REQUIRE(css_line_height_px(-5.0) == 1);
+    REQUIRE(css_line_height_px(40.0, FontStyle{}.line_height) == 48);
 }
 
 TEST_CASE("css_line_height_px of a size past any canvas is the most an int holds", "[layout][metrics]")
@@ -60,7 +61,6 @@ TEST_CASE("ApproxTextMeasurer uses half-em char width", "[layout][metrics]")
     FontStyle style{.family = "Anything", .size_px = 40.0};
     REQUIRE(m.measure_width("", style) == 0.0);
     REQUIRE(m.measure_width("abcd", style) == Catch::Approx(4 * 20.0));
-    REQUIRE(m.line_height_px(style) == 48);  // ceil(40 * 1.2)
     // UTF-8 multi-byte: one code point
     REQUIRE(m.measure_width("é", style) == Catch::Approx(20.0));
 }
@@ -92,7 +92,6 @@ TEST_CASE("QtTextMeasurer measures real fonts", "[layout][metrics]")
         REQUIRE(a > 0.0);
         REQUIRE(aa > a);
         REQUIRE(hello > aa);
-        REQUIRE(measurer.line_height_px(style) == css_line_height_px(48.0));
     }
 
     SECTION("bold face is at least as wide as regular for typical glyphs")
