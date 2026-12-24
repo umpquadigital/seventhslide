@@ -1,6 +1,7 @@
 #pragma once
 
-// Waiting in a test for something to happen, rather than for a fixed time.
+// Waiting in a test for something to happen, rather than for a fixed time,
+// and the time something took.
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
@@ -87,6 +88,12 @@ public:
 private:
     QDeadlineTimer end_;
 };
+
+/// Milliseconds from ``start`` to now.
+inline double ms_since(std::chrono::steady_clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
 
 /// Run the event loop for ``ms``, whatever happens or does not: a wait that
 /// gives what must not happen the time to, or lets time pass on purpose.

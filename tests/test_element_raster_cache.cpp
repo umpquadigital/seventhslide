@@ -4,6 +4,7 @@
 
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -15,7 +16,6 @@
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/text_painter.hpp>
-#include <seventhslide/scene/text_metrics.hpp>
 
 #include <QColor>
 #include <QDate>
@@ -39,79 +39,36 @@ using seventhslide::test::test_pattern;
 
 namespace {
 
-/// Everything static a slide can show: a scaled picture background, big
-/// lyrics, a title, a rotated outlined star, a flipped photo and a clock,
-/// plus a stack underneath. (Effects are translucent paint over the body,
-/// which rounds inside a raster: they have a test of their own.)
+/// Everything static a slide can show: ``full_slide`` with places and angles of
+/// its own, a translucent lyrics box, a flipped photo off whole pixels and a
+/// clock's seconds, plus a stack underneath. (Effects are translucent paint over
+/// the body, which rounds inside a raster: they have a test of their own.)
 sc::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& measurer)
 {
-    sc::SceneFrame frame;
-    frame.mode = sc::SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Image;
-    frame.background.image = "/static/images/bg.png";
+    auto frame = seventhslide::test::full_slide(
+        measurer, {"A mighty <b>fortress</b> is our God,", "a bulwark never failing"});
+    auto& lyrics = frame.text->box;
+    lyrics.x = 110;
+    lyrics.y = 170;
+    lyrics.width = 1700;
+    lyrics.height = 680;
+    lyrics.opacity = 0.9;
 
-    sc::SceneTextContent text;
-    text.box = {110, 170, 1700, 680, "Liberation Sans", 84};
-    text.box.opacity = 0.9;
-    for (const char* line : {"A mighty <b>fortress</b> is our God,", "a bulwark never failing"}) {
-        sc::SceneTextLine l;
-        l.runs = seventhslide::model::parse_inline_markup(line);
-        text.lines.push_back(l);
-    }
-    sc::measure_text_content(text, measurer);
-    frame.text = text;
-
-    seventhslide::layout::OverlayBox title;
-    title.x = 160;
-    title.y = 20;
-    title.w = 1600;
-    title.h = 130;
-    title.font_family = "Liberation Sans";
-    title.font_size = 96;
-    title.lines.push_back(seventhslide::model::parse_inline_markup("A Mighty Fortress"));
+    auto& title = frame.overlay.boxes.front();
+    title.lines.front() = seventhslide::model::parse_inline_markup("A Mighty Fortress");
     title.layout = seventhslide::layout::lay_out_overlay(title, measurer);
-    frame.overlay.boxes.push_back(title);
 
-    sc::SceneObject star;
-    star.z = 1;
-    star.object.emplace();
-    star.object->type = seventhslide::canvas::ObjectType::Shape;
-    star.object->shape_kind = seventhslide::geom::ShapeKind::Star;
-    star.object->x = 1500;
-    star.object->y = 740;
-    star.object->w = 300;
-    star.object->h = 300;
-    star.object->rotation = 17;
-    star.object->fill.color = "#c81e3c";
-    star.object->line.color = "#ffffff";
-    star.object->line.width = 9;
-    frame.objects.push_back(star);
-
-    sc::SceneObject photo;
-    photo.z = 2;
-    photo.object.emplace();
-    photo.object->type = seventhslide::canvas::ObjectType::Image;
-    photo.object->filename = "photo.png";
-    photo.object->x = 60.5;
-    photo.object->y = 760.25;
-    photo.object->w = 450;
-    photo.object->h = 300;
-    photo.object->rotation = -8;
-    photo.object->flip_h = true;
-    frame.objects.push_back(photo);
-
-    sc::SceneObject clock;
-    clock.z = 3;
-    clock.object.emplace();
-    clock.object->type = seventhslide::canvas::ObjectType::Clock;
-    clock.object->x = 1600;
-    clock.object->y = 960;
-    clock.object->w = 300;
-    clock.object->h = 100;
-    clock.object->font_family = "Liberation Sans";
-    clock.object->font_size = 72;
-    clock.object->clock_seconds = true;
-    frame.objects.push_back(clock);
+    auto& star = *frame.objects[0].object;
+    star.x = 1500;
+    star.y = 740;
+    star.rotation = 17;
+    star.line.width = 9;
+    auto& photo = *frame.objects[1].object;
+    photo.x = 60.5;
+    photo.y = 760.25;
+    photo.rotation = -8;
+    photo.flip_h = true;
+    frame.objects[2].object->clock_seconds = true;
 
     sc::SceneFrame below;
     below.background.type = seventhslide::layout::BackgroundType::Color;

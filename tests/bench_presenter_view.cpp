@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 #include "view_wake_count.hpp"
@@ -13,7 +14,6 @@
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
-#include <QColor>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QImage>
@@ -38,6 +38,7 @@
 
 using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresenter;
+using seventhslide::test::ms_since;
 
 namespace {
 
@@ -86,8 +87,7 @@ TEST_CASE("bench: presenter view while nothing moves", "[.bench]")
             const seventhslide::test::WakeCount wakes({views.begin(), views.end()});
             const auto start = std::chrono::steady_clock::now();
             seventhslide::test::run_events_for(2000);
-            const double seconds =
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            const double seconds = ms_since(start) / 1000.0;
             std::printf("  %2d window(s): %5.1f wakes a second each\n", count,
                         wakes.wakes / seconds / count);
         }
@@ -101,10 +101,7 @@ TEST_CASE("bench: presenter view while nothing moves", "[.bench]")
             for (int i = 0; i < k_wakes; ++i) {
                 QCoreApplication::sendEvent(timer, &wake);
             }
-            const double us = std::chrono::duration<double, std::micro>(
-                                  std::chrono::steady_clock::now() - timing)
-                                  .count()
-                              / k_wakes;
+            const double us = ms_since(timing) * 1000.0 / k_wakes;
             std::printf("  %2d window(s): %6.3f us a wake\n", count, us);
         }
         for (auto* view : views) {
@@ -131,12 +128,7 @@ TEST_CASE("bench: presenter view new pictures", "[.bench]")
     frame.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
                                                        .url = "/static/videos/clip.mp4"};
     presenter.present(seventhslide::scene::share_frame(std::move(frame)));
-    std::vector<QImage> pictures;
-    for (int i = 0; i < 8; ++i) {
-        QImage picture(1920, 1080, QImage::Format_ARGB32_Premultiplied);
-        picture.fill(QColor::fromHsv(i * 40, 160, 200));
-        pictures.push_back(picture);
-    }
+    const auto pictures = seventhslide::test::colored_pictures(QSize(1920, 1080));
 
     QQuickWindow window;
     window.resize(1920, 1080);
@@ -221,12 +213,7 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
                                             {QSize(320, 180), false},
                                             {QSize(1920, 1080), true},
                                             {QSize(320, 180), true}}) {
-            std::vector<QImage> pictures;
-            for (int i = 0; i < 8; ++i) {
-                QImage picture(size, QImage::Format_ARGB32_Premultiplied);
-                picture.fill(QColor::fromHsv(i * 40, 160, 200));
-                pictures.push_back(picture);
-            }
+            const auto pictures = seventhslide::test::colored_pictures(size);
             // As QSGPlainTexture picks: BGRA where it can, as it is.
             const bool bgra = rhi->isTextureFormatSupported(QRhiTexture::BGRA8);
             const QRhiTexture::Format format = bgra ? QRhiTexture::BGRA8 : QRhiTexture::RGBA8;
@@ -257,10 +244,7 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
             for (int i = 0; i < k_pictures; ++i) {
                 upload(shown, pictures[++next % pictures.size()]);
             }
-            const double kept_ms = std::chrono::duration<double, std::milli>(
-                                       std::chrono::steady_clock::now() - kept)
-                                       .count()
-                                   / k_pictures;
+            const double kept_ms = ms_since(kept) / k_pictures;
             const auto each = std::chrono::steady_clock::now();
             for (int i = 0; i < k_pictures; ++i) {
                 QRhiTexture* texture = rhi->newTexture(format, size, 1, flags);
@@ -269,10 +253,7 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
                 shown->deleteLater();
                 shown = texture;
             }
-            const double each_ms = std::chrono::duration<double, std::milli>(
-                                       std::chrono::steady_clock::now() - each)
-                                       .count()
-                                   / k_pictures;
+            const double each_ms = ms_since(each) / k_pictures;
             shown->deleteLater();
             std::printf("    %4dx%-4d%s a new texture each picture %8.3f ms, one kept %8.3f ms\n",
                         size.width(), size.height(), mipmaps ? ", mipmaps," : "", each_ms, kept_ms);
