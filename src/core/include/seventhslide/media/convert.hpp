@@ -152,12 +152,6 @@ using ConvertChoice = std::variant<VideoConvert, AudioConvert, ImageConvert>;
 [[nodiscard]] std::string_view extension_of(ImageFormat format) noexcept;
 [[nodiscard]] std::string_view extension_of(const ConvertChoice& choice) noexcept;
 
-/// What the format is called: "MP4", "WebM", "MOV", "MKV"; "MP3", "M4A",
-/// "WAV", "FLAC", "Ogg"; "JPEG", "PNG", "WebP".
-[[nodiscard]] std::string_view format_label(VideoFormat format) noexcept;
-[[nodiscard]] std::string_view format_label(AudioFormat format) noexcept;
-[[nodiscard]] std::string_view format_label(ImageFormat format) noexcept;
-
 /// The picture's size after the conversion, as (width, height), or nullopt
 /// when it keeps its own. A preset (not ``exact``) names the shorter side:
 /// 720 makes 1920 × 1080 into 1280 × 720 and 1080 × 1920 into 720 × 1280;

@@ -80,42 +80,10 @@ QVariantList format_options(const std::array<Format, N>& formats, const Offered&
         }
         out.push_back(QVariantMap{
             {QStringLiteral("value"), format_key(format)},
-            {QStringLiteral("label"), QString::fromUtf8(media::format_label(format))}});
+            {QStringLiteral("label"),
+             QString::fromStdString(media::format_display_name(media::extension_of(format)))}});
     }
     return out;
-}
-
-/// What a codec menu calls ``codec``.
-QString codec_label(media::VideoCodec codec)
-{
-    using C = media::VideoCodec;
-    switch (codec) {
-    case C::Auto: return ConvertText::tr("Automatic");
-    case C::Copy: return ConvertText::tr("Keep as is");
-    case C::H264: return ConvertText::tr("H.264");
-    case C::H265: return ConvertText::tr("H.265 (HEVC)");
-    case C::Vp9: return ConvertText::tr("VP9");
-    case C::Av1: return ConvertText::tr("AV1");
-    case C::ProRes: return ConvertText::tr("ProRes");
-    }
-    return {};
-}
-
-QString codec_label(media::AudioCodec codec)
-{
-    using C = media::AudioCodec;
-    switch (codec) {
-    case C::Auto: return ConvertText::tr("Automatic");
-    case C::Copy: return ConvertText::tr("Keep as is");
-    case C::Aac: return ConvertText::tr("AAC");
-    case C::Mp3: return ConvertText::tr("MP3");
-    case C::Opus: return ConvertText::tr("Opus");
-    case C::Vorbis: return ConvertText::tr("Vorbis");
-    case C::Flac: return ConvertText::tr("FLAC");
-    case C::Pcm: return ConvertText::tr("PCM, uncompressed");
-    case C::Alac: return ConvertText::tr("ALAC, lossless");
-    }
-    return {};
 }
 
 } // namespace
@@ -385,18 +353,22 @@ bool ConvertText::soundIsLossy(const QString& format, const QString& audioCodec)
 
 QString ConvertText::codecLabel(const QString& key)
 {
-    const std::string name = key.toStdString();
-    for (const auto codec : media::k_video_codecs) {
-        if (media::codec_key(codec) == name) {
-            return codec_label(codec);
-        }
+    if (key == QLatin1String("auto")) {
+        return tr("Automatic");
     }
-    for (const auto codec : media::k_audio_codecs) {
-        if (media::codec_key(codec) == name) {
-            return codec_label(codec);
-        }
+    if (key == QLatin1String("copy")) {
+        return tr("Keep as is");
     }
-    return key;
+    if (key == QLatin1String("h265")) {
+        return tr("H.265 (HEVC)");
+    }
+    if (key == QLatin1String("pcm")) {
+        return tr("PCM, uncompressed");
+    }
+    if (key == QLatin1String("alac")) {
+        return tr("ALAC, lossless");
+    }
+    return QString::fromStdString(media::codec_display_name(key.toStdString()));
 }
 
 QVariantList ConvertText::codecOptions(const QStringList& keys, const QString& automatic)

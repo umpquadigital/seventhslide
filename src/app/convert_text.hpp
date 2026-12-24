@@ -128,8 +128,9 @@ public:
     /// format or codec that does not read.
     Q_INVOKABLE [[nodiscard]] static bool soundIsLossy(const QString& format,
                                                        const QString& audioCodec);
-    /// What a codec menu calls the codec ``key`` (codec_key): ``H.265
-    /// (HEVC)``, ``Keep as is``; ``key`` itself for one it does not know.
+    /// What a codec menu calls the codec ``key`` (codec_key): as
+    /// media::codec_display_name does, or by a name that says more there
+    /// (``H.265 (HEVC)``, ``PCM, uncompressed``, ``Keep as is``).
     Q_INVOKABLE [[nodiscard]] static QString codecLabel(const QString& key);
     /// ``keys`` (codec_key) as a codec menu's ``[{value, label}]``; ``auto``
     /// also names ``automatic``, what it is made as, where that is not
