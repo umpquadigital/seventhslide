@@ -82,8 +82,6 @@ TEST_CASE("A web page on a stack below shows its own picture", "[render][web]")
 {
     seventhslide::test::ensure_qt_application();
     SceneFrame top;
-    top.canvas_width = 1920;
-    top.canvas_height = 1080;
     top.mode = SceneMode::Empty;
     top.stacked_below.push_back(seventhslide::scene::share_frame(web_frame("page")));
     const SourceFrames pictures{{"page", {solid(1080, 1080, Qt::blue), {}}}};

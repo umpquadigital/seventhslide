@@ -299,8 +299,6 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
     SECTION("chord line paints without crash")
     {
         SceneTextContent content;
-        content.box.x = 0;
-        content.box.y = 0;
         content.box.width = 500;
         content.box.height = 160;
         content.box.font_family = "Liberation Sans";
@@ -374,8 +372,6 @@ TEST_CASE("paint_text_content raises bible verse superscript spans", "[render][b
 
     auto paint = [](int rise_pct) {
         SceneTextContent content;
-        content.box.x = 0;
-        content.box.y = 0;
         content.box.width = 400;
         content.box.height = 120;
         content.box.font_family = "Liberation Sans";
@@ -523,8 +519,6 @@ TEST_CASE("a frame's body paints, and a blank frame's does not", "[render]")
     frame.background.color = "#000000";
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = 400;
     text.box.height = 300;
     text.box.font_family = "Liberation Sans";
@@ -556,8 +550,6 @@ TEST_CASE("a body span rgb() paints that color, not the box color", "[render][co
     seventhslide::test::ensure_qt_application();
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = 200;
     text.box.height = 80;
     text.box.font_family = "Liberation Sans";
@@ -889,8 +881,6 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
 
     auto paint_glyph = [&](const std::string& family, bool bold) {
         SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
         text.box.width = 400;
         text.box.height = 200;
         text.box.font_family = family;
@@ -955,8 +945,6 @@ TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][b
     seventhslide::layout::QtFontFaces faces(fonts);
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = 1800;
     text.box.height = 200;
     text.box.font_family = "EB Garamond";
@@ -1065,8 +1053,6 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
 
     auto make_content = [&](bool bold) {
         SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
         text.box.width = 800;
         text.box.height = 200;
         text.box.font_family = family;
@@ -1223,8 +1209,6 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
 
     auto content = [](bool underline) {
         SceneTextContent text;
-        text.box.x = 0;
-        text.box.y = 0;
         text.box.width = 1900;
         text.box.height = 200;
         text.box.font_size = 60;
@@ -1404,8 +1388,6 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
 {
     seventhslide::test::ensure_qt_application();
     SceneTextContent content;
-    content.box.x = 0;
-    content.box.y = 0;
     content.box.width = 400;
     content.box.height = 200;
     content.box.font_family = "Liberation Sans";

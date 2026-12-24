@@ -79,8 +79,6 @@ struct StartedSink : private seventhslide::test::QtBootstrap, public RecordingSi
     frame.content_transition = seventhslide::model::transition_from_fade(enable_fade, duration_ms);
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = k_canvas_w;
     text.box.height = k_canvas_h;
     text.box.font_family = sans_family();
