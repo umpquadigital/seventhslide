@@ -408,13 +408,6 @@ seventhslide_add_tests(app APP
         test_ytdlp_updater.cpp
 )
 
-# test_startup_check.cpp starts the program, when it is built.
-if(TARGET seventhslide)
-    add_dependencies(seventhslide_tests_app seventhslide)
-    target_compile_definitions(seventhslide_tests_app
-        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
-endif()
-
 # The web remote's server, without the app, so the sanitizers run it. The link
 # is here for its rule of what counts as one source, which the remote shares.
 seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURCES
@@ -496,12 +489,6 @@ set_tests_properties("Every store call failed once, the end is the same" PROPERT
 # not held to this project's warnings.
 FetchContent_GetProperties(ftxui)
 target_include_directories(seventhslide_tests_sync SYSTEM PRIVATE ${ftxui_SOURCE_DIR}/include)
-# The server tests run the program itself as a server, when it is built.
-if(TARGET seventhslide)
-    add_dependencies(seventhslide_tests_sync seventhslide)
-    target_compile_definitions(seventhslide_tests_sync
-        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
-endif()
 
 # The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML
@@ -546,11 +533,14 @@ seventhslide_add_tests(ui QML
         test_ui_view_reads.cpp
 )
 
-# The signage machine's test runs the program itself as one, when it is built.
+# These start the program itself, when it is built: to check its start-up, as a
+# server and as a signage machine.
 if(TARGET seventhslide)
-    add_dependencies(seventhslide_tests_ui seventhslide)
-    target_compile_definitions(seventhslide_tests_ui
-        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+    foreach(_ss_tests IN ITEMS app sync ui)
+        add_dependencies(seventhslide_tests_${_ss_tests} seventhslide)
+        target_compile_definitions(seventhslide_tests_${_ss_tests}
+            PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+    endforeach()
 endif()
 
 # The window with sync on: a program of its own, which the sanitizers' build
