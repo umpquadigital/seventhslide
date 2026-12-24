@@ -2288,8 +2288,7 @@ std::vector<Scene> convert_download_scenes()
         {QStringLiteral("uploader"), QStringLiteral("Grace Church")},
         {QStringLiteral("duration"), 245.0},
         {QStringLiteral("heights"), QVariantList{1080, 720, 480, 360}},
-        {QStringLiteral("hasVideo"), true},
-        {QStringLiteral("entries"), QVariantList{}}};
+        {QStringLiteral("hasVideo"), true}};
     s.push_back({"download_video",
                  download_scene({{QStringLiteral("url"),
                                   QStringLiteral("https://www.youtube.com/watch?v=abc123")},
@@ -2298,10 +2297,7 @@ std::vector<Scene> convert_download_scenes()
     playlist[QStringLiteral("playlist")] = true;
     playlist[QStringLiteral("title")] = QStringLiteral("Easter 2026");
     playlist[QStringLiteral("heights")] = QVariantList{};
-    playlist[QStringLiteral("entries")] =
-        QVariantList{QVariantMap{{QStringLiteral("title"), QStringLiteral("Prelude")}},
-                     QVariantMap{{QStringLiteral("title"), QStringLiteral("Sermon")}},
-                     QVariantMap{{QStringLiteral("title"), QStringLiteral("Postlude")}}};
+    playlist[QStringLiteral("items")] = 3;
     s.push_back({"download_advanced",
                  download_scene({{QStringLiteral("url"),
                                   QStringLiteral("https://www.youtube.com/watch?v=abc123")},

@@ -69,8 +69,6 @@ struct ReleaseFile {
     /// Its download link, under the repository's releases.
     std::string url;
     std::int64_t size = 0;
-
-    [[nodiscard]] bool operator==(const ReleaseFile&) const = default;
 };
 
 /// One published release.
@@ -89,8 +87,6 @@ struct Release {
 
     /// The file called ``name``, or nullptr.
     [[nodiscard]] const ReleaseFile* file(std::string_view name) const;
-
-    [[nodiscard]] bool operator==(const Release&) const = default;
 };
 
 /// Whether ``url`` is a page or a file of ``repo``'s releases:
@@ -140,10 +136,6 @@ enum class Channel {
 /// The channel to use until the user picks one: beta for a beta, so a beta
 /// tester hears of the next beta, and stable otherwise.
 [[nodiscard]] Channel default_channel(const Version& running) noexcept;
-
-/// The newest of ``releases`` that ``channel`` offers, or nullptr.
-[[nodiscard]] const Release* newest_release(const std::vector<Release>& releases,
-                                            Channel channel);
 
 /// The release to tell the user about: the newest that ``channel`` offers,
 /// when it is newer than ``running``. Nullptr otherwise.

@@ -16,9 +16,6 @@
 
 namespace seventhslide::music {
 
-/// The most sharps or flats a key's signature has: one on every letter.
-inline constexpr int k_max_signature = k_letters;
-
 struct Key {
     Note tonic;
     bool minor = false;
@@ -114,8 +111,6 @@ struct KeyGuess {
     Key key;
     /// The share of the chords that belong to ``key``, from 0 to 1.
     double fit = 0.0;
-
-    [[nodiscard]] bool operator==(const KeyGuess&) const noexcept = default;
 };
 
 /// The key ``chords`` (a song's, in order) are most likely in: the one

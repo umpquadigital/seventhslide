@@ -60,24 +60,18 @@ QVariantMap info_map(const media::YtdlpInfo& info)
     for (const int h : info.heights) {
         heights.push_back(h);
     }
-    QVariantList entries;
-    for (const auto& e : info.entries) {
-        entries.push_back(QVariantMap{{QStringLiteral("title"), QString::fromStdString(e.title)},
-                                      {QStringLiteral("duration"), e.duration_s}});
-    }
     return {
         {QStringLiteral("ok"), true},
         {QStringLiteral("error"), QString{}},
         {QStringLiteral("missing"), false},
         {QStringLiteral("updateSuggested"), false},
         {QStringLiteral("playlist"), info.playlist},
+        {QStringLiteral("items"), info.items},
         {QStringLiteral("title"), QString::fromStdString(info.title)},
         {QStringLiteral("uploader"), QString::fromStdString(info.uploader)},
         {QStringLiteral("duration"), info.duration_s},
-        {QStringLiteral("thumbnail"), QString::fromStdString(info.thumbnail)},
         {QStringLiteral("heights"), heights},
-        {QStringLiteral("hasVideo"), info.has_video},
-        {QStringLiteral("entries"), entries},
+        {QStringLiteral("hasVideo"), !info.heights.empty()},
     };
 }
 

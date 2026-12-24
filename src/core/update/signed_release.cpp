@@ -7,9 +7,6 @@ namespace seventhslide::update {
 
 std::optional<crypto::MinisignKey> release_key()
 {
-    if (k_release_key.empty()) {
-        return std::nullopt;
-    }
     return crypto::MinisignKey::from_base64(k_release_key);
 }
 

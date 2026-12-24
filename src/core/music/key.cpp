@@ -295,6 +295,8 @@ std::optional<KeyGuess> guess_key(std::span<const Chord> chords)
         }
     }
 
+    // The most sharps or flats a key's signature has: one on every letter.
+    constexpr int k_max_signature = k_letters;
     // Named as the song spells its tonic chord, where it has one that
     // reads as a key; otherwise the usual name.
     Key key = conventional_key(best.tonic, best.minor, flats > sharps ? Spelling::Flats : Spelling::Sharps);

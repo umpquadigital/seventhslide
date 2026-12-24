@@ -63,8 +63,8 @@ public:
 
     /// What ``url`` holds. Returns a request id; ``lookupFinished`` reports
     /// it once, from the event loop: ``{ok, error, missing (no yt-dlp),
-    /// updateSuggested, playlist, title, uploader, duration, thumbnail,
-    /// heights (highest first), hasVideo, entries [{title, duration}]}``.
+    /// updateSuggested, playlist, items (how many it has), title, uploader,
+    /// duration, heights (highest first), hasVideo}``.
     Q_INVOKABLE qint64 lookupUrl(const QString& url);
 
     /// Download ``url``: ``options`` are ``audioOnly``, ``maxHeight`` (0:

@@ -67,18 +67,13 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
     if (info.uploader.empty()) {
         info.uploader = string_or(j, "channel");
     }
-    info.thumbnail = string_or(j, "thumbnail");
     const std::string type = string_or(j, "_type");
     if (type == "playlist" || type == "multi_video") {
         info.playlist = true;
         const auto entries = j.find("entries");
         if (entries != j.end() && entries->is_array()) {
-            for (const auto& e : *entries) {
-                if (!e.is_object()) {
-                    continue;
-                }
-                info.entries.push_back({string_or(e, "title"), number_or(e, "duration")});
-            }
+            info.items = static_cast<int>(
+                std::ranges::count_if(*entries, [](const auto& e) { return e.is_object(); }));
         }
         return info;
     }
@@ -102,7 +97,6 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
         heights.insert(height);
     }
     info.heights.assign(heights.begin(), heights.end());
-    info.has_video = !info.heights.empty();
     return info;
 }
 
