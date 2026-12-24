@@ -375,6 +375,29 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
     CHECK(right.read_until(11, 0, long_enough()).video > 10);
 }
 
+TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
+{
+    const auto stopped_settings = streamable(SrtMode::Listener);
+    const auto kept_settings = streamable(SrtMode::Listener);
+    SrtStreamer stopped;
+    SrtStreamer kept;
+    SrtTestReceiver of_stopped;
+    SrtTestReceiver of_kept;
+    std::string error;
+    REQUIRE(stopped.start(stopped_settings, 320, 180, error));
+    REQUIRE(kept.start(kept_settings, 320, 180, error));
+    REQUIRE(of_stopped.open("srt://127.0.0.1:" + std::to_string(stopped_settings.port),
+                            {{"mode", "caller"}}, 15s));
+    REQUIRE(of_kept.open("srt://127.0.0.1:" + std::to_string(kept_settings.port),
+                         {{"mode", "caller"}}, 15s));
+
+    stopped.stop();
+    // Ten more than were sent before the stop, so some were sent after it.
+    const int more = static_cast<int>(kept.pictures_sent()) + 10;
+    CHECK(of_kept.read_until(more, 0, long_enough()).video >= more);
+    CHECK(kept.status().state == StreamState::Sending);
+}
+
 TEST_CASE("A receiver that connects again gets the picture being sent at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);

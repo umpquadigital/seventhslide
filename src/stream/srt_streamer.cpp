@@ -29,6 +29,49 @@ extern "C" {
 #include <utility>
 #include <vector>
 
+#if defined(__linux__)
+#include <dlfcn.h>
+
+// FFmpeg calls srt_startup for each SRT connection it opens and srt_cleanup
+// for each it closes. libsrt 1.5.4 (Ubuntu 26.04; fixed in 1.5.5) counts only
+// the first startup, so one connection closing would end every other, live
+// inputs included. The program's own functions are found before a library's,
+// so FFmpeg calls these, and libsrt gets the first startup and last cleanup.
+
+namespace {
+
+std::mutex srt_users_mu;
+int srt_users = 0;
+
+int call_libsrt(const char* name)
+{
+    return reinterpret_cast<int (*)()>(::dlsym(RTLD_NEXT, name))();
+}
+
+}  // namespace
+
+extern "C" {
+
+[[gnu::visibility("default")]] int srt_startup()
+{
+    const std::lock_guard lock(srt_users_mu);
+    const int result = srt_users == 0 ? call_libsrt("srt_startup") : 0;
+    // FFmpeg does not clean up after a startup that failed.
+    if (result >= 0) {
+        ++srt_users;
+    }
+    return result;
+}
+
+[[gnu::visibility("default")]] int srt_cleanup()
+{
+    const std::lock_guard lock(srt_users_mu);
+    return --srt_users == 0 ? call_libsrt("srt_cleanup") : 0;
+}
+
+}  // extern "C"
+#endif
+
 namespace seventhslide::stream {
 namespace {
 

@@ -31,6 +31,7 @@ target_link_libraries(seventhslide_stream
     PRIVATE
         SeventhSlide::ffmpeg
         seventhslide_warnings
+        ${CMAKE_DL_LIBS}
 )
 
 set_target_properties(seventhslide_stream PROPERTIES
