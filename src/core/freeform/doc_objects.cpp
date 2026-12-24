@@ -38,8 +38,7 @@ void place_centered(Object& obj, double frac_w, double frac_h)
 
 void normalize_object_order(Slide& slide)
 {
-    std::stable_sort(slide.objects.begin(), slide.objects.end(),
-                     [](const Object& a, const Object& b) { return a.z < b.z; });
+    std::ranges::stable_sort(slide.objects, {}, &Object::z);
     int z = 0;
     for (auto& obj : slide.objects) {
         obj.z = z++;

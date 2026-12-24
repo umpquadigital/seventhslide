@@ -715,8 +715,7 @@ void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& r
         so.object = obj.object;
         frame.objects.push_back(std::move(so));
     }
-    std::stable_sort(frame.objects.begin(), frame.objects.end(),
-                     [](const SceneObject& a, const SceneObject& b) { return a.z < b.z; });
+    std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
 }
 
 [[nodiscard]] std::optional<layout::BackgroundFill> bg_at(
@@ -973,13 +972,8 @@ std::vector<SceneObject> build_theme_element_objects(
         case freeform::ObjectType::Text: {
             auto box = freeform::text_box_from_object(o, tokens);
             box.id = o.id;
-            bool has_text = false;
-            for (const auto& ln : box.lines) {
-                if (!model::plain_text(ln).empty()) {
-                    has_text = true;
-                    break;
-                }
-            }
+            const bool has_text = std::ranges::any_of(
+                box.lines, [](const auto& ln) { return !model::plain_text(ln).empty(); });
             if (!has_text) {
                 continue;  // template resolved to nothing (song opted out, ...)
             }
@@ -1329,8 +1323,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
             *element_ctx == theme::ElementContext::Titles, {}, conditions, std::nullopt, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(themed.begin()),
                              std::make_move_iterator(themed.end()));
-        std::stable_sort(frame.objects.begin(), frame.objects.end(),
-                         [](const SceneObject& a, const SceneObject& b) { return a.z < b.z; });
+        std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
     }
 
     // Measured once here, so every paint of this frame only draws.

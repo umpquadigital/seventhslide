@@ -4,6 +4,7 @@
 
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/static_media.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -70,12 +71,7 @@ constexpr std::array k_geometry_fields = {
 
 [[nodiscard]] const GeometryField* geometry_field(std::string_view name) noexcept
 {
-    for (const auto& field : k_geometry_fields) {
-        if (field.name == name) {
-            return &field;
-        }
-    }
-    return nullptr;
+    return util::find_by(k_geometry_fields, name, &GeometryField::name);
 }
 
 }  // namespace

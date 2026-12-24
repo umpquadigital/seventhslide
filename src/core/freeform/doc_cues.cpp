@@ -5,18 +5,13 @@
 #include "doc_internal.hpp"
 
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <utility>
 
 namespace seventhslide::freeform {
 namespace {
-
-[[nodiscard]] CueFlow* find_flow(Deck& deck, const std::string& id)
-{
-    const auto it = std::ranges::find(deck.cue_flow, id, &CueFlow::id);
-    return it != deck.cue_flow.end() ? &*it : nullptr;
-}
 
 /// ``gone`` leaves ``deck``, ``next`` the cue after it if any. A line ``gone``
 /// started is started by ``next`` now, with the room above it; a line it was
@@ -31,7 +26,7 @@ void forget_cue_flow(Deck& deck, const Cue& gone, const Cue* next)
     if (next == nullptr) {
         return;
     }
-    auto* after = find_flow(deck, next->id);
+    auto* after = util::find_by(deck.cue_flow, next->id, &CueFlow::id);
     if (was.runs_on) {
         if (after != nullptr) {
             after->in_word = after->in_word && was.in_word;
@@ -114,22 +109,16 @@ EditResult insert_cue(Document& doc, int index, std::string text)
     doc.cues.insert(doc.cues.begin() + index, std::move(cue));
     for (auto& deck : doc.decks) {
         pad_map(deck, n);
-        int slide = 0;
-        if (!deck.line_to_slide.empty()) {
-            if (index == 0) {
-                slide = deck.line_to_slide.front();
-            } else {
-                slide = deck.line_to_slide[static_cast<std::size_t>(index - 1)];
-            }
-        } else if (deck.slide_count() > 0) {
-            slide = 0;
-        }
-        const int last = std::max(0, deck.slide_count() - 1);
-        slide = std::clamp(slide, 0, last);
+        // The slide of the cue before, or of the first cue.
+        const int beside = deck.line_to_slide.empty()
+                               ? 0
+                               : deck.line_to_slide[static_cast<std::size_t>(std::max(0, index - 1))];
+        const int slide = std::clamp(beside, 0, std::max(0, deck.slide_count() - 1));
         deck.line_to_slide.insert(deck.line_to_slide.begin() + index, slide);
         // Nothing runs on from a cue that just arrived.
         if (index + 1 <= n) {
-            if (auto* after = find_flow(deck, doc.cues[static_cast<std::size_t>(index + 1)].id)) {
+            const auto& next_id = doc.cues[static_cast<std::size_t>(index + 1)].id;
+            if (auto* after = util::find_by(deck.cue_flow, next_id, &CueFlow::id)) {
                 after->runs_on = false;
                 after->in_word = false;
             }
@@ -153,13 +142,7 @@ bool can_delete_cue(const Document& doc, int index) noexcept
             continue;
         }
         const int slide = deck.line_to_slide[static_cast<std::size_t>(index)];
-        int count = 0;
-        for (int v : deck.line_to_slide) {
-            if (v == slide) {
-                ++count;
-            }
-        }
-        if (count <= 1) {
+        if (std::ranges::count(deck.line_to_slide, slide) <= 1) {
             return false;
         }
     }

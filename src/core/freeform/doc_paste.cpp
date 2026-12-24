@@ -3,6 +3,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 
 #include "doc_internal.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <map>
@@ -47,23 +48,11 @@ void rename_keys(Map& map, const Renamed& renamed)
     return copy;
 }
 
-[[nodiscard]] CueFlow* flow_by_id(Deck& deck, std::string_view id)
-{
-    const auto it = std::ranges::find(deck.cue_flow, id, &CueFlow::id);
-    return it != deck.cue_flow.end() ? &*it : nullptr;
-}
-
-[[nodiscard]] const CueFlow* flow_by_id(const std::vector<CueFlow>& flows, std::string_view id)
-{
-    const auto it = std::ranges::find(flows, id, &CueFlow::id);
-    return it != flows.end() ? &*it : nullptr;
-}
-
 /// ``flow`` for cue ``id`` on ``deck``, in place of any it had.
 void put_flow(Deck& deck, CueFlow flow, std::string id)
 {
     flow.id = std::move(id);
-    if (auto* had = flow_by_id(deck, flow.id)) {
+    if (auto* had = util::find_by(deck.cue_flow, flow.id, &CueFlow::id)) {
         *had = std::move(flow);
     } else {
         deck.cue_flow.push_back(std::move(flow));
@@ -308,7 +297,8 @@ struct Source {
         // copied, a line that came again as the line it copies.
         const auto gap = geom::CanvasMapping::resize(clip.canvas, deck.canvas);
         const auto copied_flow = [&](int j, std::string_view id) -> std::optional<CueFlow> {
-            const auto* flow = flow_by_id(clip.entries[static_cast<std::size_t>(j)].flows, id);
+            const auto& flows = clip.entries[static_cast<std::size_t>(j)].flows;
+            const auto* flow = util::find_by(flows, id, &CueFlow::id);
             if (flow == nullptr) {
                 return std::nullopt;
             }
@@ -330,7 +320,7 @@ struct Source {
             const auto& id = doc.cues[static_cast<std::size_t>(at + q)].id;
             const auto& source = sources[static_cast<std::size_t>(at + q)];
             if (source.kind == Source::Kind::Again) {
-                if (const auto* flow = flow_by_id(deck, add.from)) {
+                if (const auto* flow = util::find_by(deck.cue_flow, add.from, &CueFlow::id)) {
                     put_flow(deck, *flow, id);
                 }
             } else if (auto flow = copied_flow(add.entry, add.from)) {
@@ -340,7 +330,8 @@ struct Source {
         // Nothing runs on across the lines that came in.
         for (const int p : {at, at + k}) {
             if (k > 0 && p < cues + k) {
-                if (auto* flow = flow_by_id(deck, doc.cues[static_cast<std::size_t>(p)].id)) {
+                const auto& id = doc.cues[static_cast<std::size_t>(p)].id;
+                if (auto* flow = util::find_by(deck.cue_flow, id, &CueFlow::id)) {
                     flow->runs_on = false;
                     flow->in_word = false;
                 }

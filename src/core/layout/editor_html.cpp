@@ -22,13 +22,8 @@ namespace {
 /// A family inside ``font-family:'...'``, which a ``'`` would end.
 [[nodiscard]] std::string css_escape_family(std::string_view family)
 {
-    std::string out;
-    out.reserve(family.size());
-    for (char c : family) {
-        if (c != '\'') {
-            out.push_back(c);
-        }
-    }
+    std::string out(family);
+    std::erase(out, '\'');
     return css_escape(out);
 }
 
@@ -110,11 +105,7 @@ std::string editor_html(const std::vector<model::RichLine>& lines, const EditorH
         } else {
             block << " margin:0;";
         }
-        std::string plain;
-        for (const auto& sp : spans) {
-            plain += sp.text;
-        }
-        if (plain.empty()) {
+        if (model::plain_text(spans).empty()) {
             const auto& sp0 = spans.front();
             const std::string empty_face =
                 !sp0.style.font_family.empty() ? sp0.style.font_family : family;

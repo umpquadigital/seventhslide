@@ -56,12 +56,8 @@ void append_indicator_gap(model::RichLine& line, double gap)
 
 int first_line_on_slide(std::span<const int> line_to_slide, int slide_index)
 {
-    for (std::size_t i = 0; i < line_to_slide.size(); ++i) {
-        if (line_to_slide[i] == slide_index) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
+    const auto it = std::ranges::find(line_to_slide, slide_index);
+    return it != line_to_slide.end() ? static_cast<int>(it - line_to_slide.begin()) : -1;
 }
 
 namespace {

@@ -200,24 +200,15 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
 
 [[nodiscard]] std::string join_active_scene_text(const SceneTextContent& text)
 {
-    bool any_active = false;
-    bool any_follow = false;
-    for (const auto& line : text.lines) {
-        if (line.role == SceneLineRole::Active) {
-            any_active = true;
-        } else if (line.role == SceneLineRole::Follow) {
-            any_follow = true;
-        }
-    }
+    const bool follow_lines = std::ranges::any_of(
+        text.lines, [](const SceneTextLine& line) { return line.role != SceneLineRole::Normal; });
     std::vector<model::RichLine> lines;
     lines.reserve(text.lines.size());
     for (const auto& line : text.lines) {
         // Show-upcoming leftovers are Follow (or untagged Normal next to Active).
         // Only Active lines belong in the unlink snapshot / cue span.
-        if (any_active || any_follow) {
-            if (line.role != SceneLineRole::Active) {
-                continue;
-            }
+        if (follow_lines && line.role != SceneLineRole::Active) {
+            continue;
         }
         append_scene_line(lines, line.runs, line, text);
     }

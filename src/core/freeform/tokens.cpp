@@ -85,12 +85,7 @@ bool is_valid_field_name(std::string_view name) noexcept
     if (first < 'a' || first > 'z') {
         return false;
     }
-    for (std::size_t i = 1; i < name.size(); ++i) {
-        if (!is_name_char(static_cast<unsigned char>(name[i]))) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(name.substr(1), is_name_char);
 }
 
 std::string sanitize_field_name(std::string_view raw)
@@ -302,13 +297,7 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
 
 void prune_invalid_fields(Document& doc)
 {
-    for (auto it = doc.fields.begin(); it != doc.fields.end();) {
-        if (!is_valid_field_name(it->first)) {
-            it = doc.fields.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    std::erase_if(doc.fields, [](const auto& field) { return !is_valid_field_name(field.first); });
 }
 
 } // namespace seventhslide::freeform
