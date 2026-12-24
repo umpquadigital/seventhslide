@@ -535,6 +535,13 @@ void call(QObject* object, const char* method, const QVariant& a = {}, const QVa
     }
 }
 
+/// ``page``, a Flickable, scrolled to its foot.
+void to_foot(QObject* page)
+{
+    set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
+                                            - page->property("height").toReal()));
+}
+
 /// One shot: what it is called, the window size, and the state it shows.
 struct Scene {
     std::string name;
@@ -542,6 +549,52 @@ struct Scene {
     int width = 1280;
     int height = 720;
 };
+
+/// What a stand-in ffprobe says of any file: two seconds of 1080p video.
+constexpr const char* k_ffprobe_script =
+    "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
+    "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'";
+
+/// Add an output named Stage, the first one's twin, with the id "stage".
+void add_stage(SessionFacade& facade)
+{
+    auto outputs = facade.library_show().session().outputs();
+    auto stage = outputs.front();
+    stage.id = "stage";
+    stage.name = "Stage";
+    outputs.push_back(stage);
+    facade.set_outputs(outputs);
+}
+
+/// The output editor on its Destinations tab, and that tab's state.
+struct DestinationsTab {
+    QObject* dialog = nullptr;
+    QObject* dests = nullptr;
+};
+
+DestinationsTab open_destinations(OperatorUi& ui)
+{
+    QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
+    auto* dests =
+        state_of(ui, "OutputEditDialog", "OutputEditState")->property("destState").value<QObject*>();
+    REQUIRE(dests != nullptr);
+    return {dialog, dests};
+}
+
+/// The id of the first output.
+QString first_output_id(SessionFacade& facade)
+{
+    return QString::fromStdString(facade.library_show().session().outputs().front().id);
+}
+
+/// The id of a destination of kind ``type`` added to the first output.
+QVariant add_destination(SessionFacade& facade, const char* type)
+{
+    const QVariantMap added = facade.library_show().destinations()->add(first_output_id(facade),
+                                                                        QString::fromLatin1(type));
+    REQUIRE_FALSE(added.contains(QStringLiteral("error")));
+    return added.value(QStringLiteral("id"));
+}
 
 QString first_theme_id(SessionFacade& facade, const char* kind)
 {
@@ -1054,23 +1107,15 @@ std::vector<Scene> main_window_scenes()
                          Q_ARG(QVariant, id)));
                  }});
     s.push_back({"main_two_outputs", [](F& facade, OperatorUi&, const L&) {
-                     auto outputs = facade.library_show().session().outputs();
-                     auto stage = outputs.front();
-                     stage.id = "stage";
-                     stage.name = "Stage";
-                     outputs.push_back(stage);
-                     facade.set_outputs(outputs);
+                     add_stage(facade);
                  }});
     // A portrait sign as the primary output beside a landscape stage: its
     // card and the slide gallery take its shape.
     s.push_back({"main_portrait_output", [](F& facade, OperatorUi&, const L&) {
+                     add_stage(facade);
                      auto outputs = facade.library_show().session().outputs();
-                     auto stage = outputs.front();
-                     stage.id = "stage";
-                     stage.name = "Stage";
                      outputs.front().canvas_width = 1080;
                      outputs.front().canvas_height = 1920;
-                     outputs.push_back(stage);
                      facade.set_outputs(outputs);
                  }});
     // The Audio Mixer: a tone playing on Main, its meter lit, with Lobby
@@ -1097,12 +1142,7 @@ std::vector<Scene> main_window_scenes()
                          5000));
                  }});
     s.push_back({"main_mixer_outputs", [](F& facade, OperatorUi&, const L&) {
-                     auto outputs = facade.library_show().session().outputs();
-                     auto stage = outputs.front();
-                     stage.id = "stage";
-                     stage.name = "Stage";
-                     outputs.push_back(stage);
-                     facade.set_outputs(outputs);
+                     add_stage(facade);
                      REQUIRE(facade.library_show().mixer()
                                  ->setGainDb(QStringLiteral("output"), QStringLiteral("stage"), -6.0)
                                  .isEmpty());
@@ -1247,9 +1287,7 @@ std::vector<Scene> main_window_scenes()
                      const auto script = [&bin](const char* name, const std::string& body) {
                          (void)seventhslide::test::write_fake_tool(bin, name, body);
                      };
-                     script("ffprobe",
-                            "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
-                            "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'");
+                     script("ffprobe", k_ffprobe_script);
                      script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
                                       + seventhslide::test::answer_encoders()
                                       + "echo out_time_us=840000\nsleep 60");
@@ -1371,9 +1409,7 @@ std::vector<Scene> main_window_scenes()
                      const auto script = [&bin](const char* name, const std::string& body) {
                          (void)seventhslide::test::write_fake_tool(bin, name, body);
                      };
-                     script("ffprobe",
-                            "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
-                            "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'");
+                     script("ffprobe", k_ffprobe_script);
                      script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
                                       + seventhslide::test::answer_encoders()
                                       + "echo out_time_us=1200000\nsleep 60");
@@ -1502,6 +1538,27 @@ std::vector<Scene> live_scenes()
                      REQUIRE(facade.library()->createService(QStringLiteral("New")) > 0);
                  }});
     return s;
+}
+
+/// The Services window, open on a service with dozens of tags.
+QObject* open_many_tags(SessionFacade& facade, OperatorUi& ui)
+{
+    REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
+    auto* library = facade.library();
+    const QStringList names = {
+        "Advent", "Anniversary", "Baby Dedication", "Baptism", "Camp Meeting",
+        "Children", "Choir", "Communion", "Community", "Concert", "Conference",
+        "Dedication", "Evangelism", "Family", "Funeral", "Graduation", "Guest Speaker",
+        "Harvest", "Health", "Holy Week", "Lent", "Men", "Mission", "Music",
+        "New Year", "Ordination", "Pathfinders", "Pentecost", "Prayer", "Seniors",
+        "Stewardship", "Thanksgiving", "Wedding", "Women", "Worship Night",
+        "Young Adults"};
+    const qint64 id = library->createService(QStringLiteral("Everything Sabbath"));
+    REQUIRE(id > 0);
+    REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
+    QObject* dialog = component(ui, "ServicePickerDialog");
+    call(dialog, "show");
+    return dialog;
 }
 
 /// Dialogs on the service side: the service picker, Programs and
@@ -1729,41 +1786,13 @@ std::vector<Scene> service_scenes()
                  }});
     // Dozens of tags: the tag menu scrolls.
     s.push_back({"service_picker_many_tags", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
-                     auto* library = facade.library();
-                     const QStringList names = {
-                         "Advent", "Anniversary", "Baby Dedication", "Baptism", "Camp Meeting",
-                         "Children", "Choir", "Communion", "Community", "Concert", "Conference",
-                         "Dedication", "Evangelism", "Family", "Funeral", "Graduation", "Guest Speaker",
-                         "Harvest", "Health", "Holy Week", "Lent", "Men", "Mission", "Music",
-                         "New Year", "Ordination", "Pathfinders", "Pentecost", "Prayer", "Seniors",
-                         "Stewardship", "Thanksgiving", "Wedding", "Women", "Worship Night",
-                         "Young Adults"};
-                     const qint64 id = library->createService(QStringLiteral("Everything Sabbath"));
-                     REQUIRE(id > 0);
-                     REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
-                     QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     QObject* dialog = open_many_tags(facade, ui);
                      call(dialog, "toggleTagMenu");
                  }});
     // Dozens of tags, several picked: the chips wrap, and the list scrolls
     // with the keys on one.
     s.push_back({"service_picker_many_tags_picked", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
-                     auto* library = facade.library();
-                     const QStringList names = {
-                         "Advent", "Anniversary", "Baby Dedication", "Baptism", "Camp Meeting",
-                         "Children", "Choir", "Communion", "Community", "Concert", "Conference",
-                         "Dedication", "Evangelism", "Family", "Funeral", "Graduation", "Guest Speaker",
-                         "Harvest", "Health", "Holy Week", "Lent", "Men", "Mission", "Music",
-                         "New Year", "Ordination", "Pathfinders", "Pentecost", "Prayer", "Seniors",
-                         "Stewardship", "Thanksgiving", "Wedding", "Women", "Worship Night",
-                         "Young Adults"};
-                     const qint64 id = library->createService(QStringLiteral("Everything Sabbath"));
-                     REQUIRE(id > 0);
-                     REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
-                     QObject* dialog = component(ui, "ServicePickerDialog");
-                     call(dialog, "show");
+                     QObject* dialog = open_many_tags(facade, ui);
                      QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      // Of the first 24 (a service's most), so all are its.
                      for (const auto* name : {"Advent", "Baptism", "Children", "Communion", "Family",
@@ -1801,7 +1830,7 @@ std::vector<Scene> service_scenes()
     // Its Themes page: the service's own audio fades on the first output,
     // two set, in the tile beside its media theme...
     const auto service_audio = [](F& facade, const L& lib) {
-        const auto output = QString::fromStdString(facade.library_show().session().outputs().front().id);
+        const QString output = first_output_id(facade);
         REQUIRE(facade.library()
                     ->updateService(
                         lib.service,
@@ -1951,9 +1980,7 @@ std::vector<Scene> song_editor_scenes()
                          if (end) {
                              Shooter::settle(*ui.window());
                              QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
-                             set(page, "contentY",
-                                 std::max(0.0, page->property("contentHeight").toReal()
-                                                   - page->property("height").toReal()));
+                             to_foot(page);
                          }
                      }});
     }
@@ -2424,8 +2451,7 @@ std::vector<Scene> settings_scenes()
                          5000));
                      Shooter::settle(*ui.window());
                      QObject* page = component(ui, "SettingsToolsPanel");
-                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
-                                                             - page->property("height").toReal()));
+                     to_foot(page);
                  }});
     // yt-dlp on the system alone, the app with none of its own: its version,
     // and Install for the dedicated binary, with the page at its foot.
@@ -2449,8 +2475,7 @@ std::vector<Scene> settings_scenes()
                          5000));
                      Shooter::settle(*ui.window());
                      QObject* page = component(ui, "SettingsToolsPanel");
-                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
-                                                             - page->property("height").toReal()));
+                     to_foot(page);
                  }});
 
     // The web remote running: its address and QR code, on the run's port.
@@ -2695,8 +2720,7 @@ std::vector<Scene> output_scenes()
                      QObject* page = seventhslide::test::qml_object(component(ui, "OutputEditDialog"),
                                                                     "OutputGeneralPanel");
                      REQUIRE(page != nullptr);
-                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
-                                                             - page->property("height").toReal()));
+                     to_foot(page);
                  }});
     s.push_back({"output_general_custom", [](F&, OperatorUi& ui, const L&) {
                      ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
@@ -2706,31 +2730,21 @@ std::vector<Scene> output_scenes()
                  }});
     // A destination opened in place.
     s.push_back({"output_destinations_open", [](F& facade, OperatorUi& ui, const L&) {
-                     const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
-                     const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
-                     REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
-                     set(dests, "selectedDestId", added.value(QStringLiteral("id")));
+                     const QVariant id = add_destination(facade, "display");
+                     QObject* dests = open_destinations(ui).dests;
+                     set(dests, "selectedDestId", id);
                  }});
     // A desktop window, its window closed while it stays on.
     s.push_back({"output_destinations_window", [](F& facade, OperatorUi& ui, const L&) {
-                     const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
-                     const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("window"));
-                     REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
-                     auto rows = facade.library_show().destinations()->list(out);
+                     const QVariant id = add_destination(facade, "window");
+                     QObject* dests = open_destinations(ui).dests;
+                     auto rows = facade.library_show().destinations()->list(first_output_id(facade));
                      REQUIRE(rows.size() == 1);
                      QVariantMap row = rows.front().toMap();
                      row.insert(QStringLiteral("enabled"), true);
                      row.insert(QStringLiteral("closed"), true);
                      set(dests, "destinations", QVariantList{row});
-                     set(dests, "selectedDestId", added.value(QStringLiteral("id")));
+                     set(dests, "selectedDestId", id);
                  }});
     // The New menu, with every type this computer can have.
     s.push_back({"output_destinations_new_menu", [](F&, OperatorUi& ui, const L&) {
@@ -2749,14 +2763,8 @@ std::vector<Scene> output_scenes()
                  }});
     // A destination sent smaller than the output, its size menu open.
     s.push_back({"output_destinations_size", [](F& facade, OperatorUi& ui, const L&) {
-                     const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
-                     const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
-                     REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
-                     const QVariant id = added.value(QStringLiteral("id"));
+                     const QVariant id = add_destination(facade, "display");
+                     const auto [dialog, dests] = open_destinations(ui);
                      set(dests, "selectedDestId", id);
                      call(dests, "setDestinationSize", id, 720);
                      Shooter::settle(*ui.window());
@@ -2764,14 +2772,9 @@ std::vector<Scene> output_scenes()
                  }});
     // A display's Monitor menu, open: this computer's screens, its own checked.
     s.push_back({"output_destinations_monitor_menu", [](F& facade, OperatorUi& ui, const L&) {
-                     const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
-                     const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
-                     REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
-                     set(dests, "selectedDestId", added.value(QStringLiteral("id")));
+                     const QVariant id = add_destination(facade, "display");
+                     const auto [dialog, dests] = open_destinations(ui);
+                     set(dests, "selectedDestId", id);
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "DestinationPicker"), "clicked");
                  }});
@@ -2779,10 +2782,7 @@ std::vector<Scene> output_scenes()
     // card: what it says when there is none. Blackmagic cannot be added
     // without Desktop Video, so the state is given one to show.
     s.push_back({"output_destinations_bmd_menu", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
+                     const auto [dialog, dests] = open_destinations(ui);
                      set(dests, "shown", false);
                      const QVariantMap bmd{{QStringLiteral("id"), QStringLiteral("b1")},
                                            {QStringLiteral("type"), QStringLiteral("bmd")},
@@ -2796,10 +2796,7 @@ std::vector<Scene> output_scenes()
     // An NDI source sent as sound alone. NDI cannot be added without its
     // runtime, so the state is given one to show.
     s.push_back({"output_destinations_ndi_audio", [](F&, OperatorUi& ui, const L&) {
-                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
+                     QObject* dests = open_destinations(ui).dests;
                      set(dests, "shown", false);
                      const QVariantMap ndi{{QStringLiteral("id"), QStringLiteral("n1")},
                                            {QStringLiteral("type"), QStringLiteral("ndi")},
@@ -2820,10 +2817,7 @@ std::vector<Scene> output_scenes()
                  }});
     // An SRT stream sending, as a real row says it.
     s.push_back({"output_destinations_srt", [](F&, OperatorUi& ui, const L&) {
-                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
-                     QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
-                                          ->property("destState").value<QObject*>();
-                     REQUIRE(dests != nullptr);
+                     QObject* dests = open_destinations(ui).dests;
                      set(dests, "shown", false);
                      const QVariantMap stream{{QStringLiteral("mode"), QStringLiteral("listener")},
                                               {QStringLiteral("port"), 9000},
@@ -3619,6 +3613,34 @@ std::vector<Scene> deck_editor_scenes()
     return s;
 }
 
+/// The theme picker, opened from a new theme change in the order of the
+/// service's first song.
+void open_theme_picker(SessionFacade& facade, OperatorUi& ui)
+{
+    QObject* song = component(ui, "SongEditDialog");
+    const auto id = facade.library_show().rundown()->items()->data(
+        facade.library_show().rundown()->items()->index(0, 0),
+        seventhslide::app::ServiceItemModel::ItemIdRole);
+    call(song, "openItem", id);
+    call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
+    // Opened as a theme slot opens it, Inherit tile and all.
+    QObject* map = nullptr;
+    for (QObject* o : song->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
+            map = o;
+    }
+    REQUIRE(map != nullptr);
+    const auto& out = facade.library_show().session().outputs().front();
+    // The chip's song theme slot.
+    const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
+                           {QStringLiteral("field"), QStringLiteral("theme")},
+                           {QStringLiteral("kind"), QStringLiteral("song")}};
+    REQUIRE(QMetaObject::invokeMethod(
+        map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
+        Q_ARG(QVariant, QString::fromStdString(out.name)),
+        Q_ARG(QVariant, QVariant(slot))));
+}
+
 /// Small dialogs, and windows stacked over windows.
 std::vector<Scene> dialog_scenes()
 {
@@ -3633,28 +3655,7 @@ std::vector<Scene> dialog_scenes()
     // The picker lives in the dialog that uses it: the song editor's here,
     // over a new theme change in the order.
     s.push_back({"theme_picker", [](F& facade, OperatorUi& ui, const L&) {
-                     QObject* song = component(ui, "SongEditDialog");
-                     const auto id = facade.library_show().rundown()->items()->data(
-                         facade.library_show().rundown()->items()->index(0, 0),
-                         seventhslide::app::ServiceItemModel::ItemIdRole);
-                     call(song, "openItem", id);
-                     call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
-                     // Opened as a theme slot opens it, Inherit tile and all.
-                     QObject* map = nullptr;
-                     for (QObject* o : song->findChildren<QObject*>()) {
-                         if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
-                             map = o;
-                     }
-                     REQUIRE(map != nullptr);
-                     const auto& out = facade.library_show().session().outputs().front();
-                     // The chip's song theme slot.
-                     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
-                                            {QStringLiteral("field"), QStringLiteral("theme")},
-                                            {QStringLiteral("kind"), QStringLiteral("song")}};
-                     REQUIRE(QMetaObject::invokeMethod(
-                         map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
-                         Q_ARG(QVariant, QString::fromStdString(out.name)),
-                         Q_ARG(QVariant, QVariant(slot))));
+                     open_theme_picker(facade, ui);
                      // Its cards once their thumbs are in.
                      wait_for_pictures(ui);
                  }});
@@ -3662,26 +3663,7 @@ std::vector<Scene> dialog_scenes()
     // one tag picked.
     s.push_back({"theme_picker_tag_menu", [](F& facade, OperatorUi& ui, const L&) {
                      add_tagged_themes(facade, "song");
-                     QObject* song = component(ui, "SongEditDialog");
-                     const auto id = facade.library_show().rundown()->items()->data(
-                         facade.library_show().rundown()->items()->index(0, 0),
-                         seventhslide::app::ServiceItemModel::ItemIdRole);
-                     call(song, "openItem", id);
-                     call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
-                     QObject* map = nullptr;
-                     for (QObject* o : song->findChildren<QObject*>()) {
-                         if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
-                             map = o;
-                     }
-                     REQUIRE(map != nullptr);
-                     const auto& out = facade.library_show().session().outputs().front();
-                     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
-                                            {QStringLiteral("field"), QStringLiteral("theme")},
-                                            {QStringLiteral("kind"), QStringLiteral("song")}};
-                     REQUIRE(QMetaObject::invokeMethod(
-                         map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
-                         Q_ARG(QVariant, QString::fromStdString(out.name)),
-                         Q_ARG(QVariant, QVariant(slot))));
+                     open_theme_picker(facade, ui);
                      Shooter::settle(*ui.window());
                      QQuickItem* gallery = drawn_component(ui.window()->contentItem(), "ThemeGalleryView");
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
