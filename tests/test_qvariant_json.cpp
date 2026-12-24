@@ -37,9 +37,7 @@ TEST_CASE("to_json maps only an invalid QVariant to null", "[app][qvariant_json]
     // Qt 6, so it serialises as "" rather than null. Worth pinning: the remote
     // client distinguishes "field absent" from "field empty", and a change here
     // would flip every blank title from "" to null.
-    const nlohmann::json null_string = to_json(QVariant::fromValue(QString()));
-    REQUIRE(null_string.is_string());
-    REQUIRE(null_string == "");
+    REQUIRE(to_json(QVariant::fromValue(QString())) == "");
 }
 
 TEST_CASE("to_json preserves numeric types and width", "[app][qvariant_json]")
@@ -78,21 +76,15 @@ TEST_CASE("to_json preserves numeric types and width", "[app][qvariant_json]")
 TEST_CASE("to_json maps strings and string lists", "[app][qvariant_json]")
 {
     REQUIRE(to_json(QVariant(QStringLiteral("hello"))) == "hello");
-    REQUIRE(to_json(QVariant(QStringLiteral(""))).is_string());
+    REQUIRE(to_json(QVariant(QStringLiteral(""))) == "");
 
     // Non-ASCII must survive the QString -> std::string hop intact.
     REQUIRE(to_json(QVariant(QStringLiteral("Es ist ein Ros entsprungen — éü")))
             == "Es ist ein Ros entsprungen — éü");
 
     const QStringList list{QStringLiteral("a"), QStringLiteral("b")};
-    const nlohmann::json j = to_json(QVariant(list));
-    REQUIRE(j.is_array());
-    REQUIRE(j.size() == 2);
-    REQUIRE(j[0] == "a");
-    REQUIRE(j[1] == "b");
-
-    REQUIRE(to_json(QVariant(QStringList{})).is_array());
-    REQUIRE(to_json(QVariant(QStringList{})).empty());
+    REQUIRE(to_json(QVariant(list)) == nlohmann::json::array({"a", "b"}));
+    REQUIRE(to_json(QVariant(QStringList{})) == nlohmann::json::array());
     REQUIRE(to_json(QVariant(QStringList{QString()})) == nlohmann::json::array({""}));
 }
 
@@ -114,19 +106,11 @@ TEST_CASE("to_json recurses through lists and maps", "[app][qvariant_json]")
     outer.insert(QStringLiteral("rows"), list);
     outer.insert(QStringLiteral("ok"), true);
 
-    const nlohmann::json j = to_json(QVariant(outer));
-    REQUIRE(j.is_object());
-    REQUIRE(j["ok"] == true);
-    REQUIRE(j["rows"].is_array());
-    REQUIRE(j["rows"].size() == 4);
-    REQUIRE(j["rows"][0] == 1);
-    REQUIRE(j["rows"][1] == "two");
-    REQUIRE(j["rows"][2]["id"] == 3);
-    REQUIRE(j["rows"][2]["label"] == "verse");
-    REQUIRE(j["rows"][3].is_null());
+    REQUIRE(to_json(QVariant(outer))
+            == nlohmann::json::parse(R"({"ok":true,"rows":[1,"two",{"id":3,"label":"verse"},null]})"));
 
-    REQUIRE(to_json(QVariant(QVariantList{})).is_array());
-    REQUIRE(to_json(QVariant(QVariantMap{})).is_object());
+    REQUIRE(to_json(QVariant(QVariantList{})) == nlohmann::json::array());
+    REQUIRE(to_json(QVariant(QVariantMap{})) == nlohmann::json::object());
 }
 
 TEST_CASE("to_json reads a JS array or object passed from QML", "[app][qvariant_json]")
@@ -136,19 +120,12 @@ TEST_CASE("to_json reads a JS array or object passed from QML", "[app][qvariant_
     // reach ThemeController::normalizeTags this way.
     seventhslide::test::ensure_qt_application();
     QJSEngine engine;
-    const nlohmann::json tags =
-        to_json(QVariant::fromValue(engine.evaluate(QStringLiteral("['live', 'stage']"))));
-    REQUIRE(tags.is_array());
-    REQUIRE(tags.size() == 2);
-    REQUIRE(tags[0] == "live");
-    REQUIRE(tags[1] == "stage");
-
-    const nlohmann::json obj = to_json(
-        QVariant::fromValue(engine.evaluate(QStringLiteral("({ name: 'x', ids: [1, 2] })"))));
-    REQUIRE(obj.is_object());
-    REQUIRE(obj["name"] == "x");
-    REQUIRE(obj["ids"].is_array());
-    REQUIRE(obj["ids"].size() == 2);
+    const auto json_of = [&engine](const QString& js) {
+        return to_json(QVariant::fromValue(engine.evaluate(js)));
+    };
+    REQUIRE(json_of(QStringLiteral("['live', 'stage']")) == nlohmann::json::array({"live", "stage"}));
+    REQUIRE(json_of(QStringLiteral("({ name: 'x', ids: [1, 2] })"))
+            == nlohmann::json::parse(R"({"name":"x","ids":[1,2]})"));
 }
 
 TEST_CASE("to_json degrades unhandled types to their string form", "[app][qvariant_json]")
@@ -162,16 +139,13 @@ TEST_CASE("to_json degrades unhandled types to their string form", "[app][qvaria
     REQUIRE_FALSE(j_when.get<std::string>().empty());
 
     const QUrl url(QStringLiteral("https://example.org/a?b=c"));
-    const nlohmann::json j_url = to_json(QVariant(url));
-    REQUIRE(j_url.is_string());
-    REQUIRE(j_url == "https://example.org/a?b=c");
+    REQUIRE(to_json(QVariant(url)) == "https://example.org/a?b=c");
 }
 
 TEST_CASE("to_qvariant round-trips JSON through QVariant", "[app][qvariant_json]")
 {
-    // Theme and style edits cross this boundary in both directions; the old
-    // facade copy went through QJsonDocument text, which folded every integer
-    // into a double.
+    // Theme and style edits cross this boundary in both directions, and an
+    // integer stays one.
     const auto json = nlohmann::json::parse(
         R"({"name":"Main","font_size":48,"opacity":0.5,"on":true,"tags":["a","b"],
             "nested":{"x":1},"nothing":null})");
@@ -185,7 +159,7 @@ TEST_CASE("to_qvariant round-trips JSON through QVariant", "[app][qvariant_json]
     REQUIRE(map.value(QStringLiteral("nested")).toMap().value(QStringLiteral("x")).toInt() == 1);
     REQUIRE(map.value(QStringLiteral("nothing")).isNull());
 
-    // Back again, unchanged - including the integer staying an integer.
+    // Back again, unchanged; a comparison alone takes 48 and 48.0 for equal.
     const auto again = to_json(v);
     REQUIRE(again == json);
     REQUIRE(again.at("font_size").is_number_integer());
@@ -195,9 +169,7 @@ TEST_CASE("to_json walks a QVariantHash like a map", "[app][qvariant_json]")
 {
     QVariantHash hash;
     hash.insert(QStringLiteral("a"), 1);
-    const auto json = to_json(QVariant::fromValue(hash));
-    REQUIRE(json.is_object());
-    REQUIRE(json.at("a") == 1);
+    REQUIRE(to_json(QVariant::fromValue(hash)) == nlohmann::json::parse(R"({"a":1})"));
 }
 
 TEST_CASE("QML ids and positions use -1 for none", "[app][qml]")
