@@ -86,6 +86,9 @@ TEST_CASE("A signature minisign made is taken, with its trusted comment", "[cryp
         crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
     }
     CHECK(key->verify(k_minisign_message, crlf) == "SeventhSlide 9.0.0");
+    // Nor does a last line without its line end.
+    CHECK(key->verify(k_minisign_message, k_minisign_signature.substr(0, k_minisign_signature.size() - 1))
+          == "SeventhSlide 9.0.0");
 }
 
 TEST_CASE("One byte changed in the file, its signature or its trusted comment is refused",
@@ -110,6 +113,7 @@ TEST_CASE("One byte changed in the file, its signature or its trusted comment is
     const std::string whole(k_minisign_signature);
     CHECK_FALSE(key->verify(k_minisign_message, whole.substr(0, whole.rfind('\n', whole.size() - 2) + 1)));
     CHECK_FALSE(key->verify(k_minisign_message, whole + "extra\n"));
+    CHECK_FALSE(key->verify(k_minisign_message, whole + "\n"));
     CHECK_FALSE(key->verify(k_minisign_message, "trusted comment: x\n" + whole.substr(whole.find('\n') + 1)));
     CHECK_FALSE(key->verify(k_minisign_message, ""));
 }
