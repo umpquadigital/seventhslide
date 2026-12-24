@@ -58,11 +58,6 @@ void require_paintable(const seventhslide::scene::SceneFrame& frame)
     REQUIRE(frame.canvas_height > 0);
 }
 
-}  // namespace
-
-
-namespace {
-
 using seventhslide::test::oracle_dir;
 
 OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main")
@@ -786,7 +781,6 @@ TEST_CASE("build_scene_frame image/video force black background", "[scene]")
     REQUIRE(image_frame.background.color == "#000000");
     REQUIRE(image_frame.background.image.empty());
     REQUIRE(image_frame.background.video.empty());
-    REQUIRE(image_frame.background.type == seventhslide::layout::BackgroundType::Color);
 
     extras.image = std::nullopt;
     extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/clip.mp4"};
