@@ -2,7 +2,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "fixture_files.hpp"
 #include "freeform_test_helpers.hpp"
 
 #include <seventhslide/freeform/document.hpp>
@@ -22,6 +21,7 @@ using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
 using seventhslide::test::editor_of;
+using seventhslide::test::load_doc;
 
 namespace {
 
@@ -56,14 +56,6 @@ Document two_outputs()
           {{"output", "LT"},
            {"slides", {slide("l1", "LT one", "#001100"), slide("l2", "LT two", "#002200")}}}}},
     });
-    normalize(doc);
-    return doc;
-}
-
-Document line_control_fortress()
-{
-    auto doc = Document::from_json(seventhslide::test::load_json(
-        seventhslide::test::fixtures_dir("freeform") / "line_control_fortress.json"));
     normalize(doc);
     return doc;
 }
@@ -127,7 +119,7 @@ TEST_CASE("Every output's slide is duplicated after it, with ids of its own",
 TEST_CASE("Under line control a slide is duplicated on its own output, with no lines",
           "[freeform][slide_copy]")
 {
-    auto doc = line_control_fortress();
+    auto doc = load_doc("line_control_fortress.json");
     const auto before = doc;
     REQUIRE(duplicate_slide(doc, 0, "out-main"));
     const auto& main = *find_deck(doc, "out-main");
@@ -185,7 +177,7 @@ TEST_CASE("A duplicated slide keeps its transitions and notes", "[freeform][slid
     }
     SECTION("under line control")
     {
-        auto doc = dressed(line_control_fortress());
+        auto doc = dressed(load_doc("line_control_fortress.json"));
         REQUIRE(duplicate_slide(doc, 0, "out-main"));
         const auto& main = *find_deck(doc, "out-main");
         CHECK(with_ids_of(main.slides[1], main.slides[0]) == main.slides[0]);
@@ -205,7 +197,7 @@ TEST_CASE("A slide either side of the deck is not duplicated", "[freeform][slide
     // alone.
     CHECK_FALSE(duplicate_slide(doc, 0, "out-main"));
     CHECK(doc == before);
-    auto lines = line_control_fortress();
+    auto lines = load_doc("line_control_fortress.json");
     const auto had = lines;
     CHECK_FALSE(duplicate_slide(lines, -1, "out-main"));
     CHECK_FALSE(duplicate_slide(lines, 2, "out-main"));
