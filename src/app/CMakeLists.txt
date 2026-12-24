@@ -194,7 +194,7 @@ set(SEVENTHSLIDE_ICON_ICO "${SEVENTHSLIDE_ICONS_DIR}/seventhslide.ico")
 set(SEVENTHSLIDE_ICON_ICNS "${SEVENTHSLIDE_ICONS_DIR}/seventhslide.icns")
 
 set(SEVENTHSLIDE_APP_EXTRA_SOURCES)
-if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_ICNS}")
+if(APPLE)
     list(APPEND SEVENTHSLIDE_APP_EXTRA_SOURCES "${SEVENTHSLIDE_ICON_ICNS}")
     set_source_files_properties("${SEVENTHSLIDE_ICON_ICNS}"
         PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
@@ -208,36 +208,10 @@ endif()
 # CFBundleIconFile names either way.
 set(SEVENTHSLIDE_ICON_COMPOSER "${SEVENTHSLIDE_ICONS_DIR}/SeventhSlide.icon")
 set(SEVENTHSLIDE_PLIST_ICON_NAME "")
-if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_COMPOSER}/icon.json")
-    set(_ss_actool "")
-    execute_process(COMMAND xcrun --find actool
-        RESULT_VARIABLE _ss_result OUTPUT_VARIABLE _ss_found
-        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(_ss_result EQUAL 0 AND _ss_found)
-        execute_process(COMMAND "${_ss_found}" --version
-            RESULT_VARIABLE _ss_result OUTPUT_VARIABLE _ss_version ERROR_QUIET)
-        # A plist: <key>short-bundle-version</key> <string>26.0</string>.
-        if(_ss_result EQUAL 0 AND _ss_version MATCHES
-                "short-bundle-version</key>[ \t\r\n]*<string>([0-9]+)")
-            if(CMAKE_MATCH_1 LESS 26)
-                message(STATUS "actool ${CMAKE_MATCH_1} cannot compile an Icon "
-                    "Composer document (Xcode 26 can): the app icon is seventhslide.icns alone")
-            else()
-                set(_ss_actool "${_ss_found}")
-            endif()
-        elseif(_ss_result EQUAL 0)
-            # Says no version, but runs: let it try.
-            set(_ss_actool "${_ss_found}")
-        else()
-            message(STATUS "actool does not run (it needs Xcode 26): "
-                "the app icon is seventhslide.icns alone")
-        endif()
-    else()
-        message(STATUS "No actool (it comes with Xcode 26): "
-            "the app icon is seventhslide.icns alone")
-    endif()
-
-    if(_ss_actool)
+if(APPLE)
+    execute_process(COMMAND xcrun actool --version
+        RESULT_VARIABLE _ss_result OUTPUT_QUIET ERROR_QUIET)
+    if(_ss_result EQUAL 0)
         file(GLOB_RECURSE _ss_icon_files CONFIGURE_DEPENDS
             "${SEVENTHSLIDE_ICON_COMPOSER}/*")
         set(_ss_icon_out "${CMAKE_CURRENT_BINARY_DIR}/app_icon")
@@ -248,7 +222,7 @@ if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_COMPOSER}/icon.json")
             OUTPUT "${_ss_icon_out}/Assets.car"
             COMMAND ${CMAKE_COMMAND} -E rm -rf "${_ss_icon_out}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_ss_icon_out}"
-            COMMAND "${_ss_actool}" "${SEVENTHSLIDE_ICON_COMPOSER}"
+            COMMAND xcrun actool "${SEVENTHSLIDE_ICON_COMPOSER}"
                     --compile "${_ss_icon_out}"
                     --app-icon SeventhSlide
                     --platform macosx --target-device mac
@@ -266,7 +240,10 @@ if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_COMPOSER}/icon.json")
         # packaging/macos/Info.plist.in puts this in as it is.
         set(SEVENTHSLIDE_PLIST_ICON_NAME
             "<key>CFBundleIconName</key>\n\t<string>SeventhSlide</string>")
-        message(STATUS "App icon: SeventhSlide.icon, compiled by ${_ss_actool}")
+        message(STATUS "App icon: SeventhSlide.icon, compiled by actool")
+    else()
+        message(STATUS "actool does not run (it comes with Xcode 26): "
+            "the app icon is seventhslide.icns alone")
     endif()
 endif()
 
@@ -303,13 +280,14 @@ target_link_libraries(seventhslide_applib
         # depend on QtQuick only when the module's target itself names it.
         Qt6::Quick
         Qt6::Svg
+    PRIVATE
+        seventhslide_warnings
+        # A video thumbnail's frame (video_frame.cpp).
+        SeventhSlide::ffmpeg
+        seventhslide_qrcodegen
+        # The controls' style, the same on every system (ui_font.cpp).
+        Qt6::QuickControls2
 )
-target_link_libraries(seventhslide_applib PRIVATE seventhslide_warnings)
-# A video thumbnail's frame (video_frame.cpp).
-target_link_libraries(seventhslide_applib PRIVATE SeventhSlide::ffmpeg)
-target_link_libraries(seventhslide_applib PRIVATE seventhslide_qrcodegen)
-# The controls' style, the same on every system (ui_font.cpp).
-target_link_libraries(seventhslide_applib PRIVATE Qt6::QuickControls2)
 # macOS: the Live tab's cameras, listed by AVFoundation (FFmpeg's
 # avfoundation opens them but cannot list them), and the system's quit
 # request answered once the app has quit (mac_quit.hpp).
@@ -422,15 +400,11 @@ qt_add_resources(seventhslide "default_outputs"
 )
 
 # Embed the square PNG so window / taskbar icons work without install.
-if(EXISTS "${SEVENTHSLIDE_ICON_PNG}")
-    qt_add_resources(seventhslide "app_icon"
-        PREFIX "/icons"
-        BASE "${SEVENTHSLIDE_ICONS_DIR}"
-        FILES "${SEVENTHSLIDE_ICON_PNG}"
-    )
-else()
-    message(WARNING "App icon not found at ${SEVENTHSLIDE_ICON_PNG}")
-endif()
+qt_add_resources(seventhslide "app_icon"
+    PREFIX "/icons"
+    BASE "${SEVENTHSLIDE_ICONS_DIR}"
+    FILES "${SEVENTHSLIDE_ICON_PNG}"
+)
 
 # applib and ui pass on what they are built on.
 target_link_libraries(seventhslide
@@ -467,12 +441,8 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_NAME "SeventhSlide"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_ICON_FILE "seventhslide.icns"
     )
-    if(EXISTS "${SEVENTHSLIDE_ICON_ICNS}")
-        set_target_properties(seventhslide PROPERTIES
-            MACOSX_BUNDLE_ICON_FILE "seventhslide.icns"
-        )
-    endif()
 
     # `cmake --build build --target macos_app`: a SeventhSlide.app that runs
     # on a Mac without Homebrew, and a disk image of it, in build/deploy.
