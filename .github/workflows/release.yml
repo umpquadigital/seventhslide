@@ -132,11 +132,10 @@ jobs:
             sudo cat /sys/kernel/security/apparmor/profiles | grep -E '^seventhslide(-webengine)? '
             [ "$(sudo grep -cE '^seventhslide(-webengine)? ' /sys/kernel/security/apparmor/profiles)" = 2 ]
           fi
-          env -u QT_ROOT_DIR -u Qt6_DIR -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
-            seventhslide --server help > /dev/null
+          unset QT_ROOT_DIR Qt6_DIR QT_PLUGIN_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
+          seventhslide --server help > /dev/null
           check=$(mktemp -d)
-          env -u QT_ROOT_DIR -u Qt6_DIR -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
-            -u QT_QPA_PLATFORM SEVENTHSLIDE_DATA_DIR="$check/data" SEVENTHSLIDE_SETTINGS_DIR="$check/settings" \
+          env -u QT_QPA_PLATFORM SEVENTHSLIDE_DATA_DIR="$check/data" SEVENTHSLIDE_SETTINGS_DIR="$check/settings" \
             timeout 180 xvfb-run -a seventhslide --startup-check
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
