@@ -5,6 +5,7 @@
 //
 // Plain C++20 over OpenSSL (no Qt).
 
+#include <atomic>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -20,8 +21,10 @@ namespace seventhslide::crypto {
 [[nodiscard]] std::string sha256_hex(std::string_view bytes);
 
 /// The digest of the file at ``path``, read a piece at a time, as 64
-/// lower-case hex digits; nullopt when it cannot be read.
-[[nodiscard]] std::optional<std::string> sha256_hex_of_file(const std::filesystem::path& path);
+/// lower-case hex digits; nullopt when it cannot be read, or when
+/// ``cancelled``, looked at before each piece, is set.
+[[nodiscard]] std::optional<std::string> sha256_hex_of_file(const std::filesystem::path& path,
+                                                            const std::atomic<bool>* cancelled = nullptr);
 
 /// A ``SHA2-256SUMS`` file, as ``sha256sum`` writes it: file name to
 /// lower-case hex digest. A line that is not 64 hex digits and a name is

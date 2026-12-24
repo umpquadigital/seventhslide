@@ -10,6 +10,7 @@
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 
+#include <atomic>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -44,6 +45,12 @@ TEST_CASE("A file's SHA-256 is read from the file, and a missing file has none",
     CHECK(sha256_hex_of_file(tmp.path / "empty.bin")
           == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     CHECK_FALSE(sha256_hex_of_file(tmp.path / "missing.bin").has_value());
+
+    // Asked to stop: no digest of a part.
+    std::atomic<bool> cancelled = false;
+    CHECK(sha256_hex_of_file(tmp.path / "big.bin", &cancelled) == sha256_hex(big));
+    cancelled = true;
+    CHECK_FALSE(sha256_hex_of_file(tmp.path / "big.bin", &cancelled).has_value());
 }
 
 namespace {
