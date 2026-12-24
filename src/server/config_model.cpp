@@ -1,6 +1,7 @@
 #include "seventhslide/server/config_model.hpp"
 
 #include "commands.hpp"
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/link/sync_node.hpp"
 #include "seventhslide/platform/computer_name.hpp"
 #include "seventhslide/server/command_line.hpp"
@@ -17,6 +18,7 @@ namespace seventhslide::server {
 namespace {
 
 using nlohmann::json;
+using seventhslide::json::strings_or_empty;
 
 /// Long enough for the admin key to be unlocked, and for work on a slow computer.
 constexpr int k_work_ms = 120000;
@@ -48,11 +50,12 @@ std::string role_word(const std::string& role)
     return role == "viewer" ? "viewer" : role == "signage" ? "signage machine" : "editor";
 }
 
-const json* computer_in(const json& lib, const std::string& machine)
+/// The entry of ``lib``'s ``list`` whose ``key`` is ``value``; null for none.
+const json* entry_in(const json& lib, const char* list, const char* key, const std::string& value)
 {
-    for (const auto& c : field(lib, "computers")) {
-        if (c.value("machine", std::string()) == machine) {
-            return &c;
+    for (const auto& entry : field(lib, list)) {
+        if (entry.value(key, std::string()) == value) {
+            return &entry;
         }
     }
     return nullptr;
@@ -105,40 +108,6 @@ std::string recovery_message(const std::string& first_line)
                         "if the admin password is forgotten. The old one no longer works.";
 }
 
-const json* invite_in(const json& lib, const std::string& id)
-{
-    const auto invites = lib.find("invites");
-    if (invites == lib.end()) {
-        return nullptr;
-    }
-    for (const auto& i : *invites) {
-        if (i.value("id", std::string()) == id) {
-            return &i;
-        }
-    }
-    return nullptr;
-}
-
-std::vector<std::string> strings_in(const json& j)
-{
-    std::vector<std::string> out;
-    for (const auto& a : j) {
-        if (a.is_string()) {
-            out.push_back(a.get<std::string>());
-        }
-    }
-    return out;
-}
-
-std::string joined(const std::vector<std::string>& addresses)
-{
-    std::string out;
-    for (const auto& a : addresses) {
-        out += (out.empty() ? "" : ", ") + a;
-    }
-    return out;
-}
-
 /// A form's addresses, apart by commas or spaces, as the server takes them.
 std::vector<std::string> addresses_typed(const std::string& text)
 {
@@ -158,7 +127,7 @@ Form addresses_form(std::string title, std::string intro, const std::vector<std:
     form.title = std::move(title);
     form.intro = std::move(intro);
     form.fields = {{FormField::Kind::Text, "Reach it at", "HOST or HOST:PORT, apart by commas; empty for none",
-                    joined(typed)}};
+                    util::join(typed, ", ")}};
     form.go = "Set Them";
     form.submit = [set = std::move(set)](const std::vector<std::string>& a) {
         try {
@@ -197,7 +166,7 @@ std::vector<ComputerRow> computer_rows(const Snapshot& now, const std::string& u
         out.push_back({c.value("machine", std::string()), {}, c.value("name", std::string()),
                        role == "viewer" && c.value("holds_admin_key", false) ? "Viewer with the admin key"
                                                                               : role_title(role),
-                       describe_computer_state(c), strings_in(c.value("typed_addresses", json::array()))});
+                       describe_computer_state(c), strings_or_empty(c, "typed_addresses")});
     }
     for (const auto& i : lib->value("invites", json::array())) {
         const auto role = i.value("role", std::string());
@@ -205,7 +174,7 @@ std::vector<ComputerRow> computer_rows(const Snapshot& now, const std::string& u
         out.push_back({{}, id, "Invited " + role_word(role) + " " + id.substr(0, 6), role_title(role),
                        "Waiting to join, until " + describe_when(i.value("expires", std::string())) + ". Made by "
                            + i.value("made_by", std::string()),
-                       strings_in(i.value("addresses", json::array()))});
+                       strings_or_empty(i, "addresses")});
     }
     return out;
 }
@@ -224,9 +193,7 @@ SettingsFields settings_fields(const Snapshot& now)
         out.name = it != now.settings.end() ? it->value("computer_name", std::string())
                                             : platform::computer_name();
     }
-    for (const auto& a : field(saved, "addresses")) {
-        out.addresses += (out.addresses.empty() ? "" : ", ") + a.get<std::string>();
-    }
+    out.addresses = util::join(strings_or_empty(saved, "addresses"), ", ");
     if (const auto& port = field(saved, "port"); port.is_number_integer()) {
         out.port = std::to_string(port.get<std::int64_t>());
     }
@@ -534,7 +501,7 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
 {
     std::vector<Action> out;
     const auto* lib = library_in(now, uid);
-    const auto* computer = lib != nullptr ? computer_in(*lib, machine) : nullptr;
+    const auto* computer = lib != nullptr ? entry_in(*lib, "computers", "machine", machine) : nullptr;
     if (computer == nullptr || computer->value("this_computer", false)) {
         return out;
     }
@@ -543,17 +510,17 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
         return json{{"command", "admin"}, {"library", uid}, {"action", action}, {"computer", machine}};
     };
 
-    const auto own = strings_in(computer->value("addresses", json::array()));
+    const auto own = strings_or_empty(*computer, "addresses");
     auto address = addresses_form(
         "Addresses",
         "Where this server reaches " + name + " before the addresses it gave"
-            + (own.empty() ? std::string(" (it gave none)") : " (" + joined(own) + ")")
+            + (own.empty() ? std::string(" (it gave none)") : " (" + util::join(own, ", ") + ")")
             + ", when those changed and this server did not hear. On this server alone. Its key is still checked there.",
-        strings_in(computer->value("typed_addresses", json::array())),
+        strings_or_empty(*computer, "typed_addresses"),
         [this, uid, machine, name](std::vector<std::string> addresses) {
             return done_by({{"command", "address"}, {"library", uid}, {"computer", machine}, {"addresses", addresses}},
                            [name](const json& reply) {
-                               const auto where = joined(strings_in(reply.value("addresses", json::array())));
+                               const auto where = util::join(strings_or_empty(reply, "addresses"), ", ");
                                return told(where.empty() ? name + " is reached at the addresses it gave."
                                                          : name + " is reached at " + where + " before any it gave.");
                            });
@@ -621,7 +588,7 @@ std::vector<Action> ConfigModel::invite_actions(const Snapshot& now, const std::
 {
     std::vector<Action> out;
     const auto* lib = library_in(now, uid);
-    const auto* waiting = lib != nullptr ? invite_in(*lib, invite) : nullptr;
+    const auto* waiting = lib != nullptr ? entry_in(*lib, "invites", "id", invite) : nullptr;
     if (waiting == nullptr) {
         return out;
     }
@@ -630,11 +597,11 @@ std::vector<Action> ConfigModel::invite_actions(const Snapshot& now, const std::
         "Where the computer this invite is for can be found, when it can reach no computer of the library: this "
         "server reaches out to it there with the invite until it comes. It gets in only by proving it holds the "
         "invite, and anything else there gets nothing.",
-        strings_in(waiting->value("addresses", json::array())),
+        strings_or_empty(*waiting, "addresses"),
         [this, uid, invite](std::vector<std::string> addresses) {
             return done_by({{"command", "address"}, {"library", uid}, {"computer", invite}, {"addresses", addresses}},
                            [](const json& reply) {
-                               const auto where = joined(strings_in(reply.value("addresses", json::array())));
+                               const auto where = util::join(strings_or_empty(reply, "addresses"), ", ");
                                return told(where.empty() ? "Its computer is waited for, not reached out to."
                                                          : "Its computer is reached out to at " + where + ".");
                            });

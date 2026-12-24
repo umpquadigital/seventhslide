@@ -17,6 +17,7 @@
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 #include "seventhslide/util/error_text.hpp"
+#include "seventhslide/util/strings.hpp"
 #include "seventhslide/version.hpp"
 
 #include <QCoreApplication>
@@ -123,10 +124,7 @@ std::string lacking_for_server(bool sqlite, bool tls, const std::vector<std::str
     if (sqlite && tls) {
         return {};
     }
-    std::string folders;
-    for (const auto& folder : plugin_folders) {
-        folders += (folders.empty() ? "" : ", ") + folder;
-    }
+    const auto folders = util::join(plugin_folders, ", ");
     return std::string("This SeventhSlide cannot run as a server: Qt has ")
            + (sqlite ? "no TLS (the tls plugin, and OpenSSL)"
               : tls  ? "no SQLite driver (the sqldrivers plugin)"
