@@ -239,9 +239,8 @@ TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regre
     // One group covering the line.
     REQUIRE_FALSE(result.groups.empty());
 
-    seventhslide::scene::SceneFrameRequest req{
-        rt, seventhslide::scene::SceneMode::Song, 1920, 1080, 0, {}, &measurer};
-    auto frame = seventhslide::scene::build_scene_frame(req);
+    const auto frame = seventhslide::scene::build_scene_frame(
+        {rt, seventhslide::scene::SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() > 1);
 }
