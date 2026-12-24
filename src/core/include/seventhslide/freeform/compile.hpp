@@ -137,8 +137,6 @@ struct LinkedEdit {
     std::vector<std::size_t> lengths;
     std::vector<std::size_t> spaces_before;
     std::vector<std::vector<layout::ChordMark>> chords;
-
-    [[nodiscard]] bool operator==(const LinkedEdit&) const noexcept = default;
 };
 
 /// ``obj`` (a cue-linked text box) on ``slide_index`` as its editor shows it:
@@ -188,7 +186,6 @@ private:
         bool line_control = false;
         std::vector<Cue> cues;
         std::string output_id;
-        geom::CanvasSize canvas;
         std::vector<int> line_to_slide;
         std::vector<CueFlow> cue_flow;
         bool hide_verse_refs = false;

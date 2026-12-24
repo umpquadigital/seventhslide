@@ -4,10 +4,10 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/freeform/tokens.hpp"
+#include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
-#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/hash.hpp"
 
@@ -69,12 +69,6 @@ struct LineFlags {
             obj.upcoming_underline.value_or(obj.underline)};
 }
 
-[[nodiscard]] model::RichLine line_from_markup(std::string_view line, LineFlags flags)
-{
-    return layout::styled_line(model::parse_inline_markup(line), flags.bold, flags.italic,
-                               flags.underline);
-}
-
 void append_markup_lines(std::vector<model::RichLine>& out, std::string_view text,
                          LineFlags flags, const std::map<std::string, std::string>& values)
 {
@@ -110,9 +104,7 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
 
 [[nodiscard]] CueSpan span_for_slide(const Document& doc, const Deck& deck, int slide_index)
 {
-    CueSpan empty;
-    empty.slide_index = slide_index;
-    return span_of(doc, deck, slide_index).value_or(empty);
+    return span_of(doc, deck, slide_index).value_or(CueSpan{});
 }
 
 /// A linked box's lines for ``cue``: the box's overlay of it, or the cue as it
@@ -130,11 +122,12 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
         return lines;
     }
     if (chords) {
-        markup = with_cue_chords(deck, markup, cue);
+        markup = layout::put_chord_marks(markup, cue_display_chords(deck, cue));
     }
-    append_markup_lines(lines, markup, line_flags(obj, upcoming), values);
+    const auto flags = line_flags(obj, upcoming);
+    append_markup_lines(lines, markup, flags, values);
     if (lines.empty()) {
-        lines.push_back(line_from_markup("", line_flags(obj, upcoming)));
+        lines.push_back(layout::styled_line({}, flags.bold, flags.italic, flags.underline));
     }
     for (auto& ol : lines) {
         // Chord rows have a fixed height, whatever size a word of them asks for.
@@ -188,7 +181,8 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
 /// cues after them that fit, measured with ``fit``. With no ``fit``, the
 /// slide's own cues alone (a preview key holds the rest by ``upcoming_keys``).
 /// ``last_shown``, when given, is set to the last cue the box shows (the
-/// slide's last, or the last follow cue that fit); -1 for none.
+/// slide's last, or the last follow cue that fit) and left as it is for none,
+/// so the caller starts it at -1.
 [[nodiscard]] layout::OverlayBox linked_text_box(const Document& doc, const Deck& deck,
                                                  int slide_index, const Object& obj,
                                                  const std::map<std::string, std::string>& values,
@@ -203,16 +197,13 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     if (fills_with_upcoming(doc, obj)) {
         box.paragraph.grow_to_fit = false;
     }
-    if (last_shown) {
-        *last_shown = -1;
-    }
     const auto span = span_for_slide(doc, deck, slide_index);
     if (span.last_cue < span.first_cue) {
         return box;
     }
     const int cues = static_cast<int>(doc.cues.size());
     if (last_shown) {
-        *last_shown = std::min(span.last_cue, cues - 1);
+        *last_shown = span.last_cue;
     }
 
     // The lines of cue ``first`` and of those up to ``last`` that run on from
@@ -254,27 +245,23 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     };
 
     // The slide's own cues always show.
-    const int last_own = std::min(span.last_cue, cues - 1);
-    for (int c = std::max(0, span.first_cue), end = c; c <= last_own; c = end + 1) {
+    for (int c = span.first_cue, end = c; c <= span.last_cue; c = end + 1) {
         const int gap = gap_above(doc.cues[static_cast<std::size_t>(c)]);
-        add_lines(cue_lines(c, last_own, false, end), gap);
+        add_lines(cue_lines(c, span.last_cue, false, end), gap);
     }
-    if (!obj.show_upcoming) {
+    if (!obj.show_upcoming || fit == nullptr) {
         return box;
     }
 
     // Then the cues after them while they fit, measured as paint lays them out
     // (sizes and fonts in the markup included). A box's height is its lines'
     // heights plus the gaps between them, so each cue is measured on its own.
-    if (fit == nullptr) {
-        return box;
-    }
     layout::ITextMeasurer& measurer = *fit;
     const double box_h =
         std::max(0.0, box.h - box.paragraph.margins.top - box.paragraph.margins.bottom);
     const double gap = layout::overlay_line_gap_px(box);
     double used = layout::lay_out_overlay(box, measurer).height;
-    for (int c = std::max(0, span.last_cue + 1), end = c; c < cues; c = end + 1) {
+    for (int c = span.last_cue + 1, end = c; c < cues; c = end + 1) {
         auto lines = cue_lines(c, cues - 1, true, end);
         if (lines.empty()) {
             if (last_shown) {
@@ -487,10 +474,8 @@ struct SlideCompile {
             max_ms = std::max(max_ms, obj.transition.duration_ms);
         }
     }
-    if (max_ms <= 0) {
-        return {};
-    }
-    return {model::TransitionType::Fade, max_ms};
+    return max_ms > 0 ? model::Transition{model::TransitionType::Fade, max_ms}
+                      : model::Transition{};
 }
 
 } // namespace
@@ -534,31 +519,26 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
         return out;
     }
     const auto span = span_for_slide(doc, deck, slide_index);
-    const int cues = static_cast<int>(doc.cues.size());
-    if (span.last_cue < span.first_cue || span.first_cue >= cues) {
+    if (span.last_cue < span.first_cue) {
         return out;
     }
     int last_shown = -1;
     (void)linked_text_box(doc, deck, slide_index, obj,
                           slide_values(doc, deck, slide_index, token_values(doc)), &measurer,
                           &last_shown);
-    out.first_cue = std::max(0, span.first_cue);
-    const int last_own = std::min(span.last_cue, cues - 1);
-    out.owned = last_own - out.first_cue + 1;
-    out.upcoming = std::max(0, last_shown - last_own);
+    out.first_cue = span.first_cue;
+    out.owned = span.last_cue - span.first_cue + 1;
+    out.upcoming = last_shown - span.last_cue;
 
     // One line where the box paints one: only a slide's own cues, and only its
     // follow cues, run on from each other.
     std::vector<model::RichLine> lines;
     bool spaced = false;
-    for (int c = out.first_cue; c <= last_own + out.upcoming; ++c) {
+    for (int c = span.first_cue; c <= last_shown; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
-        const bool upcoming = c > last_own;
+        const bool upcoming = c > span.last_cue;
         auto cue_lines = model::parse_markup_lines(upcoming ? box_cue_markup(deck, obj, cue)
                                                             : effective_cue_markup(deck, obj, cue));
-        if (cue_lines.empty()) {
-            cue_lines.emplace_back();
-        }
         if (upcoming) {
             for (auto& line : cue_lines) {
                 apply_upcoming_style(line, obj);
@@ -572,7 +552,7 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
         out.chords.push_back(cue_display_chords(deck, cue));
 
         bool space = false;
-        if (c != out.first_cue && c != last_own + 1 && continues_line(deck, cue, spaced)) {
+        if (c != span.first_cue && c != span.last_cue + 1 && continues_line(deck, cue, spaced)) {
             if (plain.empty()) {
                 out.spaces_before.push_back(0);
                 continue;
@@ -643,15 +623,7 @@ CompiledPlayback compile(const Document& doc,
         }
         CompiledDeck cd;
         cd.output_id = deck.output_id;
-        if (working.line_control) {
-            cd.line_to_slide = deck.line_to_slide;
-            if (static_cast<int>(cd.line_to_slide.size()) != static_cast<int>(working.cues.size())) {
-                cd.line_to_slide.resize(working.cues.size(),
-                                        std::max(0, deck.slide_count() - 1));
-            }
-        } else {
-            cd.line_to_slide = identity_map(deck.slide_count());
-        }
+        cd.line_to_slide = deck.line_to_slide;
         cd.slides.reserve(deck.slides.size());
         for (const auto& slide : deck.slides) {
             CompiledSlide cs;
@@ -671,10 +643,20 @@ CompiledPlayback compile(const Document& doc,
                 .copies_left = copies_left,
                 .measurer = measure,
             };
+            // What its builds are for: only what paints on its own (an
+            // indicator joins its words; an empty box is dropped), so no
+            // click goes by with nothing to show for it.
+            std::vector<ObjectAnimations> animated;
+            animated.reserve(slide.objects.size());
             for (const auto& obj : slide.objects) {
                 auto compiled = compile_object(obj, at);
                 if (!compiled.paints() && !compiled.indicator) {
                     continue;
+                }
+                if (!compiled.indicator) {
+                    animated.push_back({obj.id, obj.animations,
+                                        obj.type == ObjectType::Video
+                                            && obj.video.start == canvas::VideoStart::OnClick});
                 }
                 cs.objects.push_back(std::move(compiled));
             }
@@ -688,24 +670,6 @@ CompiledPlayback compile(const Document& doc,
                 }
             }
             cs.transition = slide.transition ? *slide.transition : content_clock(cs.objects);
-            // Its builds, step by step: only for what paints on its own (an
-            // indicator joins its words; an empty box is dropped), so no
-            // click goes by with nothing to show for it.
-            std::set<std::string> painted;
-            for (const auto& co : cs.objects) {
-                if (!co.indicator && co.paints()) {
-                    painted.insert(co.id);
-                }
-            }
-            std::vector<ObjectAnimations> animated;
-            animated.reserve(slide.objects.size());
-            for (const auto& obj : slide.objects) {
-                if (painted.contains(obj.id)) {
-                    animated.push_back({obj.id, obj.animations,
-                                        obj.type == ObjectType::Video
-                                            && obj.video.start == canvas::VideoStart::OnClick});
-                }
-            }
             cs.steps = plan_steps(animated);
             cd.slides.push_back(std::move(cs));
         }
@@ -740,10 +704,6 @@ namespace {
                                            const std::map<std::string, std::string>& fields,
                                            const std::vector<std::string>& upcoming)
 {
-    if (slide_index < 0 || slide_index >= deck.slide_count()) {
-        return {};
-    }
-
     nlohmann::json j;
     const auto& slide = deck.slides[static_cast<std::size_t>(slide_index)];
     const bool names_section = std::ranges::any_of(
@@ -762,9 +722,8 @@ namespace {
             if (obj.cue_linked && doc.line_control) {
                 const auto box = linked_text_box(doc, deck, slide_index, obj, values, nullptr);
                 item["text"] = model::format_markup_lines(box.lines);
-                if (obj.show_upcoming && !upcoming.empty()) {
-                    const auto after = std::clamp(span_for_slide(doc, deck, slide_index).last_cue + 1,
-                                                  0, static_cast<int>(upcoming.size()) - 1);
+                if (obj.show_upcoming) {
+                    const int after = span_for_slide(doc, deck, slide_index).last_cue + 1;
                     item["upcoming"] = upcoming[static_cast<std::size_t>(after)];
                 }
                 // The room between its lines shows in the preview, not in its text.
@@ -807,10 +766,7 @@ namespace {
 
 std::string slide_preview_key(const Document& doc, const Deck& deck, int slide_index)
 {
-    if (slide_index < 0 || slide_index >= deck.slide_count()) {
-        return {};
-    }
-    return preview_key_with(doc, deck, slide_index, token_values(doc), upcoming_keys(doc, deck));
+    return SlidePreviewKeys{}.key(doc, deck, slide_index);
 }
 
 void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
@@ -820,7 +776,6 @@ void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
         .line_control = doc.line_control,
         .cues = doc.cues,
         .output_id = deck.output_id,
-        .canvas = deck.canvas,
         .line_to_slide = deck.line_to_slide,
         .cue_flow = deck.cue_flow,
         .hide_verse_refs = deck.hide_verse_refs,
@@ -882,20 +837,12 @@ std::string SlidePreviewKeys::key(const Document& doc, const Deck& deck, int sli
 
 std::optional<LibraryThumbRef> library_thumb_ref(const Document& doc)
 {
-    const Deck* deck = nullptr;
-    for (const auto& candidate : doc.decks) {
-        if (candidate.slide_count() > 0) {
-            deck = &candidate;
-            break;
-        }
-    }
-    if (deck == nullptr) {
+    const auto deck =
+        std::ranges::find_if(doc.decks, [](const Deck& d) { return !d.slides.empty(); });
+    if (deck == doc.decks.end()) {
         return std::nullopt;
     }
-    LibraryThumbRef ref;
-    ref.output_id = deck->output_id;
-    ref.preview_key = slide_preview_key(doc, *deck, 0);
-    return ref;
+    return LibraryThumbRef{deck->output_id, slide_preview_key(doc, *deck, 0)};
 }
 
 } // namespace seventhslide::freeform

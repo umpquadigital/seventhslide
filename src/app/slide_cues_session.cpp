@@ -14,7 +14,6 @@
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/verse_ref.hpp>
 
-#include <algorithm>
 #include <utility>
 
 namespace seventhslide::app {
@@ -178,7 +177,7 @@ QString SlideCuesSession::setLinkedEdit(const QString& markup, int upcoming,
     const auto& doc = editor.document();
     int first_cue = -1;
     if (const auto span = freeform::span_of(doc, *deck, editor.slide_index())) {
-        first_cue = std::max(0, span->first_cue);
+        first_cue = span->first_cue;
     }
     std::vector<std::vector<layout::ChordMark>> chords;
     for (qsizetype i = 0; i < cues.size() && first_cue >= 0; ++i) {

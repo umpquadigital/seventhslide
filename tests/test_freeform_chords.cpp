@@ -5,6 +5,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
+#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -124,9 +125,9 @@ TEST_CASE("A box's styling still fits a cue whose chords change", "[freeform][ch
     doc.cues[0].text = "[C]Amazing [G]grace";
     seventhslide::freeform::carry_cue_overlays(doc, before, doc.cues[0]);
     CHECK(obj.cue_overlays.at("c1") == "<b>Amazing</b> grace");
-    CHECK(seventhslide::freeform::with_cue_chords(
-              deck, seventhslide::freeform::effective_cue_markup(deck, obj, doc.cues[0]),
-              doc.cues[0])
+    CHECK(seventhslide::layout::put_chord_marks(
+              seventhslide::freeform::effective_cue_markup(deck, obj, doc.cues[0]),
+              seventhslide::freeform::cue_display_chords(deck, doc.cues[0]))
           == "<b>[C]Amazing</b> [G]grace");
 }
 

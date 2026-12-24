@@ -397,7 +397,6 @@ std::optional<CueSpan> span_of(const Document& doc, const Deck& deck, int slide_
     }
     const int cues = static_cast<int>(doc.cues.size());
     CueSpan span;
-    span.slide_index = slide_index;
     span.first_cue = cues;
     span.last_cue = -1;
     if (!doc.line_control) {
