@@ -6,7 +6,6 @@
 #include "function_image_provider.hpp"
 #include "gui_thread.hpp"
 #include "icon_image_provider.hpp"
-#include "media_controller.hpp"
 #include "media_thumb_provider.hpp"
 #include "output_preview_controller.hpp"
 #include "requested_size.hpp"
@@ -156,11 +155,7 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
             output_placeholder()));
     engine.addImageProvider(
         QStringLiteral("mediathumb"),
-        new MediaThumbProvider(
-            [&session](const QString& subdir, const QString& filename) {
-                return session.media()->resolve_media_path(subdir, filename);
-            },
-            [&session]() { return session.open_library().media_root_any_thread(); }));
+        new MediaThumbProvider(session.open_library()));
     // UI glyph set. Provider-backed (not data: URLs) so recoloured icons load
     // synchronously and never blank for a frame - see IconImageProvider.
     engine.addImageProvider(

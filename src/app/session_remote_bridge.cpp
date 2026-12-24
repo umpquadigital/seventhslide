@@ -7,7 +7,6 @@
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "live_library_controller.hpp"
-#include "media_controller.hpp"
 #include "media_thumb_provider.hpp"
 #include "output_preview_controller.hpp"
 #include "preview_job.hpp"
@@ -207,11 +206,7 @@ SideKeys side_keys(const session::StackRuntime* st)
 
 SessionRemoteBridge::SessionRemoteBridge(SessionFacade& facade) noexcept
     : facade_(facade)
-    , media_thumbs_(std::make_unique<MediaThumbProvider>(
-          [&facade](const QString& subdir, const QString& filename) {
-              return facade.media()->resolve_media_path(subdir, filename);
-          },
-          [&facade]() { return facade.open_library().media_root_any_thread(); }))
+    , media_thumbs_(std::make_unique<MediaThumbProvider>(facade.open_library()))
 {
 }
 

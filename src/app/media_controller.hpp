@@ -199,11 +199,6 @@ public:
         return arrivals_.on_its_way(path);
     }
 
-    /// Resolve ``images|videos`` + basename under the media folder. Safe from
-    /// any thread: the thumb provider calls it on Qt's pixmap reader.
-    [[nodiscard]] std::filesystem::path resolve_media_path(const QString& subdir,
-                                                         const QString& filename) const;
-
     /// The file name patterns ``kind`` imports, for a file dialog filter:
     /// ``"*.mp3 *.wav ..."``.
     Q_INVOKABLE QString mediaFilePatterns(seventhslide::app::MediaKindQml::Kind kind) const;

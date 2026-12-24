@@ -19,11 +19,13 @@
 #include "function_image_provider.hpp"
 #include "media_thumb_cache.hpp"
 #include "media_thumb_provider.hpp"
+#include "open_library.hpp"
 #include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
 #include "video_frame.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
+#include <seventhslide/freeform/own_media.hpp>
 
 #include <QColor>
 #include <QImage>
@@ -288,11 +290,9 @@ TEST_CASE("A library image has larger tiers, made only when asked for", "[app][t
         CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
     }
 
-    MediaThumbProvider provider(
-        [&](const QString&, const QString& name) {
-            return root / "images" / name.toStdString();
-        },
-        [&] { return root; });
+    OpenLibrary library;
+    library.set_media_root(root);
+    MediaThumbProvider provider(library);
     const auto drawn = [&](const QString& id, const QSize& asked) {
         QSize size;
         return provider.requestImage(id, &size, asked).size();
@@ -309,6 +309,56 @@ TEST_CASE("A library image has larger tiers, made only when asked for", "[app][t
     remove_thumbs(root, MediaKind::Image, "wide.png");
     for (const int tier : k_image_large_tiers) {
         CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
+    }
+}
+
+TEST_CASE("The media thumb provider finds a file by the name its address holds", "[app][thumbs]")
+{
+    const TempDir tmp;
+    const fs::path root = tmp.path / "media";
+    OpenLibrary library;
+    library.set_media_root(root);
+    MediaThumbProvider provider(library);
+    const auto drawn = [&](const QString& id) {
+        QSize size;
+        return provider.requestImage(id, &size, QSize(100, 100)).size();
+    };
+    const auto encoded = [](const std::string& name) {
+        return QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(name)));
+    };
+
+    SECTION("whatever characters it has, its folder written in any case")
+    {
+        const std::string name = "50% off, really #1.png";
+        write_source_image(root / "images", name, 60, 40);
+        CHECK(drawn(QStringLiteral("images/") + encoded(name)) == QSize(60, 40));
+        CHECK(drawn(QStringLiteral("Images/") + encoded(name) + QStringLiteral("?v=1")) == QSize(60, 40));
+    }
+
+    SECTION("a Freeform's own file by its URL")
+    {
+        const seventhslide::freeform::OwnMedia own{.owner = "0123abcd", .name = "lake.png"};
+        const auto path = seventhslide::freeform::own_media_path(root, own);
+        write_source_image(path.parent_path(), own.name, 60, 40);
+        write_source_image(root / "images", own.name, 30, 30);
+        CHECK(drawn(QStringLiteral("images/") + encoded(seventhslide::freeform::own_media_url(own)))
+              == QSize(60, 40));
+    }
+
+    SECTION("another library's file of the same name, asked for by its own query")
+    {
+        write_source_image(root / "images", "a.png", 60, 40);
+        CHECK(drawn(QStringLiteral("images/a.png?v=1")) == QSize(60, 40));
+        const fs::path other = tmp.path / "other";
+        write_source_image(other / "images", "a.png", 30, 30);
+        library.set_media_root(other);
+        CHECK(drawn(QStringLiteral("images/a.png?v=2")) == QSize(30, 30));
+    }
+
+    SECTION("and nothing for an address with no folder")
+    {
+        CHECK(drawn(QStringLiteral("a.png")).isEmpty());
+        CHECK(drawn(QStringLiteral("images/")).isEmpty());
     }
 }
 

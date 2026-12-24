@@ -142,7 +142,7 @@ TEST_CASE("A picture brought into a Freeform item is its own, not the library's"
           == QStringLiteral("Sunrise over the lake.png"));
     CHECK_FALSE(facade.media()->mediaFileUrl(MediaKindQml::Image, qurl).isEmpty());
     CHECK(facade.media()->mediaThumbUrl(MediaKindQml::Image, qurl).startsWith(QStringLiteral("image://mediathumb/")));
-    CHECK(facade.media()->resolve_media_path(QStringLiteral("images"), qurl)
+    CHECK(facade.open_library().resolve_media_path("images", url)
           == ff::own_media_path(facade.media_root(), *own));
 
     // Saved, it stays with the item.

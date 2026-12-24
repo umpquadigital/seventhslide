@@ -7,12 +7,11 @@
 
 #include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"
+#include "open_library.hpp"
 
 #include <QImage>
-#include <QString>
 
 #include <filesystem>
-#include <functional>
 
 namespace seventhslide::app {
 
@@ -22,12 +21,9 @@ namespace seventhslide::app {
  */
 class MediaThumbProvider final : public FunctionImageProvider {
 public:
-    using ResolveFn = std::function<std::filesystem::path(const QString& subdir,
-                                                          const QString& filename)>;
-    using MediaDirFn = std::function<std::filesystem::path()>;
-
-    /// A thumb that cannot be made is a null image: a tile shows its glyph.
-    MediaThumbProvider(ResolveFn resolve, MediaDirFn media_dir);
+    /// Of the files of ``library``, whose media folder any thread can read. A
+    /// thumb that cannot be made is a null image: a tile shows its glyph.
+    explicit MediaThumbProvider(const OpenLibrary& library);
 
 private:
     /// The thumb ``request`` names (``images/<name>``, ``videos/<name>``), at
@@ -36,8 +32,7 @@ private:
     /// ``path`` decoded to fit in ``box``, never enlarged.
     [[nodiscard]] QImage load_scaled(const std::filesystem::path& path, const QSize& box) const;
 
-    ResolveFn resolve_;
-    MediaDirFn media_dir_;
+    const OpenLibrary& library_;
     ImageLruCache cache_{160};
 };
 

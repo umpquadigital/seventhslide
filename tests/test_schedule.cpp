@@ -7,7 +7,6 @@
 
 #include "bible_library_controller.hpp"
 #include "freeform_library_controller.hpp"
-#include "media_controller.hpp"
 #include "programs_controller.hpp"
 #include "schedule_controller.hpp"
 #include "signage_time.hpp"
@@ -449,7 +448,7 @@ TEST_CASE("A schedule's entries follow the files they name as they go and come b
     const auto problem = [&] { return t.said(entries[1].id).value(QStringLiteral("problem")).toString(); };
     CHECK(problem().isEmpty());
 
-    const auto file = t.facade.media()->resolve_media_path(QStringLiteral("images"), QStringLiteral("forest.png"));
+    const auto file = t.facade.open_library().resolve_media_path("images", "forest.png");
     std::filesystem::rename(file, t.dir.path / "away.png");
     t.facade.files_changed();
     ProgramOpen::settle();
