@@ -98,9 +98,7 @@ QString why_not_written(const media::ConvertChoice& choice, const media::MediaPr
     if (error.find("Requested output format '") != std::string::npos) {
         return ConvertController::tr("The ffmpeg on this computer cannot write %1 files. "
                                      "Choose another format.")
-            .arg(std::visit(
-                [](const auto& c) { return QString::fromUtf8(media::format_label(c.format)); },
-                choice));
+            .arg(QString::fromStdString(media::format_display_name(media::extension_of(choice))));
     }
     // The AV1 encoder says what it is doing there too, whatever ffmpeg is
     // told to log.

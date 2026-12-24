@@ -33,6 +33,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -642,7 +643,7 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK(ConvertText::codecLabel(QStringLiteral("h265")) == QStringLiteral("H.265 (HEVC)"));
     CHECK(ConvertText::codecLabel(QStringLiteral("pcm")) == QStringLiteral("PCM, uncompressed"));
     CHECK(ConvertText::codecLabel(QStringLiteral("copy")) == QStringLiteral("Keep as is"));
-    CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("wmv3"));
+    CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("WMV3"));
     const QVariantList options = ConvertText::codecOptions(
         {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("vp9")},
         QStringLiteral("av1"));
@@ -654,7 +655,14 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
     CHECK(ConvertText::codecOptions({QStringLiteral("auto")}, QStringLiteral("auto"))
               .front().toMap().value(QStringLiteral("label")).toString()
           == QStringLiteral("Automatic"));
-    // Every codec a menu can list has a name of its own.
+    // Every codec a menu can list, by the name it has there.
+    const std::map<std::string, std::string> labels = {
+        {"auto", "Automatic"},     {"copy", "Keep as is"}, {"h264", "H.264"},
+        {"h265", "H.265 (HEVC)"},  {"vp9", "VP9"},         {"av1", "AV1"},
+        {"prores", "ProRes"},      {"aac", "AAC"},         {"mp3", "MP3"},
+        {"opus", "Opus"},          {"vorbis", "Vorbis"},   {"flac", "FLAC"},
+        {"pcm", "PCM, uncompressed"}, {"alac", "ALAC, lossless"},
+    };
     for (const QString& format : {QStringLiteral("mp4"), QStringLiteral("webm"),
                                   QStringLiteral("mov"), QStringLiteral("mkv"),
                                   QStringLiteral("mp3"), QStringLiteral("m4a"),
@@ -662,7 +670,8 @@ TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
                                   QStringLiteral("ogg")}) {
         for (const QString& key : ConvertText::videoCodecs(format) + ConvertText::audioCodecs(format)) {
             INFO(key.toStdString());
-            CHECK(ConvertText::codecLabel(key) != key);
+            REQUIRE(labels.contains(key.toStdString()));
+            CHECK(ConvertText::codecLabel(key).toStdString() == labels.at(key.toStdString()));
         }
     }
 }
