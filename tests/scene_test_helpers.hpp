@@ -2,8 +2,8 @@
 
 // What the slide, scene and session tests share: the outputs the oracle
 // files describe, what a build starts from, the text a frame paints for one
-// element, a measurer that counts characters, and a song item pinned to a
-// stack. The fixtures themselves are fixture_files.hpp's.
+// element, a measurer that counts characters, the designer's sample song, and
+// a song item pinned to a stack. The fixtures themselves are fixture_files.hpp's.
 
 #include "fixture_files.hpp"
 
@@ -26,6 +26,16 @@
 #include <vector>
 
 namespace seventhslide::test {
+
+/// The song the theme designer draws a text theme with, chords and all.
+inline constexpr const char* k_sample_song_lyrics =
+    "---[Verse:1]---\n"
+    "[G]Soon the heavens will [C]open [G]wide,\n"
+    "Christ will [D]come to claim His [G]bride.\n"
+    "All the [C]universe will [G]sing,\n"
+    "Halle[Em]lujah! [D]Christ is [G]King!\n"
+    "We have this hope, this faith and God's great love.\n"
+    "We are united in Christ.\n";
 
 /// The output one of the oracle files describes: its name, canvas and look.
 [[nodiscard]] inline model::OutputConfig oc_from_oracle(const nlohmann::json& o)

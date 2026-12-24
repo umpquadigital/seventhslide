@@ -583,16 +583,10 @@ TEST_CASE("theme draft song rows are the audience frame's rows", "[theme][draft_
         draft_frame(style, "song", 1920, 1080, "preview", &measurer);
     REQUIRE(frame.text.has_value());
 
-    constexpr std::string_view lyrics = "---[Verse:1]---\n"
-                                        "[G]Soon the heavens will [C]open [G]wide,\n"
-                                        "Christ will [D]come to claim His [G]bride.\n"
-                                        "All the [C]universe will [G]sing,\n"
-                                        "Halle[Em]lujah! [D]Christ is [G]King!\n"
-                                        "We have this hope, this faith and God's great love.\n"
-                                        "We are united in Christ.\n";
     // The draft resolved the way the preview resolves it.
     const auto theme = seventhslide::theme::resolve_styles(th::flat_style(style), style, {1920, 1080});
-    const auto layout = seventhslide::build::compute_song_layout(theme, measurer, lyrics, "v1");
+    const auto layout = seventhslide::build::compute_song_layout(
+        theme, measurer, seventhslide::test::k_sample_song_lyrics, "v1");
     auto expected = seventhslide::scene::build_song_slide_text(layout, theme, 0, &measurer);
     REQUIRE_FALSE(expected.lines.empty());
     // A built frame's lines carry their metrics.

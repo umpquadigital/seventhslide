@@ -33,10 +33,11 @@
 using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::ChordItemKind;
 using seventhslide::music::Spelling;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneTextContent;
+using seventhslide::test::chord_names;
+using seventhslide::test::chord_names_of;
 using seventhslide::test::resolved_from_flat;
 
 namespace {
@@ -45,10 +46,10 @@ constexpr const char* k_long_line =
     "---[Verse:1]---\n"
     "[G]Amazing [D]grace how [C]sweet the [G]sound that [D]saved a wretch like [G]me\n";
 
-[[nodiscard]] nlohmann::json chord_look(int width, int height)
+[[nodiscard]] nlohmann::json chord_look(int width, int height, bool show_chords = true)
 {
     return {{"font_family", "X"}, {"font_size", 40},  {"width_px", width},
-            {"height_px", height}, {"show_chords", true}, {"balance_wrapped_lines", false}};
+            {"height_px", height}, {"show_chords", show_chords}, {"balance_wrapped_lines", false}};
 }
 
 /// The first slide that is not a title, as the audience frame builds and
@@ -67,18 +68,6 @@ constexpr const char* k_long_line =
     return text;
 }
 
-/// The chords ``line`` draws, in order, a space apart.
-[[nodiscard]] std::string drawn_chords(const LayoutLine& line)
-{
-    std::string out;
-    for (const auto& item : line.chords.items) {
-        if (item.kind == ChordItemKind::Cell && item.cell.chord) {
-            out += (out.empty() ? "" : " ") + *item.cell.chord;
-        }
-    }
-    return out;
-}
-
 [[nodiscard]] double painted_height(const SceneTextContent& text)
 {
     double total = 0.0;
@@ -86,19 +75,6 @@ constexpr const char* k_long_line =
         total += line.margin_top_px + line.metrics->height;
     }
     return total;
-}
-
-using seventhslide::test::chord_names;
-
-[[nodiscard]] std::vector<std::string> chord_names(const SceneTextContent& text)
-{
-    std::vector<std::string> out;
-    for (const auto& line : text.lines) {
-        for (auto& name : chord_names(line.chords)) {
-            out.push_back(std::move(name));
-        }
-    }
-    return out;
 }
 
 /// ``look`` showing its chords as the shapes played with the song's capo.
@@ -148,7 +124,7 @@ TEST_CASE("A chord line wider than the box wraps, as tall as layout planned it",
     CHECK(ln.base_height_px == 4 * ln.line_height_px);
 
     // Every chord is drawn, each over its own words.
-    CHECK(chord_names(text) == std::vector<std::string>{"G", "D", "C", "G", "D", "G"});
+    CHECK(chord_names_of(text.lines) == std::vector<std::string>{"G", "D", "C", "G", "D", "G"});
     CHECK(seventhslide::model::plain_text(text.lines[1].runs) == "sweet the sound that");
     CHECK(text.lines[1].chords.items.front().cell.chord == "C");
 }
@@ -195,7 +171,7 @@ TEST_CASE("Chords moved into a key are measured as they are shown", "[song][chor
         CHECK(row.metrics->width <= theme.song.width);
     }
     CHECK(painted_height(text) == moved.lines[0].base_height_px);
-    CHECK(chord_names(text) == std::vector<std::string>{"D♭maj7", "E♭m7"});
+    CHECK(chord_names_of(text.lines) == std::vector<std::string>{"D♭maj7", "E♭m7"});
 }
 
 TEST_CASE("The active chord line wraps at its highlight size, as tall as planned",
@@ -259,7 +235,7 @@ TEST_CASE("A chord line too tall for the box is split with its chords",
         for (const auto& row : text.lines) {
             CHECK(row.metrics->width <= theme.song.width);
         }
-        for (auto& name : chord_names(text)) {
+        for (auto& name : chord_names_of(text.lines)) {
             chords.push_back(std::move(name));
         }
     }
@@ -276,9 +252,7 @@ TEST_CASE("Outputs that differ on chords split a line where both fit",
     // holds it across the parts' rows.
     ApproxTextMeasurer measurer;
     const auto chords = resolved_from_flat(chord_look(400, 160));
-    auto plain_look = chord_look(400, 1000);
-    plain_look["show_chords"] = false;
-    const auto plain = resolved_from_flat(plain_look);
+    const auto plain = resolved_from_flat(chord_look(400, 1000, false));
     const auto results =
         seventhslide::build::compute_song_layouts({&chords, &plain}, measurer, k_long_line, "v1");
     REQUIRE(results.size() == 2);
@@ -302,17 +276,15 @@ TEST_CASE("A chord before a word goes with that word when a line is split",
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, "---[Verse:1]---\n[G]Twas grace that [D]taught [F] once more\n", "v1");
     REQUIRE(layout.lines.size() >= 2);
-    std::vector<std::string> all;
     for (const auto& part : layout.lines) {
         // A part with no chords of its own is words like any other line.
         const auto names = chord_names(part.chords);
         CHECK(part.has_chord_layout == !names.empty());
-        all.insert(all.end(), names.begin(), names.end());
         if (std::find(names.begin(), names.end(), "F") != names.end()) {
             CHECK(part.text.starts_with("once"));
         }
     }
-    CHECK(all == std::vector<std::string>{"G", "D", "F"});
+    CHECK(chord_names_of(layout.lines) == std::vector<std::string>{"G", "D", "F"});
 }
 
 TEST_CASE("Evening counts a chord line's rows, not its words'", "[song][chords][layout][even]")
@@ -428,24 +400,19 @@ TEST_CASE("A line of chords too tall for the box is cut between chord rows",
     // three to a row, three rows of 75 px in a box that holds two.
     ApproxTextMeasurer measurer;
     const auto chords = resolved_from_flat(chord_look(200, 160));
-    auto hidden_look = chord_look(200, 160);
-    hidden_look["show_chords"] = false;
-    const auto hidden = resolved_from_flat(hidden_look);
+    const auto hidden = resolved_from_flat(chord_look(200, 160, false));
     const auto results = seventhslide::build::compute_song_layouts(
         {&chords, &hidden}, measurer,
         "---[Verse:1]---\nBefore\n[Am7] [Bm7] [Cm7] [Dm7] [Em7] [Fm7] [Gm7]\nAfter\n", "v1");
     REQUIRE(results.size() == 2);
 
-    std::vector<std::string> names;
     for (std::size_t i = 0; i < results[0].lines.size(); ++i) {
         const auto& ln = results[0].lines[i];
         INFO("line " << i << " " << ln.label);
         CHECK(ln.base_height_px <= chords.song.height);
-        for (auto& name : chord_names(ln.chords)) {
-            names.push_back(std::move(name));
-        }
     }
-    CHECK(names == std::vector<std::string>{"Am7", "Bm7", "Cm7", "Dm7", "Em7", "Fm7", "Gm7"});
+    CHECK(chord_names_of(results[0].lines)
+          == std::vector<std::string>{"Am7", "Bm7", "Cm7", "Dm7", "Em7", "Fm7", "Gm7"});
     CHECK(results[0].lines.size() == 4);  // Before, two parts of chords, After
 
     // The output that hides chords has every row, and holds "Before" over them.
@@ -466,17 +433,13 @@ TEST_CASE("One word with more chords than fit is cut between chord rows",
     const auto theme = resolved_from_flat(chord_look(100, 80));
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, "---[Verse:1]---\nwords [Am7sus4] [Bm7sus4]\n", "v1");
-    std::vector<std::string> names;
     int with_word = 0;
     for (const auto& ln : layout.lines) {
         CHECK(ln.base_height_px <= theme.song.height);
         with_word += ln.text == "words" ? 1 : 0;
-        for (auto& name : chord_names(ln.chords)) {
-            names.push_back(std::move(name));
-        }
     }
     CHECK(with_word == 1);
-    CHECK(names == std::vector<std::string>{"Am7sus4", "Bm7sus4"});
+    CHECK(chord_names_of(layout.lines) == std::vector<std::string>{"Am7sus4", "Bm7sus4"});
     CHECK(layout.lines.size() == 3);
 }
 
@@ -487,9 +450,7 @@ TEST_CASE("A word wider than the box is cut to fit, chords or not",
     ApproxTextMeasurer measurer;
     for (const bool chords : {false, true}) {
         INFO("chords " << chords);
-        auto look = chord_look(100, 1000);
-        look["show_chords"] = chords;
-        const auto theme = resolved_from_flat(look);
+        const auto theme = resolved_from_flat(chord_look(100, 1000, chords));
         const auto layout = seventhslide::build::compute_song_layout(
             theme, measurer, "---[Verse:1]---\n[G]Hallelujah [D]amen\n", "v1");
         REQUIRE(layout.lines.size() == 1);
@@ -514,9 +475,7 @@ TEST_CASE("A row opens up for its largest text, as layout plans it", "[song][lay
 {
     // 40 px text in 48 px rows; the 200% word needs 96 px. Only its row does.
     ApproxTextMeasurer measurer;
-    auto look = chord_look(400, 1000);
-    look["show_chords"] = false;
-    const auto theme = resolved_from_flat(look);
+    const auto theme = resolved_from_flat(chord_look(400, 1000, false));
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, "---[Verse:1]---\naaaaaaaa bbbbbbbb <size=200>cccccc</size>\n", "v1");
     REQUIRE(layout.lines.size() == 1);
@@ -568,9 +527,7 @@ TEST_CASE("A part with no chords of its own has no chord row", "[song][chords][l
 TEST_CASE("A quiet row closes up as it does in a Freeform box", "[song][layout]")
 {
     ApproxTextMeasurer measurer;
-    auto look = chord_look(400, 1000);
-    look["show_chords"] = false;
-    const auto theme = resolved_from_flat(look);
+    const auto theme = resolved_from_flat(chord_look(400, 1000, false));
     const auto layout = seventhslide::build::compute_song_layout(
         theme, measurer, "---[Verse:1]---\n<size=50>quiet</size>\n", "v1");
     REQUIRE(layout.lines.size() == 1);
@@ -598,7 +555,7 @@ TEST_CASE("An output set to capo shapes shows the chords played with the capo",
     REQUIRE(results[1].lines.size() == 1);
     CHECK(results[0].lines[0].chord_text
           == "[A]Amazing [E]grace how [D]sweet the [A]sound that [E]saved a wretch like [A]me");
-    CHECK(drawn_chords(results[1].lines[0]) == "G D C G D G");
+    CHECK(chord_names(results[1].lines[0].chords) == std::vector<std::string>{"G", "D", "C", "G", "D", "G"});
     // What the line list reads is the chords as they sound, on either.
     CHECK(results[1].lines[0].chord_text == results[0].lines[0].chord_text);
     CHECK(first_slide(results[1], capo, measurer).lines.front().chords.items.front().cell.chord == "G");
@@ -636,8 +593,8 @@ TEST_CASE("A change of key moves the chords after it and is not shown",
     CHECK(results[0].lines[1].chord_text == "[F#]One [D#]two");
     CHECK(results[0].lines[2].chord_text == "[Eb]Up [Ab]high");
     // With the capo on 1 the shapes are as written, the change still unseen.
-    CHECK(drawn_chords(results[1].lines[0]) == "D G");
-    CHECK(drawn_chords(results[1].lines[1]) == "F D");
+    CHECK(chord_names(results[1].lines[0].chords) == std::vector<std::string>{"D", "G"});
+    CHECK(chord_names(results[1].lines[1].chords) == std::vector<std::string>{"F", "D"});
     // The gap before a verse is on its first line, not lost with the
     // change of key's.
     CHECK(results[0].lines[1].extra_px > 0);
@@ -663,7 +620,7 @@ TEST_CASE("A change of key in lyrics without headers, and on a verse of its own"
     CHECK(results[0].lines[0].chord_text == "[F#]One");
     CHECK(results[0].lines[1].chord_text == "[Eb]Up");
     CHECK(results[0].lines[2].chord_text == "[D#]Last");
-    CHECK(drawn_chords(results[1].lines[1]) == "D");
+    CHECK(chord_names(results[1].lines[1].chords) == std::vector<std::string>{"D"});
     // Every slide shows something.
     for (const auto& group : results[0].groups) {
         CHECK_FALSE(group.indices.empty());
@@ -677,8 +634,7 @@ TEST_CASE("The gap before a verse goes on the first line an output shows",
     // chords shows its words first, and puts the gap there.
     ApproxTextMeasurer measurer;
     constexpr const char* k_lyrics = "---[Verse:1]---\n[G]One\n---[Verse:2]---\n[D]\n[G]Two\n";
-    auto words_look = chord_look(1000, 1000);
-    words_look["show_chords"] = false;
+    auto words_look = chord_look(1000, 1000, false);
     words_look["fluid_slides"] = true;
     words_look["verse_gap"] = 20;
     const auto words = resolved_from_flat(words_look);
@@ -711,7 +667,7 @@ TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][l
     REQUIRE(results[0].lines.size() == 1);
     REQUIRE(results[1].lines.size() == 1);
     CHECK(results[0].lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
-    CHECK(drawn_chords(results[1].lines[0]) == "Cmaj7 Dm7");
+    CHECK(chord_names(results[1].lines[0].chords) == std::vector<std::string>{"Cmaj7", "Dm7"});
     CHECK(first_slide(results[0], band, measurer).lines.size() == 2);
     CHECK(first_slide(results[1], capo, measurer).lines.size() == 1);
 }
