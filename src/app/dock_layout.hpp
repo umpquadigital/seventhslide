@@ -131,8 +131,6 @@ struct DockState {
 
     /// The panels there are, in their default places.
     static DockState defaults();
-    /// The ids of every panel (not the Controller).
-    static const std::vector<std::string>& panel_ids();
 
     /// ``j`` as a layout: what it says that makes sense, defaults for the
     /// rest (an unknown or repeated panel is dropped, a missing one goes
