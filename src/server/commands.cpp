@@ -291,10 +291,7 @@ int address(const CommandLine& cl)
         request["addresses"] = none ? std::vector<std::string>{} : given;
     }
     const auto reply = ask(cl, request);
-    std::string where;
-    for (const auto& a : reply.value("addresses", json::array())) {
-        where += (where.empty() ? "" : ", ") + shown(a);
-    }
+    const auto where = describe_setting(reply.value("addresses", json::array()));
     if (reply.contains("invite")) {
         std::cout << (where.empty() ? "The computer invite " + text(reply, "invite")
                                           + " is for is waited for, not reached out to.\n"
@@ -678,11 +675,7 @@ std::string describe_status(const json& status)
             } else {
                 out << "not heard from here";
             }
-            std::string typed;
-            for (const auto& a : c.value("typed_addresses", json::array())) {
-                typed += (typed.empty() ? "" : ", ") + shown(a);
-            }
-            if (!typed.empty()) {
+            if (const auto typed = describe_setting(c.value("typed_addresses", json::array())); !typed.empty()) {
                 out << ", set to be reached at " << typed;
             }
             out << '\n';
@@ -692,11 +685,7 @@ std::string describe_status(const json& status)
             for (const auto& i : *it) {
                 out << "    " << padded(text(i, "id"), 20) << padded(text(i, "role"), 12) << "until "
                     << describe_when(text(i, "expires")) << ", made by " << text(i, "made_by");
-                std::string at;
-                for (const auto& a : i.value("addresses", json::array())) {
-                    at += (at.empty() ? "" : ", ") + shown(a);
-                }
-                if (!at.empty()) {
+                if (const auto at = describe_setting(i.value("addresses", json::array())); !at.empty()) {
                     out << ", reached out to at " << at;
                 }
                 out << '\n';

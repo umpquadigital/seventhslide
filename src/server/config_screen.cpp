@@ -1,6 +1,7 @@
 #include "seventhslide/server/config_screen.hpp"
 
 #include "commands.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <ftxui/component/app.hpp>
 #include <ftxui/component/component.hpp>
@@ -285,10 +286,7 @@ Component ConfigUi::make_libraries()
         if (computer_ < static_cast<int>(computers_.size())) {
             const auto& c = computers_[static_cast<std::size_t>(computer_)];
             about.push_back(text(" "));
-            std::string typed;
-            for (const auto& a : c.typed_addresses) {
-                typed += (typed.empty() ? "" : ", ") + a;
-            }
+            const auto typed = util::join(c.typed_addresses, ", ");
             about.push_back(paragraph(c.name + ": " + c.role + ". " + c.state
                                       + (typed.empty() ? ""
                                          : c.invite.empty() ? ". Reached at " + typed
