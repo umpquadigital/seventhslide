@@ -320,16 +320,13 @@ EditResult set_line_control(Document& doc, bool on, bool flatten, std::string_vi
         return EditResult::success();
     }
 
-    if (!can_disable_line_control(doc) && !flatten) {
-        return EditResult::fail("flatten required: slide counts differ");
-    }
-    if (!can_disable_line_control(doc) && flatten) {
-        const Deck* src = flatten_from.empty() ? nullptr : find_deck(doc, flatten_from);
-        if (!src && !doc.decks.empty()) {
-            src = &doc.decks.front();
+    if (!can_disable_line_control(doc)) {
+        if (!flatten) {
+            return EditResult::fail("flatten required: slide counts differ");
         }
+        const Deck* src = flatten_from.empty() ? nullptr : find_deck(doc, flatten_from);
         if (!src) {
-            return EditResult::fail("no decks");
+            src = &doc.decks.front();
         }
         const int n = std::max(1, src->slide_count());
         for (auto& deck : doc.decks) {
@@ -368,26 +365,14 @@ namespace {
     return map;
 }
 
-/// ``span`` widened to take cue ``c``.
-void take_cue(CueSpan& span, int c)
-{
-    span.first_cue = std::min(span.first_cue, c);
-    span.last_cue = std::max(span.last_cue, c);
-}
-
 } // namespace
 
 std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
 {
     std::vector<ListRow> rows;
-    if (!doc.line_control) {
-        for (int s = 0; s < deck.slide_count(); ++s) {
-            rows.push_back(ListRow{ListRowKind::Slide, -1, s});
-        }
-        return rows;
-    }
     const int slides = deck.slide_count();
-    const auto map = cue_slides(doc, deck);
+    // Only line control lists the cues.
+    const auto map = doc.line_control ? cue_slides(doc, deck) : std::vector<int>{};
     // Each slide's cues in their order, then the slide.
     std::vector<std::vector<int>> on_slide(static_cast<std::size_t>(std::max(0, slides)));
     for (std::size_t c = 0; c < map.size(); ++c) {
@@ -429,7 +414,8 @@ std::optional<CueSpan> span_of(const Document& doc, const Deck& deck, int slide_
         const int s = c < static_cast<int>(map.size()) ? map[static_cast<std::size_t>(c)]
                                                        : last_slide;
         if (s == slide_index) {
-            take_cue(span, c);
+            span.first_cue = std::min(span.first_cue, c);
+            span.last_cue = c;
         }
     }
     return span;

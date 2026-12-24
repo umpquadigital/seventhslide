@@ -8,10 +8,10 @@
 #include "seventhslide/layout/chord_style.hpp"
 #include "seventhslide/model/transition.hpp"
 #include "seventhslide/parse/verse_ref.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -231,8 +231,7 @@ struct Deck {
 
     [[nodiscard]] const CueFlow* flow_of(const Cue& cue) const
     {
-        const auto it = std::ranges::find(cue_flow, cue.id, &CueFlow::id);
-        return it != cue_flow.end() ? &*it : nullptr;
+        return util::find_by(cue_flow, cue.id, &CueFlow::id);
     }
     [[nodiscard]] int slide_count() const noexcept
     {
