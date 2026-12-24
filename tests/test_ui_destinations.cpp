@@ -22,7 +22,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
-#include <QPointer>
 #include <QQuickItem>
 #include <QRectF>
 #include <QSignalSpy>
@@ -33,6 +32,8 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <functional>
+#include <source_location>
 
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
@@ -71,6 +72,15 @@ QQuickItem* confirm_button(QQuickItem* confirm, const QString& label)
     QQuickItem* text = visible_text_under(confirm, label);
     REQUIRE(text != nullptr);
     return text;
+}
+
+/// Click ``option`` in the menu open in ``window``.
+void pick_option(QQuickWindow* window, const char* option)
+{
+    QQuickItem* row = visible_text_under(window->contentItem(), QString::fromUtf8(option));
+    INFO("option " << option);
+    REQUIRE(row != nullptr);
+    click(window, centre_of(row));
 }
 
 /// The output editor on its Destinations tab, with the destinations state
@@ -163,6 +173,40 @@ struct DestinationsTab {
     [[nodiscard]] QString text(const char* what) const
     {
         return dests->property(what).toString();
+    }
+
+    /// The host's record of a destination ``id`` of this output, off so that
+    /// nothing opens, with the keys of ``more`` set over it.
+    [[nodiscard]] nlohmann::json record(const char* id, const char* type,
+                                        const nlohmann::json& more = nlohmann::json::object()) const
+    {
+        const QString output = text("outputId");
+        REQUIRE_FALSE(output.isEmpty());
+        nlohmann::json made{{"id", id},
+                            {"output", output.toStdString()},
+                            {"type", type},
+                            {"name", id},
+                            {"enabled", false}};
+        made.update(more);
+        return made;
+    }
+    /// Read the host's destinations again and select ``id``.
+    void select(const char* id) const
+    {
+        call(dests, "loadDestinations");
+        REQUIRE(dests->setProperty("selectedDestId", QString::fromLatin1(id)));
+        QTest::qWait(20);
+    }
+    /// What the state reports of ``act``, which it does once: empty when all
+    /// went well.
+    [[nodiscard]] QString said(const std::function<void()>& act,
+                               std::source_location at = std::source_location::current()) const
+    {
+        INFO("asked for at " << at.file_name() << ':' << at.line());
+        const QSignalSpy reported(dests, SIGNAL(reported(QString)));
+        act();
+        REQUIRE(reported.count() == 1);
+        return reported.front().front().toString();
     }
 };
 
@@ -347,7 +391,6 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
     facade.set_output_host(&host);
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
-    QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
 
     // Every call names a destination the session does not have, so each is
     // refused. A reload swaps the fake list for the session's own.
@@ -384,10 +427,10 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         tab.show(fake_list, QStringLiteral("d1"));
         REQUIRE(tab.dests->setProperty("cameras", fake_devices));
         REQUIRE(tab.dests->setProperty("bmdDevices", fake_devices));
-        reported.clear();
-        const QVariant taken = call(tab.dests, row.method, QStringLiteral("nope"), row.second);
-        REQUIRE(reported.count() == 1);
-        CHECK_FALSE(reported.front().front().toString().isEmpty());
+        QVariant taken;
+        CHECK_FALSE(tab.said([&] {
+                           taken = call(tab.dests, row.method, QStringLiteral("nope"), row.second);
+                       }).isEmpty());
         const bool reloaded = tab.dests->property("destinations").toList() != fake_list;
         CHECK(reloaded == row.reloads);
         // Reloaded or not, the devices are not asked for again.
@@ -402,10 +445,7 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
     SECTION("a refused remove changes nothing")
     {
         tab.show(fake_list, QStringLiteral("d1"));
-        reported.clear();
-        call(tab.dests, "removeDestination", QStringLiteral("nope"));
-        REQUIRE(reported.count() == 1);
-        CHECK_FALSE(reported.front().front().toString().isEmpty());
+        CHECK_FALSE(tab.said([&] { call(tab.dests, "removeDestination", QStringLiteral("nope")); }).isEmpty());
         CHECK(tab.dests->property("destinations").toList() == fake_list);
         CHECK(tab.text("selectedDestId") == QStringLiteral("d1"));
     }
@@ -413,7 +453,7 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
     SECTION("accepted changes clear the error")
     {
         REQUIRE_FALSE(tab.dests->property("outputId").toString().isEmpty());
-        reported.clear();
+        const QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
         call(tab.dests, "addDestination", QStringLiteral("display"));
         const QString id = tab.text("selectedDestId");
         INFO("add reported: " << (reported.isEmpty() ? std::string("nothing")
@@ -423,18 +463,12 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         QTest::qWait(20);
         click(ui.window(), centre_of(tab.picker("display")));
         REQUIRE(tab.menu_open());
-        reported.clear();
-        call(tab.dests, "setDestinationName", id, QStringLiteral("Stage"));
-        REQUIRE(reported.count() == 1);
-        CHECK(reported.front().front().toString().isEmpty());
+        CHECK(tab.said([&] { call(tab.dests, "setDestinationName", id, QStringLiteral("Stage")); }).isEmpty());
         CHECK(tab.menu_open());  // a rename leaves the menu alone
 
         // Removing the destination the menu is open for closes it and drops
         // the selection.
-        reported.clear();
-        call(tab.dests, "removeDestination", id);
-        REQUIRE(reported.count() == 1);
-        CHECK(reported.front().front().toString().isEmpty());
+        CHECK(tab.said([&] { call(tab.dests, "removeDestination", id); }).isEmpty());
         CHECK_FALSE(tab.menu_open());
         CHECK(tab.text("selectedDestId") != id);
     }
@@ -451,7 +485,6 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
     facade.set_output_host(&host);
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
-    QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
 
     call(tab.dests, "addDestination", QStringLiteral("display"));
     const QString id = tab.text("selectedDestId");
@@ -511,11 +544,8 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         CHECK(face->height() >= rowArea.bottom());
         CHECK(rowArea.top() >= 0);
 
-        reported.clear();
-        click(ui.window(), centre_of(row(shown)));
+        CHECK(tab.said([&] { click(ui.window(), centre_of(row(shown))); }).isEmpty());
         CHECK_FALSE(tab.menu_open());
-        REQUIRE(reported.count() == 1);
-        CHECK(reported.front().front().toString().isEmpty());
     }
 
     SECTION("cameras: named with the output that uses one; a refused pick keeps the menu")
@@ -531,10 +561,8 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
                                                 {QStringLiteral("label"), QStringLiteral("Loop")},
                                                 {QStringLiteral("assignedOutput"), QStringLiteral("Stage")}}}));
         QTest::qWait(20);
-        reported.clear();
-        click(ui.window(), centre_of(row(QStringLiteral("Loop (used by Stage)"))));
-        REQUIRE(reported.count() == 1);
-        CHECK_FALSE(reported.front().front().toString().isEmpty());  // not the session's
+        QQuickItem* loop = row(QStringLiteral("Loop (used by Stage)"));
+        CHECK_FALSE(tab.said([&] { click(ui.window(), centre_of(loop)); }).isEmpty());  // not the session's
         CHECK(tab.menu_open());
     }
 
@@ -558,10 +586,8 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
             "bmdModes", QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("m1")},
                                                  {QStringLiteral("name"), QStringLiteral("1080p25")}}}));
         QTest::qWait(20);
-        reported.clear();
-        click(ui.window(), centre_of(row(QStringLiteral("1080p25"))));
-        REQUIRE(reported.count() == 1);
-        CHECK_FALSE(reported.front().front().toString().isEmpty());  // not the session's
+        QQuickItem* mode = row(QStringLiteral("1080p25"));
+        CHECK_FALSE(tab.said([&] { click(ui.window(), centre_of(mode)); }).isEmpty());  // not the session's
         CHECK(tab.menu_open());
     }
 
@@ -570,28 +596,17 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
     // host opens the device to see that it is one.)
     SECTION("a Blackmagic device taken closes the menu")
     {
-        // The host's own card destination, off so nothing opens.
-        const QString out = tab.dests->property("outputId").toString();
-        REQUIRE_FALSE(out.isEmpty());
-        host.replace_destinations(nlohmann::json::array({nlohmann::json{{"id", "b1"},
-                                                                        {"output", out.toStdString()},
-                                                                        {"type", "bmd"},
-                                                                        {"name", "Card"},
-                                                                        {"enabled", false}}}));
-        call(tab.dests, "loadDestinations");
-        REQUIRE(tab.dests->setProperty("selectedDestId", QStringLiteral("b1")));
-        QTest::qWait(20);
+        // The host's own card destination.
+        host.replace_destinations(nlohmann::json::array({tab.record("b1", "bmd")}));
+        tab.select("b1");
         open("bmd");
         // No card here, so one is listed as if found.
         REQUIRE(tab.dests->setProperty(
             "bmdDevices", QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")},
                                                    {QStringLiteral("label"), QStringLiteral("DeckLink Mini")}}}));
         QTest::qWait(20);
-        const QPointer<QQuickItem> picked = row(QStringLiteral("DeckLink Mini"));
-        reported.clear();
-        click(ui.window(), centre_of(picked));
-        REQUIRE(reported.count() == 1);
-        CHECK(reported.front().front().toString().isEmpty());
+        QQuickItem* picked = row(QStringLiteral("DeckLink Mini"));
+        CHECK(tab.said([&] { click(ui.window(), centre_of(picked)); }).isEmpty());
         CHECK(host.registry().find(QStringLiteral("b1"))->target_key == QStringLiteral("k1"));
         CHECK(tab.dests->property("bmdDevices").toList().size() == 1);
         CHECK_FALSE(tab.menu_open());
@@ -788,7 +803,6 @@ TEST_CASE("A destination change reloads the list once, and a refusal only when t
     DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
     QSignalSpy reloads(tab.dests, SIGNAL(destinationsChanged()));
-    QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
 
     // Each call is accepted; the list it shows is read from the host once.
     reloads.clear();
@@ -803,10 +817,7 @@ TEST_CASE("A destination change reloads the list once, and a refusal only when t
     const auto once = [&](const char* method, const QVariant& second_arg, const QString& id) {
         INFO(method);
         reloads.clear();
-        reported.clear();
-        call(tab.dests, method, id, second_arg);
-        REQUIRE(reported.count() == 1);
-        CHECK(reported.front().front().toString().isEmpty());
+        CHECK(tab.said([&] { call(tab.dests, method, id, second_arg); }).isEmpty());
         CHECK(reloads.count() == 1);
     };
     once("setDestinationName", QStringLiteral("Stage"), second);
@@ -826,20 +837,15 @@ TEST_CASE("A destination change reloads the list once, and a refusal only when t
 
     // A pick refused once the host had changed the destination all the same
     // (a card that could not start is switched off) shows what the host has.
-    const QString out = tab.dests->property("outputId").toString();
-    REQUIRE_FALSE(out.isEmpty());
-    host.replace_destinations(nlohmann::json::array({nlohmann::json{{"id", "b1"},
-                                                                    {"output", out.toStdString()},
-                                                                    {"type", "bmd"},
-                                                                    {"name", "Card"},
-                                                                    {"enabled", true},
-                                                                    {"ignore_live", true}}}));
+    host.replace_destinations(
+        nlohmann::json::array({tab.record("b1", "bmd", {{"enabled", true}, {"ignore_live", true}})}));
     reloads.clear();
-    reported.clear();
-    const QVariant taken = call(tab.dests, "setDestinationBmdDevice", QStringLiteral("b1"), QStringLiteral("k1"));
+    QVariant taken;
+    CHECK_FALSE(tab.said([&] {
+                       taken = call(tab.dests, "setDestinationBmdDevice", QStringLiteral("b1"),
+                                    QStringLiteral("k1"));
+                   }).isEmpty());
     CHECK_FALSE(taken.toBool());
-    REQUIRE(reported.count() == 1);
-    CHECK_FALSE(reported.front().front().toString().isEmpty());
     CHECK(reloads.count() == 1);
     const auto card = tab.dests->property("destinations").toList().value(0).toMap();
     CHECK(card.value(QStringLiteral("id")) == QStringLiteral("b1"));
@@ -916,44 +922,22 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     // The host's own destinations, off so nothing opens: an NDI source (no
     // runtime needed while it is off) with its sound off, a display and a
     // Blackmagic card.
-    const QString out = tab.dests->property("outputId").toString();
-    REQUIRE_FALSE(out.isEmpty());
-    const auto record = [&out](const char* id, const char* type) {
-        return nlohmann::json{{"id", id},
-                              {"output", out.toStdString()},
-                              {"type", type},
-                              {"enabled", false},
-                              {"key", "SeventhSlide Test"},
-                              {"name", id},
-                              {"audio", false}};
-    };
-    host.replace_destinations(
-        nlohmann::json::array({record("n1", "ndi"), record("d1", "display"), record("b1", "bmd")}));
-    const auto select = [&](const char* id) {
-        call(tab.dests, "loadDestinations");
-        REQUIRE(tab.dests->setProperty("selectedDestId", QString::fromLatin1(id)));
-        QTest::qWait(20);
-    };
+    const nlohmann::json silent{{"key", "SeventhSlide Test"}, {"audio", false}};
+    host.replace_destinations(nlohmann::json::array({tab.record("n1", "ndi", silent),
+                                                     tab.record("d1", "display", silent),
+                                                     tab.record("b1", "bmd", silent)}));
     const auto stored = [&host](const char* id) {
         const auto* d = host.registry().find(QString::fromLatin1(id));
         REQUIRE(d != nullptr);
         return *d;
     };
-    select("n1");
+    tab.select("n1");
 
     // The dropdown on the row labelled ``label``.
     const auto field_of = [&](const char* label) -> QQuickItem* {
         // A row that came or went moves those under it.
         laid_out(w);
-        QQuickItem* row = visible_text_under(tab.panel, QString::fromLatin1(label));
-        REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, "OptionField").isEmpty()) {
-            row = row->parentItem();
-        }
-        REQUIRE(row != nullptr);
-        const auto fields = visible_qml_items_of(row, "OptionField");
-        REQUIRE(fields.size() == 1);
-        return scrolled_to(fields.front(), 12);
+        return scrolled_to(control_on_row(tab.panel, label, "OptionField"), 12);
     };
     const auto size_field = [&] { return field_of("Size"); };
     // The Size field's choice, and the size it comes to.
@@ -996,9 +980,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     const auto rate_shown = [&] { return field_of("Frame rate")->property("text").toString(); };
     CHECK(rate_shown() == QStringLiteral("30 fps"));
     click(w, centre_of(field_of("Frame rate")));
-    QQuickItem* sixty = visible_text_under(w->contentItem(), QStringLiteral("60 fps"));
-    REQUIRE(sixty != nullptr);
-    click(w, centre_of(sixty));
+    pick_option(w, "60 fps");
     CHECK(rate_shown() == QStringLiteral("60 fps"));
     CHECK(stored("n1").frame_rate == 60);
     CHECK(stored("n1").max_height == 0);
@@ -1006,9 +988,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     // Custom takes any other, typed: the field starts at the one it has.
     CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
     click(w, centre_of(field_of("Frame rate")));
-    QQuickItem* custom = visible_text_under(w->contentItem(), QStringLiteral("Custom\u2026"));
-    REQUIRE(custom != nullptr);
-    click(w, centre_of(custom));
+    pick_option(w, "Custom…");
     CHECK(rate_shown() == QStringLiteral("Custom"));
     CHECK(stored("n1").frame_rate == 60);
     const auto enter_rate = [&](const char* text) {
@@ -1046,9 +1026,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     click(w, centre_of(visible_text_under(tab.panel, QStringLiteral("n1"))));
     CHECK(rate_shown() == QStringLiteral("Custom"));
     click(w, centre_of(field_of("Frame rate")));
-    sixty = visible_text_under(w->contentItem(), QStringLiteral("60 fps"));
-    REQUIRE(sixty != nullptr);
-    click(w, centre_of(sixty));
+    pick_option(w, "60 fps");
     CHECK(rate_shown() == QStringLiteral("60 fps"));
     CHECK(stored("n1").frame_rate == 60);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
@@ -1109,7 +1087,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
 
     // A display has a size of its own too (drawn smaller, filling its
     // screen), but only NDI carries sound alone.
-    select("d1");
+    tab.select("d1");
     shows("Match output", "800 × 450");
     CHECK_FALSE(offered("d1").contains(QStringLiteral("Audio only")));
     pick_size("360p");
@@ -1117,7 +1095,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
 
     // A Blackmagic card's video mode decides its size and frame rate: no
     // choice offered.
-    select("b1");
+    tab.select("b1");
     CHECK(visible_text_under(tab.panel, QStringLiteral("Format")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Size")) == nullptr);
     CHECK(visible_text_under(tab.panel, QStringLiteral("Frame rate")) == nullptr);
@@ -1135,19 +1113,10 @@ TEST_CASE("An SRT destination's Stream settings go to its host",
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
-    QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
 
     // The host's own SRT destination, off: no stream starts.
-    const QString out = tab.dests->property("outputId").toString();
-    REQUIRE_FALSE(out.isEmpty());
-    host.replace_destinations(nlohmann::json::array({nlohmann::json{{"id", "s1"},
-                                                                    {"output", out.toStdString()},
-                                                                    {"type", "srt"},
-                                                                    {"name", "Feed"},
-                                                                    {"enabled", false}}}));
-    call(tab.dests, "loadDestinations");
-    REQUIRE(tab.dests->setProperty("selectedDestId", QStringLiteral("s1")));
-    QTest::qWait(20);
+    host.replace_destinations(nlohmann::json::array({tab.record("s1", "srt")}));
+    tab.select("s1");
     const auto stored = [&host] { return host.registry().find(QStringLiteral("s1"))->stream; };
 
     // The control of type ``type`` on the row labelled ``label``.
@@ -1157,10 +1126,7 @@ TEST_CASE("An SRT destination's Stream settings go to its host",
     // Pick ``option`` from the dropdown on the row labelled ``label``.
     const auto pick = [&](const char* label, const char* option) {
         click(w, centre_of(control_of(label, "OptionField")));
-        QQuickItem* item = visible_text_under(w->contentItem(), QString::fromUtf8(option));
-        INFO("option " << option);
-        REQUIRE(item != nullptr);
-        click(w, centre_of(item));
+        pick_option(w, option);
     };
 
     // Waiting for a receiver: a port, no address.
@@ -1183,11 +1149,10 @@ TEST_CASE("An SRT destination's Stream settings go to its host",
     CHECK(stored().bitrate_kbps == 8000);
 
     // A wrong port is refused, and said why.
-    reported.clear();
-    call(tab.dests, "setDestinationStream", QStringLiteral("s1"),
-         QVariantMap{{QStringLiteral("port"), 0}});
-    REQUIRE(reported.count() == 1);
-    CHECK_FALSE(reported.front().front().toString().isEmpty());
+    CHECK_FALSE(tab.said([&] {
+                       call(tab.dests, "setDestinationStream", QStringLiteral("s1"),
+                            QVariantMap{{QStringLiteral("port"), 0}});
+                   }).isEmpty());
     CHECK(stored().port == 9000);
 
     // Encryption asks for a passphrase, and is on only once one is given.
@@ -1225,9 +1190,7 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
                               QStringLiteral("Single TCP")}) {
         CHECK(visible_text_under(w->contentItem(), label) != nullptr);
     }
-    QQuickItem* multi = visible_text_under(w->contentItem(), QStringLiteral("Multi-TCP"));
-    REQUIRE(multi != nullptr);
-    click(w, centre_of(multi));
+    pick_option(w, "Multi-TCP");
     CHECK_FALSE(transport_field()->property("open").toBool());
     CHECK(facade.ndiTransport() == QStringLiteral("multi_tcp"));
     CHECK(transport_field()->property("text").toString() == QStringLiteral("Multi-TCP"));
@@ -1326,12 +1289,7 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
     QTest::qWait(50);
     const auto ignoring = [&] { return host.registry().find(id)->ignore_live; };
 
-    QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Ignore Live"));
-    REQUIRE(label != nullptr);
-    // Its row's switch.
-    const auto toggles = visible_qml_items_of(enclosing(label, "SettingRow"), "ToggleSwitch");
-    REQUIRE(toggles.size() == 1);
-    QQuickItem* toggle = scrolled_to(toggles.front(), 12);
+    QQuickItem* toggle = scrolled_to(control_on_row(tab.panel, "Ignore Live", "ToggleSwitch"), 12);
 
     click(ui.window(), centre_of(toggle));
     CHECK(ignoring());
@@ -1359,11 +1317,7 @@ TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
     const auto keeping = [&] { return host.registry().find(id)->keep_aspect; };
     REQUIRE(keeping());
 
-    QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio"));
-    REQUIRE(label != nullptr);
-    const auto toggles = visible_qml_items_of(enclosing(label, "SettingRow"), "ToggleSwitch");
-    REQUIRE(toggles.size() == 1);
-    QQuickItem* toggle = scrolled_to(toggles.front(), 12);
+    QQuickItem* toggle = scrolled_to(control_on_row(tab.panel, "Lock aspect ratio", "ToggleSwitch"), 12);
     CHECK(toggle->property("checked").toBool());
 
     click(ui.window(), centre_of(toggle));
