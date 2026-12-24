@@ -542,6 +542,22 @@ void to_foot(QObject* page)
                                             - page->property("height").toReal()));
 }
 
+/// Settings, opened at its page ``tab``.
+QObject* open_settings(OperatorUi& ui, const char* tab)
+{
+    QObject* dialog = component(ui, "AppSettingsDialog");
+    call(dialog, "openDialog");
+    set(dialog, "tab", QString::fromLatin1(tab));
+    return dialog;
+}
+
+/// Wait until the tools have been looked for and asked what they are.
+void tools_probed(SessionFacade& facade)
+{
+    REQUIRE(QTest::qWaitFor(
+        [&facade] { return facade.tools()->refreshed() && !facade.tools()->probing(); }, 5000));
+}
+
 /// One shot: what it is called, the window size, and the state it shows.
 struct Scene {
     std::string name;
@@ -1643,16 +1659,12 @@ std::vector<Scene> service_scenes()
     };
     s.push_back({"settings_signage", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
                      lobby_machine(facade);
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("signage"));
+                     open_settings(ui, "signage");
                      call(state_of(ui, "AppSettingsDialog", "SettingsSignageState"), "pick", QStringLiteral("lobby"));
                  }});
     s.push_back({"settings_signage_destinations", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
                      lobby_machine(facade);
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("signage"));
+                     open_settings(ui, "signage");
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
                      call(state, "pick", QStringLiteral("lobby"));
                      call(state, "edit");
@@ -1686,9 +1698,7 @@ std::vector<Scene> service_scenes()
                              {"lobby", std::move(heard)}};
                      };
                      facade.signageMachines()->set_network(std::move(network));
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("signage"));
+                     open_settings(ui, "signage");
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
                      call(state, "pick", QStringLiteral("lobby"));
                      call(state, "edit");
@@ -2318,9 +2328,7 @@ std::vector<Scene> settings_scenes()
     std::vector<Scene> s;
     for (const char* tab : {"general", "library", "outputs", "stacks", "remote", "bibles", "fonts"}) {
         s.push_back({std::string("settings_") + tab, [tab](F&, OperatorUi& ui, const L&) {
-                         QObject* dialog = component(ui, "AppSettingsDialog");
-                         call(dialog, "openDialog");
-                         set(dialog, "tab", QString::fromLatin1(tab));
+                         open_settings(ui, tab);
                      }});
     }
 
@@ -2338,9 +2346,7 @@ std::vector<Scene> settings_scenes()
         REQUIRE(store.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf"))
                     .error.empty());
         facade.fonts()->library_fonts_changed();
-        QObject* dialog = component(ui, "AppSettingsDialog");
-        call(dialog, "openDialog");
-        set(dialog, "tab", QStringLiteral("fonts"));
+        open_settings(ui, "fonts");
     };
     s.push_back({"settings_fonts_library", [font_page](F& facade, OperatorUi& ui, const L&) {
                      font_page(facade, ui);
@@ -2412,28 +2418,16 @@ std::vector<Scene> settings_scenes()
                      search.path_env = (root / "bin").string();
                      search.tools_dir = root / "tools";
                      facade.tools()->set_search(search);
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("tools"));
-                     REQUIRE(QTest::qWaitFor(
-                         [&facade] {
-                             return facade.tools()->refreshed() && !facade.tools()->probing();
-                         },
-                         5000));
+                     open_settings(ui, "tools");
+                     tools_probed(facade);
                  }});
 
     // A newer release on GitHub, from the saved reply: its notes, and its
     // buttons beside them. The page's own tools are left as found.
     s.push_back({"settings_tools_update", [](F& facade, OperatorUi& ui, const L&) {
                      check_saved_releases(*facade.updates());
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("tools"));
-                     REQUIRE(QTest::qWaitFor(
-                         [&facade] {
-                             return facade.tools()->refreshed() && !facade.tools()->probing();
-                         },
-                         5000));
+                     open_settings(ui, "tools");
+                     tools_probed(facade);
                  }});
 
     // The app's own yt-dlp installed, and a newer build found: its version,
@@ -2441,14 +2435,8 @@ std::vector<Scene> settings_scenes()
     // the page scrolled to its foot.
     s.push_back({"settings_tools_ytdlp", [](F& facade, OperatorUi& ui, const L&) {
                      ytdlp_newer_found(facade);
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("tools"));
-                     REQUIRE(QTest::qWaitFor(
-                         [&facade] {
-                             return facade.tools()->refreshed() && !facade.tools()->probing();
-                         },
-                         5000));
+                     open_settings(ui, "tools");
+                     tools_probed(facade);
                      Shooter::settle(*ui.window());
                      QObject* page = component(ui, "SettingsToolsPanel");
                      to_foot(page);
@@ -2465,14 +2453,8 @@ std::vector<Scene> settings_scenes()
                      search.path_env = (root / "bin").string();
                      search.tools_dir = root / "tools";
                      facade.tools()->set_search(search);
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("tools"));
-                     REQUIRE(QTest::qWaitFor(
-                         [&facade] {
-                             return facade.tools()->refreshed() && !facade.tools()->probing();
-                         },
-                         5000));
+                     open_settings(ui, "tools");
+                     tools_probed(facade);
                      Shooter::settle(*ui.window());
                      QObject* page = component(ui, "SettingsToolsPanel");
                      to_foot(page);
@@ -2483,9 +2465,7 @@ std::vector<Scene> settings_scenes()
                      REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
                                                        {QStringLiteral("remotePort"), 18976 + run_number()}})
                                  .isEmpty());
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("remote"));
+                     open_settings(ui, "remote");
                      QObject* state = state_of(ui, "AppSettingsDialog", "SettingsRemoteState");
                      REQUIRE(QTest::qWaitFor(
                          [&] { return !state->property("address").toString().isEmpty(); }, 5000));
@@ -2537,9 +2517,7 @@ std::vector<Scene> settings_scenes()
                      REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), id)
                                  .isEmpty());
                      REQUIRE(facade.library_show().stacks()->setStackPreview(id, true).isEmpty());
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("stacks"));
+                     open_settings(ui, "stacks");
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"),
                          "selectedStackId", id);
                  }});
@@ -2551,9 +2529,7 @@ std::vector<Scene> settings_scenes()
                                      ->createOutput(QString::fromLatin1(name))
                                      .contains(QStringLiteral("name")));
                      }
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("outputs"));
+                     open_settings(ui, "outputs");
                      REQUIRE(facade.library_show().outputSettings()
                                  ->setOutputOn(QStringLiteral("Livestream"), false)
                                  .isEmpty());
@@ -2563,9 +2539,7 @@ std::vector<Scene> settings_scenes()
                                            .value(QStringLiteral("id")));
                  }});
     s.push_back({"settings_bibles_open", [](F&, OperatorUi& ui, const L& lib) {
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("bibles"));
+                     open_settings(ui, "bibles");
                      set(state_of(ui, "AppSettingsDialog", "SettingsBiblesState"),
                          "selectedBibleId", QVariant::fromValue(static_cast<qint64>(lib.bible)));
                  }});
@@ -2599,15 +2573,11 @@ std::vector<Scene> settings_scenes()
                              REQUIRE(library->setBibleEnabled(id, false).isEmpty());
                      }
                      library->refresh_bibles();
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("bibles"));
+                     open_settings(ui, "bibles");
                  }});
     // Bibles with a name open for editing in place.
     s.push_back({"settings_bibles_edit", [](F&, OperatorUi& ui, const L& lib) {
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("bibles"));
+                     QObject* dialog = open_settings(ui, "bibles");
                      // The page is made as it first shows: its rows first.
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "SettingsBiblesPanel"), "beginEdit",
@@ -2620,9 +2590,7 @@ std::vector<Scene> settings_scenes()
                                                        QStringLiteral("titles")).isEmpty());
                      const QString id = facade.library_show().stacks()->stacks().back().toMap()
                                             .value(QStringLiteral("id")).toString();
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("stacks"));
+                     QObject* dialog = open_settings(ui, "stacks");
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"),
                          "selectedStackId", id);
                      Shooter::settle(*ui.window());
@@ -2631,9 +2599,7 @@ std::vector<Scene> settings_scenes()
 
     // A stack's icon under the pointer: the cell's fill, its glyph brighter.
     s.push_back({"settings_stacks_icon_hover", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("stacks"));
+                     QObject* dialog = open_settings(ui, "stacks");
                      Shooter::settle(*ui.window());
                      QQuickItem* cell = drawn_component(dialog, "IconPickerCell");
                      REQUIRE(cell != nullptr);
@@ -2643,9 +2609,7 @@ std::vector<Scene> settings_scenes()
     // A stack's Default reception checklist, open: on the fallback stack, what it has
     // is greyed and cannot be unticked.
     s.push_back({"settings_stacks_receives", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "AppSettingsDialog");
-                     call(dialog, "openDialog");
-                     set(dialog, "tab", QStringLiteral("stacks"));
+                     QObject* dialog = open_settings(ui, "stacks");
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "ChecklistField"), "clicked");
                  }});
