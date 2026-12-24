@@ -3,6 +3,7 @@
 #include "advance_timer.hpp"
 #include "already_running.hpp"
 #include "destination_rows.hpp"
+#include "fixture_files.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
 #include "rundown_adds.hpp"
@@ -333,11 +334,7 @@ TEST_CASE("A library deleted just after a video played from it has no file of it
     const auto first = libraries->activeLibraryId();
     REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
     REQUIRE(libraries->switchLibrary(QStringLiteral("kids")).isEmpty());
-    const auto videos = facade.media_root() / "videos";
-    std::filesystem::create_directories(videos);
-    std::filesystem::copy_file(
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36_20s.mp4",
-        videos / "clip.mp4");
+    seventhslide::test::copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
     REQUIRE(MpvMediaPlayer::wait_for_files_closed(10s));
     const int before = MpvMediaPlayer::mpv_cores_for_tests();
 
