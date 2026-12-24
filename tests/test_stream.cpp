@@ -14,6 +14,7 @@
 #include <seventhslide/stream/stream_settings.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -233,7 +234,7 @@ TEST_CASE("Encoders are offered hardware first, and each that opens is remembere
         const auto usable = usable_encoders(codec);
         CHECK(usable == usable_encoders(codec));
         for (const auto& e : usable) {
-            CHECK(e.codec == codec);
+            CHECK(std::ranges::find(candidates, e.name) != candidates.end());
             CHECK(e.hardware == (e.name.rfind("lib", 0) != 0));
         }
     }

@@ -106,7 +106,7 @@ std::vector<EncoderInfo> usable_encoders(VideoCodec codec)
         VideoEncoder encoder;
         std::string error;
         if (c.trial ? c.trial(name) : encoder.open(name, probe, error)) {
-            usable.push_back({name, codec, name.rfind("lib", 0) != 0});
+            usable.push_back({name, name.rfind("lib", 0) != 0});
         }
     }
     std::lock_guard lock(c.found_mu);

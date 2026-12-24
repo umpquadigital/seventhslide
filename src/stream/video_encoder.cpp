@@ -7,7 +7,6 @@ extern "C" {
 #include <libavcodec/bsf.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/opt.h>
-#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 }
 
