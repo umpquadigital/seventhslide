@@ -3,7 +3,6 @@
 #include "seventhslide/db/font_repository.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
-#include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/content.hpp"

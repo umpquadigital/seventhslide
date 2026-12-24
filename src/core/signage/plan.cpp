@@ -1,6 +1,7 @@
 #include "seventhslide/signage/plan.hpp"
 
 #include <algorithm>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::signage {

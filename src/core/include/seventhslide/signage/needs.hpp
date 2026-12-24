@@ -21,8 +21,6 @@ struct EntryNeeds {
     std::set<std::string> files;
     /// The font families its document names.
     std::set<std::string> families;
-
-    [[nodiscard]] bool operator==(const EntryNeeds&) const = default;
 };
 
 /// What an entry of ``item_type`` whose copy is ``data`` needs: a picture's,

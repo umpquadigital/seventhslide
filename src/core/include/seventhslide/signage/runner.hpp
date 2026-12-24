@@ -56,8 +56,6 @@ struct EntryTiming {
     std::optional<Instant> starts;
     std::optional<Instant> ends;
     std::int64_t speed_ms = 0;
-
-    [[nodiscard]] bool operator==(const EntryTiming&) const = default;
 };
 
 /// Why an entry did not play, or stopped.
