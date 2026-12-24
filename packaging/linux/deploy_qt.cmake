@@ -1,21 +1,19 @@
 # The Ubuntu 24.04 deb's Qt: run at install, from Qt's deploy script for the
 # app (the top-level CMakeLists.txt, SEVENTHSLIDE_BUNDLE_QT), which sets the
 # __QT_DEPLOY_* variables and, from the configure, _ss_executable (the
-# program as built), _ss_qml_source (src/ui), _ss_cpp_source (src/app),
-# _ss_qt_qml (Qt's QML modules) and _ss_qmlimportscanner.
+# program as built), _ss_qml_dirs (SEVENTHSLIDE_QML_DIRS), _ss_qt_qml (Qt's
+# QML modules) and _ss_qmlimportscanner.
 #
 # Qt's deploy copies in every library the program needs that is not the
 # system's (Qt's own), the plugins and QML modules it uses, Qt WebEngine's
 # process and resources, and a qt.conf beside the program that points at
 # them, all under the install prefix (/opt/seventhslide).
 #
-# The QML modules are those src/ui imports, and those the QML written in
-# src/app's C++ imports (Qt WebEngine's, webengine_renderer.cpp). Qt's own
-# scan looks only in the program's folder (src/app), where the QML is in
-# strings: the app's QML is a module linked in. So qmlimportscanner is run
-# here on src/ui and on a file of the import lines in src/app's sources, and
-# its list given to Qt's QML deploy. The app's own modules are not found in
-# Qt's folder, so are left out: they are in the program.
+# The QML modules are those the QML in _ss_qml_dirs imports. Qt's own scan
+# looks only in the program's folder (src/app), and would miss src/ui, a module
+# linked in. So qmlimportscanner is run here on those folders, and its list
+# given to Qt's QML deploy. The app's own modules are not found in Qt's
+# folder, so are left out: they are in the program.
 #
 # The plugins are those of the modules the app links, less the QML debugger,
 # the eglfs devices (no eglfs platform is carried), the serial-port position
@@ -48,25 +46,14 @@ list(APPEND __QT_DEPLOY_PLUGINS ${_ss_more_plugins})
 set(_ss_destdir "$ENV{DESTDIR}")
 set(ENV{DESTDIR} "")
 set(CMAKE_INSTALL_PREFIX "${QT_DEPLOY_PREFIX}")
-set(_ss_cpp_imports "")
-file(GLOB _ss_cpp_files "${_ss_cpp_source}/*.cpp")
-foreach(_ss_file IN LISTS _ss_cpp_files)
-    file(STRINGS "${_ss_file}" _ss_lines REGEX "^import [A-Za-z][A-Za-z0-9.]*$")
-    list(APPEND _ss_cpp_imports ${_ss_lines})
-endforeach()
-list(REMOVE_DUPLICATES _ss_cpp_imports)
-list(JOIN _ss_cpp_imports "\n" _ss_cpp_imports)
-set(_ss_cpp_qml "${__QT_DEPLOY_IMPL_DIR}/seventhslide_cpp_imports.qml")
-file(WRITE "${_ss_cpp_qml}" "${_ss_cpp_imports}\nQtObject {}\n")
-
 set(_ss_qml_imports "${__QT_DEPLOY_IMPL_DIR}/seventhslide_qml_imports.cmake")
 execute_process(
-    COMMAND "${_ss_qmlimportscanner}" -rootPath "${_ss_qml_source}" -qmlFiles "${_ss_cpp_qml}"
+    COMMAND "${_ss_qmlimportscanner}" -rootPath ${_ss_qml_dirs}
             -importPath "${_ss_qt_qml}" -cmake-output -output-file "${_ss_qml_imports}"
     RESULT_VARIABLE _ss_scan_result
 )
 if(_ss_scan_result)
-    message(FATAL_ERROR "qmlimportscanner failed on ${_ss_qml_source}: ${_ss_scan_result}")
+    message(FATAL_ERROR "qmlimportscanner failed on ${_ss_qml_dirs}: ${_ss_scan_result}")
 endif()
 _qt_internal_deploy_qml_imports_for_target(
     IMPORTS_FILE "${_ss_qml_imports}"
