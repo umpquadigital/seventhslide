@@ -426,13 +426,11 @@ bool SrtStreamer::Impl::open_encoders(VideoEncoder& video, AudioEncoder& sound_e
         std::lround(keyframe_seconds(settings.preset) * frame_rate.rate()));
     config.low_delay = settings.preset == StreamPreset::LowDelay;
     std::string error;
-    for (const EncoderInfo& candidate : encoders) {
-        if (video.open(candidate.name, config, error)) {
-            chosen = candidate;
-            break;
-        }
-    }
-    if (video.is_open() && sound_encoder.open(error)) {
+    const auto opened = std::ranges::find_if(encoders, [&](const EncoderInfo& candidate) {
+        return video.open(candidate.name, config, error);
+    });
+    if (opened != encoders.end() && sound_encoder.open(error)) {
+        chosen = *opened;
         return true;
     }
     failed = true;
