@@ -9,6 +9,8 @@
 #include <memory>
 #include <string>
 
+struct AVBSFContext;
+struct AVBufferRef;
 struct AVCodecContext;
 struct AVFormatContext;
 struct AVFrame;
@@ -34,6 +36,12 @@ struct FormatClose {
 struct CodecFree {
     void operator()(AVCodecContext* c) const noexcept;
 };
+struct BsfFree {
+    void operator()(AVBSFContext* f) const noexcept;
+};
+struct BufferFree {
+    void operator()(AVBufferRef* b) const noexcept;
+};
 struct FrameFree {
     void operator()(AVFrame* f) const noexcept;
 };
@@ -49,6 +57,8 @@ struct SwrFree {
 
 using FormatPtr = std::unique_ptr<AVFormatContext, FormatClose>;
 using CodecPtr = std::unique_ptr<AVCodecContext, CodecFree>;
+using BsfPtr = std::unique_ptr<AVBSFContext, BsfFree>;
+using BufferPtr = std::unique_ptr<AVBufferRef, BufferFree>;
 using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
 using PacketPtr = std::unique_ptr<AVPacket, PacketFree>;
 using SwsPtr = std::unique_ptr<SwsContext, SwsFree>;

@@ -15,20 +15,12 @@
 // Private to the stream module.
 // Seam: FFmpeg.
 
+#include <seventhslide/audio/ffmpeg.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
 #include <cstdint>
 #include <functional>
 #include <string>
-
-extern "C" {
-struct AVBSFContext;
-struct AVBufferRef;
-struct AVCodecContext;
-struct AVFrame;
-struct AVPacket;
-struct SwsContext;
-}
 
 namespace seventhslide::stream {
 
@@ -48,19 +40,11 @@ public:
     /// Called with each packet, in the encoder's time base; false stops.
     using PacketSink = std::function<bool(AVPacket*)>;
 
-    VideoEncoder() = default;
-    ~VideoEncoder();
-    VideoEncoder(const VideoEncoder&) = delete;
-    VideoEncoder& operator=(const VideoEncoder&) = delete;
-
-    /// Open the encoder FFmpeg calls ``name``. False, with ``error`` set,
-    /// when this build or this computer cannot.
+    /// Open the encoder FFmpeg calls ``name``, letting go of the one before.
+    /// False, with ``error`` set, when this build or this computer cannot.
     bool open(const std::string& name, const Config& config, std::string& error);
-    void close();
-    [[nodiscard]] bool is_open() const noexcept { return ctx_ != nullptr; }
-    /// The open encoder (its parameters go into the stream); null when
-    /// closed.
-    [[nodiscard]] const AVCodecContext* context() const noexcept { return ctx_; }
+    /// The open encoder (its parameters go into the stream); null while none is.
+    [[nodiscard]] const AVCodecContext* context() const noexcept { return ctx_.get(); }
 
     /// Encode one picture (8-bit B,G,R,X rows, top first; scaled when it is
     /// not the size opened at) as picture ``pts`` (in pictures since the
@@ -72,15 +56,15 @@ public:
 private:
     bool drain(const PacketSink& out);
     /// Read the size the encoder's ``first`` packet codes pictures at, and
-    /// set ``crop_`` up when it is not the size asked for.
+    /// set ``crop_`` up when it is not the size asked for. Where that cannot be
+    /// done the pictures go out padded.
     void check_size(const AVPacket* first);
 
-    AVCodecContext* ctx_ = nullptr;
-    AVBufferRef* hw_device_ = nullptr;
+    audio::CodecPtr ctx_;
     /// The picture converted, in memory; for VAAPI then uploaded.
-    AVFrame* converted_ = nullptr;
-    AVPacket* packet_ = nullptr;
-    SwsContext* sws_ = nullptr;
+    audio::FramePtr converted_;
+    audio::PacketPtr packet_;
+    audio::SwsPtr sws_;
     /// The picture size ``sws_`` converts from.
     int sws_width_ = 0;
     int sws_height_ = 0;
@@ -88,8 +72,8 @@ private:
     bool size_checked_ = false;
     /// Writes the right crop into each packet, for an encoder that gets it
     /// wrong; null for the rest.
-    AVBSFContext* crop_ = nullptr;
-    AVPacket* cropped_ = nullptr;
+    audio::BsfPtr crop_;
+    audio::PacketPtr cropped_;
 };
 
 }  // namespace seventhslide::stream

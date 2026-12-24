@@ -1,7 +1,5 @@
 #include "video_encoder.hpp"
 
-#include <seventhslide/audio/ffmpeg.hpp>
-
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavcodec/bsf.h>
@@ -11,6 +9,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <utility>
 
 namespace seventhslide::stream {
 namespace {
@@ -70,47 +69,25 @@ struct CodedSize {
     CodedSize out;
     AVCodecParserContext* parser = av_parser_init(codec);
     // A context of its own: the parser writes what it finds into it.
-    AVCodecContext* scratch = avcodec_alloc_context3(nullptr);
+    const audio::CodecPtr scratch(avcodec_alloc_context3(nullptr));
     if (parser != nullptr && scratch != nullptr) {
         scratch->codec_id = codec;
         parser->flags |= PARSER_FLAG_COMPLETE_FRAMES;
         std::uint8_t* data = nullptr;
         int size = 0;
-        av_parser_parse2(parser, scratch, &data, &size, packet->data, packet->size,
+        av_parser_parse2(parser, scratch.get(), &data, &size, packet->data, packet->size,
                          AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
         out = {parser->width, parser->height, parser->coded_width, parser->coded_height};
     }
-    avcodec_free_context(&scratch);
     av_parser_close(parser);
     return out;
 }
 
 }  // namespace
 
-VideoEncoder::~VideoEncoder()
-{
-    close();
-}
-
-void VideoEncoder::close()
-{
-    avcodec_free_context(&ctx_);
-    av_buffer_unref(&hw_device_);
-    av_frame_free(&converted_);
-    av_packet_free(&packet_);
-    sws_freeContext(sws_);
-    sws_ = nullptr;
-    sws_width_ = 0;
-    sws_height_ = 0;
-    vaapi_ = false;
-    size_checked_ = false;
-    av_bsf_free(&crop_);
-    av_packet_free(&cropped_);
-}
-
 bool VideoEncoder::open(const std::string& name, const Config& config, std::string& error)
 {
-    close();
+    *this = VideoEncoder();
     audio::quiet_ffmpeg();
     const AVCodec* codec = avcodec_find_encoder_by_name(name.c_str());
     if (codec == nullptr) {
@@ -121,43 +98,45 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
     const bool software = name.starts_with("lib");
     const AVPixelFormat memory_format = software ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_NV12;
 
-    ctx_ = avcodec_alloc_context3(codec);
-    packet_ = av_packet_alloc();
-    converted_ = av_frame_alloc();
-    if (ctx_ == nullptr || packet_ == nullptr || converted_ == nullptr) {
+    // Kept only once it is open.
+    audio::CodecPtr ctx(avcodec_alloc_context3(codec));
+    packet_.reset(av_packet_alloc());
+    converted_.reset(av_frame_alloc());
+    if (ctx == nullptr || packet_ == nullptr || converted_ == nullptr) {
         error = "Out of memory opening the video encoder.";
-        close();
         return false;
     }
-    ctx_->width = config.width;
-    ctx_->height = config.height;
-    ctx_->time_base = AVRational{config.frame_rate.den, config.frame_rate.num};
-    ctx_->framerate = AVRational{config.frame_rate.num, config.frame_rate.den};
-    ctx_->gop_size = std::max(1, config.keyframe_interval);
-    ctx_->max_b_frames = 0;
-    ctx_->bit_rate = std::int64_t{config.bitrate_kbps} * 1000;
-    ctx_->rc_max_rate = ctx_->bit_rate;
+    ctx->width = config.width;
+    ctx->height = config.height;
+    ctx->time_base = AVRational{config.frame_rate.den, config.frame_rate.num};
+    ctx->framerate = AVRational{config.frame_rate.num, config.frame_rate.den};
+    ctx->gop_size = std::max(1, config.keyframe_interval);
+    ctx->max_b_frames = 0;
+    ctx->bit_rate = std::int64_t{config.bitrate_kbps} * 1000;
+    ctx->rc_max_rate = ctx->bit_rate;
     // Half a second of buffer streaming locally, two over the internet:
     // a smaller one holds each picture closer to the bitrate, so less waits.
-    ctx_->rc_buffer_size = static_cast<int>(config.low_delay ? ctx_->bit_rate / 2
-                                                             : ctx_->bit_rate * 2);
-    ctx_->sample_aspect_ratio = AVRational{1, 1};
+    ctx->rc_buffer_size = static_cast<int>(config.low_delay ? ctx->bit_rate / 2
+                                                            : ctx->bit_rate * 2);
+    ctx->sample_aspect_ratio = AVRational{1, 1};
     // HD video as receivers expect it: BT.709, limited range.
-    ctx_->color_range = AVCOL_RANGE_MPEG;
-    ctx_->colorspace = AVCOL_SPC_BT709;
-    ctx_->color_primaries = AVCOL_PRI_BT709;
-    ctx_->color_trc = AVCOL_TRC_BT709;
+    ctx->color_range = AVCOL_RANGE_MPEG;
+    ctx->colorspace = AVCOL_SPC_BT709;
+    ctx->color_primaries = AVCOL_PRI_BT709;
+    ctx->color_trc = AVCOL_TRC_BT709;
     if (config.low_delay) {
-        ctx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+        ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
     }
-    tune(ctx_, name, config.low_delay);
+    tune(ctx.get(), name, config.low_delay);
 
     if (vaapi_) {
-        int ret = av_hwdevice_ctx_create(&hw_device_, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0);
-        AVBufferRef* frames = ret >= 0 ? av_hwframe_ctx_alloc(hw_device_) : nullptr;
+        AVBufferRef* made = nullptr;
+        int ret = av_hwdevice_ctx_create(&made, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0);
+        // The pictures' context holds the device by a reference of its own.
+        const audio::BufferPtr device(made);
+        audio::BufferPtr frames(ret >= 0 ? av_hwframe_ctx_alloc(device.get()) : nullptr);
         if (frames == nullptr) {
             error = "No VAAPI device to encode on: " + audio::av_error_text(ret);
-            close();
             return false;
         }
         auto* fc = reinterpret_cast<AVHWFramesContext*>(frames->data);
@@ -166,34 +145,31 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
         fc->width = config.width;
         fc->height = config.height;
         fc->initial_pool_size = 4;
-        ret = av_hwframe_ctx_init(frames);
+        ret = av_hwframe_ctx_init(frames.get());
         if (ret < 0) {
-            av_buffer_unref(&frames);
             error = "Could not set up VAAPI pictures: " + audio::av_error_text(ret);
-            close();
             return false;
         }
-        ctx_->hw_frames_ctx = frames;  // the context's own reference now
-        ctx_->pix_fmt = AV_PIX_FMT_VAAPI;
+        ctx->hw_frames_ctx = frames.release();  // the context's own reference now
+        ctx->pix_fmt = AV_PIX_FMT_VAAPI;
     } else {
-        ctx_->pix_fmt = memory_format;
+        ctx->pix_fmt = memory_format;
     }
 
-    const int ret = avcodec_open2(ctx_, codec, nullptr);
+    const int ret = avcodec_open2(ctx.get(), codec, nullptr);
     if (ret < 0) {
         error = "Could not open the " + name + " encoder: " + audio::av_error_text(ret);
-        close();
         return false;
     }
 
     converted_->format = memory_format;
     converted_->width = config.width;
     converted_->height = config.height;
-    if (av_frame_get_buffer(converted_, 0) < 0) {
+    if (av_frame_get_buffer(converted_.get(), 0) < 0) {
         error = "Out of memory opening the video encoder.";
-        close();
         return false;
     }
+    ctx_ = std::move(ctx);
     return true;
 }
 
@@ -204,51 +180,50 @@ bool VideoEncoder::encode(const std::uint8_t* bgrx, int stride, int width, int h
         return false;
     }
     if (sws_ == nullptr || width != sws_width_ || height != sws_height_) {
-        sws_freeContext(sws_);
-        sws_ = sws_getContext(width, height, AV_PIX_FMT_BGR0, ctx_->width, ctx_->height,
-                              static_cast<AVPixelFormat>(converted_->format), SWS_BILINEAR,
-                              nullptr, nullptr, nullptr);
+        sws_.reset(sws_getContext(width, height, AV_PIX_FMT_BGR0, ctx_->width, ctx_->height,
+                                  static_cast<AVPixelFormat>(converted_->format), SWS_BILINEAR,
+                                  nullptr, nullptr, nullptr));
         if (sws_ == nullptr) {
             return false;
         }
         // Full-range RGB in, limited-range BT.709 out.
         const int* bt709 = sws_getCoefficients(SWS_CS_ITU709);
-        sws_setColorspaceDetails(sws_, bt709, 1, bt709, 0, 0, 1 << 16, 1 << 16);
+        sws_setColorspaceDetails(sws_.get(), bt709, 1, bt709, 0, 0, 1 << 16, 1 << 16);
         sws_width_ = width;
         sws_height_ = height;
     }
-    if (av_frame_make_writable(converted_) < 0) {
+    if (av_frame_make_writable(converted_.get()) < 0) {
         return false;
     }
     const std::uint8_t* src[] = {bgrx};
     const int src_stride[] = {stride};
-    sws_scale(sws_, src, src_stride, 0, height, converted_->data, converted_->linesize);
+    sws_scale(sws_.get(), src, src_stride, 0, height, converted_->data, converted_->linesize);
 
-    AVFrame* picture = converted_;
-    AVFrame* uploaded = nullptr;
+    AVFrame* picture = converted_.get();
+    audio::FramePtr uploaded;
     if (vaapi_) {
-        uploaded = av_frame_alloc();
-        if (uploaded == nullptr || av_hwframe_get_buffer(ctx_->hw_frames_ctx, uploaded, 0) < 0
-            || av_hwframe_transfer_data(uploaded, converted_, 0) < 0) {
-            av_frame_free(&uploaded);
+        uploaded.reset(av_frame_alloc());
+        if (uploaded == nullptr
+            || av_hwframe_get_buffer(ctx_->hw_frames_ctx, uploaded.get(), 0) < 0
+            || av_hwframe_transfer_data(uploaded.get(), converted_.get(), 0) < 0) {
             return false;
         }
-        picture = uploaded;
+        picture = uploaded.get();
     }
     picture->pts = pts;
     picture->color_range = AVCOL_RANGE_MPEG;
     picture->colorspace = AVCOL_SPC_BT709;
     picture->color_primaries = AVCOL_PRI_BT709;
     picture->color_trc = AVCOL_TRC_BT709;
-    const int ret = avcodec_send_frame(ctx_, picture);
-    av_frame_free(&uploaded);
+    const int ret = avcodec_send_frame(ctx_.get(), picture);
+    uploaded.reset();  // not kept while the packets go out
     return ret >= 0 && drain(out);
 }
 
 bool VideoEncoder::drain(const PacketSink& out)
 {
     for (;;) {
-        const int ret = avcodec_receive_packet(ctx_, packet_);
+        const int ret = avcodec_receive_packet(ctx_.get(), packet_.get());
         if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
             return true;
         }
@@ -257,31 +232,31 @@ bool VideoEncoder::drain(const PacketSink& out)
         }
         if (!size_checked_) {
             size_checked_ = true;
-            check_size(packet_);
+            check_size(packet_.get());
         }
         if (crop_ == nullptr) {
-            const bool keep = out(packet_);
-            av_packet_unref(packet_);
+            const bool keep = out(packet_.get());
+            av_packet_unref(packet_.get());
             if (!keep) {
                 return false;
             }
             continue;
         }
         // Through the crop: one packet in, one out.
-        if (av_bsf_send_packet(crop_, packet_) < 0) {
-            av_packet_unref(packet_);
+        if (av_bsf_send_packet(crop_.get(), packet_.get()) < 0) {
+            av_packet_unref(packet_.get());
             return false;
         }
         for (;;) {
-            const int got = av_bsf_receive_packet(crop_, cropped_);
+            const int got = av_bsf_receive_packet(crop_.get(), cropped_.get());
             if (got == AVERROR(EAGAIN)) {
                 break;
             }
             if (got < 0) {
                 return false;
             }
-            const bool keep = out(cropped_);
-            av_packet_unref(cropped_);
+            const bool keep = out(cropped_.get());
+            av_packet_unref(cropped_.get());
             if (!keep) {
                 return false;
             }
@@ -301,22 +276,25 @@ void VideoEncoder::check_size(const AVPacket* first)
     }
     const char* name = ctx_->codec_id == AV_CODEC_ID_HEVC ? "hevc_metadata" : "h264_metadata";
     const AVBitStreamFilter* filter = av_bsf_get_by_name(name);
-    cropped_ = av_packet_alloc();
-    if (filter == nullptr || cropped_ == nullptr || av_bsf_alloc(filter, &crop_) < 0) {
-        av_packet_free(&cropped_);
-        return;  // sent as it is: padded, but a picture
+    AVBSFContext* made = nullptr;
+    if (filter == nullptr || av_bsf_alloc(filter, &made) < 0) {
+        return;
     }
-    avcodec_parameters_from_context(crop_->par_in, ctx_);
-    crop_->time_base_in = ctx_->time_base;
+    audio::BsfPtr crop(made);
+    avcodec_parameters_from_context(crop->par_in, ctx_.get());
+    crop->time_base_in = ctx_->time_base;
     // Whatever the encoder wrote, the padding is all on the right and at
     // the bottom.
-    av_opt_set_int(crop_->priv_data, "crop_left", 0, 0);
-    av_opt_set_int(crop_->priv_data, "crop_top", 0, 0);
-    av_opt_set_int(crop_->priv_data, "crop_right", size.coded_width - ctx_->width, 0);
-    av_opt_set_int(crop_->priv_data, "crop_bottom", size.coded_height - ctx_->height, 0);
-    if (av_bsf_init(crop_) < 0) {
-        av_bsf_free(&crop_);
-        av_packet_free(&cropped_);
+    av_opt_set_int(crop->priv_data, "crop_left", 0, 0);
+    av_opt_set_int(crop->priv_data, "crop_top", 0, 0);
+    av_opt_set_int(crop->priv_data, "crop_right", size.coded_width - ctx_->width, 0);
+    av_opt_set_int(crop->priv_data, "crop_bottom", size.coded_height - ctx_->height, 0);
+    if (av_bsf_init(crop.get()) < 0) {
+        return;
+    }
+    cropped_.reset(av_packet_alloc());
+    if (cropped_ != nullptr) {
+        crop_ = std::move(crop);
     }
 }
 

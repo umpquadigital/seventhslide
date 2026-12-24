@@ -2,7 +2,9 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavcodec/bsf.h>
 #include <libavformat/avformat.h>
+#include <libavutil/buffer.h>
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
 #include <libavutil/log.h>
@@ -39,6 +41,16 @@ void FormatClose::operator()(AVFormatContext* f) const noexcept
 void CodecFree::operator()(AVCodecContext* c) const noexcept
 {
     avcodec_free_context(&c);
+}
+
+void BsfFree::operator()(AVBSFContext* f) const noexcept
+{
+    av_bsf_free(&f);
+}
+
+void BufferFree::operator()(AVBufferRef* b) const noexcept
+{
+    av_buffer_unref(&b);
 }
 
 void FrameFree::operator()(AVFrame* f) const noexcept
