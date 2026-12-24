@@ -2,9 +2,10 @@
 
 #include "openssl_support.hpp"
 #include "seventhslide/crypto/encoding.hpp"
+#include "seventhslide/util/strings.hpp"
 
-#include <array>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::crypto {
 namespace {
@@ -18,24 +19,21 @@ constexpr std::string_view k_trusted_prefix = "trusted comment: ";
 /// Far more than any signature file: four short lines.
 constexpr std::size_t k_max_signature_file = 16 * 1024;
 
-/// The first four lines of ``text``, each without its line end, when that is
+/// The four lines of ``text``, each without its line end, when that is
 /// all ``text`` holds (a last line end is allowed).
-[[nodiscard]] std::optional<std::array<std::string_view, 4>> four_lines(std::string_view text)
+[[nodiscard]] std::optional<std::vector<std::string_view>> four_lines(std::string_view text)
 {
-    std::array<std::string_view, 4> lines;
+    auto lines = util::split(text, "\n");
+    if (lines.back().empty()) {
+        lines.pop_back();
+    }
+    if (lines.size() != 4) {
+        return std::nullopt;
+    }
     for (auto& line : lines) {
-        if (text.empty()) {
-            return std::nullopt;
-        }
-        const auto end = text.find('\n');
-        line = text.substr(0, end);
         if (line.ends_with('\r')) {
             line.remove_suffix(1);
         }
-        text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
-    }
-    if (!text.empty()) {
-        return std::nullopt;
     }
     return lines;
 }
