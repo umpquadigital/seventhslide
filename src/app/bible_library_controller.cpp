@@ -272,73 +272,46 @@ QString BibleLibraryController::withBibleBook(const QString& text, const QString
     return with_bible_book(text, book);
 }
 
-QString BibleLibraryController::renameBible(qint64 bible_id, const QString& name)
+QString BibleLibraryController::change_bible(const char* entry,
+                                             const std::function<bool(db::BibleRepository&)>& change)
 try {
     if (!bible_repo_) {
         return refusal::no_library();
     }
-    if (bible_id < 0) {
-        return refusal::bible_gone();
-    }
-    const QString trimmed = name.trimmed();
-    if (trimmed.isEmpty()) {
-        return refusal::name_required();
-    }
-    if (!bible_repo_->rename(bible_id, trimmed.toStdString())) {
+    if (!change(*bible_repo_)) {
         return refusal::bible_gone();
     }
     refresh_bibles();
     return {};
 } catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+    return app::report_entry_error(entry, ex);
+}
+
+QString BibleLibraryController::renameBible(qint64 bible_id, const QString& name)
+{
+    const auto trimmed = name.trimmed().toStdString();
+    if (trimmed.empty()) {
+        return refusal::name_required();
+    }
+    return change_bible(__func__, [&](auto& bibles) { return bibles.rename(bible_id, trimmed); });
 }
 
 QString BibleLibraryController::setBibleAbbreviation(qint64 bible_id, const QString& abbreviation)
-try {
-    if (!bible_repo_) {
-        return refusal::no_library();
-    }
-    if (bible_id < 0 || !bible_repo_->set_abbreviation(bible_id, abbreviation.toStdString())) {
-        return refusal::bible_gone();
-    }
-    refresh_bibles();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+{
+    return change_bible(__func__, [&](auto& bibles) {
+        return bibles.set_abbreviation(bible_id, abbreviation.toStdString());
+    });
 }
 
 QString BibleLibraryController::setBibleEnabled(qint64 bible_id, bool enabled)
-try {
-    if (!bible_repo_) {
-        return refusal::no_library();
-    }
-    if (bible_id < 0 || !bible_repo_->set_enabled(bible_id, enabled)) {
-        return refusal::bible_gone();
-    }
-    refresh_bibles();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+{
+    return change_bible(__func__, [&](auto& bibles) { return bibles.set_enabled(bible_id, enabled); });
 }
 
 QString BibleLibraryController::deleteBible(qint64 bible_id)
-try {
-    if (!bible_repo_) {
-        return refusal::no_library();
-    }
-    if (bible_id < 0) {
-        return refusal::bible_gone();
-    }
-    if (!bible_repo_->remove(bible_id)) {
-        return refusal::bible_gone();
-    }
-    if (selected_bible_id_ && *selected_bible_id_ == bible_id) {
-        selectBible(-1);
-    }
-    refresh_bibles();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+{
+    // If it was the one selected, reading the list selects another, or none.
+    return change_bible(__func__, [&](auto& bibles) { return bibles.remove(bible_id); });
 }
 
 namespace {

@@ -166,6 +166,11 @@ signals:
     void bibleImported(qint64 requestId, const QVariantMap& result);
 
 private:
+    /// ``change`` a Bible of the library, and list them again. Empty when it
+    /// did, else why not: no library is open, the Bible is gone (``change`` is
+    /// false), or it threw, told as ``entry``'s.
+    [[nodiscard]] QString change_bible(const char* entry,
+                                       const std::function<bool(db::BibleRepository&)>& change);
     [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
     /// A shipped Bible is in the library ``generation`` was, or all are.

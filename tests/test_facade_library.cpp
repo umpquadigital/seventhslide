@@ -330,6 +330,7 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
 
     CHECK(library->setBibleEnabled(kjv + 100, true) == refusal::bible_gone());
     CHECK(library->setBibleAbbreviation(-1, QStringLiteral("X")) == refusal::bible_gone());
+    CHECK(library->renameBible(-1, QStringLiteral(" ")) == refusal::name_required());
 }
 
 TEST_CASE("A library opens on the Bible last used in it on this computer", "[app][bible]")
