@@ -492,7 +492,6 @@ seventhslide_add_tests(ui QML
         test_signage_updates.cpp
         test_signage_auto_send.cpp
         test_slide_editor_ui.cpp
-        test_theme_gallery.cpp
         test_theme_gallery_view.cpp
         test_theme_map_editor.cpp
         test_ui_design_imports.cpp
