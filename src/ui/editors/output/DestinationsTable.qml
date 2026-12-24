@@ -217,30 +217,15 @@ Item {
                     Layout.fillHeight: true
 
                     // Nothing to show: no destinations yet.
-                    Column {
+                    EmptyListNote {
                         visible: panel.dest === null
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 16
-                        spacing: 6
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            text: panel.emptyTitle
-                            color: Style.text
-                            font.pixelSize: Style.fontUi
-                            font.bold: true
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            text: panel.emptyHint
-                            color: Style.textCaption
-                            font.pixelSize: Style.fontBody
-                        }
+                        topPadding: 0
+                        title: panel.emptyTitle
+                        hint: panel.emptyHint
                     }
 
                     Flickable {
