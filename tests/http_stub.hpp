@@ -37,7 +37,9 @@ public:
                                      if (!answered && asked.contains("\r\n\r\n")) {
                                          answered = true;
                                          socket->write(response_);
-                                         socket->disconnectFromHost();
+                                         if (!keep_open) {
+                                             socket->disconnectFromHost();
+                                         }
                                      }
                                  });
             }
@@ -52,6 +54,9 @@ public:
     /// How many connections it has taken: one for each request.
     [[nodiscard]] int connections() const { return connections_; }
 
+    /// Set: the connection stays open after ``response``, as when more of it
+    /// is still to come.
+    bool keep_open = false;
     /// What it was asked, each request after the one before.
     QByteArray request;
 

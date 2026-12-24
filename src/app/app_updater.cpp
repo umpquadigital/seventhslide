@@ -652,7 +652,7 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
         report(false, tr("The installation was cancelled."));
         return;
     }
-    QFile file(path_text(log));
+    QFile file(log);
     const QStringList lines = file.open(QIODevice::ReadOnly)
                                   ? QString::fromLocal8Bit(file.readAll())
                                         .split(QLatin1Char('\n'), Qt::SkipEmptyParts)
