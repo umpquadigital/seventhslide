@@ -134,6 +134,16 @@ TEST_CASE("A link is looked up for its title and the heights it comes in", "[app
     CHECK_FALSE(info.value(QStringLiteral("playlist")).toBool());
 }
 
+TEST_CASE("A playlist is looked up for how many items it has", "[app][download]")
+{
+    Library lib("echo '{\"_type\": \"playlist\", \"title\": \"Easter\", \"entries\": [{}, {}]}'\n");
+    const auto info = lib.lookup(QStringLiteral("https://v.example/list"));
+    CHECK(info.value(QStringLiteral("ok")).toBool());
+    CHECK(info.value(QStringLiteral("playlist")).toBool());
+    CHECK(info.value(QStringLiteral("items")).toInt() == 2);
+    CHECK_FALSE(info.value(QStringLiteral("hasVideo")).toBool());
+}
+
 TEST_CASE("A video lands in Videos, in the folder showing, titled as the site titles it",
           "[app][download]")
 {

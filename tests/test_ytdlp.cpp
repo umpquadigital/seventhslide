@@ -48,7 +48,7 @@ TEST_CASE("A video's description reads its title and the heights it comes in", "
 {
     const auto info = parse_ytdlp_info(R"({
         "id": "abc", "title": "Sunday Highlights", "uploader": "Grace Church",
-        "duration": 245.0, "thumbnail": "https://i.example/abc.jpg",
+        "duration": 245.0,
         "formats": [
             {"format_id": "140", "vcodec": "none", "acodec": "mp4a.40.2"},
             {"format_id": "137", "vcodec": "avc1", "acodec": "none", "height": 1080},
@@ -61,9 +61,7 @@ TEST_CASE("A video's description reads its title and the heights it comes in", "
     CHECK(info->title == "Sunday Highlights");
     CHECK(info->uploader == "Grace Church");
     CHECK(info->duration_s == 245.0);
-    CHECK(info->thumbnail == "https://i.example/abc.jpg");
     CHECK(info->heights == std::vector<int>{1080, 720});
-    CHECK(info->has_video);
 
     // Sound alone: no picture to choose.
     const auto song = parse_ytdlp_info(
@@ -72,7 +70,6 @@ TEST_CASE("A video's description reads its title and the heights it comes in", "
     REQUIRE(song.has_value());
     CHECK(song->uploader == "Choir");
     CHECK(song->heights.empty());
-    CHECK_FALSE(song->has_video);
 
     // A site that gives one file, with its height on the top level.
     const auto direct = parse_ytdlp_info(R"({"id": "d", "title": "Clip", "height": 480})");
@@ -84,7 +81,7 @@ TEST_CASE("A video's description reads its title and the heights it comes in", "
     CHECK_FALSE(parse_ytdlp_info(R"({"other": 1})").has_value());
 }
 
-TEST_CASE("A playlist's description lists its items", "[ytdlp]")
+TEST_CASE("A playlist's description says how many items it has", "[ytdlp]")
 {
     const auto info = parse_ytdlp_info(R"({
         "_type": "playlist", "id": "PL1", "title": "Easter 2026",
@@ -92,9 +89,7 @@ TEST_CASE("A playlist's description lists its items", "[ytdlp]")
     REQUIRE(info.has_value());
     CHECK(info->playlist);
     CHECK(info->title == "Easter 2026");
-    REQUIRE(info->entries.size() == 2);
-    CHECK(info->entries[0] == YtdlpInfo::Entry{"Prelude", 60.0});
-    CHECK(info->entries[1].title == "Sermon");
+    CHECK(info->items == 2);
     CHECK(info->heights.empty());
 }
 

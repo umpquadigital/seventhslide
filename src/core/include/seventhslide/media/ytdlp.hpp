@@ -24,27 +24,17 @@ namespace seventhslide::media {
 
 /// What yt-dlp says a link holds (``yt-dlp -J``).
 struct YtdlpInfo {
-    struct Entry {
-        std::string title;
-        /// Seconds; 0 when unknown.
-        double duration_s = 0.0;
-
-        [[nodiscard]] bool operator==(const Entry&) const = default;
-    };
-
-    /// A playlist (or a channel): ``entries`` are its items.
+    /// A playlist (or a channel).
     bool playlist = false;
+    /// How many items a playlist has; 0 for one video or sound.
+    int items = 0;
     std::string title;
     std::string uploader;
     /// Seconds; 0 when unknown, and for a playlist.
     double duration_s = 0.0;
-    std::string thumbnail;
     /// The picture heights a video comes in, highest first; empty for a
     /// playlist (each item has its own) and for sound alone.
     std::vector<int> heights;
-    /// A video has a picture at all; false for sound alone.
-    bool has_video = false;
-    std::vector<Entry> entries;
 
     [[nodiscard]] bool operator==(const YtdlpInfo&) const = default;
 };
