@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <optional>
 #include <unordered_set>
 #include <utility>
@@ -26,15 +27,6 @@ constexpr int k_default_right_width = 290;
 QString settings_key()
 {
     return QString::fromUtf8(DockLayout::k_settings_key);
-}
-
-QStringList to_qt(const std::vector<std::string>& ids)
-{
-    QStringList out;
-    for (const auto& id : ids) {
-        out.push_back(QString::fromStdString(id));
-    }
-    return out;
 }
 
 Node leaf(std::string_view id, double weight = 1.0)
@@ -60,14 +52,6 @@ Node split(Axis axis, std::vector<Node> children, int extent = 0)
     n.children = std::move(children);
     n.extent = extent;
     return n;
-}
-
-bool contains(const Node& n, std::string_view id)
-{
-    if (n.is_leaf()) {
-        return n.id == id;
-    }
-    return std::ranges::any_of(n.children, [id](const Node& c) { return contains(c, id); });
 }
 
 /// It takes room: a leaf shown, or a split with one.
@@ -97,6 +81,23 @@ N* find_leaf(N& n, std::string_view id)
         }
     }
     return nullptr;
+}
+
+bool contains(const Node& n, std::string_view id)
+{
+    return find_leaf(n, id) != nullptr;
+}
+
+/// The panels of ``state`` that ``wanted`` is true of, in ``k_panels``' order.
+QStringList panels_where(const DockState& state, bool (*wanted)(const Node&))
+{
+    QStringList out;
+    for (const auto id : k_panels) {
+        if (const auto* n = state.find(id); n != nullptr && wanted(*n)) {
+            out.push_back(QString::fromUtf8(id));
+        }
+    }
+    return out;
 }
 
 /// The split holding leaf ``id`` and where in it, or null where ``id`` is the
@@ -435,12 +436,8 @@ void lay(const Node& n, DockState::Rect r, bool in_row, const std::string& path,
                 }
             }
         }
-        int used = 0;
-        for (int k = 0; k < count; ++k) {
-            if (k != flex) {
-                used += size[k];
-            }
-        }
+        // The Controller's own is still 0 here.
+        const int used = std::accumulate(size.begin(), size.end(), 0);
         size[flex] = std::max(0, len - used);
     } else {
         // Shared by weight, the last open one taking what rounding leaves.
@@ -552,18 +549,6 @@ DockState DockState::defaults()
     return s;
 }
 
-const std::vector<std::string>& DockState::panel_ids()
-{
-    static const std::vector<std::string> ids = [] {
-        std::vector<std::string> out;
-        for (const auto id : k_panels) {
-            out.emplace_back(id);
-        }
-        return out;
-    }();
-    return ids;
-}
-
 DockState DockState::from_json(const nlohmann::json& j)
 {
     if (!j.is_object()) {
@@ -584,8 +569,8 @@ DockState DockState::from_json(const nlohmann::json& j)
     // one the saved tree lacks, whatever the reason, goes along the right edge.
     // The Timers, which layouts saved before there were any lack, go where a
     // new layout has them.
-    for (const auto& id : panel_ids()) {
-        if (seen.contains(id)) {
+    for (const auto id : k_panels) {
+        if (seen.contains(std::string(id))) {
             continue;
         }
         if (id == "timers") {
@@ -738,35 +723,17 @@ DockLayout::DockLayout(QObject* parent)
 
 QStringList DockLayout::hidden() const
 {
-    std::vector<std::string> out;
-    for (const auto& id : DockState::panel_ids()) {
-        if (const auto* n = state_.find(id); n && !n->shown) {
-            out.push_back(id);
-        }
-    }
-    return to_qt(out);
+    return panels_where(state_, [](const Node& n) { return !n.shown; });
 }
 
 QStringList DockLayout::collapsed() const
 {
-    std::vector<std::string> out;
-    for (const auto& id : DockState::panel_ids()) {
-        if (const auto* n = state_.find(id); n && n->collapsed) {
-            out.push_back(id);
-        }
-    }
-    return to_qt(out);
+    return panels_where(state_, [](const Node& n) { return n.collapsed; });
 }
 
 QStringList DockLayout::horizontal() const
 {
-    std::vector<std::string> out;
-    for (const auto& id : DockState::panel_ids()) {
-        if (const auto* n = state_.find(id); n && n->horizontal) {
-            out.push_back(id);
-        }
-    }
-    return to_qt(out);
+    return panels_where(state_, [](const Node& n) { return n.horizontal; });
 }
 
 QVariantList DockLayout::lines() const
@@ -819,42 +786,37 @@ void DockLayout::setEditMode(bool on)
 void DockLayout::movePanel(const QString& id, const QString& target, const QString& edge)
 {
     DockState next = state_;
-    if (next.move(id.toStdString(), target.toStdString(), edge_from(edge))) {
-        apply(next);
-    }
+    next.move(id.toStdString(), target.toStdString(), edge_from(edge));
+    apply(next);
 }
 
 void DockLayout::setShown(const QString& id, bool shown)
 {
     DockState next = state_;
-    if (next.set_shown(id.toStdString(), shown)) {
-        apply(next);
-    }
+    next.set_shown(id.toStdString(), shown);
+    apply(next);
 }
 
 void DockLayout::setCollapsed(const QString& id, bool collapsed)
 {
     DockState next = state_;
-    if (next.set_collapsed(id.toStdString(), collapsed)) {
-        apply(next);
-    }
+    next.set_collapsed(id.toStdString(), collapsed);
+    apply(next);
 }
 
 void DockLayout::setHorizontal(const QString& id, bool horizontal)
 {
     DockState next = state_;
-    if (next.set_horizontal(id.toStdString(), horizontal)) {
-        apply(next);
-    }
+    next.set_horizontal(id.toStdString(), horizontal);
+    apply(next);
 }
 
 void DockLayout::resizeLine(const QString& path, int before, int after, int beforePx,
                             int totalPx)
 {
     DockState next = state_;
-    if (next.resize_line(path.toStdString(), before, after, beforePx, totalPx)) {
-        apply(next);
-    }
+    next.resize_line(path.toStdString(), before, after, beforePx, totalPx);
+    apply(next);
 }
 
 void DockLayout::reset()
