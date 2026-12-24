@@ -10,6 +10,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
 
+#include "freeform_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 #include "scene_test_helpers.hpp"
 
@@ -20,11 +21,11 @@
 
 using seventhslide::freeform::Cue;
 using seventhslide::freeform::Document;
-using seventhslide::freeform::Editor;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::ChordMark;
+using seventhslide::test::editor_of;
 
 namespace {
 
@@ -153,8 +154,7 @@ TEST_CASE("Editing a linked box shows the follow cues and their chords", "[freef
 TEST_CASE("Editing a linked box changes its cues' chords in one step", "[freeform][chords]")
 {
     ApproxTextMeasurer measurer;
-    Editor ed;
-    ed.load(chord_doc(), "out-main");
+    auto ed = editor_of(chord_doc());
     ed.select("t1");
     REQUIRE(ed.selected_item() != nullptr);
     const auto edit = seventhslide::freeform::linked_edit(
@@ -528,8 +528,7 @@ TEST_CASE("Editing a box whose cues run on keeps them one line", "[freeform][con
                                                 {"height_px", 900}})});
     const auto saved = saved_from(in, measurer);
     const auto slide = saved.decks[1].line_to_slide.back();
-    Editor ed;
-    ed.load(saved, saved.decks[1].output_id);
+    auto ed = editor_of(saved, saved.decks[1].output_id);
     ed.select_slide(slide);
     ed.select(linked_box(saved, 1, static_cast<std::size_t>(slide)).id);
     REQUIRE(ed.selected_item() != nullptr);

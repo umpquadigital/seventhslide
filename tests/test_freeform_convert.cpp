@@ -33,6 +33,7 @@ using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
 using seventhslide::freeform::ListRowKind;
 using seventhslide::freeform::make_document;
+using seventhslide::test::editor_of;
 using seventhslide::test::validate;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
@@ -1359,8 +1360,7 @@ TEST_CASE("Asking for a verse number on a screen without them turns them on ther
     const auto in = passage_on({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
                                 passage_output("plain", {{"show_bible_verse_numbers", false}})});
     const auto built = build_slides(in, measurer);
-    seventhslide::freeform::Editor editor;
-    editor.load(document_from_build(built, in.outputs, measurer, {}), "plain");
+    auto editor = editor_of(document_from_build(built, in.outputs, measurer, {}), "plain");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(true));
     CHECK_FALSE(editor.document().decks[1].hide_verse_refs);
@@ -1558,11 +1558,11 @@ TEST_CASE("Changing a cue's words keeps the styling of those that did not change
           "[freeform][edit]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", false},
-                                                       {"bible_fluid_verses", false}})},
-                              measurer),
-                "main");
+    auto editor = editor_of(
+        short_passage({passage_output("main", {{"show_bible_verse_numbers", false},
+                                               {"bible_fluid_verses", false}})},
+                      measurer),
+        "main");
     style_words(editor, measurer, "For God so loved the world.",
                 "For God so <b>loved</b> the world.");
     editor.select_cue(0);
@@ -1588,12 +1588,12 @@ TEST_CASE("Changing a cue's words keeps the styling of those that did not change
 TEST_CASE("A converted bold verse stays bold as its words change", "[freeform][edit][bible]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                       {"bible_main_font_bold", true},
-                                                       {"bible_fluid_verses", false}})},
-                              measurer),
-                "main");
+    auto editor = editor_of(
+        short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
+                                               {"bible_main_font_bold", true},
+                                               {"bible_fluid_verses", false}})},
+                      measurer),
+        "main");
     editor.select_cue(0);
     REQUIRE(editor.rename_cue("For God so loved the whole world."));
     for (const auto& [text, bold] : runs_of(editor, measurer)) {
@@ -1605,13 +1605,13 @@ TEST_CASE("A converted bold verse stays bold as its words change", "[freeform][e
 TEST_CASE("Turning verse numbers on and off keeps what is styled", "[freeform][edit][bible]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                       {"bible_main_font_bold", false},
-                                                       {"bible_verse_color", "#ffcc00"},
-                                                       {"bible_fluid_verses", false}})},
-                              measurer),
-                "main");
+    auto editor = editor_of(
+        short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
+                                               {"bible_main_font_bold", false},
+                                               {"bible_verse_color", "#ffcc00"},
+                                               {"bible_fluid_verses", false}})},
+                      measurer),
+        "main");
     style_words(editor, measurer, "For God so loved", "For God so <b>loved</b>");
     editor.select_cue(0);
     const auto with_number = box_of(editor, measurer).lines;
@@ -1630,12 +1630,12 @@ TEST_CASE("Turning verse numbers on and off keeps what is styled", "[freeform][e
 TEST_CASE("A number styled by hand comes back as it was", "[freeform][edit][bible]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                       {"bible_verse_color", "#ffcc00"},
-                                                       {"bible_fluid_verses", false}})},
-                              measurer),
-                "main");
+    auto editor = editor_of(
+        short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
+                                               {"bible_verse_color", "#ffcc00"},
+                                               {"bible_fluid_verses", false}})},
+                      measurer),
+        "main");
     style_words(editor, measurer, "#ffcc00", "#00ff00");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(false));
@@ -1647,13 +1647,13 @@ TEST_CASE("Showing numbers on a screen without them keeps its look and takes the
           "[freeform][edit][bible]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
-                               passage_output("plain", {{"show_bible_verse_numbers", false},
-                                                        {"bible_main_font_bold", true},
-                                                        {"bible_verse_color", "#ffcc00"}})},
-                              measurer),
-                "plain");
+    auto editor = editor_of(
+        short_passage({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
+                       passage_output("plain", {{"show_bible_verse_numbers", false},
+                                                {"bible_main_font_bold", true},
+                                                {"bible_verse_color", "#ffcc00"}})},
+                      measurer),
+        "plain");
     // Words unbolded there by hand, in a box that is bold.
     style_words(editor, measurer, "For God so loved", "For God so <u>loved</u>");
     editor.select_cue(0);
@@ -1672,11 +1672,11 @@ TEST_CASE("Showing numbers on a screen without them keeps its look and takes the
 TEST_CASE("The box's bold reaches every word of a linked box", "[freeform][edit]")
 {
     ApproxTextMeasurer measurer;
-    Editor editor;
-    editor.load(short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
-                                                       {"bible_main_font_bold", true}})},
-                              measurer),
-                "main");
+    auto editor = editor_of(
+        short_passage({passage_output("main", {{"show_bible_verse_numbers", true},
+                                               {"bible_main_font_bold", true}})},
+                      measurer),
+        "main");
     // One word picked out, so this box has styling of its own.
     style_words(editor, measurer, "For God so loved", "For God so <u>loved</u>");
     REQUIRE(editor.set_property("bold", false));
@@ -1719,8 +1719,7 @@ TEST_CASE("Spaces in a verse's source do not cost it its look", "[freeform][conv
     const auto built = build_slides(in, measurer);
     CHECK(built.player.all_lines.front().find("  ") == std::string::npos);
     const auto doc = document_from_build(built, in.outputs, measurer, {});
-    Editor editor;
-    editor.load(doc, "main");
+    auto editor = editor_of(doc, "main");
     CHECK(box_of(editor, measurer).lines.at(0).front().style.color == "#ffcc00");
 }
 
@@ -1736,8 +1735,7 @@ TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
         CHECK(seventhslide::build::bible_citation_style(built.outputs[0].theme).margin_right_pct
               == seventhslide::model::k_max_gap_pct);
         const auto doc = document_from_build(built, in.outputs, measurer, {});
-        Editor editor;
-        editor.load(doc, "main");
+        auto editor = editor_of(doc, "main");
         const auto number = box_of(editor, measurer).lines.at(0).front();
         CHECK(number.style.margin_right_pct == seventhslide::model::k_max_gap_pct);
         CHECK(number.style.color == "#ffcc00");
@@ -1864,8 +1862,7 @@ TEST_CASE("Editing a box's follow cues keeps them on their own lines", "[freefor
     deck.slides[0].objects.push_back(text);
     seventhslide::freeform::normalize(doc);
 
-    Editor editor;
-    editor.load(doc, "out-main");
+    auto editor = editor_of(doc);
     editor.select("t1");
     const auto edit = seventhslide::freeform::linked_edit(
         editor.document(), *editor.current_deck(), 0, *editor.selected_item(), measurer);
@@ -1902,8 +1899,7 @@ TEST_CASE("A row of chords alone inside a line does not stop its box being edite
     deck.slides[0].objects.push_back(text);
     seventhslide::freeform::normalize(doc);
 
-    Editor editor;
-    editor.load(doc, "out-main");
+    auto editor = editor_of(doc);
     editor.select("t1");
     const auto edit = seventhslide::freeform::linked_edit(
         editor.document(), *editor.current_deck(), 0, *editor.selected_item(), measurer);

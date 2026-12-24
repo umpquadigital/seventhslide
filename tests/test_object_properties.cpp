@@ -4,6 +4,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "freeform_test_helpers.hpp"
+
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/freeform/object_properties.hpp>
 #include <seventhslide/freeform/paint.hpp>
@@ -31,6 +33,7 @@ using seventhslide::freeform::object_property_ranges;
 using seventhslide::freeform::object_property_values;
 using seventhslide::freeform::set_object_property;
 using seventhslide::geom::ShapeKind;
+using seventhslide::test::editor_of;
 using seventhslide::theme::Element;
 using seventhslide::theme::ElementBinding;
 using seventhslide::theme::element_property_ranges;
@@ -548,8 +551,7 @@ TEST_CASE("a refused or unchanged property adds no undo step", "[theme][freeform
     }
     SECTION("Freeform editor")
     {
-        seventhslide::freeform::Editor ed;
-        ed.load(seventhslide::freeform::make_document("Doc", {"out"}), "out");
+        auto ed = editor_of(seventhslide::freeform::make_document("Doc", {"out"}), "out");
         REQUIRE(ed.add_text());
         CHECK_FALSE(ed.set_property("valign", "sideways"));
         CHECK_FALSE(ed.set_property("no_such_field", 1));
@@ -580,8 +582,7 @@ TEST_CASE("geometry by name keeps each editor's units", "[theme][freeform][prope
     }
     SECTION("Freeform editor: exact")
     {
-        seventhslide::freeform::Editor ed;
-        ed.load(seventhslide::freeform::make_document("Doc", {"out"}), "out");
+        auto ed = editor_of(seventhslide::freeform::make_document("Doc", {"out"}), "out");
         REQUIRE(ed.add_text());
         REQUIRE(ed.set_property("x", 10.4));
         CHECK(ed.selected_item()->x == Approx(10.4));
@@ -619,8 +620,7 @@ TEST_CASE("Both property tables give the ribbon the same reasons for a bad flag 
 
 TEST_CASE("Each geometry name moves only its own field", "[freeform][properties]")
 {
-    seventhslide::freeform::Editor ed;
-    ed.load(seventhslide::freeform::make_document("Doc", {"out"}), "out");
+    auto ed = editor_of(seventhslide::freeform::make_document("Doc", {"out"}), "out");
     REQUIRE(ed.add_text());
     const Object start = *ed.selected_item();
     struct Case {

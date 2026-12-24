@@ -1,6 +1,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "freeform_test_helpers.hpp"
+
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
@@ -19,6 +21,7 @@ using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;
+using seventhslide::test::editor_of;
 
 namespace {
 
@@ -112,8 +115,7 @@ std::vector<std::string> cue_texts(const Document& doc)
 
 TEST_CASE("Slides pasted onto another output land on their lines", "[freeform][paste]")
 {
-    Editor ed;
-    ed.load(song(lower_thirds()), "out-main");
+    auto ed = editor_of(song(lower_thirds()));
     ed.select_slide(0);
     ed.extend_slide_selection(1);
     REQUIRE(ed.slide_range_first() == 0);
@@ -152,8 +154,7 @@ TEST_CASE("A slide pasted onto another output changes only its lines there", "[f
 {
     SECTION("its lines on slides of their own")
     {
-        Editor ed;
-        ed.load(song(lower_thirds()), "out-main");
+        auto ed = editor_of(song(lower_thirds()));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.set_output("LT");
@@ -169,10 +170,9 @@ TEST_CASE("A slide pasted onto another output changes only its lines there", "[f
     SECTION("its lines sharing a slide with others")
     {
         // Lower Thirds: one | two three | four chorus-one | chorus-two.
-        Editor ed;
-        ed.load(song(deck("LT", {0, 1, 1, 2, 2, 3},
-                          {slide("l1", 30), slide("l2", 30), slide("l3", 30), slide("l4", 30)})),
-                "out-main");
+        auto ed = editor_of(
+            song(deck("LT", {0, 1, 1, 2, 2, 3},
+                      {slide("l1", 30), slide("l2", 30), slide("l3", 30), slide("l4", 30)})));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.set_output("LT");
@@ -189,8 +189,7 @@ TEST_CASE("Slides pasted where they were copied repeat their lines", "[freeform]
 {
     SECTION("after the last slide")
     {
-        Editor ed;
-        ed.load(song(lower_thirds()), "out-main");
+        auto ed = editor_of(song(lower_thirds()));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         REQUIRE(ed.paste());
@@ -219,8 +218,7 @@ TEST_CASE("Slides pasted where they were copied repeat their lines", "[freeform]
     }
     SECTION("between two slides")
     {
-        Editor ed;
-        ed.load(song(lower_thirds()), "out-main");
+        auto ed = editor_of(song(lower_thirds()));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.select_slide(0);
@@ -239,10 +237,9 @@ TEST_CASE("Slides pasted where they were copied repeat their lines", "[freeform]
     SECTION("into the middle of another output's slide")
     {
         // Lower Thirds: one two | three four chorus-one | chorus-two.
-        Editor ed;
-        ed.load(song(deck("LT", {0, 0, 1, 1, 1, 2},
-                          {slide("l1", 30), slide("l2", 30), slide("l3", 30)})),
-                "out-main");
+        auto ed = editor_of(
+            song(deck("LT", {0, 0, 1, 1, 1, 2},
+                      {slide("l1", 30), slide("l2", 30), slide("l3", 30)})));
         ed.select_slide(1);
         REQUIRE(ed.copy_slides());
         ed.select_slide(0);
@@ -262,8 +259,7 @@ TEST_CASE("Lines pasted again after their verse play as a section of their own",
     auto doc = song(lower_thirds());
     REQUIRE(seventhslide::freeform::set_cue_verse(doc, 4, "Chorus", 1));
     REQUIRE(seventhslide::freeform::set_cue_verse(doc, 5, "Chorus", 1));
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     ed.select_slide(1);
     REQUIRE(ed.copy_slides());
     REQUIRE(ed.paste());
@@ -289,8 +285,7 @@ TEST_CASE("Pasted slides keep their transitions and notes", "[freeform][paste]")
     first.background_transition = wipe;
     first.notes = "Pause here";
 
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     ed.select_slide(0);
     REQUIRE(ed.copy_slides());
 
@@ -317,8 +312,7 @@ TEST_CASE("Pasted slides keep their transitions and notes", "[freeform][paste]")
 
 TEST_CASE("Pasted slides are laid out for the output's canvas", "[freeform][paste]")
 {
-    Editor ed;
-    ed.load(song(lower_thirds({{"width", 960}, {"height", 540}})), "out-main");
+    auto ed = editor_of(song(lower_thirds({{"width", 960}, {"height", 540}})));
     ed.select_slide(0);
     REQUIRE(ed.copy_slides());
     ed.set_output("LT");
@@ -337,8 +331,7 @@ TEST_CASE("Without line control pasted slides come on every output", "[freeform]
     // Two slides on each output, in step.
     find_deck(doc, "LT")->slides.resize(2);
     normalize(doc);
-    Editor ed;
-    ed.load(doc, "out-main");
+    auto ed = editor_of(doc);
     REQUIRE(deck_of(ed, "LT").slide_count() == 2);
     REQUIRE(deck_of(ed, "out-main").slide_count() == 2);
 
@@ -367,8 +360,7 @@ TEST_CASE("Without line control pasted slides come on every output", "[freeform]
 
 TEST_CASE("A slide holding no lines pastes alone", "[freeform][paste]")
 {
-    Editor ed;
-    ed.load(song(lower_thirds()), "out-main");
+    auto ed = editor_of(song(lower_thirds()));
     ed.select_slide(1);
     REQUIRE(ed.insert_slide());
     REQUIRE(ed.slide_index() == 2);
@@ -385,8 +377,7 @@ TEST_CASE("A slide holding no lines pastes alone", "[freeform][paste]")
 
 TEST_CASE("The slides picked run from the first picked to the last", "[freeform][paste]")
 {
-    Editor ed;
-    ed.load(song(lower_thirds()), "LT");
+    auto ed = editor_of(song(lower_thirds()), "LT");
     ed.select_slide(2);
     ed.extend_slide_selection(0);
     CHECK(ed.slide_range_first() == 0);
