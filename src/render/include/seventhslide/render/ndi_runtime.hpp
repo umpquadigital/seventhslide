@@ -8,6 +8,8 @@
 // actually present. Everything here is safe to call on a machine that has
 // never heard of NDI.
 
+#include <seventhslide/model/machine_settings.hpp>
+
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
@@ -18,22 +20,7 @@ namespace ndi {
 struct Api;
 }
 
-/// How receivers on other computers take this computer's NDI sources.
-enum class NdiTransport {
-    /// The runtime's own choice: reliable UDP, falling back to whatever else
-    /// a receiver takes.
-    Automatic,
-    /// Reliable UDP only.
-    ReliableUdp,
-    /// Plain UDP only (the runtime's "unicast").
-    Udp,
-    /// The runtime's multi-TCP: several connections per receiver.
-    MultiTcp,
-    /// One TCP connection per receiver, for networks UDP does not get
-    /// through. Pictures and sound share it, so the sound waits behind each
-    /// picture.
-    SingleTcp,
-};
+using NdiTransport = model::NdiTransport;
 
 /// Send over ``transport`` from when the runtime loads. Any but Automatic is
 /// a copy of the operator's own NDI configuration with every other way of

@@ -831,23 +831,6 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
 
 namespace {
 
-[[nodiscard]] render::NdiTransport render_transport(model::NdiTransport transport)
-{
-    switch (transport) {
-    case model::NdiTransport::ReliableUdp:
-        return render::NdiTransport::ReliableUdp;
-    case model::NdiTransport::Udp:
-        return render::NdiTransport::Udp;
-    case model::NdiTransport::MultiTcp:
-        return render::NdiTransport::MultiTcp;
-    case model::NdiTransport::SingleTcp:
-        return render::NdiTransport::SingleTcp;
-    case model::NdiTransport::Automatic:
-        break;
-    }
-    return render::NdiTransport::Automatic;
-}
-
 /// Hand the NDI runtime this computer's transport before anything loads it.
 void apply_ndi_transport(const OpenLibrary& library)
 {
@@ -856,7 +839,7 @@ void apply_ndi_transport(const OpenLibrary& library)
         return;
     }
     render::ndi_set_transport(
-        render_transport(library.machine_settings().ndi_transport),
+        library.machine_settings().ndi_transport,
         QString::fromStdString((store->file().parent_path() / "ndi").string()));
 }
 
@@ -1300,8 +1283,7 @@ QString SessionFacade::ndiTransport() const
 
 bool SessionFacade::ndiTransportPending() const
 {
-    return render::ndi_transport_in_effect()
-           != render_transport(open_library_.machine_settings().ndi_transport);
+    return render::ndi_transport_in_effect() != open_library_.machine_settings().ndi_transport;
 }
 
 QString SessionFacade::setNdiTransport(const QString& transport)
