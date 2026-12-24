@@ -49,20 +49,14 @@ void probe_locked()
     g_runtime.version = version > 0 ? bmd_api_version_text(version) : QString();
 }
 
-void ensure_probed()
+/// ``field`` of the runtime, once looked for.
+template <class T>
+[[nodiscard]] T probed(T Runtime::*field)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_runtime.probed) {
         probe_locked();
     }
-}
-
-/// ``field`` of the runtime, once looked for.
-template <class T>
-[[nodiscard]] T probed(T Runtime::*field)
-{
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
     return g_runtime.*field;
 }
 
@@ -120,11 +114,8 @@ std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
     if (output->GetDisplayModeIterator(modes.receive()) != S_OK || !modes) {
         return out;
     }
-    IDeckLinkDisplayMode* raw_mode = nullptr;
-    while (modes->Next(&raw_mode) == S_OK && raw_mode != nullptr) {
-        ComRef<IDeckLinkDisplayMode> mode(raw_mode);
-        raw_mode = nullptr;
-
+    ComRef<IDeckLinkDisplayMode> mode;
+    while (modes->Next(mode.receive()) == S_OK && mode) {
         BmdDisplayModeInfo info;
         bmd::SdkString s = nullptr;
         if (mode->GetName(&s) == S_OK) {
