@@ -292,11 +292,11 @@ void FreeformLibraryController::own_files(freeform::Document& doc, const std::st
             model::media_basename(ref));
         return file ? file->title() : std::string();
     };
-    const auto taken = freeform::take_own_media(doc, owner, root, title_of);
-    if (taken.failed > 0) {
+    const int failed = freeform::take_own_media(doc, owner, root, title_of);
+    if (failed > 0) {
         emit errorOccurred(tr("%n picture(s) or video(s) could not be copied into the Freeform "
                               "item; it still shows them from where they were.",
-                              nullptr, taken.failed));
+                              nullptr, failed));
     }
 }
 
