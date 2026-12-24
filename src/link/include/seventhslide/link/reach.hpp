@@ -63,7 +63,6 @@
 
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/link.hpp"
-#include "seventhslide/link/most_heard.hpp"
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -85,6 +84,12 @@ namespace seventhslide::link {
 /// Whether ``address`` is on a network of this place: private, link-local,
 /// unique local or this computer. A VPN's or a carrier's shared addresses are not.
 [[nodiscard]] bool is_local_address(const QHostAddress& address);
+
+/// How many computers heard on the network ``Discovery`` and ``Reach`` keep
+/// track of: far more than one network has, as anyone there may announce any
+/// number of keys. The one heard longest ago goes first; ``Reach`` never lets
+/// a member, or a computer connected, go for one.
+inline constexpr std::size_t k_most_heard = 256;
 
 class Reach final : public QObject {
     Q_OBJECT
