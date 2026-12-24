@@ -301,11 +301,8 @@ TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[s
     REQUIRE(title.indices.size() >= 2);
     REQUIRE(built.outputs[0].slide_overlays[0].empty());
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Song, 1920, 1080, 0, {},
-    };
-    req.measurer = &measurer;
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() >= 2);
     for (const auto& line : frame.text->lines) {
@@ -621,11 +618,7 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     }
     REQUIRE(saw_next_theme_line);
 
-    seventhslide::scene::SceneFrameRequest req{
-        rt, SceneMode::Song, 1920, 1080, 0, {},
-    };
-    req.measurer = &measurer;
-    const auto frame = build_scene_frame(req);
+    const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() >= 3);
     REQUIRE(frame.text->lines.front().role == SceneLineRole::Active);
@@ -683,11 +676,7 @@ TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chi
     REQUIRE(title.active_count == 0);
     REQUIRE(title.indices.size() >= 2);
 
-    seventhslide::scene::SceneFrameRequest req{
-        rt, SceneMode::Song, 1920, 1080, 0, {},
-    };
-    req.measurer = &measurer;
-    const auto frame = build_scene_frame(req);
+    const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() >= 2);
     for (const auto& line : frame.text->lines) {
@@ -746,9 +735,7 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     // The other lines' type is not used: the title's lines look as they will.
     CHECK(rt.theme.song.other_lines.color == "#ffcc00");
 
-    seventhslide::scene::SceneFrameRequest req{rt, SceneMode::Song, 1920, 1080, 1, {}};
-    req.measurer = &measurer;
-    const auto frame = build_scene_frame(req);
+    const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, 1, {}, &measurer});
     REQUIRE(frame.text);
     CHECK(frame.text->lines.size() == 2);
     const auto next = std::ranges::find(frame.objects, "te_next", &seventhslide::scene::SceneObject::id);
@@ -789,9 +776,8 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
     auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
     in.song.title = "Hope";
     const auto built = build_slides(in, measurer);
-    seventhslide::scene::SceneFrameRequest req{built.outputs.front(), SceneMode::Song, 1920, 1080, 0, {}};
-    req.measurer = &measurer;
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs.front(), SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.overlay.boxes.size() == 1);
     const auto& box = frame.overlay.boxes.front();
     CHECK(box.paragraph == title.object.paragraph);
@@ -1233,9 +1219,7 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     REQUIRE(built.outputs[1].layout.groups.at(0).indices.size() == 4);
 
     auto frame_of = [&](const seventhslide::build::OutputRuntime& rt) {
-        seventhslide::scene::SceneFrameRequest req{rt, SceneMode::Song, 1920, 1080, 0, {}};
-        req.measurer = &measurer;
-        return build_scene_frame(req);
+        return build_scene_frame({rt, SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     };
     auto height_of = [](const seventhslide::scene::SceneTextContent& text) {
         double h = 0.0;
@@ -1280,9 +1264,8 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     passage.bible.verses = {{16, "For God so loved the world that He gave His only begotten "
                                  "Son, that whoever believes in Him should not perish."}};
     const auto verses = build_slides(passage, measurer);
-    seventhslide::scene::SceneFrameRequest req{verses.outputs[1], SceneMode::Bible, 1920, 1080, 0, {}};
-    req.measurer = &measurer;
-    const auto bible_frame = build_scene_frame(req);
+    const auto bible_frame =
+        build_scene_frame({verses.outputs[1], SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
     REQUIRE(bible_frame.text);
     CHECK(bible_frame.text->box.font_size < 40);
     CHECK(height_of(*bible_frame.text) <= bible_frame.text->box.height);
