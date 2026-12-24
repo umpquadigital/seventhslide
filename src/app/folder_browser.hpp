@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -55,10 +56,11 @@ public:
     bool up();
     /// Filter by ``text``. False when that is already the search.
     bool set_search(const QString& text);
-    /// Back to the root when the folder shown no longer exists; true when it
-    /// moved, so ``folder()`` changed. Every rebuild calls this first: a
-    /// folder can go with an ancestor, or with a library.
-    bool drop_missing();
+    /// When no folder has the shown one's id: on to the id it has now (a
+    /// sync may change it), or back to the root when it is gone; true when
+    /// ``folder()`` changed. Every rebuild calls this first: a folder can go
+    /// with an ancestor, or with a library.
+    bool follow_folder();
 
     /// The current folder's parent for QML: -1 for the root, or at the root.
     [[nodiscard]] qint64 parent_id() const;
@@ -87,8 +89,12 @@ public:
         const std::unordered_map<std::int64_t, int>& counts) const;
 
 private:
+    void show(std::optional<std::int64_t> folder);
+
     std::optional<db::FolderTree> tree_;
     std::optional<std::int64_t> folder_;
+    /// The uid of ``folder_``; empty at the root.
+    std::string folder_uid_;
     QString search_;
 };
 

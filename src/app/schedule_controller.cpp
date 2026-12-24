@@ -10,6 +10,7 @@
 #include "signage_time.hpp"
 
 #include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/json/read.hpp>
@@ -90,12 +91,12 @@ namespace {
 }  // namespace
 
 ScheduleController::ScheduleController(Show show,
-                                       std::int64_t program_id,
+                                       std::string program,
                                        Sources sources,
                                        QObject* parent)
     : QObject(parent)
     , show_(std::move(show))
-    , program_id_(program_id)
+    , program_uid_(std::move(program))
     , sources_(std::move(sources))
     , player_({show_.session, show_.timer, show_.in_trouble})
 {
@@ -122,20 +123,31 @@ QString ScheduleController::zone_refusal() const
 std::optional<model::SignageProgram> ScheduleController::program() const
 {
     auto* db = sources_.library.database();
-    return db != nullptr ? db::SignageRepository(*db).program_settings(program_id_) : std::nullopt;
+    if (db == nullptr) {
+        return std::nullopt;
+    }
+    db::SignageRepository repo(*db);
+    return repo.program_settings(repo.program_id(program_uid_));
 }
 
 std::vector<model::SignageEntry> ScheduleController::list_entries() const
 {
     auto* db = sources_.library.database();
-    return db != nullptr ? db::SignageRepository(*db).list_entries(program_id_)
-                         : std::vector<model::SignageEntry>{};
+    if (db == nullptr) {
+        return {};
+    }
+    db::SignageRepository repo(*db);
+    return repo.list_entries(repo.program_id(program_uid_));
 }
 
 std::optional<model::SignageEntry> ScheduleController::find_entry(std::int64_t id) const
 {
     auto* db = sources_.library.database();
-    return db != nullptr ? db::SignageRepository(*db).get_entry(program_id_, id) : std::nullopt;
+    if (db == nullptr) {
+        return std::nullopt;
+    }
+    db::SignageRepository repo(*db);
+    return repo.get_entry(repo.program_id(program_uid_), id);
 }
 
 void ScheduleController::open()
@@ -144,8 +156,8 @@ void ScheduleController::open()
     if (db == nullptr) {
         return;
     }
-    show_.rundown.open_rundown(program_id_,
-                               std::make_unique<SignageEntryRows>(*db, program_id_,
+    show_.rundown.open_rundown(db::SignageRepository(*db).program_id(program_uid_),
+                               std::make_unique<SignageEntryRows>(*db, program_uid_,
                                                                   sources_.library_outputs));
     follow();
 }
@@ -455,6 +467,12 @@ std::string ScheduleController::freeform_media_owner(std::int64_t id)
 {
     const auto e = find_entry(id);
     return e ? e->uid : std::string();
+}
+
+std::optional<std::int64_t> ScheduleController::freeform_item_id(std::string_view uid)
+{
+    auto* db = sources_.library.database();
+    return db != nullptr ? db::record_id(*db, "signage_entries", uid) : std::nullopt;
 }
 
 void ScheduleController::freeform_document_closed(std::int64_t id)

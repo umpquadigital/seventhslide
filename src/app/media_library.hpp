@@ -36,7 +36,7 @@ protected:
     [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
     /// Every caller announces ``session.media``'s ``changed`` after the
     /// rebuild.
-    void folder_dropped() override {}
+    void folder_moved() override {}
     /// Through ``session.media``, so what binds to it hears too.
     void announce() override;
     /// ``items`` are filenames; folders go with the files in them, as

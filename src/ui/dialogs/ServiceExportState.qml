@@ -12,8 +12,9 @@ QtObject {
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
     readonly property ShowConsole libraryShow: state.session ? state.session.libraryShow : null
-    /// The service exported, and the per-output themes it is exported with.
-    property var serviceId: -1
+    /// The service exported, by its uid, and the per-output themes it is
+    /// exported with.
+    property string serviceUid: ""
     property var themeMap: ({})
     /// The service's title: what the ZIP file is named for.
     property string serviceName: ""
@@ -49,12 +50,13 @@ QtObject {
     /// (its rundown, its songs, Bible passages and Freeform items as a
     /// Freeform file, and its pictures, videos and audio).
     function exportTo(file) {
-        if (!state.session || state.serviceId < 0)
+        if (!state.session || !state.serviceUid.length)
             return
         const exporter = state.session.exporter
+        const serviceId = state.session.library.serviceIdFor(state.serviceUid)
         const requestId = state.kind === "images"
-            ? exporter.exportServiceImages(state.serviceId, state.themeMap, state.outputId, file)
-            : exporter.exportServicePackage(state.serviceId, state.themeMap, file)
+            ? exporter.exportServiceImages(serviceId, state.themeMap, state.outputId, file)
+            : exporter.exportServicePackage(serviceId, state.themeMap, file)
         const requests = Object.assign({}, state._requests)
         requests[requestId] = state.kind
         state._requests = requests

@@ -29,6 +29,8 @@ public:
     [[nodiscard]] std::optional<RundownHeader> header() override;
     [[nodiscard]] std::vector<model::ServiceItem> list() override;
     [[nodiscard]] std::optional<model::ServiceItem> get(std::int64_t item_id) override;
+    [[nodiscard]] std::string uid_of(std::int64_t item_id) override;
+    [[nodiscard]] std::optional<std::int64_t> id_of(std::string_view uid) override;
     [[nodiscard]] AddedRows add(const std::vector<RundownRow>& rows,
                                 std::optional<int> at_index) override;
     [[nodiscard]] bool remove(const std::vector<std::int64_t>& item_ids) override;

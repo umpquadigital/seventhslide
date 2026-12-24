@@ -20,6 +20,7 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
@@ -256,6 +257,12 @@ std::string FreeformLibraryController::freeform_media_owner(std::int64_t id)
     }
     const auto item = repo_->get_item(id);
     return item ? item->uid : std::string();
+}
+
+std::optional<std::int64_t> FreeformLibraryController::freeform_item_id(std::string_view uid)
+{
+    auto* db = library_.database();
+    return db != nullptr ? db::record_id(*db, "freeform_items", uid) : std::nullopt;
 }
 
 void FreeformLibraryController::freeform_document_closed(std::int64_t id)

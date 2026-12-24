@@ -4,6 +4,7 @@
 
 #include "refusals.hpp"
 
+#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
@@ -25,18 +26,23 @@ model::ServiceItem entry_row(const model::SignageEntry& entry)
 }
 
 SignageEntryRows::SignageEntryRows(db::Database& db,
-                                   std::int64_t program_id,
+                                   std::string program,
                                    LibraryOutputs library_outputs)
     : db_(db)
     , repo_(db)
-    , program_id_(program_id)
+    , program_uid_(std::move(program))
     , library_outputs_(std::move(library_outputs))
 {
 }
 
+std::int64_t SignageEntryRows::program_id()
+{
+    return repo_.program_id(program_uid_);
+}
+
 std::optional<RundownHeader> SignageEntryRows::header()
 {
-    const auto program = repo_.program_settings(program_id_);
+    const auto program = repo_.program_settings(program_id());
     if (!program) {
         return std::nullopt;
     }
@@ -45,7 +51,7 @@ std::optional<RundownHeader> SignageEntryRows::header()
 
 std::vector<model::SignageEntry> SignageEntryRows::entries()
 {
-    return repo_.list_entries(program_id_);
+    return repo_.list_entries(program_id());
 }
 
 std::vector<model::ServiceItem> SignageEntryRows::list()
@@ -59,18 +65,29 @@ std::vector<model::ServiceItem> SignageEntryRows::list()
 
 std::optional<model::ServiceItem> SignageEntryRows::get(std::int64_t item_id)
 {
-    const auto entry = repo_.get_entry(program_id_, item_id);
+    const auto entry = repo_.get_entry(program_id(), item_id);
     return entry ? std::optional(entry_row(*entry)) : std::nullopt;
+}
+
+std::string SignageEntryRows::uid_of(std::int64_t item_id)
+{
+    return db::RecordUids(db_).uid_of("signage_entries", item_id).value_or(std::string());
+}
+
+std::optional<std::int64_t> SignageEntryRows::id_of(std::string_view uid)
+{
+    return db::RecordUids(db_).id_of("signage_entries", uid);
 }
 
 AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
 {
     db::Transaction tx(db_);
-    const auto program = repo_.program_settings(program_id_);
+    const auto id = program_id();
+    const auto program = repo_.program_settings(id);
     if (!program) {
         return {{}, refusal::program_gone().toStdString()};
     }
-    const auto outputs = repo_.load_outputs(program_id_);
+    const auto outputs = repo_.load_outputs(id);
     const auto library = library_outputs_ ? library_outputs_() : std::vector<model::OutputConfig>{};
     AddedRows added;
     auto insert_at = at_index;
@@ -86,7 +103,7 @@ AddedRows SignageEntryRows::add(const std::vector<RundownRow>& rows, std::option
         entry.data["stack_id"] = model::resolve_stack_id(program->stacks, program->stack_type_defaults,
                                                          {}, {}, row.item_type);
         entry.speed_ms = signage::default_speed_ms(row.item_type);
-        added.ids.push_back(repo_.add_entry(program_id_, std::move(entry), insert_at).id);
+        added.ids.push_back(repo_.add_entry(id, std::move(entry), insert_at).id);
         if (insert_at) {
             ++*insert_at;
         }
@@ -116,7 +133,7 @@ bool SignageEntryRows::remove(const std::vector<std::int64_t>& item_ids)
 
 void SignageEntryRows::reorder(const std::vector<std::int64_t>& item_ids)
 {
-    repo_.reorder_entries(program_id_, item_ids);
+    repo_.reorder_entries(program_id(), item_ids);
 }
 
 void SignageEntryRows::replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows)

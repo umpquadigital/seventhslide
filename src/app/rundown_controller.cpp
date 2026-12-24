@@ -558,10 +558,19 @@ try {
     parse::fill_verse_order(song.lyrics, song.verse_order);
     auto out = song_to_qml(song);
     out.insert(QStringLiteral("itemId"), item_id);
+    out.insert(QStringLiteral("uid"), QString::fromStdString(rows_->uid_of(item_id)));
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
+}
+
+qint64 RundownController::itemIdFor(const QString& uid)
+try {
+    return rows_ ? rows_->id_of(uid.toStdString()).value_or(0) : 0;
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return 0;
 }
 
 QString RundownController::updateSongItem(qint64 item_id,

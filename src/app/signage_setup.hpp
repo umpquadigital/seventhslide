@@ -28,11 +28,9 @@ namespace seventhslide::app {
 
 class SignageSetup final : public IShowSetup {
 public:
-    /// Program ``program_id`` (whose uid is ``uid``) of the library ``library``
-    /// has open, which must outlive this.
-    SignageSetup(OpenLibrary& library, std::int64_t program_id, std::string uid);
-
-    [[nodiscard]] std::int64_t program_id() const noexcept { return program_id_; }
+    /// The program of uid ``uid`` of the library ``library`` has open, which
+    /// must outlive this.
+    SignageSetup(OpenLibrary& library, std::string uid);
 
     /// Each with the themes every output has.
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs() override;
@@ -64,9 +62,10 @@ private:
     /// The program's settings as the library has them now; throws when it
     /// has no such program.
     [[nodiscard]] model::SignageProgram settings() const;
+    /// The program's id in the library now (a sync may change it).
+    [[nodiscard]] std::int64_t program_id() const;
 
     OpenLibrary& library_;
-    std::int64_t program_id_;
     std::string uid_;
     /// The program's levels and mutes as last read or written here.
     library::LibraryMix levels_read_;

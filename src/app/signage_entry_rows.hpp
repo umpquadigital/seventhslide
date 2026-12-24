@@ -35,15 +35,18 @@ public:
     /// The library's outputs now: what a copied Freeform item's slides are for.
     using LibraryOutputs = std::function<std::vector<model::OutputConfig>()>;
 
-    /// The entries of program ``program_id`` in ``db``, which outlives this.
+    /// The entries of the program of uid ``program`` in ``db``, which
+    /// outlives this.
     SignageEntryRows(db::Database& db,
-                     std::int64_t program_id,
+                     std::string program,
                      LibraryOutputs library_outputs);
 
     /// The program's name and audio fades; a schedule's.
     [[nodiscard]] std::optional<RundownHeader> header() override;
     [[nodiscard]] std::vector<model::ServiceItem> list() override;
     [[nodiscard]] std::optional<model::ServiceItem> get(std::int64_t item_id) override;
+    [[nodiscard]] std::string uid_of(std::int64_t item_id) override;
+    [[nodiscard]] std::optional<std::int64_t> id_of(std::string_view uid) override;
     /// Refused, and none added, for a row that is no entry (a divider), or a
     /// Freeform item with no slides for an output of the program's shape.
     [[nodiscard]] AddedRows add(const std::vector<RundownRow>& rows,
@@ -56,9 +59,12 @@ public:
     [[nodiscard]] std::vector<model::SignageEntry> entries();
 
 private:
+    /// The program's id in the library now (a sync may change it).
+    [[nodiscard]] std::int64_t program_id();
+
     db::Database& db_;
     db::SignageRepository repo_;
-    std::int64_t program_id_;
+    std::string program_uid_;
     LibraryOutputs library_outputs_;
 };
 

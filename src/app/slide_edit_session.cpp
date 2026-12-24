@@ -82,6 +82,16 @@ void SlideEditSession::let_go_of(const ThemeController& themes)
     edit_in(library_themes_);
 }
 
+void SlideEditSession::items_changed()
+{
+    if (!freeform_mode()) {
+        return;
+    }
+    if (const auto id = documents_->freeform_item_id(item_uid_)) {
+        item_id_ = *id;
+    }
+}
+
 SlideEditSession::~SlideEditSession() = default;
 
 QString SlideEditSession::apply(const freeform::EditResult& result)
@@ -194,6 +204,7 @@ void SlideEditSession::close_document()
     theme_editor_.clear();
     mode_ = SlideEditMode::None;
     item_id_ = -1;
+    item_uid_.clear();
     theme_output_.clear();
     theme_kind_.clear();
     theme_id_.clear();
@@ -230,6 +241,7 @@ try {
     if (!doc) {
         return false;
     }
+    auto uid = documents.freeform_media_owner(freeform_id);
     close_document();
     documents_ = &documents;
     edit_in(themes);
@@ -254,6 +266,7 @@ try {
     freeform_.load(std::move(*doc), output);
     mode_ = SlideEditMode::Freeform;
     item_id_ = freeform_id;
+    item_uid_ = std::move(uid);
     ++opened_;
     objects_->rebind(freeform_);
     slides_->reload();

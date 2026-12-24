@@ -654,6 +654,8 @@ private:
     int shows_opened_ = 0;
     /// The program the second show is; -1 for none.
     std::int64_t open_program_id_ = -1;
+    /// Its uid, while one is open.
+    std::string open_program_uid_;
     /// main() asked for a Listen device (``start_listen_device``). Until it
     /// does the mixer keeps to its timer and opens no device, whatever the
     /// settings say.

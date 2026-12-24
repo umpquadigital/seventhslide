@@ -59,8 +59,8 @@ public:
 
     /// Build the browser again for the folder shown, the search and the rows:
     /// the shown folder's folders that match the search, with their item
-    /// counts, then ``file_rows``; empty with no library open. A shown folder
-    /// that has gone is left for its parent first (``folder_dropped``).
+    /// counts, then ``file_rows``; empty with no library open. The shown
+    /// folder is followed first (``FolderBrowser::follow_folder``).
     void rebuild_browser();
 
     /// Show ``folder_id`` (-1: the root).
@@ -104,9 +104,9 @@ protected:
     [[nodiscard]] virtual std::unordered_map<std::int64_t, int> folder_item_counts() = 0;
     /// The shown folder's own rows that match ``query``.
     [[nodiscard]] virtual FileRows file_rows(const db::SearchQuery& query) = 0;
-    /// The shown folder went from under the browser, so ``folderId`` moved:
-    /// say so, as not every caller of ``rebuild_browser`` announces a change.
-    virtual void folder_dropped() { emit changed(); }
+    /// The shown folder has another id or went, so ``folderId`` moved: say
+    /// so, as not every caller of ``rebuild_browser`` announces a change.
+    virtual void folder_moved() { emit changed(); }
     /// Say that ``folderId`` or the rows may have moved.
     virtual void announce() { emit changed(); }
     /// Delete ``items`` and ``folders`` (ids >= 0), each folder with the

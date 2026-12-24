@@ -21,7 +21,8 @@ ModalWindow {
 
     property string errorText: ""
     property string tab: "general" // general | themes | timers | export
-    property var serviceId: -1
+    /// The service open, by its uid: a sync may change its id meanwhile.
+    property string serviceUid: ""
     property alias themeMap: themeMapEditor.themeMap
     /// The theme map as it was opened, to tell whether it changed.
     property string loadedThemeMap: ""
@@ -53,7 +54,7 @@ ModalWindow {
         const details = root.session.library.serviceDetails(which)
         if (details.name === undefined)
             return
-        root.serviceId = which
+        root.serviceUid = details.uid
         general.load(details)
         root.themeMap = root.session.library.getServiceThemeMap(which)
         root.loadedThemeMap = JSON.stringify(root.themeMap)
@@ -75,7 +76,7 @@ ModalWindow {
         root.open = false
         root.errorText = ""
         root.themeMap = {}
-        root.serviceId = -1
+        root.serviceUid = ""
         if (was)
             root.closed()
     }
@@ -99,7 +100,7 @@ ModalWindow {
 
     /// Keep every change, in one step: a refusal keeps none of them.
     function save() {
-        if (!root.session || root.serviceId < 0)
+        if (!root.session || !root.serviceUid.length)
             return
         const change = general.change()
         if (change.error !== undefined) {
@@ -113,7 +114,8 @@ ModalWindow {
             change.audioFades = audio.fadesSet()
         if (timers.hasChanges())
             change.timers = timers.change()
-        const err = root.session.library.updateService(root.serviceId, change)
+        const library = root.session.library
+        const err = library.updateService(library.serviceIdFor(root.serviceUid), change)
         if (err.length) {
             root.errorText = err
             return
@@ -143,7 +145,7 @@ ModalWindow {
     ServiceExportState {
         id: exportState
         session: root.session
-        serviceId: root.serviceId
+        serviceUid: root.serviceUid
         themeMap: root.themeMap
         serviceName: general.draftName.trim() || general.saved.name || ""
         onFailureAsked: text => exportError.ask(text)

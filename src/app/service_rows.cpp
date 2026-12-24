@@ -2,6 +2,8 @@
 
 #include "service_rows.hpp"
 
+#include <seventhslide/db/record_uids.hpp>
+
 namespace seventhslide::app {
 
 std::optional<RundownHeader> ServiceRows::header()
@@ -21,6 +23,16 @@ std::vector<model::ServiceItem> ServiceRows::list()
 std::optional<model::ServiceItem> ServiceRows::get(std::int64_t item_id)
 {
     return repo_.get_item(item_id);
+}
+
+std::string ServiceRows::uid_of(std::int64_t item_id)
+{
+    return db::RecordUids(db_).uid_of("service_items", item_id).value_or(std::string());
+}
+
+std::optional<std::int64_t> ServiceRows::id_of(std::string_view uid)
+{
+    return db::RecordUids(db_).id_of("service_items", uid);
 }
 
 AddedRows ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
