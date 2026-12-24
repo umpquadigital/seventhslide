@@ -1,6 +1,5 @@
 // ThemeGalleryView (src/ui/dialogs/ThemeGalleryView.qml): the gallery the output
-// dialog and the theme picker share. The browsing rules have their own test
-// (test_theme_gallery.cpp); this one covers the view's wiring.
+// dialog and the theme picker share.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,7 +18,6 @@
 #include <QVariantMap>
 
 #include <cmath>
-#include <functional>
 
 namespace {
 
@@ -64,14 +62,16 @@ struct GalleryWindow {
     bool app = (seventhslide::test::ensure_qt_application(), true);
     seventhslide::app::SessionFacade facade;
     seventhslide::test::QmlScene scene;
-    QObject* window = nullptr;
+    QQuickWindow* window = nullptr;
     QObject* view = nullptr;
 
     GalleryWindow()
     {
-        window = scene.create(k_gallery_qml,
-                              QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/")),
-                              {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
+        window = qobject_cast<QQuickWindow*>(
+            scene.create(k_gallery_qml,
+                         QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/")),
+                         {{QStringLiteral("facade"), QVariant::fromValue(&facade)}}));
+        REQUIRE(window != nullptr);
         view = window->property("view").value<QObject*>();
         REQUIRE(view != nullptr);
     }
@@ -99,13 +99,17 @@ TEST_CASE("Theme gallery view narrows and orders the owner's themes", "[ui][gall
     CHECK(g.ids("matches") == QStringLiteral("b,a,c"));
     CHECK(g.ids("items") == QStringLiteral("b,a,c"));
 
-    g.view->setProperty("searchText", QStringLiteral("stage"));
+    // Part of a tag, in any case, with spaces around it.
+    g.view->setProperty("searchText", QStringLiteral(" STAG "));
     CHECK(g.ids("matches") == QStringLiteral("a"));
     CHECK(g.view->property("filtered").toBool());
 
     g.view->setProperty("searchText", QString());
     g.view->setProperty("defaultsOnly", true);
     CHECK(g.ids("matches") == QStringLiteral("c"));
+    // With no default set, none is listed.
+    g.view->setProperty("defaults", QVariantMap{});
+    CHECK(g.ids("matches").isEmpty());
 }
 
 TEST_CASE("Theme gallery view leads the unfiltered list with the Inherit tiles", "[ui][gallery]")
@@ -131,14 +135,20 @@ TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui
     using seventhslide::test::centre_of;
     using seventhslide::test::visible_text_under;
     GalleryWindow g;
-    auto* window = qobject_cast<QQuickWindow*>(g.window);
-    REQUIRE(window != nullptr);
+    auto* window = g.window;
     QTest::qWait(50);
     const auto toggle = [&](const char* tag) {
         REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QString::fromLatin1(tag))));
     };
 
     // The menu lists each tag with how many themes carry it.
+    QStringList counts;
+    for (const auto& tag : g.view->property("tagCatalog").toList()) {
+        const auto row = tag.toMap();
+        counts << row.value(QStringLiteral("name")).toString() + QLatin1Char(':')
+                      + row.value(QStringLiteral("count")).toString();
+    }
+    CHECK(counts == QStringList{QStringLiteral("live:2"), QStringLiteral("stage:1")});
     REQUIRE(QMetaObject::invokeMethod(g.view, "toggleFilterMenu"));
     QTest::qWait(30);
     QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
@@ -222,8 +232,7 @@ TEST_CASE("Theme gallery view centres its empty state in the well", "[ui][galler
     using seventhslide::test::visible_text_under;
     GalleryWindow g;
     g.view->setProperty("searchText", QStringLiteral("no such theme"));
-    auto* window = qobject_cast<QQuickWindow*>(g.window);
-    REQUIRE(window != nullptr);
+    auto* window = g.window;
     QTest::qWait(50);
 
     QQuickItem* grid = nullptr;
@@ -265,8 +274,7 @@ TEST_CASE("Theme gallery view: a card's Default chip makes it the default", "[ui
     using seventhslide::test::visible_text_under;
     GalleryWindow g;
     g.view->setProperty("editable", true);
-    auto* window = qobject_cast<QQuickWindow*>(g.window);
-    REQUIRE(window != nullptr);
+    auto* window = g.window;
     QTest::qWait(50);
 
     // The card named ``name``: up from its name to the item with its theme id.
@@ -346,27 +354,19 @@ TEST_CASE("Theme gallery view asks only for the pictures near the view", "[ui][g
     seventhslide::app::add_image_providers(g.scene.engine(), g.facade);
     g.view->setProperty("outputName", QStringLiteral("Main"));
     g.view->setProperty("themes", many);
-    auto* window = qobject_cast<QQuickWindow*>(g.window);
-    REQUIRE(window != nullptr);
+    auto* window = g.window;
     QTest::qWait(50);
 
     // Whether the card for ``id`` has asked for its picture.
     const auto asked = [&](const QString& id) {
-        const std::function<QQuickItem*(QQuickItem*)> thumb_of = [&](QQuickItem* item) {
-            for (QQuickItem* child : item->childItems()) {
-                if (child->objectName() == QStringLiteral("themeThumb")
-                    && child->parentItem()->parentItem()->property("themeId").toString() == id) {
-                    return child;
-                }
-                if (QQuickItem* found = thumb_of(child)) {
-                    return found;
-                }
+        for (QQuickItem* item : seventhslide::test::visible_items_of(window->contentItem(), "QQuickItem")) {
+            if (item->objectName() == QStringLiteral("themeThumb")
+                && item->parentItem()->parentItem()->property("themeId").toString() == id) {
+                return !item->property("source").toUrl().isEmpty();
             }
-            return static_cast<QQuickItem*>(nullptr);
-        };
-        QQuickItem* thumb = thumb_of(window->contentItem());
-        REQUIRE(thumb != nullptr);
-        return !thumb->property("source").toUrl().isEmpty();
+        }
+        FAIL("no card for " << id.toStdString());
+        return false;
     };
 
     CHECK(asked(QStringLiteral("t000")));
