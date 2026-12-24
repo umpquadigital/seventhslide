@@ -21,7 +21,6 @@
 #include <mutex>
 #include <string>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -84,12 +83,10 @@ private:
     std::shared_ptr<std::atomic<bool>> cancelled_ = std::make_shared<std::atomic<bool>>(false);
     /// Images and videos this library has already queued.
     std::unordered_set<std::string> queued_;
-    /// A pass over ``video_made_`` is queued and has not run yet.
-    std::atomic<bool> video_posted_{false};
-    /// Videos whose thumbs a job has seen made since the last pass, each with
-    /// its batch's cancel flag.
+    /// Videos whose thumbs a job has seen made since the last pass over them.
+    /// One is posted while there are any. A cancelled batch adds none.
     std::mutex video_made_mutex_;
-    std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> video_made_;
+    std::vector<std::string> video_made_;
 };
 
 }  // namespace seventhslide::app
