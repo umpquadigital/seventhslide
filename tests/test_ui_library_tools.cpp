@@ -1420,19 +1420,16 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
           "[ui][library-tools][convert]")
 {
     namespace fs = std::filesystem;
-    if (!seventhslide::test::fake_tools_runnable()) {
-        SKIP("no sh to run a stand-in tool with");
-    }
     const seventhslide::test::TempDir dir;
     BuiltFacade facade(dir.path);
     const fs::path bin = dir.path / "bin";
-    (void)seventhslide::test::write_fake_tool(
+    seventhslide::test::need_fake_tool(
         bin, "ffprobe",
         "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,\"height\":1080},"
         "{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"2.0\"}}'");
     // It answers once it may: the dialog is looked at before and after.
     const fs::path may_answer = dir.path / "may-answer";
-    (void)seventhslide::test::write_fake_tool(
+    seventhslide::test::need_fake_tool(
         bin, "ffmpeg",
         "n=0\nwhile [ \"$2\" = -encoders ] && [ ! -f '" + may_answer.generic_string()
             + "' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done\n"
