@@ -157,7 +157,8 @@ FFmpeg with `CMAKE_PREFIX_PATH`, `SEVENTHSLIDE_MPV_ROOT` or
   and the window with sync on, under AddressSanitizer and UBSan (with
   `float-cast-overflow`), in `build-asan`.
 - `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg`,
-  `windows-exe`: release packages, in `build-package`.
+  `windows-exe`: release packages, in `build-package`. All but `windows-exe`
+  need Qt WebEngine.
 
 To record local paths, create an untracked `CMakeUserPresets.json`:
 

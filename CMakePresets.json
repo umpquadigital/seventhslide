@@ -86,7 +86,8 @@
         "CMAKE_INSTALL_PREFIX": "/opt/seventhslide",
         "SEVENTHSLIDE_PACKAGE": "deb",
         "SEVENTHSLIDE_DEB_FOR": "ubuntu-24.04",
-        "SEVENTHSLIDE_BUNDLE_QT": "ON"
+        "SEVENTHSLIDE_BUNDLE_QT": "ON",
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
       }
     },
     {
@@ -97,7 +98,8 @@
       "cacheVariables": {
         "CMAKE_INSTALL_PREFIX": "/usr",
         "SEVENTHSLIDE_PACKAGE": "deb",
-        "SEVENTHSLIDE_DEB_FOR": "ubuntu-26.04"
+        "SEVENTHSLIDE_DEB_FOR": "ubuntu-26.04",
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
       }
     },
     {
@@ -107,7 +109,8 @@
       "inherits": ["package", "linux"],
       "cacheVariables": {
         "CMAKE_INSTALL_PREFIX": "/usr",
-        "SEVENTHSLIDE_PACKAGE": "rpm"
+        "SEVENTHSLIDE_PACKAGE": "rpm",
+        "SEVENTHSLIDE_REQUIRE_WEBENGINE": "ON"
       }
     },
     {
