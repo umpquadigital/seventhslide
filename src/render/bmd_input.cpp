@@ -177,6 +177,10 @@ BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::Stream
                              .arg(impl_->name);
         return;
     }
+    // Set before the streams start: from then on the driver's thread writes
+    // ``problem`` too.
+    impl_->problem = QCoreApplication::translate("BmdReceiver", "Waiting for a signal on “%1”.")
+                         .arg(impl_->name);
     // A starting mode, until the signal says what it is.
     impl_->input->SetCallback(impl_.get());
     if (impl_->input->EnableVideoInput(bmdModeHD1080i5994, bmdFormat8BitYUV,
@@ -191,10 +195,7 @@ BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::Stream
                              "BmdReceiver", "“%1” is in use by another program.")
                              .arg(impl_->name);
         impl_->input.reset();
-        return;
     }
-    impl_->problem = QCoreApplication::translate("BmdReceiver", "Waiting for a signal on “%1”.")
-                         .arg(impl_->name);
 }
 
 BmdReceiver::~BmdReceiver()
