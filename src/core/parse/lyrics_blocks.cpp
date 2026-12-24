@@ -4,10 +4,13 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 namespace seventhslide::parse {
 namespace {
+
+constexpr std::string_view k_digits = "0123456789";
 
 /// One ``---[Label]---`` header and what follows it up to the next, both as
 /// written. Views into the lyrics.
@@ -98,36 +101,26 @@ struct Section {
     return out;
 }
 
+/// Whether ``label`` (already trimmed) ends in a digit and a section letter, as
+/// ``Verse:1a`` does.
 [[nodiscard]] bool label_has_section_letter(std::string_view label)
 {
-    const auto lud = util::to_lower(label);
-    std::size_t i = lud.size();
-    while (i > 0 && util::is_space(lud[i - 1])) {
-        --i;
-    }
-    if (i < 2) {
-        return false;
-    }
-    return util::is_lower(lud[i - 1])
-        && util::is_digit(lud[i - 2]);
+    const auto n = label.size();
+    return n >= 2 && util::is_alpha(label[n - 1]) && util::is_digit(label[n - 2]);
 }
 
 /// ``Verse:1a`` -> ``Verse:1``; a label without a section letter is unchanged.
 [[nodiscard]] std::string strip_section_letter(std::string_view label)
 {
     // ``^(.+:\d+)[a-z]$``, ignoring case.
-    const auto n = label.size();
-    if (n < 4 || !util::is_alpha(label[n - 1])) {
-        return std::string(label);
+    if (label_has_section_letter(label)) {
+        const auto unlettered = label.substr(0, label.size() - 1);
+        const auto at = unlettered.find_last_not_of(k_digits);
+        if (at != std::string_view::npos && at > 0 && unlettered[at] == ':') {
+            return std::string(unlettered);
+        }
     }
-    std::size_t i = n - 1;
-    while (i > 0 && util::is_digit(label[i - 1])) {
-        --i;
-    }
-    if (i == n - 1 || i < 2 || label[i - 1] != ':') {
-        return std::string(label);
-    }
-    return std::string(label.substr(0, n - 1));
+    return std::string(label);
 }
 
 /// The type whose label equals ``name`` ignoring ASCII case, or null.
@@ -139,12 +132,6 @@ struct Section {
         }
     }
     return nullptr;
-}
-
-/// Verse-order token match: ``v1`` / ``v1a`` / ``v1b`` all select verse ``v1``.
-[[nodiscard]] bool matches_token(std::string_view code, std::string_view token)
-{
-    return base_verse_code(code) == base_verse_code(token);
 }
 
 [[nodiscard]] std::vector<std::string> normalize_order_tokens(std::string_view verse_order)
@@ -229,7 +216,7 @@ void join_section(std::string& body, std::string_view next)
         const Block* first = nullptr;
         std::string section;
         for (const auto& b : blocks) {
-            if (!matches_token(b.code, token)) {
+            if (b.code != token) {
                 continue;
             }
             if (first == nullptr) {
@@ -276,29 +263,21 @@ std::string verse_code_from_label(std::string_view type, int number)
 
 VerseLabel verse_label_from_code(std::string_view code)
 {
-    VerseLabel out;
     const auto base = util::to_lower(base_verse_code(code));
-    if (base.empty() || base == "misc") {
-        return out;
-    }
-    std::size_t i = 0;
-    while (i < base.size() && util::is_alpha(base[i])) {
-        ++i;
-    }
-    if (i != 1) {
-        return out;
+    // A code is one letter and a number (``misc`` is none).
+    if (base.empty() || (base.size() > 1 && util::is_alpha(base[1]))) {
+        return {};
     }
     const auto* found = verse_type_for_code(base[0]);
     if (found == nullptr) {
-        return out;
+        return {};
     }
+    // No digits is the first verse, and more than an int holds is the last.
     int number = k_min_verse_number;
-    if (i < base.size() && util::is_digit(base[i])) {
-        number = util::parse_leading_int(base.substr(i)).value_or(k_max_verse_number + 1);
+    if (base.size() > 1 && util::is_digit(base[1])) {
+        number = util::parse_leading_int(base.substr(1)).value_or(k_max_verse_number);
     }
-    out.type = found->name;
-    out.number = clamp_verse_number(number);
-    return out;
+    return {.type = std::string(found->name), .number = clamp_verse_number(number)};
 }
 
 std::string verse_indicator_text(std::string_view type, int number)
@@ -308,115 +287,43 @@ std::string verse_indicator_text(std::string_view type, int number)
 
 std::string label_to_code(std::string_view label)
 {
-    const auto lud = util::to_lower(label);
-    std::string digits;
-
-    // Trailing ``(\d+)([a-z])?``.
-    std::size_t i = lud.size();
-    while (i > 0 && util::is_space(lud[i - 1])) {
-        --i;
-    }
-    if (i > 0 && util::is_lower(lud[i - 1])) {
-        // A section letter (``1a``) follows a digit; skip it.
-        if (i > 1 && util::is_digit(lud[i - 2])) {
-            --i;
-        }
-    }
-    const std::size_t digit_end = i;
-    while (i > 0 && util::is_digit(lud[i - 1])) {
-        --i;
-    }
-    if (i < digit_end) {
-        digits = lud.substr(i, digit_end - i);
-    } else {
-        // No trailing number match - collect any digits.
-        digits.clear();
-        for (char c : lud) {
-            if (util::is_digit(c)) {
-                digits.push_back(c);
-            }
-        }
-    }
-
-    const auto colon = lud.find(':');
-    const std::string_view label_type =
-        colon == std::string::npos ? std::string_view{lud}
-                                   : std::string_view{lud}.substr(0, colon);
-    const auto* found = verse_type_named(label_type);
+    const auto* found = verse_type_named(label.substr(0, label.find(':')));
     if (found == nullptr) {
         return "misc";
     }
-    std::string code(1, found->code);
-    code += digits.empty() ? "1" : digits;
-    return code;
+    // The digits it ends in, before any section letter, else all it has.
+    auto tail = util::trim_view(label);
+    if (label_has_section_letter(tail)) {
+        tail.remove_suffix(1);
+    }
+    std::string digits(tail.substr(tail.find_last_not_of(k_digits) + 1));
+    if (digits.empty()) {
+        digits = util::digits_in(label);
+    }
+    return found->code + (digits.empty() ? "1" : digits);
 }
 
 bool is_title_code(std::string_view code)
 {
     // ``^t\d+[a-z]?$``
-    if (code.size() < 2 || code[0] != 't') {
-        return false;
-    }
-    std::size_t i = 1;
-    if (!util::is_digit(code[i])) {
-        return false;
-    }
-    while (i < code.size() && util::is_digit(code[i])) {
-        ++i;
-    }
-    if (i == code.size()) {
-        return true;
-    }
-    return i + 1 == code.size()
-        && util::is_lower(code[i]);
+    const auto base = base_verse_code(code);
+    return base.starts_with('t') && util::all_digits(std::string_view(base).substr(1));
 }
 
 bool is_theme_code(std::string_view code)
 {
     // ``^th\d+$`` - distinct from title ``t1`` (second character is not a digit).
-    if (code.size() < 3 || code[0] != 't' || code[1] != 'h') {
-        return false;
-    }
-    for (std::size_t i = 2; i < code.size(); ++i) {
-        if (!util::is_digit(code[i])) {
-            return false;
-        }
-    }
-    return true;
+    return code.starts_with("th") && util::all_digits(code.substr(2));
 }
 
 std::string base_verse_code(std::string_view code)
 {
     // ``^([a-z]+\d+)([a-z])$``
-    if (code.size() < 3) {
-        return std::string(code);
-    }
-    const char last = code.back();
-    if (!util::is_lower(last)) {
-        return std::string(code);
-    }
-    const char prev = code[code.size() - 2];
-    if (!util::is_digit(prev)) {
-        return std::string(code);
-    }
-    // Prefix must be [a-z]+ digits - already have trailing digit before letter.
-    std::size_t i = 0;
-    while (i < code.size() - 1
-           && util::is_lower(code[i])) {
-        ++i;
-    }
-    if (i == 0) {
-        return std::string(code);
-    }
-    std::size_t j = i;
-    while (j < code.size() - 1
-           && util::is_digit(code[j])) {
-        ++j;
-    }
-    if (j != code.size() - 1 || j == i) {
-        return std::string(code);
-    }
-    return std::string(code.substr(0, code.size() - 1));
+    const auto digits = std::ranges::find_if_not(code, util::is_lower);
+    const auto letter = std::find_if_not(digits, code.end(), util::is_digit);
+    const bool lettered = digits != code.begin() && letter != digits
+        && code.end() - letter == 1 && util::is_lower(*letter);
+    return std::string(lettered ? code.substr(0, code.size() - 1) : code);
 }
 
 bool same_verse_sections(std::string_view a, std::string_view b)
@@ -424,10 +331,7 @@ bool same_verse_sections(std::string_view a, std::string_view b)
     const auto ba = base_verse_code(a);
     const auto bb = base_verse_code(b);
     // Both must be section codes (base dropped a trailing letter).
-    if (ba.size() == a.size() || bb.size() == b.size()) {
-        return false;
-    }
-    return ba == bb;
+    return ba != a && bb != b && ba == bb;
 }
 
 bool is_verse_header(std::string_view line) noexcept
@@ -499,65 +403,45 @@ bool has_verse_order(std::string_view verse_order)
 std::optional<std::string> validate_verse_order(std::string_view verse_order,
                                                 std::string_view lyrics)
 {
-    if (verse_order.empty() || lyrics.empty()) {
-        return std::nullopt;
-    }
-    std::vector<std::string> keys;
     const auto sections = split_verse_headers(lyrics);
     if (sections.empty()) {
         // Plain / OpenSong lyrics have no ---[Label]--- headers to check against.
         return std::nullopt;
     }
+    std::set<std::string> codes;
     for (const auto& section : sections) {
-        keys.push_back(label_to_code(util::trim_view(section.label)));
+        codes.insert(label_to_code(util::trim_view(section.label)));
     }
     std::vector<std::string> missing;
     for (auto token_sv : util::split_ws(verse_order)) {
         const auto token = util::to_lower(token_sv);
-        if (is_title_code(token) || is_theme_code(token)) {
-            continue;
-        }
-        bool ok = false;
-        for (const auto& c : keys) {
-            if (matches_token(c, token)) {
-                ok = true;
-                break;
-            }
-        }
-        if (!ok) {
+        // ``v1a`` asks for ``v1``: the codes have no section letters.
+        if (!is_title_code(token) && !is_theme_code(token)
+            && !codes.contains(base_verse_code(token))) {
             missing.push_back(token);
         }
     }
     if (missing.empty()) {
         return std::nullopt;
     }
-    std::sort(keys.begin(), keys.end());
-    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
-    return "Invalid codes: " + util::join(missing, ", ") + "\nValid codes: " + util::join(keys, ", ");
+    return "Invalid codes: " + util::join(missing, ", ") + "\nValid codes: " + util::join(codes, ", ");
 }
 
 std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyrics)
 {
-    for (auto [label, body] : split_verse_headers(lyrics)) {
-        // rstrip newlines then split
-        while (!body.empty()
-               && (body.back() == '\n' || body.back() == '\r')) {
-            body.remove_suffix(1);
-        }
-        bool found_content = false;
-        bool found_blank_after_content = false;
-        for (const auto line : util::split(body, "\n")) {
-            if (!util::trim_view(line).empty()) {
-                if (found_blank_after_content) {
-                    return "\"" + std::string(label)
-                        + "\" contains a blank line in the middle of the verse. "
-                          "Blank lines are only allowed between verses, not within "
-                          "them.";
-                }
-                found_content = true;
-            } else if (found_content) {
-                found_blank_after_content = true;
-            }
+    for (const auto& section : split_verse_headers(lyrics)) {
+        // Trimmed, a body starts and ends with words, so a blank line in it is
+        // in the middle. An empty body is one blank line to split.
+        const auto words = util::trim_view(section.body);
+        const bool blank_within =
+            !words.empty() && std::ranges::any_of(util::split(words, "\n"), [](std::string_view line) {
+                return util::trim_view(line).empty();
+            });
+        if (blank_within) {
+            return "\"" + std::string(section.label)
+                + "\" contains a blank line in the middle of the verse. "
+                  "Blank lines are only allowed between verses, not within "
+                  "them.";
         }
     }
     return std::nullopt;
@@ -565,19 +449,15 @@ std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyr
 
 namespace {
 
-/// The digits after ``label``'s first ``:`` that has any, as a number (large
-/// runs saturate); nullopt when no ``:`` is followed by a digit.
-[[nodiscard]] std::optional<long long> first_colon_number(std::string_view label)
+/// The digits after ``label``'s first ``:`` that has any, as a number (one too
+/// large for an int is past every verse's); nullopt when no ``:`` is followed
+/// by a digit.
+[[nodiscard]] std::optional<int> first_colon_number(std::string_view label)
 {
     for (std::size_t i = 0; i + 1 < label.size(); ++i) {
-        if (label[i] != ':' || !util::is_digit(label[i + 1])) {
-            continue;
+        if (label[i] == ':' && util::is_digit(label[i + 1])) {
+            return util::parse_leading_int(label.substr(i + 1)).value_or(k_max_verse_number + 1);
         }
-        long long n = 0;
-        for (std::size_t j = i + 1; j < label.size() && util::is_digit(label[j]); ++j) {
-            n = std::min<long long>(n * 10 + (label[j] - '0'), 1'000'000);
-        }
-        return n;
     }
     return std::nullopt;
 }
@@ -624,19 +504,13 @@ std::string verse_display_name(std::string_view label)
 std::string_view editor_verse_type(std::string_view label)
 {
     static_assert(k_verse_types.front().code == 'v', "an unnamed type reads as Verse");
-    const auto name = label.substr(0, label.find(':'));
-    for (const auto& type : k_verse_types) {
-        if (type.code != 't' && util::iequals(type.name, name)) {
-            return type.name;
-        }
-    }
-    return k_verse_types.front().name;
+    const auto* type = verse_type_named(label.substr(0, label.find(':')));
+    return type != nullptr && type->code != 't' ? type->name : k_verse_types.front().name;
 }
 
 int verse_number(std::string_view label)
 {
-    const auto n = first_colon_number(label);
-    return n && *n >= 1 ? clamp_verse_number(static_cast<int>(*n)) : 1;
+    return clamp_verse_number(first_colon_number(label).value_or(k_min_verse_number));
 }
 
 std::string make_verse_label(std::string_view type, int number)
@@ -677,19 +551,15 @@ int next_free_verse_number(const std::vector<std::string>& labels,
             taken[static_cast<std::size_t>(*n)] = true;
         }
     }
-    const auto first_free = [&](int from) {
-        int n = from;
-        while (n <= k_max_verse_number && taken[static_cast<std::size_t>(n)]) {
-            ++n;
+    // From ``preferred`` up, then from 1.
+    const int from = clamp_verse_number(preferred);
+    for (int i = 0; i < k_max_verse_number; ++i) {
+        const int number = (from - 1 + i) % k_max_verse_number + 1;
+        if (!taken[static_cast<std::size_t>(number)]) {
+            return number;
         }
-        return n;
-    };
-    const int up = first_free(clamp_verse_number(preferred));
-    if (up <= k_max_verse_number) {
-        return up;
     }
-    const int wrapped = first_free(k_min_verse_number);
-    return wrapped <= k_max_verse_number ? wrapped : -1;
+    return -1;
 }
 
 std::string number_titles(std::string_view verse_order)
