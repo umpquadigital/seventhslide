@@ -10,8 +10,6 @@
 //
 // Plain C++20 (no Qt).
 
-#include "seventhslide/model/timer.hpp"
-
 #include <nlohmann/json_fwd.hpp>
 
 #include <cstdint>
