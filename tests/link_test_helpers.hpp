@@ -11,9 +11,11 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
+#include <seventhslide/library/machine_store.hpp>
 #include <seventhslide/link/library_store.hpp>
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/peer.hpp>
+#include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/sync/identity.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/sync_engine.hpp>
@@ -387,6 +389,22 @@ inline std::string why(const Computer& c)
         out += (out.empty() ? "" : " | ") + w.toStdString();
     }
     return out;
+}
+
+/// The options of a node of its own, its data in ``data``: on loopback at any
+/// port when it has the ``network``, finding no one by itself, its key boxes
+/// quick to open. ``machines`` outlives the node.
+inline seventhslide::link::SyncNode::Options node_options(seventhslide::library::MachineStore& machines,
+                                                          const std::filesystem::path& data, bool network = false)
+{
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = data;
+    options.network = network;
+    options.listen = QHostAddress::LocalHost;
+    options.port = 0;
+    options.discovery = false;
+    options.library.box_params = k_quick;
+    return options;
 }
 
 /// A library put online on ``church``: founded, shared, its first file sent.
