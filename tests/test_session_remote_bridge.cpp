@@ -2480,6 +2480,20 @@ TEST_CASE("Bridge: items are pinned to a stack and linked to play together",
     CHECK(fx.items()[3]["stack"] == nullptr);
 }
 
+TEST_CASE("Bridge: where videos wait for Play, playback.play starts the one a command sent live",
+          "[app][remote][bridge]")
+{
+    SampleFixture fx;
+    REQUIRE(fx.facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
+    const auto playing = [&fx] {
+        return fx.bridge.section_of(fx.bridge.tab(), Section::Program)["playback"]["playing"];
+    };
+    REQUIRE(fx.run(Command::VideoPlay, {{"filename", "welcome loop.mp4"}}));
+    CHECK(playing() == false);
+    REQUIRE(fx.run(Command::PlaybackPlay));
+    CHECK(playing() == true);
+}
+
 TEST_CASE("Bridge: a command that names a stack works it without moving any tab",
           "[app][remote][bridge][other-clients][stacks]")
 {

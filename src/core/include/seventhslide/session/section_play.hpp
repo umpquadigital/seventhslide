@@ -9,7 +9,9 @@
 // item is done when that runs out on it: a one-slide item (a picture, a web
 // page, a live source) shows for the time once. A video or sound that stops
 // at its end plays to it (Session::program_media_ended); one that loops, or
-// waits to be played, shows for the time like a picture. After the last
+// whose item waits to be played, shows for the time like a picture. A video
+// starts even where videos sent live wait for Play (Land::Section): the
+// section's Play started it. After the last
 // item the section starts again with Loop, and otherwise stops, its last
 // item still showing. Going on leaves what an earlier item put on another
 // stack as it is: music plays on until it ends, is cleared or is replaced.

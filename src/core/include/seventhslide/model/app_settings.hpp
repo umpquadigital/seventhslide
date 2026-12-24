@@ -26,6 +26,7 @@ inline constexpr std::string_view k_setting_organization_name = "organization_na
 inline constexpr std::string_view k_setting_ccli_licence = "ccli_licence_number";
 inline constexpr std::string_view k_setting_theme_priority = "theme_priority";
 inline constexpr std::string_view k_setting_blank_backgrounds = "blank_backgrounds";
+inline constexpr std::string_view k_setting_autoplay_videos = "autoplay_videos";
 
 struct AppSettings {
     std::string organization_name;
@@ -34,6 +35,9 @@ struct AppSettings {
     /// A blank takes every output's background themes too, whatever the output
     /// or the theme says.
     bool blank_backgrounds = false;
+    /// A video sent live starts by itself, unless its item's ``autoplay`` is
+    /// off; when false, every one waits for Play.
+    bool autoplay_videos = true;
     std::vector<StackDef> stacks = normalize_stacks({});
     StackTypeDefaults stack_type_defaults{};
 

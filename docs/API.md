@@ -674,7 +674,10 @@ had nothing live, or that is left with nothing, cuts whatever `transition`
 says.
 
 **Video and sound.** `playback.*` works both, live or cued. Sound that is
-cued is heard only on the console's Listen.
+cued is heard only on the console's Listen. With "Autoplay videos when sent
+live" off in Settings, a video that goes live waits at its start for
+`playback.play`. One linked to another item waits on its own stack, so name
+that `stack`. A video already playing in the Preview plays on when it is taken.
 
 **Sound levels.** The console's Audio Mixer has a strip for each stack and
 for each output that is on, and `mixer` has them all. `stack.setGain` and
@@ -753,8 +756,10 @@ item's own plays it there alone. The items linked with it do not play, its
 **Sections.** The items under a divider, up to the next one, are its section.
 In `section.play`, each slide stays for the divider's `intervalSec`, and a
 video or sound plays to its end. One set to loop, or to wait for Play, stays
-for `intervalSec` instead. Several sections can play at the same time, on
-different stacks. `items[].section.playing` in `rundown` says which do.
+for `intervalSec` instead. A section's videos start by themselves even with
+"Autoplay videos when sent live" off in Settings. Several sections can play at
+the same time, on different stacks. `items[].section.playing` in `rundown` says
+which do.
 
 While a section plays, `autoAdvance` has its time for the stack its item is
 on. It is off there while a video or sound plays to its end, and `loop` is

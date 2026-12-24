@@ -4,9 +4,10 @@ import "../js/LibraryTabs.js" as LibraryTabs
 import "../js/Reorder.js" as Reorder
 
 // The Settings dialog's General page: the organization's name, the CCLI
-// licence number, the theme priority order, the Library panel's tabs and where
-// Listen plays. All are saved with the dialog's Save, so they are only loaded
-// and read back here.
+// licence number, the theme priority order, what a blank takes, whether videos
+// play when sent live, the Library panel's tabs and where Listen plays. All
+// are saved with the dialog's Save, so they are only loaded and read back
+// here.
 QtObject {
     id: state
 
@@ -17,6 +18,8 @@ QtObject {
     property var priority: ["content", "service", "global"]
     /// A blank takes the background themes too, on every output.
     property bool blankBackgrounds: false
+    /// A video sent live starts by itself; when false, it waits for Play.
+    property bool autoplayVideos: true
 
     /// Each priority's name and glyph: one item, the service's list of them,
     /// and every output's defaults.
@@ -125,6 +128,7 @@ QtObject {
             ccliLicenceNumber: state.ccli,
             themePriority: state.priority,
             blankBackgrounds: state.blankBackgrounds,
+            autoplayVideos: state.autoplayVideos,
             listenDevice: state.listenDevice,
             listenOff: state.listenOff
         }
@@ -137,6 +141,7 @@ QtObject {
         // Always all three, in the order kept (AppSettings normalises it).
         state.priority = Array.from(d.themePriority)
         state.blankBackgrounds = !!d.blankBackgrounds
+        state.autoplayVideos = !!d.autoplayVideos
         state.listenDevice = d.listenDevice || ""
         state.listenOff = !!d.listenOff
         state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)

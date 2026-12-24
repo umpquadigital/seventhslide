@@ -27,7 +27,11 @@ public:
         playing_ = false;
         ++pauses;
     }
-    void seek(double) override {}
+    void seek(double position_sec) override
+    {
+        position = position_sec;
+        ended_ = false;
+    }
     void restart() override
     {
         playing_ = true;

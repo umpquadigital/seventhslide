@@ -1280,6 +1280,69 @@ TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
     CHECK(QTest::qWaitFor(centre_is_clip, 2000));
 }
 
+TEST_CASE("Where videos wait for Play, one sent live shows its first picture until it is played",
+          "[app][mpv]")
+{
+    const seventhslide::test::TempDir dir;
+    const auto play_by_themselves = [](SessionFacade& facade, bool on) {
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), on}}).isEmpty());
+    };
+    {
+        DiskFacade facade(dir.path);
+        copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "clip.mp4");
+        facade.set_outputs({make_main()});
+        auto& show = facade.library_show();
+        play_by_themselves(facade, false);
+
+        REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4")));
+        const auto key = seventhslide::scene::content_video_key(
+            show.session().focused_stack().program.media_instance());
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return seventhslide::render::source_image(&show.playback()->content_frames(), key) != nullptr;
+            },
+            10000));
+        CHECK_FALSE(show.program()->mediaPlaying());
+        CHECK(show.program()->mediaPositionSec() == Catch::Approx(0.0).margin(0.05));
+
+        // The setting changed moves nothing live, stopped or playing.
+        play_by_themselves(facade, true);
+        CHECK_FALSE(show.program()->mediaPlaying());
+        REQUIRE(show.program()->mediaPlay());
+        play_by_themselves(facade, false);
+        CHECK(show.program()->mediaPlaying());
+        CHECK(QTest::qWaitFor([&] { return show.program()->mediaPositionSec() > 0.1; }, 10000));
+    }
+    // Kept with the library.
+    DiskFacade again(dir.path);
+    REQUIRE(again.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
+    CHECK_FALSE(again.library_show().program()->mediaPlaying());
+}
+
+TEST_CASE("Where videos wait for Play, one played to its end in Preview is taken back at its start",
+          "[app][mpv][preview]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    copy_video("solid_3366cc_64x36.mp4", facade.media_root() / "videos" / "clip.mp4");
+    facade.set_outputs({make_main()});
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
+    auto& show = facade.library_show();
+    const auto main = QStringLiteral("main");
+    REQUIRE(show.stacks()->setStackPreview(main, true).isEmpty());
+
+    REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(show.preview()->mediaPlay());
+    const auto& cued = *show.session().runtime({"main", seventhslide::session::StackSide::Preview});
+    REQUIRE(QTest::qWaitFor([&] { return cued.media_ended(); }, 10000));
+    REQUIRE(show.stacks()->transition(main).isEmpty());
+    CHECK_FALSE(show.program()->mediaPlaying());
+    CHECK(show.program()->mediaPositionSec() == Catch::Approx(0.0).margin(0.05));
+
+    REQUIRE(show.program()->mediaPlay());
+    CHECK(QTest::qWaitFor([&] { return show.program()->mediaPositionSec() > 0.1; }, 10000));
+}
+
 TEST_CASE("The outputs are given each frame of a video as it comes, and the previews on the tick",
           "[app][mpv][present]")
 {
@@ -2117,6 +2180,8 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
         const auto* player = facade.library_show().playback()->background_player();
         return player != nullptr && player->has_media();
     };
+    // Videos sent live waiting for Play leave it moving.
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor(playing, 5000));
     REQUIRE(QTest::qWaitFor(
