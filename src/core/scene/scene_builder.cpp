@@ -15,6 +15,7 @@
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -276,11 +277,11 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
     content.box = painted_box(theme.song);
     content.z = theme.song.z;
     content.chords = theme.song.chords;
-    if (group_index < 0 || group_index >= static_cast<int>(layout.groups.size())) {
+    const auto* group = util::at(layout.groups, group_index);
+    if (group == nullptr) {
         return content;
     }
 
-    const auto& group = layout.groups[static_cast<std::size_t>(group_index)];
     const int follow = theme.behavior.follow_lines;
     // Under follow-lines the active line and the other lines are set in their
     // own types; layout measured in the other lines' (build::song_layout).
@@ -288,19 +289,19 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
     const canvas::LineType& others = follow > 0 ? theme.song.other_lines : k_box_type;
     const canvas::LineType& active = follow > 0 ? theme.song.active_line : k_box_type;
 
-    for (std::size_t i = 0; i < group.indices.size(); ++i) {
-        const int idx = group.indices[i];
-        if (idx < 0 || idx >= static_cast<int>(layout.lines.size())) {
+    for (std::size_t i = 0; i < group->indices.size(); ++i) {
+        const int idx = group->indices[i];
+        const auto* ln = util::at(layout.lines, idx);
+        if (ln == nullptr) {
             continue;
         }
-        const auto& ln = layout.lines[static_cast<std::size_t>(idx)];
 
         SceneLineRole role = SceneLineRole::Normal;
         const canvas::LineType* type = &others;
         const bool leftover =
-            group.active_count < static_cast<int>(group.indices.size());
+            group->active_count < static_cast<int>(group->indices.size());
         if (follow > 0 || leftover) {
-            const bool is_active = static_cast<int>(i) < group.active_count;
+            const bool is_active = static_cast<int>(i) < group->active_count;
             role = is_active ? SceneLineRole::Active : SceneLineRole::Follow;
             if (is_active) {
                 type = &active;
@@ -311,11 +312,11 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
         if (i > 0
             && build::needs_verse_gap(layout, theme.behavior.fluid_slides,
                                       theme.behavior.verse_gap, idx,
-                                      group.indices[i - 1])) {
+                                      group->indices[i - 1])) {
             margin = theme.behavior.verse_gap;
         }
 
-        append_layout_line(content, ln, role, *type, others, margin, measurer, rewrap);
+        append_layout_line(content, *ln, role, *type, others, margin, measurer, rewrap);
     }
     return content;
 }
@@ -332,9 +333,6 @@ namespace {
     // Same contract as the passage box: the body switches off, the chrome
     // (copyright / indicator / clock) and the background stay.
     if (!theme.song.shown) {
-        return std::nullopt;
-    }
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.layout.groups.size())) {
         return std::nullopt;
     }
     auto content = build_song_slide_text(rt.layout, theme, slide_index, measurer, rewrap);
@@ -443,14 +441,6 @@ template <class Build>
         });
 }
 
-[[nodiscard]] layout::OverlayScene overlay_at(const build::OutputRuntime& rt, int slide_index)
-{
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.slide_overlays.size())) {
-        return {};
-    }
-    return rt.slide_overlays[static_cast<std::size_t>(slide_index)];
-}
-
 /// Whether video object ``obj`` runs once ``plan``'s step has played: on
 /// show, or once its click has come.
 [[nodiscard]] bool video_plays(const canvas::Object& obj,
@@ -495,18 +485,18 @@ struct StepAt {
 
 [[nodiscard]] StepAt step_at(const build::OutputRuntime& rt, int slide_index, int step, bool animate)
 {
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.compiled_slides.size())) {
+    const auto* slide = util::at(rt.compiled_slides, slide_index);
+    if (slide == nullptr) {
         return {};
     }
-    const auto& slide = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
-    const int last = static_cast<int>(slide.steps.size()) - 1;
+    const int last = static_cast<int>(slide->steps.size()) - 1;
     // Past this slide's last step (another output's slide has more): fully
     // built, and nothing plays.
     if (step > last) {
         step = last;
         animate = false;
     }
-    return {&slide, &slide.steps[static_cast<std::size_t>(std::max(0, step))], animate};
+    return {slide, &slide->steps[static_cast<std::size_t>(std::max(0, step))], animate};
 }
 
 /// When the last of the builds a slide's objects play at ``step`` is done,
@@ -643,12 +633,11 @@ struct StepAt {
 
 void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& rt, int line_index)
 {
-    if (frame.slide_index < 0
-        || frame.slide_index >= static_cast<int>(rt.compiled_slides.size())) {
+    const auto* slide = util::at(rt.compiled_slides, frame.slide_index);
+    if (slide == nullptr) {
         return;
     }
-    const auto& slide = rt.compiled_slides[static_cast<std::size_t>(frame.slide_index)];
-    for (const auto& obj : slide.objects) {
+    for (const auto& obj : slide->objects) {
         if (!obj.indicator) {
             continue;
         }
@@ -672,16 +661,6 @@ void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& r
         frame.objects.push_back(std::move(so));
     }
     std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
-}
-
-[[nodiscard]] std::optional<layout::BackgroundFill> bg_at(
-    const build::OutputRuntime& rt,
-    int slide_index)
-{
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.slide_bg_overrides.size())) {
-        return std::nullopt;
-    }
-    return rt.slide_bg_overrides[static_cast<std::size_t>(slide_index)];
 }
 
 /// The themed span a shown citation paints as (size / color / font / rise / gap).
@@ -1066,13 +1045,13 @@ SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept
 std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, int slide_index, int step)
 {
     std::vector<SceneObjectVideo> out;
-    if (slide_index < 0 || slide_index >= static_cast<int>(rt.compiled_slides.size())) {
+    const auto* slide = util::at(rt.compiled_slides, slide_index);
+    if (slide == nullptr) {
         return out;
     }
-    const auto& slide = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
-    const int last = static_cast<int>(slide.steps.size()) - 1;
-    const auto& plan = slide.steps[static_cast<std::size_t>(std::clamp(step, 0, last))];
-    for (const auto& obj : slide.objects) {
+    const int last = static_cast<int>(slide->steps.size()) - 1;
+    const auto& plan = slide->steps[static_cast<std::size_t>(std::clamp(step, 0, last))];
+    for (const auto& obj : slide->objects) {
         if (!obj.object || obj.object->type != canvas::ObjectType::Video
             || !plan.shown_after.contains(obj.id)) {
             continue;
@@ -1135,9 +1114,8 @@ FrameTiming frame_timing(const SceneFrameRequest& req)
 
 theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int slide_index)
 {
-    const auto& groups = rt.layout.groups;
-    const bool title_slide = slide_index >= 0 && slide_index < static_cast<int>(groups.size())
-                             && groups[static_cast<std::size_t>(slide_index)].is_title;
+    const auto* group = util::at(rt.layout.groups, slide_index);
+    const bool title_slide = group != nullptr && group->is_title;
     // Whether this output paints that design is its theme's own call. With
     // ``show_title_slides`` off the slide is still there - the cue belongs to
     // the song and every output walks one line cursor - so this output simply
@@ -1164,7 +1142,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.transition_key = req.extras.transition_key;
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
-    frame.background = background_of(theme, bg_at(rt, slide_index));
+    const auto* own_background = util::at(rt.slide_bg_overrides, slide_index);
+    frame.background = background_of(theme, own_background ? *own_background : std::nullopt);
     frame.background_blanks = theme.background.blanks && shows_background_theme(req.mode);
     const auto timing = frame_timing(req);
     frame.content_transition = timing.content;
@@ -1195,7 +1174,9 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.web = req.extras.web;
     frame.live = req.extras.live;
     place_frame_media(frame, theme);
-    frame.overlay = overlay_at(rt, slide_index);
+    if (const auto* overlay = util::at(rt.slide_overlays, slide_index)) {
+        frame.overlay = *overlay;
+    }
     frame.objects = objects_at(rt, slide_index, req.step, req.animate_step,
                                builds_after_ms(req, timing.content), req.line_index);
 

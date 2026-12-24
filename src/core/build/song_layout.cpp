@@ -5,6 +5,7 @@
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -921,8 +922,8 @@ std::vector<int> row_to_slide(const LayoutResult& layout)
     out.reserve(layout.row_lines.size());
     int held = -1;
     for (const int line : layout.row_lines) {
-        if (line >= 0 && line < static_cast<int>(layout.line_to_slide.size())) {
-            held = layout.line_to_slide[static_cast<std::size_t>(line)];
+        if (const int* slide = util::at(layout.line_to_slide, line)) {
+            held = *slide;
         }
         out.push_back(held);
     }
@@ -975,14 +976,12 @@ std::vector<std::string> upcoming_lines(const LayoutResult& layout,
         return out;
     }
     const auto shown = [&lines](int i) -> const LayoutLine* {
-        if (i < 0 || i >= static_cast<int>(lines.size())) {
+        const auto* ln = util::at(lines, i);
+        if (ln == nullptr || ln->is_title
+            || model::plain_text(model::parse_inline_markup(ln->text)).empty()) {
             return nullptr;
         }
-        const auto& ln = lines[static_cast<std::size_t>(i)];
-        if (ln.is_title || model::plain_text(model::parse_inline_markup(ln.text)).empty()) {
-            return nullptr;
-        }
-        return &ln;
+        return ln;
     };
 
     if (shows == theme::UpcomingShows::NextSlide) {

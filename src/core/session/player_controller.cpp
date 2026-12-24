@@ -1,5 +1,7 @@
 #include "seventhslide/session/player_controller.hpp"
 
+#include "seventhslide/util/find.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -101,18 +103,14 @@ std::optional<int> PlayerController::find_next_change_line(int start, int direct
 
 int PlayerController::slide_at(const OutputNavState& oc, int line) noexcept
 {
-    if (line < 0 || line >= static_cast<int>(oc.line_to_slide.size())) {
-        return oc.index;
-    }
-    return oc.line_to_slide[static_cast<std::size_t>(line)];
+    const int* slide = util::at(oc.line_to_slide, line);
+    return slide != nullptr ? *slide : oc.index;
 }
 
 int PlayerController::steps_of(const OutputNavState& oc, int slide) noexcept
 {
-    if (slide < 0 || slide >= static_cast<int>(oc.slide_steps.size())) {
-        return 1;
-    }
-    return std::max(1, oc.slide_steps[static_cast<std::size_t>(slide)]);
+    const int* steps = util::at(oc.slide_steps, slide);
+    return steps != nullptr ? std::max(1, *steps) : 1;
 }
 
 int PlayerController::steps_at(int line) const noexcept
