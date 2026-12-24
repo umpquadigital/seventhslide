@@ -45,6 +45,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <system_error>
@@ -123,9 +124,7 @@ bool stage_copies(Extracted& plan, const std::atomic<bool>& cancelled)
                     got.staged, copy, [&](std::uintmax_t) { return !cancelled.load(); });
                 if (copied != util::CopyOutcome::Copied) {
                     remove_quietly(copy);
-                    if (copied == util::CopyOutcome::Stopped) {
-                        plan.stopped = true;
-                    } else {
+                    if (copied == util::CopyOutcome::Failed) {
                         plan.error = FreeformImportController::tr(
                             "A picture or video the file brings could not be copied for each item.");
                     }
@@ -208,12 +207,8 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         got.staged = library::staging_path(dir);
         std::string why;
         const auto copied = zip->extract(*entry, got.staged, progress, why);
-        if (copied == util::CopyOutcome::Stopped) {
-            plan.stopped = true;
-            return;
-        }
-        if (copied == util::CopyOutcome::Failed) {
-            plan.error = q(why);
+        if (copied != util::CopyOutcome::Copied) {
+            plan.error = q(why);  // empty when stopped
             return;
         }
         done += entry->size;
@@ -230,7 +225,6 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         // A map's entries stay where they are as others are added.
         const std::string& sha = sha_of_need(n);
         if (cancelled.load()) {
-            plan.stopped = true;
             return;
         }
         auto& here = plan.got[n];
@@ -268,7 +262,6 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         const auto copied =
             entry != nullptr ? file.bundle.extract(*entry, to, progress, why) : util::CopyOutcome::Failed;
         if (copied == util::CopyOutcome::Stopped) {
-            plan.stopped = true;
             return;
         }
         if (copied == util::CopyOutcome::Failed) {
@@ -330,12 +323,15 @@ public:
 
     [[nodiscard]] const std::vector<MediaImporter::StagedMedia>& adopted() const noexcept { return adopted_; }
     [[nodiscard]] const std::vector<std::string>& adopted_names() const noexcept { return adopted_names_; }
-    [[nodiscard]] const std::set<db::MediaKind>& folders_made() const noexcept { return folders_made_; }
+    /// The folder made for the service's files of each kind.
+    [[nodiscard]] const std::map<db::MediaKind, std::int64_t>& service_folders() const noexcept
+    {
+        return service_folders_;
+    }
     [[nodiscard]] qint64 service_id() const noexcept { return service_id_; }
-    [[nodiscard]] int items_made() const noexcept { return items_made_; }
     [[nodiscard]] int files_new() const noexcept
     {
-        return static_cast<int>(adopted_names_.size()) + own_files_;
+        return static_cast<int>(adopted_names_.size() + own_placed_.size());
     }
 
 private:
@@ -350,7 +346,6 @@ private:
         const auto taken = util::taken_names(tree.children(std::nullopt), &model::Folder::name);
         const auto made = tree.create(util::unique_name(name, name, taken), std::nullopt);
         service_folders_.emplace(kind, made);
-        folders_made_.insert(kind);
         return made;
     }
 
@@ -426,7 +421,6 @@ private:
     /// it is stored under: an entry that did not come in is emptied.
     void repoint_items()
     {
-        owners_.clear();
         for (auto& item : plan_.items) {
             const auto owner = freeform::new_own_media_owner();
             std::map<std::string, std::string, std::less<>> urls;
@@ -488,7 +482,6 @@ private:
         got.staged.clear();  // the item's now
         moved_.push_back(to);
         own_placed_.emplace(n, to);
-        ++own_files_;
         return freeform::own_media_url({owner, name});
     }
 
@@ -533,7 +526,6 @@ private:
             row.document = item.document.to_json();
             // Under the uid its files' folder is named by.
             (void)freeform_.create_item(row, owners_[i]);
-            ++items_made_;
         }
     }
 
@@ -696,14 +688,11 @@ private:
     std::map<std::size_t, fs::path> own_placed_;
     /// Each item's owner of its files, by place in ``plan_.items``.
     std::vector<std::string> owners_;
-    int own_files_ = 0;
     std::map<db::MediaKind, std::int64_t> service_folders_;
-    std::set<db::MediaKind> folders_made_;
     std::vector<MediaImporter::StagedMedia> adopted_;
     std::vector<std::string> adopted_names_;
     std::vector<fs::path> moved_;
     qint64 service_id_ = -1;
-    int items_made_ = 0;
 };
 
 }  // namespace
@@ -716,7 +705,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
         plan->discard_staged();
         emit importFinished(id, {{QStringLiteral("ok"), false}, {QStringLiteral("error"), why}});
     };
-    if (plan->stopped || cancelled->load()) {
+    if (cancelled->load()) {
         return fail(stopped_text());
     }
     if (!plan->error.isEmpty()) {
@@ -747,7 +736,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
     // whatever a refresh says.
     try {
         media_.importer().announce_adopted(committer.adopted(), committer.adopted_names());
-        for (const auto kind : committer.folders_made()) {
+        for (const auto kind : std::views::keys(committer.service_folders())) {
             media_.refresh_folders(kind);
         }
         freeform_.rebuild_browser();
@@ -766,7 +755,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
     }
     emit importFinished(id, {
                                 {QStringLiteral("ok"), true},
-                                {QStringLiteral("items"), committer.items_made()},
+                                {QStringLiteral("items"), plan->add_items ? static_cast<int>(plan->items.size()) : 0},
                                 {QStringLiteral("files"), committer.files_new()},
                                 {QStringLiteral("fonts"), static_cast<int>(plan->font_files.size())},
                                 {QStringLiteral("serviceId"), committer.service_id()},
