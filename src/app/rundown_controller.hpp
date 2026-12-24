@@ -197,9 +197,10 @@ private:
                                      int at_index);
     /// Keep each row's new data and patch it in the session.
     QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
-    /// Keep each row's new Also-play list, all or none.
-    QString write_also_play_lists(
-        const std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>>& lists);
+    /// Keep ``rows``' Also-play lists, all or none: the topmost row of
+    /// ``group``, in rundown order, holds the rest of it, and no other has one.
+    QString write_also_play(const std::vector<std::int64_t>& rows,
+                            const std::vector<std::int64_t>& group);
     void set_name(QString name);
 
     session::Session& session_;
