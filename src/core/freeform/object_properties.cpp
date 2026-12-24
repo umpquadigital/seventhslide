@@ -489,16 +489,7 @@ constexpr std::array k_properties = {
                  return EditResult::success();
              },
              [](const Seen& s) -> json { return s.type.line_height; }, k_line_height_range},
-    Property{"line_gap",
-             [](const Property&, Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a line gap");
-                 }
-                 o.line_gap = layout::clamp_overlay_line_gap(*n);
-                 return EditResult::success();
-             },
-             read_member<&Object::line_gap>, k_line_gap_range},
+    whole_row<&Object::line_gap>("line_gap", "expected a line gap", k_line_gap_range),
     Property{"letter_spacing",
              [](const Property&, Object& o, const json& v) {
                  const auto n = pv::number(v);
