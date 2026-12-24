@@ -45,10 +45,10 @@ Row {
         height: parent.height
         enabled: tab.text
         row1: [
-            RibbonDropdown {
+            FontField {
                 objectName: "ribbonFontFamily"
-                fieldWidth: 150
-                options: tab.session ? tab.session.fonts.families : []
+                width: 150
+                session: tab.session
                 value: tab.dialog.fontFamilyShown()
                 onPicked: function (v) { tab.dialog.commitFontFamily(v) }
             },

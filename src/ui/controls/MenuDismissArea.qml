@@ -28,9 +28,10 @@ MouseArea {
     property Popup menu: null
     /// The control that toggles `menu`; presses on it are swallowed.
     property Item opener: null
+    /// The menu's ``typedIn``: presses on it leave the menu open.
+    property Item typedIn: null
 
-    function _hitsOpener(x, y) {
-        const o = dismissArea.opener
+    function _hits(o, x, y) {
         if (!o || !o.visible)
             return false
         const p = dismissArea.mapToItem(o, x, y)
@@ -46,7 +47,11 @@ MouseArea {
     acceptedButtons: Qt.AllButtons
 
     onPressed: function (mouse) {
+        if (dismissArea._hits(dismissArea.typedIn, mouse.x, mouse.y)) {
+            mouse.accepted = false
+            return
+        }
         dismissArea.menu.close()
-        mouse.accepted = dismissArea._hitsOpener(mouse.x, mouse.y)
+        mouse.accepted = dismissArea._hits(dismissArea.opener, mouse.x, mouse.y)
     }
 }

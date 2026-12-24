@@ -31,6 +31,8 @@ Rectangle {
     /// There is a choice to make: the chevron shows, and the field takes
     /// the pointer.
     property bool pickable: true
+    /// Its owner has a text input in the place of the choice and the chevron.
+    property bool typed: false
     /// Its menu is showing.
     property bool open: false
     /// What is chosen, to a screen reader: unless given, its form row's label,
@@ -79,6 +81,7 @@ Rectangle {
         sourceSize: Qt.size(12, 12)
     }
     Text {
+        visible: !field.typed
         anchors.left: glyph.visible ? glyph.right : parent.left
         anchors.right: detailText.visible ? detailText.left
                        : chevron.visible ? chevron.left : parent.right
@@ -103,7 +106,7 @@ Rectangle {
     }
     Image {
         id: chevron
-        visible: field.pickable
+        visible: field.pickable && !field.typed
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter

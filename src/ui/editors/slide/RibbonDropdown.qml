@@ -4,10 +4,10 @@ import SeventhSlide
 import "../../js/RowLabels.js" as RowLabels
 
 // A choice on the ribbon: the app's dropdown field over its menu. ``options``
-// are [{value, label}] or plain strings; ``value`` is the current one;
-// ``picked(value)`` asks for a change. ``label`` is the quiet caption before
-// the field. The dropdown keeps whether its menu is open; Escape or a press
-// anywhere shuts it, and so does hiding the field (the window closing).
+// are [{value, label}]; ``value`` is the current one; ``picked(value)`` asks
+// for a change. ``label`` is the quiet caption before the field.
+// The dropdown keeps whether its menu is open; Escape or a press anywhere
+// shuts it, and so does hiding the field (the window closing).
 Row {
     id: drop
     property string label: ""
@@ -28,10 +28,9 @@ Row {
     signal picked(var value)
 
     readonly property string currentLabel: {
-        for (let i = 0; i < drop.options.length; ++i) {
-            const o = drop.options[i]
-            if (typeof o === "string" ? o === String(drop.value) : o.value === drop.value)
-                return typeof o === "string" ? o : String(o.label)
+        for (const o of drop.options) {
+            if (o.value === drop.value)
+                return String(o.label)
         }
         return drop.value === undefined || drop.value === null ? "" : String(drop.value)
     }
@@ -69,17 +68,16 @@ Row {
         // next press on the field would only "close" it.
         onClosed: drop.open = false
         Repeater {
-            // Built when it opens: a font list is a long one, and there are several.
+            // Built when it opens: an editor has many of these.
             model: drop.open ? drop.options : []
             delegate: MenuItemRow {
                 required property var modelData
-                readonly property var itemValue: typeof modelData === "string" ? modelData : modelData.value
-                label: typeof modelData === "string" ? modelData : String(modelData.label)
+                label: String(modelData.label)
                 checkable: true
-                checked: itemValue === drop.value
+                checked: modelData.value === drop.value
                 onTriggered: {
                     drop.open = false
-                    drop.picked(itemValue)
+                    drop.picked(modelData.value)
                 }
             }
         }

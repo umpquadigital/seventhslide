@@ -31,12 +31,12 @@ SidebarSection {
     SidebarRow {
         wide: true
         label: ""
-        RibbonDropdown {
+        FontField {
             compact: true
             objectName: "side" + sec.tag + "Font"
-            fieldWidth: sec.width - 20 - 66 - 4
-            options: [{ value: "", label: qsTr("Same as box") }].concat(
-                         sec.side.session ? sec.side.session.fonts.families : [])
+            width: sec.width - 20 - 66 - 4
+            session: sec.side.session
+            noneLabel: qsTr("Same as box")
             value: String(sec.own("family") || "")
             onPicked: function (v) { sec.side.setProp(sec.line + "_family", v) }
         }

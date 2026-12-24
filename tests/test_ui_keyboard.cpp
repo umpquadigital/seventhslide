@@ -12,6 +12,7 @@
 #include "ui_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QAccessible>
 #include <QCoreApplication>
@@ -28,17 +29,21 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace {
 
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::in_view;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::item;
 using seventhslide::test::laid_out;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::point_in;
 using seventhslide::test::QmlScene;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -563,6 +568,198 @@ Window {
     CHECK(top + row->height() <= window->height());
     QTest::keyClick(window, Qt::Key_Return);
     CHECK(window->property("value").toInt() == 39);
+}
+
+TEST_CASE("A long list of options is searched and picked from by the keyboard", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 600
+    property var value: 120
+    property int picks: 0
+    Ui.SearchOptionField {
+        objectName: "field"
+        noMatchText: "No options match"
+        options: [{ value: "", label: "None" }].concat(
+                     Array.from({ length: 200 }, (_, i) => ({ value: i, label: "Option " + i })))
+        value: win.value
+        onPicked: value => { win.value = value; ++win.picks }
+    }
+}
+)QML");
+    auto* field = item(window, "field");
+    const auto is_open = [&] { return field->property("open").toBool(); };
+    const auto value = [&] { return window->property("value").toString().toStdString(); };
+    const auto rows = [&] { return visible_qml_items_of(window->contentItem(), "MenuItemRow"); };
+    /// The row the keys are on is in sight, and says ``label``.
+    const auto lit = [&](const char* label) {
+        return QTest::qWaitFor([&] {
+            laid_out(window);  // The list lets rows go as it is laid out.
+            return std::ranges::any_of(rows(), [&](QQuickItem* row) {
+                return row->property("current").toBool() && row->property("label").toString() == QLatin1String(label)
+                       && in_view(row, centre_of(row));
+            });
+        }, 5000);
+    };
+    const auto key = [&](Qt::Key k) { QTest::keyClick(window, k); };
+
+    // It opens on the choice, a short list whatever its length.
+    key(Qt::Key_Tab);
+    key(Qt::Key_Down);
+    REQUIRE(is_open());
+    REQUIRE(lit("Option 120"));
+    // Its name is selected in the field, for typing to replace.
+    CHECK(window->activeFocusItem()->property("selectedText").toString() == QStringLiteral("Option 120"));
+    const auto list_height = [&] { return rows().front()->parentItem()->parentItem()->height(); };
+    CHECK(list_height() < 320);
+
+    // Return with nothing asked for changes nothing.
+    key(Qt::Key_Return);
+    CHECK_FALSE(is_open());
+    CHECK(window->property("picks").toInt() == 0);
+    CHECK(focused(window) == "field");
+
+    key(Qt::Key_Down);
+    key(Qt::Key_Down);
+    CHECK(lit("Option 121"));
+    key(Qt::Key_PageDown);
+    CHECK(lit("Option 132"));
+    key(Qt::Key_Up);
+    key(Qt::Key_Return);
+    CHECK(value() == "131");
+
+    // A search starts the keys on its first match, and the list is as tall as what it leaves.
+    key(Qt::Key_Down);
+    type_text(window, QStringLiteral("option 19"));
+    CHECK(lit("Option 19"));
+    type_text(window, QStringLiteral("7"));
+    REQUIRE(lit("Option 197"));
+    CHECK(rows().size() == 1);
+    CHECK(list_height() == rows().front()->height());
+    key(Qt::Key_Return);
+    CHECK(value() == "197");
+
+    // An empty value is a choice as any other.
+    key(Qt::Key_Down);
+    type_text(window, QStringLiteral("none"));
+    key(Qt::Key_Return);
+    CHECK(value().empty());
+    CHECK(window->property("picks").toInt() == 3);
+
+    // Nothing found: nothing to pick. Escape closes only the menu.
+    key(Qt::Key_Down);
+    type_text(window, QStringLiteral("zebra"));
+    CHECK(visible_text_under(window->contentItem(), QStringLiteral("No options match")) != nullptr);
+    key(Qt::Key_Return);
+    CHECK(is_open());
+    // A click where it is typed is the caret's; one on the rest of the field closes the menu.
+    click(window, point_in(field, QPointF(20, field->height() / 2)));
+    CHECK(is_open());
+    click(window, point_in(field, QPointF(field->width() - 12, field->height() / 2)));
+    CHECK_FALSE(is_open());
+    CHECK(focused(window) == "field");
+    key(Qt::Key_Down);
+    key(Qt::Key_Escape);
+    CHECK_FALSE(is_open());
+    CHECK(focused(window) == "field");
+
+    // A value that is none of the options shows, and Return leaves it.
+    window->setProperty("value", QStringLiteral("gone"));
+    CHECK(field->property("text").toString() == QStringLiteral("gone"));
+    key(Qt::Key_Down);
+    REQUIRE(is_open());
+    key(Qt::Key_Return);
+    CHECK_FALSE(is_open());
+    CHECK(value() == "gone");
+    CHECK(window->property("picks").toInt() == 3);
+}
+
+TEST_CASE("A long list closed in a dialog leaves the keys to the dialog", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 600
+    property int escapes: 0
+    FocusScope {
+        objectName: "dialog"
+        anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: ++win.escapes
+        Ui.SearchOptionField {
+            objectName: "field"
+            options: [{ value: 0, label: "None" }]
+            value: 0
+        }
+    }
+}
+)QML");
+    auto* field = item(window, "field");
+    REQUIRE(focused(window) == "dialog");
+    REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
+    REQUIRE(focused(window) == "field");
+    QTest::keyClick(window, Qt::Key_Escape);
+    CHECK_FALSE(field->property("open").toBool());
+    CHECK(window->property("escapes").toInt() == 0);
+    CHECK(focused(window) == "dialog");
+    QTest::keyClick(window, Qt::Key_Escape);
+    CHECK(window->property("escapes").toInt() == 1);
+}
+
+TEST_CASE("A long list over its field stays by it as a search shortens it", "[ui][keyboard][menu]")
+{
+    // The field near the foot of the window; and in the middle of one with
+    // room for the whole menu on neither side.
+    const std::pair<int, int> at_y = GENERATE(std::pair{600, 540}, std::pair{400, 200});
+    const int height = at_y.first;
+    const int field_y = at_y.second;
+    CAPTURE(height, field_y);
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    width: 400; height: 600
+    Ui.SearchOptionField {
+        objectName: "field"
+        options: Array.from({ length: 200 }, (_, i) => ({ value: i, label: "Option " + i }))
+        value: 120
+    }
+}
+)QML");
+    window->setHeight(height);
+    auto* field = item(window, "field");
+    field->setY(field_y);
+    laid_out(window);
+    REQUIRE(QTest::qWaitFor([&] { return window->contentItem()->height() == height; }, 5000));
+    REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
+    const auto foot = [&] {
+        laid_out(window);
+        const auto all = visible_qml_items_of(window->contentItem(), "MenuItemRow");
+        REQUIRE_FALSE(all.empty());
+        auto* list = all.front()->parentItem()->parentItem();
+        return list->mapToScene(QPointF(0, list->height())).y();
+    };
+    const auto rows = [&] {
+        laid_out(window);  // The list lets rows go as it is laid out.
+        const auto all = visible_qml_items_of(window->contentItem(), "MenuItemRow");
+        return std::ranges::count_if(all, [](QQuickItem* row) { return in_view(row, centre_of(row)); });
+    };
+    REQUIRE(QTest::qWaitFor([&] { return rows() > 1; }, 5000));
+    const double at = foot();
+    CHECK(at < field->y());
+    CHECK(at > field->y() - 16);
+    type_text(window, QStringLiteral("197"));
+    REQUIRE(QTest::qWaitFor([&] { return rows() == 1; }, 5000));
+    QTest::qWait(0);  // The menu is placed again after the change.
+    CHECK(foot() == at);
 }
 
 TEST_CASE("An icon grid is moved about in by its rows and columns", "[ui][keyboard][menu]")

@@ -169,7 +169,7 @@ ALLOWED = {
                                        "draw"),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
-    "test_ui_keyboard.cpp": (120, 0, "the click helper's settles"),
+    "test_ui_keyboard.cpp": (140, 0, "the click helper's settles"),
     "test_ui_library_tools.cpp": (1080, 0, "settles after clicks, keys and drags, its own and the "
                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
                                           "window let draw"),
@@ -212,7 +212,7 @@ ALLOWED = {
     "test_webengine.cpp": (3060, 0, "what Chromium must not draw over the page, and a page read on "
                                     "demand that must not be read meanwhile, in the hidden tests "
                                     "CI's webengine job runs"),
-    "ui_shots.cpp": (730, 0, "run by hand: frames let draw before a shot is taken"),
+    "ui_shots.cpp": (830, 0, "run by hand: frames let draw before a shot is taken"),
 }
 
 CALLS = re.compile(r"\b(qWait|qSleep|msleep|sleep_for|run_events_for)\s*\(")
