@@ -281,8 +281,8 @@ QVariantMap SlideCuesSession::current() const
 QStringList SlideCuesSession::verseTypes() const
 {
     QStringList out;
-    for (const auto name : parse::verse_type_names()) {
-        out.push_back(QString::fromUtf8(name));
+    for (const auto& type : parse::k_verse_types) {
+        out.push_back(QString::fromUtf8(type.name));
     }
     return out;
 }
