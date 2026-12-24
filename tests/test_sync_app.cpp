@@ -35,7 +35,6 @@
 #include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/sync_engine.hpp>
-#include <seventhslide/util/read_file.hpp>
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -2313,6 +2312,41 @@ TEST_CASE("A synced library this computer has no place in here says so, stops, a
     }
 }
 
+namespace {
+
+/// ``id`` first on ``computer``'s list of libraries, read again.
+void list_first(AppComputer& computer, const QString& id)
+{
+    const auto file = computer.dir.path / std::string(seventhslide::library::k_registry_filename);
+    auto doc = nlohmann::json::parse(file_bytes(file));
+    auto& entries = doc["libraries"];
+    std::stable_partition(entries.begin(), entries.end(), [&](const auto& e) { return e["id"] == id.toStdString(); });
+    write_file_bytes(file, doc.dump());
+    computer.facade.open_library().registry()->load();
+}
+
+/// A copy of ``computer``'s open library, attached as "Copy"; its id. The
+/// copy lacks the member entries of ``without``, when given: it is from
+/// before that computer joined.
+QString attach_copy(AppComputer& computer, const std::string& without = {})
+{
+    const std::filesystem::path root = computer.facade.libraries()->active_library_path().toStdString();
+    const auto at = computer.dir.path / "copy";
+    std::filesystem::copy(root, at, std::filesystem::copy_options::recursive);
+    if (!without.empty()) {
+        std::filesystem::remove_all(seventhslide::library::sync_root(at) / "members" / without);
+    }
+    REQUIRE(computer.facade.libraries()
+                ->attachLibrary(QString::fromStdString(at.string()), QStringLiteral("Copy"))
+                .isEmpty());
+    const auto& entries = computer.facade.open_library().registry()->entries();
+    const auto copy = std::ranges::find(entries, "Copy", &seventhslide::library::LibraryEntry::name);
+    REQUIRE(copy != entries.end());
+    return QString::fromStdString(copy->id);
+}
+
+}  // namespace
+
 TEST_CASE("An older copy of a synced library attached here is not synced, and taking it off leaves the library",
           "[syncapp]")
 {
@@ -2322,42 +2356,18 @@ TEST_CASE("An older copy of a synced library attached here is not synced, and ta
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto uid = laptop.sync->open_sync()->uid();
     const auto machine = laptop.sync->open_sync()->machine();
-    const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     // A copy from before this computer joined: without its join entry.
-    const auto copy_at = laptop.dir.path / "copy";
-    std::filesystem::copy(root, copy_at, std::filesystem::copy_options::recursive);
-    std::filesystem::remove_all(seventhslide::library::sync_root(copy_at) / "members" / machine);
-    REQUIRE(laptop.facade.libraries()->attachLibrary(QString::fromStdString(copy_at.string()), QStringLiteral("Copy"))
-                .isEmpty());
-    QString copy_id;
-    for (const auto& entry : laptop.facade.open_library().registry()->entries()) {
-        if (entry.name == "Copy") {
-            copy_id = QString::fromStdString(entry.id);
-        }
-    }
-    REQUIRE_FALSE(copy_id.isEmpty());
+    const auto copy = attach_copy(laptop, machine);
 
     // Started again with the copy first on the list of libraries.
     laptop.sync.reset();
-    const auto list_file = laptop.dir.path / std::string(seventhslide::library::k_registry_filename);
-    auto doc = nlohmann::json::parse(seventhslide::util::read_file(list_file).value());
-    nlohmann::json reordered = nlohmann::json::array();
-    for (const bool copy : {true, false}) {
-        for (const auto& e : doc["libraries"]) {
-            if ((e["id"] == copy_id.toStdString()) == copy) {
-                reordered.push_back(e);
-            }
-        }
-    }
-    doc["libraries"] = std::move(reordered);
-    std::ofstream(list_file) << doc.dump();
-    laptop.facade.open_library().registry()->load();
+    list_first(laptop, copy);
     laptop.start();
     REQUIRE(laptop.sync->open_sync() != nullptr);
     CHECK(laptop.sync->open_sync()->machine() == machine);
-    CHECK(laptop.state_of(copy_id) == QStringLiteral("problem"));
+    CHECK(laptop.state_of(copy) == QStringLiteral("problem"));
 
-    REQUIRE(laptop.facade.libraries()->removeLibrary(copy_id).isEmpty());
+    REQUIRE(laptop.facade.libraries()->removeLibrary(copy).isEmpty());
     REQUIRE(laptop.sync->open_sync() != nullptr);
     CHECK(laptop.facade.open_library().machine_store()->machine_id_in(uid) == machine);
     CHECK(laptop.sync->libraryStates().contains(id));
@@ -2757,38 +2767,10 @@ TEST_CASE("A library is marked as one this computer only views while its list sa
 
 namespace {
 
-/// ``id`` first on ``computer``'s list of libraries, read again.
-void list_first(AppComputer& computer, const QString& id)
-{
-    const auto file = computer.dir.path / std::string(seventhslide::library::k_registry_filename);
-    auto doc = nlohmann::json::parse(file_bytes(file));
-    auto& entries = doc["libraries"];
-    std::stable_partition(entries.begin(), entries.end(), [&](const auto& e) { return e["id"] == id.toStdString(); });
-    write_file_bytes(file, doc.dump());
-    computer.facade.open_library().registry()->load();
-}
-
 /// What library ``id``'s line says on ``computer``.
 std::string text_of(const AppComputer& computer, const QString& id)
 {
     return computer.sync->libraryStates().value(id).toMap().value(QStringLiteral("text")).toString().toStdString();
-}
-
-/// A copy of ``computer``'s open library, attached as "Copy"; its id.
-QString attach_copy(AppComputer& computer)
-{
-    const std::filesystem::path root = computer.facade.libraries()->active_library_path().toStdString();
-    const auto at = computer.dir.path / "copy";
-    std::filesystem::copy(root, at, std::filesystem::copy_options::recursive);
-    REQUIRE(computer.facade.libraries()
-                ->attachLibrary(QString::fromStdString(at.string()), QStringLiteral("Copy"))
-                .isEmpty());
-    for (const auto& entry : computer.facade.open_library().registry()->entries()) {
-        if (entry.name == "Copy") {
-            return QString::fromStdString(entry.id);
-        }
-    }
-    return {};
 }
 
 }  // namespace
@@ -2803,7 +2785,6 @@ TEST_CASE("A library that could not be read is synced again once it can, and no 
     const auto machine = laptop.sync->open_sync()->machine();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     const auto copy = attach_copy(laptop);
-    REQUIRE_FALSE(copy.isEmpty());
     laptop.sync.reset();
     const auto members = seventhslide::library::sync_root(root) / "members";
     const bool wholly = GENERATE(false, true);
@@ -2909,7 +2890,6 @@ TEST_CASE("A library held whose folder is away for a while is not given up to a 
     const auto uid = laptop.sync->open_sync()->uid();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     const auto copy = attach_copy(laptop);
-    REQUIRE_FALSE(copy.isEmpty());
     REQUIRE(laptop.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
     laptop.sync.reset();
     laptop.start();
@@ -2939,7 +2919,6 @@ TEST_CASE("Of a library and copies of it one is synced, whatever the order, and 
     const auto& machines = *laptop.facade.open_library().machine_store();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     const auto copy = attach_copy(laptop);
-    REQUIRE_FALSE(copy.isEmpty());
     const auto members = [](const std::filesystem::path& library) {
         return seventhslide::library::sync_root(library) / "members";
     };
