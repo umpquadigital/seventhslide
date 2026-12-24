@@ -7,6 +7,7 @@
 #include "open_library.hpp"
 #include "refusals.hpp"
 #include "rundown_controller.hpp"
+#include "show_engine.hpp"
 #include "signage_time.hpp"
 
 #include <seventhslide/db/signage_repository.hpp>
@@ -95,10 +96,10 @@ ScheduleController::ScheduleController(Show show,
                                        Sources sources,
                                        QObject* parent)
     : QObject(parent)
-    , show_(std::move(show))
+    , show_(show)
     , program_uid_(std::move(program))
     , sources_(std::move(sources))
-    , player_({show_.session, show_.timer, show_.in_trouble})
+    , player_(show.engine)
 {
     connect(&player_, &SchedulePlayer::liveChanged, this, [this] { emit liveChanged(true); });
     connect(&player_, &SchedulePlayer::errorOccurred, this, &ScheduleController::errorOccurred);
@@ -193,16 +194,6 @@ void ScheduleController::files_changed()
     }
 }
 
-void ScheduleController::stepped(const std::vector<session::StackAdvance>& steps)
-{
-    player_.stepped(steps);
-}
-
-void ScheduleController::playing_changed()
-{
-    player_.playing_changed();
-}
-
 void ScheduleController::edited()
 {
     if (std::exchange(follow_queued_, true)) {
@@ -234,7 +225,7 @@ try {
     kept_ = list_entries();
     ready_ = ready_entries();
     std::set<std::string, std::less<>> looping;
-    for (const auto& stack : show_.session.stack_defs()) {
+    for (const auto& stack : show_.engine.session().stack_defs()) {
         if (model::stack_loops(*settings, stack.id)) {
             looping.insert(stack.id);
         }
@@ -267,7 +258,7 @@ void ScheduleController::refresh_entries()
     const auto& runner = player_.runner();
     const auto plan = runner.plan_entries();
     const auto unreached = signage::never_reached(plan);
-    const auto& stacks = show_.session.stack_defs();
+    const auto& stacks = show_.engine.session().stack_defs();
     QVariantMap out;
     for (const auto& e : kept_) {
         const auto pin = json::str_or(e.data, "stack_id");
@@ -313,7 +304,7 @@ QVariantMap ScheduleController::entry(qint64 entry_id) const
         {QStringLiteral("itemType"), QString::fromStdString(e->item_type)},
         {QStringLiteral("pace"), pace_name(signage::pace_of(e->item_type))},
         {QStringLiteral("stackId"),
-         QString::fromStdString(show_.session.resolve_planned_stack(e->item_type, pin))},
+         QString::fromStdString(show_.engine.session().resolve_planned_stack(e->item_type, pin))},
         {QStringLiteral("speedMs"), static_cast<qint64>(e->speed_ms)},
         {QStringLiteral("startsAt"), QString::fromStdString(e->starts_at)},
         {QStringLiteral("endsAt"), QString::fromStdString(e->ends_at)},
@@ -336,7 +327,7 @@ try {
         return refusal::entry_gone();
     }
     const auto stack = stack_id.trimmed().toStdString();
-    if (model::find_stack(show_.session.stack_defs(), stack) == nullptr) {
+    if (model::find_stack(show_.engine.session().stack_defs(), stack) == nullptr) {
         return refusal::stack_gone();
     }
     if (const auto why = signage::speed_refusal(e->item_type, speed_ms); !why.empty()) {

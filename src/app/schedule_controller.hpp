@@ -20,15 +20,14 @@
 //   in the program's time zone (signage_time.hpp); a zone this computer does
 //   not know refuses it. A live source plays with this computer's own
 //   sources. The plan is carried out when a change is due, when a stack
-//   steps, when a video or sound ends, when a page or a source changes (what
-//   its show tells it: ``stepped``, ``playing_changed``), when files arrive,
-//   and when the schedule is edited (``edited``), which alone reads the
-//   schedule again;
+//   steps, when a video or sound ends, when a page or a source changes, when
+//   files arrive, and when the schedule is edited (``edited``), which alone
+//   reads the schedule again;
 // - the Freeform editor over an entry's copy (IFreeformDocumentStore): the
 //   files brought into it are the entry's own (freeform/own_media.hpp).
 //
 // A program's ShowConsole makes it, holds it (`show.schedule`) and tells it
-// what happens in the show.
+// when its rows or stacks change (``edited``).
 //
 // Seam: Qt Core + Qt Sql through db/. Call on the GUI thread.
 
@@ -49,7 +48,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace seventhslide::app {
@@ -57,6 +55,7 @@ namespace seventhslide::app {
 class FreeformLibraryController;
 class OpenLibrary;
 class RundownController;
+class ShowEngine;
 class ThemeController;
 
 class ScheduleController : public QObject, public IFreeformDocumentStore {
@@ -79,14 +78,9 @@ class ScheduleController : public QObject, public IFreeformDocumentStore {
 public:
     /// What of its show the schedule works.
     struct Show {
-        session::Session& session;
-        /// What times the show's steps (its AdvanceTimer).
-        session::IStepTimer& timer;
+        ShowEngine& engine;
         RundownController& rundown;
         ThemeController& themes;
-        /// What stack ``stack_id`` plays is in trouble
-        /// (ShowEngine::program_in_trouble).
-        std::function<bool(std::string_view stack_id)> in_trouble;
     };
 
     /// What the schedule borrows of the library.
@@ -118,12 +112,6 @@ public:
     /// no longer.
     void files_changed();
 
-    // --- what its show tells it ---
-    /// The show's stacks took ``steps``: a turn may have ended.
-    void stepped(const std::vector<session::StackAdvance>& steps);
-    /// A video or sound ended, or a page or a source began or stopped
-    /// showing: a turn may have ended, or be in trouble.
-    void playing_changed();
     /// An entry was added, moved, removed or edited, or the show's stacks
     /// set: the schedule is read again, once, after what asks for it has
     /// finished.

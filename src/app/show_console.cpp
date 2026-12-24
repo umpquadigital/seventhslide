@@ -266,16 +266,8 @@ void ShowConsole::leave_view()
 ScheduleController& ShowConsole::open_schedule(std::string program,
                                                ScheduleController::Sources sources)
 {
-    auto& engine = engine_;
     schedule_ = std::make_unique<ScheduleController>(
-        ScheduleController::Show{
-            engine.session(),
-            engine.advance(),
-            *rundown(),
-            *themes(),
-            [&engine](std::string_view stack_id) { return engine.program_in_trouble(stack_id); },
-        },
-        std::move(program), std::move(sources));
+        ScheduleController::Show{engine_, *rundown(), *themes()}, std::move(program), std::move(sources));
     auto* schedule = schedule_.get();
     // What it plays is live: the show follows it, and the stacks' own
     // auto-advance it sets.
@@ -284,13 +276,6 @@ ScheduleController& ShowConsole::open_schedule(std::string program,
         after_mutation(rebuild_models);
     });
     connect(schedule, &ScheduleController::errorOccurred, this, &ShowConsole::errorOccurred);
-    // The steps of the stacks it plays end its entries' turns.
-    connect(&engine.advance(), &AdvanceTimer::stepped, schedule, &ScheduleController::stepped);
-    // A video or sound ended, a page or a source started showing or stopped.
-    const auto playing = &ScheduleController::playing_changed;
-    connect(playback(), &PlaybackController::programMediaEnded, schedule, playing);
-    connect(web_sources(), &WebSources::stateChanged, schedule, playing);
-    connect(live_sources(), &LiveSources::stateChanged, schedule, playing);
     // An entry added, moved, removed or edited; the program's stacks set.
     connect(rundown(), &RundownController::liveChanged, schedule, &ScheduleController::edited);
     connect(stacks(), &StackController::stacksChanged, schedule, &ScheduleController::edited);
