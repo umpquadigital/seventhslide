@@ -789,13 +789,6 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
 
     // Backgrounds told apart by their colour, song themes by their verse gap.
     // The service picks the background; the profile picks the default words.
-    const auto make_bg = [&](const char* name, const char* color) {
-        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name),
-                                         {{QStringLiteral("background_type"), QStringLiteral("color")},
-                                          {QStringLiteral("background_color"), QString::fromUtf8(color)}});
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        return made.value(QStringLiteral("id")).toString();
-    };
     const auto make_text = [&](const char* name, int verse_gap) {
         const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name),
                                          {{QStringLiteral("verse_gap"), verse_gap}});
@@ -805,8 +798,8 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     const auto set_default = [&](const QString& text) {
         REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("theme"), text).isEmpty());
     };
-    const auto own_bg = make_bg("Own", "#ff0000");
-    const auto service_bg = make_bg("Service", "#ffff00");
+    const auto own_bg = make_bg(facade, "Own", "#ff0000");
+    const auto service_bg = make_bg(facade, "Service", "#ffff00");
     const auto own_text = make_text("Own words", 23);
     const auto sunday_text = make_text("Sunday words", 31);
     const auto evening_text = make_text("Evening words", 47);

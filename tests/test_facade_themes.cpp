@@ -521,23 +521,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
 {
     MemoryFacade facade;
 
-    const auto created = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Cached"));
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto tid = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(tid.isEmpty());
-
-    QVariantMap style = created.value(QStringLiteral("style")).toMap();
-    style.insert(QStringLiteral("background_type"), QStringLiteral("color"));
-    style.insert(QStringLiteral("background_color"), QStringLiteral("#112233"));
-    REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"),
-                               QStringLiteral("bg"),
-                               tid,
-                               QStringLiteral("Cached"),
-                               seventhslide::app::to_json(QVariant(style)),
-                               QString(),
-                               false)
-                .isEmpty());
+    const auto tid = make_bg(facade, "Cached", "#112233");
 
     const QString id = QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=0");
     const QSize size(160, 90);
@@ -547,6 +531,10 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
     REQUIRE(second.size() == first.size());
     REQUIRE(second == first);
 
+    auto style = facade.library_show().themes()
+                     ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), tid)
+                     .value(QStringLiteral("style"))
+                     .toMap();
     style.insert(QStringLiteral("background_color"), QStringLiteral("#ff00aa"));
     REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"),
                                QStringLiteral("bg"),
@@ -613,26 +601,13 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     const QString main = QStringLiteral("Main");
     const QString main_id = QString::fromStdString(facade.library_show().session().outputs().front().id);
 
-    const auto make_bg = [&](const char* name, const char* color) {
-        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name));
-        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
-        const auto id = made.value(QStringLiteral("id")).toString();
-        QVariantMap style = made.value(QStringLiteral("style")).toMap();
-        style.insert(QStringLiteral("background_type"), QStringLiteral("color"));
-        style.insert(QStringLiteral("background_color"), QString::fromUtf8(color));
-        REQUIRE(themes
-                    ->update_theme(main, QStringLiteral("bg"), id, QString::fromUtf8(name),
-                                   seventhslide::app::to_json(QVariant(style)), QString(), false)
-                    .isEmpty());
-        return id;
-    };
     const auto make_text = [&](const char* name) {
         const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name));
         REQUIRE_FALSE(made.contains(QStringLiteral("error")));
         return made.value(QStringLiteral("id")).toString();
     };
-    const QString red = make_bg("Red", "#ff0000");
-    const QString blue = make_bg("Blue", "#0000ff");
+    const QString red = make_bg(facade, "Red", "#ff0000");
+    const QString blue = make_bg(facade, "Blue", "#0000ff");
     const QString hymn = make_text("Hymn");
     const QString large = make_text("Large");
     REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("bg"), red).isEmpty());
@@ -702,21 +677,7 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
 {
     MemoryFacade facade;
 
-    const auto bg_created = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Magenta"));
-    REQUIRE_FALSE(bg_created.contains(QStringLiteral("error")));
-    const auto bg_id = bg_created.value(QStringLiteral("id")).toString();
-    QVariantMap bg_style = bg_created.value(QStringLiteral("style")).toMap();
-    bg_style.insert(QStringLiteral("background_type"), QStringLiteral("color"));
-    bg_style.insert(QStringLiteral("background_color"), QStringLiteral("#ff00aa"));
-    REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"),
-                               QStringLiteral("bg"),
-                               bg_id,
-                               QStringLiteral("Magenta"),
-                               seventhslide::app::to_json(QVariant(bg_style)),
-                               QString(),
-                               false)
-                .isEmpty());
+    const auto bg_id = make_bg(facade, "Magenta", "#ff00aa");
     REQUIRE(facade.library_show().themes()->setDefault(
                 QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg_id)
                 .isEmpty());
@@ -785,16 +746,7 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
     // document's own (live, ticking) Clock object.
     MemoryFacade facade;
 
-    const auto bg_created = facade.library_show().themes()->create(
-        QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Flat"));
-    REQUIRE_FALSE(bg_created.contains(QStringLiteral("error")));
-    const auto bg_id = bg_created.value(QStringLiteral("id")).toString();
-    QVariantMap bg_style = bg_created.value(QStringLiteral("style")).toMap();
-    bg_style.insert(QStringLiteral("background_type"), QStringLiteral("color"));
-    bg_style.insert(QStringLiteral("background_color"), QStringLiteral("#ff00aa"));
-    REQUIRE(facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), bg_id,
-                               QStringLiteral("Flat"), seventhslide::app::to_json(QVariant(bg_style)), QString(), false)
-                .isEmpty());
+    const auto bg_id = make_bg(facade, "Flat", "#ff00aa");
 
     const auto text_created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Clocked"));
