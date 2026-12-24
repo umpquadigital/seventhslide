@@ -17,7 +17,6 @@ namespace seventhslide::freeform {
 namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
-using seventhslide::json::num_or;
 using seventhslide::json::optional_bool;
 using seventhslide::json::str_or;
 
@@ -34,6 +33,22 @@ template <class T>
     for (const auto& el : *list) {
         if (el.is_object()) {
             out.push_back(el.get<T>());
+        }
+    }
+    return out;
+}
+
+/// The strings of the object ``j[key]`` by their names.
+[[nodiscard]] std::map<std::string, std::string> strings_by_name(const nlohmann::json& j, const char* key)
+{
+    std::map<std::string, std::string> out;
+    const auto* object = seventhslide::json::find(j, key);
+    if (object == nullptr || !object->is_object()) {
+        return out;
+    }
+    for (const auto& [name, value] : object->items()) {
+        if (value.is_string()) {
+            out[name] = value.get<std::string>();
         }
     }
     return out;
@@ -228,20 +243,8 @@ void from_json(const nlohmann::json& j, Object& v)
         .color = str_or(j, "chord_color", chords.color),
     });
     v.verse_ref_look = str_or(j, "verse_ref_look");
-    if (j.contains("cue_ref_looks") && j.at("cue_ref_looks").is_object()) {
-        for (auto it = j.at("cue_ref_looks").begin(); it != j.at("cue_ref_looks").end(); ++it) {
-            if (it.value().is_string()) {
-                v.cue_ref_looks[it.key()] = it.value().get<std::string>();
-            }
-        }
-    }
-    if (j.contains("cue_overlays") && j.at("cue_overlays").is_object()) {
-        for (auto it = j.at("cue_overlays").begin(); it != j.at("cue_overlays").end(); ++it) {
-            if (it.value().is_string()) {
-                v.cue_overlays[it.key()] = it.value().get<std::string>();
-            }
-        }
-    }
+    v.cue_ref_looks = strings_by_name(j, "cue_ref_looks");
+    v.cue_overlays = strings_by_name(j, "cue_overlays");
 }
 
 void to_json(nlohmann::json& j, const SlideBackground& v)
@@ -337,8 +340,7 @@ void from_json(const nlohmann::json& j, Deck& v)
         return;
     }
     v.output_id = str_or(j, "output");
-    const auto& canvas = j.contains("canvas") && j.at("canvas").is_object() ? j.at("canvas")
-                                                                           : nlohmann::json::object();
+    const auto canvas = seventhslide::json::object_or_empty(j, "canvas");
     v.canvas = geom::canvas_or_reference(int_or(canvas, "width", 0), int_or(canvas, "height", 0));
     v.slides = records_in<Slide>(j, "slides");
     if (j.contains("line_to_slide") && j["line_to_slide"].is_array()) {
