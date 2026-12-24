@@ -33,14 +33,6 @@ SceneBackground background_of(const theme::ResolvedTheme& theme,
 
 namespace {
 
-/// ``box`` as painted: line height and letter spacing within what paint draws.
-[[nodiscard]] SceneTextBoxStyle painted_box(SceneTextBoxStyle box)
-{
-    box.line_height = layout::clamp_css_line_height(box.line_height);
-    box.letter_spacing = layout::clamp_letter_spacing_px(box.letter_spacing);
-    return box;
-}
-
 /// Where the theme puts a picture, video, page or live source on the frame.
 /// The fit is the caller's: only some media take one.
 [[nodiscard]] SceneMediaArea scene_area_of(const theme::MediaRect& rect) noexcept
@@ -84,14 +76,11 @@ namespace {
 
 }  // namespace
 
-SceneTextBoxStyle song_box(const theme::ResolvedTheme& theme)
+SceneTextBoxStyle painted_box(SceneTextBoxStyle box)
 {
-    return painted_box(theme.song);
-}
-
-SceneTextBoxStyle bible_box(const theme::ResolvedTheme& theme)
-{
-    return painted_box(theme.bible);
+    box.line_height = layout::clamp_css_line_height(box.line_height);
+    box.letter_spacing = layout::clamp_letter_spacing_px(box.letter_spacing);
+    return box;
 }
 
 void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme)
@@ -299,7 +288,7 @@ SceneTextContent build_song_slide_text(const build::LayoutResult& layout,
                                        bool rewrap)
 {
     SceneTextContent content;
-    content.box = song_box(theme);
+    content.box = painted_box(theme.song);
     content.z = theme.song.z;
     content.chords = theme.song.chords;
     if (group_index < 0 || group_index >= static_cast<int>(layout.groups.size())) {
@@ -1039,7 +1028,7 @@ std::vector<SceneObject> build_theme_element_objects(
 model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme)
 {
     return bible_citation_span_style(theme, build::bible_citation_style(theme),
-                                     bible_box(theme).font_size);
+                                     painted_box(theme.bible).font_size);
 }
 
 SceneTextContent build_bible_text_content(std::string_view slide_text,
@@ -1048,7 +1037,7 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
                                           layout::ITextMeasurer* measurer)
 {
     SceneTextContent content;
-    content.box = bible_box(theme);
+    content.box = painted_box(theme.bible);
     content.z = theme.bible.z;
     const auto cite = build::bible_citation_style(theme);
     const layout::WidthMeasurer measure = measurer != nullptr

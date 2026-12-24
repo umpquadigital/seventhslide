@@ -78,15 +78,7 @@ void fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
     return area;
 }
 
-void project_song(SongBox& box, const Element& el)
-{
-    static_cast<canvas::TextBox&>(box) = text_box_of(el.object);
-    box.shown = true;
-    box.z = el.object.z;
-    static_cast<BodyOptions&>(box) = el.body;
-}
-
-void project_bible(BibleBox& box, const Element& el)
+void project_body(BodyBox& box, const Element& el)
 {
     static_cast<canvas::TextBox&>(box) = text_box_of(el.object);
     box.shown = true;
@@ -104,7 +96,7 @@ void project_boxes(ResolvedTheme& theme)
 
     for (const auto& el : theme.elements.song) {
         if (el.binding == ElementBinding::Lyrics) {
-            project_song(theme.song, el);
+            project_body(theme.song, el);
         }
     }
     // With ``active_lines_only``, the lines a title slide shows ahead use the
@@ -114,7 +106,7 @@ void project_boxes(ResolvedTheme& theme)
     }
     for (const auto& el : theme.elements.bible) {
         if (el.binding == ElementBinding::BibleText) {
-            project_bible(theme.bible, el);
+            project_body(theme.bible, el);
         }
     }
     theme.live.enabled = false;
