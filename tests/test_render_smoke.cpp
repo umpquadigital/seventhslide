@@ -31,12 +31,8 @@ using seventhslide::test::mean_abs_diff;
 
 namespace {
 
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::oracle_dir;
-
-std::filesystem::path golden_dir()
-{
-    return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "render_smoke";
-}
 
 [[nodiscard]] bool update_goldens()
 {
@@ -95,20 +91,17 @@ TEST_CASE("Render smoke: fixture songs render 1080p with ink", "[render][render_
         REQUIRE(count_ink(result.image) > 200);
 
         // Text should land inside the lyrics box from the resolved style.
-        const int bx = result.frame.text ? result.frame.text->box.x : 320;
-        const int by = result.frame.text ? result.frame.text->box.y : 340;
-        const int bw = result.frame.text ? result.frame.text->box.width : 1280;
-        const int bh = result.frame.text ? result.frame.text->box.height : 400;
-        REQUIRE(count_ink_in(result.image, QRect(bx, by, bw, bh)) > 100);
+        REQUIRE(result.frame.text);
+        const auto& box = result.frame.text->box;
+        REQUIRE(count_ink_in(result.image, QRect(box.x, box.y, box.width, box.height)) > 100);
 
         // Determinism: second render matches the first.
         const auto again = render_song(oracle);
         REQUIRE(mean_abs_diff(result.image, again.image) == Catch::Approx(0.0).margin(0.01));
 
         // Optional golden compare / update.
-        const auto golden_path = golden_dir() / (id + "_line0.png");
+        const auto golden_path = fixtures_dir("render_smoke") / (id + "_line0.png");
         if (update_goldens()) {
-            std::filesystem::create_directories(golden_dir());
             REQUIRE(result.image.save(QString::fromStdString(golden_path.string()), "PNG"));
         } else if (std::filesystem::exists(golden_path)) {
             QImage golden(QString::fromStdString(golden_path.string()));

@@ -15,10 +15,13 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/scene/chrome_text.hpp>
+#include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -60,25 +63,41 @@ namespace seventhslide::test {
     return in;
 }
 
+/// ``frame``'s object with ``id``, or null.
+[[nodiscard]] inline const scene::SceneObject* object(const scene::SceneFrame& frame,
+                                                      std::string_view id)
+{
+    const auto it = std::ranges::find(frame.objects, id, &scene::SceneObject::id);
+    return it != frame.objects.end() ? &*it : nullptr;
+}
+
 /// Painted text of one theme element on a frame. Copyright, reference, indicator
-/// and the clocks are canvas objects now, each keeping the id its theme element
-/// was migrated with (``te_copyright``, ``te_bible_ref``, ``te_indicator``, ...).
+/// and the clocks are canvas objects, each with its theme element's id
+/// (``te_copyright``, ``te_bible_ref``, ``te_indicator``, ...).
 [[nodiscard]] inline std::string element_text(const scene::SceneFrame& frame, std::string_view id)
 {
-    for (const auto& so : frame.objects) {
-        if (so.id != id || !so.text) {
-            continue;
-        }
-        std::string out;
-        for (const auto& ln : so.text->lines) {
-            if (!out.empty()) {
-                out.push_back('\n');
-            }
-            out += model::plain_text(ln);
-        }
-        return out;
-    }
-    return {};
+    const auto* so = object(frame, id);
+    return so != nullptr && so->text ? model::plain_text_lines(so->text->lines) : std::string();
+}
+
+/// The first line of ``id``'s text on ``frame``, empty when it has none.
+[[nodiscard]] inline model::RichLine first_line_on(const scene::SceneFrame& frame,
+                                                   std::string_view id)
+{
+    const auto* so = object(frame, id);
+    return so != nullptr && so->text && !so->text->lines.empty() ? so->text->lines[0]
+                                                                 : model::RichLine{};
+}
+
+/// What a frame showing ``song`` is told of it: its tokens, and whether its
+/// copyright notice shows.
+[[nodiscard]] inline scene::SceneExtras song_extras(const model::Song& song,
+                                                    std::string_view ccli_licence = {})
+{
+    scene::SceneExtras extras;
+    extras.copyright_vars = scene::copyright_token_values(song, ccli_licence);
+    extras.song_copyright = song.show_copyright;
+    return extras;
 }
 
 /// A measurer whose width is the number of bytes: layout rules checked

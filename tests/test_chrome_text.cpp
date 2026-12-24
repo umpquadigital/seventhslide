@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "scene_test_helpers.hpp"
+
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -17,9 +19,9 @@ using seventhslide::model::Song;
 using seventhslide::model::BiblePassage;
 using seventhslide::scene::bible_ref_token_values;
 using seventhslide::scene::build_indicator_items;
-using seventhslide::scene::copyright_token_values;
 using seventhslide::scene::format_wall_clock_hms;
 using seventhslide::scene::SceneExtras;
+using seventhslide::test::song_extras;
 using seventhslide::build::OutputRuntime;
 using seventhslide::theme::ElementContext;
 
@@ -45,27 +47,11 @@ namespace {
         elements, 0, 1, seventhslide::scene::frame_token_pool(extras), {}, false, {},
         conditions);
     for (const auto& so : objects) {
-        if (so.id != element_id || !so.text) {
-            continue;
+        if (so.id == element_id && so.text) {
+            return seventhslide::model::plain_text_lines(so.text->lines);
         }
-        std::string out;
-        for (const auto& line : so.text->lines) {
-            if (!out.empty()) {
-                out.push_back('\n');
-            }
-            out += seventhslide::model::plain_text(line);
-        }
-        return out;
     }
     return {};
-}
-
-[[nodiscard]] SceneExtras song_extras(const Song& song, std::string_view ccli_licence)
-{
-    SceneExtras extras;
-    extras.copyright_vars = copyright_token_values(song, ccli_licence);
-    extras.song_copyright = song.show_copyright;
-    return extras;
 }
 
 [[nodiscard]] std::string copyright_text(const Song& song,

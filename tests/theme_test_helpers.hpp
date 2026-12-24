@@ -303,6 +303,13 @@ inline nlohmann::json every_transition(const model::Transition& spec)
     return all;
 }
 
+/// Make ``style`` the one song theme ``oc`` has, and the one its songs take.
+inline void use_song_theme(model::OutputConfig& oc, nlohmann::json style)
+{
+    oc.song_themes = {model::ThemeEntry{"t1", "T", std::move(style)}};
+    oc.category_defaults = {{"song", {{"theme", "t1"}}}};
+}
+
 /// A song's ``theme_map`` with one arrangement, played in ``order``, whose
 /// theme chips pick ``chips`` (a chip's name to its picks) on ``output``.
 [[nodiscard]] inline nlohmann::json chip_pack(std::string order,
