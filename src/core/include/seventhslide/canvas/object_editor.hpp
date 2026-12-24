@@ -25,7 +25,6 @@
 //                                            as an edit left it (too large)
 //   void after_edit();                       after a committed edit
 //   void after_restore();                    after undo / redo
-//   void after_gesture();                    after end_gesture
 //   std::string mint_id(char kind);          a new object ('o') or group ('g') id
 //   void prepare_copy(Item&);                a pasted item, before it lands
 //   EditResult apply_property(Item&, name, value);
@@ -248,11 +247,7 @@ public:
     /// Everything until ``end_gesture`` is one undo step (a drag, a resize).
     void begin_gesture() override { history_.begin_gesture(); }
 
-    void end_gesture() override
-    {
-        history_.end_gesture();
-        self().after_gesture();
-    }
+    void end_gesture() override { history_.end_gesture(); }
 
     [[nodiscard]] EditResult undo() override
     {

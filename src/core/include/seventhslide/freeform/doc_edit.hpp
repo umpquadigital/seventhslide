@@ -72,7 +72,7 @@ void normalize(Document& doc);
 /// does not touch without loading them.
 [[nodiscard]] bool document_has_deck(const nlohmann::json& blob, std::string_view output_id);
 
-[[nodiscard]] bool slide_counts_equal(const Document& doc) noexcept;
+/// Every deck has the same number of slides, as they must without line control.
 [[nodiscard]] bool can_disable_line_control(const Document& doc) noexcept;
 
 /// Simple: all decks. Line control: ``output_id`` required (that deck only).

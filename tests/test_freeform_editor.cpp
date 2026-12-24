@@ -202,11 +202,11 @@ TEST_CASE("Editor keeps a border width in range", "[freeform][editor]")
     REQUIRE(ed.selected_item()->line.width == Catch::Approx(0.0));
     REQUIRE(ed.set_property("stroke_width", 500.0));
     REQUIRE(ed.selected_item()->line.width
-            == Catch::Approx(seventhslide::freeform::k_max_stroke_width));
+            == Catch::Approx(seventhslide::canvas::k_max_line_width));
     // Not a number: refused, and the width stays.
     REQUIRE_FALSE(ed.set_property("stroke_width", "wide"));
     REQUIRE(ed.selected_item()->line.width
-            == Catch::Approx(seventhslide::freeform::k_max_stroke_width));
+            == Catch::Approx(seventhslide::canvas::k_max_line_width));
 }
 
 TEST_CASE("Editor simple insert slide is global", "[freeform][editor]")

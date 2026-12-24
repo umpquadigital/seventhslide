@@ -394,7 +394,6 @@ private:
     [[nodiscard]] static EditResult within_limits() noexcept { return EditResult::success(); }
     static void after_edit() noexcept {}
     static void after_restore() noexcept {}
-    static void after_gesture() noexcept {}
     [[nodiscard]] std::string mint_id(char kind) { return kind + std::to_string(doc_.next_id++); }
     static void prepare_copy(seventhslide::canvas::Object&) noexcept {}
     [[nodiscard]] static EditResult apply_property(seventhslide::canvas::Object& obj,

@@ -511,7 +511,6 @@ void build_song(SlideBuildResult& result,
 
     const int total_lines = static_cast<int>(rows);
     result.player.total_lines = total_lines;
-    result.player.line_cursor = 0;
     std::vector<int> row_verse_indices;
     row_verse_indices.reserve(rows);
     result.player.all_lines.reserve(rows);
@@ -608,7 +607,6 @@ void build_bible(SlideBuildResult& result,
     result.player.total_lines = total_lines;
     result.player.all_lines = plan.plain_lines;
     result.player.all_line_labels = plan.line_labels;
-    result.player.line_cursor = 0;
 
     // The outputs that cut their own slides first: the others show theirs,
     // whether or not they show the passage themselves (a design may show
@@ -670,7 +668,6 @@ void apply_compiled_playback(SlideBuildResult& result,
     result.player.total_lines = static_cast<int>(compiled.lines.size());
     result.player.all_lines = compiled.lines;
     result.player.all_line_labels = compiled.line_labels;
-    result.player.line_cursor = 0;
 
     theme::ThemeSelection sel = input.selection;
     // A library song or bible retargeted through a Freeform build is resolved

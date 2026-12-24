@@ -211,7 +211,6 @@ private:
     [[nodiscard]] EditResult within_limits() const;
     void after_edit() { clamp_view(); }
     void after_restore() { clamp_view(); }
-    static void after_gesture() noexcept {}
     [[nodiscard]] std::string mint_id(char kind) { return alloc_id(doc_, kind); }
     static void prepare_copy(Object&) noexcept {}
     [[nodiscard]] static EditResult apply_property(Object& obj,

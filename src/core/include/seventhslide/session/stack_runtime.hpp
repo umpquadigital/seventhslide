@@ -256,13 +256,6 @@ public:
     [[nodiscard]] double media_duration_sec() const noexcept;
     /// A web page is live: its frames come from the app's renderer.
     [[nodiscard]] bool web_mode_active() const noexcept;
-    /// What this runtime's web page is drawn by (``scene::web_tab_key``, its
-    /// ``SceneWebMedia::source``): new with each page that arrives, unique
-    /// across every runtime, so two stacks or two sides showing one page are
-    /// two tabs. A page sent again in place of the same page keeps it (it is
-    /// not loaded again), a refresh keeps it, and a swap moves it with the
-    /// runtime. 0 with no page, or a page with no address it can show.
-    [[nodiscard]] std::uint64_t web_tab() const noexcept { return web_tab_; }
     /// A live source (a camera) is live: its frames come from its receiver.
     [[nodiscard]] bool live_source_active() const noexcept;
     [[nodiscard]] bool bible_mode_active() const noexcept;
@@ -361,6 +354,12 @@ private:
     ImagePlaylist image_playlist_;
     MediaPlayback playback_;
     media::IMediaPlayer* media_player_ = nullptr;
+    /// What this runtime's web page is drawn by (``scene::web_tab_key``, its
+    /// ``SceneWebMedia::source``): new with each page that arrives, unique
+    /// across every runtime, so two stacks or two sides showing one page are
+    /// two tabs. A page sent again in place of the same page keeps it (it is
+    /// not loaded again), a refresh keeps it, and a swap moves it with the
+    /// runtime. 0 with no page, or a page with no address it can show.
     std::uint64_t web_tab_ = 0;
 
     PlayerController player_;

@@ -39,9 +39,6 @@ namespace property_value = canvas::property_value;
 /// ``field`` set from a colour string, or "color required" (an empty one too).
 [[nodiscard]] EditResult set_color_field(std::string& field, const nlohmann::json& v);
 
-/// Widest outline a shape takes, in canvas pixels.
-inline constexpr double k_max_stroke_width = canvas::k_max_line_width;
-
 /// Largest font size a box takes, in canvas pixels: the height of the
 /// largest canvas an output may declare, past which no line shows whole.
 inline constexpr int k_max_font_size = geom::k_max_canvas.height;

@@ -140,7 +140,6 @@ struct PlayerLineState {
     /// Parallel to ``all_lines`` for a song: the line with its chords, or
     /// empty when it has none (or is shown in parts).
     std::vector<std::string> all_line_chords;
-    int line_cursor = 0;
 };
 
 struct SlideBuildResult {

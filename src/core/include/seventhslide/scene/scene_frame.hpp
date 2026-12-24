@@ -265,8 +265,8 @@ struct SceneMediaStandIn {
 /// with the same key are the same page (a page sent again keeps its tab by
 /// it; a web thumbnail is filed by it).
 [[nodiscard]] std::string web_source_key(std::string_view url, int width, int height, double zoom);
-/// ``SceneWebMedia::source`` for the page drawn in tab ``tab``
-/// (``StackRuntime::web_tab``).
+/// ``SceneWebMedia::source`` for the page drawn in tab ``tab``: one runtime's
+/// page, from 1 up.
 [[nodiscard]] std::string web_tab_key(std::uint64_t tab);
 
 /// The source a video object's pictures come by: one player for
