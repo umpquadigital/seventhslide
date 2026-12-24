@@ -32,7 +32,8 @@
 #include <variant>
 #include <vector>
 
-// MPV_EVENT_START_FILE / END_FILE carry the playlist entry they are about.
+// The answer to loadfile and MPV_EVENT_END_FILE name the playlist entry they
+// are about.
 static_assert(MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(1, 108),
               "libmpv client API 1.108 or later is needed");
 
@@ -117,19 +118,20 @@ struct Request {
     std::vector<std::string> command;
 };
 
-[[nodiscard]] std::optional<int64_t> entry_of(const mpv_node& result)
+/// The playlist entry a command's answer names; -1 when it names none.
+[[nodiscard]] int64_t entry_of(const mpv_node* result)
 {
-    if (result.format != MPV_FORMAT_NODE_MAP || result.u.list == nullptr) {
-        return std::nullopt;
+    if (result == nullptr || result->format != MPV_FORMAT_NODE_MAP || result->u.list == nullptr) {
+        return -1;
     }
-    const mpv_node_list& map = *result.u.list;
+    const mpv_node_list& map = *result->u.list;
     for (int i = 0; i < map.num; ++i) {
         if (std::strcmp(map.keys[i], "playlist_entry_id") == 0
             && map.values[i].format == MPV_FORMAT_INT64) {
             return map.values[i].u.int64;
         }
     }
-    return std::nullopt;
+    return -1;
 }
 
 /// Renders mpv's frames on a thread of its own. Every call on the render
@@ -492,7 +494,6 @@ struct MpvMediaPlayer::Impl {
     /// this player's.
     std::uint64_t load_request = 0;
     int64_t entry = -1;
-    bool awaiting_start = false;
     /// The last load set mpv's ``start`` to a place in the file, and has not
     /// started there yet. ``start`` holds for every file mpv opens, and a
     /// looping file comes round to it, so it goes back to none once this one
@@ -619,11 +620,7 @@ struct MpvMediaPlayer::Impl {
         }
         if (id == load_request) {
             load_answered = true;
-            // loadfile names the playlist entry it made; failing that, the
-            // next file mpv starts is this one.
-            const auto made = result != nullptr ? entry_of(*result) : std::nullopt;
-            entry = made.value_or(-1);
-            awaiting_start = !made && error >= 0;
+            entry = entry_of(result);
             if (error < 0) {
                 has = false;
             }
@@ -831,12 +828,6 @@ struct MpvMediaPlayer::Impl {
                     send_next();
                 }
                 break;
-            case MPV_EVENT_START_FILE:
-                if (awaiting_start) {
-                    entry = static_cast<const mpv_event_start_file*>(ev->data)->playlist_entry_id;
-                    awaiting_start = false;
-                }
-                break;
             case MPV_EVENT_PLAYBACK_RESTART:
                 if (start_set && load_answered) {
                     // The file has started where it was asked to.
@@ -955,7 +946,6 @@ struct MpvMediaPlayer::Impl {
         awaiting_motion = false;
         load_request = 0;
         entry = -1;
-        awaiting_start = false;
     }
 
     void clear_media()
