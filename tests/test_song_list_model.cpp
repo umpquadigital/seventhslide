@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "row_signals.hpp"
 #include "song_list_model.hpp"
 #include "test_qt_app.hpp"
 
@@ -28,18 +29,20 @@ Song make_song(std::int64_t id, std::string title,
             .songbooks = std::move(songbooks)};
 }
 
-QString title_at(const SongListModel& model, int row)
-{
-    return model.data(model.index(row), SongListModel::TitleRole).toString();
-}
-
 QStringList titles(const SongListModel& model)
 {
     QStringList out;
     for (int r = 0; r < model.rowCount(); ++r) {
-        out.push_back(title_at(model, r));
+        out.push_back(model.data(model.index(r), SongListModel::TitleRole).toString());
     }
     return out;
+}
+
+/// The titles left once the list is searched for ``text``.
+QStringList found(SongListModel& model, const char* text)
+{
+    model.setFilter(QString::fromUtf8(text));
+    return titles(model);
 }
 
 } // namespace
@@ -47,47 +50,29 @@ QStringList titles(const SongListModel& model)
 TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
 {
     seventhslide::test::ensure_qt_application();
-    SongListModel model;
-    model.set_songs({
+    const std::vector<Song> songs{
         make_song(1, "Amazing Grace", {"Newton"}, {{"Hymnal", "45", {}}}),
         make_song(2, "How Great Thou Art", {"Hine"}),
         make_song(3, "Holy Holy Holy", {}, {{"Grace Hymns", {}, {}}}),
-    });
+    };
+    SongListModel model;
+    model.set_songs(songs);
     REQUIRE(model.rowCount() == 3);
 
-    model.setFilter(QStringLiteral("grace"));
-    REQUIRE(model.rowCount() == 2);
-    REQUIRE(title_at(model, 0) == QStringLiteral("Amazing Grace"));
-    REQUIRE(title_at(model, 1) == QStringLiteral("Holy Holy Holy"));
-
-    model.setFilter(QStringLiteral("HINE"));
-    REQUIRE(model.rowCount() == 1);
-    REQUIRE(title_at(model, 0) == QStringLiteral("How Great Thou Art"));
-    REQUIRE(model.data(model.index(0), SongListModel::SongIdRole).toLongLong() == 2);
-
+    CHECK(found(model, "grace") == QStringList{"Amazing Grace", "Holy Holy Holy"});
+    REQUIRE(found(model, "HINE") == QStringList{"How Great Thou Art"});
+    CHECK(model.data(model.index(0), SongListModel::SongIdRole).toLongLong() == 2);
     // A songbook's number finds its song, though the list shows only authors.
-    model.setFilter(QStringLiteral("#45"));
-    REQUIRE(model.rowCount() == 1);
-    REQUIRE(title_at(model, 0) == QStringLiteral("Amazing Grace"));
-
-    model.setFilter(QStringLiteral("   "));
-    REQUIRE(model.rowCount() == 3);
-
-    model.setFilter(QStringLiteral("nope"));
-    REQUIRE(model.rowCount() == 0);
+    CHECK(found(model, "#45") == QStringList{"Amazing Grace"});
+    CHECK(found(model, "   ").size() == 3);
+    CHECK(found(model, "nope").isEmpty());
 
     model.setFilter(QStringLiteral("holy"));
-    model.set_songs({
-        make_song(1, "Amazing Grace", {"Newton"}, {{"Hymnal", "45", {}}}),
-        make_song(2, "How Great Thou Art", {"Hine"}),
-        make_song(3, "Holy Holy Holy", {}, {{"Grace Hymns", {}, {}}}),
-    });
-    REQUIRE(model.filter() == QStringLiteral("holy"));
-    REQUIRE(model.rowCount() == 1);
-    REQUIRE(title_at(model, 0) == QStringLiteral("Holy Holy Holy"));
+    model.set_songs(songs);
+    CHECK(model.filter() == QStringLiteral("holy"));
+    CHECK(titles(model) == QStringList{"Holy Holy Holy"});
 
-    model.setFilter(QString());
-    REQUIRE(model.rowCount() == 3);
+    CHECK(found(model, "").size() == 3);
 }
 
 TEST_CASE("SongListModel finds a song by one of its topics", "[app][songs]")
@@ -100,32 +85,24 @@ TEST_CASE("SongListModel finds a song by one of its topics", "[app][songs]")
     grace.topics = {"Assurance"};
     model.set_songs({advent, grace});
 
-    model.setFilter(QStringLiteral("second com"));
-    REQUIRE(model.rowCount() == 1);
-    CHECK(title_at(model, 0) == QStringLiteral("O Come, O Come Emmanuel"));
-    model.setFilter(QStringLiteral("assurance"));
-    REQUIRE(model.rowCount() == 1);
-    CHECK(title_at(model, 0) == QStringLiteral("Amazing Grace"));
+    CHECK(found(model, "second com") == QStringList{"O Come, O Come Emmanuel"});
+    CHECK(found(model, "assurance") == QStringList{"Amazing Grace"});
     // Not across two topics.
-    model.setFilter(QStringLiteral("advent second"));
-    CHECK(model.rowCount() == 0);
+    CHECK(found(model, "advent second").isEmpty());
 }
 
 TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
 {
     seventhslide::test::ensure_qt_application();
     SongListModel model;
-    int resets = 0;
-    int changes = 0;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
-    QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
+    seventhslide::test::RowSignals seen(model);
 
     model.set_songs({
         make_song(1, "Amazing Grace"),
         make_song(2, "How Great Thou Art"),
         make_song(3, "Holy Holy Holy"),
     });
-    REQUIRE(resets == 1);
+    REQUIRE(seen.resets == 1);
     REQUIRE(model.rowCount() == 3);
 
     model.set_songs({
@@ -133,31 +110,30 @@ TEST_CASE("SongListModel rename does not reset the model", "[app][songs]")
         make_song(2, "How Great Thou Art (live)"),
         make_song(3, "Holy Holy Holy"),
     });
-    REQUIRE(resets == 1);
-    REQUIRE(changes >= 1);
-    // The model sorts by title itself: Amazing, Holy, How.
-    REQUIRE(title_at(model, 2) == QStringLiteral("How Great Thou Art (live)"));
+    REQUIRE(seen.resets == 1);
+    REQUIRE(seen.changes >= 1);
+    // The model sorts by title itself.
+    REQUIRE(titles(model) == QStringList{"Amazing Grace", "Holy Holy Holy", "How Great Thou Art (live)"});
     REQUIRE(model.data(model.index(2), SongListModel::SongIdRole).toLongLong() == 2);
 
     // Same identities in a new order still keep the view, in title order.
-    const int changes_before_sort = changes;
+    const int changes_before_sort = seen.changes;
     model.set_songs({
         make_song(3, "Holy Holy Holy"),
         make_song(1, "Amazing Grace"),
         make_song(2, "How Great Thou Art (live)"),
     });
-    REQUIRE(resets == 1);
-    REQUIRE(changes > changes_before_sort);
-    REQUIRE(title_at(model, 0) == QStringLiteral("Amazing Grace"));
-    REQUIRE(title_at(model, 1) == QStringLiteral("Holy Holy Holy"));
+    REQUIRE(seen.resets == 1);
+    REQUIRE(seen.changes > changes_before_sort);
+    REQUIRE(titles(model) == QStringList{"Amazing Grace", "Holy Holy Holy", "How Great Thou Art (live)"});
 
     model.set_songs({
         make_song(1, "Amazing Grace"),
         make_song(2, "How Great Thou Art (live)"),
     });
     // One gone: that row alone.
-    REQUIRE(resets == 1);
-    REQUIRE(model.rowCount() == 2);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(titles(model) == QStringList{"Amazing Grace", "How Great Thou Art (live)"});
 }
 
 TEST_CASE("SongListModel changes by the rows that came and went, and keeps the view", "[app][songs]")
@@ -179,10 +155,7 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     CHECK(resets == 0);
     CHECK(removed == std::vector<std::pair<int, int>>{{2, 2}});
     CHECK(inserted == std::vector<std::pair<int, int>>{{0, 0}});
-    REQUIRE(model.rowCount() == 3);
-    CHECK(title_at(model, 0) == QStringLiteral("All Hail the Power"));
-    CHECK(title_at(model, 1) == QStringLiteral("Beulah Land"));
-    CHECK(title_at(model, 2) == QStringLiteral("Crown Him"));
+    CHECK(titles(model) == QStringList{"All Hail the Power", "Beulah Land", "Crown Him"});
 
     // Renamed so it moves, while another is added: the row goes and comes
     // back, and the others stay.
@@ -192,10 +165,7 @@ TEST_CASE("SongListModel changes by the rows that came and went, and keeps the v
     CHECK(resets == 0);
     CHECK(removed == std::vector<std::pair<int, int>>{{1, 1}});
     CHECK(inserted == std::vector<std::pair<int, int>>{{1, 1}, {3, 3}});
-    CHECK(title_at(model, 0) == QStringLiteral("All Hail the Power"));
-    CHECK(title_at(model, 1) == QStringLiteral("Blessed Assurance"));
-    CHECK(title_at(model, 2) == QStringLiteral("Crown Him"));
-    CHECK(title_at(model, 3) == QStringLiteral("Zion"));
+    CHECK(titles(model) == QStringList{"All Hail the Power", "Blessed Assurance", "Crown Him", "Zion"});
 
     // Within a search, the same.
     model.setFilter(QStringLiteral("o"));
@@ -217,39 +187,35 @@ TEST_CASE("SongListModel keeps the view through a refresh of the same rows", "[a
 {
     seventhslide::test::ensure_qt_application();
     SongListModel model;
-    int resets = 0;
+    seventhslide::test::RowSignals seen(model);
     int about = 0;
-    int changes = 0;
-    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
     // Every reset is announced first: a view drops its rows only after it.
     QObject::connect(&model, &QAbstractItemModel::modelAboutToBeReset, [&] {
-        CHECK(about == resets);
+        CHECK(about == seen.resets);
         ++about;
     });
-    QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
 
     // Empty to empty says nothing.
     model.set_songs({});
-    CHECK(resets == 0);
-    CHECK(changes == 0);
+    CHECK(seen.resets == 0);
+    CHECK(seen.changes == 0);
 
     model.set_songs({make_song(1, "Amazing Grace"), make_song(2, "Be Thou My Vision")});
-    REQUIRE(resets == 1);
-    model.setFilter(QStringLiteral("vision"));
-    REQUIRE(resets == 2);
-    REQUIRE(model.rowCount() == 1);
+    REQUIRE(seen.resets == 1);
+    REQUIRE(found(model, "vision") == QStringList{"Be Thou My Vision"});
+    REQUIRE(seen.resets == 2);
     // The same visible song: rows updated in place.
     model.set_songs({make_song(1, "Amazing Grace"), make_song(2, "Be Thou My Vision")});
-    CHECK(resets == 2);
-    CHECK(changes == 1);
+    CHECK(seen.resets == 2);
+    CHECK(seen.changes == 1);
     // A different song now passes the filter: a reset.
     model.set_songs({make_song(1, "Amazing Grace"), make_song(3, "Vision of Glory")});
-    CHECK(resets == 3);
-    CHECK(title_at(model, 0) == QStringLiteral("Vision of Glory"));
+    CHECK(seen.resets == 3);
+    CHECK(titles(model) == QStringList{"Vision of Glory"});
     // Unchanged filter text does nothing.
     model.setFilter(QStringLiteral("vision"));
-    CHECK(resets == 3);
-    CHECK(about == resets);
+    CHECK(seen.resets == 3);
+    CHECK(about == seen.resets);
 }
 
 namespace {
@@ -283,27 +249,20 @@ TEST_CASE("SongListModel finds a song by a line of its lyrics", "[app][songs]")
     });
 
     // Chords and markup are not in the way, nor case or punctuation.
-    model.setFilter(QStringLiteral("TEARS FOR EVER FLOW"));
-    REQUIRE(model.rowCount() == 1);
-    CHECK(title_at(model, 0) == QStringLiteral("Rock of Ages"));
+    REQUIRE(found(model, "TEARS FOR EVER FLOW") == QStringList{"Rock of Ages"});
     CHECK(line_at(model, 0) == QStringLiteral("Could my tears for ever flow,"));
 
     // Across the end of a line.
-    model.setFilter(QStringLiteral("cleft for me let me hide"));
-    REQUIRE(model.rowCount() == 1);
+    REQUIRE(found(model, "cleft for me let me hide") == QStringList{"Rock of Ages"});
     CHECK(line_at(model, 0) == QStringLiteral("Rock of ages, cleft for me,"));
 
     // Titles that match come before lyrics that do, and name no line.
-    model.setFilter(QStringLiteral("sweet"));
-    REQUIRE(model.rowCount() == 2);
-    CHECK(title_at(model, 0) == QStringLiteral("Sweet Hour of Prayer"));
+    REQUIRE(found(model, "sweet") == QStringList{"Sweet Hour of Prayer", "Amazing Grace"});
     CHECK(line_at(model, 0).isEmpty());
-    CHECK(title_at(model, 1) == QStringLiteral("Amazing Grace"));
     CHECK(line_at(model, 1) == QStringLiteral("Amazing grace! How sweet the sound"));
 
     // A section header is not a lyric.
-    model.setFilter(QStringLiteral("verse"));
-    CHECK(model.rowCount() == 0);
+    CHECK(found(model, "verse").isEmpty());
 }
 
 TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[app][songs]")
@@ -318,27 +277,19 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
     });
 
     // A number whole: 45 and 45a, not 145 or 450.
-    model.setFilter(QStringLiteral("45"));
-    CHECK(titles(model) == QStringList{"Here I Am Lord", "Joy to the World"});
-    model.setFilter(QStringLiteral("hymnal #145"));
-    CHECK(titles(model) == QStringList{"Silent Night"});
-    model.setFilter(QStringLiteral("psalter"));
-    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
+    CHECK(found(model, "45") == QStringList{"Here I Am Lord", "Joy to the World"});
+    CHECK(found(model, "hymnal #145") == QStringList{"Silent Night"});
+    CHECK(found(model, "psalter") == QStringList{"Be Thou My Vision"});
 
-    model.setFilter(QStringLiteral("christmas"));
-    CHECK(titles(model) == QStringList{"Joy to the World", "Silent Night"});
+    CHECK(found(model, "christmas") == QStringList{"Joy to the World", "Silent Night"});
 
     // A key whole, with or without "key", flats and sharps either way.
-    model.setFilter(QStringLiteral("key bb"));
-    CHECK(titles(model) == QStringList{"Silent Night"});
+    CHECK(found(model, "key bb") == QStringList{"Silent Night"});
     // A key alone lists the songs in it first, then titles with the letter.
-    model.setFilter(QStringLiteral("B\u266d"));
-    CHECK(titles(model) == QStringList{"Silent Night", "Be Thou My Vision"});
-    model.setFilter(QStringLiteral("key: f#m"));
-    CHECK(titles(model) == QStringList{"Here I Am Lord"});
+    CHECK(found(model, "B\u266d") == QStringList{"Silent Night", "Be Thou My Vision"});
+    CHECK(found(model, "key: f#m") == QStringList{"Here I Am Lord"});
     // No song is in E: E-flat is not E.
-    model.setFilter(QStringLiteral("key e"));
-    CHECK(model.rowCount() == 0);
+    CHECK(found(model, "key e").isEmpty());
 }
 
 TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]")
@@ -363,26 +314,18 @@ TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]
 
     // Played in E-flat: as written, or moved up from D; A# sounds the same
     // and is a key of two names.
-    model.setFilter(QStringLiteral("key Eb"));
-    CHECK(titles(model) == QStringList{"Abide With Me", "Blessed Assurance"});
-    model.setFilter(QStringLiteral("key a#"));
-    CHECK(titles(model) == QStringList{"Crown Him"});
-    model.setFilter(QStringLiteral("key bb"));
-    CHECK(titles(model) == QStringList{"Crown Him"});
+    CHECK(found(model, "key Eb") == QStringList{"Abide With Me", "Blessed Assurance"});
+    CHECK(found(model, "key a#") == QStringList{"Crown Him"});
+    CHECK(found(model, "key bb") == QStringList{"Crown Him"});
     // The songs played in D, then one written in D but played in E-flat.
-    model.setFilter(QStringLiteral("key D"));
-    CHECK(titles(model) == QStringList{"Fairest Lord Jesus", "Blessed Assurance"});
+    CHECK(found(model, "key D") == QStringList{"Fairest Lord Jesus", "Blessed Assurance"});
     // A bare letter too, before the titles that hold it.
-    model.setFilter(QStringLiteral("d"));
-    CHECK(titles(model)
+    CHECK(found(model, "d")
           == QStringList{"Fairest Lord Jesus", "Blessed Assurance", "Abide With Me", "Down to the River"});
-    model.setFilter(QStringLiteral("key g"));
-    CHECK(model.rowCount() == 0);
+    CHECK(found(model, "key g").isEmpty());
     // E minor is not E.
-    model.setFilter(QStringLiteral("key e"));
-    CHECK(model.rowCount() == 0);
-    model.setFilter(QStringLiteral("key em"));
-    CHECK(titles(model) == QStringList{"Down to the River"});
+    CHECK(found(model, "key e").isEmpty());
+    CHECK(found(model, "key em") == QStringList{"Down to the River"});
 }
 
 TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "[app][songs]")
@@ -396,18 +339,13 @@ TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "
     });
 
     // The second book's number finds the song as the first's does.
-    model.setFilter(QStringLiteral("12"));
-    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
-    model.setFilter(QStringLiteral("450"));
-    CHECK(titles(model) == QStringList{"Be Thou My Vision", "Crown Him"});
+    CHECK(found(model, "12") == QStringList{"Be Thou My Vision"});
+    CHECK(found(model, "450") == QStringList{"Be Thou My Vision", "Crown Him"});
     // So does a tune.
-    model.setFilter(QStringLiteral("slane"));
-    CHECK(titles(model) == QStringList{"Be Thou My Vision"});
-    model.setFilter(QStringLiteral("diadem"));
-    CHECK(titles(model) == QStringList{"Crown Him"});
+    CHECK(found(model, "slane") == QStringList{"Be Thou My Vision"});
+    CHECK(found(model, "diadem") == QStringList{"Crown Him"});
     // A book and a number match within one songbook, not across two.
-    model.setFilter(QStringLiteral("hymnal 450"));
-    CHECK(titles(model) == QStringList{"Crown Him"});
+    CHECK(found(model, "hymnal 450") == QStringList{"Crown Him"});
 }
 
 TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app][songs]")
@@ -430,8 +368,7 @@ TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app
     model.change_songs({with(make_song(2, "Be Thou My Vision"), "[V1]\nHigh King of Heaven")}, {});
     CHECK(resets == 0);
     CHECK(changed == std::vector<std::pair<int, int>>{{1, 1}});
-    model.setFilter(QStringLiteral("high king"));
-    REQUIRE(model.rowCount() == 1);
+    REQUIRE(found(model, "high king") == QStringList{"Be Thou My Vision"});
     CHECK(line_at(model, 0) == QStringLiteral("High King of Heaven"));
     model.setFilter({});
     resets = 0;
@@ -441,15 +378,13 @@ TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app
     model.change_songs({make_song(1, "Down to the River")}, {});
     CHECK(resets == 0);
     CHECK(changed == std::vector<std::pair<int, int>>{{0, 2}});
-    CHECK(title_at(model, 2) == QStringLiteral("Down to the River"));
+    CHECK(titles(model) == QStringList{"Be Thou My Vision", "Crown Him", "Down to the River"});
     changed.clear();
 
     // One added and one gone: those rows, and the view kept.
     model.change_songs({make_song(4, "All Hail the Power")}, {3});
     CHECK(resets == 0);
-    REQUIRE(model.rowCount() == 3);
-    CHECK(title_at(model, 0) == QStringLiteral("All Hail the Power"));
-    CHECK(title_at(model, 1) == QStringLiteral("Be Thou My Vision"));
+    CHECK(titles(model) == QStringList{"All Hail the Power", "Be Thou My Vision", "Down to the River"});
     auto ids = model.song_ids();
     std::ranges::sort(ids);
     CHECK(ids == std::vector<std::int64_t>{1, 2, 4});
