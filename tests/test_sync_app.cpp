@@ -167,6 +167,33 @@ struct AppComputer {
         REQUIRE(got.has_value());
         return *got;
     }
+    /// The request just made was taken (``refused`` says why not), and its
+    /// ``action`` finishes well.
+    void done(const QString& refused, const QString& action)
+    {
+        INFO(action.toStdString() << ": " << refused.toStdString());
+        REQUIRE(refused.isEmpty());
+        const auto result = await(action);
+        INFO(result.value(QStringLiteral("error")).toString().toStdString());
+        REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    }
+    /// The code of a new invite to its open library, for ``role``.
+    QString invite_code(const QString& role)
+    {
+        REQUIRE(sync->admin()->invite(role, 7, k_password).isEmpty());
+        const auto invite = await(QStringLiteral("invite"));
+        REQUIRE(invite.value(QStringLiteral("ok")).toBool());
+        return invite.value(QStringLiteral("code")).toString();
+    }
+    /// It joins on ``code``: the library's id here. It may still be arriving.
+    QString begin_join(const QString& code)
+    {
+        REQUIRE(sync->joinLibrary(code).isEmpty());
+        const auto joined = await(QStringLiteral("join"));
+        INFO("join: " << joined.value(QStringLiteral("error")).toString().toStdString());
+        REQUIRE(joined.value(QStringLiteral("ok")).toBool());
+        return joined.value(QStringLiteral("id")).toString();
+    }
     QVariantMap state() { return sync->libraryStates().value(facade.libraries()->activeLibraryId()).toMap(); }
     QString state_of(const QString& id) const
     {
@@ -237,18 +264,11 @@ void move_folder(const std::filesystem::path& from, const std::filesystem::path&
 /// ``joiner`` joins the church's open library as ``role``, and opens it.
 void join(AppComputer& church, AppComputer& joiner, const QString& role)
 {
-    REQUIRE(church.sync->admin()->invite(role, 7, k_password).isEmpty());
-    const auto invite = church.await(QStringLiteral("invite"));
-    REQUIRE(invite.value(QStringLiteral("ok")).toBool());
-    const auto code = invite.value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(role);
     CHECK_THAT(joiner.sync->readInvite(code).value(QStringLiteral("text")).toString().toStdString(),
                ContainsSubstring(role == QStringLiteral("viewer") ? "as a viewer" : "as an editor"));
-    REQUIRE(joiner.sync->joinLibrary(code).isEmpty());
-    const auto joined = joiner.await(QStringLiteral("join"));
-    INFO("join: " << joined.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
+    const auto id = joiner.begin_join(code);
     // Opened as soon as it may be: once it is all here.
-    const auto id = joined.value(QStringLiteral("id")).toString();
     REQUIRE(wait_until([&] { return joiner.facade.libraries()->switchLibrary(id).isEmpty(); }, 30000));
 }
 
@@ -360,13 +380,11 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
                                        {QString::fromStdString(source.string())}, -1);
     REQUIRE(wait_until([&] { return imported.size() == 1; }));
-    REQUIRE(church.sync->putOnline(k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     REQUIRE(church.facade.library_show().session().outputs().size() == 1);
     const auto main_id = church.facade.library_show().session().outputs().front().id;
 
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     // The change file is not held for the file for long; joining waits all
     // the same. The file comes no further for now (the church's thread for
     // reading files through, held).
@@ -376,10 +394,7 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     QObject* bar = ui.find_component("AppBar");
     REQUIRE(bar != nullptr);
     const auto own = laptop.facade.libraries()->activeLibraryId();
-    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
-    const auto joined = laptop.await(QStringLiteral("join"));
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    const auto id = joined.value(QStringLiteral("id")).toString();
+    const auto id = laptop.begin_join(code);
     const auto* entry = laptop.facade.open_library().registry()->find(id.toStdString());
     REQUIRE(entry != nullptr);
     const auto mark = seventhslide::library::sync_root(entry->root) / "arriving";
@@ -554,8 +569,7 @@ TEST_CASE("The bar opens the Collaboration window while the open library syncs",
     CHECK(window->property("open").toBool());
 
     // It goes when the library stops syncing, and so does the window.
-    REQUIRE(church.sync->stopSyncing(church.facade.libraries()->activeLibraryId()).isEmpty());
-    REQUIRE(church.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->stopSyncing(church.facade.libraries()->activeLibraryId()), QStringLiteral("stopSyncing"));
     REQUIRE(wait_until([&] { return !button->isVisible(); }));
     CHECK_FALSE(window->property("open").toBool());
     INFO(ui.warnings());
@@ -724,8 +738,7 @@ TEST_CASE("A file lost on every computer is missing, not downloading for ever", 
     church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
                                        {QString::fromStdString(source.string())}, -1);
     REQUIRE(wait_until([&] { return imported.size() == 1; }));
-    REQUIRE(church.sync->putOnline(k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     join(church, laptop, QStringLiteral("editor"));
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
 
@@ -811,8 +824,7 @@ TEST_CASE("A file the other computer is itself getting is not called missing", "
     church.facade.media()->import_files(seventhslide::db::MediaKind::Audio,
                                        {QString::fromStdString(source.string())}, -1);
     REQUIRE(wait_until([&] { return imported.size() == 1; }));
-    REQUIRE(church.sync->putOnline(k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     join(church, laptop, QStringLiteral("editor"));
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }));
 
@@ -1062,8 +1074,8 @@ TEST_CASE("Sync Now waits to hear what is new at the other computer, though it c
     // Nothing the church says reaches the laptop until well past its quiet time.
     bool held = true;
     const auto release = hold_reading(laptop, held);
-    REQUIRE(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("viewer"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("viewer"), false, k_password),
+                QStringLiteral("role"));
     laptop.sync->syncNow();
     run_events_for(1500);
     CHECK_FALSE(laptop.sync->paused_now());
@@ -1148,8 +1160,8 @@ TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncap
     REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
     const auto machine = q_machine(laptop);
-    REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password),
+                QStringLiteral("role"));
     laptop.sync->syncNow();
     const bool read_only = wait_until([&] { return laptop.facade.readOnly(); });
     {
@@ -1408,8 +1420,8 @@ TEST_CASE("An editor made a viewer loses no edit: it counts if made an editor ag
     Joined pair;
     auto& [church, laptop] = pair;
     const auto machine = q_machine(laptop);
-    REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password),
+                QStringLiteral("role"));
     REQUIRE(wait_until([&] { return laptop.facade.readOnly(); }));
 
     // An edit it had not sent: on a connection of its own, as the window's is
@@ -1434,8 +1446,8 @@ TEST_CASE("An editor made a viewer loses no edit: it counts if made an editor ag
     }));
 
     // An editor again: it comes through.
-    REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("editor"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(machine, QStringLiteral("editor"), false, k_password),
+                QStringLiteral("role"));
     REQUIRE(wait_until([&] { return church.text("SELECT name FROM services") == "Made while away"; }));
 }
 
@@ -1476,8 +1488,7 @@ TEST_CASE("An invite waits among the computers until it is used or withdrawn", "
     CHECK_FALSE(church.sync->setInviteAddresses(QStringLiteral("feedfacefeedface"), {QStringLiteral("x.example.org")}).isEmpty());
 
     // Withdrawn: gone, and nobody joins by it.
-    REQUIRE(church.sync->admin()->withdrawInvite(id, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("withdraw")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->withdrawInvite(id, k_password), QStringLiteral("withdraw"));
     CHECK(invites().isEmpty());
     CHECK_FALSE(church.sync->setInviteAddresses(id, {QStringLiteral("far.example.org")}).isEmpty());
 
@@ -2011,8 +2022,7 @@ TEST_CASE("A viewer's library opens read-only, and a computer that stops syncing
 
     // Put online again, it is a new synced library, not a second founding
     // of the church's.
-    REQUIRE(stage.sync->putOnline(k_password).isEmpty());
-    REQUIRE(stage.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    stage.done(stage.sync->putOnline(k_password), QStringLiteral("putOnline"));
     CHECK(stage.sync->openLibrary().value(QStringLiteral("synced")).toBool());
     CHECK(stage.library_uid() != church.library_uid());
 }
@@ -2250,14 +2260,12 @@ TEST_CASE("A computer an admin removed comes back: it stops syncing the library,
     settle(church, laptop);
     const auto id = laptop.facade.libraries()->activeLibraryId();
     const auto removed = laptop.sync->open_sync()->machine();
-    REQUIRE(church.sync->admin()->removeComputer(q_machine(laptop), k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->removeComputer(q_machine(laptop), k_password), QStringLiteral("remove"));
     REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("removed"); }, 30000));
     CHECK_THAT(laptop.state().value(QStringLiteral("text")).toString().toStdString(),
                ContainsSubstring("stop syncing it here, then join with a new invite"));
 
-    REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-    REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+    laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
     join(church, laptop, QStringLiteral("editor"));
     settle(church, laptop);
     const auto machine = laptop.sync->open_sync()->machine();
@@ -2296,8 +2304,7 @@ TEST_CASE("A synced library this computer has no place in here says so, stops, a
 
     SECTION("stopped, then joined again by a new invite")
     {
-        REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
         CHECK_FALSE(laptop.sync->libraryStates().contains(id));
         CHECK_FALSE(laptop.sync->openLibrary().value(QStringLiteral("synced")).toBool());
 
@@ -2312,8 +2319,7 @@ TEST_CASE("A synced library this computer has no place in here says so, stops, a
         const auto& machines_now = *laptop.facade.open_library().machine_store();
         REQUIRE(laptop.facade.open_library().machine_store()->set_machine_id_in(
             was, seventhslide::library::new_machine_id()));
-        REQUIRE(laptop.sync->putOnline(k_password).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->putOnline(k_password), QStringLiteral("putOnline"));
         REQUIRE(laptop.sync->open_sync() != nullptr);
         CHECK(laptop.state_of(id) != QStringLiteral("problem"));
         CHECK(laptop.library_uid() != church.library_uid());
@@ -2583,8 +2589,7 @@ TEST_CASE("A library this computer joined with another key says so, and syncs ag
     }
     SECTION("stopped")
     {
-        REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
         CHECK_FALSE(laptop.sync->libraryStates().contains(id));
         CHECK_FALSE(laptop.facade.readOnly());
         CHECK_FALSE(machines().machine_id_in(uid).has_value());
@@ -2689,13 +2694,9 @@ TEST_CASE("Sync off, a library still arriving does not open", "[syncapp]")
     AppComputer church(QStringLiteral("Church PC"));
     AppComputer laptop(QStringLiteral("Laptop"));
     put_online(church);
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     church.sync.reset();  // the church PC is switched off
-    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
-    const auto joined = laptop.await(QStringLiteral("join"));
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    const auto id = joined.value(QStringLiteral("id")).toString();
+    const auto id = laptop.begin_join(code);
     const auto plain = laptop.facade.libraries()->activeLibraryId();
 
     laptop.sync.reset();
@@ -2720,13 +2721,9 @@ TEST_CASE("A library still arriving that could not be read goes on arriving once
     AppComputer church(QStringLiteral("Church PC"));
     AppComputer laptop(QStringLiteral("Laptop"));
     put_online(church);
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     church.sync.reset();  // the church PC is switched off
-    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
-    const auto joined = laptop.await(QStringLiteral("join"));
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    const auto id = joined.value(QStringLiteral("id")).toString();
+    const auto id = laptop.begin_join(code);
     const auto root = laptop.facade.open_library().registry()->find(id.toStdString())->root;
     const auto uid = laptop.sync->node().library_uids().front();
     // Its database, made already, is not the library yet.
@@ -2755,23 +2752,22 @@ TEST_CASE("A library is marked as one this computer only views while its list sa
         return seventhslide::app::has_mark(seventhslide::app::viewing_mark(root));
     };
     CHECK(marked());
-    REQUIRE(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("editor"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("editor"), false, k_password),
+                QStringLiteral("role"));
     REQUIRE(wait_until([&] { return !marked(); }));
-    REQUIRE(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("viewer"), false, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setRole(q_machine(laptop), QStringLiteral("viewer"), false, k_password),
+                QStringLiteral("role"));
     REQUIRE(wait_until(marked));
     SECTION("stopped")
     {
-        REQUIRE(laptop.sync->stopSyncing(laptop.facade.libraries()->activeLibraryId()).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->stopSyncing(laptop.facade.libraries()->activeLibraryId()),
+                    QStringLiteral("stopSyncing"));
         CHECK_FALSE(marked());
         CHECK_FALSE(laptop.facade.readOnly());
     }
     SECTION("removed")
     {
-        REQUIRE(church.sync->admin()->removeComputer(q_machine(laptop), k_password).isEmpty());
-        REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+        church.done(church.sync->admin()->removeComputer(q_machine(laptop), k_password), QStringLiteral("remove"));
         REQUIRE(wait_until([&] { return !marked(); }));
         CHECK_FALSE(laptop.facade.readOnly());
     }
@@ -2910,8 +2906,7 @@ TEST_CASE("A library that could not be read is synced again once it can, and no 
         const bool stop = GENERATE(false, true);
         CAPTURE(stop);
         if (stop) {
-            REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-            REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+            laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
         } else {
             REQUIRE(laptop.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
             REQUIRE(laptop.facade.libraries()->removeLibrary(id).isEmpty());
@@ -2985,8 +2980,7 @@ TEST_CASE("Of a library and copies of it one is synced, whatever the order, and 
         REQUIRE(laptop.facade.libraries()->switchLibrary(copy).isEmpty());
         CHECK(laptop.sync->openLibrary().value(QStringLiteral("synced")).toBool());
         CHECK_THAT(laptop.sync->putOnline(k_password).toStdString(), ContainsSubstring("stop syncing it here first"));
-        REQUIRE(laptop.sync->stopSyncing(copy).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->stopSyncing(copy), QStringLiteral("stopSyncing"));
         CHECK_FALSE(laptop.sync->libraryStates().contains(copy));
         CHECK(laptop.library_uid() != uid);
         CHECK(machines.machine_id_in(uid) == machine);
@@ -3005,8 +2999,7 @@ TEST_CASE("Of a library and copies of it one is synced, whatever the order, and 
         CHECK_THAT(laptop.sync->putOnline(k_password).toStdString(), ContainsSubstring("stop syncing it here first"));
         CHECK(machines.machine_id_in(uid) == machine);
         // Stopped, the copy has no place to forget.
-        REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-        REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+        laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
         CHECK(machines.machine_id_in(uid) == machine);
     }
     SECTION("one with no place here, first")
@@ -3040,8 +3033,7 @@ TEST_CASE("A synced library none of which can be read is not put online, nor joi
     const auto machine = laptop.sync->open_sync()->machine();
     const std::filesystem::path root = laptop.facade.libraries()->active_library_path().toStdString();
     const auto& machines = *laptop.facade.open_library().machine_store();
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     laptop.sync.reset();
     const auto members = seventhslide::library::sync_root(root) / "members";
     const bool listed = GENERATE(false, true);
@@ -3074,8 +3066,7 @@ TEST_CASE("A synced library none of which can be read is not put online, nor joi
     CHECK_THAT(laptop.sync->joinLibrary(code).toStdString(), ContainsSubstring("has that library already"));
     CHECK(machines.machine_id_in(uid) == machine);
 
-    REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
-    REQUIRE(laptop.await(QStringLiteral("stopSyncing")).value(QStringLiteral("ok")).toBool());
+    laptop.done(laptop.sync->stopSyncing(id), QStringLiteral("stopSyncing"));
     CHECK_FALSE(machines.machine_id_in(uid).has_value());
     CHECK_FALSE(laptop.sync->openLibrary().value(QStringLiteral("synced")).toBool());
     REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
@@ -3267,8 +3258,7 @@ TEST_CASE("A library synced by an earlier build is put online afresh, and every 
     // Started again on this build, it is a plain library.
     church.start();
     CHECK_FALSE(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
-    REQUIRE(church.sync->putOnline(k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
     CHECK(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
 
     // A new library, what was left kept beside it and not used.
@@ -3351,15 +3341,11 @@ TEST_CASE("A join goes on until the computer the invite came from is reached, th
     AppComputer church(QStringLiteral("Church PC"));
     AppComputer laptop(QStringLiteral("Laptop"));
     put_online(church);
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     const auto port = church.sync->node().port();
     church.sync.reset();  // the church PC is switched off
 
-    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
-    const auto joined = laptop.await(QStringLiteral("join"));
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    const auto id = joined.value(QStringLiteral("id")).toString();
+    const auto id = laptop.begin_join(code);
     run_events_for(1500);
     CHECK(laptop.state_of(id) == QStringLiteral("joining"));
     // Not here yet: it cannot be opened, so nothing of the laptop's own goes
@@ -3385,8 +3371,7 @@ TEST_CASE("A library being joined shows in the bar's list of work, its row in Se
     AppComputer laptop(QStringLiteral("Laptop"));
     put_online(church);
     const auto name = church.facade.libraries()->activeLibraryName();
-    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
-    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto code = church.invite_code(QStringLiteral("editor"));
     const auto port = church.sync->node().port();
     church.sync.reset();  // the church PC is switched off: the join waits for it
 
@@ -3408,10 +3393,7 @@ TEST_CASE("A library being joined shows in the bar's list of work, its row in Se
     const auto own = laptop.facade.libraries()->activeLibraryId();
     CHECK_FALSE(button->isVisible());
 
-    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
-    const auto joined = laptop.await(QStringLiteral("join"));
-    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    const auto id = joined.value(QStringLiteral("id")).toString();
+    const auto id = laptop.begin_join(code);
 
     // In the bar: the ring, what it is, and in its list the library by name,
     // with how it is getting on.
@@ -4079,8 +4061,9 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
 {
     AppComputer church(QStringLiteral("Church PC"));
     put_online(church);
-    REQUIRE(church.sync->admin()->setSizeLimit(QStringLiteral("0.000001"), k_password).isEmpty());  // 1000 bytes
-    REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
+    // 1000 bytes.
+    church.done(church.sync->admin()->setSizeLimit(QStringLiteral("0.000001"), k_password),
+                QStringLiteral("limit"));
     REQUIRE(wait_until([&] { return church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 1000; }));
     // Synced with it, so the import is held to it: what the sync last
     // measured is what an import is told of.
@@ -4106,8 +4089,7 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
     CHECK(church.state().value(QStringLiteral("trouble")).toBool());
 
     // Room made: it goes.
-    REQUIRE(church.sync->admin()->setSizeLimit(QStringLiteral("1"), k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->setSizeLimit(QStringLiteral("1"), k_password), QStringLiteral("limit"));
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() != QStringLiteral("full"); }));
     CHECK(church.sync->openLibrary().value(QStringLiteral("sizeUsed")).toDouble() >= 5000);
 }
@@ -4218,8 +4200,8 @@ TEST_CASE("The Sync page's admin work, with the password", "[syncapp]")
     }
     const auto limit_set = [&](const char* typed) {
         INFO(typed);
-        REQUIRE(church.sync->admin()->setSizeLimit(QString::fromLatin1(typed), k_password).isEmpty());
-        REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
+        church.done(church.sync->admin()->setSizeLimit(QString::fromLatin1(typed), k_password),
+                    QStringLiteral("limit"));
         return church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble();
     };
     CHECK(limit_set(" 50 ") == 50e9);
@@ -4589,8 +4571,8 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
 
     // The church removes the laptop; the laptop, not having heard, moves to a
     // new id; then it hears.
-    REQUIRE(church.sync->admin()->removeComputer(QString::fromStdString(from), k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->removeComputer(QString::fromStdString(from), k_password),
+                QStringLiteral("remove"));
     seventhslide::sync::FolderStore at_laptop(laptop_store);
     const seventhslide::sync::Identity moved{"0123456789abcdef0123456789abcdef", "Laptop",
                                              seventhslide::library::load_computer_key(laptop.dir.path)};
@@ -4629,8 +4611,7 @@ TEST_CASE("A computer apart from the others that an admin removed meanwhile is s
     const auto at_laptop = apart_for_long(laptop, {"Laptop 0"});
     heard(at_laptop, church, church_machine);
     church.start();
-    REQUIRE(church.sync->admin()->removeComputer(removed, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+    church.done(church.sync->admin()->removeComputer(removed, k_password), QStringLiteral("remove"));
     // The church's snapshot and list reach the laptop, as the link brings them.
     seventhslide::sync::FolderStore from(at_church);
     seventhslide::sync::FolderStore to(at_laptop);
