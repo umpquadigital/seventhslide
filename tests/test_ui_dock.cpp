@@ -7,8 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "dock_layout.hpp"
+#include "facade_helpers.hpp"
 #include "operator_ui.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -26,7 +26,9 @@
 
 using seventhslide::app::DockLayout;
 using seventhslide::app::DockState;
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
+using seventhslide::test::ui::BuiltFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -83,10 +85,8 @@ void open_layout_menu(const OperatorUi& ui)
 
 TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -114,10 +114,8 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
 TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and vertical",
           "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();
@@ -193,10 +191,8 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
 TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder across",
           "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto outputs = facade.library_show().session().outputs();
     outputs.resize(1);
     for (const char* name : {"Stage", "Lobby"}) {
@@ -265,10 +261,8 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
 TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mode",
           "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -307,10 +301,8 @@ TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mo
 
 TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    seventhslide::test::ui::build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -330,10 +322,8 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
 
 TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -366,10 +356,8 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
 TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another panel",
           "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -419,10 +407,8 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
 
 TEST_CASE("A panel being moved shows a line along the edge it would land on", "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     DockLayout* layout = ui.dock_layout();
@@ -489,10 +475,8 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
 
 TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path));
+    LibrariesFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     QObject* settings = ui.find_component("AppSettingsDialog");

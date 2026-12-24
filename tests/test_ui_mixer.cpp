@@ -5,6 +5,7 @@
 
 #include "audio_meter_item.hpp"
 #include "dock_layout.hpp"
+#include "facade_helpers.hpp"
 #include "live_controller.hpp"
 #include "media_controller.hpp"
 #include "mixer_controller.hpp"
@@ -32,7 +33,7 @@
 using seventhslide::app::AudioMeterItem;
 using seventhslide::app::DockLayout;
 using seventhslide::app::MixerController;
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::library::ChannelMix;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
@@ -110,8 +111,7 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
     QTest::qWait(50);
@@ -169,8 +169,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     MixerController& mixer = *facade.library_show().mixer();
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
@@ -208,8 +207,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     for (const char* name : {"Lobby", "Walk-in", "Countdown"}) {
         REQUIRE(facade.library_show().stacks()
                     ->addStack(QString::fromUtf8(name), QStringLiteral("info"))
@@ -314,8 +312,7 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
@@ -341,8 +338,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     MixerController& mixer = *facade.library_show().mixer();
     const auto main_output = facade.library_show().session().outputs().front().id;
     {
@@ -368,10 +364,8 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
 
 TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto audio = facade.media_root() / "audio";
     std::filesystem::create_directories(audio);
     seventhslide::test::write_tone_wav(audio / "bed.wav", 2.0);
@@ -411,8 +405,7 @@ TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]"
     seventhslide::test::ensure_qt_application();
     forget_tab();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     laid_out(ui.window());
     auto* panel = qobject_cast<QQuickItem*>(ui.find_component("AudioMixerPanel"));

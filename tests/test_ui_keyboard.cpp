@@ -2,12 +2,12 @@
 // what presses a control, and the operator window, whose plain keys work the
 // live output whatever was clicked last.
 
+#include "facade_helpers.hpp"
 #include "live_controller.hpp"
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
 #include "test_qml.hpp"
-#include "test_qt_app.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -31,7 +31,7 @@
 
 namespace {
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
@@ -811,9 +811,7 @@ Window {
 
 TEST_CASE("Tab reaches each switch of Settings, and each has a name", "[ui][keyboard][settings]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(window != nullptr);
@@ -1106,9 +1104,7 @@ Window {
 
 TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name", "[ui][keyboard][settings]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(window != nullptr);
@@ -1150,9 +1146,7 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
 
 TEST_CASE("The operator window's keys work the live output whatever was clicked last", "[ui][keyboard][shortcuts]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     using seventhslide::db::MediaKind;
     const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Pack");

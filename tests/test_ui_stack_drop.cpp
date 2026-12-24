@@ -14,7 +14,6 @@
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "stack_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -143,10 +142,9 @@ void fill_both(SessionFacade& facade, const Library& lib, const std::string& lob
 
 TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     OperatorUi ui(facade);
@@ -192,10 +190,9 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
 TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with Shift",
           "[ui][drag][stacks][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
@@ -218,10 +215,9 @@ TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with 
 TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
           "[ui][drag][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     OperatorUi ui(facade);
@@ -281,10 +277,9 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
 TEST_CASE("A picture dropped on a tab from the media browser goes to that stack",
           "[ui][drag][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     facade.media()->setMediaViewMode(QStringLiteral("list"));
@@ -310,10 +305,9 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
 TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
           "[ui][stacks][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     const QString lobby_id = QString::fromStdString(lobby);

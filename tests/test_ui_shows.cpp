@@ -6,7 +6,6 @@
 #include "facade_all.hpp"
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -19,7 +18,6 @@
 
 #include <memory>
 
-using seventhslide::app::SessionFacade;
 using seventhslide::app::ShowConsole;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::visible_text_under;
@@ -37,10 +35,8 @@ ShowConsole* show_of(QObject* panel, const char* property = "show")
 TEST_CASE("The operator window's panels work the show shown, and come back to the library's",
           "[ui][shows]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QTest::qWait(50);
     auto* library = &facade.library_show();

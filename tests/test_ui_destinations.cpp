@@ -11,10 +11,10 @@
 
 #include "destinations_controller.hpp"
 #include "display_list_model.hpp"
+#include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "output_host_test_helpers.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -34,7 +34,7 @@
 
 #include <algorithm>
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
@@ -183,10 +183,8 @@ QVariantMap fake(const char* type)
 TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
@@ -281,10 +279,8 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
 TEST_CASE("The New menu offers each kind as this computer has it when the menu opens",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
 
@@ -319,10 +315,8 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
 TEST_CASE("Each destination setter reports a refusal and reloads or says it was not taken",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     // Adding a destination needs a host to put it on.
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -426,10 +420,8 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
 TEST_CASE("A destination's menu lists its kind's targets and picks one",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -589,10 +581,8 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
 TEST_CASE("A destination's menu closes with its page, Escape, another destination or a press elsewhere",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
@@ -662,10 +652,8 @@ TEST_CASE("A destination's menu closes with its page, Escape, another destinatio
 TEST_CASE("The destinations list selects one to show and switches each on or off",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -724,10 +712,8 @@ TEST_CASE("The destinations list selects one to show and switches each on or off
 TEST_CASE("Up and Down over the destinations reorder the one selected",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -769,10 +755,8 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
 TEST_CASE("A destination change reloads the list once, and a refusal only when the host changed",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -850,10 +834,8 @@ TEST_CASE("A destination change reloads the list once, and a refusal only when t
 // Remove asks first, as deleting a theme does: Cancel keeps the destination.
 TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -894,10 +876,8 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
 TEST_CASE("A destination matches the output or is sent smaller or as sound alone",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -1116,10 +1096,8 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
 TEST_CASE("An SRT destination's Stream settings go to its host",
           "[ui][output-edit][destinations][srt]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);
@@ -1198,10 +1176,8 @@ TEST_CASE("An SRT destination's Stream settings go to its host",
 TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
           "[ui][output-edit][destinations][ndi]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     DestinationsTab tab(ui);
     auto* w = ui.window();
@@ -1224,8 +1200,7 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
     CHECK(facade.ndiTransport() == QStringLiteral("multi_tcp"));
     CHECK(transport_field()->property("text").toString() == QStringLiteral("Multi-TCP"));
     {
-        SessionFacade again;
-        REQUIRE(again.init_libraries(dir.path / "data"));
+        const LibrariesFacade again(dir.path / "data");
         CHECK(again.ndiTransport() == QStringLiteral("multi_tcp"));
     }
 
@@ -1248,10 +1223,8 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
 TEST_CASE("The bar's Live sends the enabled destinations and asks before stopping them",
           "[ui][destinations][live]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     // As the app starts.
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
@@ -1306,10 +1279,8 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
 
 TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destinations][live]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     facade.set_output_host(&host);
@@ -1340,10 +1311,8 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
 TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
           "[ui][destinations][window]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     host.set_live(false);
     facade.set_output_host(&host);
@@ -1384,10 +1353,8 @@ TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
 TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
           "[ui][output-edit][destinations]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     OperatorUi ui(facade);

@@ -158,8 +158,7 @@ struct SavedTheme {
 template <class Edits>
 SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
 {
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString id = open_new_theme(facade, kind);
     auto* edit = facade.slideEdit();
     edits(edit);
@@ -203,9 +202,7 @@ TEST_CASE("SessionFacade exposes the slide editor as session.slideEdit, split fo
 TEST_CASE("The slide editor opens a Freeform item and its parts read the document",
           "[app][slide-edit][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     REQUIRE(id > 0);
     auto* edit = facade.slideEdit();
@@ -319,9 +316,7 @@ TEST_CASE("The slide editor opens a Freeform item and its parts read the documen
 TEST_CASE("A QML binding on the slide editor's revision reads the new count",
           "[app][slide-edit][qml]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     REQUIRE(id > 0);
     auto* edit = facade.slideEdit();
@@ -355,9 +350,7 @@ QtObject {
 TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings and tags",
           "[app][slide-edit][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString theme_id = open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
     CHECK(edit->property("mode").toString() == QStringLiteral("text"));
@@ -451,10 +444,8 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
 TEST_CASE("The Build preview draws pictures from the library open now",
           "[app][slide-edit][builds]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Other")).isEmpty());
     auto* edit = facade.slideEdit();
     // Each library has a picture of the same name, of its own colour, on a
@@ -474,10 +465,8 @@ TEST_CASE("The Build preview draws pictures from the library open now",
 TEST_CASE("The Build preview draws a picture that arrives after it played without it",
           "[app][slide-edit][builds]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     auto* edit = facade.slideEdit();
     open_with_background(facade, edit, "late.png");
     // Not here yet: the slide plays without it.
@@ -492,9 +481,7 @@ TEST_CASE("The Build preview draws a picture that arrives after it played withou
 TEST_CASE("A theme's text box keeps the words it is given, however they read",
           "[app][slide-edit][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
@@ -512,9 +499,7 @@ TEST_CASE("A theme's text box keeps the words it is given, however they read",
 TEST_CASE("Typing and a transition reach the open canvas and leave the selection as it was",
           "[app][slide-edit]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
 
@@ -548,9 +533,7 @@ TEST_CASE("Typing and a transition reach the open canvas and leave the selection
 
 TEST_CASE("A background theme has no canvas to type into", "[app][slide-edit][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     open_new_theme(facade, QStringLiteral("bg"), QStringLiteral("Dark"));
     auto* edit = facade.slideEdit();
 
@@ -563,9 +546,7 @@ TEST_CASE("A background theme has no canvas to type into", "[app][slide-edit][th
 
 TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", "[app][slide-edit]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
 
@@ -579,9 +560,7 @@ TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", 
 TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with its element edits",
           "[app][slide-edit][theme][undo]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
     CHECK_FALSE(edit->canUndo());
@@ -640,9 +619,7 @@ TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with
 
 TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][theme][undo]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     open_new_theme(facade, QStringLiteral("bg"), QStringLiteral("Dark"));
     auto* edit = facade.slideEdit();
     CHECK_FALSE(edit->canUndo());
@@ -673,9 +650,7 @@ TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][them
 TEST_CASE("A theme's edits undo in the order they were made across its contexts",
           "[app][slide-edit][theme][undo]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
     const QString colour = setting(edit, "background_color");
@@ -722,8 +697,6 @@ TEST_CASE("A theme's edits undo in the order they were made across its contexts"
 TEST_CASE("A theme edited, undone and redone saves exactly as the same edits made directly",
           "[app][slide-edit][theme][undo]")
 {
-    seventhslide::test::ensure_qt_application();
-
     SECTION("a text theme")
     {
         const auto edits = [](SlideEditSession* edit, bool with_undo) {
@@ -886,8 +859,7 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
 
     // An animation says whether it comes from a side; the font size field
     // reads the selection's range.
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -904,9 +876,7 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
 TEST_CASE("The Fields window's new names and tokens come from the session",
           "[app][slide-edit][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -926,9 +896,7 @@ TEST_CASE("The Fields window's new names and tokens come from the session",
 
 TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -943,9 +911,7 @@ TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-e
 TEST_CASE("A background theme copy that fails at once is reported to the caller alone",
           "[app][slide-edit][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));

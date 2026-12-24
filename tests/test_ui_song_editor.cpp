@@ -5,13 +5,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "author_list_model.hpp"
+#include "facade_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "songbook_list_model.hpp"
 #include "library_controller.hpp"
 #include "operator_ui.hpp"
 #include "qvariant_json.hpp"
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
@@ -42,6 +42,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -97,10 +98,8 @@ nlohmann::json one_chip_theme_map(const std::string& order)
 // raw and guided views, are what Save writes.
 TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Amazing Grace";
     song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
@@ -136,10 +135,8 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 // goes through.
 TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Ninety-nine";
     for (int n = 1; n <= 99; ++n) {
@@ -194,10 +191,8 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
 TEST_CASE("The song editor's verse pane shows its scrollbar only for a long verse",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Long and Short";
     song.lyrics = "---[Verse:1]---\nA short verse\n---[Verse:2]---\n";
@@ -235,10 +230,8 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
 // follows each move.
 TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Numbers";
     song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
@@ -301,10 +294,8 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
 TEST_CASE("A verse moved or removed in the song editor shows its own words to type into",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Three Verses";
     song.lyrics = "---[Verse:1]---\nAmazing grace\n---[Verse:2]---\nHow sweet the sound\n"
@@ -388,10 +379,8 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
 TEST_CASE("The song editor's Previous follows the place a theme change is picked",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto song_pick = [](nlohmann::json pick) {
         return nlohmann::json{{"out-x", {{"song", std::move(pick)}}}};
     };
@@ -444,10 +433,8 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
 TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     constexpr int k_changes = 12;
     seventhslide::model::Song song;
     song.title = "Many Changes";
@@ -501,10 +488,8 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
 TEST_CASE("The song editor's order and well agree on the picked theme change",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Picks";
     song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
@@ -569,10 +554,8 @@ TEST_CASE("The song editor's order and well agree on the picked theme change",
 TEST_CASE("A verse dropped on the song editor's order lands where it is dropped",
           "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Drops";
     song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
@@ -645,10 +628,8 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 // plays in the order; a verse not in the order shows none.
 TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Places";
     song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
@@ -761,10 +742,8 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 // that plays twice stays picked at its own place.
 TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Moves";
     song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
@@ -806,10 +785,8 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
 
 TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Chords";
     song.lyrics = "---[Verse:1]---\nAmazing grace";
@@ -861,10 +838,8 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
 // theme map, and renaming it to the name it shows changes nothing.
 TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Plain";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -899,10 +874,8 @@ TEST_CASE("The song editor keeps the default arrangement's stored name", "[ui][s
 // Rename for a rename.
 TEST_CASE("Every name prompt is the one prompt, its button saying what it does", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Plain";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -978,10 +951,8 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 // as they read.
 TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Credits";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1066,10 +1037,8 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 // scroll within them, and the row picked is scrolled to.
 TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Wells";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1134,10 +1103,8 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
 // meter.
 TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Hymnals";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1198,10 +1165,8 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
 // a yes, writes them as played and makes that the key.
 TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Moved";
     song.key = "G";
@@ -1277,10 +1242,8 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
 // Guided the verse still being typed into.
 TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Moved";
     song.key = "G";
@@ -1344,10 +1307,8 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 // moved back to as written, there is no name to pick.
 TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Two names";
     song.key = "E";
@@ -1407,10 +1368,8 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
 // key is kept, with a word that it shows as typed.
 TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "No key";
     song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound";
@@ -1441,10 +1400,8 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
 // played in its own key, with its own capo, saved to that service only.
 TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Moved";
     song.key = "G";
@@ -1540,10 +1497,8 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
 // clicked.
 TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Rows";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1638,10 +1593,8 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 // Return keeps the name, Escape leaves the field with it.
 TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
 
     SECTION("a song author")
     {
@@ -1685,10 +1638,8 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 // or words being typed that Save keeps.
 TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Unchanged";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1725,10 +1676,8 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
 // in another window, it does nothing.
 TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Keys";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1810,10 +1759,8 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
 
 TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "O Come";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1853,10 +1800,8 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
 // and the window's Save moves it off first.
 TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Typing";
     song.lyrics = "---[Verse:1]---\nOne";
@@ -1899,10 +1844,8 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
 
 TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Amazing Grace";
     song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
@@ -1954,10 +1897,8 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
 // half joins the order in front of it, and so does a chip moved there.
 TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][song-edit][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Amazing Grace";
     song.lyrics = "---[Verse:1]---\nAmazing grace\n---[Chorus:1]---\nMy chains are gone";
@@ -2006,10 +1947,8 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
 // whatever the case of their labels.
 TEST_CASE("The song editor shows the verses that play", "[ui][song-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Sections";
     song.lyrics = "---[Verse:1a]---\nOne\n---[verse:1b]---\nTwo\n---[Chorus:1]---\nThree";

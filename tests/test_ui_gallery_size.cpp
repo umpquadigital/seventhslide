@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
@@ -41,6 +42,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::ControllerLayout;
 using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -393,10 +395,8 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery]")
 {
     using seventhslide::db::MediaKind;
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     // White pictures, so a corner of one is plain on the dark well.
     const auto images = facade.media_root() / "images";
     std::filesystem::create_directories(images);

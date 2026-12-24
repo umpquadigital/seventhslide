@@ -3,9 +3,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "facade_helpers.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -22,7 +22,8 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -150,10 +151,8 @@ struct GeneralTab {
 TEST_CASE("An output's General tab chooses whether Blank hides background themes",
           "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto kept = [&facade] {
@@ -172,17 +171,14 @@ TEST_CASE("An output's General tab chooses whether Blank hides background themes
     tab.open();
     CHECK(shown());
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab switches each content type on and off",
           "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto disabled = [&facade]() {
@@ -217,10 +213,8 @@ TEST_CASE("An output's General tab switches each content type on and off",
 
 TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edit][general][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto fades = [&facade]() { return facade.library_show().session().outputs().front().audio_fades; };
@@ -252,10 +246,8 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
 TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
           "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     GeneralTab tab(ui);
 
@@ -347,10 +339,8 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
 TEST_CASE("The output editor's error stays until a General edit goes through",
           "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     QObject* shell = need_qml_object(tab.dialog, "WindowShell");
@@ -382,10 +372,8 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
 // General's Save is there only while a change to it is not saved yet.
 TEST_CASE("The output editor's Save waits for a General change", "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     QObject* shell = need_qml_object(tab.dialog, "WindowShell");
@@ -406,10 +394,8 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
 // page that keeps each change as it is made, it does nothing.
 TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][general]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(QTest::qWaitForWindowExposed(window));
@@ -461,10 +447,8 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
 TEST_CASE("Each theme library's page in the output window has its own content's icon",
           "[ui][output-edit][themes]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     const GeneralTab tab(ui);
     QObject* shell = need_qml_object(tab.dialog, "WindowShell");

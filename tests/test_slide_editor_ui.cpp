@@ -8,6 +8,7 @@
 
 #include "canvas_test_helpers.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
@@ -15,7 +16,6 @@
 #include "image_providers.hpp"
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
 #include "timers_controller.hpp"
@@ -27,6 +27,7 @@
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <QCoreApplication>
 #include <QCursor>
 #include <QElapsedTimer>
 #include <QImage>
@@ -57,10 +58,8 @@ using seventhslide::test::qml_object;
 namespace {
 
 struct EditorWindow {
-    // First member: everything below needs the application to exist.
-    bool app = (seventhslide::test::ensure_qt_application(), true);
     seventhslide::test::TempDir tmp;
-    seventhslide::app::SessionFacade facade;
+    seventhslide::test::LibrariesFacade facade{tmp.path / "data"};
     seventhslide::test::QmlScene scene;
     QObject* window = nullptr;
     QObject* dialog = nullptr;
@@ -69,14 +68,13 @@ struct EditorWindow {
 
     EditorWindow()
     {
-        REQUIRE(facade.init_libraries(tmp.path / "data"));
         seventhslide::app::add_image_providers(scene.engine(), facade);
         window = scene.create(QByteArrayLiteral("import QtQuick\nimport SeventhSlide\n"
                                                 "Window {\n id: win; width: 1400; height: 900; visible: true\n"
                                                 " required property SessionFacade facade\n"
                                                 " property alias dialog: dialog\n "
                                                 "SlideEditorWindow { id: dialog; session: win.facade; show: win.facade.libraryShow }\n}\n"),
-                              {}, {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
+                              {}, {{QStringLiteral("facade"), QVariant::fromValue<seventhslide::app::SessionFacade*>(&facade)}});
         dialog = window->property("dialog").value<QObject*>();
         REQUIRE(dialog != nullptr);
         state = need_qml_object(dialog, "SlideEditState");

@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "facade_helpers.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_models.hpp"
@@ -12,7 +13,6 @@
 #include "operator_ui.hpp"
 #include "output_settings_controller.hpp"
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
@@ -50,6 +50,8 @@ namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
@@ -111,10 +113,8 @@ SlideEditor open_slide_editor(OperatorUi& ui)
 // copy reports back.
 TEST_CASE("A slide background image is applied once its import finishes", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
@@ -135,10 +135,8 @@ TEST_CASE("A slide background image is applied once its import finishes", "[ui][
 
 TEST_CASE("The slide editor's output picker lists the item's outputs that are on", "[ui][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path));
+    LibrariesFacade facade(dir.path);
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     new_freeform(facade, "Bg");
 
@@ -174,10 +172,8 @@ TEST_CASE("Reopening the slide editor lays out its slide list without a binding 
     // it back. Its scrollbar used to reserve the gutter from inside its own
     // "overflowing" change, which resized the 16:9 rows, which changed the
     // content height "overflowing" reads: a binding loop.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Card");
 
     OperatorUi ui(facade);
@@ -194,10 +190,8 @@ TEST_CASE("Reopening the slide editor lays out its slide list without a binding 
 // later never lands on whatever is open by then.
 TEST_CASE("A slide background import that outlives its editor is not applied", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
@@ -221,10 +215,8 @@ TEST_CASE("A slide background import that outlives its editor is not applied", "
 // the stage but what the slide now has.
 TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freeform][bg]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Bg");
     auto* slides = facade.slideEdit()->slides();
     const auto bg = [slides](const char* key) {
@@ -288,10 +280,8 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
 // colour picker for it.
 TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     new_freeform(facade, "Bg");
 
     OperatorUi ui(facade);
@@ -323,10 +313,8 @@ TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
 
 TEST_CASE("The library panel imports media in the background", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto src = dir.path / "clip.mp4";
     {
         std::ofstream out(src, std::ios::binary);
@@ -384,10 +372,8 @@ SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char*
 TEST_CASE("A media theme's Live design chooses what a lost live source shows",
           "[ui][design][live]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "media");
     const auto theme_id = facade.library_show().themes()
@@ -448,10 +434,8 @@ TEST_CASE("A media theme's Live design chooses what a lost live source shows",
 // design's words or stand-ins over it, which would put them over everything.
 TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][paint_order]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
 
     // No box on the stage draws words or a stand-in: what is open has none
@@ -498,10 +482,8 @@ TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][pain
 // The theme designer's "Choose image" for an Image element.
 TEST_CASE("The theme designer's image picker sets the element's image", "[ui][design]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
     auto* objects = facade.slideEdit()->objects();
@@ -556,10 +538,8 @@ QString first_library_image(SessionFacade& facade)
 // slide background's Picture does, not from the library.
 TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Pic");
 
     OperatorUi ui(facade);
@@ -597,10 +577,8 @@ TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][
 // library. A Change… with nothing selected is refused before any copy.
 TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][import][design]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
     QObject* chooser = editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog"));
@@ -641,10 +619,8 @@ TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][impo
 // chosen while it copies.
 TEST_CASE("Two imports under way at once both land", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = new_freeform(facade, "Both");
 
     OperatorUi ui(facade);
@@ -671,10 +647,8 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
 // A refused edit says why in the window's footer.
 TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
     auto* objects = facade.slideEdit()->objects();
@@ -698,10 +672,8 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
 // session's, and the draft raster repaints after any edit of the elements.
 TEST_CASE("The slide editor follows the session's selection and edits", "[ui][design]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
     auto* objects = facade.slideEdit()->objects();
@@ -727,10 +699,8 @@ TEST_CASE("The slide editor follows the session's selection and edits", "[ui][de
 // selection of several, and Delete removes all of it.
 TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "song");
     auto* objects = facade.slideEdit()->objects();
@@ -756,10 +726,8 @@ TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]
 // and a Freeform item alike, driven here by real key presses.
 TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][keys]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
 
     SECTION("a theme: clipboard, stacking, nudge and delete")
     {
@@ -817,10 +785,8 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
 // RibbonHome hands them to the editor as the numbers it takes.
 TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arrange]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Arrange"));
     REQUIRE(freeform > 0);
     auto* edit = facade.slideEdit();
@@ -854,10 +820,8 @@ TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arr
 // draft picks the new file up when it lands.
 TEST_CASE("The theme designer takes a background upload into the draft", "[ui][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "bg");
     auto* theme = facade.slideEdit()->theme();
@@ -921,10 +885,8 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
 // last slide, the first slide becomes the last.
 TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][freeform][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Sorter"));
     REQUIRE(freeform > 0);
     auto* edit = facade.slideEdit()->slides();
@@ -976,10 +938,8 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
 // centre, not somewhere else on the slide.
 TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Flip"));
     REQUIRE(freeform > 0);
     auto* edit = facade.slideEdit();
@@ -1018,10 +978,8 @@ TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freefo
 // box as the output does, with that room.
 TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
     doc.line_control = true;
     doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
@@ -1071,10 +1029,8 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     using seventhslide::freeform::SlideBackgroundKind;
     using seventhslide::model::Transition;
     using seventhslide::model::TransitionType;
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Hymn";
     song.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
