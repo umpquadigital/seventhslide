@@ -1637,6 +1637,27 @@ struct AudioFacade {
     }
 };
 
+/// Give each of ``output``'s themes of ``kind`` one transition, ``change``, on
+/// ``context``.
+void set_theme_transition(SessionFacade& facade,
+                          const QString& output,
+                          const QString& kind,
+                          const QString& context,
+                          const QVariantMap& change)
+{
+    auto* themes = facade.library_show().themes();
+    for (const auto& entry : themes->list(output, kind)) {
+        const auto theme = entry.toMap();
+        const auto id = theme.value(QStringLiteral("id")).toString();
+        auto style = themes->theme_map(output, kind, id).value(QStringLiteral("style")).toMap();
+        style.insert(QStringLiteral("transitions"), QVariantMap{{context, change}});
+        REQUIRE(themes
+                    ->update_theme(output, kind, id, theme.value(QStringLiteral("name")).toString(),
+                                   seventhslide::app::to_json(QVariant(style)))
+                    .isEmpty());
+    }
+}
+
 /// Output ``output``'s own audio fades (its General page's).
 void set_output_fades(SessionFacade& facade,
                       const QString& output,
@@ -2210,23 +2231,8 @@ TEST_CASE("An audio item plays on through a rebuild of what is live", "[app][aud
 
     // A theme edited under it builds what is live again. The item stays the
     // same one, on the same player: nothing is handed off, nothing reloads.
-    for (const auto& entry : facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("media"))) {
-        const auto theme = entry.toMap();
-        const auto id = theme.value(QStringLiteral("id")).toString();
-        auto style = facade.library_show().themes()
-                         ->theme_map(QStringLiteral("Main"), QStringLiteral("media"), id)
-                         .value(QStringLiteral("style"))
-                         .toMap();
-        style.insert(QStringLiteral("transitions"),
-                     QVariantMap{{QStringLiteral("video"),
-                                  QVariantMap{{QStringLiteral("type"), QStringLiteral("fade")},
-                                              {QStringLiteral("duration_ms"), 200}}}});
-        REQUIRE(facade.library_show().themes()
-                    ->update_theme(QStringLiteral("Main"), QStringLiteral("media"), id,
-                                   theme.value(QStringLiteral("name")).toString(),
-                                   seventhslide::app::to_json(QVariant(style)))
-                    .isEmpty());
-    }
+    set_theme_transition(facade, QStringLiteral("Main"), QStringLiteral("media"), QStringLiteral("video"),
+                         {{QStringLiteral("type"), QStringLiteral("fade")}, {QStringLiteral("duration_ms"), 200}});
     REQUIRE(t.stack(t.audio_stack).build_id() != build);
     CHECK(t.stack(t.audio_stack).media_instance() == instance);
     CHECK(playback->audio_player_count() == 1);
@@ -2288,21 +2294,8 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
         const QVariantMap fade{{QStringLiteral("type"), QString::fromLatin1(type)},
                                {QStringLiteral("duration_ms"), 600}};
         for (const auto& [kind, context] : {std::pair{"media", "video"}, std::pair{"song", "song"}}) {
-            const QString k = QString::fromLatin1(kind);
-            for (const auto& entry : facade.library_show().themes()->list(QStringLiteral("Main"), k)) {
-                const auto theme = entry.toMap();
-                const auto id = theme.value(QStringLiteral("id")).toString();
-                auto style = facade.library_show().themes()->theme_map(QStringLiteral("Main"), k, id)
-                                 .value(QStringLiteral("style"))
-                                 .toMap();
-                style.insert(QStringLiteral("transitions"),
-                             QVariantMap{{QString::fromLatin1(context), fade}});
-                REQUIRE(facade.library_show().themes()
-                            ->update_theme(QStringLiteral("Main"), k, id,
-                                           theme.value(QStringLiteral("name")).toString(),
-                                           seventhslide::app::to_json(QVariant(style)))
-                            .isEmpty());
-            }
+            set_theme_transition(facade, QStringLiteral("Main"), QString::fromLatin1(kind),
+                                 QString::fromLatin1(context), fade);
         }
     };
     auto* playback = facade.library_show().playback();
@@ -2718,22 +2711,9 @@ TEST_CASE("A video's sound goes with its picture on each output, over that outpu
     // What replaces the video: a song, which comes in over a fade on Main and
     // cuts on Stage, each by its own output's Song theme.
     const auto set_song_transition = [&](const QString& output, const char* type, int ms) {
-        const QVariantMap change{{QStringLiteral("type"), QString::fromLatin1(type)},
-                                 {QStringLiteral("duration_ms"), ms}};
-        for (const auto& entry : facade.library_show().themes()->list(output, QStringLiteral("song"))) {
-            const auto theme = entry.toMap();
-            const auto id = theme.value(QStringLiteral("id")).toString();
-            auto style = facade.library_show().themes()->theme_map(output, QStringLiteral("song"), id)
-                             .value(QStringLiteral("style"))
-                             .toMap();
-            style.insert(QStringLiteral("transitions"),
-                         QVariantMap{{QStringLiteral("song"), change}});
-            REQUIRE(facade.library_show().themes()
-                        ->update_theme(output, QStringLiteral("song"), id,
-                                       theme.value(QStringLiteral("name")).toString(),
-                                       seventhslide::app::to_json(QVariant(style)))
-                        .isEmpty());
-        }
+        set_theme_transition(facade, output, QStringLiteral("song"), QStringLiteral("song"),
+                             {{QStringLiteral("type"), QString::fromLatin1(type)},
+                              {QStringLiteral("duration_ms"), ms}});
     };
     set_song_transition(QStringLiteral("Main"), "fade", 800);
     set_song_transition(stage, "cut", 0);
