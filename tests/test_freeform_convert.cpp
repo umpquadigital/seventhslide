@@ -70,6 +70,21 @@ SlideBuildInput fortress_input()
     return in;
 }
 
+/// The lyrics of a one-line song in ``look`` at 48 pt, converted.
+seventhslide::freeform::Object converted_lyrics(nlohmann::json look)
+{
+    ApproxTextMeasurer measurer;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
+    look["font_size"] = 48;
+    th::set_look(oc, look);
+    const auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
+    const auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
+    REQUIRE_FALSE(doc.decks.empty());
+    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    return doc.decks[0].slides[0].objects[0];
+}
+
 } // namespace
 
 TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]")
@@ -282,9 +297,7 @@ TEST_CASE("document_from_build stamps content fade onto lyric objects", "[freefo
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Faded";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
     bool any_lyric_fade = false;
@@ -445,9 +458,7 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
     in.bible.verses = {{16, "For God so loved the world."}};
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "John 3:16";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
 
@@ -531,9 +542,7 @@ TEST_CASE("document_from_build stamps content fade per output", "[freeform][conv
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
     th::set_look(in.outputs[1], {{"transitions", th::every_transition({})}});
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Per output";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 2);
 
     auto lyric_dissolves = [](const seventhslide::freeform::Deck& deck) {
@@ -559,9 +568,7 @@ TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][conve
     in.song.title = "Tagged";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Tagged";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() >= 3);
     bool saw_verse = false;
@@ -584,9 +591,7 @@ TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]"
     in.song.title = "Styled";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Styled";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
     REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
@@ -596,11 +601,7 @@ TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]"
 TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"font_size", 48},
                       {"follow_lines", 1},
                       {"highlight_color", "#ffffff"},
@@ -613,9 +614,7 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     in.song.title = "Follow";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Follow";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
     REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
@@ -668,11 +667,7 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
 TEST_CASE("document_from_build owns only active lines in the cue map", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"font_size", 48},
                       {"follow_lines", 1},
                       {"highlight_color", "#ffffff"},
@@ -682,9 +677,7 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
     in.song.title = "Four";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Four";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() == 4);
     REQUIRE_FALSE(doc.decks.empty());
@@ -742,11 +735,7 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     // cue-linked box stores only the cue being sung. That cue still wraps in
     // the narrow box; the stored text is its words on one line.
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"width_px", 200},
                       {"font_size", 48},
                       {"follow_lines", 1},
@@ -758,9 +747,7 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     in.song.title = "Wrapped cue";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Wrapped cue";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() >= 2);
     REQUIRE_FALSE(doc.decks.empty());
@@ -791,9 +778,7 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Clocked";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
     int clocks = 0;
@@ -847,9 +832,7 @@ TEST_CASE("document_from_build keeps a theme shape's frame", "[freeform][convert
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Barred";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     int shapes = 0;
     for (const auto& obj : doc.decks[0].slides.at(0).objects) {
@@ -975,9 +958,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Noted";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     int notes = 0;
     for (const auto& obj : doc.decks[0].slides.at(0).objects) {
@@ -1006,9 +987,7 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Framed";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     int boxes = 0;
     for (const auto& obj : doc.decks[0].slides.at(0).objects) {
@@ -1029,20 +1008,14 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
 TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    auto oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"width_px", 200}, {"font_size", 48}});
     auto in = song_input(
         "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n", "v1", {oc});
     in.song.title = "Wrap";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Wrap";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     REQUIRE_FALSE(doc.decks[0].slides.empty());
     REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
@@ -1053,70 +1026,13 @@ TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freef
     REQUIRE(lyrics.text.find('\n') == std::string::npos);
 }
 
-TEST_CASE("document_from_build copies theme line_height", "[freeform][convert]")
+TEST_CASE("document_from_build copies a theme's line height, letter spacing and case",
+          "[freeform][convert][case]")
 {
-    ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    th::set_look(oc, {{"font_size", 48}, {"line_height", 1.5}});
-    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
-    in.song.title = "LH";
-
-    const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "LH";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
-    REQUIRE(doc.decks[0].slides[0].objects[0].line_height == Catch::Approx(1.5));
-}
-
-TEST_CASE("document_from_build copies theme letter_spacing", "[freeform][convert]")
-{
-    ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    th::set_look(oc, {{"font_size", 48}, {"letter_spacing", 4.5}});
-    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
-    in.song.title = "LS";
-
-    const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "LS";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
-    REQUIRE(doc.decks[0].slides[0].objects[0].letter_spacing == Catch::Approx(4.5));
-}
-
-TEST_CASE("document_from_build copies the theme's case", "[freeform][convert][case]")
-{
-    ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
-    th::set_look(oc, {{"font_size", 48}, {"text_case", "upper"}});
-    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
-    in.song.title = "Case";
-
-    const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Case";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
-    CHECK(doc.decks[0].slides[0].objects[0].text_case == seventhslide::canvas::TextCase::Upper);
+    CHECK(converted_lyrics({{"line_height", 1.5}}).line_height == Catch::Approx(1.5));
+    CHECK(converted_lyrics({{"letter_spacing", 4.5}}).letter_spacing == Catch::Approx(4.5));
+    CHECK(converted_lyrics({{"text_case", "upper"}}).text_case
+          == seventhslide::canvas::TextCase::Upper);
 }
 
 TEST_CASE("A deck stored as a mirror of another opens as its own", "[freeform][edit]")
@@ -1154,9 +1070,7 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
     design.titles = {title, title_indicator};
     th::use_design(in.outputs[0], design);
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Live indicator";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE_FALSE(doc.decks.empty());
     int indicator_slides = 0;
     for (const auto& slide : doc.decks[0].slides) {
@@ -1298,9 +1212,7 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     REQUIRE(built.outputs[0].layout.groups.front().is_title);
     REQUIRE(built.outputs[0].layout.groups.front().active_count == 0);
 
-    FreeformConvertOptions opts;
-    opts.name = "Fluid Fortress";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 1);
     const auto& deck = doc.decks[0];
     const auto& map = deck.line_to_slide;
@@ -1334,9 +1246,7 @@ TEST_CASE("document_from_build maps trailing master cues to the last slide", "[f
     in.song.title = "Two Outputs";
 
     const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Two Outputs";
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 2);
     for (const auto& deck : doc.decks) {
         INFO(deck.output_id);
