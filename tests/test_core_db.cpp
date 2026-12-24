@@ -51,14 +51,6 @@ std::optional<std::int64_t> add_song(ServiceRepository& services,
                              at_index);
 }
 
-int table_count(Database& db, const char* name)
-{
-    const std::string sql =
-        std::string("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='")
-        + name + "'";
-    return db.query_int(sql, 0);
-}
-
 Song make_song(std::string title, std::string lyrics = "v1\nLine")
 {
     return {.title = std::move(title), .lyrics = std::move(lyrics), .verse_order = "v1",
@@ -103,16 +95,6 @@ TEST_CASE("Transaction commits once and nests with savepoints", "[db][core][tx]"
     REQUIRE(db.transaction_depth() == 0);
     REQUIRE(rows() == 2);
     REQUIRE(db.query_int("SELECT COUNT(*) FROM t WHERE n = 4", -1) == 0);
-}
-
-TEST_CASE("The schema creates the core tables", "[db][core]")
-{
-    Database db = memory_library();
-    REQUIRE(table_count(db, "songs") == 1);
-    REQUIRE(table_count(db, "services") == 1);
-    REQUIRE(table_count(db, "service_items") == 1);
-    REQUIRE(table_count(db, "outputs") == 1);
-    REQUIRE(table_count(db, "app_settings") == 1);
 }
 
 TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")

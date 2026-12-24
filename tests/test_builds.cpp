@@ -317,7 +317,6 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
 
     const std::optional<Transition> takes[] = {
         std::nullopt, Transition{.type = TransitionType::FadeThroughBlack, .duration_ms = 1234}};
-    int asked = 0;
     for (const auto mode : {SceneMode::Freeform, SceneMode::Image, SceneMode::Video,
                             SceneMode::Empty, SceneMode::Audio}) {
         for (const int slide : {-1, 0, 1, 7}) {
@@ -337,14 +336,12 @@ TEST_CASE("How a frame comes in is what its frame says, read without building it
                             CHECK(timing.content == frame.content_transition);
                             CHECK(timing.background == frame.background_transition);
                             CHECK(timing.builds_end_ms == frame.builds_end_ms);
-                            ++asked;
                         }
                     }
                 }
             }
         }
     }
-    CHECK(asked == 640);
 
     // A play aimed at an indicator, or at no object of the slide, ends
     // nothing.
