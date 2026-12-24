@@ -12,25 +12,21 @@ BuildPreviewItem::BuildPreviewItem(QQuickItem* parent)
 {
 }
 
-QObject* BuildPreviewItem::animations() const
+SlideAnimationsSession* BuildPreviewItem::animations() const
 {
-    return animations_.data();
+    return animations_.get();
 }
 
-void BuildPreviewItem::setAnimations(QObject* animations)
+void BuildPreviewItem::setAnimations(SlideAnimationsSession* animations)
 {
-    auto* next = qobject_cast<SlideAnimationsSession*>(animations);
-    if (animations_ == next) {
+    if (!animations_.reset(animations)) {
         return;
     }
-    if (animations_ != nullptr) {
-        disconnect(animations_, &QObject::destroyed, this, nullptr);
-    }
-    animations_ = next;
-    view_->set_presenter(next != nullptr ? next->presenter() : nullptr);
-    if (next != nullptr) {
+    view_->set_presenter(animations != nullptr ? animations->presenter() : nullptr);
+    if (animations != nullptr) {
         // The presenter goes with its session; the view must not outlive it.
-        connect(next, &QObject::destroyed, this, [this] { view_->set_presenter(nullptr); });
+        animations_.keep(connect(animations, &QObject::destroyed, this,
+                                 [this] { setAnimations(nullptr); }));
     }
     emit animationsChanged();
 }

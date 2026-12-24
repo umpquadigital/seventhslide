@@ -1,8 +1,8 @@
 #pragma once
 
 // The object a QML item draws from, held weakly, and the connections the
-// item made to follow it: what SessionBoundItem's session and
-// ShowBoundItem's show each are to their items.
+// item made to follow it: what SessionBoundItem's session, ShowBoundItem's
+// show and BuildPreviewItem's animations each are to their items.
 //
 // Seam: Qt Core. GUI thread.
 
