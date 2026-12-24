@@ -5,7 +5,6 @@
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 
-#include <openssl/bn.h>
 #include <openssl/crypto.h>
 #include <openssl/pem.h>
 
@@ -21,9 +20,7 @@ Owned<EVP_PKEY> private_key(std::string_view seed)
     Owned<EVP_PKEY> key(EVP_PKEY_new_raw_private_key(
         EVP_PKEY_ED25519, nullptr, reinterpret_cast<const unsigned char*>(seed.data()),
         seed.size()));
-    if (!key) {
-        openssl::fail("The signing key could not be loaded");
-    }
+    openssl::check(key != nullptr, "The signing key could not be loaded");
     return key;
 }
 
@@ -32,9 +29,7 @@ Owned<EVP_PKEY> public_key_handle(std::string_view bytes)
     Owned<EVP_PKEY> key(EVP_PKEY_new_raw_public_key(
         EVP_PKEY_ED25519, nullptr, reinterpret_cast<const unsigned char*>(bytes.data()),
         bytes.size()));
-    if (!key) {
-        openssl::fail("The public key could not be loaded");
-    }
+    openssl::check(key != nullptr, "The public key could not be loaded");
     return key;
 }
 
@@ -198,30 +193,22 @@ std::string SigningKey::certificate_pem(std::string_view common_name) const
     // A random serial: two certificates from one key (a reinstall from the
     // same seed) are still told apart.
     const auto serial_bytes = random_bytes(16);
-    BIGNUM* serial = BN_bin2bn(reinterpret_cast<const unsigned char*>(serial_bytes.data()),
-                               static_cast<int>(serial_bytes.size()), nullptr);
-    if (serial == nullptr) {
-        openssl::fail("The certificate could not be made");
-    }
-    const bool numbered = BN_to_ASN1_INTEGER(serial, X509_get_serialNumber(cert.get())) != nullptr;
-    BN_free(serial);
-    if (!numbered) {
-        openssl::fail("The certificate could not be made");
-    }
+    const Owned<BIGNUM> serial(BN_bin2bn(reinterpret_cast<const unsigned char*>(serial_bytes.data()),
+                                         static_cast<int>(serial_bytes.size()), nullptr));
+    openssl::check(serial != nullptr, "The certificate could not be made");
+    openssl::check(BN_to_ASN1_INTEGER(serial.get(), X509_get_serialNumber(cert.get())) != nullptr,
+                   "The certificate could not be made");
 
     // From a day ago (another computer's clock may be behind) for a hundred
     // years: the certificate is never what stops two computers talking.
-    if (X509_gmtime_adj(X509_getm_notBefore(cert.get()), -24 * 60 * 60) == nullptr
-        || X509_time_adj_ex(X509_getm_notAfter(cert.get()), 100 * 365, 0, nullptr) == nullptr) {
-        openssl::fail("The certificate could not be made");
-    }
+    openssl::check(X509_gmtime_adj(X509_getm_notBefore(cert.get()), -24 * 60 * 60) != nullptr
+                       && X509_time_adj_ex(X509_getm_notAfter(cert.get()), 100 * 365, 0, nullptr) != nullptr,
+                   "The certificate could not be made");
 
     // Built apart and set as both names: OpenSSL 4 gives the certificate's own
     // subject name back only as const.
     Owned<X509_NAME> name(X509_NAME_new());
-    if (name == nullptr) {
-        openssl::fail("The certificate could not be made");
-    }
+    openssl::check(name != nullptr, "The certificate could not be made");
     openssl::check(X509_NAME_add_entry_by_txt(
                        name.get(), "CN", MBSTRING_UTF8,
                        reinterpret_cast<const unsigned char*>(common_name.data()),
