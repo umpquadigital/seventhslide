@@ -299,8 +299,7 @@ void check_converted_passage(const seventhslide::build::OutputRuntime& rt,
 }
 
 void audit_passages(const std::vector<Look>& audited,
-                    seventhslide::layout::ITextMeasurer& measurer,
-                    bool convert)
+                    seventhslide::layout::ITextMeasurer& measurer)
 {
     Totals fit;
     Totals converted;
@@ -331,9 +330,6 @@ void audit_passages(const std::vector<Look>& audited,
                 check_passage_fits(built.outputs[o], verses, in.bible.chapter,
                                    built.player.total_lines, numbers[o], measurer, fit);
             }
-            if (!convert) {
-                continue;
-            }
             const auto doc = seventhslide::scene::document_from_build(
                 built, in.outputs, measurer, {.name = "Passage"});
             for (std::size_t o = 0; o < built.outputs.size(); ++o) {
@@ -343,40 +339,23 @@ void audit_passages(const std::vector<Look>& audited,
     }
     CHECK(fit.slides > 0);
     WARN(fit.slides << " slides; one word taller than its box on " << fit.too_tall);
-    if (convert) {
-        CHECK(converted.slides > 0);
-    }
+    CHECK(converted.slides > 0);
 }
 
 }  // namespace
 
-TEST_CASE("Passages paint inside their box, with every word", "[bible][fit]")
+TEST_CASE("Passages paint inside their box with every word, and the same saved as Freeform",
+          "[bible][fit][freeform][convert]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    audit_passages(everyday_looks(), measurer, false);
+    audit_passages(everyday_looks(), measurer);
 }
 
-TEST_CASE("Passages paint inside their box with real fonts in every look",
-          "[.audit][bible][fit]")
+TEST_CASE("Passages paint inside their box and the same saved as Freeform, with real fonts in every look",
+          "[.audit][bible][fit][freeform][convert]")
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
-    audit_passages(looks(), measurer, false);
-}
-
-TEST_CASE("A passage saved as Freeform paints as it did on its output",
-          "[bible][freeform][convert]")
-{
-    seventhslide::layout::ApproxTextMeasurer measurer;
-    audit_passages(everyday_looks(), measurer, true);
-}
-
-TEST_CASE("A passage saved as Freeform paints as it did, with real fonts in every look",
-          "[.audit][bible][freeform][convert]")
-{
-    seventhslide::test::ensure_qt_application();
-    seventhslide::test::ShippedFonts fonts;
-    seventhslide::layout::QtTextMeasurer measurer(fonts);
-    audit_passages(looks(), measurer, true);
+    audit_passages(looks(), measurer);
 }
