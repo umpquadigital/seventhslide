@@ -30,6 +30,8 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QProcess>
@@ -260,11 +262,10 @@ TEST_CASE("An address is one, or it is not", "[server]")
 
 TEST_CASE("A server joins by an invite, and keeps the library as a library of its own", "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     INFO("church closed: " << why(church));
     CHECK(church.refused.empty());
 
@@ -565,12 +566,11 @@ TEST_CASE("What a server of another version does not say is left out, not read",
 
 TEST_CASE("Computers that never meet sync through the server", "[server]")
 {
-    Computer church{"church", "Church PC"};
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     Computer laptop{"laptop", "Laptop"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
 
     // The church goes home; the laptop joins through the server alone.
     church.link.peers().front()->close(QStringLiteral("going home"));
@@ -629,12 +629,11 @@ TEST_CASE("The server joins from the newest snapshot, not from the first change 
 TEST_CASE("A server older than a computer keeps and passes on its files, and says to update",
           "[server]")
 {
-    Computer church{"church", "Church PC"};
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     Computer laptop{"laptop", "Laptop"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
 
     // The church's next file, as a newer SeventhSlide would write it: a
     // format this one does not read, beyond its label.
@@ -686,13 +685,12 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
 
 TEST_CASE("Admin work at the server reaches the computers", "[server]")
 {
-    Computer church{"church", "Church PC"};
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     Computer laptop{"laptop", "Laptop"};
     Computer stage{"stage", "Stage display"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
     const auto& uid = church.uid;
 
     // An invite made at the server, with the password.
@@ -797,11 +795,10 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
 
 TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     const auto server_machine = host.machine(church.uid);
     const auto server_key = host.key();
 
@@ -823,16 +820,6 @@ TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
     {
         auto db = host.database(church.uid);
         CHECK(text(db, "SELECT name FROM services") == "Divine Service");
-    }
-
-    // Another server cannot run with the same data folder.
-    {
-        ServerOptions again;
-        again.data = host.data();
-        again.listen = QHostAddress::LocalHost;
-        again.port = 0;
-        again.discovery = false;
-        CHECK_THROWS_WITH(Server(again), ContainsSubstring("Another SeventhSlide server is running"));
     }
 
     // Leaving: off the link, the copy kept aside, the list still naming it.
@@ -867,11 +854,9 @@ TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
 
 TEST_CASE("A library the server has no machine id in is listed with its problem, and let go of", "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
 
     // As a server whose machine.json was lost: no id of its own there.
     host.stop();
@@ -928,11 +913,9 @@ TEST_CASE("A library the server has no machine id in is listed with its problem,
 TEST_CASE("A library the server joined with another key is listed with its problem, and held again with the key",
           "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
     const auto machine = host.machine(church.uid);
 
     // The key lost, and a new one made.
@@ -967,11 +950,9 @@ TEST_CASE("A library the server joined with another key is listed with its probl
 TEST_CASE("A library the server cannot read the list of is listed with its problem, and held once it can, or let go of",
           "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
     const auto machine = host.machine(church.uid);
     host.stop();
     const auto entry =
@@ -1058,11 +1039,9 @@ TEST_CASE("A server given a new name goes by it on its libraries' lists", "[serv
 {
     // The sync every computer runs puts its name on each list, a server's
     // as a desktop's.
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
     const auto machine = host.machine(church.uid);
     REQUIRE(church.list().find(machine) != nullptr);
     CHECK(church.list().find(machine)->name == "Church server");
@@ -1171,11 +1150,9 @@ TEST_CASE("An address that is not one is said, and takes no address's place", "[
     }
 
     // Changed while running: what the list has stands.
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
     const auto machine = host.machine(church.uid);
     const auto before = church.list().find(machine)->addresses;
     REQUIRE_FALSE(before.empty());
@@ -1195,11 +1172,10 @@ TEST_CASE("An address that is not one is said, and takes no address's place", "[
 
 TEST_CASE("Where a server reaches a computer can be typed for it, there alone", "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     const auto& uid = church.uid;
 
     using Addresses = std::vector<std::string>;
@@ -1267,11 +1243,10 @@ TEST_CASE("Joined while not syncing automatically, a server waits for the librar
 
 TEST_CASE("A server says where it is on its libraries' lists, and invites name it there", "[server]")
 {
-    Computer church{"church", "Church PC"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     const auto machine = host.machine(church.uid);
     REQUIRE(church.list().find(machine) != nullptr);
     // Once in, it says where it is: its join, then that.

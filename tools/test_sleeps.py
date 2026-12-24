@@ -65,6 +65,9 @@ ALLOWED = {
     "bench_hot_paths.cpp": (7025, 0, "run by hand: seven seconds of rounds, the slowest timed"),
     "bench_presenter_view.cpp": (2000, 0, "run by hand: two seconds of windows left alone"),
     "link_test_helpers.hpp": (50, 0, "a file a virus scanner holds open on Windows, tried again"),
+    "server_test_helpers.hpp": (500, 0, "the settles of a church and the server that keeps "
+                                         "its library, as they are made (settle_all, 250 ms "
+                                         "each)"),
     "shutdown_watchdog.cpp": (0, 1, "the watchdog's wait for a test program that does not end"),
     "signage_machine_test_helpers.hpp": (500, 0, "the settles of the server and the church's computer "
                                                  "as a machine joins (settle_all, 250 ms each)"),
@@ -113,9 +116,9 @@ ALLOWED = {
                                          "spaced over a connection's time, a socket and a thumbnail "
                                          "kept past it, a request held while another arrives, and "
                                          "one not drawn before its time"),
-    "test_server.cpp": (17850, 0, "a starting server polled, and a pause that must not come, and the "
+    "test_server.cpp": (11850, 0, "a starting server polled, and a pause that must not come, and the "
                                   "settles of its computers' links (settle, settle_all: 250 ms each)"),
-    "test_server_config.cpp": (1750, 0, "the settles of its computers' links (settle, settle_all: "
+    "test_server_config.cpp": (1250, 0, "the settles of its computers' links (settle, settle_all: "
                                         "250 ms each)"),
     "test_session_facade.cpp": (300, 0, "time passing before a take, so its new interval is told "
                                         "from the one it replaced"),
