@@ -719,7 +719,7 @@ QtObject {
     function verseCodeAt(index) {
         if (index < 0 || index >= state.verses.length)
             return ""
-        return SongText.baseVerseCode(SongText.labelToCode(state.verses[index].label)).toUpperCase()
+        return SongText.labelToCode(state.verses[index].label).toUpperCase()
     }
 
     function beginVerseOrderDrag(index) {
@@ -897,12 +897,11 @@ QtObject {
 
     function addVerse() {
         state.commitDraft()
-        const n = SongText.nextFreeVerseNumber(state.verses, "Verse", 1, -1)
-        if (n < 0) {
+        const label = SongText.nextFreeVerseLabel(state.verses, "Verse")
+        if (!label.length) {
             state.error.report(SongText.verseNumbersTaken("Verse"))
             return
         }
-        const label = SongText.makeVerseLabel("Verse", n)
         state.verses = state.verses.concat([{ label: label, content: "" }])
         state.selectedVerse = state.verses.length - 1
         state.draftContent = ""
@@ -922,12 +921,12 @@ QtObject {
         state.commitDraft()
         const from = state.selectedVerse
         const type = SongText.verseTypeName(state.verses[from].label)
-        const n = SongText.nextFreeVerseNumber(state.verses, type, 1, -1)
-        if (n < 0) {
+        const label = SongText.nextFreeVerseLabel(state.verses, type)
+        if (!label.length) {
             state.error.report(SongText.verseNumbersTaken(type))
             return
         }
-        const copy = { label: SongText.makeVerseLabel(type, n), content: state.verses[from].content }
+        const copy = { label: label, content: state.verses[from].content }
         const next = state.verses.slice()
         next.splice(from + 1, 0, copy)
         state.verses = next

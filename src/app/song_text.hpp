@@ -46,8 +46,6 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString lyrics(const QVariantList& verses);
     /// ``Verse:1a`` -> ``v1``; unknown labels -> ``misc``.
     Q_INVOKABLE [[nodiscard]] static QString labelToCode(const QString& label);
-    /// ``v1a`` / ``V1A`` -> ``v1``; any other code comes back unchanged.
-    Q_INVOKABLE [[nodiscard]] static QString baseVerseCode(const QString& code);
     /// ``T1`` / ``t1a``: a title chip. Case does not matter.
     Q_INVOKABLE [[nodiscard]] static bool isTitleCode(const QString& code);
     /// ``TH1``: a theme chip. Case does not matter.
@@ -64,14 +62,10 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString verseTypeName(const QString& label);
     /// ``label``'s verse number, 1..99.
     Q_INVOKABLE [[nodiscard]] static int verseNumber(const QString& label);
-    /// ``Type:N``, the number clamped to 1..99.
-    Q_INVOKABLE [[nodiscard]] static QString makeVerseLabel(const QString& type, int number);
-    /// The first ``type`` number from ``preferred`` up that no other verse
-    /// uses; -1 when all 99 are taken.
-    Q_INVOKABLE [[nodiscard]] static int nextFreeVerseNumber(const QVariantList& verses,
-                                                             const QString& type,
-                                                             int preferred,
-                                                             int except = -1);
+    /// The label of a new ``type`` verse beside ``verses``: the lowest number
+    /// none of them uses. "" when every one is taken (``verseNumbersTaken``).
+    Q_INVOKABLE [[nodiscard]] static QString nextFreeVerseLabel(const QVariantList& verses,
+                                                                const QString& type);
     /// Why no verse of ``type`` can be added: each number it may take is used.
     Q_INVOKABLE [[nodiscard]] static QString verseNumbersTaken(const QString& type);
     /// Verse ``index`` of ``verses`` made ``type`` ``number`` (clamped to

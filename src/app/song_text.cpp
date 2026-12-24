@@ -37,11 +37,10 @@ std::string lower_utf8(const QString& s)
     return out;
 }
 
-/// The verse of ``verses`` that is ``type`` ``number``, ``except`` skipped;
-/// -1 for none.
-[[nodiscard]] int find_verse(const QVariantList& verses, const QString& type, int number, int except)
+/// ``Type:N`` (parse::make_verse_label).
+[[nodiscard]] QString make_label(const QString& type, int number)
 {
-    return parse::find_verse_label(verse_labels(verses), type.toStdString(), number, except);
+    return QString::fromStdString(parse::make_verse_label(type.toStdString(), number));
 }
 
 }  // namespace
@@ -121,13 +120,6 @@ QString SongText::labelToCode(const QString& label)
     return QString::fromUtf8(parse::label_to_code(label.toStdString()));
 }
 
-QString SongText::baseVerseCode(const QString& code)
-{
-    const auto lower = lower_utf8(code);
-    const auto base = parse::base_verse_code(lower);
-    return base == lower ? code : QString::fromUtf8(base);
-}
-
 bool SongText::isTitleCode(const QString& code)
 {
     return parse::is_title_code(lower_utf8(code));
@@ -158,18 +150,10 @@ int SongText::verseNumber(const QString& label)
     return parse::verse_number(label.toStdString());
 }
 
-QString SongText::makeVerseLabel(const QString& type, int number)
+QString SongText::nextFreeVerseLabel(const QVariantList& verses, const QString& type)
 {
-    return QString::fromStdString(parse::make_verse_label(type.toStdString(), number));
-}
-
-int SongText::nextFreeVerseNumber(const QVariantList& verses,
-                                  const QString& type,
-                                  int preferred,
-                                  int except)
-{
-    return parse::next_free_verse_number(verse_labels(verses), type.toStdString(), preferred,
-                                         except);
+    const int n = parse::next_free_verse_number(verse_labels(verses), type.toStdString(), 1);
+    return n < 0 ? QString() : make_label(type, n);
 }
 
 QString SongText::verseNumbersTaken(const QString& type)
@@ -187,28 +171,24 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
     if (index < 0 || index >= verses.size()) {
         return unchanged;
     }
-    const auto label_at = [&](qsizetype i) {
-        return verses.at(i).toMap().value(QStringLiteral("label")).toString();
-    };
-    const auto code_of = [](const QString& label) {
-        return baseVerseCode(labelToCode(label)).toUpper();
-    };
+    const auto labels = verse_labels(verses);
+    const auto code_of = [](const QString& label) { return labelToCode(label).toUpper(); };
     const QString new_type = verseTypeName(type);
     int n = std::clamp(number, 1, parse::k_max_verse_number);
-    const QString old_label = label_at(index);
+    const QString old_label = verses.at(index).toMap().value(QStringLiteral("label")).toString();
     const QString old_type = verseTypeName(old_label);
     const int old_number = verseNumber(old_label);
     const QString old_code = code_of(old_label);
-    const int other = find_verse(verses, new_type, n, index);
+    const int other = parse::find_verse_label(labels, new_type.toStdString(), n, index);
     const bool swap = other >= 0 && old_type.compare(new_type, Qt::CaseInsensitive) == 0;
     if (other >= 0 && !swap) {
-        n = nextFreeVerseNumber(verses, new_type, n, index);
+        n = parse::next_free_verse_number(labels, new_type.toStdString(), n, index);
         if (n < 0) {
             return {{QStringLiteral("changed"), false},
                     {QStringLiteral("error"), verseNumbersTaken(new_type)}};
         }
     }
-    const QString new_label = makeVerseLabel(new_type, n);
+    const QString new_label = make_label(new_type, n);
     if (!swap && new_label.compare(old_label, Qt::CaseInsensitive) == 0) {
         return unchanged;
     }
@@ -220,7 +200,7 @@ QVariantMap SongText::renumberVerse(const QVariantList& verses,
     };
     relabel(index, new_label);
     if (swap) {
-        relabel(other, makeVerseLabel(old_type, old_number));
+        relabel(other, make_label(old_type, old_number));
     }
     // The order's codes follow: the verse's old code becomes its new one,
     // and with a swap the other way round too.
