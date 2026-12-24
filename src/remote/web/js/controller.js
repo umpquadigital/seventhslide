@@ -5,37 +5,17 @@
 // Preview shows its Preview beside it (preview.js).
 
 import { $, clock, setPlayButton } from './dom.js';
-import {
-  advanceFor, cursor, focusedEntry, focusedStackId, isAdvancing, stackTabsShown, state,
-} from './state.js';
+import { advanceFor, focusedEntry, focusedStackId, stackTabsShown, state } from './state.js';
 import { send } from './connection.js';
 import { renderStackTabs } from './stacks.js';
 import { wireMenu } from './menus.js';
 import { makeWell } from './well.js';
-import { followPreview, previewKeydown, renderPreview, resetPreviewFollow } from './preview.js';
+import { preview, previewKeydown, renderPreview } from './preview.js';
 
 let seekHeld = false;
 
 /* What is live: the Program's well. */
-const program = makeWell({
-  box: $('u_lines'),
-  side: 'program',
-  sections: () => ({
-    shown: state.program, lines: state.programLines, images: state.programImages,
-  }),
-  cursor,
-  // Shown at once; the server's answer confirms it, or a refusal drops it.
-  ask: (line) => { state.pendingCursor = line; },
-  advancing: () => isAdvancing(focusedStackId()),
-});
-
-function toggleBlank() {
-  send('show.blank');
-}
-
-function toggleFreeze() {
-  send('show.freeze');
-}
+const program = makeWell($('u_lines'), 'program');
 
 /* Shift+B / Shift+F: this device's stack, on every output. Whether anything
    is live on it is the server's to say (it refuses, and says why, when
@@ -55,7 +35,7 @@ function toggleStackFreeze() {
 /* A snapshot redraws everything: place the views again, without animating. */
 export function resetFollow() {
   program.resetFollow();
-  resetPreviewFollow();
+  preview.resetFollow();
 }
 
 export function renderLive() {
@@ -119,17 +99,15 @@ function step(dir) {
   const { step: at, stepCount } = state.program;
   // A build step on the slide: the line stays, so there is nothing to guess.
   const stepping = dir > 0 ? at + 1 < stepCount : at > 0;
-  if (program.mode() === 'lines' && !stepping) {
+  const guess = program.mode() === 'lines' && !stepping;
+  if (guess) {
     const to = program.target(dir);
     if (to < 0) return;
-    state.pendingCursor = to;
-    program.navigated();
-    send(dir > 0 ? 'slide.next' : 'slide.previous');
-    program.render();
-    return;
+    state.asked.program = to;
   }
   program.navigated();
   send(dir > 0 ? 'slide.next' : 'slide.previous');
+  if (guess) program.render();
 }
 
 /* The controller's keys: next and previous (what is live), Blank and Freeze
@@ -149,10 +127,10 @@ export function controllerKeydown(e) {
     else $('btnPrev').click();
   } else if (key === 'b') {
     if (e.shiftKey) toggleStackBlank();
-    else toggleBlank();
+    else send('show.blank');
   } else if (key === 'f') {
     if (e.shiftKey) toggleStackFreeze();
-    else toggleFreeze();
+    else send('show.freeze');
   } else if (e.key === 'Escape' && e.shiftKey) {
     send('show.clearBlankFreeze');
   }
@@ -161,8 +139,8 @@ export function controllerKeydown(e) {
 export function wireController() {
   $('btnNext').onclick = () => step(+1);
   $('btnPrev').onclick = () => step(-1);
-  for (const id of BLANK_BUTTONS) $(id).onclick = toggleBlank;
-  for (const id of FREEZE_BUTTONS) $(id).onclick = toggleFreeze;
+  for (const id of BLANK_BUTTONS) $(id).onclick = () => send('show.blank');
+  for (const id of FREEZE_BUTTONS) $(id).onclick = () => send('show.freeze');
   $('btnWebBack').onclick = () => send('webPage.back');
   $('btnWebReload').onclick = () => send('webPage.reload');
   $('btnVideoPlay').onclick = () =>
@@ -209,11 +187,9 @@ export function wireController() {
     if (advanceFor(stack)) send('stack.setAutoAdvance', { stack, loop: e.target.checked });
   };
   $('autoScroll').onchange = (e) => {
-    state.autoScroll = e.target.checked;
-    if (state.autoScroll) {
-      program.followCurrent(true);
-      followPreview();
-    }
+    if (!e.target.checked) return;
+    program.followCurrent(true);
+    preview.followCurrent(true);
   };
 
   // The Stacks section shows while the strip does.
