@@ -1,14 +1,13 @@
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // One of an output's theme choices in a theme map: a tile with the theme's
 // thumbnail (an empty frame for Inherit, or faded, the theme it inherits when
 // the map knows it), what it is (Text, Background) and its name; clicking
-// opens the picker. Shared by the song editor's and the
-// service settings' theme maps, which each hand it their ThemeMapEditor and
-// one of its slots. The caller gives it a width; two sit side by side.
-Rectangle {
+// opens the picker. Shared by the song editor's and the service settings'
+// theme maps, which each hand it their ThemeMapEditor and one of its slots.
+// Two sit side by side.
+PickTile {
     id: slot
     required property ThemeMapEditor map
     /// One of ``map.slotGroups``' slots: {category, field, kind, label}.
@@ -27,12 +26,14 @@ Rectangle {
                                                              slot.pick.category, slot.pick.field,
                                                              slot.selectedId)
                                       : slot.selectedId
-    readonly property string displayName: slot.map.displayName(slot.outputName, slot.kind,
-                                                               slot.shownId)
+    /// Its row in the library, by its id: a theme named "Unknown" is known.
+    /// Null for one deleted since, or none.
+    readonly property var theme: slot.map.themeRow(slot.outputName, slot.kind, slot.shownId)
+    readonly property bool isUnknown: slot.shownId.length > 0 && !slot.theme
+    readonly property string displayName: slot.theme ? String(slot.theme.name || slot.shownId)
+                                                     : qsTr("Unknown")
     readonly property string thumbUrl: slot.map.thumbUrl(slot.outputName, slot.kind,
                                                          slot.shownId)
-    readonly property bool isUnknown: slot.shownId.length > 0
-                                      && !slot.map.themeKnown(slot.outputName, slot.kind, slot.shownId)
     /// The inherit choice's name ("Previous"), or "" for a theme of its own.
     readonly property string choiceName: slot.isInherit
                                          ? String(slot.inheritChoice.slotName || "") : ""
@@ -44,7 +45,7 @@ Rectangle {
     /// line to itself.
     readonly property string labelText: {
         const label = String(slot.pick.label || "")
-        if (!slot.isInherit || slot.isOutputDefault || !slot.shownId.length || !slot.choiceName.length)
+        if (!slot.isInherit || slot.isOutputDefault || !slot.shownId.length)
             return label
         return label.length ? qsTr("%1 · %2").arg(label).arg(slot.choiceName) : slot.choiceName
     }
@@ -52,81 +53,29 @@ Rectangle {
     /// theme is not known or is the output's own.
     readonly property string nameText: slot.isInherit && (slot.isOutputDefault || !slot.shownId.length)
                                        ? slot.choiceName : slot.displayName
-    readonly property int thumbW: 68
-    readonly property int thumbH: 38
 
     implicitWidth: 200
-    implicitHeight: slot.thumbH + 12
-    radius: Style.radiusSmall
-    color: Style.fieldFace
-    border.color: slotHover.containsMouse ? Style.controlEdgeHover : Style.controlEdge
+    label: slot.labelText
+    name: slot.nameText
+    nameInk: slot.isInherit ? Style.textSoft : Style.textBright
+    onClicked: slot.map.openPicker(slot.outputId, slot.outputName, slot.pick)
 
-    RowLayout {
+    Image {
         anchors.fill: parent
-        anchors.leftMargin: 6
-        anchors.rightMargin: 10
-        spacing: 10
-
-        Rectangle {
-            Layout.preferredWidth: slot.thumbW
-            Layout.preferredHeight: slot.thumbH
-            radius: 2
-            color: Style.thumbWellDark
-            border.color: Style.controlEdge
-            clip: true
-
-            Image {
-                anchors.fill: parent
-                anchors.margins: 1
-                visible: slot.shownId.length > 0 && !slot.isUnknown
-                // An inherited theme is not the slot's own.
-                opacity: slot.isInherit ? Style.inheritedOpacity : 1
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize: Qt.size(slot.thumbW * 2, slot.thumbH * 2)
-                source: slot.thumbUrl
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: slot.isUnknown
-                text: "?"
-                color: Style.textCaption
-                font.pixelSize: Style.fontBody
-            }
-        }
-        Column {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 1
-            Text {
-                width: parent.width
-                text: slot.labelText
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-                elide: Text.ElideRight
-            }
-            Text {
-                width: parent.width
-                text: slot.nameText
-                color: slot.isInherit ? Style.textSoft : Style.textBright
-                font.pixelSize: Style.fontBody
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-        }
-        Image {
-            Layout.preferredWidth: 10
-            Layout.preferredHeight: 10
-            source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-            sourceSize: Qt.size(10, 10)
-        }
+        anchors.margins: 1
+        visible: slot.shownId.length > 0 && !slot.isUnknown
+        // An inherited theme is not the slot's own.
+        opacity: slot.isInherit ? Style.inheritedOpacity : 1
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        sourceSize: Qt.size(slot.thumbW * 2, slot.thumbH * 2)
+        source: slot.thumbUrl
     }
-
-    MouseArea {
-        id: slotHover
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: slot.map.openPicker(slot.outputId, slot.outputName, slot.pick)
+    Text {
+        anchors.centerIn: parent
+        visible: slot.isUnknown
+        text: "?"
+        color: Style.textCaption
+        font.pixelSize: Style.fontBody
     }
 }

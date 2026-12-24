@@ -141,6 +141,7 @@ qt_add_qml_module(seventhslide_ui
         controls/SettingRow.qml
         controls/IconToggleRow.qml
         controls/IconToolButton.qml
+        dialogs/PickTile.qml
         dialogs/ThemeSlot.qml
         dialogs/ScreenThemeSlots.qml
         controls/SectionTitle.qml

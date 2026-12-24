@@ -23,13 +23,13 @@ QtObject {
     /// The map being edited. The owner loads it and reads it back to save.
     property var themeMap: ({})
     /// What a slot can take in place of a theme of its own, first the one an
-    /// unset slot means: each ``{id, slotName, caption, label, icon, previous,
+    /// unset slot means (its id ""): each ``{id, slotName, caption, label, icon, previous,
     /// outputDefault}``, with the id stored for it, what a slot shows ("Previous", "Output
     /// Default"), the picker tile's name, the words in its frame or the glyph
     /// drawn there in their place (an ``Icons`` name), and whether it takes
     /// ``previousMap``'s theme (``previous``) or the output's own
     /// (``outputDefault``).
-    property var inheritChoices: [{ id: "", slotName: "", caption: "", label: "", previous: false }]
+    required property var inheritChoices
     /// What a slot that takes the previous theme takes, a map of this shape
     /// (the song editor's change before the selected one).
     property var previousMap: ({})
@@ -64,8 +64,7 @@ QtObject {
     /// for a theme.
     function inheritChoice(themeId) {
         const id = String(themeId || "")
-        return editor.inheritChoices.find(c => String(c.id || "") === id)
-                || (id.length ? null : editor.inheritChoices[0] || null)
+        return editor.inheritChoices.find(c => String(c.id || "") === id) || null
     }
 
     /// The theme ``outputId``'s slot takes through its inherit choice
@@ -92,22 +91,6 @@ QtObject {
             return null
         const row = editor.show.themes.themeRow(outputName, kind, id)
         return row && row.id !== undefined ? row : null
-    }
-
-    /// Whether theme ``themeId`` is in the ``kind`` library, by its id: a
-    /// theme whose name is "Unknown" is one.
-    function themeKnown(outputName, kind, themeId) {
-        return editor.themeRow(outputName, kind, themeId) !== null
-    }
-
-    /// The name of theme ``themeId`` in the ``kind`` library ("Inherit" for
-    /// none); "Unknown" when it no longer exists.
-    function displayName(outputName, kind, themeId) {
-        const id = String(themeId || "")
-        if (!id.length)
-            return qsTr("Inherit")
-        const row = editor.themeRow(outputName, kind, id)
-        return row ? String(row.name || id) : qsTr("Unknown")
     }
 
     function thumbUrl(outputName, kind, themeId) {
