@@ -191,12 +191,10 @@ bool MachineDestinations::target_taken(const render::Destination& d) const
 void MachineDestinations::refreshDisplays()
 {
     QVariantList rows;
-    if (!machine_.isEmpty()) {
-        for (const auto& screen : machines_.hardware(machine_.toStdString()).displays) {
-            rows.push_back(QVariantMap{{QStringLiteral("key"), q(screen.key)},
-                                       {QStringLiteral("name"), q(screen.label)},
-                                       {QStringLiteral("label"), q(screen.label)}});
-        }
+    for (const auto& screen : machines_.hardware(machine_.toStdString()).displays) {
+        rows.push_back(QVariantMap{{QStringLiteral("key"), q(screen.key)},
+                                   {QStringLiteral("name"), q(screen.label)},
+                                   {QStringLiteral("label"), q(screen.label)}});
     }
     displays_.set_displays(rows);
 }
@@ -382,8 +380,7 @@ QString MachineDestinations::setName(const QString& dest_id, const QString& name
 
 QVariantList MachineDestinations::types() const
 {
-    const auto hardware =
-        machine_.isEmpty() ? model::MachineHardware{} : machines_.hardware(machine_.toStdString());
+    const auto hardware = machines_.hardware(machine_.toStdString());
     QVariantList out;
     for (const auto kind : k_destination_menu_kinds) {
         const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam;
@@ -673,9 +670,6 @@ QString MachineDestinations::setBmdMode(const QString& dest_id, const QString& m
 QVariantList MachineDestinations::blackmagicDevices() const
 {
     QVariantList out;
-    if (machine_.isEmpty()) {
-        return out;
-    }
     for (const auto& deck : machines_.hardware(machine_.toStdString()).decklink) {
         out.push_back(QVariantMap{{QStringLiteral("key"), q(deck.id)},
                                   {QStringLiteral("name"), q(deck.label)},
@@ -693,7 +687,7 @@ QVariantList MachineDestinations::blackmagicModes(const QString& /*device_id*/) 
 
 QVariantMap MachineDestinations::refreshBmdRuntime()
 {
-    const auto decks = machine_.isEmpty() ? 0 : machines_.hardware(machine_.toStdString()).decklink.size();
+    const auto decks = machines_.hardware(machine_.toStdString()).decklink.size();
     return {{QStringLiteral("available"), decks > 0},
             {QStringLiteral("installed"), decks > 0},
             {QStringLiteral("message"), decks > 0 ? QString() : tr("The machine has no DeckLink device.")}};
