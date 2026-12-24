@@ -442,35 +442,6 @@ TEST_CASE("cue verse type round-trips and insert inherits", "[freeform][document
 
 namespace {
 
-/// Verse 3 twice running, two lines a slide: c3 starts the repeat.
-[[nodiscard]] Document repeated_verse()
-{
-    const auto cue = [](const char* id, const char* text, bool starts = false) {
-        nlohmann::json j = {{"id", id}, {"text", text}, {"verse_type", "Verse"}, {"verse_number", 3}};
-        if (starts) {
-            j["section_start"] = true;
-        }
-        return j;
-    };
-    auto doc = Document::from_json({
-        {"schema", "seventhslide.freeform"},
-        {"schema_version", seventhslide::freeform::k_schema_version},
-        {"name", "Repeat"},
-        {"line_control", true},
-        {"next_id", 100},
-        {"cues", {cue("c1", "one"), cue("c2", "two"), cue("c3", "one", true), cue("c4", "two")}},
-        {"decks",
-         {{{"output", "out-main"},
-           {"canvas", {{"width", 1920}, {"height", 1080}}},
-           {"line_to_slide", {0, 0, 1, 1}},
-           {"slides",
-            {{{"id", "s1"}, {"objects", nlohmann::json::array()}},
-             {{"id", "s2"}, {"objects", nlohmann::json::array()}}}}}}},
-    });
-    normalize(doc);
-    return doc;
-}
-
 [[nodiscard]] std::vector<int> sections_of(const Document& doc)
 {
     return seventhslide::freeform::cue_sections(doc.cues).cue_section;
@@ -506,6 +477,15 @@ namespace {
            {"line_to_slide", line_to_slide},
            {"slides", slides}}}},
     });
+    normalize(doc);
+    return doc;
+}
+
+/// Verse 3 twice running, two lines a slide: c3 starts the repeat.
+[[nodiscard]] Document repeated_verse()
+{
+    auto doc = labelled({{"Verse", 3}, {"Verse", 3}, {"Verse", 3}, {"Verse", 3}}, {0, 0, 1, 1});
+    REQUIRE(seventhslide::freeform::set_cue_section_start(doc, 2, true));
     normalize(doc);
     return doc;
 }
