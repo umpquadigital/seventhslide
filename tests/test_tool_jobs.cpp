@@ -11,6 +11,7 @@
 #include "tools_controller.hpp"
 
 #include <QCoreApplication>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <seventhslide/platform/tools.hpp>
@@ -351,6 +352,29 @@ TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
     REQUIRE(QTest::qWaitFor([&tools] { return !tools.probing(); }, seventhslide::test::k_tool_wait_ms));
     CHECK(tools.found()[2].version == "2025.01.15");
     CHECK(tools.found()[2].error.empty());
+}
+
+TEST_CASE("A version still being read when the search changes answers for no tool", "[tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    write_script(tmp.path / "bin" / "yt-dlp", "echo 2025.01.15\n");
+    ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
+                      .platform_id = seventhslide::test::tool_platform()};
+
+    ToolsController tools{search};
+    tools.refresh();
+    REQUIRE(tools.probing());
+    tools.set_search(search);
+    // toolsChanged follows each change of the jobs; an answer would add one.
+    const QSignalSpy jobs_changed(&tools.jobs(), &ToolJobs::changed);
+    const QSignalSpy tools_changed(&tools, &ToolsController::toolsChanged);
+    REQUIRE(QTest::qWaitFor([&tools] { return !tools.jobs().busy(); },
+                            seventhslide::test::k_tool_wait_ms));
+    CHECK_FALSE(tools.refreshed());
+    CHECK(tools.found().empty());
+    CHECK(jobs_changed.size() > 0);
+    CHECK(tools_changed.size() == jobs_changed.size());
 }
 
 TEST_CASE("A tool that is there but will not run is found, with its error", "[tools]")
