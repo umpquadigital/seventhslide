@@ -118,9 +118,12 @@ ModalWindow {
                 }
                 SettingRow {
                     label: qsTr("Time zone")
-                    TimeZoneField {
+                    SearchOptionField {
                         objectName: "programTimeZoneField"
-                        zones: root.programs ? root.programs.timeZones : []
+                        searchName: qsTr("Search time zones")
+                        noMatchText: qsTr("No time zones match")
+                        options: (root.programs ? root.programs.timeZones : []).map(
+                                     zone => ({ value: zone, label: zone.replace(/_/g, " ") }))
                         value: root.draftZone
                         onPicked: function (zone) { root.draftZone = zone }
                     }

@@ -212,6 +212,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/RibbonShapes.qml
         editors/slide/RibbonAnimations.qml
         editors/slide/RibbonDropdown.qml
+        editors/slide/FontField.qml
         editors/slide/RibbonSwatch.qml
         controls/AppMenu.qml
         controls/ChecklistField.qml
@@ -255,7 +256,7 @@ qt_add_qml_module(seventhslide_ui
         operator/MixerStrip.qml
         operator/VerticalFader.qml
         controls/OptionField.qml
-        controls/TimeZoneField.qml
+        controls/SearchOptionField.qml
         controls/PickRow.qml
         controls/ArrivalMark.qml
         controls/PicturePlaceholder.qml

@@ -18,7 +18,9 @@ import SeventhSlide
 // A menu taller than ``maxHeight`` (by default, the window less a margin),
 // or than the room on the side of the anchor it opens on, scrolls.
 // ``keepAnchorClear`` keeps it off its anchor even when it would fit the
-// window over it: a field's menu, which would hide what it narrows.
+// window over it: a field's menu, which would hide what it narrows. One whose
+// rows come and go as it is searched gives ``itemsTallest``, and stays on the
+// side that has room for that.
 //
 // Over a modal, Up, Down, Home and End move the keys among the rows that can
 // be picked, however they are nested, and Space, Return or Enter picks the one
@@ -29,6 +31,9 @@ Popup {
     default property alias items: column.data
     property Item anchorItem: null
     property Item opener: anchorItem
+    /// What holds the text input of a field that searches this menu: the keys
+    /// are there while it is open, not in the menu.
+    property Item typedIn: null
     property bool alignRight: false
     /// Never over the anchor: on the roomier side, scrolling there if need be.
     property bool keepAnchorClear: false
@@ -36,19 +41,24 @@ Popup {
     property real minWidth: 196
     /// Never taller than this; the items scroll past it.
     property real maxHeight: Overlay.overlay ? Overlay.overlay.height - 8 : 100000
+    /// The tallest the items get while it is open; 0 for as they stand.
+    property real itemsTallest: 0
+    /// ``place`` put it over its anchor, not under it.
+    property bool _above: false
+    /// The room there for the items.
+    readonly property real itemsRoom: Math.min(menu.maxHeight, menu._room) - menu.topPadding - menu.bottomPadding
     /// How many stand side by side: an icon grid's buttons; one, for rows.
     property int columns: 1
     /// The room on the side of the anchor ``place`` chose.
     property real _room: 100000
-    readonly property real _limit: Math.min(menu.maxHeight, menu._room)
 
     parent: Overlay.overlay
     padding: 4
     modal: false
     dim: false
-    // Holds the keyboard while open, so Escape closes the menu and not the
-    // window under it; focus goes back where it was on close.
-    focus: true
+    // Holds the keyboard while open (unless ``typedIn`` does), so Escape closes
+    // the menu and not the window under it; focus goes back where it was on close.
+    focus: !menu.typedIn
     closePolicy: Popup.CloseOnEscape
 
     // Qt gives the keyboard back as a popup closes by focusing what had it
@@ -79,13 +89,13 @@ Popup {
         if (back && back.visible && menu._fellBack(body.Window.activeFocusItem, back))
             back.forceActiveFocus()
     }
-    /// The focus is at ``now`` instead of ``from``: nowhere, in the menu, or
-    /// at a scope round ``from`` (the window's root).
+    /// The focus is at ``now`` instead of ``from``: nowhere, in the menu or
+    /// ``typedIn``, or at a scope round ``from`` (the window's root).
     function _fellBack(now, from) {
         if (!now)
             return true
         for (let i = now; i; i = i.parent) {
-            if (i === body.parent)
+            if (i === body.parent || i === menu.typedIn)
                 return true
         }
         for (let i = from ? from.parent : null; i; i = i.parent) {
@@ -176,11 +186,11 @@ Popup {
             menu.openAt()
     }
 
-    /// Under the anchor, or over it when it fits only there. One that fits
-    /// the window but neither side moves up over its anchor, all of it in
-    /// sight, unless ``keepAnchorClear``; one taller than the window, or kept
-    /// clear, takes the roomier side and scrolls there, so a long list never
-    /// covers its field. Inside the window either way.
+    /// Under the anchor, or over it when at its tallest it fits only there.
+    /// One that fits the window but neither side moves up over its anchor, all
+    /// of it in sight, unless ``keepAnchorClear``; one taller than the window,
+    /// or kept clear, takes the roomier side and scrolls there, so a long list
+    /// never covers its field. Inside the window either way.
     function place() {
         const o = Overlay.overlay
         const a = menu.anchorItem
@@ -192,22 +202,26 @@ Popup {
         let x = menu.alignRight ? p.x + a.width - w : p.x
         x = Math.max(4, Math.min(x, o.width - w - 4))
         // From the items, not implicitHeight: that is what the room limits.
-        const full = column.implicitHeight + menu.topPadding + menu.bottomPadding
+        const own = column.implicitHeight + menu.topPadding + menu.bottomPadding
+        const full = Math.max(own, menu.itemsTallest + menu.topPadding + menu.bottomPadding)
         const wanted = Math.min(menu.maxHeight, full)
-        const below = o.height - 4 - (p.y + 4)
-        const above = top - 4 - 4
+        const roomBelow = o.height - 4 - (p.y + 4)
+        const roomAbove = top - 4 - 4
         // Above with all of it in sight: over the anchor, if it fits neither
         // side and may.
-        const whole = full <= menu.maxHeight && (!menu.keepAnchorClear || full <= above)
+        const whole = full <= menu.maxHeight && (!menu.keepAnchorClear || full <= roomAbove)
         let room = 100000
         let y = p.y + 4
-        if (wanted > below && (whole || above > below)) {
+        const over = wanted > roomBelow && (whole || roomAbove > roomBelow)
+        if (over) {
             if (!whole)
-                room = Math.max(0, above)
-            y = Math.max(4, top - 4 - Math.min(wanted, room))
-        } else if (wanted > below) {
-            room = Math.max(0, below)
+                room = Math.max(0, roomAbove)
+            y = Math.max(4, top - 4 - Math.min(own, menu.maxHeight, room))
+        } else if (wanted > roomBelow) {
+            room = Math.max(0, roomBelow)
         }
+        menu._above = over
+        menu._foot = top - 4
         if (menu._room !== room)
             menu._room = room
         menu.x = x
@@ -218,6 +232,10 @@ Popup {
     // the room it sets changes the height again.
     onImplicitHeightChanged: if (menu.visible) Qt.callLater(menu.place)
     onImplicitWidthChanged: if (menu.visible) Qt.callLater(menu.place)
+    /// Where one over its anchor ends. It keeps its foot there in the very
+    /// frame its height changes, as one under its anchor keeps its top.
+    property real _foot: 0
+    onHeightChanged: if (menu.visible && menu._above) menu.y = Math.max(4, menu._foot - menu.height)
 
     /// The item it hangs from is hidden, itself or by what it is in.
     readonly property bool _anchorHidden: !!menu.anchorItem && !menu.anchorItem.visible
@@ -237,10 +255,10 @@ Popup {
         parent: menu.visible ? menu.parent : null
         menu: menu
         opener: menu.opener
+        typedIn: menu.typedIn
     }
     /// The items are taller than ``maxHeight``, or the room, allows.
-    readonly property bool _scrolls: column.implicitHeight
-                                     > menu._limit - menu.topPadding - menu.bottomPadding
+    readonly property bool _scrolls: column.implicitHeight > menu.itemsRoom
     // The bar is made only while the items scroll. One attached from the
     // start saw the closed menu's empty body as overflowing and kept its
     // gutter (and a track) on menus that fit.
@@ -263,8 +281,7 @@ Popup {
 
     contentItem: Flickable {
         id: body
-        implicitHeight: Math.min(column.implicitHeight,
-                                 menu._limit - menu.topPadding - menu.bottomPadding)
+        implicitHeight: Math.min(column.implicitHeight, menu.itemsRoom)
         contentWidth: width - Style.scrollGutter(body)
         contentHeight: column.implicitHeight
         clip: menu._scrolls

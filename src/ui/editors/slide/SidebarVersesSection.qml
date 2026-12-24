@@ -20,12 +20,13 @@ SidebarSection {
     SidebarRow {
         visible: !!sec.side.sel.verse_numbers
         label: qsTr("Font")
-        SidebarChoice {
+        FontField {
+            compact: true
             objectName: "sideVerseFont"
-            dialog: sec.dialog
-            prop: "verse_font_family"
-            fieldWidth: 130
-            options: sec.side.session ? sec.side.session.fonts.families : []
+            width: 130
+            session: sec.side.session
+            value: sec.side.sel.verse_font_family
+            onPicked: function (v) { sec.side.setProp("verse_font_family", v) }
         }
     }
     SidebarRow {
