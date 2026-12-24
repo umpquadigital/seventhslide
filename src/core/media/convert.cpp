@@ -44,9 +44,9 @@ std::string string_or(const nlohmann::json& j, const char* key)
     return it != j.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-/// The degrees a stream's picture is turned to play, from its rotate tag
-/// (older files) or its display matrix (newer ones), as 0, 90, 180 or 270.
-int stream_rotation(const nlohmann::json& stream)
+/// Whether a stream's picture is turned a quarter to play, one way or the
+/// other: its rotate tag (older files) or its display matrix (newer ones).
+bool plays_on_its_side(const nlohmann::json& stream)
 {
     double degrees = 0.0;
     if (const auto tags = stream.find("tags"); tags != stream.end() && tags->is_object()) {
@@ -60,8 +60,7 @@ int stream_rotation(const nlohmann::json& stream)
             }
         }
     }
-    const long quarter = std::lround(degrees / 90.0);
-    return static_cast<int>(((quarter % 4) + 4) % 4) * 90;
+    return std::lround(degrees / 90.0) % 2 != 0;
 }
 
 /// ffprobe's "30000/1001" (or "25/1", or "0/0" for unknown).
@@ -273,11 +272,6 @@ void push(std::vector<std::string>& args, std::initializer_list<std::string_view
     }
 }
 
-std::string with_k(int kbps)
-{
-    return std::to_string(kbps) + "k";
-}
-
 VideoCodec resolved(VideoFormat format, VideoCodec codec)
 {
     return codec == VideoCodec::Auto ? facts(format).video : codec;
@@ -387,7 +381,7 @@ void push_audio_codec(std::vector<std::string>& args, AudioCodec codec, int kbps
     }
     push(args, {"-c:a", facts(codec).encoder});
     if (const int standard = facts(codec).bitrate_kbps; standard > 0) {
-        push(args, {"-b:a", with_k(kbps > 0 ? kbps : standard)});
+        push(args, {"-b:a", std::to_string(kbps > 0 ? kbps : standard) + "k"});
     }
 }
 
@@ -501,37 +495,31 @@ std::vector<std::string> image_args(const ImageConvert& choice, const MediaProbe
     return args;
 }
 
-/// The codec ``key`` names in ``j``, one of ``table``'s; Auto when it is
-/// missing, nullopt when it names none.
-template <typename Table>
-auto codec_or_auto(const nlohmann::json& j, const char* key, const Table& table)
-    -> std::optional<decltype(Table::value_type::id)>
+/// The format or codec ``name`` names in ``table``: ``fallback`` when it is
+/// empty, nullopt when no row has it.
+template <typename Table, typename Id>
+std::optional<Id> id_or(const Table& table, std::string_view name, Id fallback)
 {
-    const std::string name = util::to_lower(string_or(j, key));
-    const auto* row = row_named(table, name.empty() ? std::string_view("auto") : name);
-    if (row == nullptr) {
-        return std::nullopt;
+    if (name.empty()) {
+        return fallback;
     }
-    return row->id;
+    const auto* row = row_named(table, name);
+    return row != nullptr ? std::optional{row->id} : std::nullopt;
 }
 
 /// A sound-only choice from ``j``, whatever kind the source is.
 std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohmann::json& j)
 {
     AudioConvert c;
-    if (!format.empty()) {
-        const auto* row = row_named(k_audio_format_facts, format);
-        if (row == nullptr) {
-            return std::nullopt;
-        }
-        c.format = row->id;
-    }
-    c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
-    const auto codec = codec_or_auto(j, "codec", k_audio_codec_facts);
-    if (!codec || !audio_codec_fits(c.format, *codec)) {
+    const auto id = id_or(k_audio_format_facts, format, c.format);
+    const auto codec =
+        id_or(k_audio_codec_facts, util::to_lower(string_or(j, "codec")), AudioCodec::Auto);
+    if (!id || !codec || !audio_codec_fits(*id, *codec)) {
         return std::nullopt;
     }
+    c.format = *id;
     c.codec = *codec;
+    c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
     // A number no int holds reads as -1, which is refused below.
     c.sample_rate = util::int_from(number_or(j, "sampleRate", 0)).value_or(-1);
     c.channels = util::int_from(number_or(j, "channels", 0)).value_or(-1);
@@ -622,9 +610,8 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
             probe.has_video = true;
             probe.width = util::int_from(number_or(stream, "width", 0)).value_or(0);
             probe.height = util::int_from(number_or(stream, "height", 0)).value_or(0);
-            probe.rotation = stream_rotation(stream);
-            if (probe.rotation == 90 || probe.rotation == 270) {
-                // Stored sideways, played upright: give it as it plays.
+            if (plays_on_its_side(stream)) {
+                // Give it as it plays.
                 std::swap(probe.width, probe.height);
             }
             probe.video_codec = string_or(stream, "codec_name");
@@ -641,7 +628,6 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
     }
     probe.duration_s = number_or(*format, "duration", 0.0);
     probe.size_bytes = util::int_from<std::int64_t>(number_or(*format, "size", 0.0)).value_or(0);
-    probe.bit_rate = util::int_from<std::int64_t>(number_or(*format, "bit_rate", 0.0)).value_or(0);
     return probe;
 }
 
@@ -657,17 +643,12 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
     }
     if (kind == "video") {
         VideoConvert c;
-        if (!format.empty()) {
-            const auto* row = row_named(k_video_format_facts, format);
-            if (row == nullptr) {
-                return std::nullopt;
-            }
-            c.format = row->id;
-        }
+        const auto id = id_or(k_video_format_facts, format, c.format);
         const auto height = height_from(j, true);
-        if (!height) {
+        if (!id || !height) {
             return std::nullopt;
         }
+        c.format = *id;
         c.height = *height;
         c.exact_height = bool_or_false(j, "exactHeight");
         c.fps = util::int_from(number_or(j, "fps", 0)).value_or(-1);
@@ -682,8 +663,10 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         } else if (!quality.empty() && quality != "balanced") {
             return std::nullopt;
         }
-        const auto video = codec_or_auto(j, "videoCodec", k_video_codec_facts);
-        const auto audio = codec_or_auto(j, "audioCodec", k_audio_codec_facts);
+        const auto video =
+            id_or(k_video_codec_facts, util::to_lower(string_or(j, "videoCodec")), VideoCodec::Auto);
+        const auto audio =
+            id_or(k_audio_codec_facts, util::to_lower(string_or(j, "audioCodec")), AudioCodec::Auto);
         if (!video || !audio || !video_codec_fits(c.format, *video)
             || !audio_codec_fits(c.format, *audio)) {
             return std::nullopt;
@@ -699,17 +682,12 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
     }
     if (kind == "image") {
         ImageConvert c;
-        if (!format.empty()) {
-            const auto* row = row_named(k_image_format_facts, format == "jpeg" ? "jpg" : format);
-            if (row == nullptr) {
-                return std::nullopt;
-            }
-            c.format = row->id;
-        }
+        const auto id = id_or(k_image_format_facts, format == "jpeg" ? "jpg" : format, c.format);
         const auto height = height_from(j, false);
-        if (!height) {
+        if (!id || !height) {
             return std::nullopt;
         }
+        c.format = *id;
         c.height = *height;
         c.exact_height = bool_or_false(j, "exactHeight");
         return c;
@@ -1051,11 +1029,7 @@ std::optional<double> ffmpeg_progress(std::string_view line, double duration_s)
     if (std::from_chars(value.data(), value.data() + value.size(), us).ec != std::errc{}) {
         return std::nullopt;  // "N/A"
     }
-    if (us < 0) {
-        return 0.0;
-    }
-    const double fraction = static_cast<double>(us) / 1'000'000.0 / duration_s;
-    return fraction > 1.0 ? 1.0 : fraction;
+    return std::clamp(static_cast<double>(us) / 1'000'000.0 / duration_s, 0.0, 1.0);
 }
 
 std::vector<std::string> convert_tags(const ConvertChoice& choice,
@@ -1161,7 +1135,7 @@ std::string format_duration(double seconds)
     if (!(seconds > 0.0)) {
         return {};
     }
-    const auto total = static_cast<long long>(std::llround(seconds));
+    const long long total = std::llround(seconds);
     const long long h = total / 3600;
     const long long m = (total / 60) % 60;
     const long long s = total % 60;

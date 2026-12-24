@@ -88,7 +88,6 @@ TEST_CASE("ffprobe's JSON reads as a probe", "[convert]")
     CHECK(video->fps < 30.0);
     CHECK(video->duration_s == 12.5);
     CHECK(video->size_bytes == 4500000);
-    CHECK(video->bit_rate == 2880000);
     CHECK(video->video_codec == "h264");
     CHECK(video->audio_codec == "aac");
     CHECK(video->sample_rate == 48000);
@@ -228,7 +227,6 @@ TEST_CASE("A video stored sideways reads as it plays", "[convert]")
     auto probe = parse_probe(R"({"streams": [{"codec_type": "video", "width": 1920,
         "height": 1080, "tags": {"rotate": "90"}}], "format": {}})");
     REQUIRE(probe.has_value());
-    CHECK(probe->rotation == 90);
     CHECK(probe->width == 1080);
     CHECK(probe->height == 1920);
     // A newer one: a display matrix, turning the other way.
@@ -236,14 +234,14 @@ TEST_CASE("A video stored sideways reads as it plays", "[convert]")
         "height": 1080, "side_data_list": [{"side_data_type": "Display Matrix",
         "rotation": -90}]}], "format": {}})");
     REQUIRE(probe.has_value());
-    CHECK(probe->rotation == 270);
     CHECK(probe->width == 1080);
+    CHECK(probe->height == 1920);
     // Upside down is the same shape.
     probe = parse_probe(R"({"streams": [{"codec_type": "video", "width": 1920,
         "height": 1080, "side_data_list": [{"rotation": 180}]}], "format": {}})");
     REQUIRE(probe.has_value());
-    CHECK(probe->rotation == 180);
     CHECK(probe->width == 1920);
+    CHECK(probe->height == 1080);
 }
 
 TEST_CASE("An audio file's and an image's ffmpeg commands follow their choices", "[convert]")

@@ -27,19 +27,14 @@ struct MediaProbe {
     bool has_video = false;
     bool has_audio = false;
     /// The picture as it plays: a phone video stored sideways with a note to
-    /// turn it a quarter (``rotation``) is given here turned, as tall as it
-    /// shows.
+    /// turn it a quarter is given here turned, as tall as it shows.
     int width = 0;
     int height = 0;
-    /// Degrees the stored picture is turned to play (0, 90, 180, 270).
-    int rotation = 0;
     /// Frames per second; 0 when unknown.
     double fps = 0.0;
     /// Seconds; 0 when unknown (an image).
     double duration_s = 0.0;
     std::int64_t size_bytes = 0;
-    /// Bits per second over the whole file; 0 when unknown.
-    std::int64_t bit_rate = 0;
     std::string video_codec;
     std::string audio_codec;
     /// The sound's samples a second and channels; 0 when unknown.
