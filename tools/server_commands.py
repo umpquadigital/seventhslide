@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that docs/SERVER.md names every command the server takes, and no other.
 
-src/server/command_line.cpp reads the word after ``--server`` as the command
-(``word == "join"``); docs/SERVER.md's list of them, its "The commands"
+src/server/command_line.cpp has the word for each in its table
+(``{Command::Join, "join"}``); docs/SERVER.md's list of them, its "The commands"
 section, must show each as ``seventhslide --server WORD``. This fails on any it
 leaves out, and on a ``seventhslide --server WORD`` anywhere in the doc that
 names no command.
@@ -16,7 +16,7 @@ from _check import ROOT, blank, line_of, report
 
 COMMAND_LINE = ROOT / "src" / "server" / "command_line.cpp"
 DOC = ROOT / "docs" / "SERVER.md"
-COMMAND = re.compile(r'\bword == "([^"]+)"')
+COMMAND = re.compile(r'\{Command::\w+, "([^"]+)"\}')
 SECTION = "## The commands"
 # A command the doc runs: a word after --server, not an option or "...".
 DOC_COMMAND = re.compile(r"seventhslide --server ([a-z][\w-]*)")
@@ -37,7 +37,7 @@ def main() -> int:
     commands = sorted(set(COMMAND.findall(source)))
     if not commands:
         return report(label, [f"{COMMAND_LINE.relative_to(ROOT)}: no command found; "
-                              "has the parser changed?"])
+                              "has the table changed?"])
     text = DOC.read_text(encoding="utf-8")
     doc = commands_section(text)
     if not doc:
