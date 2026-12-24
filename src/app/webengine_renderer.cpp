@@ -149,14 +149,7 @@ public:
     ~WebEngineRenderer() override
     {
         delete view_;
-        if (window_) {
-            window_->setRenderTarget(QQuickRenderTarget());
-        }
-        target_.reset();
-        pass_.reset();
-        depth_.reset();
-        texture_.reset();
-        window_.reset();
+        drop_window();
     }
 
     void load(const QUrl& url, QSize size, double zoom) override
@@ -264,11 +257,10 @@ private:
         emit problemChanged();
     }
 
-    /// Say why the page cannot be drawn, and let go of what was made towards
-    /// drawing it: the renderer stays as it was before ``start``.
-    void fail(const QString& why)
+    /// Let go of the window and what it is drawn with, each before what it
+    /// stands on.
+    void drop_window()
     {
-        set_problem(why);
         if (window_) {
             window_->setRenderTarget(QQuickRenderTarget());
         }
@@ -277,7 +269,15 @@ private:
         depth_.reset();
         texture_.reset();
         window_.reset();
+    }
+
+    /// Say why the page cannot be drawn, and let go of what was made towards
+    /// drawing it: the renderer stays as it was before ``start``.
+    void fail(const QString& why)
+    {
+        drop_window();
         failed_ = true;
+        set_problem(why);
     }
 
     /// The off-screen window, its render target and the view, at ``size``.
@@ -334,7 +334,8 @@ private:
     /// The texture drawn into and its render target, at ``size``: in the
     /// compositor's own byte order where the graphics can draw into it and
     /// read it back so, else RGBA (converted as it is read back). OpenGL
-    /// reads back RGBA whatever the texture holds.
+    /// reads back RGBA whatever the texture holds. False when neither can be
+    /// made: what was made towards it is ``fail``'s to let go of.
     bool make_target(QRhi* rhi, QSize size)
     {
         for (const auto format : {QRhiTexture::BGRA8, QRhiTexture::RGBA8}) {
@@ -360,9 +361,6 @@ private:
                 return true;
             }
         }
-        target_.reset();
-        pass_.reset();
-        texture_.reset();
         return false;
     }
 
