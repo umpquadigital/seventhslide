@@ -1,6 +1,5 @@
 #include "background_video.hpp"
 
-#include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/static_assets.hpp>
 
@@ -27,8 +26,7 @@ bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
     }
     std::string url;
     for (const auto& frame : frames) {
-        if (frame && frame->background.type == layout::BackgroundType::Video
-            && !frame->background.video.empty()) {
+        if (frame && !frame->background.video.empty()) {
             url = frame->background.video;
             break;
         }

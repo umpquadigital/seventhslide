@@ -272,6 +272,8 @@ private:
         /// other frame.
         std::string background_live;
         std::string background_outgoing_live;
+        /// ``LayerPresentation::hides_below``, for the background's change.
+        bool hides_below = false;
         FadeClock content_clock;
         FadeClock background_clock;
         /// Which content change this is: the worker keeps its cross-fade

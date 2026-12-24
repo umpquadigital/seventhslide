@@ -71,6 +71,7 @@ nlohmann::json OutputConfig::to_persist_dict() const
     out["canvas_height"] = canvas_height;
     out["exempt_from_global_blank"] = exempt_from_global_blank;
     out["exempt_from_global_freeze"] = exempt_from_global_freeze;
+    out["blank_backgrounds"] = blank_backgrounds;
     out["icon"] = icon;
     out[std::string(k_audio_fades_key)] = audio_fades.to_json();
     out["song_themes"] = song_themes;
@@ -96,6 +97,7 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     oc.canvas_height = canvas.height;
     oc.exempt_from_global_blank = json::bool_or(d, "exempt_from_global_blank", false);
     oc.exempt_from_global_freeze = json::bool_or(d, "exempt_from_global_freeze", false);
+    oc.blank_backgrounds = json::bool_or(d, "blank_backgrounds", false);
     oc.icon = normalize_output_icon(json::str_or(d, "icon", k_default_output_icon));
     if (const auto it = d.find(std::string(k_audio_fades_key)); it != d.end()) {
         oc.audio_fades = AudioFades::from_json(*it);

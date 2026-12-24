@@ -521,6 +521,13 @@ template <class Build>
            || mode == SceneMode::Live;
 }
 
+/// Whether a frame's background is its background theme's: media is over plain
+/// black, and a Freeform slide's is its own.
+[[nodiscard]] bool shows_background_theme(SceneMode mode) noexcept
+{
+    return !owns_canvas(mode) && mode != SceneMode::Freeform;
+}
+
 /// How far into the change a frame's builds start: once the slide's own
 /// transition (``content``) is in, unless the step stays on the slide.
 [[nodiscard]] int builds_after_ms(const SceneFrameRequest& req, const model::Transition& content)
@@ -1188,6 +1195,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     frame.background = background_of(theme, bg_at(rt, slide_index));
+    frame.background_blanks = theme.background.blanks && shows_background_theme(req.mode);
     const auto timing = frame_timing(req);
     frame.content_transition = timing.content;
     frame.background_transition = timing.background;
@@ -1333,9 +1341,13 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     return frame;
 }
 
-void apply_scene_blank(SceneFrame& frame)
+void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds)
 {
     frame.is_blank = true;
+    if (frame.background_blanks || (blank_backgrounds && shows_background_theme(frame.mode))) {
+        frame.background.type = layout::BackgroundType::Transparent;
+        frame.background_blanks = true;
+    }
     frame.text = std::nullopt;
     frame.overlay = {};
     frame.objects.clear();

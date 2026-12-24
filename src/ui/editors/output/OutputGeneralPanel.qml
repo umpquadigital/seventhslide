@@ -4,9 +4,9 @@ import QtQuick
 import SeventhSlide
 
 // General page of the Output window: the output's name, canvas and icon,
-// which stacks and content types it shows, how audio fades on it, and whether
-// global Blank / Freeze reach it. The output is OutputEditState (`dialog`); its
-// Save saves these.
+// which stacks and content types it shows, how audio fades on it, whether
+// global Blank / Freeze reach it and whether Blank hides background themes.
+// The output is OutputEditState (`dialog`); its Save saves these.
 ScrollPage {
     id: panel
 
@@ -214,6 +214,15 @@ ScrollPage {
             ToggleSwitch {
                 checked: panel.dialog.exemptFreeze
                 onToggled: panel.dialog.exemptFreeze = !panel.dialog.exemptFreeze
+            }
+        }
+        SettingRow {
+            label: qsTr("Blank hides background themes")
+            hint: qsTr("When off, Settings or a background theme can still choose this.")
+            ToggleSwitch {
+                objectName: "outputBlankBackgrounds"
+                checked: panel.dialog.blankBackgrounds
+                onToggled: panel.dialog.blankBackgrounds = !panel.dialog.blankBackgrounds
             }
         }
     }

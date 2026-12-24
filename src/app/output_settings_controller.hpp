@@ -50,8 +50,8 @@ public:
     void set_output_host(render::OutputWindowHost* host) { windows_ = host; }
 
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
-    /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze, icon,
-    /// audioFades, destinations}. Any output may be deleted, the last one too.
+    /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze,
+    /// blankBackgrounds, icon, audioFades, destinations}. Any output may be deleted, the last one too.
     Q_INVOKABLE [[nodiscard]] QVariantMap getOutputSettings(const QString& output_name);
     /// Save the General fields given in ``fields`` (named as getOutputSettings
     /// names them; any left out keep their values). Returns {name} or {error};

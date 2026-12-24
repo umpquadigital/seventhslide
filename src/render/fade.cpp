@@ -39,17 +39,17 @@ namespace {
 }
 
 /// ``a`` and ``b`` differ at most in freeze, the video's playback clock, the
-/// timers its clocks read and the stacks below. The first three are not new
-/// content: a playing video, a timer started and a freeze toggle fade nothing.
-/// The stacks below are layers of their own (the top stack's layer is the
-/// output's whole frame).
+/// timers its clocks read, whether the background blanks and the stacks below.
+/// The first four are not new content: a playing video, a timer started and a
+/// freeze toggle fade nothing. The stacks below are layers of their own (the
+/// top stack's layer is the output's whole frame).
 [[nodiscard]] bool paints_same(const scene::SceneFrame& a, const scene::SceneFrame& b)
 {
     [[maybe_unused]] const auto& [output_id, output_name, canvas_width, canvas_height, mode,
                                   slide_index, stack_id, transition_key, is_blank, is_frozen,
-                                  background, text, overlay, objects, image, video, web, live,
-                                  media_stand_in, stacked_below, clock_timers, content_transition,
-                                  builds_end_ms, background_transition] = a;
+                                  background, background_blanks, text, overlay, objects, image,
+                                  video, web, live, media_stand_in, stacked_below, clock_timers,
+                                  content_transition, builds_end_ms, background_transition] = a;
     const bool videos_same = a.video.has_value() == b.video.has_value()
                              && (!a.video || same_video(*a.video, *b.video));
     return a.output_id == b.output_id && a.output_name == b.output_name
@@ -62,6 +62,11 @@ namespace {
            && a.content_transition == b.content_transition
            && a.builds_end_ms == b.builds_end_ms
            && a.background_transition == b.background_transition;
+}
+
+[[nodiscard]] bool paints_nothing(const scene::SceneBackground& bg) noexcept
+{
+    return bg.type == layout::BackgroundType::Transparent;
 }
 
 }  // namespace
@@ -83,10 +88,11 @@ FadePresentAction FadePresenter::present(scene::SharedSceneFrame next)
 FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,
                                                    const model::Transition& spec)
 {
-    last_spec_ = spec;
-    if (current_ == next) {
+    // What a blank took paints nothing, whichever it was.
+    if (current_ == next || (current_ && paints_nothing(*current_) && paints_nothing(next))) {
         return FadePresentAction::Noop;
     }
+    last_spec_ = spec;
     return change(std::move(next), spec.plays());
 }
 

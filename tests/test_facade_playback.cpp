@@ -14,6 +14,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/render/frame_rate.hpp>
@@ -885,6 +886,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
                                         {QStringLiteral("canvasWidth"), 1280},
                                         {QStringLiteral("canvasHeight"), 720},
                                         {QStringLiteral("exemptFromGlobalBlank"), true},
+                                        {QStringLiteral("blankBackgrounds"), true},
                                         {QStringLiteral("icon"), QStringLiteral("projector")}})
                 .value(QStringLiteral("name"))
                 .toString()
@@ -893,6 +895,7 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     REQUIRE(settings.value(QStringLiteral("name")).toString() == QStringLiteral("Stage"));
     REQUIRE(settings.value(QStringLiteral("canvasWidth")).toInt() == 1280);
     REQUIRE(settings.value(QStringLiteral("exemptFromGlobalBlank")).toBool());
+    REQUIRE(settings.value(QStringLiteral("blankBackgrounds")).toBool());
     REQUIRE(settings.value(QStringLiteral("icon")).toString() == QStringLiteral("projector"));
     // The list shows it too.
     CHECK(facade.library_show().outputs()
@@ -2127,6 +2130,27 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     REQUIRE(QTest::qWaitFor(playing, 5000));
     REQUIRE(QTest::qWaitFor(
         [&] { return !facade.library_show().playback()->background_frame().isNull(); }, 5000));
+
+    // A blank that takes it leaves it playing unseen, so it comes back where
+    // it would have been.
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("blankBackgrounds"), true}}).isEmpty());
+    auto& session = facade.library_show().session();
+    const auto background = [&] { return session.scene_frame("out-main")->background; };
+    REQUIRE(background().type == seventhslide::layout::BackgroundType::Video);
+    facade.library_show().live()->toggleGlobalBlank();
+    REQUIRE(background().type == seventhslide::layout::BackgroundType::Transparent);
+    const auto position = [&] {
+        return playing() ? facade.library_show().playback()->background_player()->position_sec() : -1.0;
+    };
+    const double at = position();
+    CHECK(QTest::qWaitFor([&] { return position() > at; }, 5000));
+    REQUIRE(at >= 0.0);
+
+    // The setting applies to the blank that is up.
+    REQUIRE(facade.updateAppSettings({{QStringLiteral("blankBackgrounds"), false}}).isEmpty());
+    CHECK(background().type == seventhslide::layout::BackgroundType::Video);
+    CHECK_FALSE(facade.getAppSettings().value(QStringLiteral("blankBackgrounds")).toBool());
+
     facade.library_show().stacks()->clearAllStacks();
     REQUIRE(QTest::qWaitFor([&] { return !playing(); }, 5000));
     // Its last picture goes with it.

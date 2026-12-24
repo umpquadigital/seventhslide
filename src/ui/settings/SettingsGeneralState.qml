@@ -15,6 +15,8 @@ QtObject {
     property string organizationName: ""
     property string ccli: ""
     property var priority: ["content", "service", "global"]
+    /// A blank takes the background themes too, on every output.
+    property bool blankBackgrounds: false
 
     /// Each priority's name and glyph: one item, the service's list of them,
     /// and every output's defaults.
@@ -122,6 +124,7 @@ QtObject {
             organizationName: state.organizationName,
             ccliLicenceNumber: state.ccli,
             themePriority: state.priority,
+            blankBackgrounds: state.blankBackgrounds,
             listenDevice: state.listenDevice,
             listenOff: state.listenOff
         }
@@ -133,6 +136,7 @@ QtObject {
         state.ccli = d.ccliLicenceNumber || ""
         // Always all three, in the order kept (AppSettings normalises it).
         state.priority = Array.from(d.themePriority)
+        state.blankBackgrounds = !!d.blankBackgrounds
         state.listenDevice = d.listenDevice || ""
         state.listenOff = !!d.listenOff
         state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)

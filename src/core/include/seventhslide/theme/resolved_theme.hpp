@@ -158,6 +158,8 @@ struct ThemeBackground {
     std::string video;
     bool enable_fade = false;
     int fade_duration = model::k_default_transition_ms;
+    /// A blank takes it with the rest, on every output.
+    bool blanks = false;
 
     /// What it paints, as a slide's own background holds it.
     [[nodiscard]] layout::BackgroundFill fill() const;
@@ -227,7 +229,7 @@ void set_context_transition(nlohmann::json& style,
 /// ``k_default_follow_lines``.
 void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_view output_id = {});
 
-/// The same for a background theme's fill and fade.
+/// The same for a background theme.
 [[nodiscard]] ThemeBackground read_theme_background(const nlohmann::json& style);
 
 /**

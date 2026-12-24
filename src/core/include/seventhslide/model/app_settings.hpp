@@ -25,11 +25,15 @@ namespace seventhslide::model {
 inline constexpr std::string_view k_setting_organization_name = "organization_name";
 inline constexpr std::string_view k_setting_ccli_licence = "ccli_licence_number";
 inline constexpr std::string_view k_setting_theme_priority = "theme_priority";
+inline constexpr std::string_view k_setting_blank_backgrounds = "blank_backgrounds";
 
 struct AppSettings {
     std::string organization_name;
     std::string ccli_licence_number;
     std::vector<std::string> theme_priority = normalize_theme_priority({});
+    /// A blank takes every output's background themes too, whatever the output
+    /// or the theme says.
+    bool blank_backgrounds = false;
     std::vector<StackDef> stacks = normalize_stacks({});
     StackTypeDefaults stack_type_defaults{};
 

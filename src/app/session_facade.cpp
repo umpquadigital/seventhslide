@@ -494,6 +494,7 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
     auto& session = show.session();
     session.set_ccli_licence_number(open_library_.settings().ccli_licence_number);
     session.set_theme_priority(show.engine().setup().theme_priority());
+    session.set_blank_backgrounds(open_library_.settings().blank_backgrounds);
     session.set_audio_file_fades(media_->audio_file_fades());
     show.stacks()->apply_settings();
 }
@@ -1220,6 +1221,7 @@ constexpr QmlField k_app_setting_fields[] = {
     {"organizationName", model::k_setting_organization_name},
     {"ccliLicenceNumber", model::k_setting_ccli_licence},
     {"themePriority", model::k_setting_theme_priority},
+    {"blankBackgrounds", model::k_setting_blank_backgrounds},
 };
 
 /// This computer's settings the dialog edits, by QML name.
@@ -1286,8 +1288,9 @@ try {
 
     const bool ccli_changed = next.ccli_licence_number != settings.ccli_licence_number;
     const bool priority_changed = next.theme_priority != settings.theme_priority;
+    const bool blank_changed = next.blank_backgrounds != settings.blank_backgrounds;
     settings = std::move(next);
-    apply_app_settings_live(ccli_changed || priority_changed);
+    apply_app_settings_live(ccli_changed || priority_changed || blank_changed);
     emit appSettingsChanged();
     return {};
 } catch (const std::exception& ex) {

@@ -78,6 +78,8 @@ struct OutputConfig {
     /// This output stays up when the operator blanks or freezes everything else.
     bool exempt_from_global_blank = false;
     bool exempt_from_global_freeze = false;
+    /// A blank here takes the background themes too, whatever the theme says.
+    bool blank_backgrounds = false;
     /// One of ``k_output_icons``.
     std::string icon{k_default_output_icon};
     /// How an audio item's sound comes and goes here, unless its service row

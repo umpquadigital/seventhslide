@@ -83,6 +83,8 @@ QtObject {
     property var disabledContentTypes: []
     property bool exemptBlank: false
     property bool exemptFreeze: false
+    /// A blank here takes the background themes too.
+    property bool blankBackgrounds: false
     /// How an audio item's sound comes and goes on this output: its fade
     /// lengths as typed (js/Fades.js). 0 is a cut.
     property var audioFades: Fades.outputTyped(null)
@@ -134,6 +136,7 @@ QtObject {
         state.disabledContentTypes = d.disabledContentTypes || []
         state.exemptBlank = !!d.exemptFromGlobalBlank
         state.exemptFreeze = !!d.exemptFromGlobalFreeze
+        state.blankBackgrounds = !!d.blankBackgrounds
         const fades = d.audioFades || {}
         state.audioFades = Fades.outputTyped(fades)
         state.audioFadesOnPlayPause = !!fades.on_play_pause
@@ -194,6 +197,7 @@ QtObject {
             disabledContentTypes: state.disabledContentTypes,
             exemptFromGlobalBlank: state.exemptBlank,
             exemptFromGlobalFreeze: state.exemptFreeze,
+            blankBackgrounds: state.blankBackgrounds,
             icon: state.editIcon,
             // Not a number is a cut; the range is the output's to keep.
             audioFades: Object.assign(Fades.outputStored(state.audioFades),

@@ -62,6 +62,7 @@ struct ScenePresenter::LayerSnap {
     std::string background_outgoing_live;
     double content_progress = 1.0;
     double background_progress = 1.0;
+    bool hides_below = false;
     /// How far into the change: what each object's build plays by.
     double elapsed_ms = 0.0;
     model::TransitionType content_type = model::TransitionType::Fade;
@@ -536,6 +537,7 @@ private:
         one.background_outgoing = snap.background_outgoing ? &*snap.background_outgoing : nullptr;
         one.background_outgoing_live = snap.background_outgoing_live;
         one.background_progress = snap.background_progress;
+        one.hides_below = snap.hides_below;
         one.content_type = snap.content_type;
         one.background_type = snap.background_type;
         one.elapsed_ms = snap.elapsed_ms;
@@ -634,6 +636,7 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
         snap.background_outgoing = layer.background.outgoing();
         snap.background_outgoing_live = layer.background_outgoing_live;
         snap.background_progress = layer.background.progress();
+        snap.hides_below = layer.hides_below;
     }
     return snap;
 }
@@ -806,10 +809,18 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.content_clock.stop();
             layer.content.finish();
         }
-        const FadePresentAction bg_action =
-            layer.background.present(layer_frame->background, layer_frame->background_transition);
+        // One a blank takes, or gives back, changes as the content does.
+        const bool blanking =
+            was.current && was.current->is_blank != layer_frame->is_blank
+            && (layer_frame->is_blank ? layer_frame : was.current)->background_blanks;
+        const FadePresentAction bg_action = layer.background.present(
+            layer_frame->background,
+            blanking ? layer_frame->content_transition : layer_frame->background_transition);
         if (bg_action == FadePresentAction::StartFade) {
             layer.background_outgoing_live = std::move(layer.background_live);
+            // Nothing was under it while a blank had it: what is now, it covers.
+            layer.hides_below = was.current && was.current->is_blank
+                && was.current->background_blanks && it == previous.begin();
             layer.background_clock.start(layer.background.last_spec().duration_ms);
         } else if (bg_action != FadePresentAction::Noop) {
             layer.background_clock.stop();

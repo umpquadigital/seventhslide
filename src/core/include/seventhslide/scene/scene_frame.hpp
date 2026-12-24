@@ -77,7 +77,8 @@ struct SceneBackground {
     layout::BackgroundType type = layout::BackgroundType::Transparent;
     std::string color{layout::k_default_fill_color};
     std::string image;
-    /// ``/static/...`` URL when ``type`` is ``Video``. Looping muted bg.
+    /// ``/static/...`` URL when ``type`` is ``Video``. Looping muted bg. A
+    /// blanked background keeps it, and it plays on unseen.
     std::string video;
 
     [[nodiscard]] bool operator==(const SceneBackground&) const noexcept = default;
@@ -367,6 +368,9 @@ struct SceneFrame {
     bool is_frozen = false;
 
     SceneBackground background;
+    /// Its background theme goes with a blank (the theme's own setting). On a
+    /// blank frame: the blank took its background.
+    bool background_blanks = false;
     /// Primary lyrics / bible box; nullopt when overlay-only, media, empty, or blank.
     std::optional<SceneTextContent> text;
     /// Title-slide overlay boxes.

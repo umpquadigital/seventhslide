@@ -63,6 +63,7 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_na
     m.insert(QStringLiteral("disabledContentTypes"), disabled_types);
     m.insert(QStringLiteral("exemptFromGlobalBlank"), oc->exempt_from_global_blank);
     m.insert(QStringLiteral("exemptFromGlobalFreeze"), oc->exempt_from_global_freeze);
+    m.insert(QStringLiteral("blankBackgrounds"), oc->blank_backgrounds);
     m.insert(QStringLiteral("icon"), QString::fromStdString(oc->icon));
     m.insert(QStringLiteral("audioFades"),
              QVariantMap{{QStringLiteral("fade_in_ms"), oc->audio_fades.fade_in_ms},
@@ -109,6 +110,9 @@ try {
     }
     if (fields.contains(QStringLiteral("exemptFromGlobalFreeze"))) {
         general.exempt_from_global_freeze = field("exemptFromGlobalFreeze").toBool();
+    }
+    if (fields.contains(QStringLiteral("blankBackgrounds"))) {
+        general.blank_backgrounds = field("blankBackgrounds").toBool();
     }
     if (fields.contains(QStringLiteral("icon"))) {
         general.icon = field("icon").toString().toStdString();

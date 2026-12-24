@@ -72,6 +72,9 @@ struct LayerPresentation {
     /// its frame did.
     std::string_view background_outgoing_live;
     double background_progress = 1.0;
+    /// Its background is coming back from a blank that took the stacks it
+    /// covers too: they stay hidden until it is in.
+    bool hides_below = false;
     /// How each changes: a cross-fade, or down and up through nothing.
     model::TransitionType content_type = model::TransitionType::Fade;
     model::TransitionType background_type = model::TransitionType::Fade;
