@@ -2,16 +2,8 @@
 *.db-wal
 *.db-shm
 
-# Backups
-archive/
-*.bak
-
-# Font resolution cache written next to a configured cache dir
-.font_match_cache.json
-
 # Build trees, FetchContent caches and ctest output
 /build
-/build-system/
 /build-*/
 /*-build/
 /compile_commands.json
@@ -40,9 +32,6 @@ Desktop.ini
 # Notes for coding agents on this machine, not part of the project
 /AGENTS.md
 /CLAUDE.md
-
-# UI screenshot runs (tests/ui_shots.cpp); compare with tools/ui_shots_compare.py
-/ui_shots/
 
 # Each machine's own presets: where its Qt and dependencies are
 /CMakeUserPresets.json
