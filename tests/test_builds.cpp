@@ -2,6 +2,7 @@
 // cursor through them, the frames each step shows, and how a build paints.
 #include <catch2/catch_test_macros.hpp>
 
+#include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/freeform/builds.hpp>
@@ -58,14 +59,9 @@ seventhslide::freeform::Document deck()
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
     auto& slide = doc.decks[0].slides[0];
     const auto text = [](const char* id, const char* words, int z, std::vector<Animation> anims) {
-        seventhslide::freeform::Object obj;
-        obj.id = id;
-        obj.type = seventhslide::canvas::ObjectType::Text;
+        auto obj = seventhslide::test::placed<seventhslide::freeform::Object>(
+            seventhslide::canvas::ObjectType::Text, 100, 100 * z, 800, 90, id);
         obj.text = words;
-        obj.x = 100;
-        obj.y = 100 * z;
-        obj.w = 800;
-        obj.h = 90;
         obj.z = z;
         obj.font_color = "#ffffff";
         obj.animations = std::move(anims);
@@ -622,12 +618,9 @@ TEST_CASE("A video that starts on a click takes a click of its own", "[builds][v
     seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     session.set_outputs({main});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main"});
-    seventhslide::freeform::Object clip;
-    clip.id = "clip";
-    clip.type = seventhslide::canvas::ObjectType::Video;
+    auto clip = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::canvas::ObjectType::Video, 0, 0, 640, 360, "clip");
     clip.filename = "clip.mp4";
-    clip.w = 640;
-    clip.h = 360;
     clip.video.start = seventhslide::canvas::VideoStart::OnClick;
     clip.video.loop = true;
     doc.decks[0].slides[0].objects = {clip};
@@ -662,13 +655,9 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     frame.canvas_height = 100;
     seventhslide::scene::SceneObject so;
     so.id = "clip";
-    seventhslide::canvas::Object clip;
-    clip.type = seventhslide::canvas::ObjectType::Video;
+    auto clip = seventhslide::test::placed(seventhslide::canvas::ObjectType::Video, 100, 0, 100, 100);
     clip.filename = "clip.mp4";
     clip.object_fit = "fill";
-    clip.x = 100;
-    clip.w = 100;
-    clip.h = 100;
     so.object = clip;
     so.plays = true;
     frame.objects = {so};
@@ -724,12 +713,9 @@ TEST_CASE("A video's click comes before its exit, and a clip has one player", "[
     session.set_outputs({main, stage});
     auto doc = seventhslide::freeform::make_document("Video", {"out-main", "out-stage"});
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
-    seventhslide::freeform::Object clip;
-    clip.id = "one";
-    clip.type = seventhslide::canvas::ObjectType::Video;
+    auto clip = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::canvas::ObjectType::Video, 0, 0, 640, 360, "one");
     clip.filename = "clip.mp4";
-    clip.w = 640;
-    clip.h = 360;
     clip.video.mute = true;
     doc.decks[0].slides[0].objects = {clip};
     clip.id = "two";
