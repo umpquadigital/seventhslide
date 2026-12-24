@@ -17,7 +17,6 @@ Row {
 
     RibbonGroup {
         first: true
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonLineControl"
@@ -42,7 +41,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.lineControl
         row1: [
             RibbonButton {
@@ -74,7 +72,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.lineControl && tab.hasCue
         row1: [
             RibbonDropdown {
@@ -134,7 +131,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.lineControl && tab.textBox && !!tab.dialog.sel.cue_linked
         row1: [
             RibbonButton {
@@ -146,7 +142,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.lineControl && tab.textBox && !!tab.dialog.sel.cue_linked
         row1: [
             RibbonButton {

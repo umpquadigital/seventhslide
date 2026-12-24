@@ -18,6 +18,7 @@ Item {
     implicitWidth: tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
                    + column.implicitWidth + 2 * Style.ribbonGroupPad + (group.first ? 0 : 1)
     implicitHeight: column.implicitHeight
+    height: parent ? parent.height : implicitHeight
 
     Rectangle {
         visible: !group.first

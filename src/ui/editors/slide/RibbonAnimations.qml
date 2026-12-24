@@ -41,7 +41,6 @@ Row {
 
     RibbonGroup {
         first: true
-        height: parent.height
         enabled: tab.dialog.hasSel
         tall: [
             SegmentedControl {
@@ -65,7 +64,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.dialog.hasSel
         row1: [
             RibbonDropdown {

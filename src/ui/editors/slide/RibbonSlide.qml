@@ -28,7 +28,6 @@ Row {
     RibbonGroup {
         first: true
         visible: tab.dialog.isFreeform
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonNewSlide"
@@ -108,7 +107,6 @@ Row {
     RibbonGroup {
         first: true
         visible: tab.dialog.songContext
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonTitleSlides"
@@ -134,7 +132,6 @@ Row {
     RibbonGroup {
         first: true
         visible: tab.dialog.mode === "bg"
-        height: parent.height
         row1: [
             RibbonDropdown {
                 objectName: "ribbonBgType"
@@ -178,7 +175,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.mode === "bg"
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonBgBlanks"
