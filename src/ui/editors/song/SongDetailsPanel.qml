@@ -277,6 +277,9 @@ ScrollPage {
                 // keyboard from the first.
                 currentIndex: -1
                 model: panel.dialog.authorModel
+                shortWell: true
+                emptyTitle: qsTr("No authors yet")
+                emptyHint: qsTr("Use Add to credit who wrote the words or music.")
 
                 delegate: TableRow {
                     id: author
@@ -356,19 +359,6 @@ ScrollPage {
                             }
                         }
                     }
-                }
-
-                // A short well: the note sits close under the bar.
-                EmptyListNote {
-                    visible: authorList.count === 0
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 14
-                    topPadding: 10
-                    spacing: 4
-                    title: qsTr("No authors yet")
-                    hint: qsTr("Use Add to credit who wrote the words or music.")
                 }
             }
         }
@@ -498,6 +488,9 @@ ScrollPage {
                 // As the authors' list: a new row is built once.
                 currentIndex: -1
                 model: panel.dialog.songbookModel
+                shortWell: true
+                emptyTitle: qsTr("In no songbooks yet")
+                emptyHint: qsTr("Use Add for each hymnal the song is in.")
 
                 delegate: TableRow {
                     id: book
@@ -553,19 +546,6 @@ ScrollPage {
                             panel.tabSongbook(book.index, "tune", text, backward)
                         }
                     }
-                }
-
-                // A short well: the note sits close under the bar.
-                EmptyListNote {
-                    visible: songbookList.count === 0
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 14
-                    topPadding: 10
-                    spacing: 4
-                    title: qsTr("In no songbooks yet")
-                    hint: qsTr("Use Add for each hymnal the song is in.")
                 }
             }
         }

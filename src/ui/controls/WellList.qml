@@ -25,6 +25,8 @@ ListView {
     property string emptyTitle: ""
     /// What to do about it; "" for nothing.
     property string emptyHint: ""
+    /// A short well: its emptyTitle sits closer to the top.
+    property bool shortWell: false
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -171,6 +173,8 @@ ListView {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 14
+        topPadding: list.shortWell ? 10 : 40
+        spacing: list.shortWell ? 4 : 6
         title: list.emptyTitle
         hint: list.emptyHint
     }
