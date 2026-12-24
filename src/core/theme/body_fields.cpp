@@ -210,43 +210,23 @@ template <auto... Path>
 [[nodiscard]] constexpr BodyField length_row(std::string_view stored, ElementBinding binding,
                                              Range range, std::string_view message)
 {
-    return {
-        .stored = stored,
-        .designer = stored,
-        .binding = binding,
-        .kind = BodyFieldKind::Length,
-        .range = range,
-        .message = message,
-        .choices = {},
-        .write = write_member<Path...>,
-        .read =
-            [](const BodyField& row, const json& body, BodyOptions& to) {
-                const int v = seventhslide::json::int_or(body, key_of(row.stored).c_str(), 0);
-                field<Path...>(to) = std::min(v > 0 ? v : field<Path...>(defaults()),
-                                              static_cast<int>(canvas::k_max_reach));
-            },
-        .set =
-            [](const BodyField& row, BodyOptions& to, std::string_view, const json& v) {
-                const auto n = pv::whole(v);
-                if (!n || !row.range) {
-                    return EditResult::fail(std::string(row.message));
-                }
-                field<Path...>(to) = row.range->clamp(*n);
-                return EditResult::success();
-            },
-        .value = value_member<Path...>,
-        .map =
-            [](BodyOptions& options, const geom::CanvasMapping& mapping) {
-                auto& v = field<Path...>(options);
-                v = mapping.font_size(v);
-            },
-        .map_stored =
-            [](json& value, const geom::CanvasMapping& mapping) {
-                if (value.is_number()) {
-                    value = mapping.font_size(seventhslide::json::int_value(value, 0));
-                }
-            },
+    BodyField row = number_row<Path...>(stored, stored, binding, range, message);
+    row.kind = BodyFieldKind::Length;
+    row.read = [](const BodyField& r, const json& body, BodyOptions& to) {
+        const int v = seventhslide::json::int_or(body, key_of(r.stored).c_str(), 0);
+        field<Path...>(to) =
+            std::min(v > 0 ? v : field<Path...>(defaults()), static_cast<int>(canvas::k_max_reach));
     };
+    row.map = [](BodyOptions& options, const geom::CanvasMapping& mapping) {
+        auto& v = field<Path...>(options);
+        v = mapping.font_size(v);
+    };
+    row.map_stored = [](json& value, const geom::CanvasMapping& mapping) {
+        if (value.is_number()) {
+            value = mapping.font_size(seventhslide::json::int_value(value, 0));
+        }
+    };
+    return row;
 }
 
 /// An enum by its stored name (``to_string`` and ``FromString``, ``Choices``
