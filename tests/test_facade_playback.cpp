@@ -2164,6 +2164,24 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     REQUIRE(stack.playback().filename == "bed.wav");
 }
 
+namespace {
+
+/// What Main shows on a host set only now, before any tick. The host is gone
+/// from ``facade`` after.
+[[nodiscard]] QImage first_picture(SessionFacade& facade)
+{
+    const auto main = QStringLiteral("out-main");
+    seventhslide::render::OutputWindowHost host;
+    auto* output = host.hold_presenter(main);
+    facade.set_output_host(&host);
+    host.present(main, std::make_shared<const seventhslide::scene::SceneFrame>(
+                           facade.library_show().session().scene_frame("out-main").value()));
+    output->settle();
+    return output->surface(QSize(160, 90), Qt::black);
+}
+
+}  // namespace
+
 TEST_CASE("A theme's background video plays from the frames the outputs are given", "[app][video]")
 {
     // Found in the one composition a change makes for the outputs (none is
@@ -2184,8 +2202,14 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     REQUIRE(facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor(playing, 5000));
-    REQUIRE(QTest::qWaitFor(
-        [&] { return !facade.library_show().playback()->background_frame().isNull(); }, 5000));
+    // The clip's own picture: mpv's first can be black.
+    REQUIRE(QTest::qWaitFor([&] {
+        const QImage& picture = facade.library_show().playback()->background_frame();
+        return !picture.isNull() && picture.pixelColor(0, 0).blue() > 150;
+    }, 5000));
+
+    // An output shown from now on has its picture before the next tick.
+    CHECK(first_picture(facade).pixelColor(2, 2).blue() > 150);
 
     // A blank that takes it leaves it playing unseen, so it comes back where
     // it would have been.
@@ -2458,6 +2482,8 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
         // That picture is all there is for the ticks, and the previews hear
         // of it.
         CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
+        // An output shown from now on has it at once: no tick is to come.
+        CHECK(first_picture(facade).pixelColor(120, 45).blue() > 150);
         REQUIRE(facade.library_show().program()->nextSlide());
         CHECK(facade.library_show().program()->currentStep() == 1);
     }
