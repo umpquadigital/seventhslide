@@ -125,8 +125,6 @@ struct PaintedType {
     bool italic = false;
     bool underline = false;
     std::string color;
-
-    [[nodiscard]] bool operator==(const PaintedType&) const noexcept = default;
 };
 
 /// ``type`` over ``box``: the box's type with each field the line sets in

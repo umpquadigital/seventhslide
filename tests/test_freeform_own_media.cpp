@@ -116,15 +116,13 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
 
     auto doc = document("ab12.png", "/static/theme_backgrounds/t1.image.cd34.png",
                         ff::own_media_url(others));
-    // The library's picture named twice: one file.
+    // The library's picture again, by its URL.
     doc.decks[0].slides[0].objects[0].fill.kind = seventhslide::canvas::FillKind::Picture;
     doc.decks[0].slides[0].objects[0].fill.picture.file = "/static/images/ab12.png";
-    const auto taken = ff::take_own_media(doc, k_owner, root, [](std::string_view ref, seventhslide::canvas::MediaRefKind) {
+    const int failed = ff::take_own_media(doc, k_owner, root, [](std::string_view ref, seventhslide::canvas::MediaRefKind) {
         return ref.starts_with("/static/theme_backgrounds/") ? std::string("Dawn") : std::string("Lilies.png");
     });
-    CHECK(taken.taken == 4);
-    CHECK(taken.missing == 0);
-    CHECK(taken.failed == 0);
+    CHECK(failed == 0);
 
     const auto& slide = doc.decks[0].slides[0];
     const auto picture = ff::own_media_of(slide.objects[0].filename);
@@ -151,13 +149,12 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
 
     // Taken again, nothing moves.
     const auto before = doc.to_json();
-    CHECK(ff::take_own_media(doc, k_owner, root).taken == 0);
+    CHECK(ff::take_own_media(doc, k_owner, root) == 0);
     CHECK(doc.to_json() == before);
 
     // A file not on this computer stays named as it was.
     auto waiting = document("not-here.png", "");
-    const auto missing = ff::take_own_media(waiting, k_owner, root);
-    CHECK(missing.missing == 1);
+    CHECK(ff::take_own_media(waiting, k_owner, root) == 0);
     CHECK(waiting.decks[0].slides[0].objects[0].filename == "not-here.png");
 }
 
@@ -175,11 +172,10 @@ TEST_CASE("A drive-relative name is never taken into a document", "[freeform][ow
     write_file(root / "videos" / "E:clip.mp4", "a file outside the library");
 #endif
     auto doc = document("D:x.png", "/static/images/C:x.png", "E:clip.mp4");
-    const auto taken = ff::take_own_media(doc, k_owner, root);
-    CHECK(taken.taken == 0);
-    CHECK(taken.missing == 3);
+    CHECK(ff::take_own_media(doc, k_owner, root) == 0);
     CHECK(doc.decks[0].slides[0].objects[0].filename == "D:x.png");
     CHECK(doc.decks[0].slides[0].background.image == "/static/images/C:x.png");
+    CHECK(doc.decks[0].slides[0].objects[1].filename == "E:clip.mp4");
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
 }
 
@@ -240,9 +236,7 @@ TEST_CASE("A fill that is not a picture keeps no file of its own", "[freeform][o
     box.type = ff::ObjectType::Text;
     box.fill.color = "#123456";
     box.fill.picture.file = "ab12.png";
-    const auto taken = ff::take_own_media(doc, k_owner, root);
-    CHECK(taken.taken == 0);
-    CHECK(taken.missing == 0);
+    CHECK(ff::take_own_media(doc, k_owner, root) == 0);
     CHECK(box.fill.picture.file == "ab12.png");
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner) / "ab12.png"));
 

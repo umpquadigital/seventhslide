@@ -92,9 +92,6 @@ struct PackageJob : BundleJob {
     std::map<std::string, std::string, std::less<>> loose_titles;
 };
 
-/// A plain file name: not empty, ".", ".." or holding a separator.
-[[nodiscard]] bool plain_name(std::string_view name);
-
 /// Every file ``doc`` names, found, into ``media``; the sync places of those
 /// not on this computer into ``missing``.
 void find_files(const MediaIndex& index, const freeform::Document& doc,

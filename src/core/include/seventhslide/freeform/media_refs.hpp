@@ -3,7 +3,7 @@
 // Every library file a Freeform document names: the pictures and videos its
 // objects place and its slides' backgrounds. Walks the stored JSON, so the database
 // can find and repoint files without parsing a document, and the model, so
-// an editor can. Both read canvas/media_refs.hpp's table.
+// an editor can. The walk over the JSON reads canvas/media_refs.hpp's table.
 // Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/canvas/media_refs.hpp"

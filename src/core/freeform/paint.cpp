@@ -5,14 +5,6 @@
 #include <string>
 
 namespace seventhslide::freeform {
-namespace {
-
-[[nodiscard]] std::string or_default(const std::string& value, const char* fallback)
-{
-    return value.empty() ? std::string(fallback) : value;
-}
-
-}  // namespace
 
 canvas::TypeDefaults type_defaults(ObjectType type) noexcept
 {
@@ -46,7 +38,7 @@ canvas::BoxType painted_type(const Object& obj)
 
 std::string painted_object_fit(const Object& obj)
 {
-    return or_default(obj.object_fit, "contain");
+    return obj.object_fit.empty() ? "contain" : obj.object_fit;
 }
 
 canvas::Object painted_object(const Object& obj)

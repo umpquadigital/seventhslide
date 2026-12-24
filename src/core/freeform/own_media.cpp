@@ -50,21 +50,23 @@ constexpr std::size_t k_title_bytes = 80;
     return library::is_staging_name(name) || name.ends_with(".part") || name.ends_with(".tmp");
 }
 
-/// ``name`` is one file's name in a folder, and nothing more: no folder in
-/// it, and no ``:``, with which Windows reads ``D:x.png`` as a file on
-/// another drive and joins nothing in front of it.
-[[nodiscard]] bool is_plain_file_name(std::string_view name) noexcept
-{
-    return !name.empty() && name != "." && name != ".."
-           && name.find_first_of("/\\:") == std::string_view::npos;
-}
-
 [[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
 {
     return kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
 }
 
 }  // namespace
+
+std::string OwnMedia::sync_path() const
+{
+    return std::string(model::k_freeform_media_subdir) + "/" + place();
+}
+
+bool is_plain_file_name(std::string_view name) noexcept
+{
+    return !name.empty() && name != "." && name != ".."
+           && name.find_first_of("/\\:") == std::string_view::npos;
+}
 
 bool is_own_media_part(std::string_view part) noexcept
 {
@@ -207,13 +209,13 @@ fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas
 
 }  // namespace
 
-TakenMedia take_own_media(Document& doc, std::string_view owner, const fs::path& media_root,
-                          const MediaTitle& title_of)
+int take_own_media(Document& doc, std::string_view owner, const fs::path& media_root,
+                   const MediaTitle& title_of)
 {
-    TakenMedia out;
     if (media_root.empty() || !is_own_media_part(owner)) {
-        return out;
+        return 0;
     }
+    int failed = 0;
     const auto dir = own_media_dir(media_root, owner);
     // Each file once, however often it is named.
     std::map<std::string, std::string, std::less<>> taken;
@@ -231,7 +233,6 @@ TakenMedia take_own_media(Document& doc, std::string_view owner, const fs::path&
         }
         const auto from = media_ref_file(media_root, ref, kind);
         if (from.empty()) {
-            ++out.missing;
             return;
         }
         std::string name;
@@ -251,15 +252,14 @@ TakenMedia take_own_media(Document& doc, std::string_view owner, const fs::path&
         // A file of another's already taken (the same bytes, by its name),
         // or a new name, which is never one already here.
         if (!fs::exists(to, ec) && !library::link_or_copy(from, to)) {
-            ++out.failed;
+            ++failed;
             return;
         }
         const auto url = own_media_url(mine);
         taken.emplace(ref, url);
         ref = url;
-        ++out.taken;
     });
-    return out;
+    return failed;
 }
 
 void note_own_media(const nlohmann::json& doc, std::set<std::string, std::less<>>& out)

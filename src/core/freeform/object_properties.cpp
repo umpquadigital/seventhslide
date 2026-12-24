@@ -112,29 +112,6 @@ constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
     return std::find(values.begin(), values.end(), s) != values.end();
 }
 
-/// A colour field where empty means none (a shape's fill or outline).
-[[nodiscard]] EditResult set_optional_color(std::string& field, const json& v)
-{
-    auto s = pv::text(v);
-    if (!s) {
-        return EditResult::fail("expected a color");
-    }
-    field = std::move(*s);
-    return EditResult::success();
-}
-
-/// A size in canvas pixels (a blur, a distance, a width): 0 or more, and no
-/// wider than an outline can be.
-[[nodiscard]] EditResult set_size_field(double& field, const json& v)
-{
-    const auto n = pv::number(v);
-    if (!n) {
-        return EditResult::fail("expected a size");
-    }
-    field = k_size_range.clamp(*n);
-    return EditResult::success();
-}
-
 /// A setting made on the whole box: ``clear`` takes it off each paragraph
 /// that had its own, so the box's holds for all of them.
 template <class Clear>
@@ -150,17 +127,6 @@ void clear_line_formats(Object& o, Clear clear)
         }
     }
     o.text = model::format_markup_lines(lines);
-}
-
-/// An angle in degrees, brought into one turn.
-[[nodiscard]] EditResult set_angle_field(double& field, const json& v)
-{
-    const auto n = pv::number(v);
-    if (!n) {
-        return EditResult::fail("expected an angle");
-    }
-    field = normalized_rotation(*n);
-    return EditResult::success();
 }
 
 /// A table's rows (``rows``) or columns, its cells kept where they were and
@@ -211,20 +177,6 @@ void clear_line_formats(Object& o, Clear clear)
     return EditResult::success();
 }
 
-/// One of the shape's adjustment knobs, kept in the kind's legal window.
-template <class Write>
-[[nodiscard]] EditResult set_adjust(Object& o, const json& v, Write write)
-{
-    const auto n = pv::number(v);
-    if (!n) {
-        return EditResult::fail("expected a number");
-    }
-    auto adjust = o.shape_adjust;
-    write(adjust, *n);
-    o.shape_adjust = geom::clamp_adjust(o.shape_kind, adjust);
-    return EditResult::success();
-}
-
 /// A drawn shape's points as the sidebar and the stage read them: each
 /// [x, y, smooth], shares of the box.
 [[nodiscard]] json drawn_points(const geom::ShapeAdjust& adjust)
@@ -242,6 +194,19 @@ template <auto... Path, class T>
 [[nodiscard]] constexpr auto& member(T& o) noexcept
 {
     return (o .* ... .* Path);
+}
+
+/// Write the number field ``Path`` names: ``v`` as ``ReadValue`` reads it, held
+/// to the row's range, or refused with the row's message.
+template <auto ReadValue, auto... Path>
+[[nodiscard]] EditResult set_number(const Property& row, Object& o, const json& v)
+{
+    const auto n = ReadValue(v);
+    if (!n || !row.range) {
+        return EditResult::fail(std::string(row.message));
+    }
+    member<Path...>(o) = row.range->clamp(*n);
+    return EditResult::success();
 }
 
 /// Reads the field ``Path`` names, as it is stored.
@@ -286,14 +251,20 @@ template <auto... Path>
             read_member<Path...>};
 }
 
-/// A colour where empty is none.
+/// A text that may be empty; ``message`` when it is no text.
 template <auto... Path>
-[[nodiscard]] constexpr Property optional_color_row(std::string_view name)
+[[nodiscard]] constexpr Property text_row(std::string_view name, std::string_view message)
 {
-    return {name, [](const Property&, Object& o, const json& v) {
-                return set_optional_color(member<Path...>(o), v);
+    return {name,
+            [](const Property& row, Object& o, const json& v) {
+                auto s = pv::text(v);
+                if (!s) {
+                    return EditResult::fail(std::string(row.message));
+                }
+                member<Path...>(o) = std::move(*s);
+                return EditResult::success();
             },
-            read_member<Path...>};
+            read_member<Path...>, std::nullopt, message};
 }
 
 /// An angle in degrees, brought into one turn.
@@ -301,7 +272,12 @@ template <auto... Path>
 [[nodiscard]] constexpr Property angle_row(std::string_view name)
 {
     return {name, [](const Property&, Object& o, const json& v) {
-                return set_angle_field(member<Path...>(o), v);
+                const auto n = pv::number(v);
+                if (!n) {
+                    return EditResult::fail("expected an angle");
+                }
+                member<Path...>(o) = normalized_rotation(*n);
+                return EditResult::success();
             },
             read_member<Path...>};
 }
@@ -311,16 +287,7 @@ template <auto... Path>
 [[nodiscard]] constexpr Property number_row(std::string_view name, std::string_view message,
                                             Range range)
 {
-    return {name,
-            [](const Property& row, Object& o, const json& v) {
-                const auto n = pv::number(v);
-                if (!n || !row.range) {
-                    return EditResult::fail(std::string(row.message));
-                }
-                member<Path...>(o) = row.range->clamp(*n);
-                return EditResult::success();
-            },
-            read_member<Path...>, range, message};
+    return {name, set_number<&pv::number, Path...>, read_member<Path...>, range, message};
 }
 
 /// A whole number held to ``range``; ``message`` when it is not a number.
@@ -328,16 +295,7 @@ template <auto... Path>
 [[nodiscard]] constexpr Property whole_row(std::string_view name, std::string_view message,
                                            Range range)
 {
-    return {name,
-            [](const Property& row, Object& o, const json& v) {
-                const auto n = pv::whole(v);
-                if (!n || !row.range) {
-                    return EditResult::fail(std::string(row.message));
-                }
-                member<Path...>(o) = row.range->clamp(*n);
-                return EditResult::success();
-            },
-            read_member<Path...>, range, message};
+    return {name, set_number<&pv::whole, Path...>, read_member<Path...>, range, message};
 }
 
 /// A size in canvas pixels (a blur, a distance, a width): 0 or more, and no
@@ -404,23 +362,29 @@ template <auto Field, auto Line>
 [[nodiscard]] constexpr Property paragraph_size_row(std::string_view name)
 {
     return {name,
-            [](const Property&, Object& o, const json& v) {
-                auto set = set_size_field(o.paragraph.*Field, v);
+            [](const Property& row, Object& o, const json& v) {
+                auto set = set_number<&pv::number, &Object::paragraph, Field>(row, o, v);
                 if (set) {
                     clear_line_formats(o, [](model::LineFormat& f) { f.*Line = -1; });
                 }
                 return set;
             },
-            read_member<&Object::paragraph, Field>, k_size_range};
+            read_member<&Object::paragraph, Field>, k_size_range, "expected a size"};
 }
 
-/// One of the shape's adjustment knobs, read in the kind's window.
+/// One of the shape's adjustment knobs, kept and read in the kind's window.
 template <auto Field>
 [[nodiscard]] constexpr Property adjust_row(std::string_view name, Range range)
 {
     return {name,
             [](const Property&, Object& o, const json& v) {
-                return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.*Field = n; });
+                const auto n = pv::number(v);
+                if (!n) {
+                    return EditResult::fail("expected a number");
+                }
+                o.shape_adjust.*Field = *n;
+                o.shape_adjust = geom::clamp_adjust(o.shape_kind, o.shape_adjust);
+                return EditResult::success();
             },
             [](const Seen& s) -> json { return s.adjust.*Field; }, range};
 }
@@ -505,7 +469,8 @@ constexpr std::array k_properties = {
     reading(fit_row<&Object::object_fit>("object_fit"),
             [](const Seen& s) -> json { return painted_object_fit(s.obj); }),
     required_text_row<&Object::filename>("filename", "image filename required"),
-    optional_color_row<&Object::fill, &canvas::Fill::color>("fill"),
+    // An empty fill or outline is none.
+    text_row<&Object::fill, &canvas::Fill::color>("fill", "expected a color"),
     Property{"fill_kind",
              [](const Property&, Object& o, const json& v) {
                  const auto kind = pv::named(
@@ -580,7 +545,7 @@ constexpr std::array k_properties = {
              },
              read_member<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::file>},
     fit_row<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::fit>("fill_picture_fit"),
-    optional_color_row<&Object::line, &canvas::Line::color>("stroke"),
+    text_row<&Object::line, &canvas::Line::color>("stroke", "expected a color"),
     enum_row<&canvas::line_dash_from_string, &Object::line, &canvas::Line::dash>(
         "line_dash", "invalid line dash"),
     number_row<&Object::line, &canvas::Line::width>("stroke_width", "invalid border width",
@@ -629,16 +594,7 @@ constexpr std::array k_properties = {
         "video_start", "invalid video start"),
     flag_row<&Object::video, &canvas::Video::loop>("video_loop"),
     flag_row<&Object::video, &canvas::Video::mute>("video_mute"),
-    Property{"video_poster",
-             [](const Property&, Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s) {
-                     return EditResult::fail("expected a picture");
-                 }
-                 o.video.poster = std::move(*s);
-                 return EditResult::success();
-             },
-             read_member<&Object::video, &canvas::Video::poster>},
+    text_row<&Object::video, &canvas::Video::poster>("video_poster", "expected a picture"),
     // Paragraphs.
     enum_row<&canvas::bullets_from_string, &Object::paragraph, &canvas::Paragraph::bullets>(
         "bullets", "invalid bullets"),
@@ -783,16 +739,8 @@ constexpr std::array k_properties = {
     // The timer a clock follows, and what it does once time runs out.
     enum_row<&canvas::clock_follows_from_string, &Object::clock_timer, &canvas::ClockTimer::follows>(
         "clock_follows", "invalid timer"),
-    Property{"clock_timer_name",
-             [](const Property&, Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s) {
-                     return EditResult::fail("expected a timer's name");
-                 }
-                 o.clock_timer.name = std::move(*s);
-                 return EditResult::success();
-             },
-             read_member<&Object::clock_timer, &canvas::ClockTimer::name>},
+    text_row<&Object::clock_timer, &canvas::ClockTimer::name>("clock_timer_name",
+                                                              "expected a timer's name"),
     enum_row<&canvas::clock_end_from_string, &Object::clock_timer, &canvas::ClockTimer::at_end>(
         "clock_at_end", "invalid end"),
     color_row<&Object::clock_timer, &canvas::ClockTimer::over_color>("clock_over_color"),
@@ -877,7 +825,7 @@ json object_property_values(const Object& obj)
 {
     const canvas::BoxType type = painted_type(obj);
     const geom::ShapeAdjust adjust = geom::clamp_adjust(obj.shape_kind, obj.shape_adjust);
-    // Halves round up, as the ribbon's own Math.round did.
+    // Halves round up.
     const auto px = [](double v) { return static_cast<int>(std::floor(v + 0.5)); };
     json out = {
         {"x", px(obj.x)},

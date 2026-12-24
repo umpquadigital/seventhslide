@@ -1,7 +1,8 @@
 // Freeform documents: ids, construction, loading and normalising.
 // The edits are split by what they work on: doc_slides.cpp (slides),
-// doc_cues.cpp (cues and spans), doc_linked.cpp (cue-linked text) and
-// doc_objects.cpp (objects on a slide).
+// doc_cues.cpp (cues and spans), doc_linked.cpp (cue-linked text),
+// doc_objects.cpp (objects on a slide) and doc_paste.cpp (copying and pasting
+// slides).
 
 #include "seventhslide/freeform/doc_edit.hpp"
 
