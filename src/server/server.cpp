@@ -553,10 +553,6 @@ json Server::status() const
     std::error_code ec;
     const auto space = fs::space(options_.data, ec);
     const auto& me = identity();
-    json addresses = json::array();
-    for (const auto& a : this->addresses()) {
-        addresses.push_back(a);
-    }
     auto out = node_->status();
     for (const auto& uid : unheld_) {
         out["libraries"].push_back(
@@ -586,7 +582,7 @@ json Server::status() const
                      {"fingerprint", crypto::short_fingerprint(me.key.public_key().fingerprint())},
                      {"version", seventhslide::version_string()},
                      {"port", port()},
-                     {"addresses", std::move(addresses)},
+                     {"addresses", addresses()},
                      {"data", options_.data.string()},
                      {"started", started_.toString(Qt::ISODate).toStdString()},
                      {"sync_automatically", node_->sync_automatically()},
@@ -617,16 +613,12 @@ try {
     } else if (saved.discovery != discovering) {
         after_restart.push_back("discovery");
     }
-    json now_addresses = json::array();
-    for (const auto& a : addresses()) {
-        now_addresses.push_back(a);
-    }
     return {{"ok", true},
             {"running", true},
             {"settings", settings_json(saved)},
             {"now",
              {{"computer_name", identity().computer},
-              {"addresses", std::move(now_addresses)},
+              {"addresses", addresses()},
               {"port", port()},
               {"discovery", discovering},
               {"sync_automatically", node_->sync_automatically()},
