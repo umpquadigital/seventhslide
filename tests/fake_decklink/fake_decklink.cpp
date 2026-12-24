@@ -77,12 +77,13 @@ bool same(REFIID a, REFIID b)
     return std::memcmp(&a, &b, sizeof(REFIID)) == 0;
 }
 
-/// IUnknown for one interface ``I``: counted, deleted on its last release.
+/// IUnknown for one interface ``I``, known by ``Iid``: counted, deleted on its
+/// last release.
 // The SDK declares some interfaces (IDeckLinkIterator) with no destructor of
 // their own; Counted's is virtual, and Release is the only way one is deleted.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-template <class I>
+template <class I, const REFIID& Iid>
 class Counted : public I {
 public:
     Counted() { ++g_live; }
@@ -94,7 +95,7 @@ public:
         if (out == nullptr) {
             return E_POINTER;
         }
-        if (same(iid, IID_IUnknown) || same(iid, own_iid())) {
+        if (same(iid, IID_IUnknown) || same(iid, Iid)) {
             AddRef();
             *out = static_cast<I*>(this);
             return S_OK;
@@ -116,7 +117,6 @@ public:
 
 protected:
     virtual ~Counted() { --g_live; }
-    [[nodiscard]] virtual REFIID own_iid() const = 0;
     virtual HRESULT query_other(REFIID, LPVOID*) { return E_NOINTERFACE; }
 
 private:
@@ -159,7 +159,7 @@ const ModeInfo* find_mode(BMDDisplayMode mode)
     return nullptr;
 }
 
-class FakeMode final : public Counted<IDeckLinkDisplayMode> {
+class FakeMode final : public Counted<IDeckLinkDisplayMode, IID_IDeckLinkDisplayMode> {
 public:
     explicit FakeMode(const ModeInfo& info) : info_(info) {}
     HRESULT GetName(const char** name) override
@@ -180,11 +180,11 @@ public:
     BMDDisplayModeFlags GetFlags() override { return 0; }
 
 private:
-    REFIID own_iid() const override { return IID_IDeckLinkDisplayMode; }
     ModeInfo info_;
 };
 
-class FakeModeIterator final : public Counted<IDeckLinkDisplayModeIterator> {
+class FakeModeIterator final
+    : public Counted<IDeckLinkDisplayModeIterator, IID_IDeckLinkDisplayModeIterator> {
 public:
     HRESULT Next(IDeckLinkDisplayMode** mode) override
     {
@@ -197,12 +197,11 @@ public:
     }
 
 private:
-    REFIID own_iid() const override { return IID_IDeckLinkDisplayModeIterator; }
     std::size_t next_ = 0;
 };
 
 /// A frame's pixels, reachable only between StartAccess and EndAccess.
-class FakeBuffer final : public Counted<IDeckLinkVideoBuffer> {
+class FakeBuffer final : public Counted<IDeckLinkVideoBuffer, IID_IDeckLinkVideoBuffer> {
 public:
     explicit FakeBuffer(std::size_t size) : bytes_(size, 0) {}
     HRESULT GetBytes(void** buffer) override
@@ -254,7 +253,6 @@ private:
             fault();
         }
     }
-    REFIID own_iid() const override { return IID_IDeckLinkVideoBuffer; }
     std::vector<std::uint8_t> bytes_;
     std::atomic<int> accesses_{0};
     std::mutex mu_;
@@ -263,8 +261,8 @@ private:
 };
 
 /// What the output and input frames share: size, format and a buffer.
-template <class I>
-class FrameBase : public Counted<I> {
+template <class I, const REFIID& Iid>
+class FrameBase : public Counted<I, Iid> {
 public:
     FrameBase(long width, long height, long row_bytes, BMDPixelFormat format)
         : width_(width), height_(height), row_bytes_(row_bytes), format_(format),
@@ -309,7 +307,8 @@ private:
     FakeBuffer* buffer_;
 };
 
-class FakeOutputFrame final : public FrameBase<IDeckLinkMutableVideoFrame> {
+class FakeOutputFrame final
+    : public FrameBase<IDeckLinkMutableVideoFrame, IID_IDeckLinkMutableVideoFrame> {
 public:
     using FrameBase::FrameBase;
     HRESULT SetFlags(BMDFrameFlags) override { return S_OK; }
@@ -325,12 +324,10 @@ public:
         return E_NOTIMPL;
     }
     HRESULT SetInterfaceProvider(REFIID, IUnknown*) override { return E_NOTIMPL; }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkMutableVideoFrame; }
 };
 
-class FakeInputFrame final : public FrameBase<IDeckLinkVideoInputFrame> {
+class FakeInputFrame final
+    : public FrameBase<IDeckLinkVideoInputFrame, IID_IDeckLinkVideoInputFrame> {
 public:
     using FrameBase::FrameBase;
     HRESULT GetStreamTime(BMDTimeValue*, BMDTimeValue*, BMDTimeScale) override { return E_NOTIMPL; }
@@ -338,12 +335,10 @@ public:
     {
         return E_NOTIMPL;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkVideoInputFrame; }
 };
 
-class FakeAudioPacket final : public Counted<IDeckLinkAudioInputPacket> {
+class FakeAudioPacket final
+    : public Counted<IDeckLinkAudioInputPacket, IID_IDeckLinkAudioInputPacket> {
 public:
     FakeAudioPacket(long frames, int channels)
         : frames_(frames), samples_(std::size_t(frames) * std::size_t(channels), 1 << 30)
@@ -358,12 +353,12 @@ public:
     HRESULT GetPacketTime(BMDTimeValue*, BMDTimeScale) override { return E_NOTIMPL; }
 
 private:
-    REFIID own_iid() const override { return IID_IDeckLinkAudioInputPacket; }
     long frames_;
     std::vector<std::int32_t> samples_;
 };
 
-class FakeAttributes final : public Counted<IDeckLinkProfileAttributes> {
+class FakeAttributes final
+    : public Counted<IDeckLinkProfileAttributes, IID_IDeckLinkProfileAttributes> {
 public:
     HRESULT GetFlag(BMDDeckLinkAttributeID id, bool* value) override
     {
@@ -404,12 +399,9 @@ public:
     {
         return E_NOTIMPL;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkProfileAttributes; }
 };
 
-class FakeKeyer final : public Counted<IDeckLinkKeyer> {
+class FakeKeyer final : public Counted<IDeckLinkKeyer, IID_IDeckLinkKeyer> {
 public:
     HRESULT Enable(bool external) override
     {
@@ -435,15 +427,12 @@ public:
         state().log.keyer = 0;
         return S_OK;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkKeyer; }
 };
 
 /// The card's settings. Only where internal keying takes captions from is
 /// kept, and only while this is held, as the driver keeps what is set
 /// through it until it is released.
-class FakeConfiguration final : public Counted<IDeckLinkConfiguration> {
+class FakeConfiguration final : public Counted<IDeckLinkConfiguration, IID_IDeckLinkConfiguration> {
 public:
     HRESULT SetFlag(BMDDeckLinkConfigurationID, bool) override { return E_NOTIMPL; }
     HRESULT GetFlag(BMDDeckLinkConfigurationID, bool*) override { return E_NOTIMPL; }
@@ -501,12 +490,11 @@ private:
         std::lock_guard lock(state().mu);
         state().log.ancillary_source = 0;
     }
-    REFIID own_iid() const override { return IID_IDeckLinkConfiguration; }
 };
 
 /// What the card says of itself: only whether its input has a signal, and
 /// the mode it detects there.
-class FakeStatus final : public Counted<IDeckLinkStatus> {
+class FakeStatus final : public Counted<IDeckLinkStatus, IID_IDeckLinkStatus> {
 public:
     HRESULT GetFlag(BMDDeckLinkStatusID id, bool* value) override
     {
@@ -550,9 +538,6 @@ public:
     {
         return E_NOTIMPL;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkStatus; }
 };
 
 /// Whether the card plays or takes ``mode`` in ``format``.
@@ -575,7 +560,7 @@ bool keys(BMDDisplayMode mode, BMDPixelFormat format)
            && (state().internal_keyer || state().external_keyer);
 }
 
-class FakeOutput final : public Counted<IDeckLinkOutput> {
+class FakeOutput final : public Counted<IDeckLinkOutput, IID_IDeckLinkOutput> {
 public:
     HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
                                  BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
@@ -748,12 +733,9 @@ public:
     {
         return E_NOTIMPL;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkOutput; }
 };
 
-class FakeInput final : public Counted<IDeckLinkInput> {
+class FakeInput final : public Counted<IDeckLinkInput, IID_IDeckLinkInput> {
 public:
     HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
                                  BMDVideoInputConversionMode, BMDSupportedVideoModeFlags,
@@ -868,12 +850,9 @@ public:
     {
         return E_NOTIMPL;
     }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkInput; }
 };
 
-class FakeDevice final : public Counted<IDeckLink> {
+class FakeDevice final : public Counted<IDeckLink, IID_IDeckLink> {
 public:
     HRESULT GetModelName(const char** name) override
     {
@@ -887,7 +866,6 @@ public:
     }
 
 private:
-    REFIID own_iid() const override { return IID_IDeckLink; }
     HRESULT query_other(REFIID iid, LPVOID* out) override
     {
         if (!k_current) {
@@ -912,7 +890,7 @@ private:
     }
 };
 
-class FakeIterator final : public Counted<IDeckLinkIterator> {
+class FakeIterator final : public Counted<IDeckLinkIterator, IID_IDeckLinkIterator> {
 public:
     HRESULT Next(IDeckLink** device) override
     {
@@ -931,11 +909,10 @@ public:
     }
 
 private:
-    REFIID own_iid() const override { return IID_IDeckLinkIterator; }
     bool listed_ = false;
 };
 
-class FakeInformation final : public Counted<IDeckLinkAPIInformation> {
+class FakeInformation final : public Counted<IDeckLinkAPIInformation, IID_IDeckLinkAPIInformation> {
 public:
     HRESULT GetFlag(BMDDeckLinkAPIInformationID, bool*) override { return E_NOTIMPL; }
     HRESULT GetInt(BMDDeckLinkAPIInformationID id, int64_t* value) override
@@ -948,9 +925,6 @@ public:
     }
     HRESULT GetFloat(BMDDeckLinkAPIInformationID, double*) override { return E_NOTIMPL; }
     HRESULT GetString(BMDDeckLinkAPIInformationID, const char**) override { return E_NOTIMPL; }
-
-private:
-    REFIID own_iid() const override { return IID_IDeckLinkAPIInformation; }
 };
 
 /// The input callback, held for one call: null when no input is streaming.
