@@ -41,12 +41,6 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
     throw std::runtime_error("Not an edition: " + what);
 }
 
-[[nodiscard]] bool is_hex(std::string_view s, std::size_t length)
-{
-    return s.size() == length
-           && std::ranges::all_of(s, util::is_lower_hex_digit);
-}
-
 [[nodiscard]] const json& member(const json& j, const char* key)
 {
     const auto found = j.find(key);
@@ -272,7 +266,7 @@ EditionIndex edition_index_from_json(const json& j)
     out.library = text(j, "library");
     out.program = text(j, "program");
     out.machine = text(j, "machine");
-    if (!is_hex(out.library, 32) || !is_hex(out.program, 32) || !sync::is_machine_id(out.machine)) {
+    if (!db::is_uid(out.library) || !db::is_uid(out.program) || !sync::is_machine_id(out.machine)) {
         malformed("a library, program or machine that is not one");
     }
     const auto& parts = member(j, "parts");
@@ -296,7 +290,7 @@ EditionIndex edition_index_from_json(const json& j)
         d.path = text(f, "path");
         d.size = number(f, "size");
         d.root = text(f, "root");
-        if (!db::is_sync_media_path(d.path) || d.size < 0 || d.size > k_largest_edition_file || !is_hex(d.root, 64)
+        if (!db::is_sync_media_path(d.path) || d.size < 0 || d.size > k_largest_edition_file || !sync::is_fingerprint(d.root)
             || !paths.insert(d.path).second) {
             malformed("a file that is not one, or named twice");
         }
@@ -542,7 +536,7 @@ EditionContent read_edition(const EditionIndex& index,
                 break;
             }
             case Entry: {
-                if (!is_hex(of, 32) || !entries.insert(of).second) {
+                if (!db::is_uid(of) || !entries.insert(of).second) {
                     malformed("an entry that is not one, or given twice");
                 }
                 model::SignageEntry entry;

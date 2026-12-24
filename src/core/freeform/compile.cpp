@@ -304,11 +304,6 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     return box;
 }
 
-[[nodiscard]] std::string overlay_to_markup(const layout::OverlayBox& box)
-{
-    return model::format_markup_lines(box.lines);
-}
-
 /// Set ``values``' section tokens for section ``current`` of ``codes`` (-1 for
 /// none). One that is a field of ``doc`` keeps its value.
 void set_section(std::map<std::string, std::string>& values, const Document& doc,
@@ -599,7 +594,7 @@ ResolvedText resolved_object_text(const Document& doc, const Deck& deck, int sli
 {
     const auto values = slide_values(doc, deck, slide_index, token_values(doc), cue);
     auto box = compile_text_object(doc, deck, slide_index, obj, values, measurer);
-    return {overlay_to_markup(box), std::move(box.gaps_above), std::move(box.paragraph)};
+    return {model::format_markup_lines(box.lines), std::move(box.gaps_above), std::move(box.paragraph)};
 }
 
 CompiledPlayback compile(const Document& doc,
@@ -766,7 +761,7 @@ namespace {
         if (obj.type == ObjectType::Text) {
             if (obj.cue_linked && doc.line_control) {
                 const auto box = linked_text_box(doc, deck, slide_index, obj, values, nullptr);
-                item["text"] = overlay_to_markup(box);
+                item["text"] = model::format_markup_lines(box.lines);
                 if (obj.show_upcoming && !upcoming.empty()) {
                     const auto after = std::clamp(span_for_slide(doc, deck, slide_index).last_cue + 1,
                                                   0, static_cast<int>(upcoming.size()) - 1);

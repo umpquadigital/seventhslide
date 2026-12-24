@@ -89,11 +89,6 @@ void merge_continue_line(model::RichLine& dest, model::RichLine src)
     }
 }
 
-[[nodiscard]] std::string join_overlay_text(const layout::OverlayBox& box)
-{
-    return model::format_markup_lines(box.lines);
-}
-
 /// Add one laid-out line to ``lines``, the spaces its margins stand for kept. A
 /// soft-wrap continuation joins the last line kept instead of starting one.
 void append_scene_line(std::vector<model::RichLine>& lines, model::RichLine rich,
@@ -194,7 +189,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.id = freeform::alloc_id(doc, 'o');
     obj.type = freeform::ObjectType::Text;
     apply_overlay_style(obj, box);
-    obj.text = join_overlay_text(box);
+    obj.text = model::format_markup_lines(box.lines);
     return obj;
 }
 
@@ -324,7 +319,7 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
         } else {
             obj.type = freeform::ObjectType::Text;
             apply_overlay_style(obj, box);
-            obj.text = join_overlay_text(box);
+            obj.text = model::format_markup_lines(box.lines);
         }
         if (so.object) {
             apply_frame(obj, *so.object);
@@ -548,10 +543,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
     for (const auto& rt : built.outputs) {
         freeform::Deck deck;
         deck.output_id = rt.output_id;
-        const auto* oc = model::find_output_by_id(outputs, rt.output_id);
-        const auto canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
-        const int canvas_w = canvas.width;
-        const int canvas_h = canvas.height;
+        const auto canvas = model::output_canvas(outputs, rt.output_id);
         // The objects below are captured from frames painted on this canvas.
         deck.canvas = canvas;
         const int n = std::max(1, rt.slide_count());
@@ -570,8 +562,8 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             SceneFrameRequest req{
                 .runtime = rt,
                 .mode = mode,
-                .canvas_width = canvas_w,
-                .canvas_height = canvas_h,
+                .canvas_width = canvas.width,
+                .canvas_height = canvas.height,
                 .slide_index = s,
                 .measurer = &measurer,
             };

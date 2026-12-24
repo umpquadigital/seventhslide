@@ -303,23 +303,13 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
             double x = ri == 0 ? first_offset : hang;
             row.runs.reserve(pieces.size() + 1);
             if (ri == 0 && !mark.empty()) {
-                OverlayRun bullet;
-                bullet.text = mark;
-                bullet.style = mark_style;
-                bullet.x = indent;
-                bullet.baseline = baseline;
-                row.runs.push_back(std::move(bullet));
+                row.runs.push_back({mark, mark_style, indent, baseline});
             }
             for (const auto& piece : pieces) {
-                OverlayRun placed;
-                placed.text = piece.text;
-                placed.style = piece.style;
-                placed.x = x;
                 const double rise =
                     box.font_size * (std::max(0, piece.style.baseline_rise_pct) / 100.0);
-                placed.baseline = baseline - rise;
+                row.runs.push_back({piece.text, piece.style, x, baseline - rise});
                 x += measure(piece.text, piece.style);
-                row.runs.push_back(std::move(placed));
             }
             row.width = x;
             y += row.height;
