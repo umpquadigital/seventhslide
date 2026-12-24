@@ -229,11 +229,6 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
             == QStringLiteral("nested.png"));
     facade.media()->library(MediaKindQml::Image)->setSearch(QString());
 
-    facade.media()->setMediaViewMode(QStringLiteral("icons"));
-    REQUIRE(facade.media()->mediaViewMode() == QStringLiteral("icons"));
-    facade.media()->setMediaViewMode(QStringLiteral("list"));
-    REQUIRE(facade.media()->mediaViewMode() == QStringLiteral("list"));
-
     const auto renamed_img = facade.media()->renameMediaFile(MediaKindQml::Image,
                                                     QStringLiteral("nested.png"),
                                                     QStringLiteral("Deep Dive"));
@@ -280,27 +275,6 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
 
     facade.media()->library(MediaKindQml::Video)->setFolder(-1);
     REQUIRE(rows_of(videos).filter(QStringLiteral("file:")).size() == 1);
-
-    const auto renamed = facade.media()->renameMediaFile(MediaKindQml::Video,
-                                                QStringLiteral("a.mp4"),
-                                                QStringLiteral("alpha"));
-    REQUIRE_FALSE(renamed.contains(QStringLiteral("error")));
-    // Retitled; the file keeps its name.
-    REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("a.mp4"));
-    REQUIRE(facade.media()->mediaFileDisplayName(MediaKindQml::Video, QStringLiteral("a.mp4"))
-            == QStringLiteral("alpha.mp4"));
-    REQUIRE(std::filesystem::exists(root / "videos" / "a.mp4"));
-
-    {
-        std::ofstream(root / "videos" / "gone.mp4") << "g";
-        facade.media_repo()->upsert_file(MediaKind::Video, "gone.mp4", "gone.mp4");
-        const auto doomed = facade.media_repo()->folders(MediaKind::Video).create("Doomed");
-        (void)facade.media_repo()->add_folder_item(MediaKind::Video, doomed, "gone.mp4");
-        REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({}, {static_cast<qint64>(doomed)})
-                    .isEmpty());
-        REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "gone.mp4"));
-        REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, "gone.mp4"));
-    }
 
     REQUIRE(add_video_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
@@ -407,46 +381,8 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     REQUIRE(media.mediaFilePatterns(static_cast<MediaKindQml::Kind>(7)).isEmpty());
 }
 
-TEST_CASE("A video or an audio file a service plays is hidden when deleted, alone or in a folder",
-          "[app][media-browser]")
-{
-    MemoryFacade facade;
-    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    using seventhslide::db::MediaKind;
-    auto* repo = facade.media_repo();
-    for (const char* name : {"clip.mp4", "used.mp4", "spare.mp4"}) {
-        repo->upsert_file(MediaKind::Video, name, name);
-    }
-    repo->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
-    const auto folder = repo->folders(MediaKind::Video).create("Clips");
-    (void)repo->add_folder_item(MediaKind::Video, folder, "used.mp4");
-    (void)repo->add_folder_item(MediaKind::Video, folder, "spare.mp4");
-    facade.refresh_library();
-    for (const auto* name : {"clip.mp4", "used.mp4"}) {
-        REQUIRE(add_video(*facade.library_show().rundown(), QString::fromLatin1(name)));
-    }
-    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("hymn.mp3")));
-    const auto hidden = [repo](MediaKind kind, const char* name) {
-        const auto file = repo->get_file(kind, name);
-        return file && !file->library_visible;
-    };
-
-    auto* videos = facade.media()->library(MediaKindQml::Video);
-    CHECK(videos->deleteItems({QStringLiteral("clip.mp4")}, {}).isEmpty());
-    CHECK(hidden(MediaKind::Video, "clip.mp4"));
-    CHECK(facade.media()->library(MediaKindQml::Audio)->deleteItems({QStringLiteral("hymn.mp3")}, {}).isEmpty());
-    CHECK(hidden(MediaKind::Audio, "hymn.mp3"));
-
-    // A folder's: the one played is hidden, the one beside it goes.
-    CHECK(videos->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
-    CHECK(repo->folders(MediaKind::Video).list().empty());
-    CHECK(hidden(MediaKind::Video, "used.mp4"));
-    CHECK_FALSE(repo->get_file(MediaKind::Video, "spare.mp4").has_value());
-    CHECK(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
-}
-
 // Files and folders deleted together go in one step.
-TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser]")
+TEST_CASE("Media deleted together goes at once, and what a service plays is hidden", "[app][media-browser]")
 {
     MemoryFacade facade;
     const auto service = facade.library()->createService(QStringLiteral("Sunday"));
@@ -457,10 +393,14 @@ TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser
     for (const char* name : {"a.mp4", "b.mp4", "c.mp4", "used.mp4"}) {
         repo->upsert_file(MediaKind::Video, name, name);
     }
+    repo->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
     const auto folder = repo->folders(MediaKind::Video).create("Clips");
     (void)repo->add_folder_item(MediaKind::Video, folder, "c.mp4");
     facade.refresh_library();
     REQUIRE(add_video(*facade.library_show().rundown(), QStringLiteral("used.mp4")));
+    REQUIRE(add_audio(*facade.library_show().rundown(), QStringLiteral("hymn.mp3")));
+    // The folder, and the three videos in none.
+    REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 4);
     auto* videos = facade.media()->library(MediaKindQml::Video);
     const auto folders = QVariantList{QVariant::fromValue<qint64>(folder)};
 
@@ -476,6 +416,12 @@ TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser
     CHECK(repo->folders(MediaKind::Video).children(std::nullopt).empty());
     REQUIRE(repo->get_file(MediaKind::Video, "used.mp4").has_value());
     CHECK_FALSE(repo->get_file(MediaKind::Video, "used.mp4")->library_visible);
+    CHECK(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
+
+    // An audio file a service plays too.
+    CHECK(facade.media()->library(MediaKindQml::Audio)->deleteItems({QStringLiteral("hymn.mp3")}, {}).isEmpty());
+    REQUIRE(repo->get_file(MediaKind::Audio, "hymn.mp3").has_value());
+    CHECK_FALSE(repo->get_file(MediaKind::Audio, "hymn.mp3")->library_visible);
 }
 
 TEST_CASE("A media folder whose files cannot be taken out is not deleted either",
@@ -725,6 +671,7 @@ TEST_CASE("The media view mode can be set from QML and is remembered", "[app][me
     SessionFacade next_run;
     REQUIRE(next_run.media()->mediaViewMode() == QStringLiteral("icons"));
     next_run.media()->setMediaViewMode(QStringLiteral("list"));
+    REQUIRE(next_run.media()->mediaViewMode() == QStringLiteral("list"));
 }
 
 TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][media]")

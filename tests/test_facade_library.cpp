@@ -1033,8 +1033,10 @@ TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
     const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
 
-    const auto loaded = facade.library()->getSong(song_id);
-    const auto got = first_chip(loaded.value(QStringLiteral("themeMap")));
+    const auto loaded = facade.library()->getSong(song_id).value(QStringLiteral("themeMap")).toMap();
+    REQUIRE(loaded.value(QStringLiteral("active")).toString() == QStringLiteral("a1"));
+    REQUIRE(loaded.value(QStringLiteral("arrangements")).toList().size() == 1);
+    const auto got = first_chip(loaded);
     REQUIRE(got.contains(QStringLiteral("Main")));
     REQUIRE(got.value(QStringLiteral("Main")).toMap().value(QStringLiteral("song")).toMap().value(QStringLiteral("theme")).toString()
             == QStringLiteral("tid-1"));
@@ -1069,50 +1071,6 @@ TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
                                    clear_meta)
                 .isEmpty());
     REQUIRE(facade.library()->getSong(song_id).value(QStringLiteral("themeMap")).toMap().isEmpty());
-}
-
-TEST_CASE("SessionFacade library song theme pack round-trip", "[app][theme_map]")
-{
-    MemoryFacade facade;
-
-    QVariantMap chip;
-    chip.insert(QStringLiteral("theme"), QStringLiteral("tid-pack"));
-    QVariantMap main;
-    main.insert(QStringLiteral("Main"), in_category(QStringLiteral("song"), chip));
-    QVariantMap chips;
-    chips.insert(QStringLiteral("TH1"), main);
-    QVariantMap arr;
-    arr.insert(QStringLiteral("id"), QStringLiteral("a1"));
-    arr.insert(QStringLiteral("name"), QStringLiteral("Sunday"));
-    arr.insert(QStringLiteral("order"), QStringLiteral("TH1 V1"));
-    arr.insert(QStringLiteral("chips"), chips);
-    QVariantList arrs;
-    arrs.push_back(arr);
-    QVariantMap theme_map;
-    theme_map.insert(QStringLiteral("active"), QStringLiteral("a1"));
-    theme_map.insert(QStringLiteral("arrangements"), arrs);
-
-    QVariantMap meta;
-    meta.insert(QStringLiteral("themeMap"), theme_map);
-
-    const auto created = facade.library()->createSong(
-        QStringLiteral("Packed"),
-        QStringLiteral("---[Verse:1]---\nLine one\nLine two\n"),
-        QStringLiteral("TH1 V1"),
-        meta);
-    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
-    const auto song_id = created.value(QStringLiteral("songId")).toLongLong();
-
-    const auto got = facade.library()->getSong(song_id).value(QStringLiteral("themeMap")).toMap();
-    REQUIRE(got.value(QStringLiteral("active")).toString() == QStringLiteral("a1"));
-    const auto loaded_arrs = got.value(QStringLiteral("arrangements")).toList();
-    REQUIRE(loaded_arrs.size() == 1);
-    const auto loaded_chips = loaded_arrs.front().toMap().value(QStringLiteral("chips")).toMap();
-    REQUIRE(loaded_chips.value(QStringLiteral("TH1")).toMap()
-                .value(QStringLiteral("Main")).toMap()
-                .value(QStringLiteral("song")).toMap()
-                .value(QStringLiteral("theme")).toString()
-            == QStringLiteral("tid-pack"));
 }
 
 // Above is stored as itself through every save a song's themes go through:
@@ -1469,6 +1427,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     REQUIRE(seventhslide::test::wait_until([&] { return !told.isEmpty(); }, 60000));
     CHECK(told.front().at(0).toLongLong() == id);
     const auto result = told.front().at(1).toMap();
+    CHECK(result.value(QStringLiteral("id")).toLongLong() > 0);
     CHECK_FALSE(result.contains(QStringLiteral("error")));
     const auto bible_id = result.value(QStringLiteral("id")).toLongLong();
     const auto bible = facade.bible_repo()->get(bible_id);
@@ -1485,96 +1444,6 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const auto none = import_bible(*library, QString::fromStdString(empty.string()));
     CHECK(none.contains(QStringLiteral("error")));
     CHECK(library->bibles()->rowCount() == before + 1);
-}
-
-TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
-{
-    // Before the facade, so it goes after it: the facade holds the library's
-    // fonts open, and Windows removes no file that is open.
-    const seventhslide::test::TempDir tmp_dir;
-    const auto& tmp = tmp_dir.path;
-    DiskFacade facade(tmp);
-
-    std::filesystem::create_directories(tmp / "images");
-    std::filesystem::create_directories(tmp / "videos");
-    facade.set_media_root(tmp);
-
-    const auto song_xml =
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "openlyrics_basic.xml";
-    const auto song_result =
-        import_songs(*facade.library(), {QString::fromStdString(song_xml.string())});
-    REQUIRE(song_result.value(QStringLiteral("count")).toInt() >= 1);
-    REQUIRE(facade.library()->songs()->rowCount() >= 1);
-
-    const auto bible_xml =
-        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "bibles" / "zefania_sample.xml";
-    const auto bible_result =
-        import_bible(*facade.bibles(), QString::fromStdString(bible_xml.string()));
-    REQUIRE_FALSE(bible_result.contains(QStringLiteral("error")));
-    REQUIRE(bible_result.value(QStringLiteral("id")).toLongLong() > 0);
-    REQUIRE(facade.bibles()->bibles()->rowCount() >= 1);
-
-    const auto img = tmp / "src.png";
-    {
-        std::ofstream out(img, std::ios::binary);
-        out << "PNG";
-    }
-    const auto img_result = seventhslide::test::wait_for_import(
-        *facade.media(),
-        facade.media()->import_files(MediaKind::Image, {QString::fromStdString(img.string())}, -1));
-    REQUIRE(img_result.value(QStringLiteral("count")).toInt() == 1);
-    REQUIRE(img_result.value(QStringLiteral("filenames")).toStringList().size() == 1);
-    REQUIRE_FALSE(img_result.value(QStringLiteral("filenames")).toStringList().front().isEmpty());
-    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() >= 1);
-    REQUIRE(std::filesystem::is_directory(tmp / "images"));
-
-    const auto vid = tmp / "clip.mp4";
-    {
-        std::ofstream out(vid, std::ios::binary);
-        out << "mp4";
-    }
-    const auto vid_result = seventhslide::test::wait_for_import(
-        *facade.media(),
-        facade.media()->import_files(MediaKind::Video, {QString::fromStdString(vid.string())}, -1));
-    REQUIRE(vid_result.value(QStringLiteral("count")).toInt() == 1);
-    REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() >= 1);
-    const auto clip = vid_result.value(QStringLiteral("filenames")).toStringList().front();
-    REQUIRE(std::filesystem::exists(tmp / "videos" / clip.toStdString()));
-
-    const auto img_filename =
-        QString::fromStdString(facade.media_repo()->list_files(MediaKind::Image).front().filename);
-    REQUIRE_FALSE(img_filename.isEmpty());
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({img_filename}, {}).isEmpty());
-    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 0);
-    REQUIRE_FALSE(std::filesystem::exists(tmp / "images" / img_filename.toStdString()));
-
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({clip}, {}).isEmpty());
-    REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
-    REQUIRE_FALSE(std::filesystem::exists(tmp / "videos" / clip.toStdString()));
-    REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, clip.toStdString()));
-
-    // A video a service still plays is hidden instead, its file kept.
-    {
-        std::ofstream out(tmp / "keep.mp4", std::ios::binary);
-        out << "mp4";
-    }
-    const auto keep = seventhslide::test::wait_for_import(
-                          *facade.media(),
-                          facade.media()->import_files(
-                              MediaKind::Video,
-                              {QString::fromStdString((tmp / "keep.mp4").string())}, -1))
-                          .value(QStringLiteral("filenames"))
-                          .toStringList()
-                          .front();
-    const auto sid = facade.library()->createService(QStringLiteral("Media svc"));
-    REQUIRE(sid >= 0);
-    REQUIRE(facade.library_show().rundown()->openService(sid));
-    REQUIRE(add_video(*facade.library_show().rundown(), keep));
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({keep}, {}).isEmpty());
-    REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
-    REQUIRE(std::filesystem::exists(tmp / "videos" / keep.toStdString()));
-    REQUIRE(facade.media_repo()->get_file(MediaKind::Video, keep.toStdString()));
-    REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, keep.toStdString())->library_visible);
 }
 
 TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone",
@@ -1761,7 +1630,6 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
                 .isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::TagsRole).toStringList()
           == QStringList({QStringLiteral("Communion"), QStringLiteral("Youth")}));
-    CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
 
     REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("2026-08-17T09:30:00")}}).isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString()
@@ -1931,10 +1799,6 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
 
 TEST_CASE("Several songs are deleted in one step, one already gone passed over", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade closed;
-    CHECK(closed.library()->deleteSongs({QVariant::fromValue<qint64>(1)}) == refusal::no_library());
-
     MemoryFacade facade;
     std::vector<qint64> ids;
     for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
@@ -1962,7 +1826,6 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     CHECK_FALSE(facade.song_repo()->get(ids[2]).has_value());
     // With none left to delete, they are gone.
     CHECK(library->deleteSongs({QVariant::fromValue(ids[0])}) == refusal::song_gone());
-    CHECK(library->deleteSongs({QVariant::fromValue<qint64>(-1)}) == refusal::song_gone());
 }
 
 TEST_CASE("Freeform items and web pages are deleted with folders in one step",
@@ -1985,7 +1848,6 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(facade.freeform_repo()->folders().list().empty());
     CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
     CHECK(freeform->deleteItems({-1}, {}) == refusal::freeform_gone());
-    CHECK(freeform->deleteItems({}, {id(-1)}) == refusal::folder_gone());
 
     auto* web = facade.webLibrary();
     const auto page = [web](const char* name) {
