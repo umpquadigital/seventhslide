@@ -1069,14 +1069,9 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     CHECK(save.isEmpty());
     REQUIRE(wait_until([&] { return menu->property("opened").toBool(); }, 5000));
     laid_out(w);
-    QQuickItem* overlay = nullptr;
-    for (QQuickItem* item : w->contentItem()->findChildren<QQuickItem*>()) {
-        if (item->inherits("QQuickOverlay")) {
-            overlay = item;
-        }
-    }
-    REQUIRE(overlay != nullptr);
-    QQuickItem* row = seventhslide::test::visible_text_under(overlay, QStringLiteral("Save as Freeform…"));
+    auto* ways_shown = menu->property("contentItem").value<QQuickItem*>();
+    REQUIRE(ways_shown != nullptr);
+    QQuickItem* row = visible_text_under(ways_shown, QStringLiteral("Save as Freeform…"));
     REQUIRE(row != nullptr);
     click(w, centre_of(row));
     REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
