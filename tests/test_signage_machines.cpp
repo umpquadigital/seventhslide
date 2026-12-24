@@ -57,15 +57,21 @@ void add_member(seventhslide::sync::Members& list, const std::string& machine, c
     list.members.emplace(machine, std::move(m));
 }
 
-/// The machine listed as ``machine``; empty when it is not.
-QVariantMap listed(const SignageMachinesController& machines, const QString& machine)
+/// The map in ``list`` whose ``key`` is ``value``; empty when there is none.
+QVariantMap map_with(const QVariantList& list, const QString& key, const QString& value)
 {
-    for (const auto& m : machines.all()) {
-        if (m.toMap().value(QStringLiteral("machine")).toString() == machine) {
-            return m.toMap();
+    for (const auto& each : list) {
+        if (each.toMap().value(key).toString() == value) {
+            return each.toMap();
         }
     }
     return {};
+}
+
+/// The machine listed as ``machine``; empty when it is not.
+QVariantMap listed(const SignageMachinesController& machines, const QString& machine)
+{
+    return map_with(machines.all(), QStringLiteral("machine"), machine);
 }
 
 /// Machine ``machine``'s destinations, as the table lists them.
@@ -92,20 +98,18 @@ QStringList ids_of(const QVariantList& list)
     return out;
 }
 
-/// The library ``facade`` holds, opened in memory.
-seventhslide::db::Database& opened(SessionFacade& facade)
-{
-    REQUIRE(facade.open_memory_database());
-    return *facade.open_library().database();
-}
-
-/// A library in memory, and the machine a test records in it once it has said
-/// what hardware it has.
-struct Lobby {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    SignageRepository repo{opened(facade)};
+/// A library in memory, and the Signage page's machines.
+struct SignagePage {
+    MemoryFacade facade;
+    seventhslide::db::Database& db = *facade.open_library().database();
+    const std::string uid = seventhslide::db::library_uid(db);
+    SignageRepository repo{db};
     SignageMachinesController& machines = *facade.signageMachines();
+};
+
+/// The page with the machine a test records in its library once it has said
+/// what hardware it has.
+struct Lobby : SignagePage {
     MachineDestinations& editor = *machines.destinationEditor();
     seventhslide::model::SignageMachine lobby;
     const QString machine = QStringLiteral("lobby");
@@ -127,12 +131,7 @@ struct Lobby {
     /// Destination ``id`` as the machine's table lists it; empty when it is not.
     [[nodiscard]] QVariantMap row(const QString& id) const
     {
-        for (const auto& v : editor.list(machine)) {
-            if (v.toMap().value(QStringLiteral("id")) == id) {
-                return v.toMap();
-            }
-        }
-        return {};
+        return map_with(editor.list(machine), QStringLiteral("id"), id);
     }
 };
 
@@ -160,15 +159,11 @@ void keep_send(seventhslide::db::Database& db, const seventhslide::crypto::Signi
 
 }  // namespace
 
-TEST_CASE("The Signage page lists the machines found on this network, and those known to the library only",
-          "[app][signage]")
+TEST_CASE_METHOD(SignagePage,
+                 "The Signage page lists the machines found on this network, and those known to the library only",
+                 "[app][signage]")
 {
-    MemoryFacade facade;
-    auto& machines = *facade.signageMachines();
-    const auto uid = seventhslide::db::library_uid(*facade.open_library().database());
-
     // Without sync: the rows the library has.
-    SignageRepository repo(*facade.open_library().database());
     seventhslide::model::SignageMachine hall;
     hall.machine_id = "hall";
     hall.name = "Hall screen";
@@ -193,7 +188,7 @@ TEST_CASE("The Signage page lists the machines found on this network, and those 
     status["cannot"] = nlohmann::json::array({"web"});
     status["hardware"]["displays"] = nlohmann::json::array({{{"key", "serial:L1"}, {"label", "Lobby TV"}}});
     std::map<std::string, SignageMachinesController::Heard> found{{"lobby", {status, true, {}, {}}}};
-    facade.signageMachines()->set_network(
+    machines.set_network(
         {[&](const std::string& id) { return id == uid ? std::optional(list) : std::nullopt; },
          [&](const std::string& id) {
              return id == uid ? found : std::map<std::string, SignageMachinesController::Heard>{};
@@ -244,7 +239,7 @@ TEST_CASE("The Signage page lists the machines found on this network, and those 
     CHECK_FALSE(machines.editable());
     CHECK(repo.machine("hall").has_value());
     CHECK(add_to(machines, QStringLiteral("hall"), QStringLiteral("display")).isEmpty());
-    facade.signageMachines()->set_network({});
+    machines.set_network({});
 }
 
 TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what it last said it has", "[app][signage]")
@@ -298,7 +293,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK(records.at(0).value("enabled", false));
     CHECK(records.at(2).value("key", std::string()) == "Lobby Out");
     CHECK_FALSE(records.at(0).contains("output"));
-    CHECK(facade.open_library().database()->query_int("SELECT COUNT(*) FROM signage_destinations", -1) == 3);
+    CHECK(db.query_int("SELECT COUNT(*) FROM signage_destinations", -1) == 3);
     CHECK(editor.move(ndi, -1).isEmpty());
     CHECK(ids_of(editor.list(machine)) == QStringList{screen, ndi, deck});
     CHECK(repo.load_machine_destinations("lobby").at(1).value("id", std::string()) == ndi.toStdString());
@@ -416,24 +411,19 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
 {
     lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
     record_lobby();
-    const auto type_row = [&](const char* type) {
-        for (const auto& v : editor.types()) {
-            if (v.toMap().value(QStringLiteral("type")).toString() == QLatin1String(type)) {
-                return v.toMap();
-            }
-        }
-        return QVariantMap{};
+    const auto sound_type = [&] {
+        return map_with(editor.types(), QStringLiteral("type"), QStringLiteral("audio"));
     };
 
     // No sound output said: none to add, and why.
-    CHECK_FALSE(type_row("audio").value(QStringLiteral("available")).toBool());
-    CHECK_FALSE(type_row("audio").value(QStringLiteral("unavailable")).toString().isEmpty());
+    CHECK_FALSE(sound_type().value(QStringLiteral("available")).toBool());
+    CHECK_FALSE(sound_type().value(QStringLiteral("unavailable")).toString().isEmpty());
     CHECK(editor.add(machine, QStringLiteral("audio")).contains(QStringLiteral("error")));
 
     lobby.hardware.sound = {{"hdmi-0", "HDMI"}, {"usb-0", "USB interface"}};
     lobby.reported_at = "2026-11-30T10:00:00Z";
     record_lobby();
-    CHECK(type_row("audio").value(QStringLiteral("available")).toBool());
+    CHECK(sound_type().value(QStringLiteral("available")).toBool());
 
     // A screen's sound on one; a sound device goes on the other, and on.
     const auto screen = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
@@ -497,10 +487,10 @@ TEST_CASE_METHOD(Lobby, "A machine's SRT streams are set as this computer's are"
     CHECK_FALSE(row(first).value(QStringLiteral("missing")).toBool());
 
     // Sent to a receiver, as the editor sends it; what it cannot be is refused.
-    CHECK(editor.setStream(first, {{QStringLiteral("mode"), QStringLiteral("caller")},
-                                   {QStringLiteral("host"), QStringLiteral("studio.local")},
-                                   {QStringLiteral("port"), 9000}})
-              .isEmpty());
+    const QVariantMap studio{{QStringLiteral("mode"), QStringLiteral("caller")},
+                             {QStringLiteral("host"), QStringLiteral("studio.local")},
+                             {QStringLiteral("port"), 9000}};
+    CHECK(editor.setStream(first, studio).isEmpty());
     const auto stream = row(first).value(QStringLiteral("stream")).toMap();
     CHECK(stream.value(QStringLiteral("mode")) == QStringLiteral("caller"));
     CHECK(row(first).value(QStringLiteral("targetKey")) == stream.value(QStringLiteral("address")));
@@ -513,10 +503,7 @@ TEST_CASE_METHOD(Lobby, "A machine's SRT streams are set as this computer's are"
           == editor.streamRates(first, 1920, 1080).value(QStringLiteral("auto")).toInt());
 
     // One stream to a receiver: the second sent there too takes it.
-    CHECK(editor.setStream(second, {{QStringLiteral("mode"), QStringLiteral("caller")},
-                                    {QStringLiteral("host"), QStringLiteral("studio.local")},
-                                    {QStringLiteral("port"), 9000}})
-              .isEmpty());
+    CHECK(editor.setStream(second, studio).isEmpty());
     CHECK_FALSE(row(first).value(QStringLiteral("enabled")).toBool());
     CHECK(row(second).value(QStringLiteral("enabled")).toBool());
 }
@@ -581,12 +568,11 @@ TEST_CASE_METHOD(Lobby,
     // Sent (as the sync would), what it was sent with is kept for the
     // program on the machine.
     seventhslide::sync::Members members;
-    members.library = seventhslide::db::library_uid(*facade.open_library().database());
+    members.library = uid;
     add_member(members, "lobby", "Lobby screen", Role::Signage);
     int sends = 0;
     SignageMachinesController::Network network;
     network.members = [&](const std::string&) { return std::optional(members); };
-    network.found = [](const std::string&) { return std::map<std::string, SignageMachinesController::Heard>{}; };
     network.me = [](const std::string&) { return std::string("church"); };
     network.send = [&](const std::string&, const std::string&, const std::string&,
                        const std::shared_ptr<const seventhslide::signage::Edition>&,
@@ -686,15 +672,12 @@ TEST_CASE_METHOD(Lobby,
     CHECK(output_of(2) == side.id);
 }
 
-TEST_CASE("An editor sends any machine of the library a program, and sees what it was sent against what it plays",
-          "[app][signage]")
+TEST_CASE_METHOD(SignagePage,
+                 "An editor sends any machine of the library a program, and sees what it was sent against what it plays",
+                 "[app][signage]")
 {
-    MemoryFacade facade;
-    auto& machines = *facade.signageMachines();
-    auto& db = *facade.open_library().database();
-    const auto uid = seventhslide::db::library_uid(db);
     const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
-    const auto program_uid = SignageRepository(db).get_program(program)->uid;
+    const auto program_uid = repo.get_program(program)->uid;
     REQUIRE_FALSE(program_uid.empty());
 
     seventhslide::sync::Members list;
@@ -729,7 +712,7 @@ TEST_CASE("An editor sends any machine of the library a program, and sees what i
     REQUIRE(lobby().value(QStringLiteral("sent")).isNull());
     const auto dest = add_to(machines, QStringLiteral("lobby"), QStringLiteral("ndi"));
     REQUIRE_FALSE(dest.isEmpty());
-    const auto output = QString::fromStdString(SignageRepository(db).load_outputs(program).front().id);
+    const auto output = QString::fromStdString(repo.load_outputs(program).front().id);
     REQUIRE(machines.send(program, QStringLiteral("lobby"), {{dest, output}}, {}).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return sent != nullptr; }, 10000));
     CHECK(sent->index.program == program_uid);
@@ -801,7 +784,7 @@ TEST_CASE("An editor sends any machine of the library a program, and sees what i
     // Stop as it is deleted.
     const auto other = facade.programs()->createProgram(QStringLiteral("Hall")).value(QStringLiteral("id")).toLongLong();
     REQUIRE(facade.programs()->setAutoSend(other, true).isEmpty());
-    const auto its_output = QString::fromStdString(SignageRepository(db).load_outputs(other).front().id);
+    const auto its_output = QString::fromStdString(repo.load_outputs(other).front().id);
     REQUIRE(machines.send(other, QStringLiteral("lobby"), {{dest, its_output}}, {}).isEmpty());
     REQUIRE(seventhslide::test::wait_until(
         [&] { return lobby().value(QStringLiteral("sent")).toMap().value(QStringLiteral("programId")) == other; }, 10000));
@@ -810,12 +793,8 @@ TEST_CASE("An editor sends any machine of the library a program, and sees what i
     machines.set_network({});
 }
 
-TEST_CASE("Two machines sent a program since deleted are each listed as such", "[app][signage]")
+TEST_CASE_METHOD(SignagePage, "Two machines sent a program since deleted are each listed as such", "[app][signage]")
 {
-    MemoryFacade facade;
-    auto& machines = *facade.signageMachines();
-    auto& db = *facade.open_library().database();
-    const auto uid = seventhslide::db::library_uid(db);
     const auto program =
         facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     seventhslide::sync::Members list;
@@ -824,7 +803,6 @@ TEST_CASE("Two machines sent a program since deleted are each listed as such", "
     const auto key = seventhslide::crypto::SigningKey::generate();
     SignageMachinesController::Network network;
     network.members = [&](const std::string&) { return std::optional(list); };
-    network.found = [](const std::string&) { return std::map<std::string, SignageMachinesController::Heard>{}; };
     network.me = [](const std::string&) { return std::string("church"); };
     network.send = [&](const std::string& library, const std::string& machine, const std::string& program_id,
                        const std::shared_ptr<const seventhslide::signage::Edition>& edition,
@@ -838,10 +816,10 @@ TEST_CASE("Two machines sent a program since deleted are each listed as such", "
     }
     machines.set_network(network);
     const auto row = [&](const QString& id) { return listed(machines, id); };
-    const auto output = QString::fromStdString(SignageRepository(db).load_outputs(program).front().id);
+    const auto output = QString::fromStdString(repo.load_outputs(program).front().id);
     // Another program, to see its comparison with the others'.
     const auto kept = facade.programs()->createProgram(QStringLiteral("Yard")).value(QStringLiteral("id")).toLongLong();
-    const auto kept_output = QString::fromStdString(SignageRepository(db).load_outputs(kept).front().id);
+    const auto kept_output = QString::fromStdString(repo.load_outputs(kept).front().id);
     const QString yard = QStringLiteral("yard");
     add_member(list, "yard", "Yard screen", Role::Signage);
     machines.refresh();
@@ -873,12 +851,9 @@ TEST_CASE("Two machines sent a program since deleted are each listed as such", "
     machines.set_network({});
 }
 
-TEST_CASE("The Signage page says what each machine runs, and an editor tells it when to update", "[app][signage]")
+TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and an editor tells it when to update",
+                 "[app][signage]")
 {
-    MemoryFacade facade;
-    auto& machines = *facade.signageMachines();
-    const auto uid = seventhslide::db::library_uid(*facade.open_library().database());
-    SignageRepository repo(*facade.open_library().database());
     seventhslide::model::SignageMachine lobby;
     lobby.machine_id = "lobby";
     lobby.name = "Lobby screen";
