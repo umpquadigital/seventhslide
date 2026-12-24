@@ -6,6 +6,7 @@
 #include "seventhslide/model/timer.hpp"
 #include "seventhslide/parse/bible.hpp"
 #include "seventhslide/parse/section_labels.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -16,15 +17,14 @@ namespace {
 
 [[nodiscard]] int section_of_line(std::span<const int> line_section, int line)
 {
-    return line >= 0 && static_cast<std::size_t>(line) < line_section.size()
-               ? line_section[static_cast<std::size_t>(line)]
-               : -1;
+    const int* section = util::at(line_section, line);
+    return section != nullptr ? *section : -1;
 }
 
 [[nodiscard]] bool has_label(std::span<const std::string> codes, int section)
 {
-    return section >= 0 && static_cast<std::size_t>(section) < codes.size()
-           && !codes[static_cast<std::size_t>(section)].empty();
+    const auto* code = util::at(codes, section);
+    return code != nullptr && !code->empty();
 }
 
 /**

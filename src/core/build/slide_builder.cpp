@@ -818,10 +818,9 @@ bool OutputRuntime::follows_breaks(int slide_index) const
 
 const theme::ResolvedTheme& OutputRuntime::theme_for_slide(int slide_index) const
 {
-    if (slide_index >= 0 && slide_index < static_cast<int>(slide_style_index.size())) {
-        const int segment = slide_style_index[static_cast<std::size_t>(slide_index)];
-        if (segment >= 0 && segment < static_cast<int>(segment_themes.size())) {
-            return segment_themes[static_cast<std::size_t>(segment)];
+    if (const int* segment = util::at(slide_style_index, slide_index)) {
+        if (const auto* own = util::at(segment_themes, *segment)) {
+            return *own;
         }
     }
     return theme;

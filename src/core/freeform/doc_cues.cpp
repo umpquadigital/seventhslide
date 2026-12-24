@@ -54,10 +54,11 @@ struct CueTarget {
     if (!doc.line_control) {
         return {.error = EditResult::fail("line control is off")};
     }
-    if (index < 0 || index >= static_cast<int>(doc.cues.size())) {
+    auto* cue = util::at(doc.cues, index);
+    if (cue == nullptr) {
         return {.error = EditResult::fail("cue index out of range")};
     }
-    return {.cue = &doc.cues[static_cast<std::size_t>(index)]};
+    return {.cue = cue};
 }
 
 /// Slide ``slide_index`` of the deck on ``output_id``, in a line-controlled
@@ -160,9 +161,7 @@ EditResult delete_cue(Document& doc, int index)
     if (!can_delete_cue(doc, index)) {
         return EditResult::fail("would orphan a slide");
     }
-    Cue* next = index + 1 < static_cast<int>(doc.cues.size())
-                    ? &doc.cues[static_cast<std::size_t>(index + 1)]
-                    : nullptr;
+    Cue* next = util::at(doc.cues, index + 1);
     for (auto& deck : doc.decks) {
         forget_cue_flow(deck, doc.cues[static_cast<std::size_t>(index)], next);
     }
@@ -188,14 +187,14 @@ EditResult delete_cue(Document& doc, int index)
 
 EditResult rename_cue(Document& doc, int index, std::string text)
 {
-    if (index < 0 || index >= static_cast<int>(doc.cues.size())) {
+    auto* cue = util::at(doc.cues, index);
+    if (cue == nullptr) {
         return EditResult::fail("cue index out of range");
     }
-    auto& cue = doc.cues[static_cast<std::size_t>(index)];
-    if (cue.text != text) {
-        const Cue before = cue;
-        cue.text = std::move(text);
-        carry_cue_overlays(doc, before, cue);
+    if (cue->text != text) {
+        const Cue before = *cue;
+        cue->text = std::move(text);
+        carry_cue_overlays(doc, before, *cue);
     }
     return EditResult::success();
 }
