@@ -38,18 +38,14 @@ from that are easy to write and look like the rest. This fails on any:
   composition, not a refusal. What is inside a string (a QML snippet in a
   raw string) is not code and is not checked.
 
-ALLOWED names the files whose refusal literals are not shown to anyone, and
-why; an allowance that matches nothing fails too.
-
     python3 tools/entry_errors.py    # exit 1 and list each one found
 """
+from __future__ import annotations
+
 import re
 import sys
 
-from _check import CPP, blank, line_of, problem_at, report, source_files, unused
-
-# Each file whose refusal literals no one is shown, and why.
-ALLOWED: dict[str, str] = {}
+from _check import CPP, blank, line_of, problem_at, report, source_files
 
 # --- what() -----------------------------------------------------------------
 
@@ -155,15 +151,12 @@ NOT_REFUSING = {"report_entry_error"}
 # An exception made (throw std::runtime_error("..."), std::system_error(...)):
 # its words are what(), the log's, which the first part checks are logged.
 THROWN = re.compile(r"(?:\bthrow\s+(?:[\w:]+::)?|\bstd::)$")
-# A pair's two names ({std::pair{"error", "error"}, ...}) is not a map's value.
-PAIRS = {"pair", "make_pair"}
 NAMED = re.compile(r"(?:^(?:errors?|why|problem|refusal)|_errors?|Errors?)(?:_out|_)?$")
 KEPT = re.compile(
     r"(?P<name>\b[A-Za-z_]\w*)\s*(?:\.\s*(?:push_back|append|emplace_back|insert)\s*\(|"
     r"(?<![=!<>+\-*/%&|^])=(?!=)|\+=|<<)")
-MAP_KEY = re.compile(
-    r"(?:QStringLiteral|QString|QLatin1String(?:View)?|QLatin1StringView)?\s*\(?\s*"
-    r'"(?P<key>error|errors|message)"\s*\)?\s*(?P<to>,|\]\s*=(?!=))')
+# A pair's two names, written ``pair{"error", "error"}``, are not a map's value.
+MAP_KEY = re.compile(r'(?<!\bpair\{)"(?:error|errors|message)"\s*\)?\s*(?:,|\]\s*=(?!=))')
 
 
 def literal_text(expr: str) -> tuple[str, bool] | None:
@@ -212,22 +205,6 @@ def split_top(code: str, start: int, end: int, at: str) -> list[tuple[int, int]]
         i += 1
     parts.append((last, end))
     return parts
-
-
-def opened_by(code: str, pos: int) -> str:
-    """The name before the bracket ``pos`` is inside (``pair`` for
-    ``std::pair{...}``), or ""."""
-    depth = 0
-    for i in range(pos - 1, -1, -1):
-        c = code[i]
-        if c in ")]}":
-            depth += 1
-        elif c in "([{":
-            if depth == 0:
-                m = CALL_NAME.search(code, 0, i)
-                return m.group(1) if m else ""
-            depth -= 1
-    return ""
 
 
 def values(code: str, start: int, end: int) -> list[int]:
@@ -296,7 +273,7 @@ def refusal_problems(rel: str, text: str) -> list[str]:
     # {QStringLiteral("error"), "..."}, insert("errors", QStringList{...}),
     # out[QStringLiteral("error")] = "...", nlohmann::json{{"error", "..."}}
     for m in MAP_KEY.finditer(kept):
-        if not in_code(m.start("key") - 1) or opened_by(bare, m.start()) in PAIRS:
+        if not in_code(m.start()):
             continue
         end = until(bare, m.end(), ",;")
         check("set as a map's error", values(bare, m.end(), end))
@@ -320,14 +297,8 @@ def main() -> int:
         problems += what_problems(rel, text)
     for rel, text in source_files(["src/link", "src/server", "src/signage"], CPP):
         problems += reply_problems(rel, text)
-    used = set()
     for rel, text in source_files(["src/app"], CPP):
-        found = refusal_problems(rel, text)
-        if rel not in ALLOWED:
-            problems += found
-        elif found:
-            used.add(rel)
-    problems += unused("entry_errors.py", [rel for rel in ALLOWED if rel not in used])
+        problems += refusal_problems(rel, text)
     return report("entry errors", problems)
 
 
