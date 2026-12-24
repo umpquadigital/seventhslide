@@ -197,11 +197,6 @@ void BmdSink::set_mode_key(QString key)
     d_->mode_cache.reset();
 }
 
-QString BmdSink::mode_key() const
-{
-    return d_->mode_key;
-}
-
 void BmdSink::set_alpha_enabled(bool on)
 {
     if (d_->alpha == on) {
@@ -211,11 +206,6 @@ void BmdSink::set_alpha_enabled(bool on)
     // Painted again over the other letterbox: the writer keys only pictures
     // painted for it.
     mark_dirty();
-}
-
-bool BmdSink::alpha_enabled() const noexcept
-{
-    return d_->alpha;
 }
 
 void BmdSink::set_external_key(bool on)

@@ -111,30 +111,23 @@ TEST_CASE("stopping a Blackmagic sink that never started is safe", "[render][bmd
     REQUIRE_FALSE(sink.is_live());
 }
 
-TEST_CASE("Blackmagic sink settings round-trip before start", "[render][bmd]")
+TEST_CASE("Blackmagic sink settings are taken before a card is open", "[render][bmd]")
 {
     seventhslide::test::ensure_qt_application();
 
     BmdSink sink;
-    REQUIRE(sink.mode_key().isEmpty());
-    REQUIRE_FALSE(sink.alpha_enabled());
     REQUIRE_FALSE(sink.keying_active());  // nothing negotiated yet
 
     sink.set_mode_key(QStringLiteral("Hi59"));
-    REQUIRE(sink.mode_key() == QStringLiteral("Hi59"));
-
     sink.set_alpha_enabled(true);
-    REQUIRE(sink.alpha_enabled());
     // Asking for alpha is not the same as getting a keyer: that is only known
     // once a card has actually been opened.
     REQUIRE_FALSE(sink.keying_active());
 
-    // How it keys is taken before a card is open.
     sink.set_external_key(true);
     sink.set_premultiplied_fill(false);
-
     sink.set_mode_key(QString());
-    REQUIRE(sink.mode_key().isEmpty());
+    REQUIRE_FALSE(sink.keying_active());
 }
 
 TEST_CASE("an unknown Blackmagic device resolves to no mode", "[render][bmd]")
