@@ -1965,16 +1965,11 @@ std::vector<Scene> song_editor_scenes()
                      QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "addSongbook");
                      Shooter::settle(*ui.window());
-                     const auto type = [&ui](const char* text) {
-                         for (const char* c = text; *c != '\0'; ++c) {
-                             QTest::keyClick(ui.window(), *c);
-                         }
-                     };
-                     type("Hymnal");
+                     seventhslide::test::type_text(ui.window(), QStringLiteral("Hymnal"));
                      QTest::keyClick(ui.window(), Qt::Key_Tab);
-                     type("12");
+                     seventhslide::test::type_text(ui.window(), QStringLiteral("12"));
                      QTest::keyClick(ui.window(), Qt::Key_Tab);
-                     type("New Britain");
+                     seventhslide::test::type_text(ui.window(), QStringLiteral("New Britain"));
                  }});
     s.push_back({"song_edit_theme_change", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");

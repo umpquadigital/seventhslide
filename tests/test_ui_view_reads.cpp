@@ -78,6 +78,7 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_button_under;
@@ -1169,9 +1170,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     }
     REQUIRE(tags != nullptr);
     REQUIRE(QMetaObject::invokeMethod(tags, "focusInput"));
-    for (const char c : std::string("Holy Week")) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Holy Week"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(stored().name == "Good Friday");
     call(settings, "save");
@@ -1310,15 +1309,13 @@ QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
 
 /// Replace what ``field`` (a DialogField or a NumberField) holds with
 /// ``text``, typed.
-void type_into(QQuickWindow* window, QQuickItem* field, const std::string& text)
+void type_into(QQuickWindow* window, QQuickItem* field, const QString& text)
 {
     REQUIRE(field != nullptr);
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
     QTest::keyClick(window, Qt::Key_Backspace);
-    for (const char c : text) {
-        QTest::keyClick(window, c);
-    }
+    type_text(window, text);
     QTest::qWait(10);
 }
 
@@ -1357,18 +1354,13 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK(shown(QLatin1Char('D')) == QStringLiteral("03"));
     CHECK(shown(QLatin1Char('M')) == QStringLiteral("04"));
     CHECK(shown(QLatin1Char('Y')) == QStringLiteral("2026"));
-    const auto type = [&](const std::string& text) {
-        for (const char c : text) {
-            QTest::keyClick(ui.window(), c);
-        }
-    };
     const auto typed = [&](const char* day, const char* month, const char* year) {
-        std::string out;
+        QString out;
         for (const QChar c : order) {
-            if (!out.empty()) {
-                out += '/';
+            if (!out.isEmpty()) {
+                out += QLatin1Char('/');
             }
-            out += c == QLatin1Char('D') ? day : c == QLatin1Char('M') ? month : year;
+            out += QLatin1String(c == QLatin1Char('D') ? day : c == QLatin1Char('M') ? month : year);
         }
         return out;
     };
@@ -1376,7 +1368,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     // Straight through, a separator ending each short part; tidied on leaving.
     REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "focusInput"));
     REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "selectAll"));
-    type(typed("3", "4", "26"));
+    type_text(ui.window(), typed("3", "4", "26"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     REQUIRE(wait_until(
         [&] {
@@ -1390,11 +1382,11 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     // Full parts move on by themselves, each replacing what the next held.
     REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "focusInput"));
     REQUIRE(QMetaObject::invokeMethod(field(order.at(0)), "selectAll"));
-    std::string digits;
+    QString digits;
     for (const QChar c : order) {
-        digits += c == QLatin1Char('D') ? "06" : c == QLatin1Char('M') ? "05" : "2027";
+        digits += QLatin1String(c == QLatin1Char('D') ? "06" : c == QLatin1Char('M') ? "05" : "2027");
     }
-    type(digits);
+    type_text(ui.window(), digits);
     REQUIRE(wait_until(
         [&] { return general->property("draftDate").toString() == QStringLiteral("2027-05-06"); }, 5000));
 
@@ -2199,9 +2191,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     CHECK(settings->property("serviceId").toLongLong() == id);
     // The cursor is in the title: what is typed names it, on Save.
     QTest::keySequence(ui.window(), QKeySequence::SelectAll);
-    for (const char c : std::string("Vespers")) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Vespers"));
     call(settings, "save");
     CHECK(facade.service_repo()->get_service(id)->name == "Vespers");
     ui.check_no_warnings();
@@ -2300,9 +2290,7 @@ TEST_CASE("Settings > Stacks keeps a name being typed when the list changes unde
     QQuickItem* field = open_field();
     REQUIRE(field != nullptr);
     CHECK(field->hasActiveFocus());
-    for (const char c : {'K', 'i', 'd', 's'}) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Kids"));
 
     // Another stack changes (the remote, say) and the rows are made again:
     // the name typed so far is kept, as clicking away keeps it, and nothing
@@ -2618,11 +2606,6 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     const auto shown = [&]() {
         return state->property("shownBible").toMap().value(QStringLiteral("name")).toString();
     };
-    const auto type = [&](const char* text) {
-        for (const char* c = text; *c; ++c) {
-            QTest::keyClick(w, *c);
-        }
-    };
 
     // By name, A to Z; a click on Abbreviation sorts by it, again the other way.
     CHECK(names() == QStringList{QStringLiteral("Another Bible"), QStringLiteral("Sample Bible")});
@@ -2644,7 +2627,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     REQUIRE(wait_until(
         [&] { return row(QStringLiteral("Sample Bible"))->property("editing").toString() == QStringLiteral("name"); },
         5000));
-    type("Renamed Bible");
+    type_text(w, QStringLiteral("Renamed Bible"));
     QTest::keyClick(w, Qt::Key_Return);
     REQUIRE(wait_until(
         [&] {
@@ -2661,7 +2644,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
                    == QStringLiteral("abbreviation");
         },
         5000));
-    type("NO");
+    type_text(w, QStringLiteral("NO"));
     QTest::keyClick(w, Qt::Key_Escape);
     QTest::qWait(30);
     CHECK(row(QStringLiteral("Renamed Bible"))->property("abbreviation").toString() == QStringLiteral("SB"));

@@ -29,6 +29,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -133,26 +134,24 @@ struct GeneralTab {
 
     /// Replace what the field on the row labelled ``label`` holds with
     /// ``text``, typed.
-    void type_into(const char* label, const std::string& text) const
+    void type_into(const char* label, const QString& text) const
     {
         type_in(on_row(label, "DialogField"), text);
     }
 
     /// Replace what the field at ``index`` on the Size row holds with ``text``,
     /// typed.
-    void type_size(int index, const std::string& text) const
+    void type_size(int index, const QString& text) const
     {
         type_in(size_fields().at(index), text);
     }
 
-    void type_in(QQuickItem* field, const std::string& text) const
+    void type_in(QQuickItem* field, const QString& text) const
     {
         REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
         QTest::keyClick(ui.window(), Qt::Key_A, Qt::ControlModifier);
         QTest::keyClick(ui.window(), Qt::Key_Backspace);
-        for (const char c : text) {
-            QTest::keyClick(ui.window(), c);
-        }
+        type_text(ui.window(), text);
         QTest::qWait(10);
     }
 };
@@ -375,7 +374,7 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
     CHECK_FALSE(can_save());
 
-    const std::string width = tab.size_fields().at(0)->property("text").toString().toStdString();
+    const QString width = tab.size_fields().at(0)->property("text").toString();
     tab.type_size(0, "1280");
     CHECK(can_save());
     tab.type_size(0, width);

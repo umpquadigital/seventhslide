@@ -43,6 +43,7 @@ using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
@@ -1014,9 +1015,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
         auto* field = into_view(tab.panel->findChild<QQuickItem*>(QStringLiteral("customFrameRate")));
         click(w, centre_of(field));
         QTest::keySequence(w, QKeySequence::SelectAll);
-        for (const char* c = text; *c != '\0'; ++c) {
-            QTest::keyClick(w, *c);
-        }
+        type_text(w, text);
         return field;
     };
     const auto type_rate = [&](const char* text) {

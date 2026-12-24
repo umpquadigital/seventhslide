@@ -52,6 +52,7 @@ using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::scrolled_to;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
@@ -1134,11 +1135,6 @@ TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
 TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();
-    const auto type_text = [](QWindow* window, const QString& text) {
-        for (const QChar c : text) {
-            QTest::keyClick(window, c.toLatin1());
-        }
-    };
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
@@ -1545,11 +1541,6 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
 TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();
-    const auto type_text = [](QWindow* window, const QString& text) {
-        for (const QChar c : text) {
-            QTest::keyClick(window, c.toLatin1());
-        }
-    };
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
@@ -1648,11 +1639,6 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
 TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 {
     seventhslide::test::ensure_qt_application();
-    const auto type_text = [](QWindow* window, const QString& text) {
-        for (const QChar c : text) {
-            QTest::keyClick(window, c.toLatin1());
-        }
-    };
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
@@ -1784,9 +1770,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
         QTest::qWait(20);
         QObject* field = need_qml_object(dialog, "TagField");
         REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
-        for (const char c : std::string("Hope")) {
-            QTest::keyClick(window, c);
-        }
+        type_text(window, QStringLiteral("Hope"));
         save_key();
         INFO("error: " << state->property("errorText").toString().toStdString());
         CHECK(saves.size() == 1);
@@ -1844,13 +1828,9 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     QObject* field = need_qml_object(dialog, "TagField");
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     // A comma or Enter adds what is typed; a repeat in another case does not.
-    for (const char c : std::string("Advent,christmas")) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Advent,christmas"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
-    for (const char c : std::string("Hope")) {
-        QTest::keyClick(ui.window(), c);
-    }
+    type_text(ui.window(), QStringLiteral("Hope"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(state->property("topics").toStringList()
           == QStringList({QStringLiteral("Christmas"), QStringLiteral("Advent"),
@@ -1882,11 +1862,6 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
     song.lyrics = "---[Verse:1]---\nOne";
     song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
-    const auto type_text = [](QWindow* window, const std::string& text) {
-        for (const char c : text) {
-            QTest::keyClick(window, c);
-        }
-    };
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
@@ -1898,7 +1873,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
         QTest::qWait(20);
         REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
         QTest::qWait(20);
-        type_text(ui.window(), "Ada");
+        type_text(ui.window(), QStringLiteral("Ada"));
         REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
         INFO("error: " << state->property("errorText").toString().toStdString());
         const auto saved = facade.song_repo()->get(id);
@@ -1912,7 +1887,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
         QTest::qWait(20);
         QObject* field = need_qml_object(dialog, "TagField");
         REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
-        type_text(ui.window(), "Hope");
+        type_text(ui.window(), QStringLiteral("Hope"));
         REQUIRE(QMetaObject::invokeMethod(shell, "accept"));
         INFO("error: " << state->property("errorText").toString().toStdString());
         const auto saved = facade.song_repo()->get(id);

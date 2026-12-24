@@ -56,6 +56,7 @@ using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
@@ -1540,9 +1541,7 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     REQUIRE(input != nullptr);
     input->forceActiveFocus();
     REQUIRE(input->hasActiveFocus());
-    for (const char digit : {'4', '3', '2', '1'}) {
-        QTest::keyClick(ui.window(), digit);
-    }
+    type_text(ui.window(), QStringLiteral("4321"));
     CHECK(input->property("text").toString() == QStringLiteral("4321"));
     CHECK(input->property("echoMode").toInt() == 2);  // TextInput.Password
     CHECK_FALSE(input->property("displayText").toString().contains(QStringLiteral("4321")));

@@ -314,6 +314,15 @@ inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifie
     QTest::qWait(10);
 }
 
+/// Type ``text`` (Latin-1) into what has ``window``'s focus, a key a character,
+/// none with Shift held.
+inline void type_text(QWindow* window, const QString& text)
+{
+    for (const QChar c : text) {
+        QTest::keyClick(window, c.toLatin1());
+    }
+}
+
 /// Roll the wheel over ``at``: 120 is a notch up, -120 one down.
 inline void wheel(QQuickWindow* window, QPointF at, int delta)
 {
