@@ -160,7 +160,8 @@ struct RundownRow {
     std::string file;
     /// What else the row holds, as its kind stores it: a video's or audio's
     /// ``autoplay`` and ``loop``; a web page's name, url, width, height and
-    /// zoom; a live source's kind, name and url.
+    /// zoom; a live source's kind, name and url; a divider's section
+    /// (``model::set_section``).
     nlohmann::json data = nlohmann::json::object();
     /// The stack it plays on, as the library it came from had it; both empty
     /// for the default.
@@ -197,7 +198,8 @@ struct Rundown {
 /// What of ``data`` a row of ``kind`` keeps: a video's or audio's
 /// ``autoplay`` and ``loop`` (booleans); a web page's ``name``, ``url`` (strings),
 /// ``width``, ``height`` (integers) and ``zoom``; a live source's ``kind``,
-/// ``name`` and ``url``. Nothing for any other kind.
+/// ``name`` and ``url``; a divider's ``advance_ms`` (an integer), ``loop`` and
+/// ``play_next`` (booleans). Nothing for any other kind.
 [[nodiscard]] nlohmann::json row_data(model::ContentKind kind, const nlohmann::json& data);
 
 /// ``items/0001.json``, ``previews/0001.png``: the ``n``th (from 1).
