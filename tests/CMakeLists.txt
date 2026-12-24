@@ -102,21 +102,11 @@ function(seventhslide_add_tests name)
     set(target seventhslide_tests_${name})
     add_executable(${target} test_main.cpp shutdown_watchdog.cpp ${ARG_SOURCES})
     if(ARG_APP OR ARG_QML)
-        target_link_libraries(${target} PRIVATE seventhslide_test_support SeventhSlide::applib)
+        target_link_libraries(${target} PRIVATE seventhslide_test_support)
     else()
         target_link_libraries(${target} PRIVATE seventhslide_test_base)
     endif()
-    target_link_libraries(${target}
-        PRIVATE
-            ${ARG_LIBS}
-            SeventhSlide::core
-            Catch2::Catch2
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Sql
-            Qt6::Test
-            seventhslide_warnings
-    )
+    target_link_libraries(${target} PRIVATE ${ARG_LIBS} SeventhSlide::core seventhslide_warnings)
     if(ARG_QML)
         target_link_libraries(${target}
             PRIVATE SeventhSlide::ui seventhslide_uiplugin seventhslide_applibplugin Qt6::QuickTest)
@@ -565,8 +555,8 @@ endif()
 # of its own, with only core in it, so little else counts. Run by hand, so
 # built only when asked for, as the other benchmarks are.
 add_executable(seventhslide_bench_sync_memory EXCLUDE_FROM_ALL bench_sync_memory.cpp)
-target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core Catch2::Catch2WithMain Qt6::Core
-                                                             Qt6::Sql seventhslide_warnings)
+target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core Catch2::Catch2WithMain
+                                                             seventhslide_warnings)
 set_target_properties(seventhslide_bench_sync_memory PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 # The deb's and the rpm's scripts (packaging/linux), run as this user with
