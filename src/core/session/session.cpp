@@ -16,21 +16,7 @@ Session::Session(layout::ITextMeasurer& measurer)
     : measurer_(measurer)
 {
     theme_priority_ = model::normalize_theme_priority({});
-    ensure_default_stack();
-}
-
-void Session::ensure_default_stack()
-{
-    stack_defs_ = model::normalize_stacks(std::move(stack_defs_));
-    type_defaults_ = model::normalize_type_defaults(type_defaults_, stack_defs_);
-    if (stacks_.empty()) {
-        Stack stack;
-        stack.program.id = stack_defs_.back().id;
-        stacks_.push_back(std::move(stack));
-    }
-    if (focused_stack_id_.empty()) {
-        focused_stack_id_ = stacks_.back().id();
-    }
+    set_stacks({}, {});
 }
 
 StackBuildContext Session::build_context() const
@@ -302,7 +288,7 @@ void Session::set_stacks(std::vector<model::StackDef> defs, model::StackTypeDefa
     }
     stacks_ = std::move(next);
     if (!find_stack(focused_stack_id_)) {
-        focused_stack_id_ = stacks_.empty() ? std::string{} : stacks_.back().id();
+        focused_stack_id_ = stacks_.back().id();
     }
     // A removed stack's row went with what it showed.
     std::erase_if(service_rows_, [this](const auto& row) { return find_stack(row.first) == nullptr; });
@@ -331,9 +317,7 @@ bool Session::set_preview_stacks(const std::set<std::string, std::less<>>& stack
         } else {
             stack.preview.reset();
             // What was cued is gone, and its blank with it.
-            if (const auto it = stack_display_.find(stack.id()); it != stack_display_.end()) {
-                it->second.preview_blank = false;
-            }
+            lift_preview_blank(stack.id());
         }
     }
     return changed;
@@ -498,7 +482,7 @@ void Session::open_service(std::optional<std::int64_t> service_id,
     service_themes_ = std::move(service_themes);
     service_items_ = std::move(items);
     clear_all_stacks();
-    focused_stack_id_ = stacks_.empty() ? std::string{} : stacks_.back().id();
+    focused_stack_id_ = stacks_.back().id();
 }
 
 std::optional<Slot> Session::select_service_item(int index, bool focus_target, Land land)
@@ -719,7 +703,7 @@ void Session::refocus_if_emptied(const Stack& stack)
     if (const auto* front = frontmost_holding()) {
         focused_stack_id_ = front->id();
     } else {
-        focused_stack_id_ = stacks_.empty() ? std::string{} : stacks_.back().id();
+        focused_stack_id_ = stacks_.back().id();
     }
 }
 
@@ -1441,16 +1425,9 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
 
 bool Session::prune_auto_advance()
 {
-    bool removed = false;
-    for (auto it = auto_advance_.begin(); it != auto_advance_.end();) {
-        if (find_stack(it->first) == nullptr) {
-            it = auto_advance_.erase(it);
-            removed = true;
-        } else {
-            ++it;
-        }
-    }
-    return removed;
+    return std::erase_if(auto_advance_, [this](const auto& entry) {
+               return find_stack(entry.first) == nullptr;
+           }) > 0;
 }
 
 } // namespace seventhslide::session
