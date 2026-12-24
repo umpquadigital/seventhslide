@@ -34,11 +34,11 @@ using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::copyright_token_values;
 using seventhslide::scene::build_scene_frame;
-using seventhslide::session::build_scene_frames;
 using seventhslide::scene::scene_mode_from_build_kind;
 using seventhslide::build::BuildKind;
 using seventhslide::session::PlayerController;
 using seventhslide::session::Session;
+using seventhslide::session::frame_request;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
@@ -649,15 +649,17 @@ TEST_CASE("build_scene_frame paints a Freeform document as objects", "[scene]")
     PlayerController player;
     player.apply_build_result(built);
 
-    const auto frames = build_scene_frames(built, in.outputs, player);
-    REQUIRE(frames.size() == 1);
-    REQUIRE(frames[0].mode == SceneMode::Freeform);
-    REQUIRE_FALSE(frames[0].text.has_value());
+    REQUIRE(built.outputs.size() == 1);
+    const auto frame = build_scene_frame(
+        frame_request(built.outputs[0], in.outputs, player, {},
+                      scene_mode_from_build_kind(built.kind), nullptr));
+    REQUIRE(frame.mode == SceneMode::Freeform);
+    REQUIRE_FALSE(frame.text.has_value());
     // Freeform text is an object, so it stacks by z with shapes and images.
-    REQUIRE(frames[0].overlay.empty());
-    REQUIRE_FALSE(frames[0].objects.empty());
-    REQUIRE(frames[0].objects[0].text.has_value());
-    REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Hello");
+    REQUIRE(frame.overlay.empty());
+    REQUIRE_FALSE(frame.objects.empty());
+    REQUIRE(frame.objects[0].text.has_value());
+    REQUIRE(seventhslide::model::plain_text(frame.objects[0].text->lines[0]) == "Hello");
 }
 
 TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
@@ -925,19 +927,22 @@ TEST_CASE("build_scene_frame freeform objects and overlay", "[scene][freeform]")
     PlayerController player;
     player.apply_build_result(built);
 
-    auto frames = build_scene_frames(built, input.outputs, player, {}, SceneMode::Freeform);
-    REQUIRE(frames.size() == 2);
-    REQUIRE(frames[0].mode == SceneMode::Freeform);
-    REQUIRE_FALSE(frames[0].text.has_value());
-    REQUIRE(frames[0].overlay.empty());
-    REQUIRE_FALSE(frames[0].objects.empty());
-    REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Sunday Worship");
-    REQUIRE(frames[1].objects.empty());
+    REQUIRE(built.outputs.size() == 2);
+    const auto frame_on = [&](std::size_t output) {
+        return build_scene_frame(frame_request(built.outputs[output], input.outputs, player, {},
+                                               SceneMode::Freeform, nullptr));
+    };
+    const auto first = frame_on(0);
+    REQUIRE(first.mode == SceneMode::Freeform);
+    REQUIRE_FALSE(first.text.has_value());
+    REQUIRE(first.overlay.empty());
+    REQUIRE_FALSE(first.objects.empty());
+    REQUIRE(seventhslide::model::plain_text(first.objects[0].text->lines[0]) == "Sunday Worship");
+    REQUIRE(frame_on(1).objects.empty());
 
     REQUIRE(player.jump_to_line(2));
-    frames = build_scene_frames(built, input.outputs, player, {}, SceneMode::Freeform);
-    REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Main only — slot 3");
-    REQUIRE(seventhslide::model::plain_text(frames[1].objects[0].text->lines[0]) == "LT slot 3");
+    REQUIRE(seventhslide::model::plain_text(frame_on(0).objects[0].text->lines[0]) == "Main only — slot 3");
+    REQUIRE(seventhslide::model::plain_text(frame_on(1).objects[0].text->lines[0]) == "LT slot 3");
 }
 
 TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]")
