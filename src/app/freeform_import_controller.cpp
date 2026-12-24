@@ -625,10 +625,7 @@ try {
             qCWarning(lcImport) << "unpacking" << ex.what();
             plan->error = tr("The file could not be unpacked.");
         }
-        if (cancelled->load()) {
-            plan->stopped = true;
-        }
-        if (plan->stopped || !plan->error.isEmpty()) {
+        if (cancelled->load() || !plan->error.isEmpty()) {
             plan->discard_staged();
         }
         QMetaObject::invokeMethod(

@@ -121,8 +121,8 @@ struct FreeformImportController::Extracted {
     // The worker's.
     std::vector<Got> got;
     std::vector<std::filesystem::path> font_files;
+    /// Why the import failed; empty while it has not, or when it was stopped.
     QString error;
-    bool stopped = false;
 
     void discard_staged()
     {
