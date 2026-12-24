@@ -18,9 +18,10 @@
 namespace seventhslide::test {
 
 /// Run the event loop until ``signal`` of ``sender`` reports request ``id``, or
-/// ``ms`` pass, which fails the test: what it reported.
+/// ``ms`` pass, which fails the test: what it reported. Unless given, ``ms`` is
+/// ``wait_until``'s.
 template <class Result, class Sender, class Signal>
-[[nodiscard]] Result wait_for_reply(Sender& sender, Signal signal, qint64 id, int ms)
+[[nodiscard]] Result wait_for_reply(Sender& sender, Signal signal, qint64 id, int ms = scaled(20000))
 {
     std::optional<Result> got;
     const auto connection = QObject::connect(&sender, signal, [&](qint64 request, const Result& result) {
