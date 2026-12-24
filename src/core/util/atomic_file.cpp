@@ -427,11 +427,6 @@ NewFile write_new_file_atomically(const std::filesystem::path& path, std::string
     const auto placed = detail::place_new_file(*temp_path, path);
     std::error_code ec;
     std::filesystem::remove(*temp_path, ec);  // gone already, unless it was not placed
-#if !defined(_WIN32)
-    if (placed == NewFile::Written) {
-        sync_folder_of(path);
-    }
-#endif
     return placed;
 }
 
@@ -452,7 +447,13 @@ NewFile detail::place_new_file(const std::filesystem::path& from,
                                const std::filesystem::path& to,
                                Placement how)
 {
-    return place_file(from, to, how);
+    const auto placed = place_file(from, to, how);
+#if !defined(_WIN32)
+    if (placed == NewFile::Written) {
+        sync_folder_of(to);
+    }
+#endif
+    return placed;
 }
 
 void remove_stale_cache_temps(const std::filesystem::path& dir)
@@ -476,16 +477,7 @@ void remove_old_temps(const std::filesystem::path& dir, std::chrono::seconds age
 
 NewFile move_new_file_durably(const std::filesystem::path& from, const std::filesystem::path& to)
 {
-    if (!sync_path(from)) {
-        return NewFile::Failed;
-    }
-    const auto placed = detail::place_new_file(from, to);
-#if !defined(_WIN32)
-    if (placed == NewFile::Written) {
-        sync_folder_of(to);
-    }
-#endif
-    return placed;
+    return sync_path(from) ? detail::place_new_file(from, to) : NewFile::Failed;
 }
 
 }  // namespace seventhslide::util
