@@ -124,7 +124,7 @@ public:
         /// A program is arriving: nothing is installed meanwhile.
         std::function<bool()> busy;
         /// The machine's clock.
-        std::function<QTime()> clock;
+        std::function<QTime()> clock = &QTime::currentTime;
         /// How often the hours are looked at, how often it checks by itself,
         /// how long a list or a fetch that failed and an install that failed
         /// each wait, and how long a version just installed runs to be kept.

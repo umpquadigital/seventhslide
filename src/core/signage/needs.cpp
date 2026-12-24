@@ -48,14 +48,8 @@ EntryNeeds needs_of(std::string_view item_type, const nlohmann::json& data)
         }
         freeform::visit_document_media(
             *doc, [&](const std::string& path, freeform::MediaRefKind kind) {
-                switch (kind) {
-                case freeform::MediaRefKind::Picture:
-                    note(needs, model::k_images_subdir, path);
-                    break;
-                case freeform::MediaRefKind::Video:
-                    note(needs, model::k_videos_subdir, path);
-                    break;
-                }
+                note(needs, kind == freeform::MediaRefKind::Picture ? model::k_images_subdir : model::k_videos_subdir,
+                     path);
             });
         break;
     }
