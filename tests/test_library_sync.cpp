@@ -496,12 +496,8 @@ TEST_CASE("A library is held where this computer founded or joined it under its 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = false;
-    options.discovery = false;
-    options.library.box_params = k_quick;
-    seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+    seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()},
+                                      node_options(machines, dir.path / "node"));
     const std::string uid(32, 'a');
     const auto root = dir.path / "library";
     auto* founding = node.hold_new(uid, root);
@@ -531,11 +527,7 @@ TEST_CASE("A library whose list has this computer's id under another key is not 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = false;
-    options.discovery = false;
-    options.library.box_params = k_quick;
+    const auto options = node_options(machines, dir.path / "node");
     const Identity before{"laptop", "Laptop", SigningKey::generate()};
     const Identity after{"laptop", "Laptop", SigningKey::generate()};
     Computer church{"church", "Church PC"};
@@ -631,11 +623,7 @@ TEST_CASE("A library whose list cannot be read is not held, and the node goes on
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = false;
-    options.discovery = false;
-    options.library.box_params = k_quick;
+    const auto options = node_options(machines, dir.path / "node");
     const std::string broken(32, 'a');
     const std::string fine(32, 'b');
     const Identity me{"laptop", "Laptop", SigningKey::generate()};
@@ -678,10 +666,7 @@ TEST_CASE("Sync goes on without an addresses file it cannot read, and leaves it 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = false;
-    options.discovery = false;
+    const auto options = node_options(machines, dir.path / "node");
     const auto file = options.data / "sync_addresses.json";
     const std::string computer(64, 'e');
     const std::vector<std::string> at{"home.example.org:8766"};
@@ -746,11 +731,7 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = false;
-    options.discovery = false;
-    options.library.box_params = k_quick;
+    auto options = node_options(machines, dir.path / "node");
     // The node's wait to join goes by a clock this test moves on, and each
     // time the node looks at it is counted.
     auto now = std::chrono::steady_clock::now();
@@ -1373,11 +1354,7 @@ struct ApartLaptop {
 
         machines.load();
         REQUIRE(machines.set_machine_id_in(uid, "laptop"));
-        seventhslide::link::SyncNode::Options options{.machines = machines};
-        options.data = dir.path / "node";
-        options.network = false;
-        options.discovery = false;
-        options.library.box_params = k_quick;
+        auto options = node_options(machines, dir.path / "node");
         options.library.after_move = [this] {
             if (after_move) {
                 after_move();
@@ -1828,15 +1805,9 @@ TEST_CASE("A held library whose member list cannot be read is shown so, and the 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = true;
-    options.listen = QHostAddress::LocalHost;
-    options.port = 0;
-    options.discovery = false;
-    options.library.box_params = k_quick;
     const std::string uid(32, 'a');
-    seventhslide::link::SyncNode node({"laptop", "Laptop", SigningKey::generate()}, options);
+    seventhslide::link::SyncNode node({"laptop", "Laptop", SigningKey::generate()},
+                                      node_options(machines, dir.path / "node", true));
     auto* lib = node.hold_new(uid, dir.path / uid);
     REQUIRE(lib != nullptr);
     MemberLog(lib->store(), node.identity(uid), uid).found(k_passphrase, k_quick);
@@ -1876,13 +1847,7 @@ TEST_CASE("A computer let go of while a library's member list could not be read 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path / "node";
-    options.network = true;
-    options.listen = QHostAddress::LocalHost;
-    options.port = 0;
-    options.discovery = false;
-    options.library.box_params = k_quick;
+    auto options = node_options(machines, dir.path / "node", true);
     options.reach_options.check_ms = 100;
     options.reach_options.lan_grace_ms = 0;
     // Longer than the test: an address that failed is tried again only when

@@ -19,8 +19,6 @@
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
-#include <QHostAddress>
-
 #include <nlohmann/json.hpp>
 
 #include <atomic>
@@ -127,19 +125,14 @@ public:
     /// and named its address.
     bool start(int ms)
     {
-        SyncNode::Options options{.machines = machines_};
-        options.data = dir_ / "node";
-        options.listen = QHostAddress::LocalHost;
-        options.port = 0;
+        auto options = link_fixture::node_options(machines_, dir_ / "node", true);
         options.addresses = {"127.0.0.1"};
-        options.discovery = false;
         options.reach_options.check_ms = 200;
         options.reach_options.first_retry_ms = 200;
         options.reach_options.longest_retry_ms = 2000;
         options.reach_options.lan_grace_ms = 0;
         options.reach_options.startup_wait_ms = 0;
         options.reach_options.attempt_ms = seventhslide::test::scaled(3000);
-        options.library.box_params = link_fixture::k_quick;
         options.library.watch_edits = true;
         options.library.edit_settle_ms = 200;
         options.library.edit_check_ms = 100;

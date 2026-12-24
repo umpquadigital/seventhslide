@@ -1084,12 +1084,7 @@ TEST_CASE("How a computer is reached is always what the list can keep", "[server
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path);
     const auto node_with = [&](std::vector<std::string> addresses, bool network) {
-        seventhslide::link::SyncNode::Options options{.machines = machines};
-        options.data = dir.path;
-        options.network = network;
-        options.listen = QHostAddress::LocalHost;
-        options.port = 0;
-        options.discovery = false;
+        auto options = node_options(machines, dir.path, network);
         options.addresses = std::move(addresses);
         return std::make_unique<seventhslide::link::SyncNode>(
             seventhslide::sync::Identity{"node", "Node", seventhslide::crypto::SigningKey::generate()}, options);
@@ -1147,13 +1142,9 @@ TEST_CASE("Of the IPv6 addresses a computer finds, it gives the global ones that
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path);
-    seventhslide::link::SyncNode::Options options{.machines = machines};
-    options.data = dir.path;
-    options.listen = QHostAddress::LocalHost;
-    options.port = 0;
-    options.discovery = false;
     const seventhslide::link::SyncNode node(
-        seventhslide::sync::Identity{"node", "Node", seventhslide::crypto::SigningKey::generate()}, options);
+        seventhslide::sync::Identity{"node", "Node", seventhslide::crypto::SigningKey::generate()},
+        node_options(machines, dir.path, true));
     for (const auto& a : node.addresses()) {
         INFO(a);
         const auto at = seventhslide::sync::parse_address(a);
