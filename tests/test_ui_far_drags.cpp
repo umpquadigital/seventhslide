@@ -264,8 +264,6 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
         CHECK(seventhslide::test::wait_until(
             [&] { return !list->property("dragActive").toBool() && list->property("interactive").toBool(); },
             5000));
-        CHECK_FALSE(list->property("dragActive").toBool());
-        CHECK(list->property("interactive").toBool());
         QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
         QTest::qWait(30);
         CHECK(rundown->items()->rowCount() == count - 1);
