@@ -53,6 +53,26 @@ Document load_fixture(const char* file)
 
 } // namespace
 
+TEST_CASE("Deleting a slide leaves nothing selected on the next, even an object of the same id",
+          "[freeform][editor]")
+{
+    auto doc = two_outputs();
+    REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
+    Object shared;
+    shared.id = "o50";
+    shared.type = ObjectType::Text;
+    for (auto& slide : doc.decks.front().slides) {
+        slide.objects.push_back(shared);
+    }
+    Editor ed;
+    ed.load(doc, "out-main");
+    ed.select("o50");
+    REQUIRE(ed.selected_item() != nullptr);
+    REQUIRE(ed.delete_slide());
+    CHECK(ed.current_slide()->objects.size() == 1);
+    CHECK(ed.selected_item() == nullptr);
+}
+
 TEST_CASE("Editor add text is per-output and undoable", "[freeform][editor]")
 {
     Editor ed;

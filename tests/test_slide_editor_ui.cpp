@@ -2590,6 +2590,29 @@ TEST_CASE("Escape in a text box keeps what was typed", "[ui][slide-editor]")
     CHECK(found);
 }
 
+TEST_CASE("The ribbon's slide buttons keep what was typed", "[ui][slide-editor]")
+{
+    for (const char* button : {"ribbonNewSlide", "ribbonDuplicateSlide", "ribbonDeleteSlide"}) {
+        INFO(button);
+        EditorWindow w;
+        w.open_freeform("Slides");
+        REQUIRE(w.edit()->slides()->insert().isEmpty());
+        w.edit()->slides()->select(0);
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+        REQUIRE(w.state->setProperty("textEditDraft", QStringLiteral("hi")));
+        REQUIRE(QMetaObject::invokeMethod(w.control(button), "clicked"));
+        CHECK_FALSE(w.state->property("textEditing").toBool());
+        if (QByteArrayView(button) == "ribbonDeleteSlide") {
+            REQUIRE(w.edit()->undo().isEmpty());
+        }
+        w.edit()->slides()->select(0);
+        REQUIRE(w.objects()->canvasObjects().size() == 1);
+        CHECK(w.objects()->canvasObjects().front().toMap().value(QStringLiteral("text")).toString()
+              == QStringLiteral("hi"));
+    }
+}
+
 // The stage puts a box's words where its vertical alignment says, as the
 // output does: top, middle or bottom of a box taller than they are.
 TEST_CASE("The stage puts a box's words at its vertical alignment", "[ui][slide-editor]")
