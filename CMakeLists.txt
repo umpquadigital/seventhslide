@@ -99,11 +99,6 @@ endif()
 # this off for a build whose updates come from elsewhere: a distribution's
 # package or a Flatpak.
 option(SEVENTHSLIDE_UPDATE_CHECK "Check GitHub for newer versions of SeventhSlide" ON)
-if(SEVENTHSLIDE_UPDATE_CHECK)
-    set(SEVENTHSLIDE_UPDATE_CHECK_CXX true)
-else()
-    set(SEVENTHSLIDE_UPDATE_CHECK_CXX false)
-endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -236,24 +231,20 @@ qt_policy(SET QTP0001 NEW)
 add_subdirectory(src/core)
 
 # What talks to other computers - app, server and tests.
-if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
-    add_subdirectory(src/remote)
-    # The sync's connections between SeventhSlides.
-    add_subdirectory(src/link)
-    # `seventhslide --server`: the same program, no window.
-    add_subdirectory(src/server)
-endif()
+add_subdirectory(src/remote)
+# The sync's connections between SeventhSlides.
+add_subdirectory(src/link)
+# `seventhslide --server`: the same program, no window.
+add_subdirectory(src/server)
 
 # The Audio Mixer's engine - app and tests (the render library's
 # destinations carry its sound). miniaudio is vendored.
-if(SEVENTHSLIDE_BUILD_APP OR SEVENTHSLIDE_BUILD_TESTS)
-    add_subdirectory(third_party/miniaudio)
-    add_subdirectory(src/audio)
-    # Live streams sent out (SRT): the render library's SRT destinations.
-    add_subdirectory(src/stream)
-    # Audience windows / paint.
-    add_subdirectory(src/render)
-endif()
+add_subdirectory(third_party/miniaudio)
+add_subdirectory(src/audio)
+# Live streams sent out (SRT): the render library's SRT destinations.
+add_subdirectory(src/stream)
+# Audience windows / paint.
+add_subdirectory(src/render)
 
 if(SEVENTHSLIDE_BUILD_APP)
     # Vendored: the web remote's QR code (src/app).

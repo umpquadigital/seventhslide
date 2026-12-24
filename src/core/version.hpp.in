@@ -6,6 +6,8 @@
 
 #include <string_view>
 
+#cmakedefine01 SEVENTHSLIDE_UPDATE_CHECK
+
 namespace seventhslide {
 
 /// Semantic version of the application: 1.3.0, or 1.3.0-beta.2 for a
@@ -18,7 +20,7 @@ namespace seventhslide {
 /// This build checks GitHub for newer versions (SEVENTHSLIDE_UPDATE_CHECK).
 [[nodiscard]] constexpr bool update_check_enabled() noexcept
 {
-    return @SEVENTHSLIDE_UPDATE_CHECK_CXX@;
+    return SEVENTHSLIDE_UPDATE_CHECK;
 }
 
 /// The file of each release that this build was packaged as
