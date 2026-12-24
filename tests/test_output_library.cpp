@@ -106,6 +106,7 @@ TEST_CASE("output_library add/update/remove/reorder", "[model]")
     general.enabled_stack_ids = {"main"};
     general.disabled_content_types = {"video", "image"};
     general.exempt_from_global_blank = true;
+    general.blank_backgrounds = true;
     general.icon = "pulpit";
     auto upd = update_output_settings(outs[1], outs, 1, general);
     REQUIRE(upd.ok);
@@ -114,6 +115,7 @@ TEST_CASE("output_library add/update/remove/reorder", "[model]")
     REQUIRE(outs[1].enabled_stack_ids == std::vector<std::string>{"main"});
     REQUIRE(outs[1].disabled_content_types == std::vector<std::string>{"video", "image"});
     REQUIRE(outs[1].exempt_from_global_blank == true);
+    REQUIRE(outs[1].blank_backgrounds);
     REQUIRE(outs[1].icon == "pulpit");
     // Themes preserved
     REQUIRE_FALSE(outs[1].song_themes.empty());

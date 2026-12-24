@@ -1207,7 +1207,9 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
     });
     const bool frozen = output_is_frozen(oc);
     const bool blank = output_is_blank(oc);
-    for (auto& layer : layers) {
+    const bool blank_backgrounds = blank_backgrounds_ || oc.blank_backgrounds;
+    for (std::size_t i = layers.size(); i-- > 0;) {
+        auto& layer = layers[i];
         // A held layer may predate a rename.
         layer.frame.output_name = oc.name;
         layer.frame.stack_id = layer.stack_id;
@@ -1217,8 +1219,18 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
         }
         // Blanked before the layers below are shared: they are not changed
         // after.
-        if (blank || stack_is_blank(layer.stack_id)) {
-            scene::apply_scene_blank(layer.frame);
+        if (!blank && !stack_is_blank(layer.stack_id)) {
+            continue;
+        }
+        // One its own stack's blank already took covers nothing.
+        const bool covers = !stack_is_blank(layer.stack_id)
+            && layer.frame.background.type != layout::BackgroundType::Transparent;
+        scene::apply_scene_blank(layer.frame, blank_backgrounds);
+        // A background a blank output loses covered the layers below: they go
+        // with it, rather than come up in its place.
+        if (blank && covers && layer.frame.background_blanks) {
+            layers.erase(layers.begin(), layers.begin() + static_cast<std::ptrdiff_t>(i));
+            break;
         }
     }
 

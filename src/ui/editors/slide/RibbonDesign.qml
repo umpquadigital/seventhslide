@@ -3,7 +3,7 @@ import QtQuick
 import SeventhSlide
 
 // The Design tab: a slide's background (Freeform); a theme's title slides and
-// a background theme's fill.
+// a background theme's fill, and whether Blank hides it.
 Row {
     id: tab
     required property SlideEditState dialog
@@ -145,6 +145,19 @@ Row {
                 label: qsTr("Clear")
                 enabled: String(tab.dialog.setting(tab.bgVideo ? "background_video" : "background_image") || "").length > 0
                 onClicked: tab.dialog.report(tab.dialog.edit.theme.clearAsset(tab.bgVideo ? "bg_video" : "bg"))
+            }
+        ]
+    }
+    RibbonGroup {
+        visible: tab.dialog.mode === "bg"
+        height: parent.height
+        row1: [
+            RibbonButton {
+                objectName: "ribbonBgBlanks"
+                icon: "blank"
+                label: qsTr("Blank hides this")
+                on: !!tab.dialog.setting("background_blanks")
+                onClicked: tab.dialog.setSetting("background_blanks", !tab.dialog.setting("background_blanks"))
             }
         ]
     }

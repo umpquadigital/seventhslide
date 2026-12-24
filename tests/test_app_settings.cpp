@@ -16,6 +16,7 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
     s.organization_name = "Grace Seventh-day Adventist Church";
     s.ccli_licence_number = "12345";
     s.theme_priority = normalize_theme_priority({"global", "content", "service"});
+    s.blank_backgrounds = true;
 
     const auto j = s.to_json();
     REQUIRE(j["organization_name"] == "Grace Seventh-day Adventist Church");
@@ -26,6 +27,8 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
     REQUIRE(back.ccli_licence_number == "12345");
     REQUIRE(back.theme_priority == s.theme_priority);
     REQUIRE(back.theme_priority[0] == "global");
+    REQUIRE(back.blank_backgrounds);
+    REQUIRE_FALSE(AppSettings::from_json(nlohmann::json::object()).blank_backgrounds);
 }
 
 TEST_CASE("AppSettings drops keys it does not know and bad priorities", "[model]")

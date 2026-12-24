@@ -933,6 +933,37 @@ TEST_CASE("A text theme is designed per content type", "[ui][slide-editor][conte
     CHECK_FALSE(w.control("ribbonSlideChange")->property("enabled").toBool());
 }
 
+TEST_CASE("A background theme's Design tab chooses whether Blank hides it", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    const auto blanks = [&w] {
+        return w.edit()->theme()->settings().value(QStringLiteral("background_blanks")).toBool();
+    };
+    const auto offered = [&w] {
+        auto* button = qobject_cast<QQuickItem*>(w.control("ribbonBgBlanks"));
+        REQUIRE(button != nullptr);
+        return button->isVisible();
+    };
+
+    w.open_theme("bg");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("design")));
+    REQUIRE(offered());
+    REQUIRE_FALSE(blanks());
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonBgBlanks"), "clicked"));
+    CHECK(blanks());
+    CHECK(w.control("ribbonBgBlanks")->property("on").toBool());
+    REQUIRE(w.edit()->save().isEmpty());
+    w.open_theme("bg");
+    CHECK(blanks());
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonBgBlanks"), "clicked"));
+    CHECK_FALSE(blanks());
+
+    // A text theme has no background to blank.
+    w.open_theme("song");
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("design")));
+    CHECK_FALSE(offered());
+}
+
 TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
 {
     EditorWindow w;

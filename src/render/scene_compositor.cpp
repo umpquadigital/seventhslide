@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <vector>
 
@@ -802,14 +803,18 @@ void paint_scene_presentation(QPainter& painter,
     // no frame and no poster) still has to let them show, and mid-fade the
     // background is partly transparent for the whole transition, as it is
     // while it comes or goes with a live source shown clear.
-    const bool stacks_hidden = !pres.background_fading() && !background_follows_content(pres, res)
-        && background_hides_stacks(shown_incoming_background(pres, res), fit,
-                                   res.background_video_frame);
+    const bool stacks_hidden = pres.hides_below
+        || (!pres.background_fading() && !background_follows_content(pres, res)
+            && background_hides_stacks(shown_incoming_background(pres, res), fit,
+                                       res.background_video_frame));
     if (!stacks_hidden) {
         if (!pres.below.empty()) {
-            for (const auto& layer : pres.below) {
-                if (layer.current != nullptr) {
-                    paint_layer(painter, layer, fit, viewport, canvas, res, false);
+            const auto cover = std::find_if(pres.below.rbegin(), pres.below.rend(),
+                                            [](const auto& layer) { return layer.hides_below; });
+            auto it = cover != pres.below.rend() ? std::prev(cover.base()) : pres.below.begin();
+            for (; it != pres.below.end(); ++it) {
+                if (it->current != nullptr) {
+                    paint_layer(painter, *it, fit, viewport, canvas, res, false);
                 }
             }
         } else {

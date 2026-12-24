@@ -160,6 +160,35 @@ struct GeneralTab {
 
 }  // namespace
 
+TEST_CASE("An output's General tab chooses whether Blank hides background themes",
+          "[ui][output-edit][general]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    OperatorUi ui(facade);
+    GeneralTab tab(ui);
+    const auto kept = [&facade] {
+        return facade.library_show().session().outputs().front().blank_backgrounds;
+    };
+    const auto shown = [&tab] {
+        return tab.on_row("Blank hides background themes", "ToggleSwitch")->property("checked").toBool();
+    };
+
+    REQUIRE_FALSE(shown());
+    tab.click_toggle("Blank hides background themes");
+    CHECK(shown());
+    CHECK_FALSE(kept());
+    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    CHECK(kept());
+    tab.open();
+    CHECK(shown());
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("An output's General tab switches each content type on and off",
           "[ui][output-edit][general]")
 {

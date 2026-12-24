@@ -213,6 +213,28 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         REQUIRE(bp.present(b2, dissolve) == FadePresentAction::Noop);
     }
 
+    SECTION("of two that a blank took, one is not a change from the other")
+    {
+        SceneBackground gone = a;
+        gone.type = seventhslide::layout::BackgroundType::Transparent;
+        SceneBackground other_gone = b;
+        other_gone.type = seventhslide::layout::BackgroundType::Transparent;
+        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
+        REQUIRE(bp.present(gone, dissolve) == FadePresentAction::StartFade);
+        CHECK(bp.present(other_gone, dissolve) == FadePresentAction::Noop);
+        CHECK(bp.is_fading());
+    }
+
+    SECTION("the same payload again leaves the change its own transition")
+    {
+        const Transition dip{TransitionType::FadeThroughBlack, 400};
+        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
+        REQUIRE(bp.present(b, dip) == FadePresentAction::StartFade);
+        REQUIRE(bp.present(b, dissolve) == FadePresentAction::Noop);
+        REQUIRE(bp.is_fading());
+        CHECK(bp.last_spec() == dip);
+    }
+
     SECTION("cut never fades")
     {
         REQUIRE(bp.present(a, Transition{}) == FadePresentAction::Snap);
@@ -350,11 +372,12 @@ TEST_CASE("FadePresenter does not restart a fade as a video plays", "[render][vi
 namespace {
 
 /// The reference for what is new content: the whole frame compared with
-/// ``==``, after a copy of one side takes the other's freeze and video clock.
+/// ``==``, after a copy of one side takes the other's freeze, video clock and
+/// whether its background blanks.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
     const bool same_clock =
-        a.is_frozen == b.is_frozen
+        a.is_frozen == b.is_frozen && a.background_blanks == b.background_blanks
         && (!a.video || !b.video
             || (a.video->position_sec == b.video->position_sec
                 && a.video->autoplay == b.video->autoplay));
@@ -363,6 +386,7 @@ namespace {
     }
     SceneFrame probe = b;
     probe.is_frozen = a.is_frozen;
+    probe.background_blanks = a.background_blanks;
     if (probe.video && a.video) {
         probe.video->position_sec = a.video->position_sec;
         probe.video->autoplay = a.video->autoplay;
@@ -379,7 +403,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("FadePresenter counts a change of anything but freeze, video clock and stacks below as new content", "[render][video]")
+TEST_CASE("FadePresenter counts a change of anything but what does not paint as new content", "[render][video]")
 {
     // One change of each field a frame has, and of each a video has (none
     // once there is no video or text to change).
@@ -397,6 +421,7 @@ TEST_CASE("FadePresenter counts a change of anything but freeze, video clock and
         [](SceneFrame& f) { f.is_blank = true; },
         [](SceneFrame& f) { f.is_frozen = true; },
         [](SceneFrame& f) { f.background.color = "#ff0000"; },
+        [](SceneFrame& f) { f.background_blanks = true; },
         [](SceneFrame& f) {
             if (f.text) {
                 f.text->lines.front().runs.front().text = "Other";

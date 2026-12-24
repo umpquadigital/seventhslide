@@ -324,6 +324,7 @@ ThemeBackground read_theme_background(const nlohmann::json& style)
     const auto fade = layout::background_fade_from_style(style);
     background.enable_fade = fade.enabled;
     background.fade_duration = fade.duration_ms;
+    background.blanks = json::bool_or(style, "background_blanks", background.blanks);
     return background;
 }
 

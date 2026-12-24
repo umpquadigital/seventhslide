@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -12,7 +14,10 @@
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
 
+#include <nlohmann/json.hpp>
+
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::layout::ApproxTextMeasurer;
@@ -466,4 +471,214 @@ TEST_CASE("Removing an output forgets what was done to it", "[session][display]"
     CHECK_FALSE(frame.is_blank);
     CHECK_FALSE(frame.is_frozen);
     CHECK(lyrics(frame) == "Praise");
+}
+
+namespace {
+
+/// Who asks that a blank takes the background theme too.
+enum class Asked { NoOne, Library, Output, Theme };
+
+/// A song live on Main over the "Red" background theme, on both outputs. Only
+/// the projector and its themes ask for anything of a blank; the "Blue" theme
+/// and "Clear", which paints nothing, are there to be picked.
+struct BackgroundShow {
+    ApproxTextMeasurer measurer;
+    Session session{measurer};
+    std::string top;
+
+    explicit BackgroundShow(Asked asked)
+    {
+        OutputConfig projector;
+        projector.id = k_projector;
+        projector.name = "Projector";
+        projector.bg_themes = {
+            {"red", "Red", {{"background_type", "color"}, {"background_color", "#ff0000"}}},
+            {"blue", "Blue", {{"background_type", "color"}, {"background_color", "#0000ff"}}},
+            {"clear", "Clear", {{"background_type", "transparent"}}},
+        };
+        projector.category_defaults = {{"song", {{"bg", "red"}}}};
+        OutputConfig stage = projector;
+        stage.id = k_stage;
+        stage.name = "Stage";
+        projector.blank_backgrounds = asked == Asked::Output;
+        for (auto& bg : projector.bg_themes) {
+            bg.style["background_blanks"] = asked == Asked::Theme && bg.id != "blue";
+        }
+        session.set_outputs({projector, stage});
+        session.set_blank_backgrounds(asked == Asked::Library);
+
+        auto stacks = session.stack_defs();
+        const auto added = seventhslide::model::add_stack(stacks, "Top", "info");
+        REQUIRE(added.ok);
+        top = added.id;
+        session.set_stacks(stacks, session.type_defaults());
+        play_song_over("red", k_main);
+    }
+
+    /// Play a song on ``stack_id`` that picks background theme ``bg`` itself.
+    void play_song_over(const char* bg, const std::string& stack_id)
+    {
+        Song song;
+        song.title = "Hymn";
+        song.lyrics = "---[Verse:1]---\nPraise\n";
+        song.verse_order = "TH1 v1";
+        nlohmann::json picks;
+        picks[k_projector]["song"]["bg"] = bg;
+        picks[k_stage]["song"]["bg"] = bg;
+        nlohmann::json arrangement = {{"id", "a1"}, {"name", "Default"}, {"order", song.verse_order}};
+        arrangement["chips"]["TH1"] = std::move(picks);
+        song.theme_map["active"] = "a1";
+        song.theme_map["arrangements"] = nlohmann::json::array({std::move(arrangement)});
+        session.play_song(song, stack_id);
+    }
+
+    [[nodiscard]] SceneFrame frame(const char* output_id) const
+    {
+        const auto f = session.scene_frame(output_id);
+        REQUIRE(f.has_value());
+        return *f;
+    }
+};
+
+/// The background colours ``frame`` paints, back to front.
+[[nodiscard]] std::vector<std::string> backgrounds(const SceneFrame& frame)
+{
+    std::vector<std::string> out;
+    for (const auto* layer : layers(frame)) {
+        if (layer->background.type != seventhslide::layout::BackgroundType::Transparent) {
+            out.push_back(layer->background.color);
+        }
+    }
+    return out;
+}
+
+using Colors = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("A blank takes the background theme when the library, the output or the theme asks",
+          "[session][display][background]")
+{
+    for (const Asked asked : {Asked::NoOne, Asked::Library, Asked::Output, Asked::Theme}) {
+        INFO("asked " << static_cast<int>(asked));
+        BackgroundShow show(asked);
+        const Colors red{"#ff0000"};
+        REQUIRE(backgrounds(show.frame(k_projector)) == red);
+        const Colors projector_blank = asked == Asked::NoOne ? red : Colors{};
+        // The projector's own choice, and its theme's, are not the stage's.
+        const Colors stage_blank = asked == Asked::Library ? Colors{} : red;
+
+        // Its own blank, everyone's, and the stack's.
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(show.frame(k_projector).is_blank);
+        CHECK(backgrounds(show.frame(k_projector)) == projector_blank);
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == red);
+
+        show.session.set_global_blank(true);
+        CHECK(backgrounds(show.frame(k_projector)) == projector_blank);
+        CHECK(backgrounds(show.frame(k_stage)) == stage_blank);
+        show.session.set_global_blank(false);
+        CHECK(backgrounds(show.frame(k_projector)) == red);
+        CHECK(backgrounds(show.frame(k_stage)) == red);
+
+        REQUIRE(show.session.toggle_stack_blank(k_main));
+        CHECK(backgrounds(show.frame(k_projector)) == projector_blank);
+        CHECK(backgrounds(show.frame(k_stage)) == stage_blank);
+        REQUIRE(show.session.toggle_stack_blank(k_main));
+        CHECK(backgrounds(show.frame(k_projector)) == red);
+
+        // A frozen picture loses it too, and has it back.
+        REQUIRE(show.session.toggle_output_freeze(k_projector));
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == projector_blank);
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == red);
+    }
+}
+
+TEST_CASE("The library's choice about backgrounds applies to a blank already up",
+          "[session][display][background]")
+{
+    BackgroundShow show(Asked::NoOne);
+    show.session.set_global_blank(true);
+    CHECK(backgrounds(show.frame(k_projector)) == Colors{"#ff0000"});
+    show.session.set_blank_backgrounds(true);
+    CHECK(backgrounds(show.frame(k_projector)).empty());
+    show.session.set_blank_backgrounds(false);
+    CHECK(backgrounds(show.frame(k_projector)) == Colors{"#ff0000"});
+}
+
+TEST_CASE("A blank takes background themes only: a Freeform slide's own and media's black stay",
+          "[session][display][background]")
+{
+    BackgroundShow show(Asked::Library);
+
+    SECTION("a picture is over black")
+    {
+        LiveMediaContent media;
+        media.kind = ContentKind::Image;
+        media.data = {{"filename", "pic.jpg"}};
+        show.session.play_media(media, k_main);
+    }
+    SECTION("a Freeform slide has its own")
+    {
+        seventhslide::session::LiveFreeformContent live;
+        live.name = "Welcome";
+        live.document = seventhslide::freeform::make_document("Welcome", {k_projector});
+        REQUIRE_FALSE(live.document.decks.empty());
+        REQUIRE_FALSE(live.document.decks.front().slides.empty());
+        auto& own = live.document.decks.front().slides.front().background;
+        own.kind = seventhslide::freeform::SlideBackgroundKind::Color;
+        own.color = "#00ff00";
+        show.session.play_freeform(std::move(live), k_main);
+    }
+    const auto shown = backgrounds(show.frame(k_projector));
+    REQUIRE(shown.size() == 1);
+    REQUIRE(show.session.toggle_output_blank(k_projector));
+    CHECK(show.frame(k_projector).is_blank);
+    CHECK(backgrounds(show.frame(k_projector)) == shown);
+}
+
+TEST_CASE("Nothing comes up in place of a background a blank output loses",
+          "[session][display][background]")
+{
+    const Colors blue{"#0000ff"};
+    BackgroundShow show(Asked::Theme);
+
+    SECTION("the ones it covered go with it")
+    {
+        show.play_song_over("blue", k_main);
+        show.play_song_over("red", show.top);
+        REQUIRE(backgrounds(show.frame(k_projector)) == Colors{"#0000ff", "#ff0000"});
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(show.frame(k_projector).is_blank);
+        CHECK(backgrounds(show.frame(k_projector)).empty());
+        CHECK(show.frame(k_projector).stacked_below.empty());
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == Colors{"#0000ff", "#ff0000"});
+
+        // The stack blanked alone shows the stacks beneath, as ever.
+        REQUIRE(show.session.toggle_stack_blank(show.top));
+        CHECK(backgrounds(show.frame(k_projector)) == blue);
+        CHECK(lyrics(show.frame(k_projector)) == "Praise");
+
+        // Showing by then, they are not the top one's to take.
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == blue);
+        CHECK(lyrics(show.frame(k_projector)).empty());
+    }
+    SECTION("one that covered nothing takes nothing with it")
+    {
+        show.play_song_over("blue", k_main);
+        show.play_song_over("clear", show.top);
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == blue);
+    }
+    SECTION("one over it that stays is not touched")
+    {
+        show.play_song_over("blue", show.top);
+        REQUIRE(show.session.toggle_output_blank(k_projector));
+        CHECK(backgrounds(show.frame(k_projector)) == blue);
+    }
 }

@@ -88,6 +88,9 @@ public:
         return theme_priority_;
     }
 
+    /// A blank takes every output's background themes too.
+    void set_blank_backgrounds(bool on) noexcept { blank_backgrounds_ = on; }
+
     void set_ccli_licence_number(std::string number);
     [[nodiscard]] const std::string& ccli_licence_number() const noexcept
     {
@@ -572,6 +575,7 @@ private:
     layout::ITextMeasurer& measurer_;
     std::vector<model::OutputConfig> outputs_;
     std::vector<std::string> theme_priority_;
+    bool blank_backgrounds_ = false;
     std::string ccli_licence_number_;
 
     std::vector<model::StackDef> stack_defs_;

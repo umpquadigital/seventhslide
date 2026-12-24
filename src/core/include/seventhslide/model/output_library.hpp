@@ -87,6 +87,7 @@ struct OutputGeneral {
     std::vector<std::string> disabled_content_types;
     bool exempt_from_global_blank = false;
     bool exempt_from_global_freeze = false;
+    bool blank_backgrounds = false;
     std::string icon{k_default_output_icon};
     AudioFades audio_fades{};
 };

@@ -249,8 +249,10 @@ struct SceneObjectVideo {
                                                              int slide_index,
                                                              int step);
 
-/// Clear content layers; keep background. Used by blank and by freeze+blank overlay.
-void apply_scene_blank(SceneFrame& frame);
+/// Blank ``frame``: its content goes. Its background stays, unless it is a
+/// background theme's that blanks too: the theme says so, or
+/// ``blank_backgrounds`` does for them all.
+void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds = false);
 
 /**
  * Wrap one bible slide's text into the visual rows paint will draw.

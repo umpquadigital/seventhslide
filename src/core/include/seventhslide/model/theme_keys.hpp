@@ -18,6 +18,7 @@ namespace seventhslide::model {
 
 // Background theme field set.
 inline constexpr std::string_view k_bg_theme_keys[] = {
+    "background_blanks",
     "background_color",
     "background_image",
     "background_type",

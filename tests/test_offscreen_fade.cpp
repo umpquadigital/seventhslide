@@ -211,6 +211,91 @@ TEST_CASE("an offscreen sink fades a slide out to a blank and back", "[render][o
     REQUIRE(sink.is_fading());
 }
 
+TEST_CASE("a background a blank takes goes and comes back with the content",
+          "[render][offscreen][fade][transition]")
+{
+    // The content fades and the background theme cuts, on a keyed output, so
+    // what is left once it has gone is nothing at all.
+    seventhslide::test::ensure_qt_application();
+    RecordingSink sink;
+    sink.keyed = true;
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    const auto shown = make_frame("song", "#ffffff", true, 500, "#ff0000");
+    // A corner, away from the glyph in the middle.
+    const auto corner = [&sink] { return sink.last().pixel(2, 2); };
+
+    sink.present(seventhslide::scene::share_frame(shown));
+    REQUIRE(qAlpha(corner()) == 255);
+
+    SECTION("taken, it fades out and in again")
+    {
+        auto blank = shown;
+        seventhslide::scene::apply_scene_blank(blank, true);
+        sink.present(seventhslide::scene::share_frame(blank));
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(qAlpha(corner()) > 60);
+        CHECK(qAlpha(corner()) < 200);
+        sink.set_fade_progress_for_test(1.0);
+        CHECK(qAlpha(corner()) == 0);
+
+        sink.present(seventhslide::scene::share_frame(shown));
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(qAlpha(corner()) > 60);
+        CHECK(qAlpha(corner()) < 200);
+        sink.set_fade_progress_for_test(1.0);
+        CHECK(qAlpha(corner()) == 255);
+    }
+    SECTION("kept, it holds still")
+    {
+        auto blank = shown;
+        seventhslide::scene::apply_scene_blank(blank);
+        sink.present(seventhslide::scene::share_frame(blank));
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(corner() == qRgb(255, 0, 0));
+    }
+}
+
+TEST_CASE("a stack under a background a blank takes never shows as it goes and comes back",
+          "[render][offscreen][fade][transition]")
+{
+    StartedSink sink;
+    auto covered = make_frame("below", "#00ff00", false, 0, "#00ff00");
+    covered.stack_id = "main";
+    auto shown = make_frame("song", "#ffffff", true, 500, "#ff0000");
+    shown.stack_id = "top";
+    // As the session blanks an output: the covered stack is not on the frame.
+    auto blank = shown;
+    seventhslide::scene::apply_scene_blank(blank, true);
+    shown.stacked_below.push_back(seventhslide::scene::share_frame(covered));
+    const auto corner = [&sink] { return sink.last().pixel(2, 2); };
+
+    sink.present(seventhslide::scene::share_frame(shown));
+    REQUIRE(corner() == qRgb(255, 0, 0));
+    for (const auto& next : {blank, shown}) {
+        INFO("blank " << next.is_blank);
+        sink.present(seventhslide::scene::share_frame(next));
+        REQUIRE(sink.is_fading());
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(qRed(corner()) > 60);
+        CHECK(qRed(corner()) < 200);
+        CHECK(qGreen(corner()) == 0);
+        sink.set_fade_progress_for_test(1.0);
+        CHECK(corner() == (next.is_blank ? qRgb(0, 0, 0) : qRgb(255, 0, 0)));
+    }
+
+    // Nor when the background alone comes back, the blank still up.
+    sink.present(seventhslide::scene::share_frame(blank));
+    sink.set_fade_progress_for_test(1.0);
+    auto kept = shown;
+    seventhslide::scene::apply_scene_blank(kept);
+    kept.background_transition = kept.content_transition;
+    sink.present(seventhslide::scene::share_frame(kept));
+    REQUIRE(sink.is_fading());
+    sink.set_fade_progress_for_test(0.5);
+    CHECK(qRed(corner()) > 60);
+    CHECK(qGreen(corner()) == 0);
+}
+
 TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][offscreen][fade]")
 {
     StartedSink sink;

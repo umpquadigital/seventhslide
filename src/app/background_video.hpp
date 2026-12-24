@@ -43,8 +43,8 @@ public:
     /// it is next taken.
     void set_output_host(render::OutputWindowHost* host) noexcept { windows_ = host; }
 
-    /// Play the background video the first of ``frames`` shows, or stop the
-    /// one playing when none does. True when one plays: the ticks go on.
+    /// Play the background video the first of ``frames`` has, shown or blanked,
+    /// or stop the one playing when none does. True when one plays: the ticks go on.
     [[nodiscard]] bool sync(const std::vector<scene::SharedSceneFrame>& frames);
     /// Whether one plays, then ``take_picture``.
     [[nodiscard]] PlayerTick tick();

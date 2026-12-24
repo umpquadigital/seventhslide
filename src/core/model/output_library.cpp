@@ -170,6 +170,7 @@ OutputGeneral output_general(const OutputConfig& oc)
             .disabled_content_types = oc.disabled_content_types,
             .exempt_from_global_blank = oc.exempt_from_global_blank,
             .exempt_from_global_freeze = oc.exempt_from_global_freeze,
+            .blank_backgrounds = oc.blank_backgrounds,
             .icon = oc.icon,
             .audio_fades = oc.audio_fades};
 }
@@ -191,6 +192,7 @@ OutputMutationResult update_output_settings(OutputConfig& oc,
     oc.disabled_content_types = std::move(general.disabled_content_types);
     oc.exempt_from_global_blank = general.exempt_from_global_blank;
     oc.exempt_from_global_freeze = general.exempt_from_global_freeze;
+    oc.blank_backgrounds = general.blank_backgrounds;
     oc.icon = normalize_output_icon(general.icon);
     oc.audio_fades = AudioFades::from_json(general.audio_fades.to_json());
     r.ok = true;

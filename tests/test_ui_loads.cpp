@@ -307,6 +307,36 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Settings: whether Blank hides background themes is chosen on the General page",
+          "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    QObject* toggle = nullptr;
+    REQUIRE(seventhslide::test::wait_until([&] {
+        toggle = dialog->findChild<QObject*>(QStringLiteral("settingsBlankBackgrounds"));
+        return toggle != nullptr;
+    }));
+    const auto kept = [&facade] {
+        return facade.getAppSettings().value(QStringLiteral("blankBackgrounds")).toBool();
+    };
+
+    REQUIRE_FALSE(toggle->property("checked").toBool());
+    REQUIRE(QMetaObject::invokeMethod(toggle, "toggled"));
+    CHECK(toggle->property("checked").toBool());
+    CHECK_FALSE(kept());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK(kept());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
           "[ui][settings][audio]")
 {

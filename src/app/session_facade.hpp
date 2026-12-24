@@ -467,10 +467,10 @@ public:
     }
 
     // --- App settings ---
-    /// The organization's name, the CCLI licence number and the theme
-    /// priority, with this computer's API and web remote settings (each on or
-    /// off, the PIN, the port) and where Listen plays (``listenDevice``,
-    /// ``listenOff``).
+    /// The organization's name, the CCLI licence number, the theme priority
+    /// and whether a blank takes background themes too, with this computer's
+    /// API and web remote settings (each on or off, the PIN, the port) and
+    /// where Listen plays (``listenDevice``, ``listenOff``).
     Q_INVOKABLE QVariantMap getAppSettings();
     /// Persist settings map. Empty return = ok. Where Listen plays changes
     /// at once.

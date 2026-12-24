@@ -29,7 +29,7 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     // What a live source shows once its signal is lost is the media theme's.
     REQUIRE(key_in("live_signal_loss", k_media_theme_keys));
     REQUIRE_FALSE(key_in("live_signal_loss", k_song_theme_keys));
-    REQUIRE(std::size(seventhslide::model::k_bg_theme_keys) == 6);
+    REQUIRE(std::size(seventhslide::model::k_bg_theme_keys) == 7);
     // A text theme's design is its element lists; the keys it still owns are
     // the packing policy the layout engine reads before any frame, each kind
     // its own.
@@ -224,7 +224,7 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
     const std::string every_field =
         R"({"audio_fades":{"fade_in_ms":300,"fade_out_ms":900,"on_play_pause":true,"overlap_ms":400},)"
         R"("bg_themes":[{"id":"g1","name":"Dark","style":{"background_color":"#112233"}}],)"
-        R"("bible_themes":[{"id":"b1","name":"Bible","style":{}}],)"
+        R"("bible_themes":[{"id":"b1","name":"Bible","style":{}}],"blank_backgrounds":true,)"
         R"("canvas_height":720,"canvas_width":1280,)"
         R"("category_defaults":{"song":{"bg":"g1","theme":"s1"}},)"
         R"("disabled_content_types":["video"],"enabled_stack_ids":["main","side"],)"
@@ -237,7 +237,8 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
 
     const std::string fresh =
         R"({"audio_fades":{"fade_in_ms":0,"fade_out_ms":0,"on_play_pause":false,"overlap_ms":0},)"
-        R"("bg_themes":[],"bible_themes":[],"canvas_height":1080,"canvas_width":1920,)"
+        R"("bg_themes":[],"bible_themes":[],"blank_backgrounds":false,)"
+        R"("canvas_height":1080,"canvas_width":1920,)"
         R"("category_defaults":{},"disabled_content_types":[],"enabled_stack_ids":[],)"
         R"("exempt_from_global_blank":false,"exempt_from_global_freeze":false,)"
         R"("icon":"display","id":"","media_themes":[],"name":"","song_themes":[]})";
