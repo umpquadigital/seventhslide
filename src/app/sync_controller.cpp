@@ -482,11 +482,6 @@ bool SyncController::pauseDuringServices() const
     return facade_.open_library().machine_settings().sync_pause_live;
 }
 
-quint16 SyncController::port() const
-{
-    return node_->port();
-}
-
 QString SyncController::setComputerName(const QString& name)
 {
     const auto trimmed = name.trimmed();

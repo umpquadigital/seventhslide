@@ -144,7 +144,7 @@ inline bool settle_all(std::initializer_list<Computer*> computers, ServerHost& h
     const std::vector<Computer*> all(computers);
     return settle_while(
         [&] {
-            return host->busy()
+            return host->node().busy()
                    || std::ranges::any_of(all, [](Computer* c) { return c->link.busy(); });
         },
         ms);

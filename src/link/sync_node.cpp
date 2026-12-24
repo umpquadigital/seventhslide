@@ -704,11 +704,6 @@ void SyncNode::send(const std::string& uid, const std::string& machine, const st
     lib->write_send({machine, program, std::move(edition), replaces, clock}, std::move(done));
 }
 
-void SyncNode::stop_signage(const std::string& uid, const std::string& machine, std::function<void(std::string)> done)
-{
-    send(uid, machine, {}, nullptr, std::move(done));
-}
-
 std::shared_ptr<const SentSend> SyncNode::newest_send(const std::string& uid, const std::string& machine) const
 {
     const auto* lib = library(uid);

@@ -256,7 +256,6 @@ public:
     void set_computer_name(std::string name);
     /// This computer's picture, from now on, on each library's member list.
     void set_computer_picture(sync::Picture picture);
-    [[nodiscard]] const sync::Picture& computer_picture() const noexcept { return options_.picture; }
 
     /// This computer's status as a signage machine, for each library
     /// (``PeerShared::signage_status``): told to the members connected, now
@@ -284,13 +283,12 @@ public:
     /// program whose uid is ``program``, wherever it is: a Send written to
     /// the library (``LibrarySync::write_send``), refused unless this
     /// computer may send and ``machine`` is a signage machine of the library.
+    /// With no edition it is a Stop: the machine plays nothing of ``uid``.
     /// ``replaces``: only in place of that Send (``LibrarySync::NewSend``).
     /// ``done`` gets why not, in words for the operator, or nothing.
     void send(const std::string& uid, const std::string& machine, const std::string& program,
               std::shared_ptr<const signage::Edition> edition, std::function<void(std::string)> done,
               const std::string& replaces = {});
-    /// Send ``machine`` a Stop: it plays nothing of ``uid``.
-    void stop_signage(const std::string& uid, const std::string& machine, std::function<void(std::string)> done);
     /// The newest Send library ``uid`` has for ``machine``, as read here;
     /// null for none.
     [[nodiscard]] std::shared_ptr<const SentSend> newest_send(const std::string& uid,

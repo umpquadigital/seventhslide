@@ -139,7 +139,7 @@ TEST_CASE("The server hears the SeventhSlides on its network, and says which", "
 
     seventhslide::link::Discovery::Options options;
     options.port = 0;
-    options.targets = {{QHostAddress::LocalHost, host->discovery_port()}};
+    options.targets = {{QHostAddress::LocalHost, host->discovery()->port()}};
     // Said again and again, as every half a minute on a network: one lost on
     // its way is not the last.
     options.interval_ms = 250;
@@ -1675,7 +1675,7 @@ struct ApartServer {
         return *store_;
     }
     /// Taken as the others have it: under a new machine id.
-    bool taken() { return host->library(uid) != nullptr && host.machine(uid) != machine && !host->busy(); }
+    bool taken() { return host->library(uid) != nullptr && host.machine(uid) != machine && !host->node().busy(); }
 
 private:
     std::optional<FolderStore> store_;
@@ -1766,7 +1766,7 @@ TEST_CASE("A server removed while it was apart is shown removed, and neither cop
     a.host.start();
     REQUIRE(seventhslide::test::wait_until([&] {
         const auto* lib = a.host->library(a.uid);
-        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->busy();
+        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->node().busy();
     }));
     const auto lib = a.host.library(a.uid);
     CHECK(lib["standing"] == "removed");

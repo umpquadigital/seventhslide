@@ -1340,7 +1340,7 @@ TEST_CASE("A port chosen takes effect at the next start, and one taken is said",
     CHECK(computer.sync->portPending());
     computer.start();
     CHECK_FALSE(computer.sync->portPending());
-    CHECK(computer.sync->port() == free_port);
+    CHECK(computer.sync->node().port() == free_port);
     CHECK(computer.sync->portProblem().isEmpty());
 
     QTcpServer taken;
@@ -1349,7 +1349,7 @@ TEST_CASE("A port chosen takes effect at the next start, and one taken is said",
     computer.start();
     // It takes another, so the church network still finds it, and says so.
     CHECK(computer.sync->node().listening());
-    CHECK(computer.sync->port() != taken.serverPort());
+    CHECK(computer.sync->node().port() != taken.serverPort());
     CHECK_THAT(computer.sync->portProblem().toStdString(), ContainsSubstring("is taken"));
     // An address with no port means the port chosen, where the router forwards.
     REQUIRE(computer.sync->setReachAddresses(QStringLiteral("home.example.org")).isEmpty());
@@ -1679,7 +1679,7 @@ TEST_CASE("The bar's Collaboration button has a dot for a message not read, even
     }
 
     // Not read yet: it still is not after a restart.
-    const auto port = church.sync->port();
+    const auto port = church.sync->node().port();
     church.start(port);
     REQUIRE(wait_until([&] { return church.sync->log()->rowCount() == had; }));
     REQUIRE(wait_until([&] { return church.sync->log()->unread(); }));
@@ -3431,7 +3431,7 @@ TEST_CASE("A join goes on until the computer the invite came from is reached, th
     put_online(church);
     REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
     const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
-    const auto port = church.sync->port();
+    const auto port = church.sync->node().port();
     church.sync.reset();  // the church PC is switched off
 
     REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
@@ -3465,7 +3465,7 @@ TEST_CASE("A library being joined shows in the bar's list of work, its row in Se
     const auto name = church.facade.libraries()->activeLibraryName();
     REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
     const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
-    const auto port = church.sync->port();
+    const auto port = church.sync->node().port();
     church.sync.reset();  // the church PC is switched off: the join waits for it
 
     seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
