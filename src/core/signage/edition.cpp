@@ -135,7 +135,7 @@ void read_program_value(const json& v, EditionContent& out)
             {"speed_ms", e.speed_ms}};
 }
 
-[[nodiscard]] json font_value(const EditionFont& f)
+[[nodiscard]] json font_value(const db::LibraryFont& f)
 {
     return {{"family", f.family}, {"bold", f.bold}, {"italic", f.italic}, {"variable", f.variable}};
 }
@@ -377,12 +377,12 @@ std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_
             families.insert(util::to_lower(f));
         }
     }
-    for (const auto& face : db::FontRepository(db).list_faces()) {
+    for (auto& face : db::FontRepository(db).list_faces()) {
         if (families.contains(util::to_lower(face.family)) && db::is_media_file_name(face.filename)) {
-            out.fonts.push_back({face.family, face.bold, face.italic, face.variable, face.filename});
+            out.fonts.push_back(std::move(face));
         }
     }
-    std::ranges::sort(out.fonts, {}, &EditionFont::filename);
+    std::ranges::sort(out.fonts, {}, &db::LibraryFont::filename);
     out.program = std::move(*program);
     return out;
 }
@@ -555,9 +555,11 @@ EditionContent read_edition(const EditionIndex& index,
                 if (!db::is_media_file_name(of) || !fonts.insert(of).second) {
                     malformed("a font that is not one, or given twice");
                 }
-                out.fonts.push_back({text(value, "family"), jr::bool_or(value, "bold", false),
-                                     jr::bool_or(value, "italic", false), jr::bool_or(value, "variable", false),
-                                     of});
+                out.fonts.push_back({.filename = of,
+                                     .family = text(value, "family"),
+                                     .bold = jr::bool_or(value, "bold", false),
+                                     .italic = jr::bool_or(value, "italic", false),
+                                     .variable = jr::bool_or(value, "variable", false)});
                 break;
             }
         }
