@@ -4,11 +4,18 @@
 
 #include "fixture_files.hpp"
 
+#include <catch2/catch_test_macros.hpp>
+
+#include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
+#include <seventhslide/layout/overlays.hpp>
+#include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/rich_text.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,6 +29,80 @@ namespace seventhslide::test {
     auto doc = freeform::Document::from_json(load_json(fixtures_dir("freeform") / file));
     freeform::normalize(doc);
     return doc;
+}
+
+/// A song on "out-main" with ``cues`` (c1, c2, ...) on slides s1, s2, ...:
+/// ``line_to_slide`` has the slide of each cue. The first slide has a linked box,
+/// t1, 1600 by 900.
+[[nodiscard]] inline freeform::Document linked_doc(const std::vector<std::string>& cues,
+                                                   std::vector<int> line_to_slide)
+{
+    REQUIRE(line_to_slide.size() == cues.size());
+    auto doc = freeform::make_document("Song", {"out-main"});
+    doc.line_control = true;
+    for (const auto& text : cues) {
+        doc.cues.push_back({.id = "c" + std::to_string(doc.cues.size() + 1), .text = text});
+    }
+    auto& deck = doc.decks.front();
+    deck.slides.clear();
+    for (int i = 0; i <= line_to_slide.back(); ++i) {
+        deck.slides.emplace_back().id = "s" + std::to_string(i + 1);
+    }
+    deck.line_to_slide = std::move(line_to_slide);
+    freeform::Object box;
+    box.id = "t1";
+    box.type = freeform::ObjectType::Text;
+    box.w = 1600;
+    box.h = 900;
+    box.cue_linked = true;
+    deck.slides.front().objects.push_back(std::move(box));
+    freeform::normalize(doc);
+    return doc;
+}
+
+/// The one box on ``slide`` that shows its cues.
+[[nodiscard]] inline const freeform::Object& linked_box(const freeform::Slide& slide)
+{
+    REQUIRE(std::ranges::count(slide.objects, true, &freeform::Object::cue_linked) == 1);
+    return *std::ranges::find(slide.objects, true, &freeform::Object::cue_linked);
+}
+
+/// What the linked box on ``deck``'s slide ``slide_index`` paints.
+[[nodiscard]] inline layout::OverlayBox compiled_box(const freeform::Document& doc,
+                                                     const freeform::Deck& deck, int slide_index,
+                                                     layout::ITextMeasurer& measurer)
+{
+    const auto& box = linked_box(deck.slides.at(static_cast<std::size_t>(slide_index)));
+    return freeform::compile_text_object(doc, deck, slide_index, box, {}, measurer);
+}
+
+/// Each of ``box``'s lines without its styling, any chords it shows included.
+[[nodiscard]] inline std::vector<std::string> plain_lines(const layout::OverlayBox& box)
+{
+    std::vector<std::string> out;
+    for (const auto& line : box.lines) {
+        out.push_back(model::plain_text(line));
+    }
+    return out;
+}
+
+/// Each line the linked boxes of a deck paint, over all its slides.
+[[nodiscard]] inline std::vector<std::string> painted_lines(const freeform::Document& doc,
+                                                            std::size_t deck_index,
+                                                            layout::ITextMeasurer& measurer)
+{
+    std::vector<std::string> out;
+    const auto& deck = doc.decks.at(deck_index);
+    for (int i = 0; i < deck.slide_count(); ++i) {
+        for (const auto& obj : deck.slides[static_cast<std::size_t>(i)].objects) {
+            if (obj.cue_linked) {
+                const auto lines =
+                    plain_lines(freeform::compile_text_object(doc, deck, i, obj, {}, measurer));
+                out.insert(out.end(), lines.begin(), lines.end());
+            }
+        }
+    }
+    return out;
 }
 
 /// What breaks playback in ``doc``, one message per problem; empty when it
