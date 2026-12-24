@@ -10,7 +10,7 @@ Package names are given as Fedora / Debian and Ubuntu. For macOS, see
 
 | Dependency     | Version              | Notes                                      |
 | -------------- | -------------------- | ------------------------------------------ |
-| CMake          | 3.21 or later        |                                            |
+| CMake          | 3.24 or later        |                                            |
 | C++20 compiler | GCC 12+ or Clang 15+ |                                            |
 | Qt             | 6.8 or later         | Development packages for the modules below |
 | libmpv         |                      | `mpv-devel` / `libmpv-dev`                 |
