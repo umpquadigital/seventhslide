@@ -175,6 +175,19 @@ inline ServiceItem make_song_item(std::string title, std::string lyrics)
     return item;
 }
 
+/// A new background theme of Main's in one flat ``color``; its id.
+inline QString make_bg(SessionFacade& facade, const char* name, const char* color)
+{
+    const auto made = facade.library_show().themes()->create(
+        QStringLiteral("Main"), QStringLiteral("bg"), QString::fromUtf8(name),
+        {{QStringLiteral("background_type"), QStringLiteral("color")},
+         {QStringLiteral("background_color"), QString::fromUtf8(color)}});
+    REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+    const auto id = made.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    return id;
+}
+
 /// One output's entry in a theme map as QML holds it: ``pick`` ({theme, bg})
 /// for ``category``.
 inline QVariantMap in_category(const QString& category, const QVariantMap& pick)
