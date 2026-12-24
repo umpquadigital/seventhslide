@@ -576,11 +576,7 @@ void SyncController::follow_log()
 
 QStringList SyncController::reachAddresses() const
 {
-    QStringList out;
-    for (const auto& a : settings_.addresses) {
-        out.push_back(q(a));
-    }
-    return out;
+    return q_list(settings_.addresses);
 }
 
 bool SyncController::portPending() const noexcept
@@ -1612,7 +1608,7 @@ QString SyncController::putOnline(const QString& passphrase)
     }
     const auto* entry = facade_.open_library().registry()->active();
     auto uid = db::library_uid(*facade_.open_library().database());
-    if (std::ranges::any_of(held_, [&](const auto& h) { return h.second->sync->uid() == uid; })) {
+    if (held_uid(uid)) {
         return tr("Another library on this computer is this library, synced: open that one.");
     }
     if (auto problem = clear_earlier_sync(entry->root); !problem.isEmpty()) {
@@ -1672,7 +1668,7 @@ QString SyncController::joinLibrary(const QString& code)
         return signage_invite_here();
     }
     const auto uid = invite.invite.library;
-    if (std::ranges::any_of(held_, [&](const auto& h) { return h.second->sync->uid() == uid; })
+    if (held_uid(uid)
         || std::ranges::any_of(unheld_, [&](const auto& u) { return u.second.uid == uid; })) {
         return tr("This computer has that library already: stop syncing the copy here first.");
     }
