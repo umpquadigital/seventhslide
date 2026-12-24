@@ -193,13 +193,8 @@ void insert(Node& root, Node node, std::string_view target, Edge edge)
         s.weight = old.weight;
         old.weight = 1.0;
         old.extent = 0;
-        if (after) {
-            s.children.push_back(std::move(old));
-            s.children.push_back(std::move(node));
-        } else {
-            s.children.push_back(std::move(node));
-            s.children.push_back(std::move(old));
-        }
+        s.children.push_back(std::move(old));
+        s.children.insert(after ? s.children.end() : s.children.begin(), std::move(node));
         at = std::move(s);
     };
     if (target.empty()) {
@@ -226,20 +221,9 @@ void insert(Node& root, Node node, std::string_view target, Edge edge)
 
 bool same_places(const Node& a, const Node& b)
 {
-    if (a.id != b.id || a.shown != b.shown || a.collapsed != b.collapsed
-        || a.horizontal != b.horizontal
-        || a.children.size() != b.children.size()) {
-        return false;
-    }
-    if (!a.is_leaf() && a.axis != b.axis) {
-        return false;
-    }
-    for (std::size_t i = 0; i < a.children.size(); ++i) {
-        if (!same_places(a.children[i], b.children[i])) {
-            return false;
-        }
-    }
-    return true;
+    return a.id == b.id && a.shown == b.shown && a.collapsed == b.collapsed
+           && a.horizontal == b.horizontal && (a.is_leaf() || a.axis == b.axis)
+           && std::ranges::equal(a.children, b.children, same_places);
 }
 
 void describe(const Node& n, std::string& out)
