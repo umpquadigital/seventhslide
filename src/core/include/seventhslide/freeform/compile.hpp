@@ -130,11 +130,9 @@ struct LinkedEdit {
     int first_cue = 0;
     int owned = 0;
     int upcoming = 0;
-    /// Per cue shown, from ``first_cue``: the plain length of its text as
-    /// shown (``cue_display_markup``, UTF-8 bytes), the spaces ``markup`` has
-    /// between it and the cue before when it runs on from that, and its chords
-    /// placed in it.
-    std::vector<std::size_t> lengths;
+    /// Per cue shown, from ``first_cue``: the spaces ``markup`` has between it
+    /// and the cue before when it runs on from that, and its chords, placed in
+    /// its text as shown (``cue_display_markup``).
     std::vector<std::size_t> spaces_before;
     std::vector<std::vector<layout::ChordMark>> chords;
 };

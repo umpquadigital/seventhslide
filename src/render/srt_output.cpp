@@ -37,7 +37,6 @@ OffscreenSink::Status SrtSink::status() const
     Status out;
     out.stream_state = QString::fromUtf8(stream::state_name(s.state));
     out.encoder = QString::fromStdString(s.encoder.name);
-    out.hardware_encoder = s.encoder.hardware;
     out.bitrate_kbps = s.bitrate_kbps;
     out.error = QString::fromStdString(s.error);
     return out;

@@ -9,29 +9,25 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
     struct Entry {
         const std::string* object_id;
         const canvas::Animation* animation;
-        std::size_t seen;  // keeps equal orders in the objects' order
     };
     std::vector<Entry> entries;
     std::set<std::string> shown;
     for (const auto& object : objects) {
         // There from the start unless it comes in by an entrance.
-        const auto first = std::min_element(
-            object.animations.begin(), object.animations.end(),
-            [](const auto& a, const auto& b) { return a.order < b.order; });
+        const auto first =
+            std::ranges::min_element(object.animations, {}, &canvas::Animation::order);
         if (first == object.animations.end()
             || canvas::animation_kind(first->effect) != canvas::AnimationKind::Entrance) {
             shown.insert(object.object_id);
         }
         for (const auto& animation : object.animations) {
-            entries.push_back({&object.object_id, &animation, entries.size()});
+            entries.push_back({&object.object_id, &animation});
         }
     }
-    std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
-        return a.animation->order < b.animation->order;
-    });
+    // Equal orders stay in the objects' order.
+    std::ranges::stable_sort(entries, {}, [](const Entry& e) { return e.animation->order; });
 
     std::vector<StepPlan> steps(1);
-    steps.front().shown_before = shown;
     int previous_start = 0;
     int previous_end = 0;
     for (const auto& entry : entries) {
@@ -39,25 +35,15 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
         if (animation.trigger == canvas::AnimationTrigger::OnClick) {
             // A step of its own: what was shown is where it starts.
             steps.back().shown_after = shown;
-            StepPlan next;
-            next.shown_before = shown;
-            steps.push_back(std::move(next));
+            steps.emplace_back();
             previous_start = 0;
             previous_end = 0;
         }
         StepPlan& step = steps.back();
-        int start = 0;
-        switch (animation.trigger) {
-        case canvas::AnimationTrigger::OnClick:
-            start = animation.delay_ms;
-            break;
-        case canvas::AnimationTrigger::WithPrevious:
-            start = later_ms(previous_start, animation.delay_ms);
-            break;
-        case canvas::AnimationTrigger::AfterPrevious:
-            start = later_ms(previous_end, animation.delay_ms);
-            break;
-        }
+        const int start =
+            later_ms(animation.trigger == canvas::AnimationTrigger::AfterPrevious ? previous_end
+                                                                                  : previous_start,
+                     animation.delay_ms);
         TimedAnimation play{*entry.object_id, animation, start};
         previous_start = start;
         previous_end = std::max(previous_end, play.end_ms());
@@ -89,7 +75,6 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
             continue;
         }
         StepPlan click;
-        click.shown_before = last_shown->shown_after;
         click.shown_after = last_shown->shown_after;
         click.playing_after = last_shown->playing_after;
         const auto at = last_shown.base();

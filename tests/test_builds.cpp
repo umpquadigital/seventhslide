@@ -102,7 +102,6 @@ TEST_CASE("A slide's animations are steps", "[builds]")
     const auto steps = plan_steps(objects);
     REQUIRE(steps.size() == 3);
     // Step 0: the title alone; the box and line wait for their entrances.
-    CHECK(steps[0].shown_before == Ids{"title"});
     CHECK(steps[0].plays.empty());
     CHECK(steps[0].shown_after == Ids{"title"});
     // Step 1: the box flies in, then the line fades in 100 ms after it ends.
@@ -115,7 +114,6 @@ TEST_CASE("A slide's animations are steps", "[builds]")
     CHECK(steps[1].end_ms == 800);
     // Step 2: the title goes.
     CHECK(steps[2].shown_after == Ids{"box", "line"});
-    CHECK(steps[2].shown_before.contains("title"));
 
     // No animations: one step, everything shown.
     const auto plain = plan_steps({{"a", {}}, {"b", {}}});
@@ -125,7 +123,6 @@ TEST_CASE("A slide's animations are steps", "[builds]")
     // With the slide: before any click, step 0 plays it.
     const auto with_slide = plan_steps({{"a", {anim(1, AnimationEffect::Zoom, AnimationTrigger::WithPrevious)}}});
     REQUIRE(with_slide.size() == 1);
-    CHECK(with_slide[0].shown_before.empty());
     CHECK(with_slide[0].shown_after == Ids{"a"});
     CHECK(with_slide[0].plays.size() == 1);
 }
