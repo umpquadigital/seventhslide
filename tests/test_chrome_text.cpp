@@ -100,29 +100,20 @@ TEST_CASE("The stock copyright notice shows the song's credits", "[scene][copyri
 
 TEST_CASE("A copyright notice fills its tokens and drops empty lines", "[scene][copyright]")
 {
-    Song song;
-    song.show_copyright = true;
-    song.authors = {"Alice"};
-    song.copyright = "© 2020";
-    song.ccli_song_number = "7201044";
+    const Song song{.authors = {"Alice"}, .copyright = "© 2020", .ccli_song_number = "7201044",
+                    .show_copyright = true};
     REQUIRE(copyright_text(song, "12345") == "Alice\n© 2020\nCCLI License #12345");
     REQUIRE(copyright_text(song, "12345", "{-authors} — {-copyright}") == "Alice — © 2020");
     REQUIRE(copyright_text(song, "12345", "CCLI {ccli-number}") == "CCLI 7201044");
 
-    Song empty_authors;
-    empty_authors.show_copyright = true;
-    empty_authors.copyright = "© 1962";
+    const Song empty_authors{.copyright = "© 1962", .show_copyright = true};
     REQUIRE(copyright_text(empty_authors, "") == "© 1962");
 }
 
 TEST_CASE("The stock Bible reference fills its tokens", "[scene][bible_ref]")
 {
-    BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 18;
-    passage.version = "KJV";
+    BiblePassage passage{.book = "John", .chapter = 3, .verse_start = 16, .verse_end = 18,
+                         .version = "KJV"};
     const auto vars = bible_ref_token_values(passage);
 
     REQUIRE(vars.at("book") == "John");
@@ -141,12 +132,8 @@ TEST_CASE("The stock Bible reference fills its tokens", "[scene][bible_ref]")
     no_version.ref = "John 3:16";
     REQUIRE(reference_text(no_version) == "John 3:16");
 
-    BiblePassage built;
-    built.book = "Revelation";
-    built.chapter = 14;
-    built.verse_start = 6;
-    built.verse_end = 6;
-    built.version = "NKJV";
+    BiblePassage built{.book = "Revelation", .chapter = 14, .verse_start = 6, .verse_end = 6,
+                       .version = "NKJV"};
     REQUIRE(reference_text(built) == "Revelation 14:6\nNKJV");
     REQUIRE(reference_text(built, "{-ref} ({-version})") == "Revelation 14:6 (NKJV)");
 }
@@ -198,10 +185,8 @@ TEST_CASE("indicator shows a verse played twice running twice", "[scene][indicat
 
 TEST_CASE("indicator marks the active section", "[scene][indicator]")
 {
-    OutputRuntime rt;
-    rt.verse_codes = {"v1", "c1", "b1"};
-    rt.verse_indices = {0, 0, 1, 2};
-    rt.line_to_slide = {0, 0, 1, 2};
+    OutputRuntime rt{.line_to_slide = {0, 0, 1, 2}, .verse_codes = {"v1", "c1", "b1"},
+                     .verse_indices = {0, 0, 1, 2}};
 
     const auto items0 = build_indicator_items(rt, 0);
     REQUIRE(labels_of(items0) == std::vector<std::string>{"V1", "C1", "B1"});
@@ -211,10 +196,8 @@ TEST_CASE("indicator marks the active section", "[scene][indicator]")
 
 TEST_CASE("indicator skips empty verse codes", "[scene]")
 {
-    OutputRuntime rt;
-    rt.verse_codes = {"v1", "", "", "c1"};
-    rt.verse_indices = {0, 1, 2, 3};
-    rt.line_to_slide = {0, 0, 0, 1};
+    OutputRuntime rt{.line_to_slide = {0, 0, 0, 1}, .verse_codes = {"v1", "", "", "c1"},
+                     .verse_indices = {0, 1, 2, 3}};
 
     const auto items = build_indicator_items(rt, 0);
     REQUIRE(items.size() == 2);

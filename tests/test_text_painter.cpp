@@ -309,9 +309,7 @@ TEST_CASE("paint_text_content draws ink with clip/align/valign", "[render]")
         content.box.align = "left";
         content.box.valign = "top";
 
-        SceneTextLine line;
-        line.has_chords = true;
-        line.chords = parse_chord_line("[C]Hello [G]world");
+        SceneTextLine line{.chords = parse_chord_line("[C]Hello [G]world"), .has_chords = true};
         content.lines.push_back(std::move(line));
 
         const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {500, 160});
@@ -617,9 +615,7 @@ TEST_CASE("a themed text element paints in its box", "[render]")
     box.vertical_align = "middle";
     box.lines.push_back({seventhslide::model::TextSpan{"John 3:16", {}}});
     box.lines.push_back({seventhslide::model::TextSpan{"KJV", {}}});
-    SceneObject so;
-    so.id = "te_bible_ref";
-    so.text = box;
+    SceneObject so{.id = "te_bible_ref", .text = box};
     frame.objects.push_back(std::move(so));
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
@@ -649,9 +645,7 @@ TEST_CASE("a themed text element and clock paint together", "[render]")
     box.vertical_align = "middle";
     box.lines.push_back({seventhslide::model::TextSpan{"Writer", {}}});
     box.lines.push_back({seventhslide::model::TextSpan{"© 2020", {}}});
-    SceneObject text_obj;
-    text_obj.id = "te_copyright";
-    text_obj.text = box;
+    SceneObject text_obj{.id = "te_copyright", .text = box};
     frame.objects.push_back(std::move(text_obj));
 
     seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
@@ -878,9 +872,7 @@ TEST_CASE("an indicator object draws active verse codes", "[render]")
     line.push_back(std::move(active));
     line.push_back(std::move(other));
     box.lines.push_back(std::move(line));
-    SceneObject so;
-    so.id = "te_indicator";
-    so.text = std::move(box);
+    SceneObject so{.id = "te_indicator", .text = std::move(box)};
     frame.objects.push_back(std::move(so));
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame); }, {400, 300});
@@ -1303,9 +1295,7 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
     text.box = {30, 30, 740, 340, "Liberation Sans", 40};
     SceneTextLine styled;
     styled.runs = seventhslide::model::parse_inline_markup("Plain <b>bold</b> <i>it</i> <size=60>big</size>");
-    SceneTextLine chords;
-    chords.has_chords = true;
-    chords.chords = parse_chord_line("[G]Amazing [D]grace");
+    SceneTextLine chords{.chords = parse_chord_line("[G]Amazing [D]grace"), .has_chords = true};
     text.lines = {styled, chords};
 
     seventhslide::layout::OverlayScene overlay;
@@ -1396,9 +1386,7 @@ TEST_CASE("A still's clock shows the time it is given", "[render]")
     clk.font_family = "Liberation Sans";
     clk.font_color = "#ffffff";
     clk.clock_24h = true;
-    SceneObject clock_obj;
-    clock_obj.id = "te_clock";
-    clock_obj.object = clk;
+    SceneObject clock_obj{.id = "te_clock", .object = clk};
     frame.objects.push_back(std::move(clock_obj));
 
     seventhslide::render::StillPaint still;
@@ -1536,9 +1524,7 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
         SceneTextContent content;
         content.box = {30, 30, 740, 340, "Liberation Sans", 40};
         content.box.text_case = text_case;
-        SceneTextLine chords;
-        chords.has_chords = true;
-        chords.chords = parse_chord_line(text);
+        SceneTextLine chords{.chords = parse_chord_line(text), .has_chords = true};
         content.lines = {chords};
         seventhslide::scene::measure_text_content(content, measurer);
         return paint_onto_black([&](QPainter& p) { paint_text_content(p, content, {.faces = faces}); });

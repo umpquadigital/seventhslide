@@ -51,12 +51,7 @@ ScreenFacts model_screen(const QString& model, const QString& name, const QStrin
 /// A display destination as it was left: its key, the screen's name and bounds then.
 Destination display(const QString& key, const QString& label = {}, const QString& bounds = {})
 {
-    Destination d;
-    d.kind = DestinationKind::Display;
-    d.target_key = key;
-    d.label = label;
-    d.bounds = bounds;
-    return d;
+    return {.kind = DestinationKind::Display, .target_key = key, .label = label, .bounds = bounds};
 }
 
 const QString k_left = QStringLiteral("0,0,1920,1080");
@@ -248,10 +243,7 @@ TEST_CASE("Display destinations follow their screens' new keys in one pass", "[r
         with_id(display(b, {}, k_left), "other", true),
         with_id(display(QStringLiteral("serial:OTHER"), {}, k_right), "still", true),
     };
-    Destination ndi;
-    ndi.id = QStringLiteral("ndi");
-    ndi.kind = DestinationKind::Ndi;
-    ndi.target_key = a;
+    Destination ndi{.id = QStringLiteral("ndi"), .kind = DestinationKind::Ndi, .target_key = a};
     dests.push_back(ndi);
 
     SECTION("Nothing moved")
@@ -327,9 +319,7 @@ TEST_CASE("Only a key that finds a screen of its own serial is rewritten as it l
         // Not a serial key.
         display(QStringLiteral("model:LG 27UL850@0,0,1920,1080"), QStringLiteral("DP-1"), k_left),
     };
-    Destination ndi;
-    ndi.kind = DestinationKind::Ndi;
-    ndi.target_key = QStringLiteral("serial:SN");
+    Destination ndi{.kind = DestinationKind::Ndi, .target_key = QStringLiteral("serial:SN")};
     dests.push_back(ndi);
     const auto before = dests;
     CHECK_FALSE(adopt_identity_keys(dests, twins()));

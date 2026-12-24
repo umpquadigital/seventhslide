@@ -1668,11 +1668,8 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
 
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
-    SceneFrame frame;
-    frame.output_id = out.toStdString();
-    frame.mode = SceneMode::Song;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
+    SceneFrame frame{.output_id = out.toStdString(), .canvas_width = 1920, .canvas_height = 1080,
+                     .mode = SceneMode::Song};
     host.present(out, seventhslide::scene::share_frame(frame));
 
     const QString id = host.add_destination(out, QStringLiteral("window"));
@@ -1699,11 +1696,8 @@ TEST_CASE("A window destination keeps its output's shape", "[render][window]")
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
     const auto present = [&](int w, int h) {
-        SceneFrame frame;
-        frame.output_id = out.toStdString();
-        frame.mode = SceneMode::Song;
-        frame.canvas_width = w;
-        frame.canvas_height = h;
+        SceneFrame frame{.output_id = out.toStdString(), .canvas_width = w, .canvas_height = h,
+                         .mode = SceneMode::Song};
         host.present(out, seventhslide::scene::share_frame(frame));
     };
     present(1920, 1080);

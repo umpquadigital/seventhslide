@@ -63,12 +63,9 @@ fs::path tool_in(const fs::path& dir, std::string_view name)
 /// folders, and two PATH entries.
 ToolSearch local_search(const fs::path& tmp)
 {
-    ToolSearch search;
-    search.tools_dir = tmp / "tools";
-    search.app_dir = tmp / "app";
-    search.path_env = seventhslide::test::tool_path_env({tmp / "bin1", tmp / "bin2"});
-    search.platform_id = seventhslide::test::tool_platform();
-    return search;
+    return {.tools_dir = tmp / "tools", .app_dir = tmp / "app",
+            .path_env = seventhslide::test::tool_path_env({tmp / "bin1", tmp / "bin2"}),
+            .platform_id = seventhslide::test::tool_platform()};
 }
 
 /// Check that ``search`` finds ``tool`` at ``path``, and says it is from

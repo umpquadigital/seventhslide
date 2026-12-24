@@ -24,12 +24,8 @@ Song make_song(std::int64_t id, std::string title,
                std::vector<seventhslide::model::Author> authors = {},
                std::vector<seventhslide::model::SongbookEntry> songbooks = {})
 {
-    Song s;
-    s.id = id;
-    s.title = std::move(title);
-    s.authors = std::move(authors);
-    s.songbooks = std::move(songbooks);
-    return s;
+    return {.id = id, .title = std::move(title), .authors = std::move(authors),
+            .songbooks = std::move(songbooks)};
 }
 
 QString title_at(const SongListModel& model, int row)

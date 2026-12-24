@@ -297,9 +297,7 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
             continue;
         }
         for (const auto& [w, h] : {std::pair{854, 480}, std::pair{640, 360}}) {
-            StreamSettings s;
-            s.codec = codec;
-            s.port = seventhslide::test::free_udp_port();
+            StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = codec};
             SrtStreamer streamer;
             std::string error;
             REQUIRE(streamer.start(s, w, h, error));
@@ -474,9 +472,7 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
         ~PutBack() { set_encoder_trial_for_tests({}); }
     } put_back;
 
-    StreamSettings s;
-    s.port = seventhslide::test::free_udp_port();
-    s.codec = VideoCodec::H264;
+    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
@@ -497,9 +493,7 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     }
     HeldEncoderTrial held;
 
-    StreamSettings s;
-    s.port = seventhslide::test::free_udp_port();
-    s.codec = VideoCodec::H264;
+    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
@@ -525,9 +519,7 @@ TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream
     REQUIRE(SrtStreamer::finish_encoder_probes(limit));
     HeldEncoderTrial held;
 
-    StreamSettings s;
-    s.port = seventhslide::test::free_udp_port();
-    s.codec = VideoCodec::H264;
+    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));

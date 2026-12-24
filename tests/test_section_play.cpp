@@ -65,20 +65,15 @@ ServiceItem song(std::int64_t id, int slides)
 
 ServiceItem picture(std::int64_t id)
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = "image";
-    item.data = {{"filename", "picture" + std::to_string(id) + ".jpg"}};
-    return item;
+    return {.item_id = id, .item_type = "image",
+            .data = {{"filename", "picture" + std::to_string(id) + ".jpg"}}};
 }
 
 /// Video or sound (``type``); ``extra`` its other data (``loop``, ``autoplay``).
 ServiceItem media(std::int64_t id, const char* type, json extra = json::object())
 {
-    ServiceItem item;
-    item.item_id = id;
-    item.item_type = type;
-    item.data = {{"filename", "file" + std::to_string(id)}};
+    ServiceItem item{.item_id = id, .item_type = type,
+                     .data = {{"filename", "file" + std::to_string(id)}}};
     item.data.update(extra);
     return item;
 }

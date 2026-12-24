@@ -512,9 +512,7 @@ TEST_CASE("A picture copied at an opacity matches it drawn at that opacity",
                             {1.0, {7, 5}, {0, 0, 333, 187}},
                             {2.0, {0, 0}, {0, 0, 160, 90}}};
     for (const char* image : {"/static/images/bg.png", "/static/images/tall.png"}) {
-        sc::SceneBackground bg;
-        bg.type = seventhslide::layout::BackgroundType::Image;
-        bg.image = image;
+        sc::SceneBackground bg{.type = seventhslide::layout::BackgroundType::Image, .image = image};
         for (const auto& place : places) {
             INFO(image << " scaled " << place.scale);
             const QRectF covered = QTransform::fromTranslate(place.offset.x(), place.offset.y())

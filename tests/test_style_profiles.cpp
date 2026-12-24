@@ -127,10 +127,8 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
         make_oc("out-main", "Main", {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}),
     };
 
-    Song s1;
-    s1.title = "One";
-    s1.lyrics = "v1\nHi";
-    s1.theme_map = {{"out-main", {{"song", {{"theme", "song_live"}}}}}};
+    Song s1{.title = "One", .lyrics = "v1\nHi",
+            .theme_map = {{"out-main", {{"song", {{"theme", "song_live"}}}}}}};
     const auto sid = songs.insert(s1);
 
     StyleProfileService svc(profiles, songs, config, outputs);
@@ -288,10 +286,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 
     std::vector<OutputConfig> outputs = {make_oc("out-main", "Main", nlohmann::json::object())};
 
-    Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "v1\nline";
-    song.verse_order = "V1 C1 V2";
+    Song song{.title = "Amazing Grace", .lyrics = "v1\nline", .verse_order = "V1 C1 V2"};
     const auto sid = songs.insert(song);
     config.set_setting(k_setting_theme_priority,
                        nlohmann::json::array({"global", "service", "content"}));

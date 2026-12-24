@@ -84,9 +84,7 @@ TEST_CASE("A live source is remembered by its kind and name", "[live]")
     CHECK(seventhslide::model::live_source_from_item_data(data) == camera);
     CHECK(seventhslide::model::live_source_key(camera) == "ndi:STAGE (Camera 1)");
 
-    seventhslide::model::ServiceItem item;
-    item.item_type = "live";
-    item.data = data;
+    seventhslide::model::ServiceItem item{.item_type = "live", .data = data};
     CHECK(item.title() == "STAGE (Camera 1)");
 
     // A capture device, by its name too.

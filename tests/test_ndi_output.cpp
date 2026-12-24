@@ -117,9 +117,7 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
 
     SECTION("a presented frame resizes the stream")
     {
-        seventhslide::scene::SceneFrame frame;
-        frame.canvas_width = 1280;
-        frame.canvas_height = 720;
+        seventhslide::scene::SceneFrame frame{.canvas_width = 1280, .canvas_height = 720};
         sink.present(seventhslide::scene::share_frame(frame));
         REQUIRE(sink.output_size() == QSize(1280, 720));
         run_events_for(100);
@@ -159,9 +157,7 @@ TEST_CASE("NdiSink odd canvas sizes are rounded even", "[render][ndi]")
     REQUIRE(sink.start(QStringLiteral("SeventhSlide OddSize"), QSize(641, 361)));
     REQUIRE(sink.output_size() == QSize(640, 360));
     // Unlike the virtual camera, NDI is not capped at 1080p.
-    seventhslide::scene::SceneFrame frame;
-    frame.canvas_width = 3840;
-    frame.canvas_height = 2160;
+    seventhslide::scene::SceneFrame frame{.canvas_width = 3840, .canvas_height = 2160};
     sink.present(seventhslide::scene::share_frame(frame));
     REQUIRE(sink.output_size() == QSize(3840, 2160));
     sink.stop();

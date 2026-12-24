@@ -22,10 +22,7 @@ namespace {
 
 SceneObject object_at(std::string id, int z)
 {
-    SceneObject obj;
-    obj.id = std::move(id);
-    obj.z = z;
-    return obj;
+    return {.z = z, .id = std::move(id)};
 }
 
 /// A picture in an area at ``area_z``, with objects at the given z.

@@ -335,9 +335,7 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
     seventhslide::test::ensure_qt_application();
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::session::Session session(measurer);
-    seventhslide::model::OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
+    seventhslide::model::OutputConfig main{.id = "out-main", .name = "Main"};
     session.set_outputs({main});
     // A red box that fades in on a click, over a second after 100 ms: long
     // enough to be seen part way on a slow renderer.

@@ -81,12 +81,8 @@ std::string display_line(const LayoutLine& ln)
 
 LayoutLine meta_line(const json& m)
 {
-    LayoutLine ln;
-    ln.text = m.at("plain").get<std::string>();
-    ln.line_height_px = m.at("lh").get<int>();
-    ln.extra_px = m.at("extra").get<int>();
-    ln.evenable = m.at("ev").get<bool>();
-    return ln;
+    return {.text = m.at("plain").get<std::string>(), .line_height_px = m.at("lh").get<int>(),
+            .extra_px = m.at("extra").get<int>(), .evenable = m.at("ev").get<bool>()};
 }
 
 }  // namespace
@@ -186,10 +182,8 @@ TEST_CASE("even_slide_lines matches the golden fixture", "[layout][even]")
     const auto& c = doc.at("even_slides");
     LayoutResult result;
     for (const auto& t : c.at("input")) {
-        LayoutLine ln;
-        ln.text = t.get<std::string>();
-        ln.line_height_px = c.at("line_meta_lh").get<int>();
-        ln.evenable = true;
+        LayoutLine ln{.text = t.get<std::string>(),
+                      .line_height_px = c.at("line_meta_lh").get<int>(), .evenable = true};
         result.lines.push_back(std::move(ln));
     }
     for (const auto& g : c.at("groups")) {
@@ -232,10 +226,8 @@ TEST_CASE("balance_strength_from_percent and strength scale", "[layout][even]")
 TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")
 {
     LayoutResult result;
-    LayoutLine ln;
-    ln.text = "aaaaa bbbbb ccccc ddddd eeeee fffff";
-    ln.line_height_px = 10;
-    ln.evenable = true;
+    LayoutLine ln{.text = "aaaaa bbbbb ccccc ddddd eeeee fffff", .line_height_px = 10,
+                  .evenable = true};
     result.lines.push_back(ln);
     SlideGroup g;
     g.indices = {0};

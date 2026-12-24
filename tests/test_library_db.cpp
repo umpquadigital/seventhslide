@@ -155,9 +155,7 @@ void add_image_users(Database& db, int n)
         img.type = seventhslide::freeform::ObjectType::Image;
         img.filename = "a.png";
         doc.decks.front().slides.front().objects.push_back(img);
-        FreeformItem item;
-        item.name = "Promo";
-        item.document = doc.to_json();
+        FreeformItem item{.name = "Promo", .document = doc.to_json()};
         (void)freeforms.create_item(item);
     }
 }
@@ -389,11 +387,9 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
     FreeformRepository repo(db);
 
     const auto folder = repo.folders().create("General");
-    FreeformItem item;
-    item.name = "Welcome Slide";
-    item.folder_id = folder;
-    item.tags = {"service"};
-    item.document = make_document("Welcome Slide", {"Main"}).to_json();
+    FreeformItem item{.name = "Welcome Slide", .folder_id = folder,
+                      .document = make_document("Welcome Slide", {"Main"}).to_json(),
+                      .tags = {"service"}};
     const auto iid = repo.create_item(item);
     REQUIRE(iid > 0);
 
@@ -433,9 +429,7 @@ TEST_CASE("FreeformRepository child folders move reorder and list by folder", "[
     FreeformItem a;
     a.name = "Root item";
     const auto a_id = repo.create_item(a);
-    FreeformItem b;
-    b.name = "Nested item";
-    b.folder_id = nested;
+    FreeformItem b{.name = "Nested item", .folder_id = nested};
     const auto b_id = repo.create_item(b);
 
     REQUIRE(repo.list_items_in_folder(std::nullopt).size() == 1);

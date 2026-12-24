@@ -745,9 +745,7 @@ TEST_CASE("A song file that gives no verse order plays its verses as written", "
 
 TEST_CASE("OpenLyrics this app wrote reads back as SeventhSlide", "[parse][song_import]")
 {
-    Song song;
-    song.title = "Mine";
-    song.lyrics = "---[Verse:1]---\nWords";
+    const Song song{.title = "Mine", .lyrics = "---[Verse:1]---\nWords"};
     const auto imported = only_song(read_song_bytes(
         "Mine.xml", seventhslide::parse::write_song_xml(song, "SeventhSlide 2.0")));
     CHECK(imported.format == SongFormat::SeventhSlide);
@@ -788,9 +786,7 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     CHECK(xml.find("<verse name=\"Zed\">") != std::string::npos);
 
     // Without a date, now (UTC).
-    Song plain;
-    plain.title = "Now";
-    plain.lyrics = "Words";
+    const Song plain{.title = "Now", .lyrics = "Words"};
     const auto now = seventhslide::parse::write_song_xml(plain);
     const auto at = now.find("modifiedDate=\"");
     REQUIRE(at != std::string::npos);

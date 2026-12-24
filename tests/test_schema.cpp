@@ -252,9 +252,7 @@ TEST_CASE("Every new record gets a uid of its own", "[db][schema][sync]")
     ensure_schema(db);
 
     // However it is added: the repositories never name the uid.
-    seventhslide::model::Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nline";
+    seventhslide::model::Song song{.title = "Amazing Grace", .lyrics = "[V1]\nline"};
     (void)seventhslide::db::SongRepository(db).insert(song);
     seventhslide::db::FreeformRepository freeform(db);
     seventhslide::model::FreeformItem item;

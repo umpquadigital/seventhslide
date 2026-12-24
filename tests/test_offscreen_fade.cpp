@@ -768,10 +768,7 @@ TEST_CASE("the cached fade blend matches painting both sides live", "[render][of
         box.font_size = 24;
         box.font_color = colour;
         box.id = "element";
-        seventhslide::scene::SceneObject object;
-        object.id = "element";
-        object.z = 5;
-        object.text = std::move(box);
+        seventhslide::scene::SceneObject object{.z = 5, .id = "element", .text = std::move(box)};
         frame.objects.push_back(std::move(object));
         return frame;
     };

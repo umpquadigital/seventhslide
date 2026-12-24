@@ -447,13 +447,9 @@ TEST_CASE("apply_attrs_to_selection sets only a family and colour the markup rea
     REQUIRE(colour("#ff8800>").empty());
 
     // A refused value leaves the one already set.
-    SpanAttrs both;
-    both.font_family = "Open Sans";
-    both.color = "#112233";
+    SpanAttrs both{.color = "#112233", .font_family = "Open Sans"};
     const auto set = apply_attrs_to_selection(lines, 0, 5, both);
-    SpanAttrs bad;
-    bad.font_family = std::string(65, 'b');
-    bad.color = "#1234567";
+    SpanAttrs bad{.color = "#1234567", .font_family = std::string(65, 'b')};
     const auto kept = apply_attrs_to_selection(set, 0, 5, bad);
     REQUIRE(kept == set);
 }
@@ -541,9 +537,7 @@ TEST_CASE("style_at_offset reads the run under the caret", "[model][rich_text][c
 TEST_CASE("editor_html keeps blank lines as Qt empty paragraphs", "[layout][editor_html]")
 {
     const std::vector<RichLine> lines{{TextSpan{"Hi", {}}}, {TextSpan{"", {}}}};
-    seventhslide::layout::EditorHtmlOptions opts;
-    opts.font_size = 48;
-    opts.stage_scale = 1;
+    seventhslide::layout::EditorHtmlOptions opts{.font_size = 48, .stage_scale = 1};
     const auto html = seventhslide::layout::editor_html(lines, opts);
     REQUIRE(html.find("-qt-paragraph-type:empty") != std::string::npos);
     REQUIRE(html.find("Hi") != std::string::npos);
@@ -553,9 +547,7 @@ TEST_CASE("editor_html keeps blank lines as Qt empty paragraphs", "[layout][edit
 TEST_CASE("editor_html writes a family and colour as entities inside its attributes",
           "[layout][editor_html]")
 {
-    TextStyle style;
-    style.font_family = "Bad\" onclick=\"x<b>&";
-    style.color = "#ff0000\"><b";
+    TextStyle style{.color = "#ff0000\"><b", .font_family = "Bad\" onclick=\"x<b>&"};
     const std::vector<RichLine> lines{{TextSpan{"Hi", style}}, {TextSpan{"", style}}};
     seventhslide::layout::EditorHtmlOptions opts;
     const auto html = seventhslide::layout::editor_html(lines, opts);

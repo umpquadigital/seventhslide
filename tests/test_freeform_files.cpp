@@ -373,12 +373,8 @@ TEST_CASE("A Freeform file written opens again with its items, files and fonts",
     source.media["one.jpg"] = {tmp.path / "one.jpg", "Sunrise", MediaRefKind::Picture};
     source.media["same.jpg"] = {tmp.path / "same.jpg", "Sunrise copy", MediaRefKind::Picture};
     source.media["missing.jpg"] = {{}, "Lost picture", MediaRefKind::Picture};
-    seventhslide::db::LibraryFont lato;
-    lato.filename = "abc.ttf";
-    lato.family = "Lato";
-    lato.style = "Bold";
-    lato.bold = true;
-    lato.display_name = "Lato Bold";
+    seventhslide::db::LibraryFont lato{.filename = "abc.ttf", .display_name = "Lato Bold",
+                                       .family = "Lato", .style = "Bold", .bold = true};
     source.fonts.push_back({tmp.path / "Lato-Bold.ttf", lato});
     source.fonts_not_included = {"Gotham"};
 
@@ -582,10 +578,7 @@ TEST_CASE("Fonts come in only where the library has no face in the slot", "[free
         {"fonts/" + sha_b + ".ttf", "Lato", "Regular", false, false, false, 1, sha_b},
         {"fonts/" + sha_c + ".ttf", "Unused", "Regular", false, false, false, 1, sha_c},
     };
-    seventhslide::db::LibraryFont own;
-    own.filename = "other.ttf";
-    own.family = "lato";
-    own.bold = true;
+    seventhslide::db::LibraryFont own{.filename = "other.ttf", .family = "lato", .bold = true};
     std::vector<std::string> kept;
     const auto take = ex::fonts_to_take(m, {"Lato"}, {own}, kept);
     CHECK(take == std::vector<std::size_t>{1});

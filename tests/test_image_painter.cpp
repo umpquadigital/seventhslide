@@ -281,9 +281,7 @@ TEST_CASE("paint_scene_objects fills shapes and images", "[render][freeform]")
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
 
-    SceneObject shape;
-    shape.z = 0;
-    shape.object = shape_box(10, 10, 40, 40, "#ff0000");
+    SceneObject shape{.z = 0, .object = shape_box(10, 10, 40, 40, "#ff0000")};
     SceneObject image;
     image.z = 1;
     image.object = image_box(80, 10, 40, 40, "green.png", "/static/images/green.png", "fill");
@@ -326,10 +324,7 @@ TEST_CASE("A text box's fill and line paint behind its words, where the words ar
     frame.canvas_height = 100;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = "#000000";
-    SceneObject so;
-    so.id = "t1";
-    so.object = text;
-    so.text = words;
+    SceneObject so{.id = "t1", .text = words, .object = text};
     frame.objects = {so};
 
     const auto render = [&frame] {

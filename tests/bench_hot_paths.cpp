@@ -514,10 +514,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     words.font_color = "#102030";
     words.lines.push_back(seventhslide::model::parse_inline_markup("A mighty fortress is our God,"));
     words.lines.push_back(seventhslide::model::parse_inline_markup("a bulwark never failing"));
-    sc::SceneObject text;
-    text.z = 1;
-    text.id = "words";
-    text.text = words;
+    sc::SceneObject text{.z = 1, .id = "words", .text = words};
     frame.objects.push_back(text);
 
     seventhslide::render::SceneResources res;
@@ -1156,9 +1153,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
         SessionFacade facade;
         REQUIRE(facade.open_memory_database());
         for (int i = 0; i < 3000; ++i) {
-            Song song;
-            song.title = "Song " + std::to_string(i);
-            song.lyrics = long_song().lyrics;
+            Song song{.title = "Song " + std::to_string(i), .lyrics = long_song().lyrics};
             (void)facade.song_repo()->insert(song);
         }
         facade.library()->refresh_songs();
@@ -1576,9 +1571,7 @@ TEST_CASE("bench: freeform edits on a large document", "[.bench]")
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 5), make_output("Stage", 1920, 1080, 0, 5),
                         make_output("Stream", 1920, 1080, 0, 5)});
-    seventhslide::model::FreeformItem item;
-    item.name = "Big service";
-    item.document = doc.to_json();
+    seventhslide::model::FreeformItem item{.name = "Big service", .document = doc.to_json()};
     const auto freeform_id = facade.freeform_repo()->create_item(item);
     auto* session = facade.slideEdit();
     REQUIRE(session->openFreeform(freeform_id));
@@ -1692,9 +1685,7 @@ TEST_CASE("bench: freeform rebuild", "[.bench]")
         }
     }
     seventhslide::freeform::normalize(doc);
-    seventhslide::session::LiveFreeformContent content;
-    content.name = "Announcements";
-    content.document = doc;
+    seventhslide::session::LiveFreeformContent content{.name = "Announcements", .document = doc};
     session.play_freeform(content, std::string(seventhslide::model::k_default_stack_id));
 
     std::printf("\nfreeform, 3 outputs x 30 slides x 6 text boxes\n");
@@ -2729,10 +2720,7 @@ TEST_CASE("bench: destination regions", "[.bench]")
     seventhslide::test::ensure_qt_application();
     const auto view = [](double left, double top, double right, double bottom,
                          EdgeBlend blend) {
-        OutputView out;
-        out.region = {left, top, right, bottom};
-        out.blend = blend;
-        return out;
+        return OutputView{.region = {left, top, right, bottom}, .blend = blend};
     };
     const auto whole = [](QSize size) {
         return std::vector<RegionDestination>{RegionDestination{size, OutputView{}}};

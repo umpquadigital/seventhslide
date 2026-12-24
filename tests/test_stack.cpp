@@ -103,10 +103,7 @@ TEST_CASE("output_enables_stack treats empty list as all-on", "[model][stacks]")
 
 TEST_CASE("StackDef json round-trip", "[model][stacks]")
 {
-    StackDef s;
-    s.id = "abc";
-    s.name = "Lobby";
-    s.icon = "info";
+    StackDef s{.id = "abc", .name = "Lobby", .icon = "info"};
     const auto back = StackDef::from_json(s.to_json());
     REQUIRE(back.id == "abc");
     REQUIRE(back.name == "Lobby");
@@ -226,9 +223,7 @@ TEST_CASE("a stack's name and id are cut between characters, never inside one", 
     CHECK(name == kept);
     CHECK(seventhslide::util::is_valid_utf8(name));
 
-    StackDef stored;
-    stored.id = wide;
-    stored.name = wide;
+    StackDef stored{.id = wide, .name = wide};
     const auto stacks = normalize_stacks({stored});
     const auto it = std::find_if(stacks.begin(), stacks.end(),
                                  [&](const StackDef& s) { return s.id == kept; });
@@ -250,10 +245,7 @@ TEST_CASE("a stack renamed to its own name keeps it", "[model][stacks]")
 TEST_CASE("rename_stack renames in place and rejects unknown ids", "[model][stacks]")
 {
     auto stacks = normalize_stacks({});
-    StackDef second;
-    second.id = "s2";
-    second.name = "Lower Third";
-    second.icon = "text";
+    StackDef second{.id = "s2", .name = "Lower Third", .icon = "text"};
     stacks.push_back(second);
 
     const auto ok = rename_stack(stacks, "s2", "Captions");
