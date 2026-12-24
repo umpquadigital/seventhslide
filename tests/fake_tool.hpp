@@ -4,7 +4,9 @@
 // sh script. Elsewhere the script is the program. Windows runs no script as
 // a program, so there the program is fake_tool.exe (fake_tool.cpp) under
 // the tool's name, which runs the script beside it with Git for Windows' sh;
-// without that sh, a test that needs one SKIPs (fake_tools_runnable).
+// without that sh, a test that needs one SKIPs (need_fake_tool).
+
+#include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
@@ -104,6 +106,17 @@ inline std::filesystem::path write_fake_tool(const std::filesystem::path& dir,
     fs::permissions(program, fs::perms::owner_all, fs::perm_options::replace);
 #endif
     return program;
+}
+
+/// ``write_fake_tool`` for a test that runs the stand-in: SKIPs where none
+/// can be.
+inline std::filesystem::path need_fake_tool(const std::filesystem::path& dir,
+                                            std::string_view name, std::string_view body)
+{
+    if (!fake_tools_runnable()) {
+        SKIP("no sh to run a stand-in " << name << " with");
+    }
+    return write_fake_tool(dir, name, body);
 }
 
 }  // namespace seventhslide::test

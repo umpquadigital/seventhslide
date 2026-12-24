@@ -4,16 +4,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "fake_tool.hpp"
 #include "media_controller.hpp"
+#include "media_import_helpers.hpp"
 #include "powerpoint_controller.hpp"
 #include "powerpoint_export.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/library/library.hpp>
 
 #include <QColor>
 #include <QImage>
@@ -31,8 +30,8 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
 namespace powerpoint = seventhslide::app::powerpoint;
 using seventhslide::app::PowerPointController;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::any_staging;
 
 namespace {
 
@@ -46,24 +45,17 @@ void write_slide(const fs::path& dir, const std::string& name)
 }
 
 struct Library {
-    /// First: the facade measures text as it is built.
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    seventhslide::test::DiskFacade facade{dir.path};
     fs::path presentation;
 
     /// PowerPoint's stand-in runs ``body`` (sh) with the presentation and the
     /// folder to write into as $1 and $2.
     explicit Library(const std::string& body)
     {
-        seventhslide::test::ensure_qt_application();
-        REQUIRE(facade.open_database(dir.path / "library.db"));
-        if (!seventhslide::test::fake_tools_runnable()) {
-            SKIP("no sh to run a stand-in PowerPoint with");
-        }
         presentation = dir.path / "Easter Sunday.pptx";
         std::ofstream{presentation} << "a presentation";
-        const fs::path program = seventhslide::test::write_fake_tool(dir.path / "bin", "powerpoint", body);
+        const fs::path program = seventhslide::test::need_fake_tool(dir.path / "bin", "powerpoint", body);
         facade.powerPoint()->set_export_job_for_tests(
             [program](const fs::path& source, const fs::path& out_dir) {
                 seventhslide::app::ToolJobSpec spec;
@@ -84,26 +76,11 @@ struct Library {
     QVariantMap import_into(qint64 folder)
     {
         auto& powerPoint = *facade.powerPoint();
-        QSignalSpy spy(&powerPoint, &PowerPointController::importFinished);
         const qint64 id = powerPoint.importSlides(
             QString::fromStdString(presentation.string()), folder);
-        REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
-        CHECK(spy[0][0].toLongLong() == id);
-        return spy[0][1].toMap();
-    }
-
-    [[nodiscard]] bool any_staging() const
-    {
-        const fs::path images = facade.media_root() / seventhslide::db::media_subdir(MediaKind::Image);
-        if (!fs::exists(images)) {
-            return false;
-        }
-        for (const auto& e : fs::directory_iterator(images)) {
-            if (seventhslide::library::is_staging_name(e.path().filename().string())) {
-                return true;
-            }
-        }
-        return false;
+        return seventhslide::test::wait_for_reply<QVariantMap>(
+            powerPoint, &PowerPointController::importFinished, id,
+            seventhslide::test::k_tool_wait_ms);
     }
 };
 
@@ -172,7 +149,7 @@ TEST_CASE("A presentation comes in as an image folder named for it, its slides i
         titles.push_back(file->title());
     }
     CHECK(titles == std::vector<std::string>{"Slide 1.png", "Slide 2.png", "Slide 10.png"});
-    CHECK_FALSE(lib.any_staging());
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
     CHECK_FALSE(lib.facade.powerPoint()->importing());
 
     // The same presentation again: a folder of its own beside the first.
@@ -191,7 +168,7 @@ TEST_CASE("A presentation open in PowerPoint is refused, and nothing is left", "
     CHECK(result.value(QStringLiteral("error")).toString()
           == QStringLiteral("This presentation is open in PowerPoint. Close it there, then try again."));
     CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
-    CHECK_FALSE(lib.any_staging());
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
 }
 
 TEST_CASE("A presentation that makes no pictures makes no folder", "[app][powerpoint]")
@@ -202,7 +179,7 @@ TEST_CASE("A presentation that makes no pictures makes no folder", "[app][powerp
     CHECK(result.value(QStringLiteral("error")).toString()
           == QStringLiteral("PowerPoint made no pictures of the slides."));
     CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
-    CHECK_FALSE(lib.any_staging());
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
 }
 
 TEST_CASE("A presentation that is not there is refused", "[app][powerpoint]")
@@ -227,12 +204,12 @@ TEST_CASE("An import can be stopped, and leaves nothing behind", "[app][powerpoi
     const auto job = powerPoint.jobs()[0].toMap();
     CHECK(job.value(QStringLiteral("title")).toString() == QStringLiteral("Easter Sunday.pptx"));
     CHECK(job.value(QStringLiteral("progress")).toDouble() == 0.25);
-    REQUIRE(lib.any_staging());
+    REQUIRE(any_staging(lib.facade, MediaKind::Image));
 
     powerPoint.cancelImport(job.value(QStringLiteral("id")).toLongLong());
     REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
     CHECK(spy[0][1].toMap().value(QStringLiteral("error")).toString() == QStringLiteral("Stopped"));
     CHECK(lib.facade.media()->media_repo()->folders(MediaKind::Image).list().empty());
-    CHECK_FALSE(lib.any_staging());
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Image));
     CHECK_FALSE(powerPoint.importing());
 }
