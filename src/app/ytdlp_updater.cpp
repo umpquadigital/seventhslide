@@ -46,7 +46,6 @@ YtdlpUpdater::YtdlpUpdater(ToolsController& tools, QObject* parent)
     , tools_(tools)
     , network_(new QNetworkAccessManager(this))
     , base_(QString::fromLatin1(k_release_base))
-    , arch_(QSysInfo::currentCpuArchitecture().toStdString())
 {
     connect(&timer_, &QTimer::timeout, this, &YtdlpUpdater::on_timer);
 }
@@ -65,32 +64,27 @@ void YtdlpUpdater::set_release_base(const QUrl& base)
     base_ = base;
 }
 
-void YtdlpUpdater::set_platform(std::string platform_id, std::string arch)
-{
-    platform_id_ = std::move(platform_id);
-    arch_ = std::move(arch);
-}
-
 void YtdlpUpdater::set_transfer_timeout(std::chrono::milliseconds timeout)
 {
     sums_timeout_ = timeout;
     build_timeout_ = timeout;
 }
 
-const std::string& YtdlpUpdater::platform_id() const
+std::string YtdlpUpdater::release_asset() const
 {
-    return platform_id_.empty() ? tools_.search().platform_id : platform_id_;
+    return media::ytdlp_release_asset(tools_.search().platform_id,
+                                      QSysInfo::currentCpuArchitecture().toStdString());
 }
 
 std::filesystem::path YtdlpUpdater::managed_path() const
 {
     return tools_.search().tools_dir
-           / platform::tool_file_name(platform::k_tool_ytdlp, platform_id());
+           / platform::tool_file_name(platform::k_tool_ytdlp, tools_.search().platform_id);
 }
 
 bool YtdlpUpdater::installed() const
 {
-    return platform::is_executable_file(managed_path(), platform_id());
+    return platform::is_executable_file(managed_path(), tools_.search().platform_id);
 }
 
 bool YtdlpUpdater::available() const
@@ -153,24 +147,18 @@ void YtdlpUpdater::on_timer()
     const QDateTime last = lastChecked();
     const bool due = !last.isValid()
                      || last.secsTo(QDateTime::currentDateTimeUtc()) >= k_check_every_s;
-    if (autoCheck() && installed() && due && !busy()) {
+    if (autoCheck() && installed() && due) {
         fetch_sums(false);
     }
 }
 
 void YtdlpUpdater::check()
 {
-    if (busy()) {
-        return;
-    }
     fetch_sums(false);
 }
 
 void YtdlpUpdater::update()
 {
-    if (busy()) {
-        return;
-    }
     fetch_sums(true);
 }
 
@@ -247,9 +235,12 @@ void YtdlpUpdater::when_ready(std::function<void()> then)
 
 void YtdlpUpdater::fetch_sums(bool installing)
 {
+    if (busy()) {
+        return;
+    }
     installing_ = installing;
     action_ = installing ? QStringLiteral("update") : QStringLiteral("check");
-    if (media::ytdlp_release_asset(platform_id(), arch_).empty()) {
+    if (release_asset().empty()) {
         // Reported from the event loop, as every other outcome is.
         QMetaObject::invokeMethod(
             this,
@@ -294,7 +285,7 @@ void YtdlpUpdater::on_sums()
     const QByteArray body = reply->readAll();
     const auto sums = crypto::parse_sha256sums(std::string_view{body.constData(),
                                                                 static_cast<std::size_t>(body.size())});
-    const QString asset = QString::fromStdString(media::ytdlp_release_asset(platform_id(), arch_));
+    const QString asset = QString::fromStdString(release_asset());
     const auto it = sums.find(asset.toStdString());
     if (it == sums.end()) {
         done(false, tr("yt-dlp’s latest release has no %1.").arg(asset));
