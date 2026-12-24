@@ -253,56 +253,36 @@ TEST_CASE("A name found taken as a file is put there is numbered, and the file t
                                    [](const std::string&) { return NewFile::Failed; }));
 }
 
-TEST_CASE("still_frames gives a frame per slide, per image, and none for media",
+TEST_CASE("still_frames gives a frame per slide, per image, none for media, and first_still_frame the first",
           "[export][session]")
 {
+    using seventhslide::session::first_still_frame;
+    using seventhslide::session::still_frames;
     seventhslide::layout::ApproxTextMeasurer measurer;
     const auto outputs = main_and_hall();
     const auto ctx = build_context(measurer, outputs);
 
-    const auto song = seventhslide::session::still_frames(two_verse_song(), ctx);
+    const auto song = still_frames(two_verse_song(), ctx);
     REQUIRE(song.size() == 2);
     CHECK(song[0].output_id == "out-main");
     CHECK(song[1].output_id == "out-hall");
     CHECK(song[0].frames.size() == 2);
-    CHECK(song[1].frames.size() == 2);
+    REQUIRE(song[1].frames.size() == 2);
+    const auto first = first_still_frame(two_verse_song(), ctx, "out-hall");
+    REQUIRE(first.has_value());
+    CHECK(first->slide_index == 0);
+    CHECK(first->text == song[1].frames[0].text);
+    // An output it was not laid out for has none.
+    CHECK_FALSE(first_still_frame(two_verse_song(), ctx, "out-gone").has_value());
 
     seventhslide::model::ServiceItem picture;
     picture.item_type = seventhslide::model::k_item_type_image;
     picture.data = seventhslide::model::image_item_data("a.png", "A");
-    const auto images = seventhslide::session::still_frames(picture, ctx);
+    const auto images = still_frames(picture, ctx);
     REQUIRE(images.size() == 2);
     REQUIRE(images[0].frames.size() == 1);
     REQUIRE(images[0].frames[0].image.has_value());
     CHECK(images[0].frames[0].image->url == "/static/images/a.png");
-
-    seventhslide::model::ServiceItem video;
-    video.item_type = seventhslide::model::k_item_type_video;
-    video.data = seventhslide::model::playback_item_data("clip.mp4", "Clip");
-    for (const auto& output : seventhslide::session::still_frames(video, ctx)) {
-        CHECK(output.frames.empty());
-    }
-}
-
-TEST_CASE("first_still_frame gives the first of still_frames on one output",
-          "[export][session]")
-{
-    seventhslide::layout::ApproxTextMeasurer measurer;
-    const auto outputs = main_and_hall();
-    const auto ctx = build_context(measurer, outputs);
-    using seventhslide::session::first_still_frame;
-
-    const auto all = seventhslide::session::still_frames(two_verse_song(), ctx);
-    REQUIRE(all.size() == 2);
-    REQUIRE_FALSE(all[1].frames.empty());
-    const auto song = first_still_frame(two_verse_song(), ctx, "out-hall");
-    REQUIRE(song.has_value());
-    CHECK(song->slide_index == 0);
-    CHECK(song->text == all[1].frames[0].text);
-
-    seventhslide::model::ServiceItem picture;
-    picture.item_type = seventhslide::model::k_item_type_image;
-    picture.data = seventhslide::model::image_item_data("a.png", "A");
     const auto image = first_still_frame(picture, ctx, "out-main");
     REQUIRE(image.has_value());
     REQUIRE(image->image.has_value());
@@ -311,9 +291,10 @@ TEST_CASE("first_still_frame gives the first of still_frames on one output",
     seventhslide::model::ServiceItem video;
     video.item_type = seventhslide::model::k_item_type_video;
     video.data = seventhslide::model::playback_item_data("clip.mp4", "Clip");
+    for (const auto& output : still_frames(video, ctx)) {
+        CHECK(output.frames.empty());
+    }
     CHECK_FALSE(first_still_frame(video, ctx, "out-main").has_value());
-    // An output it was not laid out for has none.
-    CHECK_FALSE(first_still_frame(two_verse_song(), ctx, "out-gone").has_value());
 }
 
 TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][app]")
