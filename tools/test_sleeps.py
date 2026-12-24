@@ -208,7 +208,7 @@ ALLOWED = {
     "test_video_with_sound.cpp": (6099, 0, "a second of play after each settling, over which the "
                                            "picture must stay in step with its sound, and the "
                                            "ticks of a sound waiting for its picture"),
-    "test_webengine.cpp": (3060, 0, "what Chromium must not draw over the page, and a page read on "
+    "test_webengine.cpp": (2510, 0, "what Chromium must not draw over the page, and a page read on "
                                     "demand that must not be read meanwhile, in the hidden tests "
                                     "CI's webengine job runs"),
     "ui_shots.cpp": (730, 0, "run by hand: frames let draw before a shot is taken"),
