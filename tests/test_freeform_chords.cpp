@@ -11,6 +11,7 @@
 #include <seventhslide/scene/freeform_convert.hpp>
 
 #include "theme_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 
 #include <map>
 #include <string>
@@ -182,19 +183,15 @@ TEST_CASE("Editing a linked box changes its cues' chords in one step", "[freefor
 TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]")
 {
     ApproxTextMeasurer measurer;
-    seventhslide::build::SlideBuildInput in;
-    in.kind = seventhslide::build::BuildKind::Song;
-    in.selection.kind = seventhslide::model::ContentKind::Song;
-    in.song.title = "How Deep";
-    in.song.lyrics = "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here";
-    in.song.verse_order = "t1 v1";
     seventhslide::model::OutputConfig stage;
     stage.id = "out-stage";
     stage.name = "Stage";
     stage.canvas_width = 1920;
     stage.canvas_height = 1080;
     seventhslide::test::set_look(stage, {{"show_chords", true}, {"chord_size_pct", 90}});
-    in.outputs.push_back(stage);
+    auto in = seventhslide::test::song_input(
+        "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here", "t1 v1", {stage});
+    in.song.title = "How Deep";
 
     const auto doc = saved_from(in, measurer);
     std::vector<std::string> texts;
@@ -221,13 +218,6 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
     // Four rows of chords over words in a box two rows high: the line is
     // played in two parts, and each part's cue keeps its own chords.
     ApproxTextMeasurer measurer;
-    seventhslide::build::SlideBuildInput in;
-    in.kind = seventhslide::build::BuildKind::Song;
-    in.selection.kind = seventhslide::model::ContentKind::Song;
-    in.song.title = "Amazing Grace";
-    in.song.lyrics = "---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound that "
-                     "[D]saved a wretch like [G]me";
-    in.song.verse_order = "t1 v1";
     seventhslide::model::OutputConfig stage;
     stage.id = "out-stage";
     stage.name = "Stage";
@@ -238,7 +228,11 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
                                          {"font_size", 40},
                                          {"width_px", 400},
                                          {"height_px", 160}});
-    in.outputs.push_back(stage);
+    auto in = seventhslide::test::song_input(
+        "---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound that "
+        "[D]saved a wretch like [G]me",
+        "t1 v1", {stage});
+    in.song.title = "Amazing Grace";
 
     const auto doc = saved_from(in, measurer);
     std::vector<std::string> texts;
@@ -257,12 +251,6 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
     ApproxTextMeasurer measurer;
     for (const bool chords : {false, true}) {
         INFO("chords " << chords);
-        seventhslide::build::SlideBuildInput in;
-        in.kind = seventhslide::build::BuildKind::Song;
-        in.selection.kind = seventhslide::model::ContentKind::Song;
-        in.song.title = "Song";
-        in.song.lyrics = "---[Verse:1]---\n[G]Hallelujah amen";
-        in.song.verse_order = "t1 v1";
         seventhslide::model::OutputConfig out;
         out.id = "out";
         out.name = "Out";
@@ -273,7 +261,9 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
                                            {"font_size", 40},
                                            {"width_px", 100},
                                            {"height_px", 1000}});
-        in.outputs.push_back(out);
+        auto in = seventhslide::test::song_input("---[Verse:1]---\n[G]Hallelujah amen", "t1 v1",
+                                                 {out});
+        in.song.title = "Song";
         const auto doc = saved_from(in, measurer);
         bool found = false;
         for (const auto& slide : doc.decks.front().slides) {
@@ -302,13 +292,8 @@ namespace {
 [[nodiscard]] seventhslide::build::SlideBuildInput song_on(
     std::string lyrics, std::vector<seventhslide::model::OutputConfig> outputs)
 {
-    seventhslide::build::SlideBuildInput in;
-    in.kind = seventhslide::build::BuildKind::Song;
-    in.selection.kind = seventhslide::model::ContentKind::Song;
+    auto in = seventhslide::test::song_input(std::move(lyrics), "t1 v1 v2", std::move(outputs));
     in.song.title = "Song";
-    in.song.lyrics = std::move(lyrics);
-    in.song.verse_order = "t1 v1 v2";
-    in.outputs = std::move(outputs);
     return in;
 }
 

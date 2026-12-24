@@ -1,14 +1,15 @@
 #pragma once
 
 // What the slide, scene and session tests share: the outputs the oracle
-// files describe, the text a frame paints for one element, a measurer that
-// counts characters, and a song item pinned to a stack. The fixtures
-// themselves are fixture_files.hpp's.
+// files describe, what a build starts from, the text a frame paints for one
+// element, a measurer that counts characters, and a song item pinned to a
+// stack. The fixtures themselves are fixture_files.hpp's.
 
 #include "fixture_files.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::test {
@@ -34,6 +36,28 @@ namespace seventhslide::test {
     oc.canvas_height = o.at("canvas").at("height").get<int>();
     devsupport::install_flat_style(oc, o.at("resolved_style"));
     return oc;
+}
+
+/// What a build of ``kind`` for ``outputs`` starts from, its content still
+/// to fill in.
+[[nodiscard]] inline build::SlideBuildInput input_for(model::ContentKind kind,
+                                                      std::vector<model::OutputConfig> outputs = {})
+{
+    build::SlideBuildInput in;
+    in.kind = build::build_kind_for(kind);
+    in.selection.kind = kind;
+    in.outputs = std::move(outputs);
+    return in;
+}
+
+/// ``input_for`` a song of ``lyrics`` played in ``order``.
+[[nodiscard]] inline build::SlideBuildInput song_input(std::string lyrics, std::string order,
+                                                       std::vector<model::OutputConfig> outputs = {})
+{
+    auto in = input_for(model::ContentKind::Song, std::move(outputs));
+    in.song.lyrics = std::move(lyrics);
+    in.song.verse_order = std::move(order);
+    return in;
 }
 
 /// Painted text of one theme element on a frame. Copyright, reference, indicator

@@ -3,6 +3,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "scene_test_helpers.hpp"
+
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -227,11 +229,9 @@ TEST_CASE("Freeform playback maps each deck onto its output's canvas", "[freefor
     stage_out.canvas_width = 1280;
     stage_out.canvas_height = 720;
 
-    seventhslide::build::SlideBuildInput in;
-    in.kind = seventhslide::build::BuildKind::Freeform;
-    in.selection.kind = seventhslide::model::ContentKind::Freeform;
+    auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Freeform,
+                                            {main_out, stage_out});
     in.freeform.document = doc;
-    in.outputs = {main_out, stage_out};
     seventhslide::layout::ApproxTextMeasurer measurer;
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 2);
@@ -327,12 +327,8 @@ TEST_CASE("the stock song design paints inside every output canvas", "[theme][ca
         oc.canvas_height = canvas.height;
         theme::seed_default_themes(oc);
 
-        seventhslide::build::SlideBuildInput in;
-        in.kind = seventhslide::build::BuildKind::Song;
-        in.selection.kind = seventhslide::model::ContentKind::Song;
-        in.song.lyrics = "---[Verse:1]---\nAmazing grace\nHow sweet the sound\n";
-        in.song.verse_order = "v1";
-        in.outputs = {oc};
+        auto in = seventhslide::test::song_input(
+            "---[Verse:1]---\nAmazing grace\nHow sweet the sound\n", "v1", {oc});
         const auto built = seventhslide::build::build_slides(in, measurer);
         REQUIRE(built.outputs.size() == 1);
 

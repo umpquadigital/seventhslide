@@ -14,6 +14,7 @@
 
 #include "font_fixtures.hpp"
 #include "layout_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -450,19 +451,14 @@ void audit_song_conversion(const std::vector<Look>& audited,
                              << look.active_size << ", chords " << look.show_chords
                              << ", balance " << look.balance << ", verse gap " << look.verse_gap
                              << ", song " << s);
-            seventhslide::build::SlideBuildInput in;
-            in.kind = seventhslide::build::BuildKind::Song;
-            in.selection.kind = seventhslide::model::ContentKind::Song;
-            in.song.title = "Song";
-            in.song.lyrics = k_songs[s];
-            in.song.verse_order = "t1 v1 c1";
             seventhslide::model::OutputConfig output;
             output.id = "out";
             output.name = "Out";
             output.canvas_width = 1920;
             output.canvas_height = 1080;
             seventhslide::test::set_look(output, flat_of(look));
-            in.outputs.push_back(output);
+            auto in = seventhslide::test::song_input(k_songs[s], "t1 v1 c1", {output});
+            in.song.title = "Song";
             // A second screen with room to show lines whole, with chords and
             // without them.
             for (const bool second_chords : {false, true}) {

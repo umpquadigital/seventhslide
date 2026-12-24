@@ -12,6 +12,7 @@
 
 #include "font_fixtures.hpp"
 #include "layout_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "theme_test_helpers.hpp"
 
@@ -316,12 +317,10 @@ void audit_passages(const std::vector<Look>& audited,
                              << look.number_size << " " << look.valign << " margin "
                              << look.margin_pct << ", fluid " << look.fluid << ", line height "
                              << look.line_height << ", verse " << verses.front().verse_num);
-            seventhslide::build::SlideBuildInput in;
-            in.kind = seventhslide::build::BuildKind::Bible;
-            in.selection.kind = seventhslide::model::ContentKind::Bible;
+            auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Bible,
+                                                    {output_of("main", look)});
             in.bible.chapter = 3;
             in.bible.verses = verses;
-            in.outputs.push_back(output_of("main", look));
             // A second screen: roomier, its verse numbers the other way round.
             auto second = look;
             second.width = std::min(1800, look.width * 2);

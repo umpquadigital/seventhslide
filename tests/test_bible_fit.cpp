@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/even_wrap.hpp>
@@ -34,10 +35,9 @@ using seventhslide::scene::SceneFrameRequest;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::build_scene_frame;
-using seventhslide::build::BuildKind;
-using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::test::input_for;
 
 namespace {
 
@@ -129,12 +129,9 @@ void require_every_slide_fits(const seventhslide::build::SlideBuildResult& built
 [[nodiscard]] seventhslide::build::SlideBuildResult build_psalm(
     const std::vector<OutputConfig>& outputs, ITextMeasurer& measurer)
 {
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, outputs);
     in.bible.chapter = 23;
     in.bible.verses = {{1, k_psalm23}};
-    in.outputs = outputs;
     return build_slides(in, measurer);
 }
 
@@ -233,16 +230,13 @@ TEST_CASE("run-on bible verses fit every output's box", "[layout][bible][fit][fl
                                             {"bible_text_box_height", 400}});
 
     const std::vector<OutputConfig> outputs{main, foldback};
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, outputs);
     in.bible.chapter = 23;
     in.bible.verses = {
         {1, "The Lord is my shepherd; I shall not want."},
         {2, "He maketh me to lie down in green pastures: he leadeth me beside the still waters."},
         {3, "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."},
     };
-    in.outputs = outputs;
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
 
@@ -262,12 +256,9 @@ TEST_CASE("A word wider than the passage box is cut to fit it", "[layout][bible]
     main.name = "Main";
     seventhslide::test::set_look(main, passage_look(200, 400));
     const std::vector<OutputConfig> outputs{main};
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, outputs);
     in.bible.chapter = 8;
     in.bible.verses = {{3, "And they called his name Mahershalalhashbaz in that day."}};
-    in.outputs = outputs;
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     require_every_slide_fits(built, outputs, measurer);
@@ -281,12 +272,9 @@ TEST_CASE("A slide counts the rows a word too wide for its box is cut into", "[l
     main.name = "Main";
     seventhslide::test::set_look(main, passage_look(200, 200));
     const std::vector<OutputConfig> outputs{main};
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, outputs);
     in.bible.chapter = 8;
     in.bible.verses = {{3, "They called his name Mahershalalhashbazmahershalalhashbaz in that day."}};
-    in.outputs = outputs;
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     require_every_slide_fits(built, outputs, measurer);
@@ -303,12 +291,9 @@ TEST_CASE("A verse number cut off alone stays off a screen without verse numbers
     plain.name = "Plain";
     seventhslide::test::set_look(plain, {{"show_bible_text", true},
                                          {"show_bible_verse_numbers", false}});
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {numbered, plain});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "Understanding comes."}, {17, "Understanding stays."}};
-    in.outputs = {numbered, plain};
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(std::ranges::find(built.player.all_lines, "3:16") != built.player.all_lines.end());
@@ -328,12 +313,9 @@ TEST_CASE("A verse number wider than its box stays whole and looks like one",
     OutputConfig main;
     main.name = "Main";
     seventhslide::test::set_look(main, passage_look(200, 800, numbers_at(120)));
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {main});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved."}};
-    in.outputs = {main};
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     SceneFrameRequest req{.runtime = built.outputs[0]};

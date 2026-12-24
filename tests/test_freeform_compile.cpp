@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "freeform_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/freeform/compile.hpp>
@@ -24,6 +25,7 @@ using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::test::add_object;
+using seventhslide::test::input_for;
 using seventhslide::test::load_doc;
 using seventhslide::freeform::compile;
 using seventhslide::freeform::insert_cue;
@@ -41,7 +43,6 @@ using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
 using seventhslide::build::BuildKind;
-using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 
@@ -187,11 +188,8 @@ TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compil
     hidden.name = "Fold";
     hidden.id = "out-fold";
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {main, lt, hidden});
     in.freeform.document = load_doc("simple_two_outputs.json");
-    in.outputs = {main, lt, hidden};
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.kind == BuildKind::Freeform);
@@ -222,11 +220,8 @@ TEST_CASE("build_slides Freeform line-control fortress spans", "[freeform][compi
     lt.name = "Lower Third";
     lt.id = "out-lt";
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {main, lt});
     in.freeform.document = load_doc("line_control_fortress.json");
-    in.outputs = {main, lt};
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.player.total_lines == 8);
@@ -452,11 +447,8 @@ TEST_CASE("compile and SlideBuilder honor per-slide backgrounds", "[freeform][co
                    nlohmann::json{{"background_type", "color"}, {"background_color", "#010203"}}},
     };
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -588,11 +580,8 @@ TEST_CASE("An indicator with a frame is one scene object, words and frame togeth
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
     seventhslide::scene::SceneFrameRequest req{
@@ -654,11 +643,8 @@ TEST_CASE("scene frame carries live clock layout without overlay text", "[freefo
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
 
@@ -701,11 +687,8 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
 
@@ -775,11 +758,8 @@ TEST_CASE("scene frame sets a Freeform indicator's labels its gap apart", "[free
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
     const seventhslide::scene::SceneFrameRequest req{
@@ -809,11 +789,8 @@ TEST_CASE("Freeform text names the verse of the current cue", "[freeform][compil
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[0].line_to_slide == std::vector<int>{0, 0});
     const auto lines_at = [&](int line) {
@@ -1407,11 +1384,8 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
                                               {"bg_enable_fade", true},
                                               {"bg_fade_duration", 900}}}};
     oc.category_defaults = {{"song", {{"bg", "night"}}}, {"bible", {{"bg", "night"}}}};
-    SlideBuildInput in;
-    in.kind = BuildKind::Freeform;
-    in.selection.kind = ContentKind::Freeform;
+    auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
-    in.outputs = {oc};
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
