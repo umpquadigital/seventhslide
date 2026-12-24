@@ -42,8 +42,7 @@ bool names_scheme(std::string_view text)
     }
     auto rest = text.substr(colon + 1);
     const auto port = rest.substr(0, rest.find_first_of("/?#"));
-    const bool is_port = !port.empty() && std::ranges::all_of(port, util::is_digit);
-    return !is_port;
+    return !util::all_digits(port);
 }
 
 /// ``path`` as a file URL's path: what an address reads otherwise (``%``,

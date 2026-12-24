@@ -135,6 +135,17 @@ namespace seventhslide::util {
     return std::ranges::equal(a, b, [](char x, char y) { return to_lower(x) == to_lower(y); });
 }
 
+/// Whether ``s`` is digits alone, and at least one.
+[[nodiscard]] constexpr bool all_digits(std::string_view s) noexcept
+{
+    return !s.empty() && std::ranges::all_of(s, is_digit);
+}
+
+[[nodiscard]] constexpr bool is_ascii(std::string_view s) noexcept
+{
+    return std::ranges::all_of(s, [](char c) { return static_cast<unsigned char>(c) < 0x80; });
+}
+
 /// ``s``'s digits only, in order: "CCLI Song # 22025" is "22025".
 [[nodiscard]] inline std::string digits_in(std::string_view s)
 {

@@ -37,6 +37,20 @@ TEST_CASE("util::digits_in keeps a text's digits, in order", "[util][strings]")
     REQUIRE(util::digits_in("no number").empty());
 }
 
+TEST_CASE("util::all_digits and is_ascii ask it of every character", "[util][strings]")
+{
+    CHECK(util::all_digits("0123456789"));
+    CHECK_FALSE(util::all_digits(""));
+    for (const auto* text : {"12a", "-1", " 1", "1.5", "\xD9\xA1"}) {
+        CAPTURE(text);
+        CHECK_FALSE(util::all_digits(text));
+    }
+
+    CHECK(util::is_ascii(""));
+    CHECK(util::is_ascii("Amazing Grace\n\x7f"));
+    CHECK_FALSE(util::is_ascii("Caf\xC3\xA9"));
+}
+
 TEST_CASE("util case folding leaves non-ASCII bytes untouched", "[util][strings]")
 {
     REQUIRE(util::to_lower("Pre-Chorus 1A") == "pre-chorus 1a");

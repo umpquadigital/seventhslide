@@ -309,8 +309,7 @@ void write_authors(pugi::xml_node properties, const std::vector<model::Author>& 
 /// of them zero.
 [[nodiscard]] bool is_ccli_number(std::string_view number)
 {
-    return !number.empty() && std::all_of(number.begin(), number.end(), util::is_digit)
-        && number.find_first_not_of('0') != std::string_view::npos;
+    return util::all_digits(number) && number.find_first_not_of('0') != std::string_view::npos;
 }
 
 void write_properties(pugi::xml_node song_node, const model::Song& song)
