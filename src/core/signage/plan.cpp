@@ -7,15 +7,6 @@
 namespace seventhslide::signage {
 namespace {
 
-/// ``a`` begins no later than ``b``: none (Now) is before every instant.
-[[nodiscard]] bool starts_before(const std::optional<Instant>& a, const std::optional<Instant>& b)
-{
-    if (!a) {
-        return b.has_value();
-    }
-    return b && *a < *b;
-}
-
 /// The entry with ``id``; null when there is none.
 [[nodiscard]] const PlanEntry* find(std::span<const PlanEntry> entries, std::int64_t id)
 {
@@ -127,8 +118,8 @@ std::set<std::int64_t> never_reached(std::span<const PlanEntry> entries)
                 continue;
             }
             const bool comes_round = z < b;
-            const bool earlier = comes_round ? !starts_before(holder.starts, other.starts)
-                                             : starts_before(other.starts, holder.starts);
+            // None (Now) is before every instant, as std::optional orders them.
+            const bool earlier = comes_round ? !(holder.starts < other.starts) : other.starts < holder.starts;
             if (earlier) {
                 break;
             }
