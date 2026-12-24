@@ -24,6 +24,7 @@ extern "C" {
 #include "capture_devices_mac.hpp"
 #endif
 
+#include <QScopeGuard>
 #include <QtGlobal>
 
 #include <algorithm>
@@ -142,17 +143,12 @@ public:
         return true;
     }
 
-    void let_go(const std::string& url, const std::atomic<bool>& stop)
+    /// ``stop``'s reader has closed the device it held.
+    void let_go(const std::atomic<bool>& stop)
     {
         {
             const std::lock_guard lock(mu_);
-            const auto [first, last] = holders_.equal_range(url);
-            for (auto it = first; it != last; ++it) {
-                if (it->second == &stop) {
-                    holders_.erase(it);
-                    break;
-                }
-            }
+            std::erase_if(holders_, [&stop](const auto& held) { return held.second == &stop; });
         }
         wake_.notify_all();
     }
@@ -168,34 +164,6 @@ private:
     std::condition_variable wake_;
     /// Each holder by its reader's stop flag: set, it is closing.
     std::multimap<std::string, const std::atomic<bool>*> holders_;
-};
-
-/// ``url`` held for the reader stopped by ``stop`` while this lives.
-class DeviceHold {
-public:
-    DeviceHold() = default;
-    DeviceHold(const DeviceHold&) = delete;
-    DeviceHold& operator=(const DeviceHold&) = delete;
-    ~DeviceHold()
-    {
-        if (stop_ != nullptr) {
-            DeviceHolds::instance().let_go(url_, *stop_);
-        }
-    }
-
-    bool hold(std::string url, const std::atomic<bool>& stop, int most_ms)
-    {
-        if (!DeviceHolds::instance().hold(url, stop, most_ms)) {
-            return false;
-        }
-        url_ = std::move(url);
-        stop_ = &stop;
-        return true;
-    }
-
-private:
-    std::string url_;
-    const std::atomic<bool>* stop_ = nullptr;
 };
 
 /// A picture of ``w`` by ``h`` to draw the next frame into: a spare that no
@@ -676,10 +644,11 @@ void FfmpegLiveInput::State::read_once()
     }
     // Held while read: a reader let go of that still has it open is waited
     // for, rather than the device found busy.
-    DeviceHold hold;
-    if (!hold.hold(device->url, stop_, k_retry_ms)) {
+    DeviceHolds& holds = DeviceHolds::instance();
+    if (!holds.hold(device->url, stop_, k_retry_ms)) {
         return;
     }
+    const auto let_go = qScopeGuard([&] { holds.let_go(stop_); });
     read_from(device->url, device->options);
 }
 
