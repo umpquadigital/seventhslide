@@ -4,9 +4,10 @@ import SeventhSlide
 
 // A library tab's list of rows: the list's spacing, scroll bar and bounds,
 // the marquee its selection draws, and what the tab says when the list is
-// empty. It does not scroll while a marquee or a row is dragged. The tab
-// gives the model and the delegate, and names the selection as its
-// ``marqueeSelection`` so a press in its empty space draws one.
+// empty. It does not scroll while a marquee or a row is dragged, and its rows
+// stay close up when some come in above (ListInsertGuard). The tab gives the
+// model and the delegate, and names the selection as its ``marqueeSelection``
+// so a press in its empty space draws one.
 ListView {
     id: list
 
@@ -23,6 +24,9 @@ ListView {
     interactive: !list.selection.marqueeActive && !list.libraryTab.libDragging
     ScrollBar.vertical: AppScrollBar {}
 
+    ListInsertGuard {
+        view: list
+    }
     MarqueeRect {
         selection: list.selection
     }

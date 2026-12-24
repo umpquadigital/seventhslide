@@ -175,9 +175,6 @@ LibraryTab {
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: tab.search.trim().length > 0 ? "" : qsTr("No songs yet")
         emptyHint: qsTr("Use + to write or import one.")
-        ListInsertGuard {
-            view: songList
-        }
 
         delegate: Rectangle {
             id: songDelegate
