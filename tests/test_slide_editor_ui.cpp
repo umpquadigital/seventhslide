@@ -42,6 +42,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <iterator>
 #include <utility>
 #include <vector>
@@ -129,6 +130,50 @@ struct EditorWindow {
         return control(name)->property("value");
     }
 
+    /// Add a text box of ``words`` to the slide, and select it: its id.
+    QString add_text(const QString& words)
+    {
+        REQUIRE(objects()->insert(QStringLiteral("text")).isEmpty());
+        const auto id = selection().value(QStringLiteral("id")).toString();
+        REQUIRE(objects()->setText(id, words, false, false, false).isEmpty());
+        return id;
+    }
+    /// The object ``id`` on the slide, which must have it.
+    [[nodiscard]] QVariantMap canvas_object(const QString& id)
+    {
+        for (const auto& o : objects()->canvasObjects()) {
+            if (o.toMap().value(QStringLiteral("id")).toString() == id) {
+                return o.toMap();
+            }
+        }
+        FAIL("no object " << id.toStdString());
+        return {};
+    }
+    /// Whether the ribbon shows ``key`` ("bold") as on.
+    [[nodiscard]] bool flag_shown(const char* key) const
+    {
+        QVariant out;
+        REQUIRE(QMetaObject::invokeMethod(state, "flagOn", Q_RETURN_ARG(QVariant, out),
+                                          Q_ARG(QVariant, QString::fromLatin1(key))));
+        return out.toBool();
+    }
+
+    /// Wait until the window is on screen: the window.
+    QQuickWindow* exposed() const
+    {
+        auto* quick = qobject_cast<QQuickWindow*>(window);
+        REQUIRE(quick != nullptr);
+        REQUIRE(QTest::qWaitForWindowExposed(quick));
+        return quick;
+    }
+    /// Whether the editor draws an item of class ``type`` that ``is`` holds
+    /// for: a delegate's child, so found through the visual tree.
+    [[nodiscard]] bool drawn(const char* type, const std::function<bool(const QQuickItem*)>& is) const
+    {
+        return std::ranges::any_of(
+            seventhslide::test::visible_items_of(qobject_cast<QQuickItem*>(dialog), type), is);
+    }
+
     void open_freeform(const char* name)
     {
         const auto id = facade.freeformLibrary()->createFreeform(QString::fromLatin1(name));
@@ -152,9 +197,7 @@ TEST_CASE("The ribbon and sidebar edit a Freeform text box", "[ui][slide-editor]
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("Welcome"));
     REQUIRE(w.state->property("hasSel").toBool());
 
     w.commit("sideX", 300);
@@ -184,9 +227,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("Welcome"));
 
     // The stage's text editor, driven the way the stage drives it.
     const auto edit = [&w](int start, int end) {
@@ -208,21 +249,15 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
     const auto on = [&style_at](int offset, const char* key) {
         return style_at(offset).value(QString::fromLatin1(key)).toBool();
     };
-    const auto flag_shown = [&w](const char* key) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "flagOn", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, QString::fromLatin1(key))));
-        return out.toBool();
-    };
 
     SECTION("nothing typed in: the object")
     {
         w.strip("ribbonTypeStrip", "italic");
         CHECK(w.selection().value(QStringLiteral("italic")).toBool());
-        CHECK(flag_shown("italic"));
+        CHECK(w.flag_shown("italic"));
         w.strip("ribbonTypeStrip", "italic");  // a toggle
         CHECK_FALSE(w.selection().value(QStringLiteral("italic")).toBool());
-        CHECK_FALSE(flag_shown("italic"));
+        CHECK_FALSE(w.flag_shown("italic"));
 
         w.strip("ribbonTypeStrip", "super");
         edit(0, 0);
@@ -234,7 +269,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
     {
         edit(2, 2);
         w.strip("ribbonTypeStrip", "bold");
-        CHECK(flag_shown("bold"));
+        CHECK(w.flag_shown("bold"));
         CHECK(on(1, "bold"));
         CHECK(on(6, "bold"));
         w.swatch("ribbonFontColor", "#ff0000");
@@ -251,7 +286,7 @@ TEST_CASE("Text styles go to the typed range or the whole text or the object", "
     {
         edit(0, 3);
         w.strip("ribbonTypeStrip", "underline");
-        CHECK(flag_shown("underline"));
+        CHECK(w.flag_shown("underline"));
         CHECK(on(1, "underline"));
         CHECK_FALSE(on(5, "underline"));
         w.pick("ribbonFontFamily", QStringLiteral("Liberation Serif"));
@@ -325,18 +360,13 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     CHECK(w.selection().value(QStringLiteral("fill")).toString() == QStringLiteral("#1a2b3c"));
 
     // The stage draws the frame the output paints: the text box's own shape
-    // item, a delegate's child, so found through the visual tree.
-    bool frame_drawn = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(w.dialog), "seventhslide::app::FreeformShapeItem")) {
-        if (item->property("kind").toString() == QStringLiteral("rectangle")
-            && item->property("stroke").toString() == QStringLiteral("#ffffff")
-            && item->property("dash").toString() == QStringLiteral("dash")
-            && item->property("fillKind").toString() == QStringLiteral("none")) {
-            frame_drawn = true;
-        }
-    }
-    CHECK(frame_drawn);
+    // item.
+    CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
+        return item->property("kind").toString() == QStringLiteral("rectangle")
+               && item->property("stroke").toString() == QStringLiteral("#ffffff")
+               && item->property("dash").toString() == QStringLiteral("dash")
+               && item->property("fillKind").toString() == QStringLiteral("none");
+    }));
 }
 
 TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-editor]")
@@ -345,9 +375,7 @@ TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-ed
     w.open_freeform("Card");
     // Text options starts folded.
     REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("Welcome"));
     CHECK(w.control("sideTextCase")->property("visible").toBool());
     CHECK(w.shown("sideTextCase").toString() == QStringLiteral("none"));
 
@@ -368,9 +396,7 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("Welcome"));
     CHECK(w.control("sideEffectsSection")->property("visible").toBool());
 
     // A frame to put the shadow and glow round.
@@ -401,26 +427,16 @@ TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as
 
     // Words with effects are drawn by the output's painter on the stage, with
     // the effects handed over whole.
-    bool words_as_output = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(w.dialog), "seventhslide::app::OverlayTextItem")) {
+    CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
         const auto effects = item->property("effects").toMap();
-        if (effects.value(QStringLiteral("text_shadow")).toMap().value(QStringLiteral("on")).toBool()
-            && item->property("padding").toDouble() > 0) {
-            words_as_output = true;
-        }
-    }
-    CHECK(words_as_output);
+        return effects.value(QStringLiteral("text_shadow")).toMap().value(QStringLiteral("on")).toBool()
+               && item->property("padding").toDouble() > 0;
+    }));
     // And the shape item behind them takes the frame's effects.
-    bool frame_with_effects = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(w.dialog), "seventhslide::app::FreeformShapeItem")) {
+    CHECK(w.drawn("seventhslide::app::FreeformShapeItem", [](const QQuickItem* item) {
         const auto effects = item->property("effects").toMap();
-        if (effects.value(QStringLiteral("glow")).toMap().value(QStringLiteral("on")).toBool()) {
-            frame_with_effects = true;
-        }
-    }
-    CHECK(frame_with_effects);
+        return effects.value(QStringLiteral("glow")).toMap().value(QStringLiteral("on")).toBool();
+    }));
 }
 
 TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the output draws them",
@@ -428,9 +444,7 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("One\nTwo"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("One\nTwo"));
 
     w.pick("ribbonBullets", QStringLiteral("number"));
     w.commit("sideSpaceBefore", 8);
@@ -456,15 +470,10 @@ TEST_CASE("The ribbon and sidebar set a text box's paragraphs, drawn as the outp
     w.pick("ribbonBullets", QStringLiteral("number"));
     CHECK(w.selection().value(QStringLiteral("bullets")).toString() == QStringLiteral("none"));
 
-    bool words_as_output = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(w.dialog), "seventhslide::app::OverlayTextItem")) {
+    CHECK(w.drawn("seventhslide::app::OverlayTextItem", [](const QQuickItem* item) {
         const auto paragraph = item->property("paragraph").toMap();
-        if (paragraph.value(QStringLiteral("indent")).toDouble() == 24) {
-            words_as_output = true;
-        }
-    }
-    CHECK(words_as_output);
+        return paragraph.value(QStringLiteral("indent")).toDouble() == 24;
+    }));
 }
 
 TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape with one",
@@ -489,15 +498,10 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     CHECK(w.shown("sideCropLeft").toInt() == 25);
     CHECK(w.shown("sidePictureTransparency").toInt() == 40);
     // The stage's picture item carries the adjustments whole.
-    bool picture_item = false;
-    for (QQuickItem* item : seventhslide::test::visible_items_of(
-             qobject_cast<QQuickItem*>(w.dialog), "seventhslide::app::FreeformPictureItem")) {
-        if (item->property("picture").toMap().value(QStringLiteral("recolor")).toString()
-            == QStringLiteral("tint")) {
-            picture_item = true;
-        }
-    }
-    CHECK(picture_item);
+    CHECK(w.drawn("seventhslide::app::FreeformPictureItem", [](const QQuickItem* item) {
+        return item->property("picture").toMap().value(QStringLiteral("recolor")).toString()
+               == QStringLiteral("tint");
+    }));
 
     // A shape filled with a picture: a file chosen for a fill, once in the
     // library, sets it.
@@ -1170,9 +1174,7 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("Welcome"));
     REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
     REQUIRE(w.edit()->fields()->set(QStringLiteral("speaker"), QStringLiteral("Dan")).isEmpty());
 
@@ -1315,9 +1317,7 @@ TEST_CASE("The Animations tab and the Build pane make a slide's builds", "[ui][s
 {
     EditorWindow w;
     w.open_freeform("Card");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto first = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(first, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    const auto first = w.add_text(QStringLiteral("Welcome"));
     REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
     const auto second = w.selection().value(QStringLiteral("id")).toString();
     REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("animations")));
@@ -1799,9 +1799,7 @@ TEST_CASE("While text is open, alignment and spacing are the caret's paragraph's
 {
     EditorWindow w;
     w.open_freeform("Words");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("One\nTwo"), false, false, false).isEmpty());
+    w.add_text(QStringLiteral("One\nTwo"));
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("font_size"), 40).isEmpty());
     QVariant object = w.selection();
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, object)));
@@ -1988,9 +1986,7 @@ TEST_CASE("Clicking a slide in the sorter shows it on the stage", "[ui][slide-ed
     // A real click on the first thumbnail.
     auto* sorter = qobject_cast<QQuickItem*>(w.control("slideSorter"));
     REQUIRE(sorter != nullptr);
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     const QPointF at = sorter->mapToScene(QPointF(sorter->width() / 2, 40));
     QTest::mouseClick(quick, Qt::LeftButton, Qt::NoModifier, at.toPoint());
     QTest::qWait(0);
@@ -2019,9 +2015,7 @@ TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slid
     REQUIRE(made.value(QStringLiteral("error")).toString().isEmpty());
     REQUIRE(w.edit()->openFreeform(made.value(QStringLiteral("id")).toLongLong()));
     REQUIRE(w.edit()->cues()->lineControl());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
 
     QObject* rows = w.edit()->slides()->list();
     auto* pane = qobject_cast<QQuickItem*>(w.control("slideSorter"));
@@ -2069,9 +2063,7 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     const auto box = w.selection().value(QStringLiteral("id")).toString();
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     const auto click_box = [&] {
         w.objects()->clearSelection();
         QTest::qWait(0);
@@ -2102,9 +2094,7 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     const QString box = QStringLiteral("te_lyrics");
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
     w.objects()->selectObject(box);
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
     REQUIRE(canvas != nullptr);
     const auto lifted_layer = [&]() -> QQuickItem* {
@@ -2169,9 +2159,7 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
 TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
 {
     EditorWindow w;
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     quick->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(quick));
     const auto id = w.facade.freeformLibrary()->createFreeform(QStringLiteral("Keys"));
@@ -2252,9 +2240,7 @@ TEST_CASE("Picking a text colour gives the keys back to the words", "[ui][slide-
 {
     EditorWindow w;
     w.open_freeform("Colour");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    w.exposed();
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
     QTest::qWait(50);
@@ -2282,29 +2268,19 @@ TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
 {
     EditorWindow w;
     w.open_freeform("Keys");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto id = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    auto* quick = w.exposed();
+    w.add_text(QStringLiteral("Welcome"));
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
     auto* text_edit = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
     REQUIRE(text_edit != nullptr);
     REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
-    const auto flag_shown = [&w](const char* key) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(w.state, "flagOn", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, QString::fromLatin1(key))));
-        return out.toBool();
-    };
-    REQUIRE_FALSE(flag_shown("bold"));
+    REQUIRE_FALSE(w.flag_shown("bold"));
     QTest::keyClick(quick, Qt::Key_B, Qt::ControlModifier);
-    CHECK(flag_shown("bold"));
+    CHECK(w.flag_shown("bold"));
     QTest::keyClick(quick, Qt::Key_U, Qt::ControlModifier);
-    CHECK(flag_shown("underline"));
+    CHECK(w.flag_shown("underline"));
     QTest::keyClick(quick, Qt::Key_B, Qt::ControlModifier);
-    CHECK_FALSE(flag_shown("bold"));
+    CHECK_FALSE(w.flag_shown("bold"));
     // Styling keeps the words.
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome"));
 }
@@ -2337,9 +2313,7 @@ TEST_CASE("A refused key stays in the slide editor's footer until an edit goes t
 {
     EditorWindow w;
     w.open_freeform("Refusals");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
     QObject* footer = w.control("slideEditorStatus");
     const auto error = [&] { return w.state->property("errorText").toString(); };
@@ -2400,9 +2374,7 @@ TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
 {
     EditorWindow w;
     w.open_freeform("Cues");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
     // A line for the slide, with no words standing in for it.
     CHECK(w.edit()->cues()->current().value(QStringLiteral("text")).toString().isEmpty());
@@ -2422,9 +2394,7 @@ TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
 {
     EditorWindow w;
     w.open_freeform("Cues");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
     REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertCue"), "clicked"));
     QTest::qWait(50);
@@ -2466,12 +2436,8 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
 {
     EditorWindow w;
     w.open_freeform("Typing");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto first = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(first, QStringLiteral("Loud"), false, false, false).isEmpty());
+    auto* quick = w.exposed();
+    w.add_text(QStringLiteral("Loud"));
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
     QTest::qWait(50);
     QObject* text_edit = w.control("stageTextEdit");
@@ -2510,11 +2476,7 @@ TEST_CASE("Typing into a new box does not borrow the last box's type", "[ui][sli
     const auto second = w.selection().value(QStringLiteral("id")).toString();
     REQUIRE(QMetaObject::invokeMethod(w.state, "endTextEdit", Q_ARG(QVariant, true)));
     QTest::qWait(0);
-    for (const auto& o : w.objects()->canvasObjects()) {
-        if (o.toMap().value(QStringLiteral("id")).toString() == second) {
-            CHECK(o.toMap().value(QStringLiteral("text")).toString() == QStringLiteral("x"));
-        }
-    }
+    CHECK(w.canvas_object(second).value(QStringLiteral("text")).toString() == QStringLiteral("x"));
 }
 
 // Escape ends the typing and keeps it, in a Freeform item as in a theme, as
@@ -2523,9 +2485,7 @@ TEST_CASE("Escape in a text box keeps what was typed", "[ui][slide-editor]")
 {
     EditorWindow w;
     w.open_freeform("Escape");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     const auto id = w.selection().value(QStringLiteral("id")).toString();
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
@@ -2539,14 +2499,7 @@ TEST_CASE("Escape in a text box keeps what was typed", "[ui][slide-editor]")
     CHECK_FALSE(w.state->property("textEditing").toBool());
     // The editor is still open: Escape ended the typing, not the window.
     CHECK(w.dialog->property("visible").toBool());
-    bool found = false;
-    for (const auto& o : w.objects()->canvasObjects()) {
-        if (o.toMap().value(QStringLiteral("id")).toString() == id) {
-            found = true;
-            CHECK(o.toMap().value(QStringLiteral("text")).toString() == QStringLiteral("hi"));
-        }
-    }
-    CHECK(found);
+    CHECK(w.canvas_object(id).value(QStringLiteral("text")).toString() == QStringLiteral("hi"));
 }
 
 // The stage puts a box's words where its vertical alignment says, as the
@@ -2555,13 +2508,9 @@ TEST_CASE("The stage puts a box's words at its vertical alignment", "[ui][slide-
 {
     EditorWindow w;
     w.open_freeform("Valign");
-    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
-    const auto box = w.selection().value(QStringLiteral("id")).toString();
-    REQUIRE(w.objects()->setText(box, QStringLiteral("One line"), false, false, false).isEmpty());
+    const auto box = w.add_text(QStringLiteral("One line"));
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 200, 100, 1200, 800)).isEmpty());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     // Every item under ``root`` in the scene (delegates have no QObject parent).
     const auto items_under = [](QQuickItem* root) {
         QList<QQuickItem*> out;
@@ -2624,9 +2573,7 @@ TEST_CASE("bench: slide editor", "[.bench]")
     EditorWindow w;
     const auto id = w.facade.freeformLibrary()->createFreeform(QStringLiteral("Bench"));
     REQUIRE(w.edit()->openFreeform(id));
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     const auto settle = [&] {
         QCoreApplication::processEvents();
         QCoreApplication::processEvents();
@@ -2755,19 +2702,13 @@ TEST_CASE("A box showing the slide's lines draws in its library font", "[ui][sli
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("font_family"), family).isEmpty());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     QTest::qWait(50);
 
-    QList<QQuickItem*> todo{quick->contentItem()};
     QStringList drawn;
-    while (!todo.isEmpty()) {
-        QQuickItem* item = todo.takeLast();
-        todo.append(item->childItems());
-        if (QByteArray(item->metaObject()->className()).endsWith("OverlayTextItem") && item->isVisible()) {
-            drawn << item->property("fontFamily").toString();
-        }
+    for (const QQuickItem* words : seventhslide::test::visible_items_of(
+             quick->contentItem(), "seventhslide::app::OverlayTextItem")) {
+        drawn << words->property("fontFamily").toString();
     }
     CHECK(drawn == QStringList{family});
 }
@@ -2784,9 +2725,7 @@ TEST_CASE("An open box showing the slide's lines keeps their spacing", "[ui][sli
     REQUIRE(w.edit()->cues()->insert(QStringLiteral("Second line")).isEmpty());
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(w.edit()->cues()->setLinked(true).isEmpty());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    w.exposed();
     QObject* text_edit = w.control("stageTextEdit");
     REQUIRE(text_edit != nullptr);
 
@@ -2885,9 +2824,7 @@ TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-edi
     CHECK(room > 0);
     CHECK(w.objects()->property("chordRoom").toInt() == room);
 
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    w.exposed();
     REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
     QTest::qWait(50);
     REQUIRE(w.state->property("editChordRoom").toBool());
@@ -2996,21 +2933,14 @@ TEST_CASE("The Fields count and a clock on the stage follow what changes", "[ui]
     // A clock with seconds shows another time a second on.
     REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
     REQUIRE(w.objects()->setSelectedProperty(QStringLiteral("clock_seconds"), true).isEmpty());
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     // The stage's boxes are a Repeater's: items, not QObject children.
     const auto shown = [&] {
         QStringList out;
-        QList<QQuickItem*> todo{quick->contentItem()};
-        while (!todo.isEmpty()) {
-            QQuickItem* item = todo.takeLast();
-            todo.append(item->childItems());
-            if (QByteArray(item->metaObject()->className()).startsWith("StageBox_QMLTYPE_")) {
-                const QString html = item->property("contentHtml").toString();
-                if (!html.isEmpty()) {
-                    out << html;
-                }
+        for (const QQuickItem* box : seventhslide::test::visible_qml_items_of(quick->contentItem(), "StageBox")) {
+            const QString html = box->property("contentHtml").toString();
+            if (!html.isEmpty()) {
+                out << html;
             }
         }
         return out;
@@ -3028,9 +2958,7 @@ TEST_CASE("Ctrl and the wheel zoom the stage about the pointer", "[ui][slide-edi
 {
     EditorWindow w;
     w.open_freeform("Zoom");
-    auto* quick = qobject_cast<QQuickWindow*>(w.window);
-    REQUIRE(quick != nullptr);
-    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    auto* quick = w.exposed();
     QTest::qWait(0);
     auto* slide = qobject_cast<QQuickItem*>(w.control("stageSlide"));
     REQUIRE(slide != nullptr);
