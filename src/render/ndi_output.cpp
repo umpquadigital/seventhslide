@@ -77,8 +77,6 @@ struct NdiSink::AudioPath {
     AudioPath(const AudioPath&) = delete;
     AudioPath& operator=(const AudioPath&) = delete;
 
-    void push(const float* frames, std::size_t count) { drift.push(frames, count); }
-
     void run()
     {
         using Clock = std::chrono::steady_clock;
@@ -297,13 +295,12 @@ std::uint64_t NdiSink::audio_frames_sent() const noexcept
 void NdiSink::push(const float* frames, std::size_t count)
 {
     // Only between add_sink and remove_sink, so audio_ is there.
-    audio_->push(frames, count);
+    audio_->drift.push(frames, count);
 }
 
 void NdiSink::attach_audio()
 {
-    if (audio_ || sender_ == nullptr || api_ == nullptr || !link_.wanted()
-        || api_->send_send_audio_v3 == nullptr) {
+    if (sender_ == nullptr || !link_.wanted() || api_->send_send_audio_v3 == nullptr) {
         return;
     }
     audio_ = std::make_unique<AudioPath>(*api_, sender_);
@@ -386,7 +383,7 @@ void NdiSink::on_stop()
     // destroyed below.
     detach_audio();
     pictures_.reset();
-    if (api_ != nullptr && sender_ != nullptr) {
+    if (sender_ != nullptr) {
         api_->send_destroy(sender_);
     }
     sender_ = nullptr;
@@ -397,18 +394,13 @@ void NdiSink::on_stop()
 
 void NdiSink::deliver(const QImage& image, bool changed)
 {
-    if (pictures_ && !image.isNull()) {
-        pictures_->alpha = alpha_;
-        pictures_->frame_rate = util::frame_ratio(frame_rate());
-        pictures_->frames.put(changed ? image : QImage());
-    }
+    pictures_->alpha = alpha_;
+    pictures_->frame_rate = util::frame_ratio(frame_rate());
+    pictures_->frames.put(changed ? image : QImage());
 }
 
 void NdiSink::poll_status()
 {
-    if (api_ == nullptr || sender_ == nullptr) {
-        return;
-    }
     if (api_->send_get_no_connections == nullptr) {
         return;
     }
