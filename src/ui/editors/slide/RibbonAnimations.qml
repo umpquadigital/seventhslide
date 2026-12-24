@@ -37,7 +37,6 @@ Row {
         { value: "down", label: qsTr("Bottom") }
     ]
     readonly property bool sided: !!tab.current && !!tab.current.sided
-    height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
         enabled: tab.dialog.hasSel

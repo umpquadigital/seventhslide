@@ -27,21 +27,16 @@ Rectangle {
         strip.contentX = Math.max(0, Math.min(strip.contentX, strip.contentWidth - strip.width))
     }
 
-    component RibbonTab: Loader {
+    component RibbonTab: LazyPage {
         id: slot
         required property string tab
         default property Component face
-        readonly property bool current: bar.dialog.ribbonTab === slot.tab
-        property bool kept: false
-        active: slot.current || slot.kept
-        onLoaded: slot.kept = true
-        visible: slot.current
-        height: parent ? parent.height : 0
+        shown: bar.dialog.ribbonTab === slot.tab
         sourceComponent: slot.face
         /// Its groups' width while it shows; -1 when hidden.
         readonly property real shownWidth: {
             const face = slot.item as Item
-            return slot.current && face ? face.implicitWidth : -1
+            return slot.shown && face ? face.implicitWidth : -1
         }
         onShownWidthChanged: if (slot.shownWidth >= 0) bar.tabWidth = slot.shownWidth
     }
@@ -81,8 +76,7 @@ Rectangle {
             y: Style.ribbonEdge
             width: strip.contentWidth
             height: Style.ribbonTallH
-            // A tab is made the first time it shows, then kept (a gallery keeps
-            // its page): until then its bindings cost nothing.
+            // A tab not shown yet is not made: its bindings cost nothing.
             RibbonTab { tab: "home"; RibbonHome { dialog: bar.dialog } }
             RibbonTab { tab: "insert"; RibbonInsert { dialog: bar.dialog } }
             RibbonTab { tab: "slide"; RibbonSlide { dialog: bar.dialog } }

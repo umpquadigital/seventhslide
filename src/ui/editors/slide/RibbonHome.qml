@@ -10,7 +10,6 @@ Row {
     readonly property SessionFacade session: tab.dialog.session
     readonly property bool text: tab.dialog.selSupports("font")
     readonly property bool runs: tab.dialog.selSupports("runs")
-    height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
         first: true

@@ -13,7 +13,6 @@ Row {
     readonly property var ranges: tab.cues ? tab.cues.ranges : ({})
     readonly property bool hasCue: !!(tab.cue && tab.cue.text !== undefined)
     readonly property bool textBox: tab.dialog.hasSel && tab.dialog.selType === "text"
-    height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
         row1: [
