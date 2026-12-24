@@ -10,10 +10,6 @@ set_source_files_properties(
 
 qt_add_library(seventhslide_ui STATIC)
 
-# The QML files sit in folders by area (controls/, dialogs/, editors/...); Qt
-# gives each folder a qmldir that imports the module, so they see each other.
-qt_policy(SET QTP0004 NEW)
-
 qt_add_qml_module(seventhslide_ui
     URI SeventhSlide
     VERSION 1.0

@@ -218,6 +218,9 @@ if(SEVENTHSLIDE_HAS_WEBENGINE)
 endif()
 # QML modules (src/ui and src/app) use the standard :/qt/qml/ resource prefix.
 qt_policy(SET QTP0001 NEW)
+# Each folder of a module's QML files gets a qmldir that imports the module, so
+# the files see each other and the module's C++ types.
+qt_policy(SET QTP0004 NEW)
 
 # ---------------------------------------------------------------------------
 # Targets

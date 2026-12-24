@@ -24,10 +24,6 @@ target_sources(seventhslide_signage PRIVATE
     include/seventhslide/machine/updater.hpp
 )
 
-# Its screens sit in qml/; Qt gives that folder a qmldir importing the module,
-# so they see its C++ type.
-qt_policy(SET QTP0004 NEW)
-
 # The project's logo, the README's for a dark page, beside the screens that
 # show it.
 set(_ss_signage_logo "${CMAKE_SOURCE_DIR}/docs/images/logo-dark.svg")
