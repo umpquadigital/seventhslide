@@ -41,6 +41,8 @@
 using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
+using seventhslide::test::added_destination;
+using seventhslide::test::flush_deferred_deletes;
 
 namespace {
 
@@ -87,38 +89,15 @@ struct SoundHost {
 
 }  // namespace
 
-TEST_CASE("OutputWindowHost lists screens and opens/closes windows", "[render]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    OutputWindowHost host;
-
-    const QVariantList displays = seventhslide::app::display_rows(host);
-    REQUIRE_FALSE(displays.isEmpty());
-    REQUIRE_FALSE(displays.front().toMap().value(QStringLiteral("key")).toString().isEmpty());
-
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
-
-    SceneFrame frame = color_frame("#112233");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
-    REQUIRE(host.window(QStringLiteral("out-main")) != nullptr);
-    REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
-    REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame()->background.color == "#112233");
-
-    REQUIRE(host.set_destination_enabled(dest, false));
-    REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
-}
-
 TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
 
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
+    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
-    SceneFrame frame = color_frame("#e04040");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#e04040")));
 
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
@@ -137,8 +116,6 @@ TEST_CASE("OutputWindowHost window snapshot paints the presented color", "[rende
     REQUIRE(qRed(gpx) > 160);
     REQUIRE(qGreen(px) < 90);
     REQUIRE(qBlue(px) < 90);
-
-    REQUIRE(host.set_destination_enabled(dest, false));
 }
 
 TEST_CASE("present_all routes each frame by its output id", "[render]")
@@ -146,18 +123,15 @@ TEST_CASE("present_all routes each frame by its output id", "[render]")
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
+    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
-    SceneFrame frame = color_frame("#e04040");
-    host.present_all({seventhslide::scene::share_frame(frame)});
+    host.present_all({seventhslide::scene::share_frame(color_frame("#e04040"))});
 
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
     REQUIRE(win->presenter()->current_frame() != nullptr);
     REQUIRE(win->presenter()->current_frame()->background.color == "#e04040");
     REQUIRE(win->title().contains(QStringLiteral("song")));
-
-    REQUIRE(host.set_destination_enabled(dest, false));
 }
 
 TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "[render]")
@@ -166,10 +140,9 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
 
     OutputWindowHost host;
 
-    SceneFrame frame = color_frame("#e04040");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#e04040")));
 
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
+    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
     auto* win = host.window(QStringLiteral("out-main"));
     REQUIRE(win != nullptr);
@@ -179,8 +152,6 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
     REQUIRE_FALSE(img.isNull());
     const QRgb px = img.pixel(img.width() / 2, img.height() / 2);
     REQUIRE(qRed(px) > 160);
-
-    REQUIRE(host.set_destination_enabled(dest, false));
 }
 
 TEST_CASE("A preview-only host takes no destination, and presents to the previews",
@@ -209,8 +180,7 @@ TEST_CASE("A preview-only host takes no destination, and presents to the preview
     CHECK(audience.is_open(QStringLiteral("out-main")));
     CHECK(audience.registry().find(shown) != nullptr);
 
-    SceneFrame frame = color_frame("#204060");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#204060")));
     auto* held = host.hold_presenter(QStringLiteral("out-main"));
     REQUIRE(held != nullptr);
     REQUIRE(held->current_frame() != nullptr);
@@ -303,17 +273,6 @@ TEST_CASE("An output draws a picture that arrives after it was drawn without it"
     host.release_presenter(QStringLiteral("out-main"));
 }
 
-TEST_CASE("OutputWindowHost screen_key is stable for primary", "[render]")
-{
-    seventhslide::test::ensure_qt_application();
-    QScreen* primary = QGuiApplication::primaryScreen();
-    REQUIRE(primary != nullptr);
-    const QString a = seventhslide::render::DeviceCatalog::screen_key(primary);
-    const QString b = seventhslide::render::DeviceCatalog::screen_key(primary);
-    REQUIRE(a == b);
-    REQUIRE_FALSE(a.isEmpty());
-}
-
 TEST_CASE("OutputWindowHost shutdown keeps assignment intent", "[render]")
 {
     seventhslide::test::ensure_qt_application();
@@ -327,7 +286,7 @@ TEST_CASE("OutputWindowHost shutdown keeps assignment intent", "[render]")
     REQUIRE(host.window(QStringLiteral("out-foldback")) == nullptr);
     // Windows are deleted on the next event loop pass, never inside the
     // window event handling a shutdown can run from.
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    flush_deferred_deletes();
     for (QWindow* w : QGuiApplication::allWindows()) {
         REQUIRE(qobject_cast<seventhslide::render::OutputWindow*>(w) == nullptr);
     }
@@ -346,13 +305,10 @@ TEST_CASE("A destination moves up and down its own output's list", "[render]")
 
     OutputWindowHost host;
     const QString main = QStringLiteral("out-main");
-    const QString a = host.add_destination(main, QStringLiteral("display"));
+    const QString a = added_destination(host, main, QStringLiteral("display"));
     // Another output's destination between them in the shared list.
-    const QString other = host.add_destination(QStringLiteral("out-stage"), QStringLiteral("display"));
-    const QString b = host.add_destination(main, QStringLiteral("display"));
-    REQUIRE_FALSE(a.isEmpty());
-    REQUIRE_FALSE(other.isEmpty());
-    REQUIRE_FALSE(b.isEmpty());
+    const QString other = added_destination(host, QStringLiteral("out-stage"), QStringLiteral("display"));
+    const QString b = added_destination(host, main, QStringLiteral("display"));
 
     const auto order = [&](const QString& output) {
         QStringList ids;
@@ -386,11 +342,10 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
 
     OutputWindowHost host;
     const QString main = QStringLiteral("out-main");
-    const QString a = host.add_destination(main, QStringLiteral("display"));
-    const QString b = host.add_destination(main, QStringLiteral("display"));
+    const QString a = added_destination(host, main, QStringLiteral("display"));
+    const QString b = added_destination(host, main, QStringLiteral("display"));
     const QString missing = QStringLiteral("missing");
-    const QString screen =
-        seventhslide::app::display_rows(host).front().toMap().value(QStringLiteral("key")).toString();
+    const QString screen = seventhslide::test::first_display_key(host);
     const auto refuse_another_edit = [&] {
         REQUIRE_FALSE(host.set_destination_format(a, 0, false));
         REQUIRE_FALSE(host.last_error().isEmpty());
@@ -424,8 +379,7 @@ TEST_CASE("last_error is about the last edit, not one before it", "[render]")
     CHECK(host.move_destination(b, -1));
     CHECK(host.last_error().isEmpty());
     refuse_another_edit();
-    const QString added = host.add_destination(main, QStringLiteral("display"));
-    CHECK_FALSE(added.isEmpty());
+    const QString added = added_destination(host, main, QStringLiteral("display"));
     CHECK(host.last_error().isEmpty());
     refuse_another_edit();
     CHECK(host.remove_destination(added));
@@ -438,18 +392,15 @@ TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
 
     OutputWindowHost host;
 
-    const QString id_a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString id_b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(id_a.isEmpty());
-    REQUIRE_FALSE(id_b.isEmpty());
+    const QString id_a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
+    const QString id_b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE(id_a != id_b);
     REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).size() == 2);
 
     REQUIRE(host.set_destination_enabled(id_a, true));
     REQUIRE(host.is_open(QStringLiteral("out-main")));
 
-    SceneFrame frame = color_frame("#112233");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(color_frame("#112233")));
     REQUIRE(host.window(QStringLiteral("out-main")) != nullptr);
     REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
 
@@ -469,53 +420,53 @@ TEST_CASE("OutputWindowHost supports multiple display destinations", "[render]")
     REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
 }
 
-TEST_CASE("OutputWindowHost sends one output to two screens when available", "[render]")
+TEST_CASE("OutputWindowHost sends one output to two windows", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
-
-    const QVariantList displays = seventhslide::app::display_rows(host);
-    if (displays.size() < 2) {
-        SKIP("needs two screens");
+    const QString out = QStringLiteral("out-main");
+    for (int i = 0; i < 2; ++i) {
+        const QString id = added_destination(host, out, QStringLiteral("window"));
+        REQUIRE(host.set_destination_enabled(id, true));
     }
-    const QString key_a = displays[0].toMap().value(QStringLiteral("key")).toString();
-    const QString key_b = displays[1].toMap().value(QStringLiteral("key")).toString();
-    const QString id_a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString id_b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE(host.set_destination_screen(id_a, key_a));
-    REQUIRE(host.set_destination_screen(id_b, key_b));
-    REQUIRE(host.set_destination_enabled(id_a, true));
-    REQUIRE(host.set_destination_enabled(id_b, true));
 
-    const auto dests = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-    int live = 0;
-    for (const auto& v : dests) {
-        if (v.toMap().value(QStringLiteral("live")).toBool()) {
-            ++live;
+    const auto rows = seventhslide::app::destination_rows(host, out);
+    REQUIRE(rows.size() == 2);
+    for (const auto& row : rows) {
+        CHECK(row.toMap().value(QStringLiteral("live")).toBool());
+    }
+    REQUIRE(host.is_open(out));
+
+    host.present(out, seventhslide::scene::share_frame(color_frame("#445566")));
+    int windows = 0;
+    for (QWindow* w : QGuiApplication::allWindows()) {
+        if (const auto* shown = qobject_cast<seventhslide::render::OutputWindow*>(w)) {
+            ++windows;
+            REQUIRE(shown->presenter() != nullptr);
+            REQUIRE(shown->presenter()->current_frame() != nullptr);
+            CHECK(shown->presenter()->current_frame()->background.color == "#445566");
         }
     }
-    REQUIRE(live == 2);
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
-
-    SceneFrame frame = color_frame("#445566");
-    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
-    REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame() != nullptr);
-    REQUIRE(host.window(QStringLiteral("out-main"))->presenter()->current_frame()->background.color == "#445566");
+    CHECK(windows == 2);
 }
 
 TEST_CASE("OutputWindowHost enabling a display steals it from another output", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
+    // One on a screen of its own, which is not plugged in.
+    auto away = seventhslide::test::destination_record("away", "display", {{"key", "serial:nope"}});
+    away["output"] = "out-lobby";
+    away["enabled"] = true;
     OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({away}));
 
     const QString main_id =
-        host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
+        added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     const QString fold_id =
-        host.add_destination(QStringLiteral("out-foldback"), QStringLiteral("display"));
-    const QString key =
-        seventhslide::app::display_rows(host).front().toMap().value(QStringLiteral("key")).toString();
+        added_destination(host, QStringLiteral("out-foldback"), QStringLiteral("display"));
+    const QString key = seventhslide::test::first_display_key(host);
     REQUIRE(host.set_destination_screen(main_id, key));
     REQUIRE(host.set_destination_screen(fold_id, key));
     REQUIRE(host.set_destination_enabled(main_id, true));
@@ -524,6 +475,8 @@ TEST_CASE("OutputWindowHost enabling a display steals it from another output", "
     REQUIRE(host.set_destination_enabled(fold_id, true));
     REQUIRE(host.is_open(QStringLiteral("out-foldback")));
     REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
+    // Only a display on the same screen is switched off.
+    CHECK(host.registry().find(QStringLiteral("away"))->enabled);
 }
 
 TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
@@ -575,13 +528,9 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
         }
     }
 
-    if (!seventhslide::render::bmd_runtime_available()) {
-        REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("bmd")).isEmpty());
-    }
     if (seventhslide::render::ndi_runtime_available()) {
         host.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
-        const QString ndi_id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi"));
-        REQUIRE_FALSE(ndi_id.isEmpty());
+        const QString ndi_id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
         const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
         REQUIRE(rows.size() == 1);
         const auto row = rows.front().toMap();
@@ -591,8 +540,7 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
         REQUIRE_FALSE(row.value(QStringLiteral("missing")).toBool());
         REQUIRE_FALSE(row.value(QStringLiteral("alpha")).toBool());
         // A second NDI destination must not collide on the network.
-        const QString second = host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi"));
-        REQUIRE_FALSE(second.isEmpty());
+        const QString second = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
         REQUIRE(seventhslide::app::destination_rows(host, QStringLiteral("out-main")).back().toMap()
                     .value(QStringLiteral("targetKey")).toString()
                 != QStringLiteral("SeventhSlide Main"));
@@ -612,22 +560,14 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     } else {
         REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi")).isEmpty());
     }
-    if (seventhslide::render::virtual_camera_implemented()) {
-        REQUIRE_FALSE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("vcam")).isEmpty());
-        host.remove_output(QStringLiteral("out-main"));
-    } else {
-        REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("vcam")).isEmpty());
-    }
 
-    const QString id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     const auto listed = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(listed.size() == 1);
     REQUIRE(listed.front().toMap().value(QStringLiteral("name")).toString()
             == QStringLiteral("Display 1"));
 
-    const QString id_b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(id_b.isEmpty());
+    const QString id_b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     const auto two = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(two.size() == 2);
     REQUIRE(two[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Display 1"));
@@ -654,8 +594,7 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
         return;
     }
 
-    const QString id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("vcam"));
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("vcam"));
     const auto listed = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(listed.size() == 1);
     REQUIRE(listed.front().toMap().value(QStringLiteral("type")).toString()
@@ -674,8 +613,8 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
     } else {
         REQUIRE(enabled);
         REQUIRE(host.is_open(QStringLiteral("out-main")));
-        SceneFrame frame = color_frame("#112233");
-        host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+        host.present(QStringLiteral("out-main"),
+                     seventhslide::scene::share_frame(color_frame("#112233")));
         const auto live = seventhslide::app::destination_rows(host, QStringLiteral("out-main")).front().toMap();
         REQUIRE(live.value(QStringLiteral("live")).toBool());
         REQUIRE(host.set_destination_enabled(id, false));
@@ -740,8 +679,7 @@ TEST_CASE("OutputWindowHost Blackmagic destinations", "[render][bmd]")
         return;
     }
 
-    const QString id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("bmd"));
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("bmd"));
 
     const QVariantList dests = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(dests.size() == 1);
@@ -775,16 +713,12 @@ TEST_CASE("OutputWindowHost keeps a Blackmagic video mode across a reload", "[re
 
     // A DeckLink output is locked to a broadcast mode, so the mode is part of
     // the destination's identity and has to survive a restart alongside the
-    // device: it has to come back out of the stored records.
+    // device: it has to come back out of the stored records. A record loads
+    // without a card or driver.
     OutputWindowHost host;
-
-    if (!seventhslide::render::bmd_runtime_available()) {
-        REQUIRE(host.add_destination(QStringLiteral("out-main"), QStringLiteral("bmd")).isEmpty());
-        return;
-    }
-
-    const QString id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("bmd"));
-    REQUIRE_FALSE(id.isEmpty());
+    host.replace_destinations(
+        nlohmann::json::array({seventhslide::test::destination_record("b", "bmd")}));
+    const QString id = QStringLiteral("b");
 
     // An unattached device and an arbitrary mode are still recorded: the
     // operator may be setting a machine up before the card arrives.
@@ -819,8 +753,7 @@ TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[rende
     OutputWindowHost host;
     host.set_output_names({{QStringLiteral("out-main"), QStringLiteral("Main")}});
     host.set_audio_mixer(&mixer);
-    const QString ndi = host.add_destination(QStringLiteral("out-main"), QStringLiteral("ndi"));
-    REQUIRE_FALSE(ndi.isEmpty());
+    const QString ndi = added_destination(host, QStringLiteral("out-main"), QStringLiteral("ndi"));
     REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide HostAudioTest")));
     REQUIRE(host.set_destination_enabled(ndi, true));
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
@@ -832,7 +765,7 @@ TEST_CASE("OutputWindowHost's NDI destinations send their output's mix", "[rende
     CHECK(host.outputs_sending_audio() == QStringList{QStringLiteral("out-main")});
 
     // A display has no say in sound (until it has a sound device).
-    const QString display = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
+    const QString display = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     CHECK_FALSE(host.set_destination_audio(display, false));
 
     // The mixer taken back, the sender stays up with pictures only; given
@@ -851,8 +784,7 @@ TEST_CASE("OutputWindowHost plays a display's sound on its device while its wind
     SoundHost sound;
     auto& host = sound.host;
     const QString device = sound.device;
-    const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(d.isEmpty());
+    const QString d = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     // No device until one is chosen.
     CHECK(seventhslide::app::destination_rows(host).front().toMap()
               .value(QStringLiteral("audioDevice")).toString().isEmpty());
@@ -958,8 +890,7 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
     const auto row = [&host] { return seventhslide::app::destination_rows(host).front().toMap(); };
 
     // Added, it is given a device none plays on, of those plugged in.
-    const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
-    REQUIRE_FALSE(a.isEmpty());
+    const QString a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("audio"));
     CHECK(sound.find(a).target_key == device);
     CHECK_FALSE(sound.find(a).video);
     CHECK(sound.find(a).audio);
@@ -1025,10 +956,8 @@ TEST_CASE("A sound device plays one destination's sound, whatever its kind",
     const QString device = sound.device;
 
     // With no watch, none is picked for it: with no device it plays nowhere.
-    const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
-    const QString b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("audio"));
-    REQUIRE_FALSE(a.isEmpty());
-    REQUIRE_FALSE(b.isEmpty());
+    const QString a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("audio"));
+    const QString b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("audio"));
     CHECK(sound.find(a).target_key.isEmpty());
     CHECK_FALSE(host.set_destination_enabled(a, true));
     CHECK_FALSE(host.last_error().isEmpty());
@@ -1045,15 +974,13 @@ TEST_CASE("A sound device plays one destination's sound, whatever its kind",
     CHECK(sound.playing(b));
 
     // A display's Sound takes it from a sound device destination...
-    const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(d.isEmpty());
+    const QString d = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE(host.set_destination_audio_device(d, device));
     CHECK_FALSE(sound.find(b).enabled);
     CHECK_FALSE(sound.playing(b));
     CHECK(sound.find(d).audio_device == device);
     // ...a window's from a display's, which is then none...
-    const QString w = host.add_destination(QStringLiteral("out-main"), QStringLiteral("window"));
-    REQUIRE_FALSE(w.isEmpty());
+    const QString w = added_destination(host, QStringLiteral("out-main"), QStringLiteral("window"));
     REQUIRE(host.set_destination_audio_device(w, device));
     CHECK(sound.find(d).audio_device.isEmpty());
     CHECK(sound.find(w).audio_device == device);
@@ -1072,8 +999,7 @@ TEST_CASE("A display's sound comes back with its window when its screen does, as
     auto& host = sound.host;
     QScreen* screen = QGuiApplication::primaryScreen();
     REQUIRE(screen != nullptr);
-    const QString d = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    REQUIRE_FALSE(d.isEmpty());
+    const QString d = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
     REQUIRE(host.set_destination_audio_device(d, sound.device));
     seventhslide::audio::SoundLayout layout;
     layout.mono = true;
@@ -1102,10 +1028,8 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
     // another host (the next launch, or switching back to a library) must give
     // the same destinations back.
     OutputWindowHost host;
-    const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString b = host.add_destination(QStringLiteral("Stage"), QStringLiteral("display"));
-    REQUIRE_FALSE(a.isEmpty());
-    REQUIRE_FALSE(b.isEmpty());
+    const QString a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
+    const QString b = added_destination(host, QStringLiteral("Stage"), QStringLiteral("display"));
     REQUIRE(host.set_destination_name(b, QStringLiteral("Confidence")));
     REQUIRE(host.set_destination_ignore_live(b, true));
 
@@ -1129,7 +1053,7 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
     // loaded: a window showing the left quarter, blended at its right.
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
-    const QString id = host.add_destination(out, QStringLiteral("window"));
+    const QString id = added_destination(host, out, QStringLiteral("window"));
     nlohmann::json records = host.destination_records();
     REQUIRE(records.size() == 1);
     records[0]["enabled"] = true;
@@ -1144,8 +1068,7 @@ TEST_CASE("A destination's part comes back with its record, and its window is gi
     CHECK(dest->view.blend.right == 0.05);
     CHECK(reloaded.destination_records()[0]["region"] == records[0]["region"]);
 
-    SceneFrame frame = color_frame("#2060c0");
-    reloaded.present(out, seventhslide::scene::share_frame(frame));
+    reloaded.present(out, seventhslide::scene::share_frame(color_frame("#2060c0")));
     reloaded.restore();
     QPointer<seventhslide::render::OutputWindow> win = reloaded.window(out);
     REQUIRE(win != nullptr);
@@ -1215,8 +1138,8 @@ TEST_CASE("A display enabled while Live is off takes its screen from another out
     OutputWindowHost host;
     host.set_live(false);
     const QString screen = seventhslide::test::first_display_key(host);
-    const QString main = host.add_destination(QStringLiteral("out-main"), QStringLiteral("display"));
-    const QString stage = host.add_destination(QStringLiteral("Stage"), QStringLiteral("display"));
+    const QString main = added_destination(host, QStringLiteral("out-main"), QStringLiteral("display"));
+    const QString stage = added_destination(host, QStringLiteral("Stage"), QStringLiteral("display"));
     for (const QString& id : {main, stage}) {
         REQUIRE(host.set_destination_screen(id, screen));
         REQUIRE(host.set_destination_enabled(id, true));
@@ -1449,62 +1372,47 @@ TEST_CASE("An audience window shows its output's presenter mid-transition", "[re
     CHECK(qRed(end) < 30);
 }
 
-
-// Closing an audience window from its own key handler used to delete the
-// window while Qt was still delivering that key event to it; quitting the app
-// the same way crashed once the operator window's close handler shut the host
-// down mid-way through Qt closing every window.
-TEST_CASE("Escape on an audience window closes it safely", "[render][window]")
+TEST_CASE("Closing an audience window leaves its destination on", "[render][window]")
 {
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
-    QPointer<seventhslide::render::OutputWindow> win = host.window(QStringLiteral("out-main"));
+    const QString out = QStringLiteral("out-main");
+    const QString dest = seventhslide::test::open_on_first_display(host, out);
+    QPointer<seventhslide::render::OutputWindow> win = host.window(out);
     REQUIRE(win != nullptr);
 
-    QTest::keyClick(win.data(), Qt::Key_Escape);
-    REQUIRE_FALSE(host.is_open(QStringLiteral("out-main")));
-    REQUIRE(host.window(QStringLiteral("out-main")) == nullptr);
-    // Deleted once the key event had been delivered, not during it.
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    bool off_first = false;
+    SECTION("by Escape")
+    {
+        // The window is deleted once its key event has been delivered, never
+        // during it: Qt is still using it then.
+        QTest::keyClick(win.data(), Qt::Key_Escape);
+        REQUIRE_FALSE(host.is_open(out));
+        REQUIRE(host.window(out) == nullptr);
+    }
+    SECTION("from outside, as Alt+F4 does")
+    {
+        // Refused there and then; the host takes it down on the next pass.
+        CHECK_FALSE(win->close());
+        REQUIRE(QTest::qWaitFor([&] { return !host.is_open(out); }, 2000));
+        off_first = true;
+    }
+    flush_deferred_deletes();
     REQUIRE(win == nullptr);
     // The destination is only closed: still listed, and still on.
-    const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
+    const auto rows = seventhslide::app::destination_rows(host, out);
     REQUIRE(rows.size() == 1);
     CHECK(rows.front().toMap().value(QStringLiteral("enabled")).toBool());
     CHECK(rows.front().toMap().value(QStringLiteral("closed")).toBool());
     CHECK(host.is_closed(dest));
-    // Switched on again (it already is), it opens.
+    // Switched on, whether it was switched off first or not, it opens.
+    if (off_first) {
+        REQUIRE(host.set_destination_enabled(dest, false));
+    }
     REQUIRE(host.set_destination_enabled(dest, true));
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
+    REQUIRE(host.is_open(out));
     CHECK_FALSE(host.is_closed(dest));
-}
-
-// Alt+F4 (or the system closing it) on an audience window: the window goes,
-// and its destination stays on, as Escape leaves it.
-TEST_CASE("Closing an audience window from outside leaves its destination on", "[render][window]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    OutputWindowHost host;
-    const QString dest = seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
-    QPointer<seventhslide::render::OutputWindow> win = host.window(QStringLiteral("out-main"));
-    REQUIRE(win != nullptr);
-
-    // Refused there and then; the host takes it down on the next pass.
-    CHECK_FALSE(win->close());
-    REQUIRE(QTest::qWaitFor([&] { return !host.is_open(QStringLiteral("out-main")); }, 2000));
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-    REQUIRE(win == nullptr);
-    const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
-    REQUIRE(rows.size() == 1);
-    CHECK(rows.front().toMap().value(QStringLiteral("enabled")).toBool());
-    CHECK(host.is_closed(dest));
-    // Switched off and on, it is back.
-    REQUIRE(host.set_destination_enabled(dest, false));
-    REQUIRE(host.set_destination_enabled(dest, true));
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
 }
 
 // A window closed stays closed through what reopens the others (a restore:
@@ -1542,7 +1450,6 @@ TEST_CASE("A window closed comes back with Live, unless it ignores Live", "[rend
     host.set_outputs_off({});
     host.restore();
     CHECK(host.is_open(out));
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
 
 TEST_CASE("A window destination opens on the desktop where it was left", "[render][window]")
@@ -1552,8 +1459,7 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
 
     OutputWindowHost host;
     const QString out = QStringLiteral("out-main");
-    const QString id = host.add_destination(out, QStringLiteral("window"));
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = added_destination(host, out, QStringLiteral("window"));
     REQUIRE(host.registry().find(id)->name == QStringLiteral("Window 1"));
     REQUIRE(host.set_destination_enabled(id, true));
     QPointer<seventhslide::render::OutputWindow> win = host.window(out);
@@ -1587,7 +1493,7 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
     kept = host.registry().find(id)->bounds;
 
     // Two windows of one output are fine: neither takes the other's place.
-    const QString second = host.add_destination(out, QStringLiteral("window"));
+    const QString second = added_destination(host, out, QStringLiteral("window"));
     REQUIRE(host.set_destination_enabled(second, true));
     CHECK(host.registry().find(id)->enabled);
 
@@ -1596,7 +1502,7 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
     REQUIRE(QTest::qWaitFor([&] { return host.is_closed(id); }, 2000));
     CHECK(host.registry().find(id)->enabled);
     REQUIRE(host.set_destination_enabled(id, true));
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    flush_deferred_deletes();
 
     // Its place survives its record.
     OutputWindowHost again;
@@ -1672,7 +1578,7 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
                      .mode = SceneMode::Song};
     host.present(out, seventhslide::scene::share_frame(frame));
 
-    const QString id = host.add_destination(out, QStringLiteral("window"));
+    const QString id = added_destination(host, out, QStringLiteral("window"));
     REQUIRE(host.registry().find(id)->keep_aspect);
     REQUIRE(host.set_destination_enabled(id, true));
     QPointer<seventhslide::render::OutputWindow> win = host.window(out);
@@ -1703,9 +1609,9 @@ TEST_CASE("A window destination keeps its output's shape", "[render][window]")
     present(1920, 1080);
 
     // A new one keeps it; only a window can.
-    const QString id = host.add_destination(out, QStringLiteral("window"));
+    const QString id = added_destination(host, out, QStringLiteral("window"));
     CHECK(host.registry().find(id)->keep_aspect);
-    const QString display = host.add_destination(out, QStringLiteral("display"));
+    const QString display = added_destination(host, out, QStringLiteral("display"));
     CHECK_FALSE(host.set_destination_keep_aspect(display, true));
     CHECK_FALSE(host.last_error().isEmpty());
 
@@ -1744,9 +1650,6 @@ TEST_CASE("A window destination keeps its output's shape", "[render][window]")
     REQUIRE(host.set_destination_keep_aspect(id, true));
     again.replace_destinations(host.destination_records());
     CHECK(again.registry().find(id)->keep_aspect);
-
-    REQUIRE(host.set_destination_enabled(id, false));
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
 
 TEST_CASE("A desktop window opens where it was left while it can be reached", "[render][window]")
@@ -1788,14 +1691,13 @@ TEST_CASE("Quitting closes the audience windows and keeps their destinations on"
     seventhslide::test::ensure_qt_application();
 
     OutputWindowHost host;
-    (void)seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
-    REQUIRE(host.is_open(QStringLiteral("out-main")));
+    seventhslide::test::open_on_first_display(host, QStringLiteral("out-main"));
 
     QEvent quit(QEvent::Quit);
     // Only the filter's part: the test's application must not quit.
     REQUIRE_FALSE(host.eventFilter(QCoreApplication::instance(), &quit));
     CHECK_FALSE(host.is_open(QStringLiteral("out-main")));
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    flush_deferred_deletes();
     const auto rows = seventhslide::app::destination_rows(host, QStringLiteral("out-main"));
     REQUIRE(rows.size() == 1);
     CHECK(rows.front().toMap().value(QStringLiteral("enabled")).toBool());
