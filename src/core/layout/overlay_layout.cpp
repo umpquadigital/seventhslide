@@ -144,6 +144,13 @@ namespace {
     return false;
 }
 
+/// How many columns ``box`` sets its words in: its paragraph's, 1 to
+/// k_max_columns.
+[[nodiscard]] int overlay_columns(const OverlayBox& box) noexcept
+{
+    return std::clamp(box.paragraph.columns, 1, k_max_columns);
+}
+
 /// ``out``'s rows, laid out at a column's width, flowed down the box's
 /// columns in turn: a column takes rows while they fit the box's height (and
 /// always one), the last takes the rest. Its height is the tallest column's.
@@ -370,11 +377,6 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
 }
 
 }  // namespace
-
-int overlay_columns(const OverlayBox& box) noexcept
-{
-    return std::clamp(box.paragraph.columns, 1, k_max_columns);
-}
 
 double overlay_column_width(const OverlayBox& box) noexcept
 {

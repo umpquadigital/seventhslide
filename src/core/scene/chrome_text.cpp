@@ -239,7 +239,7 @@ std::string format_indicator_markup(const std::vector<IndicatorItem>& items, dou
 std::map<std::string, std::string> copyright_token_values(const model::Song& song,
                                                           std::string_view ccli_licence)
 {
-    return layout::song_token_values(layout::song_template_vars(song, ccli_licence));
+    return layout::song_template_vars(song, ccli_licence);
 }
 
 namespace {

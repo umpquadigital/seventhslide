@@ -32,10 +32,6 @@ namespace seventhslide::layout {
 /// The most columns a box sets its words in.
 inline constexpr int k_max_columns = 6;
 
-/// How many columns ``box`` sets its words in: its paragraph's, 1 to
-/// k_max_columns.
-[[nodiscard]] int overlay_columns(const OverlayBox& box) noexcept;
-
 /// The width of one of ``box``'s columns: its width inside the margins, less
 /// the gaps between columns, shared out (the whole of it in one column).
 /// Rows wrap at this; a row's ``x`` is its column's left.
