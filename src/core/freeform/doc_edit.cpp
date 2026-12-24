@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <utility>
@@ -23,9 +24,7 @@ namespace seventhslide::freeform {
 std::vector<int> identity_map(int n)
 {
     std::vector<int> m(static_cast<std::size_t>(std::max(0, n)));
-    for (int i = 0; i < n; ++i) {
-        m[static_cast<std::size_t>(i)] = i;
-    }
+    std::iota(m.begin(), m.end(), 0);
     return m;
 }
 
@@ -33,15 +32,6 @@ namespace {
 
 // One past the largest number alloc_id counts out.
 constexpr int k_id_top = std::numeric_limits<int>::max();
-
-[[nodiscard]] int max_slide_count(const Document& doc) noexcept
-{
-    int n = 0;
-    for (const auto& deck : doc.decks) {
-        n = std::max(n, deck.slide_count());
-    }
-    return n;
-}
 
 void bump_next_id(Document& doc, std::string_view id)
 {
@@ -98,31 +88,15 @@ void scan_ids(Document& doc)
     return copy;
 }
 
-void make_non_decreasing(std::vector<int>& map, int slide_count)
-{
-    const int last = std::max(0, slide_count - 1);
-    int floor = 0;
-    for (int& v : map) {
-        if (v < floor) {
-            v = floor;
-        }
-        if (v > last) {
-            v = last;
-        }
-        floor = v;
-    }
-}
-
 void pad_map(Deck& deck, int cue_count)
 {
     const int last = std::max(0, deck.slide_count() - 1);
-    while (static_cast<int>(deck.line_to_slide.size()) < cue_count) {
-        deck.line_to_slide.push_back(last);
+    deck.line_to_slide.resize(static_cast<std::size_t>(cue_count), last);
+    int before = 0;
+    for (int& slide : deck.line_to_slide) {
+        slide = std::clamp(slide, before, last);
+        before = slide;
     }
-    if (static_cast<int>(deck.line_to_slide.size()) > cue_count) {
-        deck.line_to_slide.resize(static_cast<std::size_t>(std::max(0, cue_count)));
-    }
-    make_non_decreasing(deck.line_to_slide, deck.slide_count());
 }
 
 std::string alloc_id(Document& doc, char prefix)
@@ -170,9 +144,6 @@ Document make_document(std::string name, const std::vector<std::string>& output_
 
 void normalize(Document& doc)
 {
-    if (doc.next_id < 1) {
-        doc.next_id = 1;
-    }
     scan_ids(doc);
     for (auto& cue : doc.cues) {
         if (cue.id.empty()) {
@@ -194,8 +165,11 @@ void normalize(Document& doc)
         }
     }
 
-    const int n = max_slide_count(doc);
     if (!doc.line_control) {
+        int n = 0;
+        for (const auto& deck : doc.decks) {
+            n = std::max(n, deck.slide_count());
+        }
         for (auto& deck : doc.decks) {
             while (deck.slide_count() < n) {
                 deck.slides.push_back(empty_slide(doc));
@@ -239,23 +213,13 @@ std::string document_refusal(const nlohmann::json& blob)
     return limits_refusal(blob);
 }
 
-bool document_is_native(const nlohmann::json& blob)
-{
-    return blob.is_object() && !blob.empty() && document_refusal(blob).empty();
-}
-
 std::optional<Document> load_document(const nlohmann::json& blob, std::string_view name)
 {
-    if (blob.is_null() || (blob.is_object() && blob.empty())) {
-        // No document yet: an item with no decks plays nothing until the
-        // editor gives it one for the output being edited.
-        Document doc = make_document(std::string(name), {});
-        normalize(doc);
-        return doc;
-    }
-    if (!document_is_native(blob)) {
+    if (!document_refusal(blob).empty()) {
         return std::nullopt;
     }
+    // No document yet (null or {}) reads as one with no decks: it plays
+    // nothing until the editor gives it one for the output being edited.
     Document doc = Document::from_json(blob);
     if (doc.name.empty()) {
         doc.name = std::string(name);

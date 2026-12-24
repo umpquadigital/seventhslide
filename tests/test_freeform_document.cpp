@@ -34,7 +34,6 @@ using seventhslide::freeform::make_shape_object;
 using seventhslide::freeform::deck_list_rows;
 using seventhslide::freeform::delete_cue;
 using seventhslide::freeform::delete_slide;
-using seventhslide::freeform::document_is_native;
 using seventhslide::freeform::document_refusal;
 using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::insert_cue;
@@ -1425,8 +1424,6 @@ TEST_CASE("sanitize_field_name lowercases and strips illegal chars", "[freeform]
     REQUIRE(sanitize_field_name("CCLI Song Number") == "ccli_song_number");
     REQUIRE(sanitize_field_name("1abc") == "abc");
     REQUIRE(sanitize_field_name("!!!") == "");
-    REQUIRE_FALSE(document_is_native(nlohmann::json::object()));
-    REQUIRE_FALSE(document_is_native(nlohmann::json{{"decks", nlohmann::json::array()}}));
 }
 
 TEST_CASE("load_document refuses a document at another schema version", "[freeform][document]")
@@ -1439,7 +1436,6 @@ TEST_CASE("load_document refuses a document at another schema version", "[freefo
 
     auto newer = current;
     newer["schema_version"] = seventhslide::freeform::k_schema_version + 1;
-    CHECK_FALSE(document_is_native(newer));
     CHECK_FALSE(load_document(newer, "Welcome"));
     CHECK(document_refusal(newer).find("different version") != std::string::npos);
 
@@ -1685,7 +1681,7 @@ TEST_CASE("load_document parses native blobs and refuses foreign ones", "[freefo
     REQUIRE(doc);
     REQUIRE(doc->name == "Welcome");
     REQUIRE(doc->decks.size() == 2);
-    REQUIRE(document_is_native(doc->to_json()));
+    REQUIRE(document_refusal(doc->to_json()).empty());
     REQUIRE(validate(*doc).empty());
 
     for (const auto& empty : {nlohmann::json::object(), nlohmann::json()}) {

@@ -32,7 +32,6 @@ using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
 using seventhslide::db::StyleProfileRepository;
-using seventhslide::freeform::document_is_native;
 using seventhslide::freeform::make_document;
 using seventhslide::model::FreeformItem;
 using seventhslide::model::BibleVerse;
@@ -395,7 +394,6 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
 
     auto stored = repo.get_item(iid);
     REQUIRE(stored);
-    REQUIRE(document_is_native(stored->document));
     REQUIRE(stored->document == item.document);
     REQUIRE(stored->tags == std::vector<std::string>{"service"});
     REQUIRE(stored->thumb_output_id == "Main");

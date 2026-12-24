@@ -47,10 +47,6 @@ struct ListRow {
 /// Repair maps / ids / simple-mode alignment after JSON load.
 void normalize(Document& doc);
 
-/// True when ``blob`` is a Freeform document (schema + decks) at the
-/// k_schema_version this build writes. Not for ``{}``.
-[[nodiscard]] bool document_is_native(const nlohmann::json& blob);
-
 /// Why ``blob`` cannot be loaded, as a sentence for the operator; empty when
 /// it can. A null or ``{}`` blob is an item with no document yet, not a
 /// refusal. A document at any other schema_version is refused, as the
