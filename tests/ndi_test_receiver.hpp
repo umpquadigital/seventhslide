@@ -1,11 +1,10 @@
 #pragma once
 
-// A test's own NDI receiver, through the runtime the app found
-// (ndi_runtime.hpp): enough of the receive side of the NDI C ABI to find a
-// source on this machine and take its audio. Like ndi_abi.hpp it declares
-// the ABI by hand, so the tests need no SDK; the layouts were checked against
-// the SDK's headers the same way (see ndi_abi_check.cpp). And the tone a test
-// sends, on a mixer of its own.
+// A test's own NDI receiver, through the runtime the app loaded
+// (ndi_runtime.hpp): it finds a source on this machine and takes its sound and
+// pictures. And the tone a test sends, on a mixer of its own.
+
+#include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/audio_source.hpp>
@@ -22,59 +21,7 @@
 #include <string_view>
 #include <vector>
 
-#if defined(_WIN32)
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
-
 namespace seventhslide::test {
-
-namespace ndi_recv {
-
-using find_instance_t = void*;
-using recv_instance_t = void*;
-
-/// ``NDIlib_source_t``.
-struct source_t {
-    const char* p_ndi_name = nullptr;
-    const char* p_url_address = nullptr;
-};
-
-/// ``NDIlib_find_create_t``.
-struct find_create_t {
-    bool show_local_sources = true;
-    const char* p_groups = nullptr;
-    const char* p_extra_ips = nullptr;
-};
-
-/// ``NDIlib_recv_bandwidth_e``.
-inline constexpr std::int32_t k_bandwidth_audio_only = 10;
-inline constexpr std::int32_t k_bandwidth_highest = 100;
-
-/// ``NDIlib_recv_create_v3_t``.
-struct recv_create_v3_t {
-    source_t source_to_connect_to;
-    std::int32_t color_format = 100;  // NDIlib_recv_color_format_fastest
-    std::int32_t bandwidth = k_bandwidth_audio_only;
-    bool allow_video_fields = true;
-    const char* p_ndi_recv_name = nullptr;
-};
-
-/// ``NDIlib_frame_type_e``.
-inline constexpr std::int32_t k_frame_video = 1;
-inline constexpr std::int32_t k_frame_audio = 2;
-inline constexpr std::int32_t k_frame_error = 4;
-
-static_assert(sizeof(source_t) == 16);
-static_assert(sizeof(find_create_t) == 24);
-static_assert(sizeof(recv_create_v3_t) == 40);
-static_assert(offsetof(recv_create_v3_t, color_format) == 16);
-static_assert(offsetof(recv_create_v3_t, bandwidth) == 20);
-static_assert(offsetof(recv_create_v3_t, allow_video_fields) == 24);
-static_assert(offsetof(recv_create_v3_t, p_ndi_recv_name) == 32);
-
-}  // namespace ndi_recv
 
 /// A 1 kHz sine, left at half scale and right at a quarter, so the two
 /// channels can be told apart at the far end.
@@ -118,90 +65,60 @@ struct ToneEngine {
 /// pictures.
 class NdiTestReceiver {
 public:
-    NdiTestReceiver()
-    {
-        const auto path = render::ndi_runtime_path();
-        if (path.isEmpty() || render::ndi_api() == nullptr) {
-            return;
-        }
-#if defined(_WIN32)
-        lib_ = ::LoadLibraryW(reinterpret_cast<const wchar_t*>(path.utf16()));
-#else
-        lib_ = ::dlopen(path.toUtf8().constData(), RTLD_LAZY | RTLD_LOCAL);
-#endif
-        if (lib_ == nullptr) {
-            return;
-        }
-        find_create_ = resolve<decltype(find_create_)>("NDIlib_find_create_v2");
-        find_destroy_ = resolve<decltype(find_destroy_)>("NDIlib_find_destroy");
-        find_wait_ = resolve<decltype(find_wait_)>("NDIlib_find_wait_for_sources");
-        find_sources_ = resolve<decltype(find_sources_)>("NDIlib_find_get_current_sources");
-        recv_create_ = resolve<decltype(recv_create_)>("NDIlib_recv_create_v3");
-        recv_destroy_ = resolve<decltype(recv_destroy_)>("NDIlib_recv_destroy");
-        recv_capture_ = resolve<decltype(recv_capture_)>("NDIlib_recv_capture_v3");
-        recv_free_audio_ = resolve<decltype(recv_free_audio_)>("NDIlib_recv_free_audio_v3");
-        recv_free_video_ = resolve<decltype(recv_free_video_)>("NDIlib_recv_free_video_v2");
-        ready_ = find_create_ && find_destroy_ && find_wait_ && find_sources_ && recv_create_
-                 && recv_destroy_ && recv_capture_ && recv_free_audio_ && recv_free_video_;
-    }
-
+    NdiTestReceiver() = default;
     ~NdiTestReceiver()
     {
         if (recv_ != nullptr) {
-            recv_destroy_(recv_);
+            api_->recv_destroy(recv_);
         }
         if (find_ != nullptr) {
-            find_destroy_(find_);
+            api_->find_destroy(find_);
         }
-#if defined(_WIN32)
-        if (lib_ != nullptr) {
-            ::FreeLibrary(static_cast<HMODULE>(lib_));
-        }
-#else
-        if (lib_ != nullptr) {
-            ::dlclose(lib_);
-        }
-#endif
     }
 
     NdiTestReceiver(const NdiTestReceiver&) = delete;
     NdiTestReceiver& operator=(const NdiTestReceiver&) = delete;
 
-    [[nodiscard]] bool ready() const noexcept { return ready_; }
+    [[nodiscard]] bool ready() const { return api_ != nullptr && api_->receives(); }
 
     /// Find the source whose name ends "(<source_name>)" and connect to it,
-    /// for its sound alone unless ``video``. False when it does not appear
-    /// within ``timeout``.
+    /// for its sound alone unless ``video``. Runs the event loop while it
+    /// waits. False when the source does not appear within ``timeout``.
     bool connect(std::string_view source_name, std::chrono::milliseconds timeout,
                  bool video = false)
     {
-        if (!ready_) {
+        if (!ready()) {
             return false;
         }
-        const ndi_recv::find_create_t create;
-        find_ = find_create_(&create);
+        const render::ndi::find_create_t create;
+        find_ = api_->find_create_v2(&create);
         if (find_ == nullptr) {
             return false;
         }
         const std::string wanted = "(" + std::string(source_name) + ")";
-        const auto until = std::chrono::steady_clock::now() + timeout;
-        while (std::chrono::steady_clock::now() < until) {
-            find_wait_(find_, 200);
-            std::uint32_t count = 0;
-            const ndi_recv::source_t* sources = find_sources_(find_, &count);
-            for (std::uint32_t i = 0; i < count; ++i) {
-                const std::string_view name = sources[i].p_ndi_name ? sources[i].p_ndi_name : "";
-                if (name.ends_with(wanted)) {
-                    ndi_recv::recv_create_v3_t settings;
-                    settings.source_to_connect_to = sources[i];
-                    settings.bandwidth = video ? ndi_recv::k_bandwidth_highest
-                                               : ndi_recv::k_bandwidth_audio_only;
-                    recv_ = recv_create_(&settings);
-                    return recv_ != nullptr;
-                }
-            }
+        const render::ndi::source_t* source = nullptr;
+        const bool found = wait_until(
+            [&] {
+                std::uint32_t count = 0;
+                const auto* sources = api_->find_get_current_sources(find_, &count);
+                const auto* end = sources + count;
+                source = std::find_if(sources, end, [&](const render::ndi::source_t& s) {
+                    return s.p_ndi_name != nullptr
+                           && std::string_view(s.p_ndi_name).ends_with(wanted);
+                });
+                return source != end;
+            },
+            timeout);
+        if (!found) {
+            return false;
         }
-        return false;
+        render::ndi::recv_create_v3_t settings;
+        settings.source_to_connect_to = *source;
+        settings.color_format = k_color_fastest;
+        settings.bandwidth = video ? render::ndi::k_recv_bandwidth_highest : k_bandwidth_audio_only;
+        settings.allow_video_fields = true;
+        recv_ = api_->recv_create_v3(&settings);
+        return recv_ != nullptr;
     }
 
     /// What one audio frame said about itself, and its samples interleaved.
@@ -223,11 +140,11 @@ public:
         const auto until = std::chrono::steady_clock::now() + timeout;
         while (out.interleaved.size() / 2 < frames && std::chrono::steady_clock::now() < until) {
             render::ndi::audio_frame_v3_t frame;
-            const auto type = recv_capture_(recv_, nullptr, &frame, nullptr, 100);
-            if (type == ndi_recv::k_frame_error) {
+            const auto type = api_->recv_capture_v3(recv_, nullptr, &frame, nullptr, 100);
+            if (type == render::ndi::k_frame_error) {
                 break;
             }
-            if (type != ndi_recv::k_frame_audio) {
+            if (type != render::ndi::k_frame_audio) {
                 continue;
             }
             out.sample_rate = frame.sample_rate;
@@ -244,7 +161,7 @@ public:
                     out.interleaved.push_back(data[stride + static_cast<std::size_t>(i)]);
                 }
             }
-            recv_free_audio_(recv_, &frame);
+            api_->recv_free_audio_v3(recv_, &frame);
         }
         return out;
     }
@@ -270,19 +187,19 @@ public:
         while (std::chrono::steady_clock::now() < until) {
             render::ndi::video_frame_v2_t video;
             render::ndi::audio_frame_v3_t audio;
-            const auto type = recv_capture_(recv_, &video, &audio, nullptr, 10);
-            if (type == ndi_recv::k_frame_error) {
+            const auto type = api_->recv_capture_v3(recv_, &video, &audio, nullptr, 10);
+            if (type == render::ndi::k_frame_error) {
                 break;
             }
-            if (type == ndi_recv::k_frame_video) {
+            if (type == render::ndi::k_frame_video) {
                 ++out.video_frames;
                 out.width = video.xres;
                 out.height = video.yres;
                 out.frame_rate = double(video.frame_rate_N) / std::max(video.frame_rate_D, 1);
-                recv_free_video_(recv_, &video);
-            } else if (type == ndi_recv::k_frame_audio) {
+                api_->recv_free_video_v2(recv_, &video);
+            } else if (type == render::ndi::k_frame_audio) {
                 ++out.audio_frames;
-                recv_free_audio_(recv_, &audio);
+                api_->recv_free_audio_v3(recv_, &audio);
             }
             between();
         }
@@ -290,35 +207,13 @@ public:
     }
 
 private:
-    template <typename Fn>
-    Fn resolve(const char* name)
-    {
-#if defined(_WIN32)
-        // Through void(*)() first: see resolve() in src/render/ndi_runtime.cpp.
-        return reinterpret_cast<Fn>(
-            reinterpret_cast<void (*)()>(::GetProcAddress(static_cast<HMODULE>(lib_), name)));
-#else
-        return reinterpret_cast<Fn>(::dlsym(lib_, name));
-#endif
-    }
+    /// ``NDIlib_recv_color_format_fastest`` and ``NDIlib_recv_bandwidth_audio_only``.
+    static constexpr std::int32_t k_color_fastest = 100;
+    static constexpr std::int32_t k_bandwidth_audio_only = 10;
 
-    void* lib_ = nullptr;
-    bool ready_ = false;
-    ndi_recv::find_instance_t find_ = nullptr;
-    ndi_recv::recv_instance_t recv_ = nullptr;
-
-    ndi_recv::find_instance_t (*find_create_)(const ndi_recv::find_create_t*) = nullptr;
-    void (*find_destroy_)(ndi_recv::find_instance_t) = nullptr;
-    bool (*find_wait_)(ndi_recv::find_instance_t, std::uint32_t) = nullptr;
-    const ndi_recv::source_t* (*find_sources_)(ndi_recv::find_instance_t, std::uint32_t*) = nullptr;
-    ndi_recv::recv_instance_t (*recv_create_)(const ndi_recv::recv_create_v3_t*) = nullptr;
-    void (*recv_destroy_)(ndi_recv::recv_instance_t) = nullptr;
-    std::int32_t (*recv_capture_)(ndi_recv::recv_instance_t, render::ndi::video_frame_v2_t*,
-                                  render::ndi::audio_frame_v3_t*, void*, std::uint32_t) = nullptr;
-    void (*recv_free_audio_)(ndi_recv::recv_instance_t, const render::ndi::audio_frame_v3_t*) =
-        nullptr;
-    void (*recv_free_video_)(ndi_recv::recv_instance_t, const render::ndi::video_frame_v2_t*) =
-        nullptr;
+    const render::ndi::Api* api_ = render::ndi_api();
+    render::ndi::find_instance_t find_ = nullptr;
+    render::ndi::recv_instance_t recv_ = nullptr;
 };
 
 }  // namespace seventhslide::test
