@@ -333,6 +333,28 @@ TEST_CASE("A service's copy of a Freeform document does not name the item whose 
     CHECK(names.contains("00000000000000000000000000000001"));
 }
 
+TEST_CASE("A uid is a name only as 32 lower-case hex digits", "[db][sync]")
+{
+    const std::string uid = "0123456789abcdef0123456789abcdef";
+    const std::string upper = "FEDCBA9876543210FEDCBA9876543210";
+    const auto named = [](const std::string& text) {
+        return seventhslide::db::names_in("app_settings", "note", {{"value", json(text).dump()}});
+    };
+    CHECK(named("before " + uid + ", after").contains(uid));
+    CHECK_FALSE(named(upper).contains(upper));
+    CHECK_FALSE(named("0" + uid).contains(uid));
+    CHECK(seventhslide::db::is_uid(uid));
+    CHECK_FALSE(seventhslide::db::is_uid(upper));
+}
+
+TEST_CASE("A file named in a URL is owned by its whole name", "[db][sync]")
+{
+    const json style{{"background_image", "/static/theme_backgrounds/Main_Hall-2.v1.PNG"},
+                     {"note", "see /static/theme_backgrounds/zoo9.mp4?t=1 there"}};
+    CHECK(seventhslide::db::files_owned("outputs", "main", {{"data", json{{"style", style}}.dump()}})
+          == std::vector<std::string>{"theme_backgrounds/Main_Hall-2.v1.PNG", "theme_backgrounds/zoo9.mp4"});
+}
+
 TEST_CASE("Outputs are records named by their ids", "[db][sync]")
 {
     Database db = current_library();
