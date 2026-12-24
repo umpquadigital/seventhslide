@@ -26,9 +26,8 @@ message(STATUS "SeventhSlide: OpenSSL ${OPENSSL_VERSION}")
 # libmpv and FFmpeg are found by pkg-config where there is one (Linux,
 # Homebrew, MSYS2, vcpkg's pkgconf), else by their headers and libraries
 # under CMAKE_PREFIX_PATH (the usual Windows builds ship no .pc files: point
-# CMAKE_PREFIX_PATH, or SEVENTHSLIDE_MPV_ROOT / SEVENTHSLIDE_FFMPEG_ROOT, at
-# the folder holding include/ and lib/). Either way the rest of the build
-# links SeventhSlide::mpv and SeventhSlide::ffmpeg.
+# it at the folders holding include/ and lib/). Either way the rest of the
+# build links SeventhSlide::mpv and SeventhSlide::ffmpeg.
 find_package(PkgConfig QUIET)
 
 # Each name in ``libs`` as one library found under ``hint``, else a fatal
@@ -38,9 +37,8 @@ function(seventhslide_find_libraries target hint)
         find_library(SEVENTHSLIDE_${lib}_LIBRARY NAMES ${lib} lib${lib}
             HINTS "${hint}" PATH_SUFFIXES lib)
         if(NOT SEVENTHSLIDE_${lib}_LIBRARY)
-            message(FATAL_ERROR "SeventhSlide: library ${lib} not found. Set "
-                "CMAKE_PREFIX_PATH (or the dependency's SEVENTHSLIDE_*_ROOT) to "
-                "the folder that holds its include/ and lib/.")
+            message(FATAL_ERROR "SeventhSlide: library ${lib} not found. Add "
+                "the folder that holds its include/ and lib/ to CMAKE_PREFIX_PATH.")
         endif()
         target_link_libraries(${target} INTERFACE "${SEVENTHSLIDE_${lib}_LIBRARY}")
     endforeach()
@@ -103,8 +101,8 @@ function(seventhslide_mpv_msvc_library out hint)
         return()
     endif()
     message(FATAL_ERROR "SeventhSlide: no import library for libmpv under ${hint}: "
-        "no mpv.lib, no mpv.def to make one from, no libmpv.dll.a. Set "
-        "SEVENTHSLIDE_MPV_ROOT to the unpacked mpv-dev archive.")
+        "no mpv.lib, no mpv.def to make one from, no libmpv.dll.a. Add "
+        "the unpacked mpv-dev archive to CMAKE_PREFIX_PATH.")
 endfunction()
 
 # libmpv is required for video. Install mpv-devel / libmpv-dev; on Windows
@@ -127,23 +125,17 @@ if(MPV_FOUND)
     target_link_libraries(seventhslide_mpv INTERFACE PkgConfig::MPV)
     message(STATUS "SeventhSlide: libmpv ${MPV_VERSION}")
 else()
-    set(SEVENTHSLIDE_MPV_ROOT "" CACHE PATH "Folder holding libmpv's include/ and lib/")
-    find_path(SEVENTHSLIDE_MPV_INCLUDE_DIR NAMES mpv/client.h
-        HINTS "${SEVENTHSLIDE_MPV_ROOT}" PATH_SUFFIXES include)
+    find_path(SEVENTHSLIDE_MPV_INCLUDE_DIR NAMES mpv/client.h)
     if(NOT SEVENTHSLIDE_MPV_INCLUDE_DIR)
         message(FATAL_ERROR "SeventhSlide: libmpv not found (no pkg-config 'mpv', "
-            "no mpv/client.h). Install mpv-devel / libmpv-dev, or set "
-            "SEVENTHSLIDE_MPV_ROOT.")
+            "no mpv/client.h). Install mpv-devel / libmpv-dev, or add its "
+            "folder to CMAKE_PREFIX_PATH.")
     endif()
     target_include_directories(seventhslide_mpv SYSTEM INTERFACE "${SEVENTHSLIDE_MPV_INCLUDE_DIR}")
-    # Where the library is: the root given, else the folder above include/.
-    # The mpv-dev archives keep it there rather than in lib/, which a
-    # CMAKE_PREFIX_PATH search alone does not look in.
-    if(SEVENTHSLIDE_MPV_ROOT)
-        set(_ss_mpv_hint "${SEVENTHSLIDE_MPV_ROOT}")
-    else()
-        get_filename_component(_ss_mpv_hint "${SEVENTHSLIDE_MPV_INCLUDE_DIR}" DIRECTORY)
-    endif()
+    # The library is in the folder above include/, or its lib/. The mpv-dev
+    # archives keep it in the folder itself, which a CMAKE_PREFIX_PATH search
+    # alone does not look in.
+    get_filename_component(_ss_mpv_hint "${SEVENTHSLIDE_MPV_INCLUDE_DIR}" DIRECTORY)
     if(MSVC)
         seventhslide_mpv_msvc_library(_ss_mpv_lib "${_ss_mpv_hint}")
         target_link_libraries(seventhslide_mpv INTERFACE "${_ss_mpv_lib}")
@@ -175,18 +167,17 @@ if(FFMPEG_FOUND)
     target_link_libraries(seventhslide_ffmpeg INTERFACE PkgConfig::FFMPEG)
     message(STATUS "SeventhSlide: FFmpeg libavcodec ${FFMPEG_libavcodec_VERSION}")
 else()
-    set(SEVENTHSLIDE_FFMPEG_ROOT "" CACHE PATH "Folder holding FFmpeg's include/ and lib/")
     # libavcodec/version_major.h is new in FFmpeg 5.1, so finding it is the
     # floor's check here (pkg-config checks each library's version itself).
-    find_path(SEVENTHSLIDE_FFMPEG_INCLUDE_DIR NAMES libavcodec/version_major.h
-        HINTS "${SEVENTHSLIDE_FFMPEG_ROOT}" PATH_SUFFIXES include)
+    find_path(SEVENTHSLIDE_FFMPEG_INCLUDE_DIR NAMES libavcodec/version_major.h)
     if(NOT SEVENTHSLIDE_FFMPEG_INCLUDE_DIR)
         message(FATAL_ERROR "SeventhSlide: FFmpeg 5.1 or later not found (no "
             "pkg-config, no libavcodec/version_major.h). Install the FFmpeg "
-            "development files, or set SEVENTHSLIDE_FFMPEG_ROOT.")
+            "development files, or add their folder to CMAKE_PREFIX_PATH.")
     endif()
     target_include_directories(seventhslide_ffmpeg SYSTEM INTERFACE "${SEVENTHSLIDE_FFMPEG_INCLUDE_DIR}")
-    seventhslide_find_libraries(seventhslide_ffmpeg "${SEVENTHSLIDE_FFMPEG_ROOT}"
+    get_filename_component(_ss_ffmpeg_hint "${SEVENTHSLIDE_FFMPEG_INCLUDE_DIR}" DIRECTORY)
+    seventhslide_find_libraries(seventhslide_ffmpeg "${_ss_ffmpeg_hint}"
         avdevice avformat avcodec avutil swresample swscale)
     message(STATUS "SeventhSlide: FFmpeg from ${SEVENTHSLIDE_FFMPEG_INCLUDE_DIR}")
 endif()
