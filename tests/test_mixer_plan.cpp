@@ -10,13 +10,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "mixer_test_helpers.hpp"
 #include "test_wait.hpp"
 
-#include <seventhslide/audio/audio_source.hpp>
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/media/audio_levels.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -36,83 +35,15 @@ namespace media = seventhslide::media;
 using audio::k_block_frames;
 using audio::k_channels;
 using Catch::Approx;
+using seventhslide::test::all_are;
+using seventhslide::test::fade_out;
+using seventhslide::test::k_block_samples;
+using seventhslide::test::mix_block;
+using seventhslide::test::TestSink;
+using seventhslide::test::TestSource;
 using seventhslide::test::wait_until;
 
 namespace {
-
-constexpr std::size_t k_block_samples = k_block_frames * k_channels;
-
-/// Writes a constant frame and counts its reads. ``gone`` marks it removed,
-/// so a read after that counts as late; ``gate`` holds a read until opened.
-class TestSource final : public audio::AudioSource {
-public:
-    TestSource(float left, float right) : left_(left), right_(right) {}
-    void read(float* out, std::size_t frames) override
-    {
-        if (gone.load()) {
-            ++late_reads;
-        }
-        if (gate != nullptr) {
-            gate->inside = true;
-            while (!gate->open.load()) {
-                std::this_thread::yield();
-            }
-        }
-        ++reads;
-        for (std::size_t f = 0; f < frames; ++f) {
-            out[f * k_channels] = left_;
-            out[f * k_channels + 1] = right_;
-        }
-    }
-    struct Gate {
-        std::atomic<bool> inside{false};
-        std::atomic<bool> open{false};
-    };
-    Gate* gate = nullptr;
-    std::atomic<int> reads{0};
-    std::atomic<bool> gone{false};
-    std::atomic<int> late_reads{0};
-
-private:
-    float left_;
-    float right_;
-};
-
-/// Keeps the last block an output sends it, and counts them.
-class TestSink final : public audio::OutputAudioSink {
-public:
-    void push(const float* frames, std::size_t count) override
-    {
-        if (gone.load()) {
-            ++late_pushes;
-        }
-        last.assign(frames, frames + count * k_channels);
-        ++pushes;
-    }
-    std::vector<float> last;
-    std::atomic<int> pushes{0};
-    std::atomic<bool> gone{false};
-    std::atomic<int> late_pushes{0};
-};
-
-/// One block through the mixer; the Listen mix.
-std::vector<float> mix_block(audio::Mixer& mixer)
-{
-    std::vector<float> listen(k_block_samples, 0.0f);
-    mixer.process(listen.data(), k_block_frames);
-    return listen;
-}
-
-/// How much of a removed source's last block is left at frame ``f``.
-float fade(std::size_t f)
-{
-    return 1.0f - static_cast<float>(f + 1) / static_cast<float>(k_block_frames);
-}
-
-bool all_are(const std::vector<float>& frames, float value)
-{
-    return !frames.empty() && std::ranges::all_of(frames, [value](float v) { return v == value; });
-}
 
 /// Every frame of ``frames`` is ``steady`` plus ``fading`` faded out.
 void require_fading(const std::vector<float>& frames, float steady, float fading)
@@ -120,8 +51,8 @@ void require_fading(const std::vector<float>& frames, float steady, float fading
     REQUIRE(frames.size() == k_block_samples);
     for (std::size_t f = 0; f < k_block_frames; ++f) {
         CAPTURE(f);
-        REQUIRE(frames[f * k_channels] == Approx(steady + fading * fade(f)).margin(1e-6));
-        REQUIRE(frames[f * k_channels + 1] == Approx(steady + fading * fade(f)).margin(1e-6));
+        REQUIRE(frames[f * k_channels] == Approx(steady + fading * fade_out(f)).margin(1e-6));
+        REQUIRE(frames[f * k_channels + 1] == Approx(steady + fading * fade_out(f)).margin(1e-6));
     }
 }
 
