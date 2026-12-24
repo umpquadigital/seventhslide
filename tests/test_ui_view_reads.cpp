@@ -221,8 +221,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(ids.front().toLongLong() == item);
     }
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A media file on its way says so where it is listed", "[ui][media][sync]")
@@ -270,8 +269,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return marks().isEmpty(); }, 5000));
     CHECK(marks().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The controller says what live needs that is still on its way", "[ui][media][sync]")
@@ -332,8 +330,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     facade.media()->set_arrivals({});
     REQUIRE(wait_until([&] { return notes().empty(); }, 5000));
     CHECK(notes().empty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
@@ -366,8 +363,7 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
     // An unknown type reads as a display.
     CHECK(label("smoke-signal") == QStringLiteral("Display"));
     CHECK(icon("smoke-signal") == QStringLiteral("display"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "[ui][settings][fonts]")
@@ -604,8 +600,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
     REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
     QTest::qWait(50);
     CHECK(visible_text_under(bar, QStringLiteral("1 font missing")) != nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings confirms name the library or profile they remove", "[ui][settings]")
@@ -645,8 +640,7 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
     REQUIRE(del.count() == 1);
     CHECK(del.front().front().toString()
           == QStringLiteral("Permanently delete the profile “Youth Vespers”?"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings deletes a library's folder only once its name is typed", "[ui][settings]")
@@ -698,8 +692,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
     CHECK_FALSE(std::filesystem::exists(data / "libraries" / "youth"));
     CHECK(state->property("selectedLibraryId").toString() == facade.libraries()->activeLibraryId());
     CHECK_FALSE(state->property("deleteFolder").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][settings]")
@@ -740,8 +733,7 @@ TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][set
           == QStringLiteral("Dropbox"));
     CHECK(state->property("selectedLibraryId").toString()
           == rows.at(2).toMap().value(QStringLiteral("id")).toString());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][controller]")
@@ -770,8 +762,7 @@ TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][con
     CHECK_FALSE(call(controller, "navigatePrev").toBool());
     // Every press counts as the operator's, refused or not.
     CHECK(interacted.count() == 5);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The controller shows audio as its transport alone", "[ui][controller][audio]")
@@ -817,8 +808,7 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
     CHECK(visible_text_under(content, QStringLiteral("Next")) == nullptr);
     CHECK(visible_text_under(content, QStringLiteral("Line")) == nullptr);
     CHECK(visible_text_under(content, QStringLiteral("No live items.")) == nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
@@ -908,8 +898,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     // Played, the bar follows the clock.
     REQUIRE(facade.library_show().program()->mediaPlay());
     REQUIRE(QTest::qWaitFor([&] { return value() > back + 0.2; }, 5000));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Stack settings list every content type a stack can default for", "[ui][settings][audio]")
@@ -1196,8 +1185,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(facade.library_show().rundown()->serviceId() == lib.service);
     CHECK_FALSE(dialog->property("open").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings: General keeps a service's title, date, time and tags on Save",
@@ -1292,8 +1280,7 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     call(settings, "save");
     CHECK(stored().service_at.empty());
     CHECK(stored().tags == std::vector<std::string>{"Holy Week"});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings: General keeps a time written as the locale writes it",
@@ -1343,8 +1330,7 @@ TEST_CASE("Service Settings: General keeps a time written as the locale writes i
     CHECK(settings->property("errorText").toString().isEmpty());
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(stored().service_at == "2026-04-03T20:15:00");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 namespace {
@@ -1485,8 +1471,7 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     }
     CHECK(general->property("draftDate").toString().isEmpty());
     CHECK_FALSE(general->property("dateTyped").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings: Themes sets the service's audio fades on each output, each empty for "
@@ -1567,8 +1552,7 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     call(settings, "save");
     CHECK(stored().empty());
     CHECK(main_fades().fade_out_ms == 0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings: one output's audio fades leave another's, ask before they are lost, "
@@ -1635,8 +1619,7 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(facade.service_repo()->get_service(lib.service)->audio_fades
           == nlohmann::json{{main_id, {{"fade_in_ms", 500}}}, {stage_id, {{"overlap_ms", 700}}}});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Service Settings makes its Themes and Export pages the first time they
@@ -1690,8 +1673,7 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
           == QStringLiteral("Unknown"));
     CHECK(call(editor, "themeKnown", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
               .toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A slot left on Output Default shows its own screen's default, for each kind
@@ -1740,8 +1722,7 @@ TEST_CASE("Service Settings shows each output's own themes in the slots left on 
         stage_song = stage_song || (output == stage && own == dawn);
     }
     CHECK(stage_song);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and empties to the "
@@ -1821,8 +1802,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     call(dialog, "setFade", QStringLiteral("fade_out_ms"), QStringLiteral("250"));
     REQUIRE(wait_until([&] { return text_of(fade_out) == QStringLiteral("0.25 s"); }, 5000));
     CHECK(text_of(fade_out) == QStringLiteral("0.25 s"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
@@ -1884,8 +1864,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
           == "Walk in" + extension);
     CHECK(facade.media_repo()->audio_fades(filename)
           == nlohmann::json{{"fade_in_ms", 800}, {"on_play_pause", false}});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Services: Settings opens Service Settings on the service picked; Delete asks first",
@@ -1934,8 +1913,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     call(state, "performDelete", id);
     CHECK_FALSE(facade.service_repo()->get_service(lib.other_service));
     CHECK(state->property("selectedId").toLongLong() == lib.service);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the service", "[ui][services]")
@@ -1996,8 +1974,7 @@ TEST_CASE("Service panel: ⋯ opens the service's settings, and closes the servi
     // The menu closed, and ⋯ is off with no service open.
     CHECK(visible_text_under(overlay, QStringLiteral("Close service")) == nullptr);
     CHECK_FALSE(more->isEnabled());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service panel: Edit is a menu of the item and its stack, once there are two stacks",
@@ -2264,8 +2241,7 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
     CHECK(state->property("kind").toString() == QStringLiteral("images"));
     CHECK(state->property("serviceId").toLongLong() == lib.other_service);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Services: New makes a service and opens its settings, the cursor in its title",
@@ -2307,8 +2283,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     }
     call(settings, "save");
     CHECK(facade.service_repo()->get_service(id)->name == "Vespers");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Services: New on a library that takes no change says why, once", "[ui][services]")
@@ -2422,8 +2397,7 @@ TEST_CASE("Settings > Stacks keeps a name being typed when the list changes unde
         }
     }
     CHECK(name == QStringLiteral("Kids"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][settings]")
@@ -2461,8 +2435,7 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
     CHECK_FALSE(item(QStringLiteral("main"), "bible").contains(QStringLiteral("detail")));
     call(state, "toggleReceives", QStringLiteral("main"), QStringLiteral("song"));
     CHECK(on("song") == QStringLiteral("main"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][settings]")
@@ -2494,8 +2467,7 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     auto* outputSheet = qobject_cast<QQuickItem*>(output);
     REQUIRE(sheet->parentItem() == outputSheet->parentItem());
     CHECK(outputSheet->z() > sheet->z());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][settings]")
@@ -2552,8 +2524,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
         [&] { return panel->property("shownName").toString() == QStringLiteral("Stage 2"); }, 5000));
     CHECK(panel->property("shownName").toString() == QStringLiteral("Stage 2"));
     CHECK_FALSE(up->isEnabled());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Outputs switches an output off, and the main page drops its card", "[ui][settings]")
@@ -2647,8 +2618,7 @@ TEST_CASE("Settings > Bibles follows the translations as they come and go", "[ui
         5000));
     CHECK(visible_text_under(sheet, QStringLiteral("Sample Bible")) == nullptr);
     CHECK(visible_text_under(sheet, QStringLiteral("No Bibles imported")) != nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui][settings]")
@@ -2695,8 +2665,7 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     REQUIRE(rows.size() == 1);
     CHECK_FALSE(rows.front()->property("on").toBool());
     CHECK(facade.bibles()->enabledBibles()->rowCount() == 0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings]")
@@ -2821,8 +2790,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
         5000));
     CHECK(state->property("shownBible").isNull());
     CHECK(visible_text_under(sheet, QStringLiteral("No matches")) != nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Remote & API shows the web remote's address and its QR code once running",
@@ -2862,8 +2830,7 @@ TEST_CASE("Settings > Remote & API shows the web remote's address and its QR cod
         }
     }
     CHECK(drawn);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings > Remote & API keeps the web remote to the API, and makes and revokes tokens",
@@ -3085,8 +3052,7 @@ TEST_CASE("Every content type is named and drawn from the one table", "[ui]")
         CHECK(icon_url(item.value(QStringLiteral("key")).toString())
               == icon_url(item.value(QStringLiteral("icon")).toString()));
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Deleting rows, or pinning them to a stack, is one command for all of them:
@@ -3129,6 +3095,5 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     REQUIRE(QMetaObject::invokeMethod(panel, "toolDeleteItem"));
     CHECK(reloads.size() == 1);
     CHECK(facade.library_show().rundown()->items()->rowCount() == 1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

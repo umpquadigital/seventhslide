@@ -74,6 +74,5 @@ TEST_CASE("The operator window's panels work the show shown, and come back to th
     CHECK(show_of(controller) == library);
     CHECK(service->property("servicesHere").toBool());
     CHECK(visible_text_under(outputs_item, QStringLiteral("Lobby")) == nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

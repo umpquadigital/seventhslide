@@ -838,8 +838,7 @@ TEST_CASE("Tab reaches each switch of Settings, and each has a name", "[ui][keyb
         switches.remove(window->activeFocusItem());
     }
     CHECK(switches.isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Tab comes to a list once, and the keys move between its rows and their switches", "[ui][keyboard][rows]")
@@ -1146,8 +1145,7 @@ TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name",
             }
         }
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The operator window's keys work the live output whatever was clicked last", "[ui][keyboard][shortcuts]")
@@ -1273,6 +1271,5 @@ TEST_CASE("The operator window's keys work the live output whatever was clicked 
     live_keys_only();
     CHECK(presses.count() == 1);
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

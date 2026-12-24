@@ -195,8 +195,7 @@ TEST_CASE("An output's General tab switches each content type on and off",
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK(disabled().empty());
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edit][general][audio]")
@@ -230,8 +229,7 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
           == QStringLiteral("0.5 s"));
     CHECK(tab.on_row("Fades apply to play/pause", "ToggleSwitch")->property("checked").toBool());
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
@@ -324,8 +322,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.fields_show() == QStringLiteral("1280x720"));
     CHECK(tab.field("text") == QStringLiteral("720p 16:9"));
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // One rule for every editor's error: it shows in the footer until an edit
@@ -362,8 +359,7 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     CHECK(error().isEmpty());
     CHECK(shell->property("errorText").toString().isEmpty());
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // General's Save is there only while a change to it is not saved yet.
@@ -385,8 +381,7 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     tab.type_size(0, width);
     CHECK_FALSE(can_save());
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Ctrl+S (Command+S on macOS) is General's Save: with a change, typed in a
@@ -443,8 +438,7 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
         CHECK(saves.isEmpty());
         CHECK(is_open());
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Each theme library's page in the output window has its own content's icon",

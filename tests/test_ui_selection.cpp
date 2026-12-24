@@ -103,8 +103,7 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
     click(w, centre_of(row_of(list, 0)));
     drag(w, below_rows(list), centre_of(row_of(list, 3)), k_ctrl);
     CHECK(selected() == ids({s[0], s[3]}));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
@@ -153,8 +152,7 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == std::vector{18, 19, 20});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting items in the service", "[ui][selection]")
@@ -196,8 +194,7 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == ids({it[2], it[3]}));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
@@ -279,8 +276,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
         drag(w, corner + QPoint(0, 30), corner);
         CHECK(files() == QStringList{"d.png"});
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The icon view makes the tiles it shows, not one per file. A tile dragged
@@ -363,8 +359,7 @@ TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][s
     // The folder, and the files but the one moved into it.
     REQUIRE(grid->property("count").toInt() == count);
     CHECK(grid->property("currentIndex").toInt() == -1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
@@ -404,8 +399,7 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
     CHECK(selected() == ids({items[0], items[1]}));
     CHECK(browser->property("selectedItemId").toLongLong() == items[1]);
     CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Rows of the rundown move by dragging; a selected group moves together.
@@ -445,6 +439,5 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     click(w, centre_of(row_of(list, 1)), k_ctrl);
     drag(w, centre_of(row_of(list, 1)), lower_half(row_of(list, 3)));
     CHECK(order() == std::vector{it[0], it[3], it[1], it[2]});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

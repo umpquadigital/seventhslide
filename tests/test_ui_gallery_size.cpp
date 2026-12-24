@@ -350,8 +350,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
         }
     }
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
@@ -388,8 +387,7 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
     }
     CHECK(live_edges == 1);
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery]")
@@ -448,6 +446,5 @@ TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery
         CHECK(inside.lightness() > 200);
     }
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

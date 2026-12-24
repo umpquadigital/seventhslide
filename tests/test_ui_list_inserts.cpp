@@ -243,8 +243,7 @@ TEST_CASE("A file that comes into the Audio list above the rows showing leaves n
         facade.refresh_library();
         REQUIRE(row_text(*model, index, "name") == QString::fromStdString(title));
     });
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A song that comes into the Songs list above the rows showing leaves no gap",
@@ -301,8 +300,7 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
             },
             0);
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A media row dragged to another place in its scrolled list moves there, and the list "
@@ -421,6 +419,5 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     REQUIRE(showing != nullptr);
     CHECK(showing->y() - list->property("contentY").toReal() == showing_at);
     check_rows_close_up(list, *model);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
