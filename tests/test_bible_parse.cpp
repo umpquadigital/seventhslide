@@ -26,16 +26,12 @@ using seventhslide::parse::resolve_bible_book;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("bibles");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 void require_bible_matches_golden(const std::string& stem)
 {
-    const auto dir = fixtures_dir();
+    const auto dir = fixtures_dir("bibles");
     const auto xml = dir / (stem + ".xml");
     const auto golden = dir / (stem + ".expected.json");
     REQUIRE(std::filesystem::exists(xml));
@@ -164,7 +160,7 @@ TEST_CASE("parse_bible_file unsupported root yields empty verses", "[parse][bibl
 
 TEST_CASE("parse_bible_file rejects DOCTYPE", "[parse][bible]")
 {
-    const auto xml = fixtures_dir() / "doctype_rejected.xml";
+    const auto xml = fixtures_dir("bibles") / "doctype_rejected.xml";
     REQUIRE(std::filesystem::exists(xml));
     REQUIRE_THROWS_AS(parse_bible_file(xml), BibleXmlError);
 }
@@ -193,7 +189,7 @@ TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
 TEST_CASE("parse_bible_file missing file throws", "[parse][bible]")
 {
     REQUIRE_THROWS_AS(
-        parse_bible_file(fixtures_dir() / "no_such_bible.xml"), BibleXmlError);
+        parse_bible_file(fixtures_dir("bibles") / "no_such_bible.xml"), BibleXmlError);
 }
 
 TEST_CASE("A Bible file that cannot be read is reported in words for people", "[parse][bible]")
@@ -209,7 +205,7 @@ TEST_CASE("A Bible file that cannot be read is reported in words for people", "[
         FAIL("no error");
         return std::string();
     };
-    const auto refused = words_for(fixtures_dir() / "doctype_rejected.xml");
+    const auto refused = words_for(fixtures_dir("bibles") / "doctype_rejected.xml");
     CHECK(refused == "This file is not a Bible SeventhSlide can read.");
     CHECK(refused.find("XML") == std::string::npos);
 
@@ -219,12 +215,12 @@ TEST_CASE("A Bible file that cannot be read is reported in words for people", "[
         out << "<bible><b n=";
     }
     CHECK(words_for(tmp.path / "damaged.xml") == "This file is not a Bible SeventhSlide can read.");
-    CHECK(words_for(fixtures_dir() / "no_such_bible.xml") == "SeventhSlide could not open that file.");
+    CHECK(words_for(fixtures_dir("bibles") / "no_such_bible.xml") == "SeventhSlide could not open that file.");
 }
 
 TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
 {
-    const auto golden = load_json(fixtures_dir() / "references.expected.json");
+    const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
     const auto books = golden.at("books").get<std::vector<std::string>>();
 
     REQUIRE(resolve_bible_book(books, "rom") == "Romans");
@@ -240,7 +236,7 @@ TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
 
 TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
 {
-    const auto golden = load_json(fixtures_dir() / "references.expected.json");
+    const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
     const auto books = golden.at("books").get<std::vector<std::string>>();
 
     using seventhslide::parse::suggest_bible_books;
@@ -372,7 +368,7 @@ TEST_CASE("parse_bible_reference refuses numbers too large for an int", "[parse]
 
 TEST_CASE("parse_bible_reference matches the golden fixture", "[parse][bible]")
 {
-    const auto golden = load_json(fixtures_dir() / "references.expected.json");
+    const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
     const auto books = golden.at("books").get<std::vector<std::string>>();
 
     for (const auto& c : golden.at("cases")) {

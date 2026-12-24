@@ -16,8 +16,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
-#include <fstream>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -38,11 +36,7 @@ using seventhslide::build::compute_song_layout;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("layout");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::len_measure;
 using seventhslide::test::load_json;
 using seventhslide::test::run_len;
@@ -82,7 +76,7 @@ LayoutLine meta_line(const json& m)
 
 TEST_CASE("wrap_word_runs and wrap_marked_text match the golden fixture", "[layout][even]")
 {
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
 
     const auto& gr = doc.at("greedy_runs");
     std::string text;
@@ -110,7 +104,7 @@ TEST_CASE("wrap_word_runs and wrap_marked_text match the golden fixture", "[layo
 
 TEST_CASE("min_even / topheavy widths match the golden fixture", "[layout][even]")
 {
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     for (const auto& c : doc.at("widths")) {
         INFO(c.at("plain").get<std::string>());
         const auto plain = c.at("plain").get<std::string>();
@@ -125,7 +119,7 @@ TEST_CASE("min_even / topheavy widths match the golden fixture", "[layout][even]
 
 TEST_CASE("search_even_target matches the golden fixture", "[layout][even]")
 {
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     const auto& s = doc.at("search");
     auto h = [](double t) { return 50.0 + (20.0 - t) * 5.0; };
     REQUIRE(search_even_target(
@@ -144,7 +138,7 @@ TEST_CASE("search_even_target matches the golden fixture", "[layout][even]")
 
 TEST_CASE("even_one_slide matches the golden fixture", "[layout][even]")
 {
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     for (const auto& c : doc.at("even_one")) {
         INFO(c.at("name").get<std::string>());
         std::vector<LayoutLine> lines;
@@ -171,7 +165,7 @@ TEST_CASE("even_one_slide matches the golden fixture", "[layout][even]")
 
 TEST_CASE("even_slide_lines matches the golden fixture", "[layout][even]")
 {
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     const auto& c = doc.at("even_slides");
     LayoutResult result;
     for (const auto& t : c.at("input")) {
@@ -208,7 +202,7 @@ TEST_CASE("balance_strength_from_percent and strength scale", "[layout][even]")
     REQUIRE(balance_strength_from_percent(150) == Catch::Approx(1.0));
     REQUIRE(balance_strength_from_percent(-10) == Catch::Approx(0.0));
 
-    const auto doc = load_json(fixtures_dir() / "even_wrap.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
     for (const auto& c : doc.at("strength_scale")) {
         const double box_w = c.at("box_w").get<double>();
         const double target = c.at("target").get<double>();

@@ -16,8 +16,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 using seventhslide::layout::ApproxTextMeasurer;
@@ -27,27 +25,19 @@ using seventhslide::layout::SlideGrouper;
 using seventhslide::layout::build_line_to_slide;
 using seventhslide::build::compute_song_layout;
 using seventhslide::test::resolved_from_flat;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
+using seventhslide::test::require_slide_groups;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("layout");
-}
-
 using seventhslide::test::LenTextMeasurer;
-
-void require_groups_match(const nlohmann::json& exp, const auto& groups)
-{
-    seventhslide::test::require_slide_groups(exp, groups);
-}
 
 }  // namespace
 
 TEST_CASE("SlideGrouper matches the golden packing fixture", "[layout][grouper]")
 {
-    const auto doc = load_json(fixtures_dir() / "slide_grouper.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "slide_grouper.expected.json");
     for (const auto& case_j : doc) {
         INFO(case_j.at("name").get<std::string>());
         SlideGrouper g(
@@ -63,7 +53,7 @@ TEST_CASE("SlideGrouper matches the golden packing fixture", "[layout][grouper]"
                 line.at("verse").get<int>());
         }
         g.flush_buffer();
-        require_groups_match(case_j.at("groups"), g.take_groups());
+        require_slide_groups(case_j.at("groups"), g.take_groups());
     }
 }
 
@@ -146,7 +136,7 @@ TEST_CASE("build_line_to_slide uses last group containing line", "[layout][group
 
 TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
 {
-    const auto doc = load_json(fixtures_dir() / "song_layout.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "song_layout.expected.json");
     LenTextMeasurer measurer;
 
     for (const auto& case_j : doc) {
@@ -188,7 +178,7 @@ TEST_CASE("compute_song_layout matches the golden fixture", "[layout][grouper]")
         REQUIRE(texts == exp.at("all_lines").get<std::vector<std::string>>());
         REQUIRE(verse_indices == exp.at("verse_indices").get<std::vector<int>>());
         REQUIRE(labels == exp.at("line_labels").get<std::vector<std::string>>());
-        require_groups_match(exp.at("groups"), result.groups);
+        require_slide_groups(exp.at("groups"), result.groups);
         REQUIRE(result.line_to_slide.size() == result.lines.size());
     }
 }

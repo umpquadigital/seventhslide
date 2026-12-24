@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "fixture_files.hpp"
-
 #include "freeform_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -15,8 +13,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <set>
 #include <string>
@@ -28,6 +24,7 @@ using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::test::add_object;
+using seventhslide::test::load_doc;
 using seventhslide::freeform::compile;
 using seventhslide::freeform::insert_cue;
 using seventhslide::freeform::insert_slide;
@@ -36,7 +33,6 @@ using seventhslide::freeform::make_clock_object;
 using seventhslide::freeform::make_indicator_object;
 using seventhslide::freeform::make_text_object;
 using seventhslide::freeform::move_span_end;
-using seventhslide::freeform::normalize;
 using seventhslide::freeform::rename_cue;
 using seventhslide::freeform::set_cue_verse;
 using seventhslide::freeform::set_line_control;
@@ -50,22 +46,6 @@ using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 
 namespace {
-
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("freeform");
-}
-
-Document load_doc(const char* file)
-{
-    std::ifstream in(fixtures_dir() / file);
-    REQUIRE(in);
-    nlohmann::json j;
-    in >> j;
-    auto doc = Document::from_json(j);
-    normalize(doc);
-    return doc;
-}
 
 Object text_object(std::string text)
 {

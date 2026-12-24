@@ -21,8 +21,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <utility>
@@ -45,6 +43,7 @@ using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 namespace th = seventhslide::test;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 using seventhslide::test::element_text;
 
@@ -1102,11 +1101,7 @@ TEST_CASE("build_scene_frame wraps long bible slide text", "[scene][wrap]")
 TEST_CASE("build_scene_frame freeform objects and overlay", "[scene][freeform]")
 {
     ApproxTextMeasurer measurer;
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "simple_two_outputs.json");
-    REQUIRE(in);
-    json j;
-    in >> j;
+    const auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
 
     OutputConfig main;
     main.name = "Main";

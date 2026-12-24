@@ -9,8 +9,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 using seventhslide::layout::FontStyle;
@@ -23,21 +21,13 @@ using seventhslide::build::compute_song_layout;
 using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::title_slide_mode_active;
 using seventhslide::model::OutputConfig;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
+using seventhslide::test::require_slide_groups;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("layout");
-}
-
 using seventhslide::test::LenTextMeasurer;
-
-void require_groups(const nlohmann::json& exp, const std::vector<SlideGroup>& groups)
-{
-    seventhslide::test::require_slide_groups(exp, groups);
-}
 
 }  // namespace
 
@@ -64,7 +54,7 @@ TEST_CASE("title slide policy helpers", "[layout][title]")
 
 TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
 {
-    const auto doc = load_json(fixtures_dir() / "title_slides.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "title_slides.expected.json");
     for (const auto& c : doc) {
         const auto id = c.at("id").get<std::string>();
         INFO(id);
@@ -90,7 +80,7 @@ TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
             result.groups.push_back(std::move(sg));
         }
         apply_title_upcoming(result);
-        require_groups(c.at("result_groups"), result.groups);
+        require_slide_groups(c.at("result_groups"), result.groups);
     }
 }
 

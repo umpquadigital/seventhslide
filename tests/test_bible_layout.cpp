@@ -10,8 +10,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,11 +33,7 @@ namespace {
 
 using seventhslide::test::LenTextMeasurer;
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("layout");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 ResolvedTheme theme_from_geom(const json& g, bool show_nums = false)
@@ -92,7 +86,7 @@ std::vector<std::string> slide_texts(const BibleOutputSlides& built)
 
 TEST_CASE("chunk_bible_verse matches the golden fixture", "[layout][bible]")
 {
-    const auto doc = load_json(fixtures_dir() / "bible_chunk.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
     LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("chunk_verse")) {
@@ -113,7 +107,7 @@ TEST_CASE("chunk_bible_verse matches the golden fixture", "[layout][bible]")
 
 TEST_CASE("build_bible_slides_for_output matches the golden fixture", "[layout][bible]")
 {
-    const auto doc = load_json(fixtures_dir() / "bible_chunk.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
     LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("build_slides")) {
@@ -134,7 +128,7 @@ TEST_CASE("build_bible_slides_for_output matches the golden fixture", "[layout][
 
 TEST_CASE("plan_bible_chunks matches the golden fixture", "[layout][bible]")
 {
-    const auto doc = load_json(fixtures_dir() / "bible_chunk.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "bible_chunk.expected.json");
     LenTextMeasurer measurer;
 
     for (const auto& c : doc.at("plan")) {
