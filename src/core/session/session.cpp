@@ -404,19 +404,6 @@ StackRuntime& landed_on(Stack& stack, StackSide side)
 
 } // namespace
 
-void Session::after_send_to(Stack& stack, StackSide side, bool from_library)
-{
-    focused_stack_id_ = stack.id();
-    if (side == StackSide::Preview) {
-        arrive_cued(landed_on(stack, side));
-        lift_preview_blank(stack.id());
-        return;
-    }
-    if (from_library) {
-        drop_service_row(stack.id());
-    }
-}
-
 void Session::arrive_cued(StackRuntime& preview)
 {
     preview.set_media_playing(false);
@@ -447,48 +434,51 @@ void Session::drop_service_row(std::string_view stack_id)
     }
 }
 
-Stack& Session::library_target(std::string_view item_type, std::string stack_id)
+template <class Load>
+Slot Session::send_library(std::string_view item_type, std::string stack_id, Land land, Load load)
 {
     if (stack_id.empty()) {
         stack_id = resolve_target_stack(item_type);
     }
-    return stack_or_focused(stack_id);
+    auto& stack = stack_or_focused(stack_id);
+    const auto side = landing_side(stack, land);
+    load(landed_on(stack, side));
+    focused_stack_id_ = stack.id();
+    if (side == StackSide::Preview) {
+        arrive_cued(landed_on(stack, side));
+        lift_preview_blank(stack.id());
+    } else {
+        drop_service_row(stack.id());
+    }
+    return {stack.id(), side};
 }
 
 Slot Session::play_song(model::Song song, std::string stack_id, Land land)
 {
-    auto& stack = library_target(model::k_item_type_song, std::move(stack_id));
-    const auto side = landing_side(stack, land);
-    landed_on(stack, side).play_song(std::move(song), build_context());
-    after_send_to(stack, side, true);
-    return {stack.id(), side};
+    return send_library(model::k_item_type_song, std::move(stack_id), land, [&](StackRuntime& runtime) {
+        runtime.play_song(std::move(song), build_context());
+    });
 }
 
 Slot Session::play_bible(model::BiblePassage bible, std::string stack_id, Land land)
 {
-    auto& stack = library_target(model::k_item_type_bible, std::move(stack_id));
-    const auto side = landing_side(stack, land);
-    landed_on(stack, side).play_bible(std::move(bible), build_context());
-    after_send_to(stack, side, true);
-    return {stack.id(), side};
+    return send_library(model::k_item_type_bible, std::move(stack_id), land, [&](StackRuntime& runtime) {
+        runtime.play_bible(std::move(bible), build_context());
+    });
 }
 
 Slot Session::play_freeform(LiveFreeformContent content, std::string stack_id, Land land)
 {
-    auto& stack = library_target(model::k_item_type_freeform, std::move(stack_id));
-    const auto side = landing_side(stack, land);
-    landed_on(stack, side).play_freeform(std::move(content), build_context());
-    after_send_to(stack, side, true);
-    return {stack.id(), side};
+    return send_library(model::k_item_type_freeform, std::move(stack_id), land, [&](StackRuntime& runtime) {
+        runtime.play_freeform(std::move(content), build_context());
+    });
 }
 
 Slot Session::play_media(LiveMediaContent media, std::string stack_id, Land land)
 {
-    auto& stack = library_target(model::to_string(media.kind), std::move(stack_id));
-    const auto side = landing_side(stack, land);
-    landed_on(stack, side).play_media(std::move(media), build_context());
-    after_send_to(stack, side, true);
-    return {stack.id(), side};
+    return send_library(model::to_string(media.kind), std::move(stack_id), land, [&](StackRuntime& runtime) {
+        runtime.play_media(std::move(media), build_context());
+    });
 }
 
 void Session::open_service(std::optional<std::int64_t> service_id,
