@@ -4,7 +4,9 @@
 
 #include "seventhslide/db/json_codec.hpp"
 
+#include <algorithm>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 #include <QSqlQuery>
@@ -60,12 +62,27 @@ void ConfigRepository::set_setting(std::string_view key, const nlohmann::json& v
 
 std::vector<model::OutputConfig> ConfigRepository::load_outputs()
 {
-    auto q = exec(db_, QStringLiteral("SELECT data FROM outputs ORDER BY order_num ASC, id ASC"),
-                  {}, "load outputs");
-    return rows_of(q, [](const QSqlQuery& row) {
-        return model::OutputConfig::from_dict(
-            parse_json_text(row.value(0).toString(), nlohmann::json::object()));
+    auto q = exec(db_, QStringLiteral("SELECT order_num, data FROM outputs ORDER BY id"), {}, "load outputs");
+    struct Placed {
+        qint64 place = 0;
+        model::OutputConfig output;
+    };
+    auto placed = rows_of(q, [](const QSqlQuery& row) {
+        return Placed{row.value(0).toLongLong(),
+                      model::OutputConfig::from_dict(parse_json_text(
+                          row.value(1).toString(), nlohmann::json::object()))};
     });
+    // Two computers that each add an output give both one place. Their rows'
+    // ids differ between libraries; the outputs' own do not.
+    std::ranges::stable_sort(placed, {}, [](const Placed& p) {
+        return std::tie(p.place, p.output.id);
+    });
+    std::vector<model::OutputConfig> out;
+    out.reserve(placed.size());
+    for (auto& p : placed) {
+        out.push_back(std::move(p.output));
+    }
+    return out;
 }
 
 void ConfigRepository::save_outputs(const std::vector<model::OutputConfig>& outputs)

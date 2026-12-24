@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <vector>
@@ -392,6 +393,27 @@ TEST_CASE("ConfigRepository settings and outputs", "[db][core][config]")
     REQUIRE(loaded.size() == 2);
     REQUIRE(loaded[0].name == "Foldback");
     REQUIRE(loaded[1].name == "Main");
+}
+
+TEST_CASE("Outputs in one place come in the same order in every library", "[db][core]")
+{
+    // Added on two computers at once, each has the other's row after its own.
+    const auto ids_in = [](std::initializer_list<const char*> added) {
+        auto db = memory_library();
+        for (const auto* id : added) {
+            db.exec("INSERT INTO outputs (order_num, data) VALUES (1, '{\"id\": \""
+                    + std::string(id) + "\"}')");
+        }
+        db.exec("INSERT INTO outputs (order_num, data) VALUES (0, '{\"id\": \"main\"}')");
+        std::vector<std::string> ids;
+        for (const auto& output : ConfigRepository(db).load_outputs()) {
+            ids.push_back(output.id);
+        }
+        return ids;
+    };
+    const std::vector<std::string> in_order{"main", "foyer", "stage"};
+    CHECK(ids_in({"foyer", "stage"}) == in_order);
+    CHECK(ids_in({"stage", "foyer"}) == in_order);
 }
 
 TEST_CASE("service snapshots carry author roles", "[db][core][snapshots]")
