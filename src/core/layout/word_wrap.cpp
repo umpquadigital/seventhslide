@@ -11,45 +11,13 @@
 namespace seventhslide::layout {
 namespace {
 
-/// Words ``[begin, end)`` of ``plains`` joined by single spaces into ``out``
-/// (a reused buffer: a warm call allocates nothing), the pieces of a cut word
-/// by nothing.
-void join_words(const std::vector<std::string>& plains, const std::vector<char>& joined,
-                std::size_t begin, std::size_t end, std::string& out)
-{
-    out.clear();
-    for (std::size_t i = begin; i < end; ++i) {
-        if (i > begin && (joined.empty() || joined[i] == 0)) {
-            out.push_back(' ');
-        }
-        out += plains[i];
-    }
-}
-
-[[nodiscard]] bool is_closer(char c) noexcept
-{
-    switch (c) {
-    case '"':
-    case '\'':
-    case ')':
-    case ']':
-    case '}':
-        return true;
-    default:
-        return false;
-    }
-}
-
 /// Whether ``word`` ends a chunk: its last character before any closing
 /// quotes and brackets is one of ``delimiters``.
 [[nodiscard]] bool ends_chunk(std::string_view word, std::string_view delimiters) noexcept
 {
-    while (!word.empty() && is_closer(word.back())) {
-        word.remove_suffix(1);
-    }
-    return !word.empty() && delimiters.find(word.back()) != std::string_view::npos;
+    const auto last = word.find_last_not_of("\"')]}");
+    return last != std::string_view::npos && delimiters.find(word[last]) != std::string_view::npos;
 }
-
 
 // The engine below is written once against a row builder: ``start(i)`` begins
 // a row at word ``i``, ``extend(i)`` adds word ``i`` and returns the row's width.
@@ -143,8 +111,10 @@ private:
     double closed_px_ = 0.0;
 };
 
+/// Words ``range`` in rows of ``max_width_px``, the first of ``first_width_px``.
 template <typename Row>
-[[nodiscard]] std::vector<WrapRun> wrap_runs(WrapRun range, Row& row, double max_width_px)
+[[nodiscard]] std::vector<WrapRun> wrap_runs(WrapRun range, Row& row, double max_width_px,
+                                             double first_width_px)
 {
     std::vector<WrapRun> runs;
     if (range.start >= range.end) {
@@ -153,7 +123,7 @@ template <typename Row>
     std::size_t start = range.start;
     row.start(start);
     for (std::size_t i = range.start + 1; i < range.end; ++i) {
-        if (row.extend(i) > max_width_px) {
+        if (row.extend(i) > (runs.empty() ? first_width_px : max_width_px)) {
             runs.push_back({start, i});
             start = i;
             row.start(i);
@@ -409,64 +379,33 @@ PlainWords::PlainWords(std::string_view text)
     plains_ = util::split_words(text);
 }
 
+void StyledWords::add(model::RichLine word, model::RichLine gap)
+{
+    plains_.push_back(model::plain_text(word));
+    pieces_.push_back(std::move(word));
+    gaps_.push_back(std::move(gap));
+}
+
 StyledWords StyledWords::marked(std::string_view markup)
 {
-    StyledWords out;
-    model::RichLine word;
-    std::optional<model::TextStyle> pending_space;
-    model::TextStyle space_style;
-    auto finish_word = [&]() {
-        if (word.empty()) {
-            return;
-        }
-        out.plains_.push_back(model::plain_text(word));
-        out.pieces_.push_back(std::move(word));
-        // The first word's gap is never drawn.
-        out.gaps_.push_back(model::RichLine{model::TextSpan{" ", space_style}});
-        word.clear();
-    };
-    for (const auto& span : model::parse_inline_markup(markup)) {
-        std::size_t i = 0;
-        while (i < span.text.size()) {
-            const bool space = util::is_space(span.text[i]);
-            std::size_t j = i;
-            while (j < span.text.size() && util::is_space(span.text[j]) == space) {
-                ++j;
-            }
-            if (space) {
-                finish_word();
-                if (!pending_space) {
-                    pending_space = span.style;
-                }
-            } else {
-                if (word.empty() && pending_space) {
-                    space_style = *pending_space;
-                }
-                pending_space.reset();
-                word.push_back({span.text.substr(i, j - i), span.style});
-            }
-            i = j;
-        }
-    }
-    finish_word();
-    return out;
+    return into_words(model::parse_inline_markup(markup), true);
 }
 
 StyledWords StyledWords::spans(const model::RichLine& line)
+{
+    return into_words(line, false);
+}
+
+StyledWords StyledWords::into_words(const model::RichLine& line, bool single_spaces)
 {
     StyledWords out;
     model::RichLine word;
     model::RichLine gap;
     bool after_margin = false;  // ``margin_for_space``: no more space than that
-    auto finish_word = [&]() {
-        if (word.empty()) {
-            return;
+    const auto finish_word = [&] {
+        if (!word.empty()) {
+            out.add(std::exchange(word, {}), std::exchange(gap, {}));
         }
-        out.plains_.push_back(model::plain_text(word));
-        out.pieces_.push_back(std::move(word));
-        out.gaps_.push_back(std::move(gap));
-        word.clear();
-        gap.clear();
     };
     for (const auto& span : line) {
         std::size_t i = 0;
@@ -477,19 +416,19 @@ StyledWords StyledWords::spans(const model::RichLine& line)
                 ++j;
             }
             const std::string_view piece(span.text.data() + i, j - i);
-            if (space) {
-                finish_word();
-                // Whitespace before the first word is not kept.
-                if (!out.pieces_.empty() && !after_margin) {
-                    model::append_styled(gap, piece, span.style);
-                }
-            } else {
+            if (!space) {
                 after_margin = false;
                 model::append_styled(word, piece, span.style);
+            } else {
+                finish_word();
+                // Whitespace before the first word is not kept.
+                if (!out.empty() && !after_margin && (!single_spaces || gap.empty())) {
+                    model::append_styled(gap, single_spaces ? " " : piece, span.style);
+                }
             }
             i = j;
         }
-        if (span.style.margin_for_space && !span.text.empty()) {
+        if (!single_spaces && span.style.margin_for_space && !span.text.empty()) {
             finish_word();
             gap.clear();
             after_margin = true;
@@ -505,15 +444,12 @@ bool StyledWords::cuts(std::size_t i, const RunMeasurer& measure, double max_wid
     // number: cut, it is no longer one.
     const bool whole = std::ranges::any_of(
         pieces_[i], [](const model::TextSpan& sp) { return sp.style.margin_for_space; });
-    return !whole && width(i, i + 1, measure) > max_width_px;
+    return max_width_px > 0.0 && !whole && width(i, i + 1, measure) > max_width_px;
 }
 
 bool StyledWords::cuts_a_word(const RunMeasurer& measure, double max_width_px, WrapRun run) const
 {
     run.end = std::min(run.end, size());
-    if (empty() || !(max_width_px > 0.0)) {
-        return false;
-    }
     for (std::size_t i = run.start; i < run.end; ++i) {
         if (cuts(i, measure, max_width_px)) {
             return true;
@@ -522,37 +458,16 @@ bool StyledWords::cuts_a_word(const RunMeasurer& measure, double max_width_px, W
     return false;
 }
 
-WrapRun StyledWords::break_wide_words(const RunMeasurer& measure, double max_width_px, WrapRun run)
+StyledWords StyledWords::cut(const RunMeasurer& measure, double max_width_px, WrapRun run) const
 {
+    StyledWords out;
     run.end = std::min(run.end, size());
-    if (empty() || !(max_width_px > 0.0)) {
-        return run;
-    }
-    WrapRun moved;
-    std::vector<std::string> plains;
-    std::vector<model::RichLine> pieces;
-    std::vector<model::RichLine> gaps;
-    for (std::size_t i = 0; i < pieces_.size(); ++i) {
-        if (i == run.start) {
-            moved.start = pieces.size();
-        }
-        if (i == run.end) {
-            moved.end = pieces.size();
-        }
-        if (i < run.start || i >= run.end || !cuts(i, measure, max_width_px)) {
-            plains.push_back(std::move(plains_[i]));
-            pieces.push_back(std::move(pieces_[i]));
-            gaps.push_back(std::move(gaps_[i]));
+    for (std::size_t i = run.start; i < run.end; ++i) {
+        if (!cuts(i, measure, max_width_px)) {
+            out.add(pieces_[i], gaps_[i]);
             continue;
         }
-        bool first = true;
-        auto emit = [&](model::RichLine fragment) {
-            plains.push_back(model::plain_text(fragment));
-            pieces.push_back(std::move(fragment));
-            // Only the first piece keeps the whitespace before the word.
-            gaps.push_back(first ? std::move(gaps_[i]) : model::RichLine{});
-            first = false;
-        };
+        model::RichLine gap = gaps_[i];  // only the first piece keeps it
         model::RichLine current;
         for (const auto& piece : pieces_[i]) {
             std::size_t k = 0;
@@ -564,8 +479,7 @@ WrapRun StyledWords::break_wide_words(const RunMeasurer& measure, double max_wid
                 model::RichLine trial = current;
                 model::append_styled(trial, ch, piece.style);
                 if (!current.empty() && pieces_width(trial, measure) > max_width_px) {
-                    emit(std::move(current));
-                    current.clear();
+                    out.add(std::exchange(current, {}), std::exchange(gap, {}));
                     model::append_styled(current, ch, piece.style);
                 } else {
                     current = std::move(trial);
@@ -573,79 +487,43 @@ WrapRun StyledWords::break_wide_words(const RunMeasurer& measure, double max_wid
                 k += n;
             }
         }
-        if (!current.empty()) {
-            emit(std::move(current));
-        }
+        out.add(std::move(current), std::move(gap));
     }
-    if (run.end >= pieces_.size()) {
-        moved.end = pieces.size();
-    }
-    plains_ = std::move(plains);
-    pieces_ = std::move(pieces);
-    gaps_ = std::move(gaps);
-    return moved;
+    return out;
 }
 
-WrapRun PlainWords::break_wide_words(const WidthMeasurer& measure, double max_width_px, WrapRun run)
+PlainWords PlainWords::cut(const WidthMeasurer& measure, double max_width_px) const
 {
-    run.end = std::min(run.end, size());
-    if (!(max_width_px > 0.0)) {
-        return run;
-    }
-    WrapRun moved;
-    std::vector<std::string> plains;
-    std::vector<char> joined;
-    for (std::size_t i = 0; i < plains_.size(); ++i) {
-        if (i == run.start) {
-            moved.start = plains.size();
-        }
-        if (i == run.end) {
-            moved.end = plains.size();
-        }
-        const char was_joined = joined_.empty() ? 0 : joined_[i];
-        if (i < run.start || i >= run.end || measure(plains_[i]) <= max_width_px) {
-            plains.push_back(std::move(plains_[i]));
-            joined.push_back(was_joined);
-            continue;
-        }
-        bool first = true;
-        for (auto& piece : cut_text_to_width(plains_[i], measure, max_width_px)) {
-            plains.push_back(std::move(piece));
-            joined.push_back(first ? was_joined : 1);
-            first = false;
+    PlainWords out{""};
+    for (std::size_t i = 0; i < size(); ++i) {
+        const bool wide = max_width_px > 0.0 && measure(plains_[i]) > max_width_px;
+        bool joined = joined_to_previous(i);
+        for (auto& piece : wide ? cut_text_to_width(plains_[i], measure, max_width_px)
+                                : std::vector<std::string>{plains_[i]}) {
+            out.plains_.push_back(std::move(piece));
+            out.joined_.push_back(joined ? 1 : 0);
+            joined = true;
         }
     }
-    if (run.end >= plains_.size()) {
-        moved.end = plains.size();
-    }
-    plains_ = std::move(plains);
-    joined_ = std::move(joined);
-    return moved;
+    return out;
 }
 
 std::string PlainWords::text(std::size_t begin, std::size_t end) const
 {
     std::string out;
-    join_words(plains_, joined_, begin, std::min(end, plains_.size()), out);
+    end = std::min(end, size());
+    for (std::size_t i = begin; i < end; ++i) {
+        if (i > begin && !joined_to_previous(i)) {
+            out.push_back(' ');
+        }
+        out += plains_[i];
+    }
     return out;
 }
 
 std::string StyledWords::text(std::size_t begin, std::size_t end) const
 {
-    end = std::min(end, plains_.size());
-    model::RichLine line;
-    const auto append = [&line](const model::RichLine& pieces) {
-        for (const auto& piece : pieces) {
-            model::append_styled(line, piece.text, piece.style);
-        }
-    };
-    for (std::size_t i = begin; i < end; ++i) {
-        if (i > begin) {
-            append(gaps_[i]);
-        }
-        append(pieces_[i]);
-    }
-    return model::format_inline_markup(line);
+    return model::format_inline_markup(row_pieces(*this, {begin, std::min(end, size())}));
 }
 
 double StyledWords::width(std::size_t begin, std::size_t end, const RunMeasurer& measure) const
@@ -669,7 +547,7 @@ std::vector<WrapRun> wrap_word_runs(const PlainWords& words,
                                     double max_width_px)
 {
     PlainRow row(words, measure);
-    return wrap_runs({begin, std::min(end, words.size())}, row, max_width_px);
+    return wrap_runs({begin, std::min(end, words.size())}, row, max_width_px, max_width_px);
 }
 
 std::vector<WrapRun> wrap_word_runs(const StyledWords& words,
@@ -679,15 +557,24 @@ std::vector<WrapRun> wrap_word_runs(const StyledWords& words,
                                     double max_width_px)
 {
     StyledRow row(words, measure);
-    return wrap_runs({begin, std::min(end, words.size())}, row, max_width_px);
+    return wrap_runs({begin, std::min(end, words.size())}, row, max_width_px, max_width_px);
 }
 
 std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
                                               WrapRun run,
                                               const RunMeasurer& measure,
-                                              double max_width_px)
+                                              double max_width_px,
+                                              std::optional<double> first_width_px)
 {
     run.end = std::min(run.end, words.size());
+    const double first_px = first_width_px.value_or(max_width_px);
+    // A word is cut to the narrower width, so a piece fits whichever row it
+    // lands in.
+    const double narrow = std::min(first_px, max_width_px);
+    const auto wrap = [&](const StyledWords& source, WrapRun span) {
+        StyledRow row(source, measure);
+        return wrap_runs(span, row, max_width_px, first_px);
+    };
     const auto draw = [](const StyledWords& source, const std::vector<WrapRun>& rows) {
         std::vector<model::RichLine> out;
         out.reserve(rows.size());
@@ -696,50 +583,23 @@ std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
         }
         return out;
     };
-    const auto rows = wrap_word_runs(words, run.start, run.end, measure, max_width_px);
-    const bool wide = has_wide_row(rows, max_width_px, [&](std::size_t i) {
-        return words.width(i, i + 1, measure);
-    });
-    if (!wide) {
-        return draw(words, rows);
-    }
-    StyledWords cut = words;
-    const WrapRun moved = cut.break_wide_words(measure, max_width_px, run);
-    return draw(cut, wrap_word_runs(cut, moved.start, moved.end, measure, max_width_px));
-}
-
-std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
-                                              WrapRun run,
-                                              const RunMeasurer& measure,
-                                              double max_width_px,
-                                              double first_width_px)
-{
-    run.end = std::min(run.end, words.size());
-    if (run.start >= run.end) {
-        return {};
-    }
-    const auto draw = [&](const StyledWords& source, WrapRun span) {
-        const auto first = wrap_word_runs(source, span.start, span.end, measure, first_width_px);
-        std::vector<model::RichLine> out;
-        if (first.empty()) {
-            return out;
-        }
-        out.push_back(row_pieces(source, first.front()));
-        for (const auto& row :
-             wrap_word_runs(source, first.front().end, span.end, measure, max_width_px)) {
-            out.push_back(row_pieces(source, row));
-        }
-        return out;
+    const auto draw_cut = [&] {
+        const auto cut = words.cut(measure, narrow, run);
+        return draw(cut, wrap(cut, whole(cut)));
     };
-    // Words too wide for the narrower row are cut to the full width first, so
-    // a cut word's pieces fill rows as they would without the indent.
-    const double narrow = std::min(first_width_px, max_width_px);
-    if (!words.cuts_a_word(measure, narrow, run)) {
-        return draw(words, run);
+    // With a first row of its own width every word is asked, before any row is
+    // made. Rows of one width show a word too wide for them by themselves,
+    // which measures less.
+    if (first_width_px && words.cuts_a_word(measure, narrow, run)) {
+        return draw_cut();
     }
-    StyledWords cut = words;
-    const WrapRun moved = cut.break_wide_words(measure, narrow, run);
-    return draw(cut, moved);
+    const auto rows = wrap(words, run);
+    if (!first_width_px && has_wide_row(rows, max_width_px, [&](std::size_t i) {
+            return words.width(i, i + 1, measure);
+        })) {
+        return draw_cut();
+    }
+    return draw(words, rows);
 }
 
 bool has_word_wider_than(const StyledWords& words,
@@ -864,8 +724,8 @@ std::vector<std::string> wrap_plain_text_to_width(
         return measure(words.plain(i));
     });
     if (wide) {
-        const WrapRun moved = words.break_wide_words(measure, max_width_px, whole(words));
-        rows = wrap_word_runs(words, moved.start, moved.end, measure, max_width_px);
+        words = words.cut(measure, max_width_px);
+        rows = wrap_word_runs(words, 0, words.size(), measure, max_width_px);
     }
     return run_texts(words, rows);
 }
@@ -896,27 +756,22 @@ std::vector<std::string> split_line_to_fit(
     double max_height_px)
 {
     const PlainWords words(text);
+    // A word too wide for the box paints as several rows, which only wrapping
+    // the run counts. That wraps it anew for every word it grows by, so it is
+    // done only where there is such a word.
     const bool wide_word = std::ranges::any_of(
         std::views::iota(std::size_t{0}, words.size()),
         [&](std::size_t i) { return measure(words.plain(i)) > max_width_px; });
-    if (!wide_word) {
-        const auto runs = split_word_runs_to_fit(words, whole(words), measure, line_height_px,
-                                                 max_width_px, max_height_px);
-        return runs.size() <= 1 ? std::vector<std::string>{std::string(text)}
-                                : run_texts(words, runs);
-    }
-    // As many rows as a word too wide for the box is cut into, as it paints.
     const int max_rows =
         std::max(1, static_cast<int>(max_height_px / std::max(1, line_height_px)));
     const RunFits fits = [&](WrapRun run) {
         return static_cast<int>(wrap_plain_text_to_width(words.text(run), measure, max_width_px).size())
             <= max_rows;
     };
-    const auto runs = split_word_runs_to_fit(words, whole(words), fits);
-    if (runs.size() <= 1) {
-        return {std::string(text)};
-    }
-    return run_texts(words, runs);
+    const auto runs = wide_word ? split_word_runs_to_fit(words, whole(words), fits)
+                                : split_word_runs_to_fit(words, whole(words), measure, line_height_px,
+                                                         max_width_px, max_height_px);
+    return runs.size() <= 1 ? std::vector<std::string>{std::string(text)} : run_texts(words, runs);
 }
 
 }  // namespace seventhslide::layout

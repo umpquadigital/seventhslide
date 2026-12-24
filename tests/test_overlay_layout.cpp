@@ -144,9 +144,8 @@ TEST_CASE("A word wider than the box is broken between characters", "[layout][ov
     REQUIRE(joined == word + " ok");
 
     // A word that fits is left whole.
-    auto words = StyledWords::spans(parse_inline_markup("fits fine"));
-    words.break_wide_words(bind_run_measurer(measurer, box_font()), 100);
-    REQUIRE(words.size() == 2);
+    const auto words = StyledWords::spans(parse_inline_markup("fits fine"));
+    REQUIRE(words.cut(bind_run_measurer(measurer, box_font()), 100, {0, words.size()}).size() == 2);
 }
 
 TEST_CASE("Overlay rows stack with line gaps, and runs sit centred in their row", "[layout][overlay]")

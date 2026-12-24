@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -74,12 +75,12 @@ class PlainWords : public LineWords {
 public:
     explicit PlainWords(std::string_view text);
 
-    /// Cut every word of ``run`` wider than ``max_width_px`` into pieces that
-    /// fit, between characters, the pieces joined by nothing, and return where
-    /// ``run`` now is. A single character wider than the box stays whole.
-    /// Wrapping then fills a cut word's rows and lets its last piece share a
-    /// row with the next word.
-    WrapRun break_wide_words(const WidthMeasurer& measure, double max_width_px, WrapRun run);
+    /// The line with every word wider than ``max_width_px`` cut into pieces
+    /// that fit, between characters, the pieces joined by nothing. A single
+    /// character wider than the box stays whole, and a width of nothing cuts
+    /// no word. Wrapping then fills a cut word's rows and lets its last piece
+    /// share a row with the next word.
+    [[nodiscard]] PlainWords cut(const WidthMeasurer& measure, double max_width_px) const;
     /// Whether word ``i`` is a piece joined to the word before.
     [[nodiscard]] bool joined_to_previous(std::size_t i) const
     {
@@ -112,19 +113,15 @@ public:
 
     /// Word ``i``'s styled pieces.
     [[nodiscard]] const model::RichLine& pieces(std::size_t i) const { return pieces_[i]; }
-    /// The whitespace before word ``i``, in its own style (empty for a piece
-    /// of a cut word).
+    /// The whitespace before word ``i``, in its own style (empty for a later
+    /// piece of a cut word). A row does not draw its first word's.
     [[nodiscard]] const model::RichLine& gap_before(std::size_t i) const { return gaps_[i]; }
 
-    /// Cut every word of ``run`` wider than ``max_width_px`` into pieces that
-    /// fit, as ``PlainWords::break_wide_words`` does, and return where ``run``
-    /// now is.
-    WrapRun break_wide_words(const RunMeasurer& measure, double max_width_px, WrapRun run);
-    void break_wide_words(const RunMeasurer& measure, double max_width_px)
-    {
-        (void)break_wide_words(measure, max_width_px, WrapRun{0, size()});
-    }
-    /// Whether ``break_wide_words`` would cut any word of ``run``.
+    /// The words of ``run`` alone, those wider than ``max_width_px`` cut as
+    /// ``PlainWords::cut`` cuts them.
+    [[nodiscard]] StyledWords cut(const RunMeasurer& measure, double max_width_px,
+                                  WrapRun run) const;
+    /// Whether ``cut`` would cut any word of ``run``.
     [[nodiscard]] bool cuts_a_word(const RunMeasurer& measure, double max_width_px,
                                    WrapRun run) const;
     /// Words ``[begin, end)`` as the line shows them, as markup.
@@ -138,6 +135,11 @@ public:
                                const RunMeasurer& measure) const;
 
 private:
+    /// ``line`` in words. With ``single_spaces`` the whitespace between two is
+    /// one space, in the style of its first character; without, it is kept as
+    /// typed, and a ``margin_for_space`` run is a word of its own.
+    [[nodiscard]] static StyledWords into_words(const model::RichLine& line, bool single_spaces);
+    void add(model::RichLine word, model::RichLine gap);
     /// Whether word ``i`` is cut to fit ``max_width_px``.
     [[nodiscard]] bool cuts(std::size_t i, const RunMeasurer& measure, double max_width_px) const;
 
@@ -161,23 +163,18 @@ private:
                                                   double max_width_px);
 
 /**
- * Words ``run`` as the rows a box draws: greedy to ``max_width_px``, a word
- * wider than the box cut to fit (``break_wide_words``), each row as runs of one
- * style. No words, no rows. Every text box wraps through this, so what is
- * counted is what is drawn.
+ * Words ``run`` as the rows a box draws: greedy to ``max_width_px``, the first
+ * row to ``first_width_px`` where it has a width of its own (an indent, a
+ * bullet), a word wider than the narrower of the two cut to it
+ * (``StyledWords::cut``), each row as runs of one style. No words, no rows.
+ * Every text box wraps through this, so what is counted is what is drawn.
  */
-[[nodiscard]] std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
-                                                            WrapRun run,
-                                                            const RunMeasurer& measure,
-                                                            double max_width_px);
-
-/// The same with the first row ``first_width_px`` wide (an indent, a bullet):
-/// the rows after it are ``max_width_px``.
-[[nodiscard]] std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
-                                                            WrapRun run,
-                                                            const RunMeasurer& measure,
-                                                            double max_width_px,
-                                                            double first_width_px);
+[[nodiscard]] std::vector<model::RichLine> wrap_styled_rows(
+    const StyledWords& words,
+    WrapRun run,
+    const RunMeasurer& measure,
+    double max_width_px,
+    std::optional<double> first_width_px = {});
 
 /// Whether a word of ``run`` is wider than ``max_width_px`` and so gets cut.
 [[nodiscard]] bool has_word_wider_than(const StyledWords& words,
