@@ -460,7 +460,6 @@ struct MpvMediaPlayer::Impl {
     bool loop = false;
     /// Written under ``mu``; atomic because has_media() reads it without the lock.
     std::atomic<bool> has{false};
-    std::string path;
     mutable std::mutex mu;
     State state;
     std::shared_ptr<Wakeup> wakeup = std::make_shared<Wakeup>();
@@ -967,7 +966,6 @@ struct MpvMediaPlayer::Impl {
             (void)run({"stop"});
         }
         has = false;
-        path.clear();
         if (core) {
             core->frames->clear();
         }
@@ -1029,7 +1027,6 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     impl_->pump_events();
     impl_->begin_core();
     impl_->loop = loop;
-    impl_->path = path_str;
     if (impl_->core) {
         impl_->core->frames->clear();
     }
@@ -1054,7 +1051,7 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     impl_->start_set = start_sec > 0.0;
     impl_->load_answered = false;
     (void)impl_->set("start", impl_->start_set ? seconds_text(start_sec) : "none");
-    impl_->load_request = impl_->run({"loadfile", impl_->path, "replace"});
+    impl_->load_request = impl_->run({"loadfile", path_str, "replace"});
     impl_->expect_restart(impl_->load_request);
     impl_->has = true;
     return true;
