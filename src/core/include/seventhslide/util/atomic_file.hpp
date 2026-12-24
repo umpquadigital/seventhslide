@@ -62,8 +62,8 @@ enum class Fresh { Written, Taken, Failed };
 enum class Placement { Best, Link, LookThenRename };
 
 /// ``write_new_file_atomically``'s last step: put ``from``, written and
-/// flushed, at ``to`` unless ``to`` is there. ``from`` is gone once it is
-/// ``Written``.
+/// flushed, at ``to`` unless ``to`` is there. Once it is ``Written``,
+/// ``from`` is gone and the move is on the disk.
 [[nodiscard]] NewFile place_new_file(const std::filesystem::path& from,
                                      const std::filesystem::path& to,
                                      Placement how = Placement::Best);
