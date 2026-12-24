@@ -8,11 +8,16 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <nlohmann/json.hpp>
+
+#include <QtLogging>
+
+#include <exception>
 
 namespace seventhslide::app {
 
@@ -48,7 +53,12 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
     auto outputs = config->load_outputs();
     bool changed = false;
     if (made_now && outputs.empty()) {
-        outputs.push_back(theme::new_output("Main", {}));
+        if (store_key_ == library::k_default_library_id && !library_.read_only()) {
+            outputs = take_shipped_outputs();
+        }
+        if (outputs.empty()) {
+            outputs.push_back(theme::new_output("Main", {}));
+        }
         changed = true;
     }
     changed = prepare_outputs(outputs) || changed;
@@ -57,6 +67,22 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
         config->save_outputs(outputs);
     }
     return outputs;
+}
+
+std::vector<model::OutputConfig> LibrarySetup::take_shipped_outputs()
+try {
+    auto outputs = take_default_outputs(default_outputs_dir_, library_.media_root());
+    if (!outputs.empty()) {
+        auto shown = stacks();
+        const auto audio = model::add_stack(shown.defs, "Audio", "audio");
+        shown.type_defaults.for_type("audio") = audio.id;
+        save_stacks(shown);
+    }
+    return outputs;
+} catch (const std::exception& ex) {
+    qWarning("SeventhSlide: could not set up the outputs a first library starts with: %s",
+             ex.what());
+    return {};
 }
 
 void LibrarySetup::save_outputs(const std::vector<model::OutputConfig>& outputs)

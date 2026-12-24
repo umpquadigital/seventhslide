@@ -167,6 +167,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_content.cpp
         test_console_store.cpp
         test_core_db.cpp
+        test_default_outputs.cpp
         test_destination_store.cpp
         test_edit_history.cpp
         test_element_projection.cpp
@@ -331,6 +332,7 @@ seventhslide_add_tests(app APP
         test_facade_preview.cpp
         test_facade_themes.cpp
         test_ffmpeg_live_input.cpp
+        test_first_library.cpp
         test_folder_browser.cpp
         test_folder_libraries.cpp
         test_foldered_rows.cpp

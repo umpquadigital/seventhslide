@@ -1,0 +1,315 @@
+{
+  "name": "Main",
+  "song_themes": [
+    {
+      "name": "SeventhSlide",
+      "style": {
+        "balance_wrapped_lines": true,
+        "balance_wrapped_strength": 40.0,
+        "elements": {
+          "canvas": {
+            "height": 1080,
+            "width": 1920
+          },
+          "next_id": 13,
+          "song": [
+            {
+              "binding": "lyrics",
+              "body": {
+                "active_line": {},
+                "chord_color": "#ffd400",
+                "chord_gap_pct": 15,
+                "chord_size_pct": 75,
+                "other_lines": {
+                  "color": "#888888"
+                },
+                "show_chords": false
+              },
+              "bold": false,
+              "effects": {
+                "shadow": {
+                  "angle": 45.0,
+                  "blur": 16.0,
+                  "color": "#000000",
+                  "distance": 17.0,
+                  "on": false
+                },
+                "text_shadow": {
+                  "angle": 0.0,
+                  "blur": 35.0,
+                  "color": "#80000000",
+                  "distance": 18.0,
+                  "on": true
+                }
+              },
+              "font_color": "#ffffff",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 84,
+              "h": 478.0,
+              "id": "te_lyrics",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1790.0,
+              "x": 65.0,
+              "y": 301.0,
+              "z": 10
+            }
+          ],
+          "titles": [
+            {
+              "bold": false,
+              "font_color": "#ffffff",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 110,
+              "h": 652.0,
+              "id": "te_title1",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.15,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "<size=87><b>{song-title}</b></size>\n<p=before:15><color=#b3b3b3><font=Open Sans><size=68>{authors}</size></font></color>",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1641.0,
+              "x": 140.0,
+              "y": 214.0,
+              "z": 0
+            },
+            {
+              "bold": false,
+              "font_color": "#bdbdbd",
+              "font_family": "Open Sans",
+              "font_size": 25,
+              "h": 135.0,
+              "id": "te2",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.15,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "show_when": "song_copyright",
+              "slide_count": 1,
+              "slide_rule": "first",
+              "text": "{-authors}\n{-copyright}\nCCLI License #{-ccli-license}",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "bottom",
+              "w": 1136.0,
+              "x": 393.0,
+              "y": 922.0,
+              "z": 10
+            }
+          ]
+        },
+        "fluid_slides": false,
+        "follow_lines": 0.0,
+        "prevent_mixed_active": false,
+        "title_slide_show_lines": false,
+        "transitions": {
+          "song": {
+            "duration_ms": 500,
+            "type": "cut"
+          }
+        },
+        "verse_gap": 0.0
+      }
+    }
+  ],
+  "bible_themes": [
+    {
+      "name": "SeventhSlide",
+      "style": {
+        "elements": {
+          "canvas": {
+            "width": 1920,
+            "height": 1080
+          },
+          "next_id": 1,
+          "bible": [
+            {
+              "type": "text",
+              "font_family": "Open Sans SemiBold",
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "text_align": "center",
+              "vertical_align": "middle",
+              "effects": {
+                "text_shadow": {
+                  "angle": 0.0,
+                  "blur": 35.0,
+                  "color": "#80000000",
+                  "distance": 18.0,
+                  "on": true
+                }
+              },
+              "id": "te_bible_text",
+              "x": 160.0,
+              "y": 110.0,
+              "w": 1600.0,
+              "h": 720.0,
+              "z": 0,
+              "font_size": 64,
+              "font_color": "#ffffff",
+              "text": "",
+              "binding": "bible_text",
+              "body": {
+                "verse_numbers": true,
+                "verse_color": "#b3b3b3",
+                "verse_font_family": "Open Sans SemiBold",
+                "verse_font_size": 36,
+                "verse_valign": "super"
+              }
+            },
+            {
+              "type": "text",
+              "font_family": "Open Sans SemiBold",
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "text_align": "center",
+              "vertical_align": "middle",
+              "effects": {
+                "text_shadow": {
+                  "angle": 0.0,
+                  "blur": 35.0,
+                  "color": "#80000000",
+                  "distance": 18.0,
+                  "on": true
+                }
+              },
+              "id": "te_bible_ref",
+              "x": 160.0,
+              "y": 880.0,
+              "w": 1600.0,
+              "h": 80.0,
+              "z": 20,
+              "font_size": 40,
+              "font_color": "#b3b3b3",
+              "text": "{-reference}  {version}",
+              "label": "Reference"
+            }
+          ]
+        },
+        "transitions": {
+          "bible": {
+            "duration_ms": 500,
+            "type": "cut"
+          }
+        }
+      }
+    }
+  ],
+  "media_themes": [
+    {
+      "name": "SeventhSlide",
+      "style": {
+        "elements": {
+          "canvas": {
+            "width": 1920,
+            "height": 1080
+          },
+          "next_id": 1,
+          "image": [
+            {
+              "id": "te_image_area",
+              "type": "image",
+              "binding": "image_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "video": [
+            {
+              "id": "te_video_area",
+              "type": "image",
+              "binding": "video_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "web": [
+            {
+              "id": "te_web_area",
+              "type": "image",
+              "binding": "web_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "live": [
+            {
+              "id": "te_live_area",
+              "type": "image",
+              "binding": "video_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "bg_themes": [
+    {
+      "name": "SeventhSlide",
+      "style": {
+        "background_type": "image",
+        "background_image": "seventhslide.png"
+      }
+    }
+  ]
+}

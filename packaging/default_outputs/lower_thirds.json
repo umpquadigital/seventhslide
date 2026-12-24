@@ -1,0 +1,331 @@
+{
+  "name": "Lower Thirds",
+  "icon": "captions",
+  "disabled_content_types": [
+    "image",
+    "video",
+    "web",
+    "live"
+  ],
+  "song_themes": [
+    {
+      "name": "Lower Third",
+      "style": {
+        "balance_wrapped_lines": true,
+        "elements": {
+          "canvas": {
+            "height": 1080,
+            "width": 1920
+          },
+          "next_id": 3,
+          "song": [
+            {
+              "binding": "lyrics",
+              "body": {
+                "active_line": {},
+                "chord_color": "#ffd400",
+                "chord_gap_pct": 15,
+                "chord_size_pct": 75,
+                "other_lines": {
+                  "color": "#888888"
+                },
+                "show_chords": false
+              },
+              "bold": false,
+              "effects": {
+                "text_shadow": {
+                  "angle": 90.0,
+                  "blur": 10.0,
+                  "color": "#99000000",
+                  "distance": 2.0,
+                  "on": true
+                }
+              },
+              "font_color": "#ffffff",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 50,
+              "h": 170.0,
+              "id": "te_lyrics",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1500.0,
+              "x": 210.0,
+              "y": 862.0,
+              "z": 0
+            }
+          ],
+          "titles": [
+            {
+              "bold": false,
+              "effects": {
+                "text_shadow": {
+                  "angle": 90.0,
+                  "blur": 10.0,
+                  "color": "#99000000",
+                  "distance": 2.0,
+                  "on": true
+                }
+              },
+              "font_color": "#c9ced6",
+              "font_family": "Open Sans",
+              "font_size": 16,
+              "h": 44.0,
+              "id": "te1",
+              "italic": false,
+              "label": "Copyright",
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "show_when": "song_copyright",
+              "slide_count": 1,
+              "slide_rule": "first",
+              "text": "{-copyright}\nCCLI License #{-ccli-license}",
+              "text_align": "left",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "bottom",
+              "w": 1500.0,
+              "x": 36.0,
+              "y": 1010.0,
+              "z": 10
+            },
+            {
+              "bold": false,
+              "effects": {
+                "text_shadow": {
+                  "angle": 90.0,
+                  "blur": 10.0,
+                  "color": "#99000000",
+                  "distance": 2.0,
+                  "on": true
+                }
+              },
+              "font_color": "#ffffff",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 50,
+              "h": 168.0,
+              "id": "te2",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.35,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "<p=line:100><size=110><b>{song-title}</b></size>\n<p=before:30,line:130><color=#bdbdbd><font=Open Sans><size=80>{-authors}</size></font></color>",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1500.0,
+              "x": 210.0,
+              "y": 864.0,
+              "z": 20,
+              "paragraph": {
+                "autofit": "shrink"
+              }
+            }
+          ]
+        },
+        "transitions": {
+          "song": {
+            "duration_ms": 300,
+            "type": "fade"
+          }
+        }
+      }
+    }
+  ],
+  "bible_themes": [
+    {
+      "name": "Lower Third",
+      "style": {
+        "elements": {
+          "bible": [
+            {
+              "binding": "bible_text",
+              "body": {
+                "verse_color": "#c9ced6",
+                "verse_font_family": "Open Sans SemiBold",
+                "verse_font_size": 24,
+                "verse_numbers": true,
+                "verse_valign": "super"
+              },
+              "bold": false,
+              "effects": {
+                "text_shadow": {
+                  "angle": 90.0,
+                  "blur": 10.0,
+                  "color": "#99000000",
+                  "distance": 2.0,
+                  "on": true
+                }
+              },
+              "font_color": "#ffffff",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 42,
+              "h": 118.0,
+              "id": "te_bible_text",
+              "italic": false,
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1500.0,
+              "x": 210.0,
+              "y": 850.0,
+              "z": 0
+            },
+            {
+              "bold": false,
+              "effects": {
+                "text_shadow": {
+                  "angle": 90.0,
+                  "blur": 10.0,
+                  "color": "#99000000",
+                  "distance": 2.0,
+                  "on": true
+                }
+              },
+              "font_color": "#c9ced6",
+              "font_family": "Open Sans SemiBold",
+              "font_size": 26,
+              "h": 40.0,
+              "id": "te_bible_ref",
+              "italic": false,
+              "label": "Reference",
+              "letter_spacing": 0.0,
+              "line_gap": 0,
+              "line_height": 1.2,
+              "opacity": 1.0,
+              "rotation": 0.0,
+              "text": "{-reference}  {version}",
+              "text_align": "center",
+              "type": "text",
+              "underline": false,
+              "vertical_align": "middle",
+              "w": 1500.0,
+              "x": 210.0,
+              "y": 976.0,
+              "z": 20
+            }
+          ],
+          "canvas": {
+            "height": 1080,
+            "width": 1920
+          },
+          "next_id": 1
+        },
+        "transitions": {
+          "bible": {
+            "duration_ms": 300,
+            "type": "fade"
+          }
+        }
+      }
+    }
+  ],
+  "media_themes": [
+    {
+      "name": "Lower Third",
+      "style": {
+        "elements": {
+          "canvas": {
+            "width": 1920,
+            "height": 1080
+          },
+          "next_id": 1,
+          "image": [
+            {
+              "id": "te_image_area",
+              "type": "image",
+              "binding": "image_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "video": [
+            {
+              "id": "te_video_area",
+              "type": "image",
+              "binding": "video_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "web": [
+            {
+              "id": "te_web_area",
+              "type": "image",
+              "binding": "web_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ],
+          "live": [
+            {
+              "id": "te_live_area",
+              "type": "image",
+              "binding": "video_area",
+              "x": 0.0,
+              "y": 0.0,
+              "w": 1920.0,
+              "h": 1080.0,
+              "z": 0,
+              "rotation": 0.0,
+              "opacity": 1.0,
+              "filename": "",
+              "object_fit": "contain"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "bg_themes": [
+    {
+      "name": "Lower Third",
+      "style": {
+        "background_type": "image",
+        "background_image": "lower_third.png"
+      }
+    }
+  ]
+}

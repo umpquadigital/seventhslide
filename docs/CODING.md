@@ -25,7 +25,7 @@ src/
 tests/         Catch2 tests; tests/remote_web holds the browser tests
 fixtures/      test inputs and golden outputs
 tools/         CI checks and release scripts
-packaging/     launcher, service files and installer resources
+packaging/     launcher, service files, installer resources and default outputs
 third_party/   vendored code, fonts and Bibles
 ```
 
