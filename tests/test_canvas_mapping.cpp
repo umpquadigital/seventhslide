@@ -1,3 +1,5 @@
+#include "scene_object_helpers.hpp"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,6 +26,7 @@ using Catch::Approx;
 using seventhslide::geom::CanvasMapping;
 using seventhslide::geom::CanvasSize;
 using seventhslide::geom::k_reference_canvas;
+using seventhslide::test::placed;
 namespace freeform = seventhslide::freeform;
 namespace theme = seventhslide::theme;
 
@@ -98,13 +101,7 @@ TEST_CASE("canvas sizes fall back to the reference canvas", "[geom][canvas]")
 
 TEST_CASE("map_object and map_object_json agree field for field", "[freeform][canvas]")
 {
-    freeform::Object obj;
-    obj.id = "o1";
-    obj.type = freeform::ObjectType::Shape;
-    obj.x = 100;
-    obj.y = 50;
-    obj.w = 400;
-    obj.h = 300;
+    auto obj = placed<freeform::Object>(freeform::ObjectType::Shape, 100, 50, 400, 300, "o1");
     obj.font_size = 48;
     obj.upcoming_font_size = 30;
     obj.line_gap = 6;
@@ -213,13 +210,8 @@ TEST_CASE("Freeform playback maps each deck onto its output's canvas", "[freefor
     auto doc = freeform::make_document("x", {"out-main", "out-stage"});
     auto* main = freeform::find_deck(doc, "out-main");
     REQUIRE(main != nullptr);
-    freeform::Object shape;
-    shape.id = "o_shape";
-    shape.type = freeform::ObjectType::Shape;
-    shape.x = 960;
-    shape.y = 540;
-    shape.w = 400;
-    shape.h = 200;
+    auto shape =
+        placed<freeform::Object>(freeform::ObjectType::Shape, 960, 540, 400, 200, "o_shape");
     shape.line.color = "#ffffff";
     shape.line.width = 4;
     main->slides[0].objects.push_back(shape);
@@ -450,12 +442,7 @@ TEST_CASE("a resized picture or shape keeps its proportions; a text box's frame 
 
     // The objects: a text box stretches per axis and keeps its type; a shape
     // keeps its proportions and its line.
-    freeform::Object text;
-    text.type = freeform::ObjectType::Text;
-    text.x = 320;
-    text.y = 340;
-    text.w = 1280;
-    text.h = 400;
+    auto text = placed<freeform::Object>(freeform::ObjectType::Text, 320, 340, 1280, 400);
     text.font_size = 48;
     freeform::resize_object(text, k_reference_canvas, portrait);
     REQUIRE(text.x == Approx(180));
@@ -463,13 +450,8 @@ TEST_CASE("a resized picture or shape keeps its proportions; a text box's frame 
     REQUIRE(text.h == Approx(400.0 * 1920 / 1080));
     REQUIRE(text.font_size == 48);
 
-    freeform::Object circle;
-    circle.type = freeform::ObjectType::Shape;
+    auto circle = placed<freeform::Object>(freeform::ObjectType::Shape, 760, 340, 400, 400);
     circle.shape_kind = seventhslide::geom::ShapeKind::Ellipse;
-    circle.x = 760;
-    circle.y = 340;
-    circle.w = 400;
-    circle.h = 400;
     circle.line.color = "#ffffff";
     circle.line.width = 4;
     nlohmann::json stored;
@@ -491,22 +473,11 @@ TEST_CASE("a resized deck comes back as it was, and doubles exactly for 4K",
     freeform::Deck deck;
     deck.output_id = "out-main";
     freeform::Slide slide;
-    freeform::Object text;
-    text.id = "o_text";
-    text.type = freeform::ObjectType::Text;
-    text.x = 320;
-    text.y = 340;
-    text.w = 1280;
-    text.h = 400;
+    auto text = placed<freeform::Object>(freeform::ObjectType::Text, 320, 340, 1280, 400, "o_text");
     text.font_size = 47;
     text.letter_spacing = 2.5;
-    freeform::Object square;
-    square.id = "o_square";
-    square.type = freeform::ObjectType::Shape;
-    square.x = 760;
-    square.y = 340;
-    square.w = 400;
-    square.h = 400;
+    auto square =
+        placed<freeform::Object>(freeform::ObjectType::Shape, 760, 340, 400, 400, "o_square");
     square.line.color = "#ffffff";
     square.line.width = 4;
     slide.objects = {text, square};

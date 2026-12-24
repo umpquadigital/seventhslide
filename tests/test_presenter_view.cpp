@@ -54,12 +54,7 @@ constexpr int k_view_h = 180;
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = background;
     seventhslide::scene::SceneObject square;
-    seventhslide::canvas::Object shape;
-    shape.type = seventhslide::canvas::ObjectType::Shape;
-    shape.x = 120;
-    shape.y = 50;
-    shape.w = 80;
-    shape.h = 80;
+    auto shape = seventhslide::test::placed(seventhslide::canvas::ObjectType::Shape, 120, 50, 80, 80);
     shape.fill.kind = seventhslide::canvas::FillKind::Solid;
     shape.fill.color = ink;
     square.object = shape;
@@ -340,13 +335,8 @@ TEST_CASE("An output view plays a slide's builds", "[render][window][view][build
     // A red box that fades in on a click, over a second after 100 ms: long
     // enough to be seen part way on a slow renderer.
     auto doc = seventhslide::freeform::make_document("Builds", {"out-main"});
-    seventhslide::freeform::Object box;
-    box.id = "box";
-    box.type = seventhslide::canvas::ObjectType::Shape;
-    box.x = 0;
-    box.y = 0;
-    box.w = 1920;
-    box.h = 1080;
+    auto box = seventhslide::test::placed<seventhslide::freeform::Object>(
+        seventhslide::canvas::ObjectType::Shape, 0, 0, 1920, 1080, "box");
     box.fill.kind = seventhslide::canvas::FillKind::Solid;
     box.fill.color = "#ff0000";
     seventhslide::canvas::Animation fade;
