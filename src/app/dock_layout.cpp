@@ -1,5 +1,6 @@
 #include "dock_layout.hpp"
 
+#include <seventhslide/json/read.hpp>
 #include <seventhslide/util/numbers.hpp>
 
 #include <algorithm>
@@ -272,23 +273,6 @@ std::string child_path(const std::string& path, std::size_t index)
     return path.empty() ? std::to_string(index) : path + '.' + std::to_string(index);
 }
 
-double read_weight(const nlohmann::json& entry, double fallback)
-{
-    if (const auto w = entry.find("weight"); w != entry.end() && w->is_number()) {
-        const double weight = w->get<double>();
-        if (std::isfinite(weight) && weight > 0) {
-            return weight;
-        }
-    }
-    return fallback;
-}
-
-bool read_bool(const nlohmann::json& entry, const char* key, bool fallback)
-{
-    const auto it = entry.find(key);
-    return it != entry.end() && it->is_boolean() ? it->get<bool>() : fallback;
-}
-
 bool orientable(std::string_view id)
 {
     return std::ranges::find(k_orientable_panels, id) != std::end(k_orientable_panels);
@@ -307,7 +291,9 @@ std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::s
         return std::nullopt;
     }
     Node n;
-    n.weight = read_weight(j, 1.0);
+    if (const double weight = json::num_or(j, "weight", 1.0); weight > 0) {
+        n.weight = weight;
+    }
     if (const auto e = j.find("extent"); e != j.end() && e->is_number_integer()) {
         n.extent = std::clamp(e->get<int>(), 0, DockState::k_max_extent);
     }
@@ -320,9 +306,9 @@ std::optional<Node> read_node(const nlohmann::json& j, std::unordered_set<std::s
             return std::nullopt;
         }
         if (n.id != DockState::k_controller) {
-            n.shown = read_bool(j, "shown", true);
-            n.collapsed = read_bool(j, "collapsed", false);
-            n.horizontal = orientable(n.id) && read_bool(j, "horizontal", false);
+            n.shown = json::bool_or(j, "shown", true);
+            n.collapsed = json::bool_or(j, "collapsed", false);
+            n.horizontal = orientable(n.id) && json::bool_or(j, "horizontal", false);
         }
         return n;
     }
