@@ -555,7 +555,7 @@ QtObject {
         if (state.edit && points && points.length >= 2)
             state.report(state.edit.objects.draw(points, tool === "curve", !!closed))
     }
-    /// Insert a kind: text | image | shape | indicator | clock, or a theme's
+    /// Insert a kind: text | message | image | shape | indicator | clock, or a theme's
     /// insertKinds id (lyrics, bible_text, countdown, video_area, ...).
     function insert(kindId, shapeKind) {
         if (!state.edit)
@@ -586,7 +586,7 @@ QtObject {
         if (!state.report(state.edit.objects.insert(type, options)))
             return
         const obj = state.objectById(String(state.sel.id))
-        if (obj && obj.type === "text" && binding === "static")
+        if (obj && type === "text" && binding === "static")
             state.beginTextEdit(obj)
     }
     function insertVideo(filename) {

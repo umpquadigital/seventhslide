@@ -3,6 +3,7 @@
 // Content and background transitions of one stack's picture.
 // Content changes by the incoming frame's transition whatever changed: a slide,
 // or the item, content kind and all, or a blank coming or going.
+// A stage message alone comes and goes at once.
 // Backgrounds change only when the fill payload does.
 // Seam: plain C++20 (no Qt).
 
@@ -108,7 +109,7 @@ private:
  * layers of their own, and do not count here.
  *
  * A frame plays its own transition, whatever changed: another slide, another
- * item or content kind, a blank.
+ * item or content kind, a blank. A stage message alone comes and goes at once.
  */
 class FadePresenter : public Crossfade<scene::SharedSceneFrame> {
 public:

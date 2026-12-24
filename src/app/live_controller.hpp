@@ -11,10 +11,10 @@
 // have refuses. The library tabs make what plays; this plays it. Blank and
 // freeze of the outputs are here too (a stack's own are StackController's).
 // What a well shows of the focused stack, and moving within it, is SideView's
-// (``show.program``). Each change announces
-// liveChanged; the application reloads what follows and repaints. The web
-// remote drives the same calls (session_remote_bridge.cpp), inside
-// ShowConsole::run_in_view.
+// (``show.program``). The stage message is here too; it shows where a theme or
+// a Freeform slide has its token. Each change announces liveChanged; the
+// application reloads what follows and repaints. The web remote drives the
+// same calls (session_remote_bridge.cpp), inside ShowConsole::run_in_view.
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
@@ -40,6 +40,8 @@ class WebLibraryController;
 class LiveController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
+    /// The stage message up; empty for none.
+    Q_PROPERTY(QString message READ message NOTIFY messageChanged)
 
 public:
     LiveController(session::Session& session,
@@ -87,6 +89,11 @@ public:
     Q_INVOKABLE bool toggleOutputFreeze(const QString& output_id);
     /// Lift every blank and freeze, of every output and every stack.
     Q_INVOKABLE void clearBlankFreeze();
+
+    [[nodiscard]] QString message() const;
+    /// Put ``text`` up as the stage message, its lines run into one; one with
+    /// no words takes down the message up.
+    Q_INVOKABLE void sendMessage(const QString& text);
 
     /// Standalone live Freeform from the library (Play).
     Q_INVOKABLE bool playFreeform(qint64 freeform_id,
@@ -144,6 +151,7 @@ public:
 signals:
     /// Live content moved. ``rebuildModels``: rows were added or removed.
     void liveChanged(bool rebuildModels);
+    void messageChanged();
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).
     void errorOccurred(const QString& message);

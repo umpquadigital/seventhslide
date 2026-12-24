@@ -396,11 +396,12 @@ namespace {
 
 /// The reference for what is new content: the whole frame compared with
 /// ``==``, after a copy of one side takes the other's freeze, video clock and
-/// whether its background blanks.
+/// what does not paint: whether its background blanks, and ``unfilled``.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
     const bool same_clock =
         a.is_frozen == b.is_frozen && a.background_blanks == b.background_blanks
+        && a.unfilled == b.unfilled
         && (!a.video || !b.video
             || (a.video->position_sec == b.video->position_sec
                 && a.video->autoplay == b.video->autoplay));
@@ -410,6 +411,7 @@ namespace {
     SceneFrame probe = b;
     probe.is_frozen = a.is_frozen;
     probe.background_blanks = a.background_blanks;
+    probe.unfilled = a.unfilled;
     if (probe.video && a.video) {
         probe.video->position_sec = a.video->position_sec;
         probe.video->autoplay = a.video->autoplay;
@@ -457,6 +459,7 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
             clock.object = seventhslide::test::scene_clock();
             f.objects.push_back(clock);
         },
+        [](SceneFrame& f) { f.unfilled.emplace(); },
         [](SceneFrame& f) { f.image = seventhslide::scene::SceneImageMedia{.url = "/static/a.jpg"}; },
         [](SceneFrame& f) { f.video.reset(); },
         [](SceneFrame& f) { if (f.video) { f.video->source = "content 2"; } },
@@ -811,4 +814,40 @@ TEST_CASE("Moving transitions put each slide where the motion has it", "[render]
     const auto [wipe_red, wipe_blue] = columns(TransitionType::Wipe);
     CHECK(wipe_red.first < 100);
     CHECK(wipe_blue.first >= 100);
+}
+
+TEST_CASE("A stage message comes and goes at once, and plays nothing again", "[render][message]")
+{
+    // A slide with a transition, a build and a message box, showing ``message``.
+    const auto slide = [](const char* words, const char* message) {
+        auto frame = make_frame("freeform", SceneMode::Freeform, true, 300, "");
+        frame.text.reset();
+        frame.builds_end_ms = 700;
+        const auto box = [](const char* text) {
+            seventhslide::scene::SceneObject so;
+            so.text.emplace().lines = {RichLine{TextSpan{text, {}}}};
+            return so;
+        };
+        frame.objects = {box(words), box("{alert-message}")};
+        frame.unfilled = seventhslide::scene::SceneUnfilled{frame.overlay, frame.objects};
+        frame.objects.pop_back();
+        if (*message != '\0') {
+            frame.objects.push_back(box(message));
+        }
+        return seventhslide::scene::share_frame(std::move(frame));
+    };
+    FadePresenter fp;
+    REQUIRE(fp.present(slide("One", "")) == FadePresentAction::Snap);
+    for (const char* message : {"Go", "Stop", ""}) {
+        CAPTURE(message);
+        CHECK(fp.present(slide("One", message)) == FadePresentAction::Snap);
+        CHECK_FALSE(fp.is_fading());
+        CHECK(fp.present(slide("One", message)) == FadePresentAction::Noop);
+    }
+    // Another slide with another message is another slide, as after a thaw.
+    CHECK(fp.present(slide("Two", "Go")) == FadePresentAction::StartFade);
+    // Sent while that one is still coming in, it is in at once.
+    CHECK(fp.present(slide("Two", "Stop")) == FadePresentAction::Snap);
+    CHECK_FALSE(fp.is_fading());
+    CHECK(fp.current()->objects.size() == 2);
 }

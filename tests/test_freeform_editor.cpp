@@ -261,11 +261,12 @@ TEST_CASE("Editor fields appear from tokens and survive save", "[freeform][edito
     REQUIRE(ed.document().fields.count("Nope") == 0);
 }
 
-TEST_CASE("Editor gives no field a section token's name", "[freeform][editor][fields]")
+TEST_CASE("Editor gives no field a live token's name", "[freeform][editor][fields]")
 {
     auto ed = editor_of(two_outputs());
     CHECK_FALSE(ed.add_field("current-verse"));
     CHECK_FALSE(ed.set_field("next-verse", "Two"));
+    CHECK_FALSE(ed.add_field("alert-message"));
     REQUIRE(ed.add_field("speaker"));
     CHECK_FALSE(ed.rename_field("speaker", "next-verse-num"));
     CHECK(ed.document().fields.size() == 1);

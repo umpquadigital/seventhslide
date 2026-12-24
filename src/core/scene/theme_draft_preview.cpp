@@ -5,6 +5,7 @@
 #include "seventhslide/canvas/layout.hpp"
 #include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
@@ -312,6 +313,7 @@ namespace {
     for (auto& [name, value] : sections) {
         pool.insert_or_assign(name, std::move(value));
     }
+    pool.emplace(layout::k_message_token, k_sample_message);
     return pool;
 }
 

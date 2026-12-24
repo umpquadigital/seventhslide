@@ -251,10 +251,48 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "next-verse-num",
         "next-verse-type",
         "next-verse-type-s",
+        "alert-message",
     };
     CHECK(names == expected);
     CHECK(seventhslide::layout::template_token_names({}).size()
-          == std::size(seventhslide::layout::k_template_variables));
+          == std::size(seventhslide::layout::k_template_variables) + 1);
+}
+
+TEST_CASE("The stage message takes its token's place as plain text", "[layout][overlay][message]")
+{
+    const auto lines = [](std::string_view markup, std::string_view message) {
+        OverlayBox box;
+        box.lines = seventhslide::model::parse_markup_lines(markup);
+        seventhslide::layout::fill_message(box, message);
+        std::vector<std::string> out;
+        for (const auto& line : box.lines) {
+            out.push_back(seventhslide::model::plain_text(line));
+        }
+        return out;
+    };
+    using Lines = std::vector<std::string>;
+    CHECK(lines("Now: {alert-message}!", "Slow down") == Lines{"Now: Slow down!"});
+    CHECK(lines("{alert-message} <b>{ Alert-Message }</b>", "Go") == Lines{"Go Go"});
+    // What was typed is neither markup nor a token.
+    CHECK(lines("{alert-message}", "<b>{key}</b> {-alert-message} &amp;")
+          == Lines{"<b>{key}</b> {-alert-message} &amp;"});
+    // With none up, a line it leaves blank goes, and a {-} one whatever else it says.
+    CHECK(lines("Top\n{alert-message}\n\nEnd", "") == Lines{"Top", "", "End"});
+    CHECK(lines("Top\nNow: {-alert-message}\nNow: {alert-message}", "") == Lines{"Top", "Now: "});
+    // Any other token is left as it is.
+    CHECK(lines("{key} {tune:Hymnal}", "Go") == Lines{"{key} {tune:Hymnal}"});
+
+    // Its words take the token's own style, and each gap stays with its line.
+    OverlayBox box;
+    box.lines = seventhslide::model::parse_markup_lines("One\n{-alert-message}\n<i>{alert-message}</i> Two");
+    box.gaps_above = {0, 7, 9};
+    seventhslide::layout::fill_message(box, "");
+    CHECK(box.gaps_above == std::vector<int>{0, 9});
+    box.lines = seventhslide::model::parse_markup_lines("<i>{alert-message}</i> Two");
+    seventhslide::layout::fill_message(box, "Go");
+    REQUIRE(box.lines.at(0).size() == 2);
+    CHECK(box.lines[0][0].text == "Go");
+    CHECK(box.lines[0][0].style.italic);
 }
 
 TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][overlay]")

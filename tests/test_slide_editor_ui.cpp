@@ -964,6 +964,26 @@ TEST_CASE("A background theme's Design tab chooses whether Blank hides it", "[ui
     CHECK_FALSE(offered());
 }
 
+TEST_CASE("The Insert tab adds a box for the stage message", "[ui][slide-editor][message]")
+{
+    EditorWindow w;
+    const auto insert = [&w] {
+        w.state->setProperty("ribbonTab", QStringLiteral("insert"));
+        REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertMessage"), "clicked"));
+        CHECK(w.selection().value(QStringLiteral("type")).toString() == QStringLiteral("text"));
+        CHECK(w.selection().value(QStringLiteral("text")).toString() == QStringLiteral("{alert-message}"));
+        // It is not opened for typing, and one undo takes it back.
+        CHECK_FALSE(w.state->property("textEditing").toBool());
+        const auto count = w.objects()->canvasObjects().size();
+        w.edit()->undo();
+        CHECK(w.objects()->canvasObjects().size() == count - 1);
+    };
+    w.open_theme("song");
+    insert();
+    w.open_freeform("Card");
+    insert();
+}
+
 TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
 {
     EditorWindow w;
@@ -1343,7 +1363,7 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     QObject* list = w.control("fieldsList");
     // One row per built-in token.
     REQUIRE(list->property("count").toInt()
-            == static_cast<int>(std::size(seventhslide::layout::k_template_variables)));
+            == static_cast<int>(seventhslide::layout::template_token_names({}).size()));
     QQuickItem* row = nullptr;
     REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
     REQUIRE(row != nullptr);

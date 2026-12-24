@@ -927,6 +927,80 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     ui.check_no_warnings();
 }
 
+TEST_CASE("The controller's message button sends the stage message and takes it down", "[ui][message]")
+{
+    MemoryFacade facade;
+    auto* live = facade.library_show().live();
+    OperatorUi ui(facade);
+    auto* w = ui.window();
+    auto* button = w->findChild<QQuickItem*>(QStringLiteral("messageButton"));
+    REQUIRE(button != nullptr);
+    REQUIRE(button->isVisible());
+    auto* menu = w->findChild<QObject*>(QStringLiteral("messageMenu"));
+    REQUIRE(menu != nullptr);
+    const auto open = [&] { return menu->property("visible").toBool(); };
+    const auto field_text = [&] {
+        return menu->findChild<QObject*>(QStringLiteral("messageField"))->property("text").toString();
+    };
+    const auto press = [&](const char* name) {
+        click(w, centre_of(menu->findChild<QQuickItem*>(QString::fromLatin1(name))));
+    };
+    const auto open_menu = [&] {
+        click(w, centre_of(button));
+        REQUIRE(seventhslide::test::wait_until(open));
+    };
+    const auto wait_closed = [&] {
+        REQUIRE(seventhslide::test::wait_until([&] { return !open(); }));
+    };
+    const auto blank_or_frozen = [&] { return live->global_blank() || live->global_freeze(); };
+
+    // With the menu closed B blanks; open, the field takes every key.
+    w->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(w));
+    QTest::keyClick(w, Qt::Key_B);
+    REQUIRE(live->global_blank());
+    QTest::keyClick(w, Qt::Key_B);
+    REQUIRE_FALSE(blank_or_frozen());
+    open_menu();
+    type_text(w, QStringLiteral("  bft 1  b"));
+    CHECK(live->message().isEmpty());
+    CHECK_FALSE(blank_or_frozen());
+    QTest::keyClick(w, Qt::Key_Return);
+    wait_closed();
+    CHECK(live->message() == QStringLiteral("bft 1 b"));
+    CHECK_FALSE(blank_or_frozen());
+    CHECK(button->property("toggled").toBool());
+
+    // Escape sends nothing; opened again, the message up is there to change.
+    open_menu();
+    CHECK(field_text() == QStringLiteral("bft 1 b"));
+    type_text(w, QStringLiteral("Other"));
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait_closed();
+    CHECK(live->message() == QStringLiteral("bft 1 b"));
+    open_menu();
+    CHECK(field_text() == QStringLiteral("bft 1 b"));
+    type_text(w, QStringLiteral("Other"));
+    press("messageSend");
+    wait_closed();
+    CHECK(live->message() == QStringLiteral("Other"));
+
+    // Enter with nothing typed takes it down, as Clear does.
+    open_menu();
+    QTest::keyClick(w, Qt::Key_Backspace);
+    QTest::keyClick(w, Qt::Key_Return);
+    wait_closed();
+    CHECK(live->message().isEmpty());
+
+    live->sendMessage(QStringLiteral("Again"));
+    open_menu();
+    press("messageClear");
+    wait_closed();
+    CHECK(live->message().isEmpty());
+    CHECK_FALSE(button->property("toggled").toBool());
+    ui.check_no_warnings();
+}
+
 // The rundown's Send to menu names the stack a selected row's type plays on,
 // and follows it when the operator points the type elsewhere.
 TEST_CASE("The rundown's type default names the stack the type plays on now", "[ui][stacks]")

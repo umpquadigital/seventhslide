@@ -293,7 +293,7 @@ void SlideAnimationsSession::play_step(int step, std::uint64_t run)
         .canvas_width = w,
         .canvas_height = h,
         .slide_index = slide,
-        .extras = {},
+        .extras = {.message = std::string(scene::k_sample_message)},
         .measurer = &owner_.previews_.measurer(),
         .line_index = -1,
         .step = step,

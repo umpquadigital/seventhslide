@@ -108,6 +108,12 @@ Row {
                 onClicked: tab.dialog.insert("clock")
             },
             RibbonButton {
+                objectName: "ribbonInsertMessage"
+                icon: "message"
+                label: qsTr("Message")
+                onClicked: tab.dialog.insert("message")
+            },
+            RibbonButton {
                 objectName: "ribbonInsertCountdown"
                 visible: tab.kindOffered("countdown") && tab.dialog.isTextTheme
                 icon: "timer"

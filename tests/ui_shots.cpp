@@ -1286,6 +1286,14 @@ std::vector<Scene> main_window_scenes()
                      REQUIRE(menu != nullptr);
                      call(menu, "openAt");
                  }});
+    // The controller's message menu, with a message up.
+    s.push_back({"main_message", [](F& facade, OperatorUi& ui, const L&) {
+                     facade.library_show().live()->sendMessage(QStringLiteral("Two minutes left"));
+                     Shooter::settle(*ui.window());
+                     QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("messageMenu"));
+                     REQUIRE(menu != nullptr);
+                     call(menu, "openAt");
+                 }});
     // The controller's options menu (the ⋯ button).
     s.push_back({"main_controller_options", [](F&, OperatorUi& ui, const L&) {
                      Shooter::settle(*ui.window());

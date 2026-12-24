@@ -3,6 +3,7 @@
 #include <seventhslide/scene/scene_builder.hpp>
 
 #include <limits>
+#include <string>
 
 namespace seventhslide::app {
 
@@ -32,6 +33,7 @@ render::StillPaint freeform_slide_still(const build::OutputRuntime& rt,
         .canvas_width = canvas.width,
         .canvas_height = canvas.height,
         .slide_index = slide_index,
+        .extras = {.message = std::string(scene::k_sample_message)},
         .measurer = &previews.measurer(),
         // A slide's picture is the slide fully built.
         .step = std::numeric_limits<int>::max(),

@@ -27,6 +27,7 @@ StackBuildContext Session::build_context() const
         theme_priority_,
         ccli_licence_number_,
         service_themes_,
+        message_,
     };
 }
 

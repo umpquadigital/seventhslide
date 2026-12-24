@@ -175,6 +175,7 @@ std::vector<std::string> template_token_names(const std::vector<std::string>& so
             }
         }
     }
+    out.emplace_back(k_message_token);
     return out;
 }
 
@@ -346,6 +347,79 @@ OverlayScene build_overlay_scene(
         }
     }
     return scene;
+}
+
+bool holds_message(std::string_view text)
+{
+    for (auto t = next_token(text, 0); t; t = next_token(text, t->end)) {
+        if (t->key == k_message_token) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool holds_message(const OverlayBox& box)
+{
+    return std::ranges::any_of(box.lines, [](const model::RichLine& line) {
+        return std::ranges::any_of(
+            line, [](const model::TextSpan& span) { return holds_message(span.text); });
+    });
+}
+
+void fill_message(OverlayBox& box, std::string_view message)
+{
+    std::vector<model::RichLine> lines;
+    std::vector<int> gaps;
+    for (std::size_t i = 0; i < box.lines.size(); ++i) {
+        auto line = std::move(box.lines[i]);
+        bool filled = false;
+        bool hidden = false;
+        for (auto& span : line) {
+            std::string text;
+            std::size_t done = 0;
+            for (auto t = next_token(span.text, 0); t; t = next_token(span.text, t->end)) {
+                if (t->key != k_message_token) {
+                    continue;
+                }
+                filled = true;
+                hidden = hidden || (t->required && message.empty());
+                text.append(span.text, done, t->begin - done).append(message);
+                done = t->end;
+            }
+            if (done > 0) {
+                span.text = text.append(span.text, done);
+            }
+        }
+        if (hidden || (filled && !value_nonempty(model::plain_text(line)))) {
+            continue;
+        }
+        lines.push_back(std::move(line));
+        if (i < box.gaps_above.size()) {
+            gaps.push_back(box.gaps_above[i]);
+        }
+    }
+    box.lines = std::move(lines);
+    box.gaps_above = std::move(gaps);
+}
+
+bool has_words(const OverlayBox& box)
+{
+    return std::ranges::any_of(box.lines, [](const model::RichLine& line) {
+        return value_nonempty(model::plain_text(line));
+    });
+}
+
+bool has_title_text(const OverlayScene& overlay)
+{
+    return std::ranges::any_of(overlay.boxes, [](const OverlayBox& box) {
+        if (!holds_message(box)) {
+            return true;
+        }
+        auto without = box;
+        fill_message(without, {});
+        return has_words(without);
+    });
 }
 
 OverlayScene build_title_overlay_scene(

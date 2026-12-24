@@ -190,7 +190,7 @@ struct SceneImageMedia {
     [[nodiscard]] bool operator==(const SceneImageMedia&) const noexcept = default;
 };
 
-/// A field added here is one render's ``paints_same`` (fade.cpp) has to be
+/// A field added here is one render's ``same_but_objects`` (fade.cpp) has to be
 /// told of: whether a change to it is new content. It does not compile until
 /// then.
 struct SceneVideoMedia {
@@ -314,6 +314,14 @@ struct SceneObject {
     [[nodiscard]] bool operator==(const SceneObject&) const noexcept = default;
 };
 
+/// A frame's title text and objects before the stage message went in.
+struct SceneUnfilled {
+    layout::OverlayScene overlay;
+    std::vector<SceneObject> objects;
+
+    [[nodiscard]] bool operator==(const SceneUnfilled&) const = default;
+};
+
 struct SceneFrame;
 
 /// A composed frame, read-only, shared by everything that shows it: the
@@ -338,7 +346,7 @@ struct StackedFrames : std::vector<SharedSceneFrame> {
  * Not a slide deck: the scene builder selects the active index from
  * ``OutputRuntime`` and emits one frame. Freeze holds a prior ``SceneFrame``.
  *
- * A field added here is one render's ``paints_same`` (fade.cpp) has to be
+ * A field added here is one render's ``same_but_objects`` (fade.cpp) has to be
  * told of: whether a change to it is new content. It does not compile until
  * then.
  */
@@ -374,6 +382,9 @@ struct SceneFrame {
     /// Canvas objects for the active slide: the theme's elements (copyright,
     /// reference, indicator, clocks, shapes, images) and a Freeform deck's own.
     std::vector<SceneObject> objects;
+    /// ``overlay`` and ``objects`` with the message's token unfilled; none when
+    /// neither has it. Tells a new message from a new slide.
+    std::optional<SceneUnfilled> unfilled;
 
     std::optional<SceneImageMedia> image;
     std::optional<SceneVideoMedia> video;

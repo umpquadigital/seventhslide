@@ -72,6 +72,7 @@ qt_add_qml_module(seventhslide_ui
         operator/ControllerAddressBar.qml
         operator/ControllerArrivalNote.qml
         operator/ControllerColumn.qml
+        operator/ControllerMessageButton.qml
         operator/StackTargetButton.qml
         operator/ControllerMenuOptionRow.qml
         operator/ControllerOptionsMenu.qml

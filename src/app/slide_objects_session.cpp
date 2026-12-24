@@ -116,6 +116,11 @@ QString SlideObjectsSession::draw(const QVariantList& points, bool smooth, bool 
 
 QString SlideObjectsSession::insert(const QString& type, const QVariantMap& options)
 {
+    if (type == QLatin1StringView("message")) {
+        return owner_.text_theme_mode()  ? apply(owner_.theme_editor_.insert_message())
+               : owner_.freeform_mode() ? apply(owner_.freeform_.add_message())
+                                        : refusal::nothing_open();
+    }
     const auto kind = freeform::object_type_from_string(type.toStdString());
     const auto shape = geom::shape_kind_from_string(
         options.value(QStringLiteral("shapeKind"), QStringLiteral("rectangle"))

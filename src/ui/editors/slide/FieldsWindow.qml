@@ -10,9 +10,9 @@ import SeventhSlide
 // form that hides the line when the field is empty), and From selection,
 // which makes a field of the text selected and puts its token in its place.
 // Verse lists the tokens for the verse playing, which are not fields.
-// A theme has no fields of its own: the same window lists the tokens a
-// service fills in, name only, with the same + column; a songbook's tokens
-// come once for each book in the library (``tune:Hymnal``).
+// A theme has no fields of its own: the same window lists the tokens filled in
+// as it plays, name only, with the same + column; a songbook's tokens come
+// once for each book in the library (``tune:Hymnal``).
 Item {
     id: root
     required property SlideEditState dialog
@@ -20,7 +20,7 @@ Item {
     required property SlideStage stage
     readonly property SlideEditSession edit: root.dialog.edit
     readonly property bool open: card.open
-    /// A theme: the service's tokens, read-only.
+    /// A theme: its tokens, read-only.
     readonly property bool tokensOnly: root.dialog.isTheme
     property string selectedName: ""
     /// Why the last field edit was refused, under the table until a field
