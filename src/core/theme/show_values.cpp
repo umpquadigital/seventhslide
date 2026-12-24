@@ -12,7 +12,7 @@ namespace {
 struct ShowValue {
     std::string_view name;
     /// Where a picker offers it. None for a second name of another value, and
-    /// for a yes or no, which reads as nothing in a text box.
+    /// for a yes or no, which is for conditions.
     std::span<const ElementContext> offered{};
 };
 

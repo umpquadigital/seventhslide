@@ -1,6 +1,7 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
+#include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -80,20 +81,6 @@ constexpr std::array<std::string_view, 5> k_quotes{"\"", "\u201C", "\u201D", "\u
     return std::ranges::find(k_songbook_variables, name) != std::end(k_songbook_variables);
 }
 
-/// ``key``'s value in ``values``: none for a token not known, empty for a
-/// songbook's token of a book the song is not in.
-[[nodiscard]] std::optional<std::string_view> token_value(
-    const std::map<std::string, std::string>& values, const std::string& key)
-{
-    if (const auto it = values.find(key); it != values.end()) {
-        return std::string_view(it->second);
-    }
-    if (is_songbook_key(key)) {
-        return std::string_view();
-    }
-    return std::nullopt;
-}
-
 /// One ``{name}`` or ``{-name}`` (required: its line drops when the value is
 /// empty) in a line of template text.
 struct Token {
@@ -150,6 +137,18 @@ std::string token_key(std::string_view name)
            + util::to_lower(unquoted(util::trim_view(name.substr(colon + 1))));
 }
 
+std::optional<std::string_view> token_value(
+    const std::map<std::string, std::string>& values, const std::string& key)
+{
+    if (const auto it = values.find(key); it != values.end()) {
+        return std::string_view(it->second);
+    }
+    if (is_songbook_key(key)) {
+        return std::string_view();
+    }
+    return std::nullopt;
+}
+
 std::string songbook_token(std::string_view token, std::string_view book)
 {
     return std::string(token) + ':' + std::string(book);
@@ -191,6 +190,9 @@ std::string substitute_variables(
             out_line.append(line.substr(pos, t->begin - pos));
             if (const auto value = token_value(values, t->key)) {
                 out_line += util::trim_view(*value);
+            } else if (parse::is_section_token(t->key)) {
+                // Left for a Freeform item to fill, which knows this spelling.
+                out_line += (t->required ? "{-" : "{") + t->key + '}';
             } else {
                 out_line.append(line.substr(t->begin, t->end - t->begin));
             }

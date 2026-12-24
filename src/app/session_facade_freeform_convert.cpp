@@ -67,9 +67,9 @@ try {
     in.kind = build::BuildKind::Song;
     in.selection.kind = model::ContentKind::Song;
     in.song = *song;
-    in.ccli_licence_number = open_library_.settings().ccli_licence_number;
     scene::FreeformConvertOptions opts;
-    opts.values = layout::song_template_vars(*song, in.ccli_licence_number);
+    opts.values =
+        layout::song_template_vars(*song, open_library_.settings().ccli_licence_number);
     return save_built(std::move(in), std::move(opts), name, song->title);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};

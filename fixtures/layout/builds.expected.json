@@ -2511,7 +2511,7 @@
        "transition": {"duration_ms":500,"type":"cut"}
       }
      ],
-     "groups": [{"active":1,"lines":[0],"owner":0,"title":true},{"active":2,"lines":[1,2,3,4]},{"active":2,"lines":[3,4]}],
+     "groups": [{"active":0,"lines":[1,2,3,4],"owner":0,"title":true},{"active":2,"lines":[1,2,3,4]},{"active":2,"lines":[3,4]}],
      "line_to_slide": [0,1,1,2,2],
      "output": "out-stage",
      "row_lines": [0,1,2,3,4],

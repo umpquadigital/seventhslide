@@ -9,7 +9,8 @@
 // Two things a Freeform object does not need and a theme element does:
 //   - ``binding`` - what fills it at showtime (its own text, the song body,
 //                      the passage body, the live video rectangle, ...)
-//   - ``visibility`` - which slides of the current item it appears on
+//   - ``visibility`` and ``conditions`` - which slides of the current item it
+//                      appears on
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
@@ -18,10 +19,12 @@
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/overlays.hpp"
+#include "seventhslide/theme/conditions.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -184,39 +187,6 @@ struct ElementVisibility {
                                      int slide_index,
                                      int slide_count) noexcept;
 
-/**
- * A live condition the element paints under, beside its slide rule.
- *
- * The per-song "Display copyright on output" toggle governs an *element* (the
- * copyright notice) rather than the ``{authors}`` / ``{copyright}`` tokens in
- * it: a title design may use the same tokens without being a copyright notice,
- * and hiding on token name would take it with it.
- */
-enum class ShowWhen {
-    Always,
-    SongCopyrightOn,
-};
-
-[[nodiscard]] std::string_view to_string(ShowWhen when) noexcept;
-[[nodiscard]] ShowWhen show_when_from_string(std::string_view s) noexcept;
-
-/**
- * The showtime facts ``ShowWhen`` tests.
- *
- * Default-constructed grants nothing, so a caller that forgets to plumb the live
- * values hides a conditioned element rather than showing a copyright notice for
- * a song that opted out.
- */
-struct ElementConditions {
-    /// The live song's "Display copyright on output" toggle.
-    bool song_copyright = false;
-
-    [[nodiscard]] bool operator==(const ElementConditions&) const noexcept = default;
-};
-
-/// True when ``when`` is satisfied by ``cond``.
-[[nodiscard]] bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept;
-
 /// Which chords a Lyrics box shows: those the song sounds in, or the shapes
 /// a guitarist plays with the song's capo (G shapes for a song in A with a
 /// capo on 2), for a musicians' screen.
@@ -298,8 +268,8 @@ struct Element {
     freeform::Object object;
     ElementBinding binding = ElementBinding::Static;
     ElementVisibility visibility;
-    /// Live condition on top of ``visibility`` (the per-song copyright toggle).
-    ShowWhen show_when = ShowWhen::Always;
+    /// On top of ``visibility``: the values it shows for.
+    ShowConditions conditions;
     /// It stays up when a blank applies (``object_controls`` says which can).
     bool ignore_blank = false;
     /// Rail caption. Empty -> derived from binding / type / text.
@@ -364,13 +334,19 @@ void from_json(const nlohmann::json& j, Element& v);
 /// an empty object when it has none.
 [[nodiscard]] const nlohmann::json& element_model(const nlohmann::json& style) noexcept;
 
-/// Elements of ``all`` that paint on ``slide_index`` of ``slide_count``, z-sorted.
-/// ``cond`` carries the live facts an element's ``show_when`` tests; the default
-/// grants nothing (see ``ElementConditions``).
-[[nodiscard]] std::vector<Element> visible_elements(const std::vector<Element>& all,
-                                                    int slide_index,
-                                                    int slide_count,
-                                                    const ElementConditions& cond = {});
+/// Whether ``el`` shows on ``slide_index`` of ``slide_count``, whose values are
+/// ``values`` (``value_pool``). Without them, one with a condition does not.
+[[nodiscard]] bool element_shows(const Element& el,
+                                 int slide_index,
+                                 int slide_count,
+                                 const std::map<std::string, std::string>& values);
+
+/// Those of ``all`` that show there (``element_shows``), z-sorted.
+[[nodiscard]] std::vector<Element> visible_elements(
+    const std::vector<Element>& all,
+    int slide_index,
+    int slide_count,
+    const std::map<std::string, std::string>& values);
 
 /// True when the style carries a non-empty element model.
 [[nodiscard]] bool has_elements(const nlohmann::json& style) noexcept;
@@ -437,17 +413,8 @@ void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to);
  */
 bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas);
 
-/**
- * The Titles context's visible text elements, as overlay boxes.
- *
- * Title boxes keep travelling through the overlay path rather than the object
- * path because layout consults them: a song only dims its opening lyric lines
- * onto the title slide on outputs whose theme has *no* title design of its own.
- *
- * Elements whose ``show_when`` ``cond`` does not meet are left out, the same as
- * a box whose tokens all come out empty (``layout::build_overlay_scene``).
- */
-[[nodiscard]] std::vector<layout::OverlayBox> title_boxes(const ElementSet& set,
-                                                          const ElementConditions& cond);
+/// The text boxes of ``titles`` (a title slide's elements), as overlay boxes
+/// with their ``{token}``s unfilled (``layout::build_overlay_scene``).
+[[nodiscard]] std::vector<layout::OverlayBox> title_boxes(const std::vector<Element>& titles);
 
 }  // namespace seventhslide::theme

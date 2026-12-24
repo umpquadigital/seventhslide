@@ -345,9 +345,11 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
         project_boxes(theme);
         return theme;
     }
-    const auto* text = find_theme(theme_list(oc, text_kind_of(*needs.theme)), ids.theme_id);
+    const auto* text = resolve_text_theme(oc, sel, ids);
     const auto& text_style = text != nullptr && text->style.is_object() ? text->style : empty;
-    return resolve_styles(text_style, bg_style, canvas);
+    auto theme = resolve_styles(text_style, bg_style, canvas);
+    theme.text_theme = text != nullptr;
+    return theme;
 }
 
 }  // namespace seventhslide::theme

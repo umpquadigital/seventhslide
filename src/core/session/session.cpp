@@ -358,8 +358,7 @@ void Session::set_ccli_licence_number(std::string number)
         return;
     }
     ccli_licence_number_ = std::move(number);
-    // Title overlays fill their tokens when the slides are built, so a live
-    // song's title slide needs a rebuild, not just fresh scene extras.
+    // Its values are read when a song is built (``StackRuntime::sync_values``).
     rebuild();
 }
 

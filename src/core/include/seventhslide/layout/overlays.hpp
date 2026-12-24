@@ -154,6 +154,11 @@ struct OverlayScene {
 /// ``tune:sda hymnal``.
 [[nodiscard]] std::string token_key(std::string_view name);
 
+/// The value of ``key`` (a ``token_key``) in ``values``: none for one not
+/// known, empty for a songbook's token of a book ``values`` has not got.
+[[nodiscard]] std::optional<std::string_view> token_value(
+    const std::map<std::string, std::string>& values, const std::string& key);
+
 /// The widest gap a box may set between its lines, in canvas pixels.
 inline constexpr int k_max_line_gap = 300;
 
@@ -168,7 +173,8 @@ inline constexpr int k_max_line_gap = 300;
  * so does a songbook's token for a book ``values`` has not got. A leading
  * ``-`` inside the braces (``{-songbook-number:Hymnal}``) opts that token
  * into whole-line hide when its value is empty, for decoration lines that
- * mean nothing without their value. A token not known stays as written.
+ * mean nothing without their value. A token not known stays as written, but a
+ * section token (``parse::k_section_tokens``) is spelled as there.
  */
 [[nodiscard]] std::string substitute_variables(
     std::string_view text,

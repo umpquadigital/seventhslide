@@ -7,10 +7,7 @@
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
-#include "seventhslide/parse/section_labels.hpp"
-#include "seventhslide/theme/show_values.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
-#include "seventhslide/theme/theme_elements.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -57,8 +54,6 @@ struct WorkingOutput {
     /// The themes ``theme`` was resolved from.
     theme::ThemeIds ids;
     theme::ResolvedTheme theme;
-    /// The content has a text theme of its own here (not the stock design).
-    bool text_theme = false;
 };
 
 [[nodiscard]] WorkingOutput working_output(const model::OutputConfig& base,
@@ -69,7 +64,6 @@ struct WorkingOutput {
     working.name = base.name;
     working.ids = theme::resolve_theme_ids(base, sel);
     working.theme = theme::resolve_theme(base, sel, working.ids);
-    working.text_theme = theme::resolve_text_theme(base, sel, working.ids) != nullptr;
     return working;
 }
 
@@ -126,50 +120,6 @@ struct ThemeOrderSegment {
     return out;
 }
 
-/**
- * The title design this output paints on a song's title slide, if any.
- *
- * Empty when the output's theme (``working.theme``) has no Titles design, and
- * empty when it has one but its ``show_title_slides`` is off - a per-output
- * answer: the song's title cue is still there (every output walks one line
- * cursor), that output just paints its ordinary song design on it. A theme
- * with no element model paints the stock Titles design. ``title`` is the title's
- * code and ``next`` that of the section after it, for the section tokens; empty
- * for none.
- */
-[[nodiscard]] layout::OverlayScene title_overlay_for(const WorkingOutput& working,
-                                                     const model::Song& song,
-                                                     std::string_view ccli_licence,
-                                                     std::string_view title,
-                                                     std::string_view next)
-{
-    const auto& theme = working.theme;
-    // No text theme: the stock body still lays the lyrics out, but it is not a
-    // title design, so the opening lines may show on the title slide.
-    if (!working.text_theme || !theme.behavior.show_title_slides) {
-        return {};
-    }
-    theme::ElementConditions conditions;
-    conditions.song_copyright = song.show_copyright;
-    const auto boxes = theme::title_boxes(theme.elements, conditions);
-    if (boxes.empty()) {
-        return {};
-    }
-    auto vars = layout::song_template_vars(song, ccli_licence);
-    vars.merge(parse::section_token_values(title, next));
-    return layout::build_overlay_scene(boxes, theme::value_pool(vars));
-}
-
-/// The section title slide ``group`` of ``layout`` shows, or -1.
-[[nodiscard]] int title_section(const build::LayoutResult& layout, const layout::SlideGroup& group)
-{
-    const int line = group.owner_line >= 0 || group.indices.empty() ? group.owner_line
-                                                                    : group.indices.front();
-    return line >= 0 && static_cast<std::size_t>(line) < layout.lines.size()
-               ? layout.lines[static_cast<std::size_t>(line)].verse_index
-               : -1;
-}
-
 void append_layout_segment(build::LayoutResult& dst, build::LayoutResult src)
 {
     const int line_off = static_cast<int>(dst.lines.size());
@@ -210,7 +160,6 @@ void rebuild_line_map(build::LayoutResult& layout)
 void extend_follow_across_theme_segments(
     build::LayoutResult& layout,
     const std::vector<const theme::ResolvedTheme*>& slide_themes,
-    const std::vector<layout::OverlayScene>& overlays,
     bool title_mode,
     layout::ITextMeasurer& measurer)
 {
@@ -266,9 +215,7 @@ void extend_follow_across_theme_segments(
         if (!layout.groups[gi].is_title) {
             continue;
         }
-        const bool has_overlay = gi < overlays.size() && layout::has_title_text(overlays[gi]);
-        if (gi < slide_themes.size()
-            && build::should_show_title_upcoming(*slide_themes[gi], has_overlay)) {
+        if (gi < slide_themes.size() && build::should_show_title_upcoming(*slide_themes[gi])) {
             (void)build::show_upcoming_on_title(layout, gi,
                                                 slide_themes[gi]->behavior.active_lines_only);
         }
@@ -338,7 +285,6 @@ void build_song(SlideBuildResult& result,
         std::vector<int> slide_segment;
         /// Where each segment's slides start.
         std::vector<int> first_slide;
-        std::vector<layout::OverlayScene> slide_overlays;
     };
 
     const auto segments = song_theme_segments(input);
@@ -365,7 +311,7 @@ void build_song(SlideBuildResult& result,
     // Whether the song has a title slide at all is the song's call - the slide
     // is a line every output shares, so it cannot exist on some of them only.
     // What each output *paints* there is its own theme's call: see
-    // ``title_overlay_for`` and the Titles element context.
+    // ``scene::song_slide_context``.
     const bool title_mode = build::title_slide_mode_active(input.song.verse_order);
 
     // Every output laid out together per segment: they share the rows the
@@ -403,41 +349,11 @@ void build_song(SlideBuildResult& result,
         for (std::size_t s = 0; s < segments.size(); ++s) {
             auto& working = workings[i][s];
             auto part = std::move(segment_layouts[s][i]);
-            // The section after ``title``, which may be in a later run.
-            const auto section_after = [&](int title) {
-                const int own = parse::next_labelled_section(part.verse_codes, title);
-                if (own >= 0) {
-                    return part.verse_codes[static_cast<std::size_t>(own)];
-                }
-                for (std::size_t r = s + 1; r < segments.size(); ++r) {
-                    const auto& codes = segment_layouts[r][i].verse_codes;
-                    if (const int later = parse::next_labelled_section(codes, -1); later >= 0) {
-                        return codes[static_cast<std::size_t>(later)];
-                    }
-                }
-                return std::string();
-            };
-            // One each: a title can name its number and the section after it.
-            std::vector<layout::OverlayScene> part_overlays(part.groups.size());
-            for (std::size_t g = 0; g < part.groups.size(); ++g) {
-                if (!part.groups[g].is_title) {
-                    continue;
-                }
-                const int title = title_section(part, part.groups[g]);
-                const auto code = title >= 0 ? part.verse_codes[static_cast<std::size_t>(title)]
-                                             : std::string();
-                part_overlays[g] = title_overlay_for(working, input.song, input.ccli_licence_number,
-                                                     code, section_after(title));
-            }
-            const bool has_overlay = std::ranges::any_of(part_overlays, layout::has_title_text);
-            build::apply_title_slide_layout(part, working.theme, title_mode, has_overlay);
+            build::apply_title_slide_layout(part, working.theme, title_mode);
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
             first_row[s] = a.layout.row_lines.size();
             a.slide_segment.insert(a.slide_segment.end(), part.groups.size(), segment);
-            a.slide_overlays.insert(a.slide_overlays.end(),
-                                    std::make_move_iterator(part_overlays.begin()),
-                                    std::make_move_iterator(part_overlays.end()));
             append_layout_segment(a.layout, std::move(part));
             a.segment_themes.push_back(std::move(working.theme));
         }
@@ -446,8 +362,7 @@ void build_song(SlideBuildResult& result,
         for (const int segment : a.slide_segment) {
             slide_themes.push_back(&a.segment_themes[static_cast<std::size_t>(segment)]);
         }
-        extend_follow_across_theme_segments(
-            a.layout, slide_themes, a.slide_overlays, title_mode, measurer);
+        extend_follow_across_theme_segments(a.layout, slide_themes, title_mode, measurer);
         rebuild_line_map(a.layout);
         actives.push_back(std::move(a));
     }
@@ -536,7 +451,6 @@ void build_song(SlideBuildResult& result,
         }
         rt.segment_themes = std::move(a.segment_themes);
         rt.slide_style_index = std::move(a.slide_segment);
-        rt.slide_overlays = std::move(a.slide_overlays);
         result.outputs.push_back(std::move(rt));
     }
 }
@@ -665,21 +579,9 @@ void apply_compiled_playback(SlideBuildResult& result,
         if (rt.slide_texts.empty()) {
             rt.slide_texts.emplace_back();
         }
-        rt.slide_overlays.reserve(deck->slides.size());
         rt.slide_bg_overrides.reserve(deck->slides.size());
         for (const auto& slide : deck->slides) {
-            // Freeform text boxes are objects, not theme overlay: they belong to
-            // the z-ordered object stack so they can sit above or below a shape.
-            // ``slide_overlays`` stays empty here and keeps its one job -
-            // song / bible title-slide overlays.
-            rt.slide_overlays.emplace_back();
             rt.slide_bg_overrides.push_back(override_from_slide_background(slide.background));
-        }
-        if (rt.slide_overlays.empty()) {
-            rt.slide_overlays.emplace_back();
-        }
-        if (rt.slide_bg_overrides.size() < rt.slide_overlays.size()) {
-            rt.slide_bg_overrides.resize(rt.slide_overlays.size());
         }
         result.outputs.push_back(std::move(rt));
     }
@@ -759,7 +661,6 @@ void set_empty_slides(OutputRuntime& rt, int total_lines)
     rt.line_to_slide.assign(static_cast<std::size_t>(std::max(0, total_lines)), 0);
     rt.verse_codes.clear();
     rt.verse_indices.clear();
-    rt.slide_overlays = {layout::OverlayScene{}};
     rt.slide_bg_overrides.clear();
     rt.compiled_slides.clear();
     rt.led_slides.clear();

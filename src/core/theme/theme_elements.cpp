@@ -55,14 +55,9 @@ constexpr util::Named<SlideRule> k_slide_rule_names[] = {
     {SlideRule::ExceptFirst, "except_first"},
     {SlideRule::ExceptLast, "except_last"},
 };
-constexpr util::Named<ShowWhen> k_show_when_names[] = {
-    {ShowWhen::Always, "always"},
-    {ShowWhen::SongCopyrightOn, "song_copyright"},
-};
 static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementContext::Titles) + 1);
 static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::Upcoming) + 1);
 static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
-static_assert(std::size(k_show_when_names) == static_cast<std::size_t>(ShowWhen::SongCopyrightOn) + 1);
 
 }  // namespace
 
@@ -202,27 +197,6 @@ bool rule_covers_slide(const ElementVisibility& vis, int slide_index, int slide_
     return true;
 }
 
-std::string_view to_string(ShowWhen when) noexcept
-{
-    return util::name_of(k_show_when_names, when);
-}
-
-ShowWhen show_when_from_string(std::string_view s) noexcept
-{
-    return util::value_of(k_show_when_names, s);
-}
-
-bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept
-{
-    switch (when) {
-    case ShowWhen::SongCopyrightOn:
-        return cond.song_copyright;
-    case ShowWhen::Always:
-        break;
-    }
-    return true;
-}
-
 void to_json(nlohmann::json& j, const Element& v)
 {
     freeform::to_json(j, v.object);
@@ -236,8 +210,8 @@ void to_json(nlohmann::json& j, const Element& v)
         j["slide_rule"] = std::string(to_string(v.visibility.rule));
         j["slide_count"] = v.visibility.count;
     }
-    if (v.show_when != ShowWhen::Always) {
-        j["show_when"] = std::string(to_string(v.show_when));
+    if (v.conditions != ShowConditions{}) {
+        j["conditions"] = conditions_to_json(v.conditions);
     }
     if (v.ignore_blank) {
         j["ignore_blank"] = true;
@@ -264,7 +238,12 @@ void from_json(const nlohmann::json& j, Element& v)
     v.label = str_or(j, "label");
     v.visibility.rule = slide_rule_from_string(str_or(j, "slide_rule", "all"));
     v.visibility.count = std::clamp(int_or(j, "slide_count", 1), 1, 99);
-    v.show_when = show_when_from_string(str_or(j, "show_when", "always"));
+    if (const auto* stored = seventhslide::json::find(j, "conditions")) {
+        // Damaged, they hide the element: it may be a notice the song's
+        // copyright setting keeps off.
+        v.conditions = conditions_from_json(*stored).value_or(
+            ShowConditions{.list = {Condition{}}, .any = false});
+    }
     v.ignore_blank = bool_or(j, "ignore_blank", false);
 
     const auto& body = j.contains("body") && j.at("body").is_object() ? j.at("body")
@@ -389,22 +368,25 @@ bool has_elements(const nlohmann::json& style) noexcept
     return !element_model(style).empty();
 }
 
+bool element_shows(const Element& el,
+                   int slide_index,
+                   int slide_count,
+                   const std::map<std::string, std::string>& values)
+{
+    return rule_covers_slide(el.visibility, slide_index, slide_count)
+           && conditions_met(el.conditions, values);
+}
+
 std::vector<Element> visible_elements(const std::vector<Element>& all,
                                       int slide_index,
                                       int slide_count,
-                                      const ElementConditions& cond)
+                                      const std::map<std::string, std::string>& values)
 {
     std::vector<Element> out;
     out.reserve(all.size());
-    for (const auto& el : all) {
-        if (!rule_covers_slide(el.visibility, slide_index, slide_count)) {
-            continue;
-        }
-        if (!condition_met(el.show_when, cond)) {
-            continue;
-        }
-        out.push_back(el);
-    }
+    std::ranges::copy_if(all, std::back_inserter(out), [&](const Element& el) {
+        return element_shows(el, slide_index, slide_count, values);
+    });
     std::stable_sort(out.begin(), out.end(), [](const Element& a, const Element& b) {
         return a.object.z < b.object.z;
     });
@@ -597,7 +579,7 @@ ElementSet default_elements(geom::CanvasSize canvas)
     copyright.object.z = 20;
     copyright.label = "Copyright";
     copyright.object.text = std::string(k_default_copyright_template);
-    copyright.show_when = ShowWhen::SongCopyrightOn;
+    copyright.conditions = when_song_shows_copyright();
     set.song.push_back(copyright);
 
     // Bible: the passage and its reference.
@@ -760,13 +742,12 @@ void set_elements_canvas(nlohmann::json& style, geom::CanvasSize canvas)
     style[std::string(k_elements_key)]["canvas"] = canvas_json(canvas);
 }
 
-std::vector<layout::OverlayBox> title_boxes(const ElementSet& set, const ElementConditions& cond)
+std::vector<layout::OverlayBox> title_boxes(const std::vector<Element>& titles)
 {
     std::vector<layout::OverlayBox> out;
-    for (const auto& el : set.titles) {
+    for (const auto& el : titles) {
         if (el.object.type != freeform::ObjectType::Text
-            || el.binding != ElementBinding::Static
-            || !condition_met(el.show_when, cond)) {
+            || el.binding != ElementBinding::Static) {
             continue;
         }
         const auto& o = el.object;

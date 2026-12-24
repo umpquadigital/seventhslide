@@ -164,6 +164,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_checksums.cpp
         test_chords.cpp
         test_chrome_text.cpp
+        test_conditions.cpp
         test_content.cpp
         test_console_store.cpp
         test_core_db.cpp

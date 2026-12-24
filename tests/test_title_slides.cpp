@@ -40,13 +40,12 @@ TEST_CASE("title slide policy helpers", "[layout][title]")
     seventhslide::theme::ResolvedTheme theme;
     theme.behavior.follow_lines = 2;
     theme.behavior.title_slide_show_lines = true;
-    REQUIRE(should_show_title_upcoming(theme, false));
-    REQUIRE_FALSE(should_show_title_upcoming(theme, true));
+    REQUIRE(should_show_title_upcoming(theme));
     theme.behavior.follow_lines = 0;
-    REQUIRE_FALSE(should_show_title_upcoming(theme, false));
+    REQUIRE_FALSE(should_show_title_upcoming(theme));
     theme.behavior.follow_lines = 2;
     theme.behavior.title_slide_show_lines = false;
-    REQUIRE_FALSE(should_show_title_upcoming(theme, false));
+    REQUIRE_FALSE(should_show_title_upcoming(theme));
 }
 
 TEST_CASE("apply_title_upcoming matches the golden fixture", "[layout][title]")
@@ -98,7 +97,7 @@ TEST_CASE("apply_title_slide_layout: only a t1 in the order makes a title slide"
     REQUIRE(none.groups.empty());
 
     auto result = compute_song_layout(theme, measurer, lyrics, "t1 v1", true);
-    apply_title_slide_layout(result, theme, true, true);
+    apply_title_slide_layout(result, theme, true);
     REQUIRE(result.lines.size() == 3);
     REQUIRE(result.lines[0].label == "t1");
     REQUIRE(result.groups.front().is_title);

@@ -1,4 +1,4 @@
-user_version 21
+user_version 22
 
 table app_settings
   key TEXT pk1

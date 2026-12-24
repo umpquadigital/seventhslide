@@ -76,7 +76,8 @@ struct SceneFrameRequest {
     std::optional<model::Transition> transition;
     /// Leave the section tokens and the message's unfilled in a theme's text
     /// boxes, so an item converted to Freeform fills them as it plays
-    /// (``freeform_convert.hpp``).
+    /// (``freeform_convert.hpp``). Its elements' conditions read the section
+    /// tokens all the same.
     bool keep_live_tokens = false;
 };
 
@@ -107,7 +108,9 @@ struct UpcomingSource {
 using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform::IndicatorLook&)>;
 
 /**
- * The theme's own canvas objects for one frame.
+ * The theme's own canvas objects for one frame: those of ``elements``, all of
+ * them, in order. Which show on a slide is the caller's
+ * (``theme::visible_elements``).
  *
  * The body boxes and media rectangles are skipped: they were projected onto
  * the resolved output's typed fields before layout ran, because the packer and
@@ -117,9 +120,9 @@ using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform:
  * Upcoming box shows what ``upcoming`` gives it.
  *
  * ``skip_static_text`` leaves authored text boxes out: in playback the Titles
- * context paints those through the overlay, which layout consults. ``suppress_id``
- * drops one element - the theme designer paints the box it is editing itself.
- * ``conditions`` carries the live facts an element's ``show_when`` tests.
+ * context paints those through the overlay, in place of the song's opening
+ * lines. ``suppress_id`` drops one element - the theme designer paints the box
+ * it is editing itself.
  * ``tokens`` fills the text boxes (``layout::substitute_variables``); with
  * none at all, they show their text as written.
  *
@@ -130,13 +133,10 @@ using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform:
  */
 [[nodiscard]] std::vector<SceneObject> build_theme_element_objects(
     const std::vector<theme::Element>& elements,
-    int slide_index,
-    int slide_count,
     const std::map<std::string, std::string>& tokens,
     const IndicatorSource& indicators = {},
     bool skip_static_text = false,
     std::string_view suppress_id = {},
-    const theme::ElementConditions& conditions = {},
     const std::optional<PictureStandIn>& picture_stand_in = std::nullopt,
     const UpcomingSource& upcoming = {});
 

@@ -15,7 +15,11 @@
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
+#include <seventhslide/theme/show_values.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/update/releases.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -33,6 +37,7 @@ namespace layout = seventhslide::layout;
 namespace model = seventhslide::model;
 namespace music = seventhslide::music;
 namespace parse = seventhslide::parse;
+namespace theme = seventhslide::theme;
 namespace update = seventhslide::update;
 
 // A reader that reads each text in one pass takes about a second for the
@@ -249,4 +254,20 @@ TEST_CASE("Hostile release notes are read in time", "[hostile]")
         keep(update::notes_blocks(text, repo).size());
         keep(update::notes_blocks("- " + std::string(text), repo).size());
     });
+}
+
+TEST_CASE("Hostile conditions of a theme element are read in time", "[hostile]")
+{
+    using nlohmann::json;
+    reads_each_in_time([](std::string_view text) {
+        const auto values = theme::value_pool({{"song-title", std::string(text)}});
+        for (const auto& to : {std::string(text), std::string(text.substr(0, theme::k_max_condition_text))}) {
+            const json one = {{"value", "song-title"}, {"compare", "contains"}, {"to", to}};
+            const json stored = {{"id", "te1"}, {"conditions", {{"any", false}, {"list", json::array({one})}}}};
+            keep(theme::visible_elements({stored.get<theme::Element>()}, 0, 1, values).size());
+        }
+    });
+    const json one = {{"value", "key"}, {"compare", "is"}, {"to", ""}};
+    const json stored = {{"conditions", {{"any", false}, {"list", std::vector<json>(100000, one)}}}};
+    CHECK(stored.get<theme::Element>().conditions.list.size() <= theme::k_max_conditions);
 }

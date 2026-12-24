@@ -66,6 +66,16 @@
           "titles": [
             {
               "bold": false,
+              "conditions": {
+                "any": false,
+                "list": [
+                  {
+                    "compare": "not_empty",
+                    "to": "",
+                    "value": "shows-copyright"
+                  }
+                ]
+              },
               "effects": {
                 "text_shadow": {
                   "angle": 90.0,
@@ -87,7 +97,6 @@
               "line_height": 1.2,
               "opacity": 1.0,
               "rotation": 0.0,
-              "show_when": "song_copyright",
               "slide_count": 1,
               "slide_rule": "first",
               "text": "{-copyright}\nCCLI License #{-ccli-license}",

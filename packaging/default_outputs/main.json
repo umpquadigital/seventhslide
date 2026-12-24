@@ -90,6 +90,16 @@
             },
             {
               "bold": false,
+              "conditions": {
+                "any": false,
+                "list": [
+                  {
+                    "compare": "not_empty",
+                    "to": "",
+                    "value": "shows-copyright"
+                  }
+                ]
+              },
               "font_color": "#bdbdbd",
               "font_family": "Open Sans",
               "font_size": 25,
@@ -101,7 +111,6 @@
               "line_height": 1.15,
               "opacity": 1.0,
               "rotation": 0.0,
-              "show_when": "song_copyright",
               "slide_count": 1,
               "slide_rule": "first",
               "text": "{-authors}\n{-copyright}\nCCLI License #{-ccli-license}",

@@ -809,19 +809,15 @@ void lift_boxes_that_ignore_blank(SceneFrame& frame)
 
 std::vector<SceneObject> build_theme_element_objects(
     const std::vector<theme::Element>& elements,
-    int slide_index,
-    int slide_count,
     const std::map<std::string, std::string>& tokens,
     const IndicatorSource& indicators,
     bool skip_static_text,
     std::string_view suppress_id,
-    const theme::ElementConditions& conditions,
     const std::optional<PictureStandIn>& picture_stand_in,
     const UpcomingSource& upcoming)
 {
     std::vector<SceneObject> out;
-    for (const auto& el :
-         theme::visible_elements(elements, slide_index, slide_count, conditions)) {
+    for (const auto& el : elements) {
         const auto& o = el.object;
         if (!suppress_id.empty() && o.id == suppress_id) {
             continue;
@@ -1182,19 +1178,55 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.web = req.extras.web;
     frame.live = req.extras.live;
     place_frame_media(frame, theme);
-    if (const auto* overlay = util::at(rt.slide_overlays, slide_index)) {
-        frame.overlay = *overlay;
-    }
     frame.objects = objects_at(rt, slide_index, req.step, req.animate_step,
                                builds_after_ms(req, timing.content), req.line_index);
 
-    std::optional<theme::ElementContext> element_ctx;
+    // What the slide's theme has for it: the values its text shows and its
+    // elements' conditions test, and the elements that show there.
+    const auto element_ctx =
+        title_design ? std::optional(theme::ElementContext::Titles) : content_context_of(req.mode);
+    auto values = theme::value_pool(req.extras.values);
+    const bool has_sections = req.mode == SceneMode::Song || req.mode == SceneMode::Bible;
+    if (has_sections) {
+        for (auto& [name, value] :
+             slide_section_tokens(rt, req.mode, frame.slide_index, req.line_index)) {
+            values.insert_or_assign(name, std::move(value));
+        }
+    }
+    const auto pos = context_slide_pos(rt, frame.slide_index, req.mode == SceneMode::Song,
+                                       title_design);
+    const auto shown = element_ctx ? theme::visible_elements(theme.elements.at(*element_ctx),
+                                                             pos.index, pos.count, values)
+                                   : std::vector<theme::Element>{};
+    // Of several with one binding, the last is what the slide was laid out by
+    // (``theme::resolve_styles``).
+    const auto shows = [&](theme::ElementContext ctx, theme::ElementBinding binding,
+                           ContextSlidePos at) {
+        const auto& all = theme.elements.at(ctx);
+        const auto last =
+            std::ranges::find(all.rbegin(), all.rend(), binding, &theme::Element::binding);
+        return last != all.rend() && theme::element_shows(*last, at.index, at.count, values);
+    };
+    auto tokens = values;
+    if (has_sections && req.keep_live_tokens) {
+        for (const auto& token : parse::k_section_tokens) {
+            tokens.erase(std::string(token.name));
+        }
+    }
 
     switch (req.mode) {
     case SceneMode::Song: {
-        // A title slide with a theme overlay shows the overlay alone.
-        const bool title_with_overlay = title_design && layout::has_title_text(frame.overlay);
-        if (!title_with_overlay) {
+        // Title text shows alone. Without any, a title slide may show the
+        // song's opening lines, in the song design's lyrics box: a slide of
+        // the title design's, so that box's slide rule does not count it.
+        if (title_design && theme.text_theme) {
+            frame.overlay = layout::build_overlay_scene(theme::title_boxes(shown), values);
+        }
+        const bool lyrics_show =
+            (!title_design || !layout::has_title_text(frame.overlay))
+            && shows(theme::ElementContext::Song, theme::ElementBinding::Lyrics,
+                     title_design ? ContextSlidePos{-1, 0} : pos);
+        if (lyrics_show) {
             // A follow-lines active line may be larger than the box's type.
             const int largest = std::max({theme.song.font_size, theme.song.active_line.size,
                                           theme.song.other_lines.size});
@@ -1204,47 +1236,54 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                     return build_song_text(rt, look, slide_index, req.measurer, rewrap);
                 });
         }
-        // A title slide is designed in its own context: the boxes come through
-        // the overlay (they gate the upcoming-lines rule in layout), everything
-        // else in that list paints here.
         lift_boxes_that_ignore_blank(frame);
-        element_ctx = title_design ? theme::ElementContext::Titles
-                                   : theme::ElementContext::Song;
         break;
     }
     case SceneMode::Bible:
-        // Passage rows are always wrapped at the box.
-        frame.text = fitted_body_text(
-            rt, slide_index, theme, req.measurer,
-            std::max(theme.bible.font_size, theme.bible.verse_font_size),
-            [&](const theme::ResolvedTheme& look, bool /*rewrap*/) {
-                return build_bible_text(rt, look, slide_index, req.measurer);
-            });
-        element_ctx = theme::ElementContext::Bible;
+        if (shows(theme::ElementContext::Bible, theme::ElementBinding::BibleText, pos)) {
+            // Passage rows are always wrapped at the box.
+            frame.text = fitted_body_text(
+                rt, slide_index, theme, req.measurer,
+                std::max(theme.bible.font_size, theme.bible.verse_font_size),
+                [&](const theme::ResolvedTheme& look, bool /*rewrap*/) {
+                    return build_bible_text(rt, look, slide_index, req.measurer);
+                });
+        }
         break;
     case SceneMode::Freeform:
-        frame.text = std::nullopt;
         append_resolved_indicators(frame, rt, req.line_index);
         break;
+    // A media area that does not show leaves the black the media plays on.
     case SceneMode::Image:
+        if (frame.image
+            && !shows(theme::ElementContext::Image, theme::ElementBinding::ImageArea, pos)) {
+            frame.image->area.enabled = false;
+        }
+        break;
     case SceneMode::Video:
+        if (frame.video
+            && !shows(theme::ElementContext::Video, theme::ElementBinding::VideoArea, pos)) {
+            frame.video->area.enabled = false;
+        }
+        break;
     case SceneMode::Web:
+        if (frame.web
+            && !shows(theme::ElementContext::Web, theme::ElementBinding::WebArea, pos)) {
+            frame.web->area.enabled = false;
+        }
+        break;
     case SceneMode::Live:
-        frame.text = std::nullopt;
-        element_ctx = content_context_of(req.mode);
+        if (frame.live
+            && !shows(theme::ElementContext::Live, theme::ElementBinding::VideoArea, pos)) {
+            frame.live->area.enabled = false;
+        }
         break;
     case SceneMode::Audio:
     case SceneMode::Empty:
-        frame.text = std::nullopt;
         break;
     }
 
     if (element_ctx) {
-        auto tokens = theme::value_pool(req.extras.values);
-        theme::ElementConditions conditions;
-        conditions.song_copyright = !tokens.at("shows-copyright").empty();
-        const auto pos = context_slide_pos(rt, frame.slide_index,
-                                           req.mode == SceneMode::Song, title_design);
         // Upcoming boxes show the lines (verses) after this slide.
         UpcomingSource upcoming;
         upcoming.transition = timing.content;
@@ -1275,20 +1314,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                                        look, numbered.index, numbered.count);
             };
         }
-        if (req.mode == SceneMode::Song || req.mode == SceneMode::Bible) {
-            for (auto& [name, value] : slide_section_tokens(
-                     rt, req.mode, frame.slide_index, req.line_index)) {
-                if (req.keep_live_tokens) {
-                    tokens.erase(name);
-                } else {
-                    tokens.insert_or_assign(name, std::move(value));
-                }
-            }
-        }
         auto themed = build_theme_element_objects(
-            theme.elements.at(*element_ctx), pos.index, pos.count,
-            tokens, indicators,
-            *element_ctx == theme::ElementContext::Titles, {}, conditions, std::nullopt, upcoming);
+            shown, tokens, indicators, title_design, {}, std::nullopt, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(themed.begin()),
                              std::make_move_iterator(themed.end()));
         std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);

@@ -6,6 +6,7 @@
 #include "theme_test_helpers.hpp"
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/devsupport/scene_dump.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/geom/canvas.hpp>
@@ -116,7 +117,7 @@ TEST_CASE("Session play_song matches the song fixtures end to end", "[session][o
         const auto& rt = session.focused_stack().program.last_build().outputs.at(0);
         const auto serialized = serialize_output_layout(
             rt.layout,
-            overlay_nonempty_flags(rt),
+            overlay_nonempty_flags(rt, seventhslide::layout::song_template_vars(song)),
             bg_override_present_flags(rt),
             session.focused_stack().program.player().total_lines());
         REQUIRE(serialized.at("groups") == oracle.at("outputs").at(0).at("groups"));
@@ -722,7 +723,6 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 
     REQUIRE(session.focused_stack().program.last_build().outputs[0].line_to_slide == std::vector<int>({0, 1, 2}));
     REQUIRE(session.focused_stack().program.last_build().outputs[1].line_to_slide == std::vector<int>({0, 1, 2}));
-    REQUIRE(session.focused_stack().program.last_build().outputs[2].slide_overlays[0].empty());
 
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 3);
@@ -731,6 +731,8 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Sunday Worship");
     REQUIRE(frames[1].objects.empty());
     REQUIRE(frames[2].objects.empty());
+    // Its text is all objects, so a shape can be over or under any of it.
+    REQUIRE(frames[0].overlay.empty());
 
     REQUIRE(session.focused_stack().program.jump_to_line(2));
     frames = session.scene_frames();

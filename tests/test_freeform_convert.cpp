@@ -817,7 +817,8 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     th::add_element(design.titles, band("te_title_back", 10, "#00ff00"));
     th::use_design(in.outputs[0], design);
 
-    const auto doc = saved_from(in, measurer);
+    const auto doc = saved_from(
+        in, measurer, {.values = seventhslide::layout::song_template_vars(in.song)});
     const auto& slides = doc.decks[0].slides;
     REQUIRE(slides.size() >= 2);
 
@@ -1785,7 +1786,7 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK(validate(doc).empty());
 }
 
-TEST_CASE("document_from_pictures keeps a theme text's message token live", "[freeform][convert]")
+TEST_CASE("document_from_pictures keeps only a theme text's message token live", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
     SlideBuildInput in;
@@ -1799,13 +1800,18 @@ TEST_CASE("document_from_pictures keeps a theme text's message token live", "[fr
     text.object.w = 900;
     text.object.h = 300;
     th::add_element(design.image, text);
+    // A picture has no sections: what names one is empty, and its box goes.
+    text.object.id = "te_section";
+    text.object.text = "{current-verse}";
+    th::add_element(design.image, text);
     th::use_design(in.outputs[0], design);
 
     const auto built = build_slides(in, measurer);
     const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter", {"a.png"});
     REQUIRE(doc.decks.size() == 1);
     REQUIRE(doc.decks[0].slides.size() == 1);
-    CHECK(std::ranges::count(doc.decks[0].slides[0].objects, "{alert-message}",
-                             &seventhslide::freeform::Object::text)
-          == 1);
+    const auto& objects = doc.decks[0].slides[0].objects;
+    using seventhslide::freeform::Object;
+    CHECK(std::ranges::count(objects, "{alert-message}", &Object::text) == 1);
+    CHECK(std::ranges::count(objects, ObjectType::Text, &Object::type) == 1);
 }

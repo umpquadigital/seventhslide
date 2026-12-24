@@ -92,7 +92,7 @@ struct SectionCursor {
                                             int slide_index);
 
 /// On a slide shown whole: the section it starts in, and the first one after
-/// all it shows.
+/// all it shows. A title slide's is its title.
 [[nodiscard]] SectionCursor section_on_slide(const IndicatorSections& play, int slide_index);
 
 /// What an indicator set to ``look`` shows at ``cursor``: the sections of

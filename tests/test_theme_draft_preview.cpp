@@ -785,6 +785,24 @@ TEST_CASE("On the designer stage tokens show as written", "[theme][draft_preview
     CHECK(element_text(draft_frame(style, "song"), "te_tokens") == "We Have This Hope");
 }
 
+TEST_CASE("A theme's card has the elements that show for its sample", "[theme][draft_preview]")
+{
+    auto later = th::title_text_element("Later");
+    later.object.id = "te_later";
+    later.visibility = {seventhslide::theme::SlideRule::ExceptFirst, 1};
+    auto hidden = th::title_text_element("Hidden");
+    hidden.object.id = "te_hidden";
+    hidden.conditions = {.list = {{}}};
+    const auto style = designed({{"font_size", 36}},
+                                {{ElementContext::Song, later}, {ElementContext::Song, hidden}});
+    const auto stage = draft_frame(style, "song", 1920, 1080, "preview", nullptr, true);
+    CHECK(element_text(stage, "te_later") == "Later");
+    CHECK(element_text(stage, "te_hidden") == "Hidden");
+    const auto card = draft_frame(style, "song");
+    CHECK(element_text(card, "te_later").empty());
+    CHECK(element_text(card, "te_hidden").empty());
+}
+
 TEST_CASE("On the designer stage a picture not chosen yet stands in at its place",
           "[theme][draft_preview]")
 {
