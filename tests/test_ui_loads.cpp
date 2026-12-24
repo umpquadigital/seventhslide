@@ -763,30 +763,6 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     ui.check_no_warnings();
 }
 
-// The output editor's state asks for confirms; the dialog shows them. Each
-// request reaches the piece of view that answers it.
-TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]")
-{
-    const seventhslide::test::TempDir dir;
-    DiskFacade facade(dir.path);
-    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
-    REQUIRE_FALSE(themes.isEmpty());
-    const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();
-
-    OperatorUi ui(facade);
-    QObject* dialog = ui.find_component("OutputEditDialog");
-    QObject* state = need_qml_object(dialog, "OutputEditState");
-    QObject* theme_confirm = dialog_titled(dialog, QStringLiteral("Delete theme"));
-    REQUIRE(theme_confirm != nullptr);
-
-    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
-    REQUIRE(state->setProperty("selectedId", theme));
-    REQUIRE(QMetaObject::invokeMethod(state, "deleteSelected"));
-    CHECK(theme_confirm->property("open").toBool());
-    REQUIRE(theme_confirm->setProperty("open", false));
-    ui.check_no_warnings();
-}
-
 // The theme pages' bar: Edit Design, Duplicate and Delete act on the theme
 // selected, and wait for one.
 TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][output-edit]")

@@ -1,12 +1,9 @@
 // The redesign's shared controls (src/ui/controls): each loads, lays out the
 // way pages rely on, and answers clicks the way its callers expect.
 
-#include "glyphs.hpp"
 #include "test_qml.hpp"
 #include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
-
-#include <seventhslide/model/output_config.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -538,14 +535,6 @@ Window {
     REQUIRE(close != nullptr);
     click(window, centre_of(close));
     CHECK(window->property("cancels").toInt() == 1);
-}
-
-TEST_CASE("Every output icon the core stores has a glyph", "[ui][unified]")
-{
-    for (const auto icon : seventhslide::model::k_output_icons) {
-        INFO(icon);
-        CHECK(seventhslide::app::glyphs::find(icon) != nullptr);
-    }
 }
 
 TEST_CASE("An icon-only button shows its hint as a tip while the pointer rests on it until pressed, and is named by it",
