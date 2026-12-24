@@ -128,7 +128,7 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
     if (what == Reread::Files) {
         ++files_generation_[db::media_index(kind)];
     }
-    rebuild_media_browser(kind);
+    library_for(kind).rebuild_browser();
     emit changed();
 }
 
@@ -180,11 +180,7 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
     connect(&arrivals_, &MediaArrivals::changed, this, &MediaController::arrivalsChanged);
     connect(&warmer_, &MediaThumbWarmer::videoThumbsMade, this,
             &MediaController::video_thumbs_made_for);
-    connect(&warmer_, &MediaThumbWarmer::ownThumbsMade, this, [this] {
-        // A Freeform's own video: no listing shows it, the editor does.
-        ++files_revision_;
-        emit filesArrived();
-    });
+    connect(&warmer_, &MediaThumbWarmer::ownThumbsMade, this, &MediaController::own_media_arrived);
 }
 
 MediaLibrary* MediaController::library(MediaKindQml::Kind kind)
@@ -557,14 +553,9 @@ void MediaController::forget_file_status()
 void MediaController::rebuild_media_browsers()
 {
     for (const auto kind : db::k_media_kinds) {
-        rebuild_media_browser(kind);
+        library_for(kind).rebuild_browser();
     }
     emit changed();
-}
-
-void MediaController::rebuild_media_browser(db::MediaKind kind)
-{
-    library_for(kind).rebuild_browser();
 }
 
 FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
