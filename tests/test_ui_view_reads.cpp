@@ -1558,14 +1558,13 @@ TEST_CASE("Service Settings makes its Themes and Export pages when they show",
     const auto theme = themes.front().toMap();
     QObject* editor = OperatorUi::built_under(settings, "ThemeMapEditor");
     REQUIRE(editor != nullptr);
-    CHECK(call(editor, "displayName", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
-              .toString()
-          == theme.value(QStringLiteral("name")).toString());
-    CHECK(call(editor, "displayName", output, QStringLiteral("song"), QStringLiteral("no-such-theme"))
-              .toString()
-          == QStringLiteral("Unknown"));
-    CHECK(call(editor, "themeKnown", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
-              .toBool());
+    CHECK(call(editor, "themeRow", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
+              .toMap()
+              .value(QStringLiteral("name"))
+          == theme.value(QStringLiteral("name")));
+    CHECK(call(editor, "themeRow", output, QStringLiteral("song"), QStringLiteral("no-such-theme"))
+              .toMap()
+              .isEmpty());
     ui.check_no_warnings();
 }
 
