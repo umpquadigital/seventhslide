@@ -6,7 +6,6 @@
 #include "doc_internal.hpp"
 
 #include <algorithm>
-#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -92,31 +91,22 @@ void order_slides_by_lines(Deck& deck)
     std::vector<int> with_lines;
     std::vector<char> seen(static_cast<std::size_t>(n), 0);
     for (int v : deck.line_to_slide) {
-        if (v >= 0 && v < n && !seen[static_cast<std::size_t>(v)]) {
+        if (!seen[static_cast<std::size_t>(v)]) {
             seen[static_cast<std::size_t>(v)] = 1;
             with_lines.push_back(v);
         }
     }
-    std::vector<int> order;
-    order.reserve(static_cast<std::size_t>(n));
+    std::vector<Slide> slides;
+    std::vector<int> old_to_new(static_cast<std::size_t>(n));
     auto next = with_lines.begin();
     for (int s = 0; s < n; ++s) {
-        order.push_back(seen[static_cast<std::size_t>(s)] ? *next++ : s);
-    }
-    std::vector<int> old_to_new(static_cast<std::size_t>(n), 0);
-    for (int i = 0; i < n; ++i) {
-        old_to_new[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])] = i;
-    }
-    std::vector<Slide> slides(static_cast<std::size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        slides[static_cast<std::size_t>(i)] =
-            std::move(deck.slides[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])]);
+        const auto old = static_cast<std::size_t>(seen[static_cast<std::size_t>(s)] ? *next++ : s);
+        slides.push_back(std::move(deck.slides[old]));
+        old_to_new[old] = s;
     }
     deck.slides = std::move(slides);
     for (int& v : deck.line_to_slide) {
-        if (v >= 0 && v < n) {
-            v = old_to_new[static_cast<std::size_t>(v)];
-        }
+        v = old_to_new[static_cast<std::size_t>(v)];
     }
 }
 
@@ -146,8 +136,7 @@ void move_slide(Deck& deck, int from, int to)
         }
         return s < from && s >= to ? s + 1 : s;
     };
-    std::vector<int> order(map.size());
-    std::iota(order.begin(), order.end(), 0);
+    auto order = identity_map(static_cast<int>(map.size()));
     std::ranges::stable_sort(
         order, {}, [&](int cue) { return moved(map[static_cast<std::size_t>(cue)]); });
     // Moved only past slides with no lines: the lines keep their order.
@@ -227,11 +216,6 @@ EditResult delete_slide(Document& doc, int index, std::string_view output_id)
         if (index < 0 || index >= deck.slide_count()) {
             return EditResult::fail("slide index out of range");
         }
-        if (deck.slide_count() <= 1 && !doc.line_control) {
-            deck.slides[0] = empty_slide(doc);
-            deck.line_to_slide = identity_map(1);
-            return EditResult::success();
-        }
         deck.slides.erase(deck.slides.begin() + index);
         if (deck.slides.empty()) {
             deck.slides.push_back(empty_slide(doc));
@@ -248,20 +232,6 @@ EditResult delete_slide(Document& doc, int index, std::string_view output_id)
 
 EditResult reorder_slides(Document& doc, int from, int to, std::string_view output_id)
 {
-    if (doc.line_control) {
-        auto* deck = find_deck(doc, output_id);
-        if (!deck) {
-            return EditResult::fail("unknown deck");
-        }
-        const int n = deck->slide_count();
-        if (from < 0 || from >= n || to < 0 || to >= n) {
-            return EditResult::fail("slide index out of range");
-        }
-        if (from == to) {
-            return EditResult::success();
-        }
-        return reorder_with_lines(doc, *deck, from, to);
-    }
     return apply_to_decks(doc, output_id, [&](Deck& deck) -> EditResult {
         const int n = deck.slide_count();
         if (from < 0 || from >= n || to < 0 || to >= n) {
@@ -269,6 +239,9 @@ EditResult reorder_slides(Document& doc, int from, int to, std::string_view outp
         }
         if (from == to) {
             return EditResult::success();
+        }
+        if (doc.line_control) {
+            return reorder_with_lines(doc, deck, from, to);
         }
         move_slide(deck, from, to);
         deck.line_to_slide = identity_map(n);

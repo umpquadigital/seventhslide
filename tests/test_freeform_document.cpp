@@ -1012,6 +1012,21 @@ TEST_CASE("simple insert/delete/reorder is global", "[freeform][edit]")
     REQUIRE_FALSE(insert_slide(doc, 1, "out-main"));
 }
 
+TEST_CASE("Deleting the only slide leaves an empty one in its place", "[freeform][edit]")
+{
+    auto doc = make_document("Welcome", {"out-main", "out-lt"});
+    REQUIRE(add_object(doc, "out-main", 0, make_text_object(doc, {1920, 1080})));
+    const auto was = doc.decks[0].slides[0].id;
+
+    REQUIRE(delete_slide(doc, 0));
+    for (const auto& deck : doc.decks) {
+        REQUIRE(deck.slide_count() == 1);
+        CHECK(deck.slides[0].objects.empty());
+        CHECK(deck.line_to_slide == std::vector<int>{0});
+    }
+    CHECK(doc.decks[0].slides[0].id != was);
+}
+
 TEST_CASE("normalize counts ids below the top of an int and skips the rest", "[freeform][edit]")
 {
     auto doc = make_document("Welcome", {"out-main"});
