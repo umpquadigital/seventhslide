@@ -236,11 +236,8 @@ json build_json(const SlideBuildInput& in, const seventhslide::scene::SceneExtra
 
 OutputConfig output(std::string id, int width, int height, const json& look)
 {
-    OutputConfig oc;
-    oc.name = id;
-    oc.id = std::move(id);
-    oc.canvas_width = width;
-    oc.canvas_height = height;
+    OutputConfig oc{.id = id, .name = std::move(id), .canvas_width = width,
+                    .canvas_height = height};
     seventhslide::test::set_look(oc, look);
     return oc;
 }

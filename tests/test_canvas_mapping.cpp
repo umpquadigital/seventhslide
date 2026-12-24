@@ -228,14 +228,9 @@ TEST_CASE("Freeform playback maps each deck onto its output's canvas", "[freefor
     // The stage display is 720p; its deck still holds the 1080p design.
     freeform::find_deck(doc, "out-stage")->slides[0].objects.push_back(shape);
 
-    seventhslide::model::OutputConfig main_out;
-    main_out.name = "Main";
-    main_out.id = "out-main";
-    seventhslide::model::OutputConfig stage_out;
-    stage_out.name = "Stage";
-    stage_out.id = "out-stage";
-    stage_out.canvas_width = 1280;
-    stage_out.canvas_height = 720;
+    seventhslide::model::OutputConfig main_out{.id = "out-main", .name = "Main"};
+    seventhslide::model::OutputConfig stage_out{.id = "out-stage", .name = "Stage",
+                                                .canvas_width = 1280, .canvas_height = 720};
 
     auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Freeform,
                                             {main_out, stage_out});
@@ -320,19 +315,15 @@ TEST_CASE("make_element sizes an inserted element for the canvas", "[theme][canv
 TEST_CASE("the stock song design paints inside every output canvas", "[theme][canvas][scene]")
 {
     seventhslide::layout::ApproxTextMeasurer measurer;
-    seventhslide::model::Song song;
-    song.title = "Canvas";
-    song.copyright = "Public domain";
-    song.show_copyright = true;
+    seventhslide::model::Song song{.title = "Canvas", .copyright = "Public domain",
+                                   .show_copyright = true};
 
     for (const CanvasSize canvas :
          {CanvasSize{1280, 720}, CanvasSize{1920, 1080}, CanvasSize{3840, 2160}, CanvasSize{1024, 768}}) {
         CAPTURE(canvas.width, canvas.height);
-        seventhslide::model::OutputConfig oc;
-        oc.name = "Main";
-        oc.id = "out-main";
-        oc.canvas_width = canvas.width;
-        oc.canvas_height = canvas.height;
+        seventhslide::model::OutputConfig oc{.id = "out-main", .name = "Main",
+                                             .canvas_width = canvas.width,
+                                             .canvas_height = canvas.height};
         theme::seed_default_themes(oc);
 
         auto in = seventhslide::test::song_input(
@@ -670,11 +661,8 @@ TEST_CASE("the stock design has a portrait variant", "[theme][canvas][resize]")
     REQUIRE(square.song.at(0).object.font_size == 36);
 
     // A new theme on a portrait output starts from it.
-    seventhslide::model::OutputConfig oc;
-    oc.name = "Sign";
-    oc.id = "out-sign";
-    oc.canvas_width = 1080;
-    oc.canvas_height = 1920;
+    seventhslide::model::OutputConfig oc{.id = "out-sign", .name = "Sign", .canvas_width = 1080,
+                                         .canvas_height = 1920};
     theme::seed_default_themes(oc);
     const auto seeded = theme::ElementSet::from_json(oc.song_themes.at(0).style.at("elements"));
     REQUIRE(seeded.canvas == CanvasSize{1080, 1920});

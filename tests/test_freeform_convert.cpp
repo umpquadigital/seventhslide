@@ -51,11 +51,8 @@ namespace {
 
 OutputConfig make_oc(std::string id, std::string name, int w, int h)
 {
-    OutputConfig oc;
-    oc.id = std::move(id);
-    oc.name = std::move(name);
-    oc.canvas_width = w;
-    oc.canvas_height = h;
+    OutputConfig oc{.id = std::move(id), .name = std::move(name), .canvas_width = w,
+                    .canvas_height = h};
     return oc;
 }
 
@@ -314,9 +311,7 @@ TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][c
     FreeformConvertOptions opts;
     opts.name = "Copyright fade";
     {
-        Song meta;
-        meta.copyright = "Wayne Hooper  © 1962";
-        meta.show_copyright = true;
+        Song meta{.copyright = "Wayne Hooper  © 1962", .show_copyright = true};
         opts.copyright_vars = copyright_token_values(meta, "");
         opts.song_copyright = meta.show_copyright;
     }
@@ -355,9 +350,7 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
     FreeformConvertOptions opts;
     opts.name = "Chrome cut";
     {
-        Song meta;
-        meta.copyright = "Wayne Hooper  © 1962";
-        meta.show_copyright = true;
+        Song meta{.copyright = "Wayne Hooper  © 1962", .show_copyright = true};
         opts.copyright_vars = copyright_token_values(meta, "");
         opts.song_copyright = meta.show_copyright;
     }
@@ -407,9 +400,7 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     FreeformConvertOptions opts;
     opts.name = "John 3:16";
     {
-        seventhslide::model::BiblePassage passage;
-        passage.ref = "John 3:16";
-        passage.version = "KJV";
+        seventhslide::model::BiblePassage passage{.ref = "John 3:16", .version = "KJV"};
         opts.bible_ref_vars = seventhslide::scene::bible_ref_token_values(passage);
     }
     const auto doc = document_from_build(built, in.outputs, measurer, opts);
@@ -1182,10 +1173,7 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     // still map to its own slide: a cue map that is not non-decreasing gets
     // clamped forward by ``normalize`` and drags every later cue with it.
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Foldback";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    OutputConfig oc{.name = "Foldback"};
     th::set_look(oc, {{"width_px", 1800},
                       {"height_px", 600},
                       {"font_size", 80},

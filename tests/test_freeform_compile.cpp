@@ -178,15 +178,9 @@ TEST_CASE("illegal braces stay literal", "[freeform][compile]")
 TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compile]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    OutputConfig lt;
-    lt.name = "Lower Third";
-    lt.id = "out-lt";
-    OutputConfig hidden;
-    hidden.name = "Fold";
-    hidden.id = "out-fold";
+    OutputConfig main{.id = "out-main", .name = "Main"};
+    OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
+    OutputConfig hidden{.id = "out-fold", .name = "Fold"};
 
     auto in = input_for(ContentKind::Freeform, {main, lt, hidden});
     in.freeform.document = load_doc("simple_two_outputs.json");
@@ -213,12 +207,8 @@ TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compil
 TEST_CASE("build_slides Freeform line-control fortress spans", "[freeform][compile]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    OutputConfig lt;
-    lt.name = "Lower Third";
-    lt.id = "out-lt";
+    OutputConfig main{.id = "out-main", .name = "Main"};
+    OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
 
     auto in = input_for(ContentKind::Freeform, {main, lt});
     in.freeform.document = load_doc("line_control_fortress.json");
@@ -577,9 +567,7 @@ TEST_CASE("An indicator with a frame is one scene object, words and frame togeth
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
     auto built = build_slides(in, measurer);
@@ -640,9 +628,7 @@ TEST_CASE("scene frame carries live clock layout without overlay text", "[freefo
     REQUIRE(add_object(doc, "out-main", 0, std::move(clock)));
 
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
     auto built = build_slides(in, measurer);
@@ -684,9 +670,7 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
     auto built = build_slides(in, measurer);
@@ -755,9 +739,7 @@ TEST_CASE("scene frame sets a Freeform indicator's labels its gap apart", "[free
     REQUIRE(add_object(doc, "out-main", 0, std::move(obj)));
 
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = doc;
     const auto built = build_slides(in, measurer);
@@ -1402,9 +1384,7 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
 
     // A Freeform slide takes nothing from any theme: built for an output with
     // none at all, every slide paints the same.
-    OutputConfig bare;
-    bare.name = oc.name;
-    bare.id = oc.id;
+    OutputConfig bare{.id = oc.id, .name = oc.name};
     in.outputs = {bare};
     const auto unthemed = build_slides(in, measurer);
     REQUIRE(unthemed.outputs.size() == 1);

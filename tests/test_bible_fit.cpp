@@ -320,8 +320,6 @@ TEST_CASE("A verse number wider than its box stays whole and looks like one",
     const auto built = build_slides(in, measurer);
     SceneFrameRequest req{.runtime = built.outputs[0]};
     req.mode = SceneMode::Bible;
-    req.canvas_width = 1920;
-    req.canvas_height = 1080;
     req.slide_index = 0;
     req.measurer = &measurer;
     const auto frame = build_scene_frame(req);

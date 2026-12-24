@@ -100,9 +100,7 @@ TEST_CASE("PlayerController nav matches the golden fixture", "[session]")
 
 TEST_CASE("PlayerController apply_build_result syncs indices and resets the cursor", "[session]")
 {
-    OutputConfig oc;
-    oc.id = "out-main";
-    oc.name = "Main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
 
     // Forced breaks -> one line per slide so next_slide has change points.
