@@ -18,18 +18,14 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
     s.theme_priority = normalize_theme_priority({"global", "content", "service"});
 
     const auto j = s.to_json();
+    REQUIRE(j["organization_name"] == "Grace Seventh-day Adventist Church");
+    REQUIRE(j["ccli_licence_number"] == "12345");
+
     const auto back = AppSettings::from_json(j);
     REQUIRE(back.organization_name == "Grace Seventh-day Adventist Church");
     REQUIRE(back.ccli_licence_number == "12345");
     REQUIRE(back.theme_priority == s.theme_priority);
-
-    const auto map = s.to_json();
-    REQUIRE(map["organization_name"] == "Grace Seventh-day Adventist Church");
-    REQUIRE(map["ccli_licence_number"] == "12345");
-
-    const auto from_map = AppSettings::from_json(map);
-    REQUIRE(from_map.ccli_licence_number == "12345");
-    REQUIRE(from_map.theme_priority[0] == "global");
+    REQUIRE(back.theme_priority[0] == "global");
 }
 
 TEST_CASE("AppSettings drops keys it does not know and bad priorities", "[model]")
