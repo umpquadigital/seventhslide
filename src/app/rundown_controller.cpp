@@ -659,11 +659,7 @@ try {
     if (!err.empty()) {
         return QString::fromStdString(err);
     }
-    std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>> lists;
-    for (const auto m : ordered) {
-        lists.emplace_back(m, m == holder ? rest : std::vector<std::int64_t>{});
-    }
-    return write_also_play_lists(lists);
+    return write_also_play(ordered, ordered);
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
 }
@@ -681,33 +677,26 @@ try {
     if (set.empty()) {
         return {};
     }
-    std::vector<std::int64_t> rest;
-    for (const auto m : set) {
-        if (m != id) {
-            rest.push_back(m);
-        }
-    }
-    // The rows that stay are rewritten with the topmost holding the list, so
-    // it no longer matters which row held it before. One row cannot play
-    // together with itself, so a pair comes apart entirely.
-    std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>> lists;
-    for (const auto m : set) {
-        if (rest.size() >= 2 && m == rest.front()) {
-            lists.emplace_back(m, std::vector<std::int64_t>(rest.begin() + 1, rest.end()));
-        } else {
-            lists.emplace_back(m, std::vector<std::int64_t>{});
-        }
-    }
-    return write_also_play_lists(lists);
+    // The rows that stay are rewritten too, so it does not matter which row
+    // held the list.
+    auto rest = set;
+    std::erase(rest, id);
+    return write_also_play(set, rest);
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
 }
 
-QString RundownController::write_also_play_lists(
-    const std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>>& lists)
+QString RundownController::write_also_play(const std::vector<std::int64_t>& rows,
+                                           const std::vector<std::int64_t>& group)
 {
+    // One row cannot play together with itself, so a group of one has no list.
+    std::vector<std::int64_t> tail;
+    if (group.size() >= 2) {
+        tail.assign(group.begin() + 1, group.end());
+    }
     std::vector<std::pair<std::int64_t, nlohmann::json>> changed;
-    for (const auto& [id, list] : lists) {
+    for (const auto id : rows) {
+        const auto list = !tail.empty() && id == group.front() ? tail : std::vector<std::int64_t>{};
         auto item = rows_->get(id);
         if (!item) {
             return refusal::items_gone();
