@@ -47,8 +47,6 @@ public:
     OpenLibrary() = default;
     OpenLibrary(const OpenLibrary&) = delete;
     OpenLibrary& operator=(const OpenLibrary&) = delete;
-    OpenLibrary(OpenLibrary&&) = delete;
-    OpenLibrary& operator=(OpenLibrary&&) = delete;
     ~OpenLibrary();
 
     // --- the registry (for the whole run) ---------------------------------

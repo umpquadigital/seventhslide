@@ -30,8 +30,6 @@ public:
     ~FileLock();
     FileLock(const FileLock&) = delete;
     FileLock& operator=(const FileLock&) = delete;
-    FileLock(FileLock&&) = delete;
-    FileLock& operator=(FileLock&&) = delete;
 
     /// Take the lock at ``path``, making the file; never waits for it.
     /// ``Taken`` once this holds one.

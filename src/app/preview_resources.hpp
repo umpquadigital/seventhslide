@@ -29,9 +29,6 @@ public:
     PreviewResources();
     PreviewResources(const PreviewResources&) = delete;
     PreviewResources& operator=(const PreviewResources&) = delete;
-    PreviewResources(PreviewResources&&) = delete;
-    PreviewResources& operator=(PreviewResources&&) = delete;
-    ~PreviewResources() = default;
 
     [[nodiscard]] fonts::FontRegistry& fonts() noexcept { return fonts_; }
     [[nodiscard]] layout::QtTextMeasurer& measurer() noexcept { return measurer_; }

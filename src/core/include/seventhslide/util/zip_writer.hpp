@@ -56,9 +56,6 @@ public:
 
     ZipWriter(const ZipWriter&) = delete;
     ZipWriter& operator=(const ZipWriter&) = delete;
-    ZipWriter(ZipWriter&&) = delete;
-    ZipWriter& operator=(ZipWriter&&) = delete;
-    ~ZipWriter() = default;
 
     /// Store ``bytes`` as ``name`` (folders split by ``/``, none leading).
     /// False, with ``error()`` saying why, for an empty or repeated name, an

@@ -298,7 +298,6 @@ struct CopyTally {
         return *this;
     }
     CopyTally& operator=(CopyTally&&) noexcept = default;
-    ~CopyTally() = default;
 };
 
 /// A document of plain objects and a note, for an editor whose edits can

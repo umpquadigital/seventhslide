@@ -28,8 +28,6 @@ public:
     virtual ~IShowResources() = default;
     IShowResources(const IShowResources&) = delete;
     IShowResources& operator=(const IShowResources&) = delete;
-    IShowResources(IShowResources&&) = delete;
-    IShowResources& operator=(IShowResources&&) = delete;
 
     /// The fonts, text measurer, image cache and theme revision every show
     /// and preview draws with.

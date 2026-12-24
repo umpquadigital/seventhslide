@@ -32,9 +32,6 @@ public:
     }
     Throttle(const Throttle&) = delete;
     Throttle& operator=(const Throttle&) = delete;
-    Throttle(Throttle&&) = delete;
-    Throttle& operator=(Throttle&&) = delete;
-    ~Throttle() = default;
 
     /// Wait ``interval`` between calls from the next one on.
     void set_interval(std::chrono::milliseconds interval) { timer_.setInterval(interval); }

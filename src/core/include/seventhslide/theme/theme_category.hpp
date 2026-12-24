@@ -84,8 +84,6 @@ struct ThemeNeeds {
 /// A set of categories: which ones a theme map may hold picks for.
 class CategorySet {
 public:
-    constexpr CategorySet() = default;
-
     [[nodiscard]] static constexpr CategorySet all() noexcept
     {
         CategorySet set;

@@ -71,7 +71,6 @@ struct BrittlePage {
     }
     BrittlePage& operator=(const BrittlePage&) = default;
     BrittlePage& operator=(BrittlePage&&) = default;
-    ~BrittlePage() = default;
 
     [[nodiscard]] bool swap_with(Doc& doc)
     {

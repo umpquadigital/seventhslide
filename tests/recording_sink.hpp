@@ -19,7 +19,6 @@ namespace seventhslide::test {
 /// waits for the picture asked for to be delivered.
 class RecordingSink : public render::OffscreenSink {
 public:
-    RecordingSink() = default;
     ~RecordingSink() override { stop(); }
 
     /// Wait for the picture asked for to be delivered.

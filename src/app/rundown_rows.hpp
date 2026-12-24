@@ -57,8 +57,6 @@ public:
     virtual ~IRundownRows() = default;
     IRundownRows(const IRundownRows&) = delete;
     IRundownRows& operator=(const IRundownRows&) = delete;
-    IRundownRows(IRundownRows&&) = delete;
-    IRundownRows& operator=(IRundownRows&&) = delete;
 
     /// What the rundown is now; none when what holds it is gone.
     [[nodiscard]] virtual std::optional<RundownHeader> header() = 0;

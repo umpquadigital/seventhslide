@@ -128,8 +128,6 @@ public:
 
     WriteLock(const WriteLock&) = delete;
     WriteLock& operator=(const WriteLock&) = delete;
-    WriteLock(WriteLock&&) = delete;
-    WriteLock& operator=(WriteLock&&) = delete;
 
     ~WriteLock()
     {
