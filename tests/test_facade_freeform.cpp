@@ -1217,11 +1217,7 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
-    Song lib;
-    lib.title = "Library Hymn";
-    lib.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
-    lib.verse_order = "v1";
-    const auto song_id = facade.song_repo()->insert(lib);
+    const auto song_id = insert_song(facade, "Library Hymn", "[V1]\nBe thou my vision\nO Lord of my heart");
     const auto result = facade.saveSongAsFreeform(static_cast<qint64>(song_id),
                                                   QStringLiteral("Library Hymn (edit)"));
     REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
@@ -1256,11 +1252,8 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
     std::filesystem::rename(file, aside);
     facade.fonts()->library_fonts_changed();
 
-    Song lib;
-    lib.title = "Library Hymn";
-    lib.lyrics = "[V1]\n<font=SSFixture Sans>Be thou my vision</font>\nO Lord of my heart";
-    lib.verse_order = "v1";
-    const auto song_id = static_cast<qint64>(facade.song_repo()->insert(lib));
+    const auto song_id = static_cast<qint64>(insert_song(
+        facade, "Library Hymn", "[V1]\n<font=SSFixture Sans>Be thou my vision</font>\nO Lord of my heart"));
     const auto items = [&] { return facade.freeform_repo()->list_items().size(); };
     const auto before = items();
 

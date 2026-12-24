@@ -808,11 +808,7 @@ TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]"
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.ready());
 
-    Song song;
-    song.title = "Amazing Grace";
-    song.lyrics = "[V1]\nline\n\n[C1]\nchorus";
-    song.verse_order = "V1 C1";
-    const auto sid = facade.song_repo()->insert(song);
+    const auto sid = insert_song(facade, "Amazing Grace", "[V1]\nline\n\n[C1]\nchorus", "V1 C1");
     facade.refresh_library();
 
     const auto sunday = facade.profiles()->activeProfileId();
@@ -900,11 +896,7 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
     };
     const auto chosen_id = chip_song("Chosen", {{"theme", own_text.toStdString()}, {"bg", own_bg.toStdString()}});
     const auto part_id = chip_song("In part", {{"bg", own_bg.toStdString()}});
-    Song plain;
-    plain.title = "Plain";
-    plain.lyrics = "[V1]\nThree";
-    plain.verse_order = "V1";
-    const auto plain_id = facade.song_repo()->insert(plain);
+    const auto plain_id = insert_song(facade, "Plain", "[V1]\nThree", "V1");
     facade.refresh_library();
 
     // The service picks a background of its own.
@@ -1374,10 +1366,7 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
     SessionFacade facade;
     REQUIRE(facade.init_libraries(data_dir));
 
-    Song keeper;
-    keeper.title = "Still Here";
-    keeper.lyrics = "[V1]\nline";
-    (void)facade.song_repo()->insert(keeper);
+    (void)insert_song(facade, "Still Here", "[V1]\nline", "");
     facade.library()->refresh_songs();
 
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Broken")).isEmpty());
