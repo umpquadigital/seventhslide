@@ -154,9 +154,7 @@ struct Fixture {
     }
 
     /// First member: the measurer below needs the application to exist.
-    struct QtApp {
-        QtApp() { seventhslide::test::ensure_qt_application(); }
-    } app;
+    seventhslide::test::QtBootstrap app;
     const seventhslide::test::TempDir root;
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer{fonts};
