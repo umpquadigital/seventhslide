@@ -22,30 +22,22 @@
 namespace seventhslide::model {
 namespace {
 
+// Each matcher is given one tag, from its '<' to its first '>'.
+
 /// ``<color=#RGB>`` / ``#RRGGBB`` / ``#RGBA`` / ``#RRGGBBAA``.
 [[nodiscard]] std::optional<std::string> match_color_open(std::string_view raw_tag)
 {
-    if (raw_tag.size() < 11 || raw_tag.front() != '<' || raw_tag.back() != '>') {
+    constexpr std::string_view open = "<color=#";
+    if (!util::starts_with_ci(raw_tag, open)) {
         return std::nullopt;
     }
-    const std::string lower = util::to_lower(raw_tag);
-    if (!util::starts_with_ci(lower, "<color=#")) {
+    const auto digits = raw_tag.substr(open.size(), raw_tag.size() - open.size() - 1);
+    const auto count = digits.size();
+    if ((count != 3 && count != 4 && count != 6 && count != 8)
+        || !std::ranges::all_of(digits, util::is_hex_digit)) {
         return std::nullopt;
     }
-    const std::size_t hex_start = 8; // after "<color=#"
-    if (hex_start >= lower.size() - 1) {
-        return std::nullopt;
-    }
-    std::size_t i = hex_start;
-    while (i < lower.size() - 1 && util::is_hex_digit(lower[i])) {
-        ++i;
-    }
-    const std::size_t digits = i - hex_start;
-    if ((digits != 3 && digits != 4 && digits != 6 && digits != 8)
-        || i != lower.size() - 1) {
-        return std::nullopt;
-    }
-    return "#" + lower.substr(hex_start, digits);
+    return "#" + util::to_lower(digits);
 }
 
 /// ``<name=NN>`` with NN = 1-3 digits; ``open`` is ``"<name="``. ``size`` is a
@@ -54,46 +46,31 @@ namespace {
 [[nodiscard]] std::optional<int> match_number_open(std::string_view raw_tag,
                                                    std::string_view open)
 {
-    if (raw_tag.size() < open.size() + 2 || raw_tag.back() != '>'
-        || !util::starts_with_ci(raw_tag, open)) {
+    if (!util::starts_with_ci(raw_tag, open)) {
         return std::nullopt;
     }
     const auto digits = raw_tag.substr(open.size(), raw_tag.size() - open.size() - 1);
-    if (digits.size() > 3) {
+    if (digits.size() > 3 || !std::ranges::all_of(digits, util::is_digit)) {
         return std::nullopt;
     }
-    int value = 0;
-    for (const char c : digits) {
-        if (c < '0' || c > '9') {
-            return std::nullopt;
-        }
-        value = value * 10 + (c - '0');
-    }
-    return value;
+    return util::parse_leading_int(digits);
 }
 
 /// ``<font=Name>`` - 1-64 chars, no ``<>&``. Quotes around the name are optional.
 [[nodiscard]] std::optional<std::string> match_font_open(std::string_view raw_tag)
 {
-    if (raw_tag.size() < 8 || raw_tag.front() != '<' || raw_tag.back() != '>') {
+    constexpr std::string_view open = "<font=";
+    if (!util::starts_with_ci(raw_tag, open)) {
         return std::nullopt;
     }
-    if (!util::starts_with_ci(raw_tag, "<font=")) {
-        return std::nullopt;
-    }
-    std::string_view name = util::trim_view(raw_tag.substr(6, raw_tag.size() - 7));
+    auto name = util::trim_view(raw_tag.substr(open.size(), raw_tag.size() - open.size() - 1));
     if (name.size() >= 2
         && ((name.front() == '"' && name.back() == '"')
             || (name.front() == '\'' && name.back() == '\''))) {
         name = util::trim_view(name.substr(1, name.size() - 2));
     }
-    if (name.empty() || name.size() > 64) {
+    if (name.empty() || name.size() > 64 || name.find_first_of("<&") != std::string_view::npos) {
         return std::nullopt;
-    }
-    for (char c : name) {
-        if (c == '<' || c == '>' || c == '&') {
-            return std::nullopt;
-        }
     }
     return std::string(name);
 }
@@ -321,21 +298,6 @@ std::optional<LineFormat> parse_line_format(std::string_view value)
 
 std::optional<MarkupTag> match_markup_tag(std::string_view text)
 {
-    if (text.starts_with("<p=")) {
-        const auto close = text.substr(0, k_max_markup_tag_bytes).find('>');
-        if (close == std::string_view::npos) {
-            return std::nullopt;
-        }
-        const std::string_view value = text.substr(3, close - 3);
-        if (!parse_line_format(value)) {
-            return std::nullopt;
-        }
-        MarkupTag tag;
-        tag.name = "p";
-        tag.value = std::string(value);
-        tag.length = close + 1;
-        return tag;
-    }
     if (text.size() < 3 || text.front() != '<') {
         return std::nullopt;
     }
@@ -347,6 +309,15 @@ std::optional<MarkupTag> match_markup_tag(std::string_view text)
     MarkupTag tag;
     tag.length = raw.size();
 
+    if (raw.starts_with("<p=")) {
+        const auto value = raw.substr(3, raw.size() - 4);
+        if (!parse_line_format(value)) {
+            return std::nullopt;
+        }
+        tag.name = "p";
+        tag.value = value;
+        return tag;
+    }
     if (raw[1] == '/') {
         const std::string name = util::to_lower(raw.substr(2, raw.size() - 3));
         if (name == "size" || name == "rise" || name == "gap" || name == "color"
