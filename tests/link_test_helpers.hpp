@@ -433,6 +433,14 @@ inline MemberLog::Founded put_online(Computer& church, const std::map<std::strin
     return founded;
 }
 
+/// An invite naming ``church``, at no address: the computer joining waits to
+/// be reached (``Reach::set_invite_addresses``).
+inline std::string invite_to_reach(Computer& church, const seventhslide::crypto::SigningKey& admin)
+{
+    return church.members().invite(Role::Viewer, k_expires, admin, {},
+                                   seventhslide::sync::ComputerAddress{church.me.machine, church.key(), {}});
+}
+
 /// ``joiner`` joins ``uid`` through the computer at ``port``, on an invite.
 inline void join_through(Computer& joiner, const std::string& uid, const std::string& code,
                   const seventhslide::crypto::PublicKey& key, quint16 port)
