@@ -148,6 +148,11 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
     REQUIRE(videos->data(videos->index(0), MediaBrowserModel::NameRole) == QStringLiteral("clip.mp4"));
     REQUIRE_FALSE(media.importing());
     REQUIRE(staging_files(root).empty());
+
+    // Deleted at once, its thumbnail perhaps still being made.
+    REQUIRE(media.library(MediaKindQml::Video)->deleteItems({names.front()}, {}).isEmpty());
+    REQUIRE(media.browser(MediaKind::Video)->rowCount() == 0);
+    REQUIRE_FALSE(fs::exists(root / "videos" / names.front().toStdString()));
 }
 
 TEST_CASE("Imported videos get names of their own and keep their titles", "[app][media][import]")
@@ -265,7 +270,8 @@ TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][
     REQUIRE_FALSE(media.importing());
 }
 
-TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app][media][import]")
+TEST_CASE("An image imported into a folder deleted meanwhile lands loose, and can be deleted at once",
+          "[app][media][import]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
@@ -284,6 +290,13 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app
     REQUIRE(result.value(QStringLiteral("count")).toInt() == 1);
     REQUIRE(media.browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(errors.isEmpty());
+
+    // Deleted at once, its thumbnail perhaps still being made.
+    const auto name = result.value(QStringLiteral("filenames")).toStringList().front();
+    REQUIRE(fs::exists(facade.media_root() / "images" / name.toStdString()));
+    REQUIRE(media.library(MediaKindQml::Image)->deleteItems({name}, {}).isEmpty());
+    REQUIRE(media.browser(MediaKind::Image)->rowCount() == 0);
+    REQUIRE_FALSE(fs::exists(facade.media_root() / "images" / name.toStdString()));
 }
 
 TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loose",
