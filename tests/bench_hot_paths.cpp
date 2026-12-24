@@ -86,7 +86,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <cstdio>
 #include <memory>
@@ -1133,10 +1132,10 @@ TEST_CASE("bench: library refresh", "[.bench]")
 
 TEST_CASE("bench: window thread load", "[.bench]")
 {
-    // What used to run on the window's thread (or hold the library's write
-    // lock), beside what does now. Run alone, so the encoder probe is the
-    // process's first. The composition a change no longer repeats is
-    // "scene_frames() (all outputs)" in the live session bench.
+    // What a large library costs the window's thread when a song is saved or a
+    // sync has come in, and what other threads do beside it: the encoder probe,
+    // and the sync's own reading and sending. Run alone, so the probe is the
+    // process's first.
     seventhslide::test::ensure_qt_application();
     std::printf("\nwindow thread load\n");
 
@@ -1144,7 +1143,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
     {
         const auto start = std::chrono::steady_clock::now();
         seventhslide::stream::probe_encoders();
-        report("first encoder probe (was on the window's)", ms_since(start));
+        report("first encoder probe", ms_since(start));
     }
 
     // Songs: a large church library's worth.
@@ -1168,16 +1167,10 @@ TEST_CASE("bench: window thread load", "[.bench]")
                         .isEmpty());
         };
         std::printf("  (3000 songs)\n");
-        report("save a song, then read every song (before)", ms_per_call(5, [&] {
-                   save();
-                   facade.library()->refresh_songs();
-               }));
-        report("save a song (now)", ms_per_call(5, save));
-        report("a sync of one setting: every list (before)",
-               ms_per_call(5, [&] { facade.refresh_library(); }));
+        report("save a song", ms_per_call(5, save));
         seventhslide::sync::Changed one_setting;
         one_setting.add("app_settings", "ccli_licence_number");
-        report("a sync of one setting (now)",
+        report("a sync of one setting",
                ms_per_call(5, [&] { facade.reload_after_sync(one_setting); }));
     }
 
@@ -1204,7 +1197,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
             seventhslide::sync::change_file_to_json(file),
             {{seventhslide::sync::k_signed_as_computer, &me.key}});
         std::printf("  (a change file of %.1f MB)\n", static_cast<double>(text.size()) / 1e6);
-        report("verify and parse it (was on the window's)", ms_per_call(3, [&] {
+        report("verify and parse it", ms_per_call(3, [&] {
                    (void)seventhslide::sync::change_file_from_json(
                        seventhslide::sync::unseal(text, "A sync change file").body);
                }));
@@ -1263,8 +1256,8 @@ TEST_CASE("bench: window thread load", "[.bench]")
         window.join();
         std::printf("  (2000 songs of 12 KB: %d changes sent; %d saves, %d failed)\n",
                     result.changes_sent, saves.load(), failed.load());
-        report("the send (the write lock was held throughout)", total);
-        report("longest wait of a save during it (now)", longest);
+        report("the send", total);
+        report("longest wait of a save during it", longest);
     }
 
     // Sync: a file of 1,000 deletes arriving where 5,000 records are changed
@@ -1783,7 +1776,7 @@ QtObject {
     seventhslide::app::IconImageProvider provider;
     for (const int edge : {16, 24}) {
         QSize size;
-        const std::string what = "provider request at " + std::to_string(edge) + " px (now)";
+        const std::string what = "provider request at " + std::to_string(edge) + " px";
         report_us(what.c_str(), ms_per_call(2000, [&] {
                       (void)provider.requestImage(id, &size, QSize(edge, edge));
                   }));
@@ -2504,23 +2497,9 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
 
         for (const auto& [name, image] : {std::pair{"opaque", &opaque}, std::pair{"keyed", &keyed}}) {
             const std::string what = std::string(name) + at;
-            report(("BGRA, convert then copy, " + what).c_str(), ms_per_call(20, [&] {
-                       const QImage src = image->convertToFormat(QImage::Format_ARGB32);
-                       std::memset(card.data(), 0, card.size());
-                       for (int y = 0; y < src.height(); ++y) {
-                           std::memcpy(card.data() + bgra_stride * y, src.constScanLine(y),
-                                       std::size_t(bgra_stride));
-                       }
-                   }));
             report(("BGRA, write_bgra, " + what).c_str(), ms_per_call(20, [&] {
                        REQUIRE(render::write_bgra(*image, render::BgraAlpha::Straight,
                                                   card.data(), bgra_stride, size.height()));
-                   }));
-            report(("UYVY, convert then pack, " + what).c_str(), ms_per_call(20, [&] {
-                       REQUIRE(render::pack_yuv422(image->convertToFormat(QImage::Format_RGB32),
-                                                   render::Yuv422Order::Uyvy,
-                                                   render::YuvMatrix::Bt709, yuv.data(),
-                                                   yuv_stride));
                    }));
             report(("UYVY, pack_yuv422, " + what).c_str(), ms_per_call(20, [&] {
                        REQUIRE(render::pack_yuv422(*image, render::Yuv422Order::Uyvy,
