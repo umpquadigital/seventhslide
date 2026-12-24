@@ -317,6 +317,35 @@ Window {
     CHECK(bottom > opener->y() - 12);
 }
 
+TEST_CASE("A ribbon dropdown's menu is placed for its rows as it opens", "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    width: 700; height: 400
+    Ui.RibbonDropdown {
+        objectName: "low"
+        x: 20; y: 340
+        options: ["a", "b", "c", "d", "e", "f"].map(id => ({ value: id, label: "Option " + id }))
+    }
+}
+)QML");
+    QQuickItem* low = item(window, "low");
+    QObject* menu = seventhslide::test::need_qml_object(low, "AppMenu");
+    // Its rows are made as it opens: over its field at once, each time.
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
+        const double bottom = menu->property("y").toReal() + menu->property("height").toReal();
+        CHECK(menu->property("height").toReal() > 60);
+        CHECK(bottom <= low->y());
+        CHECK(bottom > low->y() - 12);
+        REQUIRE(QMetaObject::invokeMethod(menu, "close"));
+        QTest::qWait(0);
+    }
+}
+
 TEST_CASE("A menu that fits neither side covers its anchor unless kept clear of it",
           "[ui][unified]")
 {

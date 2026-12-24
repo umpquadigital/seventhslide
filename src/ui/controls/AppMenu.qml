@@ -170,12 +170,13 @@ Popup {
     }
 
     function openAt() {
-        // Laid out first: rows that just changed (a Repeater over options a
-        // setting moved) count in the height only at the column's next
+        // Opened, laid out, then placed, all before a frame is drawn: rows that
+        // just changed (a Repeater over options a setting moved), or are made
+        // as the menu opens, count in the height only at the column's next
         // layout, and the menu would be placed for the old ones.
+        menu.open()
         column.forceLayout()
         menu.place()
-        menu.open()
     }
 
     /// What a button that opens the menu does: opens it, or closes it when open.

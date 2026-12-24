@@ -2224,39 +2224,6 @@ TEST_CASE("The ribbon's Delete takes away what is selected", "[ui][slide-editor]
     CHECK_FALSE(button->property("enabled").toBool());
 }
 
-namespace {
-
-/// The menu a ribbon dropdown or button opens.
-QObject* menu_of(QObject* control)
-{
-    for (QObject* child : control->findChildren<QObject*>()) {
-        if (child->inherits("QQuickPopup")) {
-            return child;
-        }
-    }
-    FAIL("no menu");
-    return nullptr;
-}
-
-}  // namespace
-
-// Escape, or a press elsewhere, shuts a ribbon menu behind the dropdown's
-// back: it has to hear it, or the next press on the field only "closes" it.
-TEST_CASE("A ribbon menu shut from outside opens at the next press", "[ui][slide-editor]")
-{
-    EditorWindow w;
-    w.open_freeform("Menu");
-    QTest::qWait(0);
-    auto* output = w.control("slideEditorOutput");
-    QObject* menu = menu_of(output);
-    REQUIRE(output->setProperty("open", true));
-    QTest::qWait(0);
-    REQUIRE(menu->property("visible").toBool());
-    REQUIRE(QMetaObject::invokeMethod(menu, "close"));
-    QTest::qWait(0);
-    CHECK_FALSE(output->property("open").toBool());
-}
-
 // Each menu keeps whether it is open (no open-menu flags in state), and one open when the window goes goes with it.
 TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-editor]")
 {
@@ -2280,15 +2247,14 @@ TEST_CASE("A ribbon menu is its own and closes with the window", "[ui][slide-edi
     for (const char* name : {"ribbonAlign", "slideEditorOutput"}) {
         INFO(name);
         auto* control = w.control(name);
-        QObject* menu = menu_of(control);
-        REQUIRE(control->setProperty("open", true));
+        QObject* menu = need_qml_object(control, "AppMenu");
+        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
         QTest::qWait(0);
         REQUIRE(menu->property("visible").toBool());
         w.edit()->cancel();
         QTest::qWait(0);
         CHECK_FALSE(w.dialog->property("visible").toBool());
         CHECK_FALSE(menu->property("visible").toBool());
-        CHECK_FALSE(control->property("open").toBool());
         w.open_freeform("Again");
         REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
         QTest::qWait(0);
@@ -2306,8 +2272,8 @@ TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-edit
     for (const char* name : {"ribbonAlign", "ribbonOrder", "ribbonGroup", "ribbonFlip"}) {
         INFO(name);
         auto* control = w.control(name);
-        QObject* menu = menu_of(control);
-        REQUIRE(control->setProperty("open", true));
+        QObject* menu = need_qml_object(control, "AppMenu");
+        REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
         QTest::qWait(0);
         REQUIRE(menu->property("visible").toBool());
         QObject* item = nullptr;
@@ -2321,7 +2287,6 @@ TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-edit
         REQUIRE(item != nullptr);
         REQUIRE(QMetaObject::invokeMethod(item, "triggered"));
         QTest::qWait(0);
-        CHECK_FALSE(control->property("open").toBool());
         CHECK_FALSE(menu->property("visible").toBool());
     }
 }

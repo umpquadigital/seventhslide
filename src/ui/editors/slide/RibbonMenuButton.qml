@@ -7,35 +7,25 @@ import SeventhSlide
 // it may open the menu too (``toggleMenu()``) or do what the button names.
 RibbonButton {
     id: button
-    /// Its menu is showing.
-    property bool open: false
     default property alias items: buttonMenu.items
 
     menu: true
 
     function toggleMenu() {
-        button.open = !button.open
+        buttonMenu.toggle()
     }
     onMenuClicked: button.toggleMenu()
 
     AppMenu {
         id: buttonMenu
         anchorItem: button
-        visible: button.open && button.visible
-        onVisibleChanged: if (visible) buttonMenu.place()
-        // Escape or a press elsewhere closed it: the flag goes too, or the
-        // next press on the caret would only "close" it.
-        onClosed: button.open = false
     }
 
-    function _close() {
-        button.open = false
-    }
     Component.onCompleted: {
         for (const item of buttonMenu.items) {
             const row = item as MenuItemRow
             if (row)
-                row.triggered.connect(button._close)
+                row.triggered.connect(buttonMenu.close)
         }
     }
 }

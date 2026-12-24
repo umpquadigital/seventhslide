@@ -16,9 +16,8 @@ import QtQuick.Controls
 // Give the menu `closePolicy: Popup.CloseOnEscape` and leave
 // CloseOnPressOutside off - this replaces it.
 //
-//   AppButton { id: sortBtn; onMenuClicked: root.sortMenuOpen = !root.sortMenuOpen
-//       Popup { id: sortMenu; closePolicy: Popup.CloseOnEscape
-//               visible: root.sortMenuOpen; onClosed: root.sortMenuOpen = false }
+//   AppButton { id: sortBtn; onMenuClicked: sortMenu.visible ? sortMenu.close() : sortMenu.open()
+//       Popup { id: sortMenu; closePolicy: Popup.CloseOnEscape }
 //       MenuDismissArea { menu: sortMenu; opener: sortBtn }
 //   }
 MouseArea {

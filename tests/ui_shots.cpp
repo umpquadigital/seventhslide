@@ -3557,7 +3557,7 @@ std::vector<Scene> deck_editor_scenes()
                          QTest::qWait(100);
                          QObject* opener = ui.window()->findChild<QObject*>(QString::fromLatin1(control));
                          REQUIRE(opener != nullptr);
-                         set(opener, "open", true);
+                         call(seventhslide::test::need_qml_object(opener, "AppMenu"), "openAt");
                      }, 1600, 1000});
     }
     s.push_back({"ed_fields", [mock_deck](F& facade, OperatorUi& ui, const L&) {

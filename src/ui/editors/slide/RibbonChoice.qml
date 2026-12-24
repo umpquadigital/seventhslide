@@ -5,41 +5,30 @@ import SeventhSlide
 // An icon on the ribbon with a split caret whose menu picks one of
 // ``options``, [{value, label}], the current ``value`` checked: bullets,
 // line spacing, columns. The icon's press is ``picked(defaultValue)`` when
-// there is a ``defaultValue``, or opens the menu. It keeps whether its menu
-// is open, as RibbonDropdown does.
+// there is a ``defaultValue``, or opens the menu.
 RibbonButton {
     id: choice
     property var options: []
     property var value
     /// What a press on the icon itself picks; undefined opens the menu.
     property var defaultValue
-    /// Its menu is showing.
-    property bool open: false
     signal picked(var value)
 
     menu: true
-    menuOpen: choice.open
+    menuOpen: choiceMenu.visible
 
-    function toggleMenu() {
-        choice.open = !choice.open
-    }
     onClicked: {
         if (choice.defaultValue === undefined)
-            choice.toggleMenu()
+            choiceMenu.toggle()
         else
             choice.picked(choice.defaultValue)
     }
-    onMenuClicked: choice.toggleMenu()
+    onMenuClicked: choiceMenu.toggle()
 
     AppMenu {
         id: choiceMenu
         anchorItem: choice
         minWidth: 120
-        visible: choice.open && choice.visible
-        onVisibleChanged: if (visible) choiceMenu.place()
-        // Escape or a press elsewhere closed it: the flag goes too, or the
-        // next press on the icon would only "close" it.
-        onClosed: choice.open = false
         Repeater {
             model: choice.options
             delegate: MenuItemRow {
@@ -48,7 +37,7 @@ RibbonButton {
                 checkable: true
                 checked: modelData.value === choice.value
                 onTriggered: {
-                    choice.open = false
+                    choiceMenu.close()
                     choice.picked(modelData.value)
                 }
             }
