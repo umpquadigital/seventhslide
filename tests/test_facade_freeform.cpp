@@ -1,6 +1,7 @@
 // The Freeform library and editor through the facade (FreeformLibraryController, SlideEditSession).
 
 #include "canvas_test_helpers.hpp"
+#include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
 
 #include "freeform_model_test_helpers.hpp"
@@ -13,6 +14,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <utility>
 
 #include <QImage>
 #include <QUrl>
@@ -24,6 +26,39 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::finish_preview;
+using seventhslide::test::fixtures_dir;
+using seventhslide::test::load_json;
+
+namespace {
+
+/// Put a Freeform item in the open library, as ``document`` is; its id. The
+/// lists show it once they are read again.
+[[nodiscard]] qint64 store_freeform(SessionFacade& facade, const char* name, nlohmann::json document)
+{
+    seventhslide::model::FreeformItem item;
+    item.name = name;
+    item.document = std::move(document);
+    return static_cast<qint64>(facade.freeform_repo()->create_item(item));
+}
+
+/// The fixture song with line control, as an item; its id.
+[[nodiscard]] qint64 store_fortress(SessionFacade& facade)
+{
+    return store_freeform(facade, "Fortress", load_json(fixtures_dir("freeform") / "line_control_fortress.json"));
+}
+
+/// Whether the picture stored for item ``id`` is the one its tile's ``url`` asks for.
+[[nodiscard]] bool tile_fresh(SessionFacade& facade, qint64 id, const QString& url)
+{
+    const QUrlQuery query(QUrl(url).query());
+    return seventhslide::app::freeform_thumb_fresh(
+        facade.media_root(), id,
+        query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
+        query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
+        facade.previews().fonts());
+}
+
+}  // namespace
 
 TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
 {
@@ -41,10 +76,7 @@ TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
     doc.decks[0].slides[0].objects.push_back(box);
     doc.fields["title"] = "On Screen";
 
-    seventhslide::model::FreeformItem item;
-    item.name = "Hello Ann";
-    item.document = doc.to_json();
-    const auto freeform_id = facade.freeform_repo()->create_item(item);
+    const auto freeform_id = store_freeform(facade, "Hello Ann", doc.to_json());
     facade.refresh_library();
 
     REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(freeform_id)));
@@ -69,10 +101,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     auto document = seventhslide::freeform::make_document("Newer", {facade.library_show().session().primary_output()->id})
                         .to_json();
     document["schema_version"] = seventhslide::freeform::k_schema_version + 1;
-    seventhslide::model::FreeformItem item;
-    item.name = "Newer";
-    item.document = document;
-    const auto id = static_cast<qint64>(facade.freeform_repo()->create_item(item));
+    const auto id = store_freeform(facade, "Newer", document);
 
     QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
     CHECK_FALSE(facade.library_show().live()->playFreeform(id));
@@ -128,20 +157,12 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
                 .toString()
             == QStringLiteral("freeform"));
 
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "simple_two_outputs.json");
-    REQUIRE(in);
-    nlohmann::json j;
-    in >> j;
-    using seventhslide::model::FreeformItem;
+    auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
     // The fixture's decks are keyed by fixture ids; bind them to this
     // library's outputs.
     j["decks"][0]["output"] = facade.library_show().session().primary_output()->id;
-    FreeformItem item;
-    item.name = "Welcome";
-    item.document = j;
-    const auto fid = facade.freeform_repo()->create_item(item);
-    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(fid)));
+    const auto fid = store_freeform(facade, "Welcome", j);
+    REQUIRE(facade.library_show().live()->playFreeform(fid));
     REQUIRE(facade.library_show().program()->freeformGallery());
     REQUIRE(facade.library_show().program()->totalLines() == 3);
     REQUIRE(facade.library_show().program()->lines()->rowCount() == 3);
@@ -795,12 +816,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
     DiskFacade again(tmp.path);
     const auto url = freeform_tile_url(again, QStringLiteral("Card"));
     CHECK(url == edited);
-    const QUrlQuery query(QUrl(url).query());
-    CHECK(seventhslide::app::freeform_thumb_fresh(
-        again.media_root(), id,
-        query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-        query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
-        again.previews().fonts()));
+    CHECK(tile_fresh(again, id, url));
 }
 
 TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[app][freeform]")
@@ -851,23 +867,15 @@ TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
     REQUIRE(id >= 0);
     const auto url = freeform_tile_url(facade, QStringLiteral("Card"));
     REQUIRE_FALSE(url.isEmpty());
-    const QUrlQuery query(QUrl(url).query());
-    const auto fresh = [&] {
-        return seventhslide::app::freeform_thumb_fresh(
-            facade.media_root(), id,
-            query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
-            facade.previews().fonts());
-    };
     // Creating it stored nothing: the GUI thread painted nothing.
-    CHECK_FALSE(fresh());
+    CHECK_FALSE(tile_fresh(facade, id, url));
 
     // The tile the browser asks for is prepared, laid out and painted (on the
     // provider's thread in the app) and stored under the URL's stamp.
     const auto job = facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90));
     REQUIRE(job.lay_out);
     CHECK_FALSE(finish_preview(job).isNull());
-    CHECK(fresh());
+    CHECK(tile_fresh(facade, id, url));
 }
 
 TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it has",
@@ -889,14 +897,6 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
     facade.freeformLibrary()->rebuild_browser();
 
-    const auto fresh = [&](const QString& url) {
-        const QUrlQuery query(QUrl(url).query());
-        return seventhslide::app::freeform_thumb_fresh(
-            facade.media_root(), id,
-            query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
-            facade.previews().fonts());
-    };
     const auto centre = [&] {
         const QImage tile = finish_preview(
             facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90)));
@@ -907,7 +907,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     // Its picture is still on its way: the tile is drawn, but not kept as current.
     const auto before = freeform_tile_url(facade, QStringLiteral("Card"));
     const auto without = centre();
-    CHECK_FALSE(fresh(before));
+    CHECK_FALSE(tile_fresh(facade, id, before));
     const auto slide_before = facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0);
 
     // Another picture arriving: nothing drawn without it, nothing asked for again.
@@ -936,7 +936,7 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     CHECK(with != without);
     CHECK(with.red() > 200);
     CHECK(with.green() < 60);
-    CHECK(fresh(after));
+    CHECK(tile_fresh(facade, id, after));
 }
 
 TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has, and not for "
@@ -962,20 +962,9 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
     box.font_family = wide;
     box.font_size = 300;
     doc.decks[0].slides[0].objects.push_back(box);
-    seventhslide::model::FreeformItem item;
-    item.name = "Card";
-    item.document = doc.to_json();
-    const auto id = facade.freeform_repo()->create_item(item);
+    const auto id = store_freeform(facade, "Card", doc.to_json());
     facade.freeformLibrary()->rebuild_browser();
 
-    const auto fresh = [&](const QString& url) {
-        const QUrlQuery query(QUrl(url).query());
-        return seventhslide::app::freeform_thumb_fresh(
-            facade.media_root(), id,
-            query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
-            facade.previews().fonts());
-    };
     const auto tile = [&] {
         QImage drawn = finish_preview(facade.freeformLibrary()->prepare_library_thumb(id, QSize(320, 180)));
         REQUIRE_FALSE(drawn.isNull());
@@ -990,21 +979,21 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
     const auto before = freeform_tile_url(facade, QStringLiteral("Card"));
     REQUIRE_FALSE(before.isEmpty());
     const QImage without = tile();
-    CHECK(fresh(before));
+    CHECK(tile_fresh(facade, id, before));
 
     // Another font: asked for again, and served as it is.
     add("SSFixturePlain-Regular.ttf");
     const auto other = freeform_tile_url(facade, QStringLiteral("Card"));
     CHECK(other != before);
-    CHECK(fresh(other));
+    CHECK(tile_fresh(facade, id, other));
 
     // Its own: drawn again, in it.
     add("SSFixtureWide-Regular.ttf");
     const auto after = freeform_tile_url(facade, QStringLiteral("Card"));
     CHECK(after != other);
-    CHECK_FALSE(fresh(after));
+    CHECK_FALSE(tile_fresh(facade, id, after));
     CHECK(tile() != without);
-    CHECK(fresh(after));
+    CHECK(tile_fresh(facade, id, after));
 }
 
 TEST_CASE("SessionFacade Freeform cue verse type and number", "[app][freeform]")
@@ -1103,17 +1092,8 @@ TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]
 {
     MemoryFacade facade;
 
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "line_control_fortress.json");
-    REQUIRE(in);
-    nlohmann::json j;
-    in >> j;
-    using seventhslide::model::FreeformItem;
-    FreeformItem item;
-    item.name = "Fortress";
-    item.document = j;
-    const auto fid = facade.freeform_repo()->create_item(item);
-    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(fid)));
+    const auto fid = store_fortress(facade);
+    REQUIRE(facade.library_show().live()->playFreeform(fid));
     REQUIRE_FALSE(facade.library_show().program()->freeformGallery());
     REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
     REQUIRE(facade.library_show().program()->totalLines() == 8);
@@ -1126,18 +1106,9 @@ TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
 {
     MemoryFacade facade;
 
-    std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
-                     / "line_control_fortress.json");
-    REQUIRE(in);
-    nlohmann::json j;
-    in >> j;
-    using seventhslide::model::FreeformItem;
-    FreeformItem item;
-    item.name = "Fortress";
-    item.document = j;
-    const auto fid = facade.freeform_repo()->create_item(item);
+    const auto fid = store_fortress(facade);
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openFreeform(static_cast<qint64>(fid)));
+    REQUIRE(edit->openFreeform(fid));
     auto* cues = edit->cues();
     auto* rows = edit->slides()->list();
     REQUIRE(cues->lineControl());
@@ -1374,10 +1345,7 @@ TEST_CASE("A stored Freeform that cannot be read is refused, not overwritten", "
     MemoryFacade facade;
 
     const nlohmann::json foreign = {{"slides", {"one", "two"}}};
-    seventhslide::model::FreeformItem item;
-    item.name = "Imported";
-    item.document = foreign;
-    const auto id = static_cast<qint64>(facade.freeform_repo()->create_item(item));
+    const auto id = store_freeform(facade, "Imported", foreign);
 
     REQUIRE_FALSE(facade.slideEdit()->openFreeform(id));
     REQUIRE_FALSE(facade.slideEdit()->active());
@@ -1403,11 +1371,8 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
     box.cue_linked = true;
     deck.slides[0].objects.push_back(box);
 
-    seventhslide::model::FreeformItem item;
-    item.name = "Gaps";
-    item.document = doc.to_json();
-    const auto id = facade.freeform_repo()->create_item(item);
-    REQUIRE(facade.slideEdit()->openFreeform(static_cast<qint64>(id)));
+    const auto id = store_freeform(facade, "Gaps", doc.to_json());
+    REQUIRE(facade.slideEdit()->openFreeform(id));
 
     const auto objects = facade.slideEdit()->objects()->canvasObjects();
     REQUIRE(objects.size() == 1);
@@ -1553,10 +1518,7 @@ TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app]
     };
     doc.decks[0].slides[0].objects = {box("first"), box("second")};
     doc.decks[0].slides[1].objects = {box("third")};
-    seventhslide::model::FreeformItem item;
-    item.name = "Damaged";
-    item.document = doc.to_json();
-    const auto id = static_cast<qint64>(facade.freeform_repo()->create_item(item));
+    const auto id = store_freeform(facade, "Damaged", doc.to_json());
     facade.refresh_library();
 
     auto* edit = facade.slideEdit();
