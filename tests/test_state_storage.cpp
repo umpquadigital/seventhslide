@@ -1,6 +1,6 @@
 // The replicated state kept in a library's database (sync/state_storage.hpp).
 
-#include "db_test_helpers.hpp"
+#include "state_library.hpp"
 #include "sync_history_helpers.hpp"
 
 #include "seventhslide/db/database.hpp"
@@ -27,74 +27,6 @@ using test::Computer;
 using test::uid;
 
 namespace {
-
-/// A library with the state's tables.
-db::Database library()
-{
-    auto db = test::memory_library();
-    db.exec(R"SQL(
-CREATE TABLE state_computers (
-    machine_id TEXT PRIMARY KEY,
-    absorbed INTEGER NOT NULL,
-    built_on TEXT NOT NULL
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_records (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    record_state TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key)
-) WITHOUT ROWID
-)SQL");
-    // Rows of any size, a document among them: a table with rowids keeps them
-    // out of the index they are found by.
-    db.exec(R"SQL(
-CREATE TABLE state_values (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    held TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key)
-)
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_names (
-    record_table TEXT NOT NULL,
-    record_key TEXT NOT NULL,
-    named_table TEXT NOT NULL,
-    named_key TEXT NOT NULL,
-    PRIMARY KEY (record_table, record_key, named_table, named_key)
-) WITHOUT ROWID
-)SQL");
-    db.exec("CREATE INDEX idx_state_names_named ON state_names(named_table, named_key)");
-    db.exec(R"SQL(
-CREATE TABLE state_delete_parts (
-    machine_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    part INTEGER NOT NULL,
-    parts INTEGER NOT NULL,
-    seen TEXT NOT NULL,
-    file_sequence INTEGER NOT NULL,
-    records TEXT NOT NULL,
-    PRIMARY KEY (machine_id, sequence, part)
-)
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_contexts (
-    machine_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    seen TEXT NOT NULL,
-    PRIMARY KEY (machine_id, sequence)
-) WITHOUT ROWID
-)SQL");
-    db.exec(R"SQL(
-CREATE TABLE state_contents (
-    fingerprint TEXT PRIMARY KEY,
-    content TEXT NOT NULL
-)
-)SQL");
-    return db;
-}
 
 std::set<RecordId> all_of(const ReplicatedState& state)
 {
@@ -132,7 +64,7 @@ TEST_CASE("A state folded file by file is kept whole, and read again as it was",
     for (unsigned seed = 0; seed < 20; ++seed) {
         CAPTURE(seed);
         const auto sent = test::random_history(seed, 40, [](const Computer&) {});
-        auto db = library();
+        auto db = test::state_library();
         StateStorage storage(db);
         test::Dice dice(seed);
         ReplicatedState whole;
@@ -158,7 +90,7 @@ TEST_CASE("A state folded file by file is kept whole, and read again as it was",
 TEST_CASE("Another's older change to a record not read keeps the later one", "[db][sync][storage]")
 {
     const RecordId song{"songs", uid('1')};
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     Computer ada("ada");
     Computer ben("ben");
@@ -190,7 +122,7 @@ TEST_CASE("What names a record is found, with the record here or not", "[db][syn
     const RecordId profile{"style_profiles", uid('1')};
     const RecordId active{"app_settings", "active_profile_id"};
     const auto themes = [](const json& songs) { return json{{"songs", songs}}.dump(); };
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     auto state = storage.load();
     Computer ada("ada");
@@ -221,7 +153,7 @@ TEST_CASE("A Send whose delete comes in two files is kept empty once both are he
     // The Send is in the first of the two: the other says it is gone for good.
     REQUIRE(ada.sent().back().size() == 2);
     REQUIRE(ada.sent().back().front().deleted->records.contains(send));
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     for (const auto& capture : ada.sent()) {
         // Read again for each, as each sync does.
@@ -244,7 +176,7 @@ TEST_CASE("A record deleted is kept so without reading its values", "[db][sync][
     ada.send();
     ada.remove({song});
     ada.send();
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     auto state = storage.load();
     storage.fold(state, changes_of(ada.sent().front().front()));
@@ -261,7 +193,7 @@ TEST_CASE("A fold that fails keeps nothing of it, and goes in again", "[db][sync
     ada.send();
     ada.create({"songs", uid('2')}, {{"title", "Joy"}});
     ada.send();
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     auto state = storage.load();
     storage.fold(state, changes_of(ada.sent().front().front()));
@@ -284,7 +216,7 @@ TEST_CASE("A Bible's verses are kept once, apart from the state", "[db][sync][st
     ada.create({"bibles", uid('1')}, {{"name", "KJV"}, {"verses", verses}});
     ada.create({"bibles", uid('2')}, {{"name", "KJV again"}, {"verses", verses}});
     ada.send();
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     auto state = storage.load();
     storage.fold(state, changes_of(ada.sent().front().front()));
@@ -306,7 +238,7 @@ TEST_CASE("Only the contexts the rules ask for are read", "[db][sync][storage]")
     ada.send();
     ada.remove({two});
     ada.send();
-    auto db = library();
+    auto db = test::state_library();
     StateStorage storage(db);
     auto state = storage.load();
     for (const auto& files : ada.sent()) {
