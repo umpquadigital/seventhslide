@@ -17,6 +17,8 @@
 #include <QString>
 
 #include <algorithm>
+#include <array>
+#include <span>
 #include <system_error>
 
 namespace seventhslide::app {
@@ -189,79 +191,67 @@ std::filesystem::path media_thumb_path(const std::filesystem::path& media_dir,
     return media_thumbs_dir(media_dir) / std::to_string(max_edge) / (stem + ".jpg");
 }
 
+namespace {
+
+/// Write each tier of ``tiers`` (smallest first) whose file, at
+/// ``path_of(tier)``, is missing or older than ``source``. All come from one
+/// picture, ``picture_of(edge)`` at the largest tier. True when every tier is
+/// current afterward.
+template <typename PathOf, typename PictureOf>
+bool ensure_tiers(const std::filesystem::path& source, std::span<const int> tiers,
+                  PathOf path_of, PictureOf picture_of)
+{
+    const auto fresh = [&](int tier) { return thumb_fresh(path_of(tier), source); };
+    if (std::ranges::all_of(tiers, fresh)) {
+        return true;
+    }
+    std::error_code ec;
+    if (path_of(tiers.back()).empty() || !std::filesystem::is_regular_file(source, ec)) {
+        return false;
+    }
+    const QImage master = picture_of(tiers.back());
+    if (master.isNull()) {
+        return false;
+    }
+    bool ok = true;
+    for (const int tier : tiers) {
+        if (!fresh(tier) && !write_thumb_jpeg(master, tier, path_of(tier))) {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+bool ensure_image_tiers(const std::filesystem::path& media_dir,
+                        const std::filesystem::path& source,
+                        std::string_view filename,
+                        std::span<const int> tiers)
+{
+    return ensure_tiers(
+        source, tiers, [&](int tier) { return media_thumb_path(media_dir, filename, tier); },
+        [&](int edge) {
+            QImageReader reader(QString::fromStdString(source.string()));
+            reader.setAutoTransform(true);
+            return reader.canRead() ? decode_fitted(reader, edge) : QImage();
+        });
+}
+
+}  // namespace
+
 bool ensure_media_thumb(const std::filesystem::path& media_dir,
                         const std::filesystem::path& source_path,
                         std::string_view image_filename,
                         int max_edge)
 {
-    if (media_dir.empty() || source_path.empty() || max_edge <= 0) {
-        return false;
-    }
-    const auto dest = media_thumb_path(media_dir, image_filename, max_edge);
-    if (dest.empty()) {
-        return false;
-    }
-    if (thumb_fresh(dest, source_path)) {
-        return true;
-    }
-
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(source_path, ec) || ec) {
-        return false;
-    }
-    QImageReader reader(QString::fromStdString(source_path.string()));
-    reader.setAutoTransform(true);
-    if (!reader.canRead()) {
-        return false;
-    }
-    const QImage img = decode_fitted(reader, max_edge);
-    if (img.isNull()) {
-        return false;
-    }
-    return write_thumb_jpeg(img, max_edge, dest);
+    return max_edge > 0
+           && ensure_image_tiers(media_dir, source_path, image_filename, std::array{max_edge});
 }
 
 bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
                                    const std::filesystem::path& source_path,
                                    std::string_view image_filename)
 {
-    if (media_dir.empty() || source_path.empty()) {
-        return false;
-    }
-    const bool all_fresh =
-        std::all_of(k_media_thumb_tiers.begin(), k_media_thumb_tiers.end(), [&](int tier) {
-            return thumb_fresh(media_thumb_path(media_dir, image_filename, tier), source_path);
-        });
-    if (all_fresh) {
-        return true;
-    }
-
-    // Decode once at the largest tier; the smaller tiers scale down from it.
-    QImageReader reader(QString::fromStdString(source_path.string()));
-    reader.setAutoTransform(true);
-    if (!reader.canRead()) {
-        return false;
-    }
-    const QImage master = decode_fitted(reader, k_media_thumb_tier_lg);
-    if (master.isNull()) {
-        return false;
-    }
-
-    bool ok = true;
-    for (const int tier : k_media_thumb_tiers) {
-        const auto dest = media_thumb_path(media_dir, image_filename, tier);
-        if (dest.empty()) {
-            ok = false;
-            continue;
-        }
-        if (thumb_fresh(dest, source_path)) {
-            continue;
-        }
-        if (!write_thumb_jpeg(master, tier, dest)) {
-            ok = false;
-        }
-    }
-    return ok;
+    return ensure_image_tiers(media_dir, source_path, image_filename, k_media_thumb_tiers);
 }
 
 void remove_media_thumbs(const std::filesystem::path& media_dir,
@@ -285,7 +275,6 @@ void remove_media_thumbs(const std::filesystem::path& media_dir,
         remove_tier(tier);
     }
 }
-
 
 std::filesystem::path video_thumb_path(const std::filesystem::path& media_dir,
                                        std::string_view video_filename,
@@ -313,35 +302,10 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
                          const std::filesystem::path& source_path,
                          std::string_view video_filename)
 {
-    if (media_dir.empty() || source_path.empty()) {
-        return false;
-    }
-    if (video_thumb_path(media_dir, video_filename, k_media_thumb_tier_lg).empty()) {
-        return false;
-    }
-    const bool all_fresh =
-        std::all_of(k_media_thumb_tiers.begin(), k_media_thumb_tiers.end(), [&](int tier) {
-            return thumb_fresh(video_thumb_path(media_dir, video_filename, tier), source_path);
-        });
-    if (all_fresh) {
-        return true;
-    }
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(source_path, ec) || ec) {
-        return false;
-    }
-    // One frame at the largest tier; the smaller tiers scale down from it.
-    const QImage master = grab_video_frame(source_path, k_media_thumb_tier_lg);
-    if (master.isNull()) {
-        return false;
-    }
-    bool ok = true;
-    for (const int tier : k_media_thumb_tiers) {
-        if (!write_thumb_jpeg(master, tier, video_thumb_path(media_dir, video_filename, tier))) {
-            ok = false;
-        }
-    }
-    return ok;
+    return ensure_tiers(
+        source_path, k_media_thumb_tiers,
+        [&](int tier) { return video_thumb_path(media_dir, video_filename, tier); },
+        [&](int edge) { return grab_video_frame(source_path, edge); });
 }
 
 void remove_video_thumbs(const std::filesystem::path& media_dir,
