@@ -19,6 +19,12 @@ struct MemoryFacade : private QtBootstrap, app::SessionFacade {
     MemoryFacade() { REQUIRE(open_memory_database()); }
 };
 
+/// MemoryFacade with a media folder of its own: ``media_root()``, until a
+/// test sets another or closes the library.
+struct MediaFacade : private TempDir, MemoryFacade {
+    MediaFacade() { set_media_root(path); }
+};
+
 /// A facade on ``dir``'s "library.db", made if it is not there.
 struct DiskFacade : private QtBootstrap, app::SessionFacade {
     explicit DiskFacade(const std::filesystem::path& dir)
