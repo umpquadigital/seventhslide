@@ -5,7 +5,9 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -178,6 +180,8 @@ TEST_CASE("A word wider than the box is cut across rows", "[layout][wrap]")
     // A cut word's last piece shares its row with the next word.
     REQUIRE(wrap_plain_text_to_width("abcdefg h", len_measure, 5)
             == std::vector<std::string>{"abcde", "fg h"});
+    // A width of nothing cuts no word.
+    REQUIRE(wrap_plain_text_to_width("ab cd", len_measure, 0) == std::vector<std::string>{"ab", "cd"});
 
     // Marked text keeps its styles across the cut, and one wide character stays.
     using seventhslide::layout::wrap_marked_text_to_width;
@@ -259,6 +263,42 @@ TEST_CASE("A run whose margin is its space is never cut", "[layout][wrap]")
     REQUIRE(rows.size() == 2);
     CHECK(seventhslide::model::plain_text(rows[0]) == "3:176");
     CHECK(seventhslide::model::plain_text(rows[1]) == "In");
+}
+
+TEST_CASE("Marked words are joined by one space, spans by what was typed", "[layout][wrap]")
+{
+    using seventhslide::layout::StyledWords;
+    using seventhslide::model::parse_inline_markup;
+    // One space, in the style of the first character of what stood there.
+    const std::string typed = "  <b>one </b>\t two  ";
+    CHECK(StyledWords::marked(typed).text({0, 2}) == "<b>one </b>two");
+    CHECK(StyledWords::spans(parse_inline_markup(typed)).text({0, 2}) == "<b>one </b>\t two");
+
+    // A margin that is a space ends a word of spans only.
+    const std::string verse = "<gap=5>3:1</gap>In";
+    CHECK(StyledWords::marked(verse).size() == 1);
+    CHECK(StyledWords::spans(parse_inline_markup(verse)).size() == 2);
+}
+
+TEST_CASE("Part of a line wraps to its own words, a wide one cut", "[layout][wrap]")
+{
+    using Rows = std::vector<std::string>;
+    const auto words = seventhslide::layout::StyledWords::marked("one abcdefgh two three");
+    const auto rows_of = [&](double max_width_px, std::optional<double> first_width_px = {}) {
+        Rows out;
+        for (const auto& row : seventhslide::layout::wrap_styled_rows(words, {1, 3}, run_len, max_width_px,
+                                                                      first_width_px)) {
+            out.push_back(seventhslide::model::plain_text(row));
+        }
+        return out;
+    };
+    CHECK(rows_of(5) == Rows{"abcde", "fgh", "two"});
+    CHECK(rows_of(7) == Rows{"abcdefg", "h two"});
+    CHECK(rows_of(5, 3) == Rows{"abc", "defgh", "two"});
+    CHECK(rows_of(3, 7) == Rows{"abcdef", "gh", "two"});
+    // A width of nothing cuts no word.
+    CHECK(rows_of(0) == Rows{"abcdefgh", "two"});
+    CHECK(rows_of(0, 0) == Rows{"abcdefgh", "two"});
 }
 
 TEST_CASE("Splitting re-wraps a run only for a word too wide to count as a row", "[layout][wrap]")
