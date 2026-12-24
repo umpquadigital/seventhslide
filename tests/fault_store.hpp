@@ -113,6 +113,11 @@ inline constexpr util::Named<StoreOp> k_store_ops[] = {
 };
 static_assert(in_order(k_store_ops, StoreOp::WriteAdminKey));
 
+/// Whether ``op`` reads a file, writes one, or sets one aside.
+[[nodiscard]] bool is_read(StoreOp op);
+[[nodiscard]] bool is_write(StoreOp op);
+[[nodiscard]] bool is_set_aside(StoreOp op);
+
 /// How the folder names its file ``number`` (``0000000003.json``).
 [[nodiscard]] std::string numbered_file_name(std::int64_t number);
 
@@ -482,6 +487,10 @@ private:
     [[nodiscard]] static bool shows(const Target& target, Fault fault, const std::optional<Look>& seen);
     /// Whether the folder answers the write ``target`` without writing.
     [[nodiscard]] bool answered_without_writing(const Target& target) const;
+    [[nodiscard]] Target numbered_target(StoreOp op, sync::Numbered kind, std::string_view machine,
+                                         std::int64_t sequence) const;
+    [[nodiscard]] Target snapshot_target(StoreOp op, const sync::SnapshotName& name) const;
+    [[nodiscard]] Target admin_key_target(StoreOp op, std::string_view fingerprint) const;
     [[nodiscard]] Target part_target(StoreOp op, std::string_view sha256, std::string_view contents = {}) const;
 
     std::shared_ptr<sync::SyncStore> inner_;

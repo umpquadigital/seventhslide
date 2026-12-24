@@ -889,6 +889,21 @@ std::string plain_label(std::string label)
     return label;
 }
 
+namespace {
+
+/// ``classes`` with every label plain.
+std::vector<std::vector<std::string>> plain_classes(std::vector<std::vector<std::string>> classes)
+{
+    for (auto& cls : classes) {
+        for (auto& label : cls) {
+            label = plain_label(label);
+        }
+    }
+    return classes;
+}
+
+}  // namespace
+
 void replay(SeedRun& run, std::string_view library, int holders, const Script& server)
 {
     const auto add = [&](const std::string& label, const Script& script) {
@@ -996,16 +1011,10 @@ std::string json_line(const SeedRun& run)
 {
     nlohmann::json findings = nlohmann::json::array();
     for (const auto& f : run.findings) {
-        auto classes = f.classes;
-        for (auto& cls : classes) {
-            for (auto& label : cls) {
-                label = plain_label(label);
-            }
-        }
         findings.push_back({{"class", f.kind},
                             {"aspect", f.aspect},
                             {"table", f.table},
-                            {"classes", classes},
+                            {"classes", plain_classes(f.classes)},
                             {"key", f.key},
                             {"values", f.values},
                             {"note", f.note}});
@@ -1047,13 +1056,7 @@ void Summary::add(const SeedRun& run)
     for (const auto& f : run.findings) {
         classes.insert(f.kind);
         places.insert(f.kind + " " + f.aspect + " " + f.table);
-        auto plain = f.classes;
-        for (auto& cls : plain) {
-            for (auto& label : cls) {
-                label = plain_label(label);
-            }
-        }
-        partitions.insert(f.kind + " " + f.aspect + " " + f.table + ": " + partition_text(plain));
+        partitions.insert(f.kind + " " + f.aspect + " " + f.table + ": " + partition_text(plain_classes(f.classes)));
     }
     for (const auto& x : classes) {
         by_class_[x].push_back(run.seed);
