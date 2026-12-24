@@ -7,7 +7,6 @@
 #include <QDateTime>
 #include <QLocale>
 
-#include <algorithm>
 #include <array>
 #include <set>
 

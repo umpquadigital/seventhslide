@@ -52,7 +52,6 @@
 #include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
-#include <QString>
 #include <QThreadPool>
 #include <QTime>
 #include <QTimer>

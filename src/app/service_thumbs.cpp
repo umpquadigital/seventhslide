@@ -20,7 +20,6 @@
 #include <QCryptographicHash>
 
 #include <algorithm>
-#include <cstdint>
 #include <exception>
 #include <utility>
 
