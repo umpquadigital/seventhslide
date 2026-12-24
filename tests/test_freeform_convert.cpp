@@ -20,9 +20,9 @@
 
 #include <algorithm>
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using seventhslide::freeform::compile;
@@ -38,9 +38,7 @@ using seventhslide::test::editor_of;
 using seventhslide::test::validate;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
-using seventhslide::model::Song;
 using seventhslide::model::TransitionType;
-using seventhslide::scene::copyright_token_values;
 using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
@@ -69,6 +67,115 @@ SlideBuildInput fortress_input()
     return in;
 }
 
+/// ``in`` built and saved as Freeform, with an object on its first slide.
+seventhslide::freeform::Document saved_from(const SlideBuildInput& in, ApproxTextMeasurer& measurer,
+                                            const FreeformConvertOptions& opts = {})
+{
+    auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, opts);
+    REQUIRE_FALSE(doc.decks.empty());
+    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    return doc;
+}
+
+/// Options for a song whose copyright notice names Wayne Hooper.
+FreeformConvertOptions hooper_notice()
+{
+    const auto extras =
+        th::song_extras({.copyright = "Wayne Hooper  © 1962", .show_copyright = true});
+    return {.copyright_vars = extras.copyright_vars, .song_copyright = extras.song_copyright};
+}
+
+/// The one object on ``slide`` that ``is`` picks.
+template <class Pred>
+const seventhslide::freeform::Object& the_one(const seventhslide::freeform::Slide& slide, Pred is)
+{
+    const seventhslide::freeform::Object* found = nullptr;
+    for (const auto& obj : slide.objects) {
+        if (is(obj)) {
+            REQUIRE(found == nullptr);
+            found = &obj;
+        }
+    }
+    REQUIRE(found != nullptr);
+    return *found;
+}
+
+/// Picks a text object with ``words`` in it.
+auto says(std::string words)
+{
+    return [words = std::move(words)](const seventhslide::freeform::Object& obj) {
+        return obj.type == ObjectType::Text && obj.text.find(words) != std::string::npos;
+    };
+}
+
+/// Picks an object of ``type``.
+auto is_a(ObjectType type)
+{
+    return [type](const seventhslide::freeform::Object& obj) { return obj.type == type; };
+}
+
+/// Picks a box that shows its slide's cues.
+bool is_linked(const seventhslide::freeform::Object& obj)
+{
+    return obj.cue_linked;
+}
+
+/// What the cue-linked box on ``deck``'s first slide paints.
+seventhslide::layout::OverlayBox painted_linked_box(const seventhslide::freeform::Document& doc,
+                                                    const seventhslide::freeform::Deck& deck,
+                                                    ApproxTextMeasurer& measurer)
+{
+    return seventhslide::freeform::compile_text_object(
+        doc, deck, 0, the_one(deck.slides[0], is_linked), std::map<std::string, std::string>{},
+        measurer);
+}
+
+/// Each line the cue-linked boxes of a deck paint, over all its slides.
+std::vector<std::string> painted_lines(const seventhslide::freeform::Document& doc,
+                                       std::size_t deck_index, ApproxTextMeasurer& measurer)
+{
+    std::vector<std::string> out;
+    const auto& deck = doc.decks[deck_index];
+    for (std::size_t s = 0; s < deck.slides.size(); ++s) {
+        for (const auto& obj : deck.slides[s].objects) {
+            if (obj.cue_linked) {
+                const auto box = seventhslide::freeform::compile_text_object(
+                    doc, deck, static_cast<int>(s), obj, std::map<std::string, std::string>{},
+                    measurer);
+                for (const auto& line : box.lines) {
+                    out.push_back(seventhslide::model::plain_text(line));
+                }
+            }
+        }
+    }
+    return out;
+}
+
+using RaisedRuns = std::vector<std::pair<std::string, int>>;
+
+/// The runs ``doc``'s first slide paints raised, each with its rise.
+RaisedRuns raised_runs(const seventhslide::freeform::Document& doc, ApproxTextMeasurer& measurer)
+{
+    const auto compiled = compile(doc, &measurer);
+    REQUIRE_FALSE(compiled.decks.empty());
+    REQUIRE_FALSE(compiled.decks[0].slides.empty());
+    RaisedRuns out;
+    for (const auto& obj : compiled.decks[0].slides[0].objects) {
+        if (!obj.text) {
+            continue;
+        }
+        for (const auto& line : obj.text->lines) {
+            for (const auto& run : line) {
+                if (run.style.baseline_rise_pct > 0) {
+                    out.emplace_back(run.text, run.style.baseline_rise_pct);
+                }
+            }
+        }
+    }
+    return out;
+}
+
 /// The lyrics of a one-line song in ``look`` at 48 pt, converted.
 seventhslide::freeform::Object converted_lyrics(nlohmann::json look)
 {
@@ -77,11 +184,7 @@ seventhslide::freeform::Object converted_lyrics(nlohmann::json look)
     look["font_size"] = 48;
     th::set_look(oc, look);
     const auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
-    const auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
-    return doc.decks[0].slides[0].objects[0];
+    return saved_from(in, measurer).decks[0].slides[0].objects[0];
 }
 
 } // namespace
@@ -139,10 +242,8 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
                    nlohmann::json{{"background_type", "image"},
                                   {"background_image", "/static/theme_backgrounds/dawn-bg.png"}}}};
     in.outputs[1].category_defaults = {{"song", {{"bg", "dawn"}}}};
-    const auto doc =
-        document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 2);
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
     for (const auto& slide : doc.decks[0].slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Color);
         CHECK(slide.background.color == "#654321");
@@ -161,7 +262,7 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
     // With no background theme a slide has no background of its own, nor a
     // transition: it keeps the document's for a background given it later.
     const auto plain = fortress_input();
-    const auto bare = document_from_build(build_slides(plain, measurer), plain.outputs, measurer, {});
+    const auto bare = saved_from(plain, measurer);
     for (const auto& slide : bare.decks[0].slides) {
         CHECK(slide.background.is_none());
         CHECK_FALSE(slide.background_transition.has_value());
@@ -189,9 +290,8 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
 
-    const auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 1);
-    REQUIRE_FALSE(doc.decks.front().slides.empty());
     for (const auto& slide : doc.decks.front().slides) {
         CHECK(slide.background.kind == SlideBackgroundKind::Video);
         CHECK(slide.background.video == "/static/theme_backgrounds/water.mp4");
@@ -261,22 +361,13 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
         INFO("slide " << s);
         const auto& built_bg = rt.theme_for_slide(s).background;
         const auto& slide = slides[static_cast<std::size_t>(s)];
-        switch (built_bg.type) {
-        case seventhslide::layout::BackgroundType::Color:
+        if (built_bg.type == seventhslide::layout::BackgroundType::Color) {
             CHECK(slide.background.kind == SlideBackgroundKind::Color);
             CHECK(slide.background.color == built_bg.color);
-            break;
-        case seventhslide::layout::BackgroundType::Image:
+        } else {
+            REQUIRE(built_bg.type == seventhslide::layout::BackgroundType::Image);
             CHECK(slide.background.kind == SlideBackgroundKind::Image);
             CHECK(slide.background.image == built_bg.image);
-            break;
-        case seventhslide::layout::BackgroundType::Video:
-            CHECK(slide.background.kind == SlideBackgroundKind::Video);
-            CHECK(slide.background.video == built_bg.video);
-            break;
-        case seventhslide::layout::BackgroundType::Transparent:
-            CHECK(slide.background.is_none());
-            break;
         }
     }
 }
@@ -287,10 +378,7 @@ TEST_CASE("document_from_build stamps content fade onto lyric objects", "[freefo
     auto in = fortress_input();
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    const auto doc = saved_from(in, measurer);
     bool any_lyric_fade = false;
     for (const auto& obj : doc.decks[0].slides[0].objects) {
         if (obj.transition.plays()) {
@@ -309,32 +397,12 @@ TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][c
     th::element_in(design.song, "te_copyright").object.transition =
         seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 200};
     th::use_design(in.outputs[0], design);
-    const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Copyright fade";
-    {
-        Song meta{.copyright = "Wayne Hooper  © 1962", .show_copyright = true};
-        opts.copyright_vars = copyright_token_values(meta, "");
-        opts.song_copyright = meta.show_copyright;
-    }
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    bool saw_copyright = false;
-    bool saw_lyric = false;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        if (obj.text.find("Wayne Hooper") != std::string::npos) {
-            saw_copyright = true;
-            REQUIRE(obj.transition.plays());
-            REQUIRE(obj.transition.duration_ms == 200);
-        } else if (obj.text.find("fortress") != std::string::npos
-                   || obj.text.find("Fortress") != std::string::npos) {
-            saw_lyric = true;
-            REQUIRE_FALSE(obj.transition.plays());
-        }
-    }
-    REQUIRE(saw_copyright);
-    REQUIRE(saw_lyric);
+    const auto doc = saved_from(in, measurer, hooper_notice());
+    const auto& slide = doc.decks[0].slides[0];
+    const auto& notice = the_one(slide, says("Wayne Hooper")).transition;
+    REQUIRE(notice.plays());
+    REQUIRE(notice.duration_ms == 200);
+    REQUIRE_FALSE(the_one(slide, says("fortress")).transition.plays());
 }
 
 TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", "[freeform][convert][transition]")
@@ -348,38 +416,13 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
     auto design = th::design_of(in.outputs[0]);
     th::add_element(design.song, th::indicator_element());
     th::use_design(in.outputs[0], design);
-    const auto built = build_slides(in, measurer);
-    FreeformConvertOptions opts;
-    opts.name = "Chrome cut";
-    {
-        Song meta{.copyright = "Wayne Hooper  © 1962", .show_copyright = true};
-        opts.copyright_vars = copyright_token_values(meta, "");
-        opts.song_copyright = meta.show_copyright;
-    }
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    bool saw_lyric = false;
-    bool saw_copyright = false;
-    bool saw_indicator = false;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        const bool dissolves = obj.transition.plays();
-        if (obj.text.find("Wayne Hooper") != std::string::npos) {
-            saw_copyright = true;
-            REQUIRE_FALSE(dissolves);
-        } else if (obj.text.find("fortress") != std::string::npos
-                   || obj.text.find("Fortress") != std::string::npos) {
-            saw_lyric = true;
-            REQUIRE(dissolves);
-            REQUIRE(obj.transition.duration_ms == 275);
-        } else if (obj.type == ObjectType::Indicator) {
-            saw_indicator = true;
-            REQUIRE_FALSE(dissolves);
-        }
-    }
-    REQUIRE(saw_lyric);
-    REQUIRE(saw_copyright);
-    REQUIRE(saw_indicator);
+    const auto doc = saved_from(in, measurer, hooper_notice());
+    const auto& slide = doc.decks[0].slides[0];
+    const auto& lyrics = the_one(slide, says("fortress")).transition;
+    REQUIRE(lyrics.plays());
+    REQUIRE(lyrics.duration_ms == 275);
+    REQUIRE_FALSE(the_one(slide, says("Wayne Hooper")).transition.plays());
+    REQUIRE_FALSE(the_one(slide, is_a(ObjectType::Indicator)).transition.plays());
 }
 
 TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", "[freeform][convert][transition]")
@@ -398,32 +441,18 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
 
-    const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
-    opts.name = "John 3:16";
-    {
-        seventhslide::model::BiblePassage passage{.ref = "John 3:16", .version = "KJV"};
-        opts.bible_ref_vars = seventhslide::scene::bible_ref_token_values(passage);
-    }
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    bool saw_body = false;
-    bool saw_ref = false;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        if (obj.text.find("John 3:16") != std::string::npos) {
-            saw_ref = true;
-            REQUIRE(obj.transition.plays());
-            REQUIRE(obj.transition.duration_ms == 180);
-        } else if (obj.text.find("God so loved") != std::string::npos) {
-            saw_body = true;
-            REQUIRE(obj.transition.plays());
-            REQUIRE(obj.transition.duration_ms == 310);
-        }
-        REQUIRE(obj.type != ObjectType::Indicator);
-    }
-    REQUIRE(saw_body);
-    REQUIRE(saw_ref);
+    opts.bible_ref_vars =
+        seventhslide::scene::bible_ref_token_values({.ref = "John 3:16", .version = "KJV"});
+    const auto doc = saved_from(in, measurer, opts);
+    const auto& slide = doc.decks[0].slides[0];
+    const auto& ref = the_one(slide, says("John 3:16")).transition;
+    REQUIRE(ref.plays());
+    REQUIRE(ref.duration_ms == 180);
+    const auto& body = the_one(slide, says("God so loved")).transition;
+    REQUIRE(body.plays());
+    REQUIRE(body.duration_ms == 310);
+    REQUIRE(std::ranges::none_of(slide.objects, is_a(ObjectType::Indicator)));
 }
 
 TEST_CASE("document_from_build keeps bible verse superscript in the text box", "[freeform][convert][bible]")
@@ -442,42 +471,13 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world."}};
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-
-    const seventhslide::freeform::Object* body = nullptr;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        if (obj.text.find("God so loved") != std::string::npos) {
-            body = &obj;
-            break;
-        }
-    }
-    REQUIRE(body != nullptr);
-    REQUIRE(body->text.find("3:16") != std::string::npos);
-    REQUIRE(body->text.find("<super>") != std::string::npos);
-    REQUIRE(body->cue_linked);
-    REQUIRE(body->verse_ref_look.find("<super>") != std::string::npos);
-
-    const auto compiled = compile(doc, &measurer);
-    REQUIRE_FALSE(compiled.decks.empty());
-    REQUIRE_FALSE(compiled.decks[0].slides.empty());
-    bool saw_rise = false;
-    for (const auto& obj : compiled.decks[0].slides[0].objects) {
-        if (!obj.text) {
-            continue;
-        }
-        for (const auto& line : obj.text->lines) {
-            for (const auto& sp : line) {
-                if (sp.text.find("3:16") != std::string::npos) {
-                    REQUIRE(sp.style.baseline_rise_pct == 40);
-                    saw_rise = true;
-                }
-            }
-        }
-    }
-    REQUIRE(saw_rise);
+    const auto doc = saved_from(in, measurer);
+    const auto body = the_one(doc.decks[0].slides[0], says("God so loved"));
+    REQUIRE(body.text.find("3:16") != std::string::npos);
+    REQUIRE(body.text.find("<super>") != std::string::npos);
+    REQUIRE(body.cue_linked);
+    REQUIRE(body.verse_ref_look.find("<super>") != std::string::npos);
+    REQUIRE(raised_runs(doc, measurer) == RaisedRuns{{"3:16", 40}});
 }
 
 TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freeform][convert][bible][fluid]")
@@ -501,22 +501,7 @@ TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freefo
     const auto doc = document_from_build(built, in.outputs, measurer, {});
     REQUIRE(doc.decks[0].slides.size() == 1);
     REQUIRE(doc.decks[0].line_to_slide == std::vector<int>{0, 0, 0});
-
-    const auto compiled = compile(doc, &measurer);
-    std::vector<std::string> risen;
-    for (const auto& obj : compiled.decks[0].slides[0].objects) {
-        if (!obj.text) {
-            continue;
-        }
-        for (const auto& line : obj.text->lines) {
-            for (const auto& sp : line) {
-                if (sp.style.baseline_rise_pct > 0) {
-                    risen.push_back(sp.text);
-                }
-            }
-        }
-    }
-    REQUIRE(risen == std::vector<std::string>{"1:1", "1:2", "1:3"});
+    REQUIRE(raised_runs(doc, measurer) == RaisedRuns{{"1:1", 40}, {"1:2", 40}, {"1:3", 40}});
 }
 
 TEST_CASE("document_from_build stamps content fade per output", "[freeform][convert][transition]")
@@ -526,23 +511,10 @@ TEST_CASE("document_from_build stamps content fade per output", "[freeform][conv
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
     th::set_look(in.outputs[1], {{"transitions", th::every_transition({})}});
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 2);
-
-    auto lyric_dissolves = [](const seventhslide::freeform::Deck& deck) {
-        for (const auto& slide : deck.slides) {
-            for (const auto& obj : slide.objects) {
-                if (obj.text.find("fortress") != std::string::npos
-                    || obj.text.find("Fortress") != std::string::npos) {
-                    return obj.transition.plays();
-                }
-            }
-        }
-        return false;
-    };
-    REQUIRE(lyric_dissolves(doc.decks[0]));
-    REQUIRE_FALSE(lyric_dissolves(doc.decks[1]));
+    REQUIRE(the_one(doc.decks[0].slides.at(0), says("fortress")).transition.plays());
+    REQUIRE_FALSE(the_one(doc.decks[1].slides.at(0), says("fortress")).transition.plays());
 }
 
 TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][convert]")
@@ -552,8 +524,7 @@ TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][conve
                          "v1 c1", {make_oc("out-main", "Main", 1920, 1080)});
     in.song.title = "Tagged";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() >= 3);
     bool saw_verse = false;
@@ -575,11 +546,7 @@ TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]"
                          {make_oc("out-main", "Main", 1920, 1080)});
     in.song.title = "Styled";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks[0].slides[0].objects[0].text.find("<b>bold</b>") != std::string::npos);
 }
 
@@ -598,11 +565,7 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     auto in = song_input("---[Verse:1]---\nActive line\nUpcoming line\n", "v1", {oc});
     in.song.title = "Follow";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    const auto doc = saved_from(in, measurer);
     const auto& lyric_obj = doc.decks[0].slides[0].objects[0];
     const auto& lyrics = lyric_obj.text;
     REQUIRE(lyrics.find("Active line") != std::string::npos);
@@ -639,14 +602,7 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     REQUIRE(built_ff.decks[0].line_to_slide[0] == 0);
     REQUIRE(built_ff.decks[0].line_to_slide[1] != 0);
 
-    bool found_indicator = false;
-    for (const auto& obj : doc.decks[0].slides[0].objects) {
-        if (obj.type == ObjectType::Indicator) {
-            found_indicator = true;
-            REQUIRE(obj.text.empty());
-        }
-    }
-    REQUIRE(found_indicator);
+    REQUIRE(the_one(doc.decks[0].slides[0], is_a(ObjectType::Indicator)).text.empty());
 }
 
 TEST_CASE("document_from_build owns only active lines in the cue map", "[freeform][convert]")
@@ -661,11 +617,9 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
     auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\nFour\n", "v1", {oc});
     in.song.title = "Four";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() == 4);
-    REQUIRE_FALSE(doc.decks.empty());
     REQUIRE(doc.decks[0].line_to_slide.size() == 4);
     REQUIRE(doc.decks[0].line_to_slide[0] == 0);
     REQUIRE(doc.decks[0].line_to_slide[1] == 1);
@@ -687,8 +641,6 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
     }
     REQUIRE(cues_on_slide0 == 1);
 
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
     const auto& lyric_obj = doc.decks[0].slides[0].objects[0];
     REQUIRE(lyric_obj.cue_linked);
     REQUIRE(lyric_obj.show_upcoming);
@@ -731,13 +683,9 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
         "v1", {oc});
     in.song.title = "Wrapped cue";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() >= 2);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
     const auto& lyrics = doc.decks[0].slides[0].objects[0];
     REQUIRE(lyrics.cue_linked);
     CHECK(lyrics.text == doc.cues[0].text);
@@ -762,38 +710,25 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
     th::add_element(design.song, clock);
     th::use_design(in.outputs[0], design);
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    int clocks = 0;
+    const auto doc = saved_from(in, measurer);
     for (const auto& slide : doc.decks[0].slides) {
-        bool slide_clock = false;
-        for (const auto& obj : slide.objects) {
-            if (obj.type == ObjectType::Clock) {
-                slide_clock = true;
-                REQUIRE(obj.text.empty());
-                REQUIRE(obj.clock_24h);
-                REQUIRE_FALSE(obj.clock_seconds);
-                REQUIRE(obj.x == 20);
-                REQUIRE(obj.font_color == "#ffcc00");
-                // The converted object keeps the theme clock's whole look, so
-                // it paints where and how it did.
-                REQUIRE(obj.bold);
-                REQUIRE(obj.italic);
-                REQUIRE(obj.text_align == "right");
-                REQUIRE(obj.vertical_align == "bottom");
-                REQUIRE(obj.flip_h);
-            }
-        }
-        REQUIRE(slide_clock);
-        ++clocks;
+        const auto& obj = the_one(slide, is_a(ObjectType::Clock));
+        REQUIRE(obj.text.empty());
+        REQUIRE(obj.clock_24h);
+        REQUIRE_FALSE(obj.clock_seconds);
+        REQUIRE(obj.x == 20);
+        REQUIRE(obj.font_color == "#ffcc00");
+        // The converted object keeps the theme clock's whole look, so it
+        // paints where and how it did.
+        REQUIRE(obj.bold);
+        REQUIRE(obj.italic);
+        REQUIRE(obj.text_align == "right");
+        REQUIRE(obj.vertical_align == "bottom");
+        REQUIRE(obj.flip_h);
     }
-    REQUIRE(clocks == doc.decks[0].slide_count());
+    // The other output's theme has none.
     REQUIRE(doc.decks.size() >= 2);
-    for (const auto& obj : doc.decks[1].slides[0].objects) {
-        REQUIRE(obj.type != ObjectType::Clock);
-    }
+    REQUIRE(std::ranges::none_of(doc.decks[1].slides.at(0).objects, is_a(ObjectType::Clock)));
 }
 
 TEST_CASE("document_from_build keeps a theme shape's frame", "[freeform][convert]")
@@ -816,24 +751,15 @@ TEST_CASE("document_from_build keeps a theme shape's frame", "[freeform][convert
     th::add_element(design.song, bar);
     th::use_design(in.outputs[0], design);
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    int shapes = 0;
-    for (const auto& obj : doc.decks[0].slides.at(0).objects) {
-        if (obj.type != ObjectType::Shape) {
-            continue;
-        }
-        ++shapes;
-        CHECK(obj.x == 40);
-        CHECK(obj.w == 600);
-        CHECK(obj.rotation == 5);
-        CHECK(obj.opacity == 0.5);
-        CHECK(obj.flip_h);
-        CHECK(obj.flip_v);
-        CHECK(obj.fill.color == "#ff0000");
-    }
-    REQUIRE(shapes == 1);
+    const auto doc = saved_from(in, measurer);
+    const auto& shape = the_one(doc.decks[0].slides[0], is_a(ObjectType::Shape));
+    CHECK(shape.x == 40);
+    CHECK(shape.w == 600);
+    CHECK(shape.rotation == 5);
+    CHECK(shape.opacity == 0.5);
+    CHECK(shape.flip_h);
+    CHECK(shape.flip_v);
+    CHECK(shape.fill.color == "#ff0000");
 }
 
 namespace {
@@ -856,15 +782,7 @@ seventhslide::theme::Element band(std::string id, int z, std::string color)
 template <class Pred>
 int z_of(const seventhslide::freeform::Slide& slide, Pred is)
 {
-    std::optional<int> z;
-    for (const auto& obj : slide.objects) {
-        if (is(obj)) {
-            REQUIRE_FALSE(z.has_value());
-            z = obj.z;
-        }
-    }
-    REQUIRE(z.has_value());
-    return *z;
+    return the_one(slide, is).z;
 }
 
 bool has_fill(const seventhslide::freeform::Object& obj, std::string_view color)
@@ -898,24 +816,16 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     th::add_element(design.titles, band("te_title_back", 10, "#00ff00"));
     th::use_design(in.outputs[0], design);
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, FreeformConvertOptions{});
-    REQUIRE_FALSE(doc.decks.empty());
+    const auto doc = saved_from(in, measurer);
     const auto& slides = doc.decks[0].slides;
     REQUIRE(slides.size() >= 2);
 
     // The title slide: the band its theme puts behind the title stays behind it.
-    const int title_z = z_of(slides[0], [](const auto& obj) {
-        return obj.type == ObjectType::Text
-            && obj.text.find("Mighty Fortress") != std::string::npos;
-    });
+    const int title_z = z_of(slides[0], says("Mighty Fortress"));
     CHECK(z_of(slides[0], [](const auto& obj) { return has_fill(obj, "#00ff00"); }) < title_z);
 
     // A verse: one band behind the lyrics and one over them.
-    const int lyrics_z = z_of(slides[1], [](const auto& obj) {
-        return obj.type == ObjectType::Text
-            && obj.text.find("mighty fortress") != std::string::npos;
-    });
+    const int lyrics_z = z_of(slides[1], says("mighty fortress"));
     CHECK(z_of(slides[1], [](const auto& obj) { return has_fill(obj, "#ff0000"); }) < lyrics_z);
     CHECK(z_of(slides[1], [](const auto& obj) { return has_fill(obj, "#0000ff"); }) > lyrics_z);
 }
@@ -944,21 +854,12 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
     th::add_element(design.song, note);
     th::use_design(in.outputs[0], design);
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    int notes = 0;
-    for (const auto& obj : doc.decks[0].slides.at(0).objects) {
-        if (obj.type != ObjectType::Text || obj.text.find("Offering") == std::string::npos) {
-            continue;
-        }
-        ++notes;
-        CHECK(obj.fill.color == "#202020");
-        CHECK(obj.line.width == 3);
-        CHECK(obj.effects == note.object.effects);
-        CHECK(obj.paragraph == note.object.paragraph);
-    }
-    REQUIRE(notes == 1);
+    const auto doc = saved_from(in, measurer);
+    const auto obj = the_one(doc.decks[0].slides[0], says("Offering"));
+    CHECK(obj.fill.color == "#202020");
+    CHECK(obj.line.width == 3);
+    CHECK(obj.effects == note.object.effects);
+    CHECK(obj.paragraph == note.object.paragraph);
 }
 
 TEST_CASE("document_from_build keeps the body box's margins and frame", "[freeform][convert][parts]")
@@ -973,23 +874,14 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
     lyrics.fill.color = "#40000000";
     th::use_design(in.outputs[0], design);
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    int boxes = 0;
-    for (const auto& obj : doc.decks[0].slides.at(0).objects) {
-        if (obj.type != ObjectType::Text || !obj.cue_linked) {
-            continue;
-        }
-        ++boxes;
-        // The element's rectangle, not the words': the margins stay margins.
-        CHECK(obj.x == x);
-        CHECK(obj.w == w);
-        CHECK(obj.paragraph.margins.left == 20);
-        CHECK(obj.paragraph.margins.bottom == 40);
-        CHECK(obj.fill.color == "#40000000");
-    }
-    REQUIRE(boxes >= 1);
+    const auto doc = saved_from(in, measurer);
+    // The element's rectangle, not the words': the margins stay margins.
+    const auto& box = the_one(doc.decks[0].slides[0], is_linked);
+    CHECK(box.x == x);
+    CHECK(box.w == w);
+    CHECK(box.paragraph.margins.left == 20);
+    CHECK(box.paragraph.margins.bottom == 40);
+    CHECK(box.fill.color == "#40000000");
 }
 
 TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freeform][convert]")
@@ -1001,11 +893,7 @@ TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freef
         "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n", "v1", {oc});
     in.song.title = "Wrap";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
-    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    const auto doc = saved_from(in, measurer);
     const auto& lyrics = doc.decks[0].slides[0].objects[0];
     REQUIRE(lyrics.line_height == Catch::Approx(1.2));
     REQUIRE(lyrics.text.find("Hello wrapping world today") != std::string::npos);
@@ -1056,26 +944,13 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
     title_indicator.object.id = "te_title_indicator";
     design.titles = {title, title_indicator};
     th::use_design(in.outputs[0], design);
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    REQUIRE_FALSE(doc.decks.empty());
-    int indicator_slides = 0;
+    const auto doc = saved_from(in, measurer);
     for (const auto& slide : doc.decks[0].slides) {
-        bool saw = false;
-        for (const auto& obj : slide.objects) {
-            if (obj.type == ObjectType::Indicator) {
-                saw = true;
-                REQUIRE(obj.text.empty());
-                REQUIRE(obj.indicator_fallback
-                        == seventhslide::freeform::IndicatorFallback::Slide);
-            }
-        }
-        if (saw) {
-            ++indicator_slides;
-        }
+        const auto& indicator = the_one(slide, is_a(ObjectType::Indicator));
+        REQUIRE(indicator.text.empty());
+        REQUIRE(indicator.indicator_fallback
+                == seventhslide::freeform::IndicatorFallback::Slide);
     }
-    REQUIRE(indicator_slides == static_cast<int>(doc.decks[0].slides.size()));
-    REQUIRE(indicator_slides >= 1);
 }
 
 TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][title]")
@@ -1105,12 +980,9 @@ TEST_CASE("document_from_build keeps a theme text's verse and message tokens liv
     text.object.bold = false;
     th::add_element(design.song, text);
     th::use_design(in.outputs[0], design);
-    const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
     opts.copyright_vars = {{"song-title", "Hymn"}};
-    const auto doc = document_from_build(built, in.outputs, measurer, opts);
-    REQUIRE_FALSE(doc.decks.empty());
-    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    const auto doc = saved_from(in, measurer, opts);
     for (const auto& slide : doc.decks[0].slides) {
         std::vector<std::string> texts;
         for (const auto& obj : slide.objects) {
@@ -1129,8 +1001,7 @@ TEST_CASE("document_from_build keeps a verse played twice running two sections",
     auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Verse:3]---\nOne\nTwo\n";
     in.song.verse_order = "V1 V3 V3";
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, FreeformConvertOptions{});
+    const auto doc = saved_from(in, measurer);
     const auto sections = seventhslide::freeform::cue_sections(doc.cues);
     CHECK(sections.codes == std::vector<std::string>{"v1", "v3", "v3"});
     REQUIRE(doc.cues.size() == 5);
@@ -1153,22 +1024,13 @@ TEST_CASE("document_from_build keeps what a theme indicator shows and its label 
     indicator.object.indicator_label = seventhslide::canvas::IndicatorLabel::Name;
     th::add_element(design.song, indicator);
     th::use_design(in.outputs[0], design);
-    const auto built = build_slides(in, measurer);
-    const auto doc =
-        document_from_build(built, in.outputs, measurer, FreeformConvertOptions{});
-    REQUIRE_FALSE(doc.decks.empty());
-    int indicators = 0;
+    const auto doc = saved_from(in, measurer);
     for (const auto& slide : doc.decks[0].slides) {
-        for (const auto& obj : slide.objects) {
-            if (obj.type == ObjectType::Indicator) {
-                ++indicators;
-                CHECK(obj.indicator_gap == 0.4);
-                CHECK(obj.indicator_shows == seventhslide::canvas::IndicatorShows::Remaining);
-                CHECK(obj.indicator_label == seventhslide::canvas::IndicatorLabel::Name);
-            }
-        }
+        const auto& kept = the_one(slide, is_a(ObjectType::Indicator));
+        CHECK(kept.indicator_gap == 0.4);
+        CHECK(kept.indicator_shows == seventhslide::canvas::IndicatorShows::Remaining);
+        CHECK(kept.indicator_label == seventhslide::canvas::IndicatorLabel::Name);
     }
-    REQUIRE(indicators >= 1);
 }
 
 TEST_CASE("document_from_build keeps the title cue on the title slide", "[freeform][convert][title]")
@@ -1230,8 +1092,7 @@ TEST_CASE("document_from_build maps trailing master cues to the last slide", "[f
         {wide, narrow});
     in.song.title = "Two Outputs";
 
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     REQUIRE(doc.decks.size() == 2);
     for (const auto& deck : doc.decks) {
         INFO(deck.output_id);
@@ -1254,8 +1115,7 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
         in.bible.chapter = 3;
         in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
 
-        const auto built = build_slides(in, measurer);
-        const auto doc = document_from_build(built, in.outputs, measurer, {});
+        const auto doc = saved_from(in, measurer);
         REQUIRE(doc.cues.size() == 2);
         // The verse is the cue's, not its text's; it shows where the theme showed it.
         CHECK(doc.cues[0].text == "For God so loved the world.");
@@ -1264,18 +1124,9 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
         CHECK(doc.cues[1].text == "For God sent not his Son.");
         CHECK((doc.cues[1].chapter == 3 && doc.cues[1].verse == 17));
 
-        const auto compiled = compile(doc, &measurer);
-        CHECK(compiled.line_labels == std::vector<std::string>{"3:16", "3:17"});
-        std::string painted;
-        for (const auto& obj : compiled.decks[0].slides[0].objects) {
-            if (obj.text) {
-                for (const auto& line : obj.text->lines) {
-                    painted += seventhslide::model::plain_text(line) + '\n';
-                }
-            }
-        }
-        CHECK((painted.find("3:16 For God so loved") != std::string::npos) == numbers);
-        CHECK(painted.find("For God so loved") != std::string::npos);
+        CHECK(compile(doc, &measurer).line_labels == std::vector<std::string>{"3:16", "3:17"});
+        CHECK(painted_lines(doc, 0, measurer).at(0)
+              == (numbers ? "3:16 For God so loved the world." : "For God so loved the world."));
     }
 }
 
@@ -1308,33 +1159,7 @@ namespace {
     return in;
 }
 
-[[nodiscard]] std::vector<std::string> painted_lines(const seventhslide::freeform::Document& doc,
-                                                     std::size_t deck_index,
-                                                     ApproxTextMeasurer& measurer)
-{
-    std::vector<std::string> out;
-    const auto& deck = doc.decks[deck_index];
-    for (std::size_t s = 0; s < deck.slides.size(); ++s) {
-        for (const auto& obj : deck.slides[s].objects) {
-            if (obj.cue_linked) {
-                const auto box = seventhslide::freeform::compile_text_object(
-                    doc, deck, static_cast<int>(s), obj, std::map<std::string, std::string>{},
-                    measurer);
-                for (const auto& line : box.lines) {
-                    out.push_back(seventhslide::model::plain_text(line));
-                }
-            }
-        }
-    }
-    return out;
-}
-
 }  // namespace
-
-[[nodiscard]] static std::size_t model_plain_size(const seventhslide::layout::OverlayBox& box)
-{
-    return seventhslide::model::plain_text(box.lines[0]).size();
-}
 
 TEST_CASE("Saved as Freeform, verse numbers stay on the screens that showed them",
           "[freeform][convert][bible]")
@@ -1342,8 +1167,7 @@ TEST_CASE("Saved as Freeform, verse numbers stay on the screens that showed them
     ApproxTextMeasurer measurer;
     const auto in = passage_on({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
                                 passage_output("plain", {{"show_bible_verse_numbers", false}})});
-    const auto built = build_slides(in, measurer);
-    auto doc = document_from_build(built, in.outputs, measurer, {});
+    const auto doc = saved_from(in, measurer);
     CHECK_FALSE(doc.decks[0].hide_verse_refs);
     CHECK(doc.decks[1].hide_verse_refs);
     const std::string first = in.bible.verses[0].text;
@@ -1363,8 +1187,7 @@ TEST_CASE("Asking for a verse number on a screen without them turns them on ther
     ApproxTextMeasurer measurer;
     const auto in = passage_on({passage_output("numbered", {{"show_bible_verse_numbers", true}}),
                                 passage_output("plain", {{"show_bible_verse_numbers", false}})});
-    const auto built = build_slides(in, measurer);
-    auto editor = editor_of(document_from_build(built, in.outputs, measurer, {}), "plain");
+    auto editor = editor_of(saved_from(in, measurer), "plain");
     editor.select_cue(0);
     REQUIRE(editor.set_cue_ref_shown(true));
     CHECK_FALSE(editor.document().decks[1].hide_verse_refs);
@@ -1389,10 +1212,7 @@ TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their number
         CHECK(lines[0]
               == "3:16 " + in.bible.verses[0].text + " 3:17 " + in.bible.verses[1].text);
 
-        const auto& obj = *std::ranges::find_if(doc.decks[0].slides[0].objects,
-                                                [](const auto& o) { return o.cue_linked; });
-        const auto box = seventhslide::freeform::compile_text_object(
-            doc, doc.decks[0], 0, obj, std::map<std::string, std::string>{}, measurer);
+        const auto box = painted_linked_box(doc, doc.decks[0], measurer);
         int numbers = 0;
         for (const auto& run : box.lines[0]) {
             if (run.text.find(':') != std::string::npos) {
@@ -1417,12 +1237,8 @@ TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
     ApproxTextMeasurer measurer;
     const auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
                                                         {"bible_main_font_bold", true}})});
-    const auto built = build_slides(in, measurer);
-    const auto doc = document_from_build(built, in.outputs, measurer, {});
-    const auto& obj = *std::ranges::find_if(doc.decks[0].slides[0].objects,
-                                            [](const auto& o) { return o.cue_linked; });
-    const auto box = seventhslide::freeform::compile_text_object(
-        doc, doc.decks[0], 0, obj, std::map<std::string, std::string>{}, measurer);
+    const auto doc = saved_from(in, measurer);
+    const auto box = painted_linked_box(doc, doc.decks[0], measurer);
     // Rows that wrap, with no style of their own, are as bold as the first.
     REQUIRE_FALSE(box.lines.empty());
     REQUIRE(box.lines[0].size() >= 2);
@@ -1430,7 +1246,7 @@ TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
         INFO(run.text);
         CHECK(run.style.bold);
     }
-    CHECK(model_plain_size(box) > 80);
+    CHECK(seventhslide::model::plain_text(box.lines[0]).size() > 80);
 }
 
 TEST_CASE("A verse number a deck hides, alone in its cue, leaves one space", "[freeform][bible]")
@@ -1495,10 +1311,8 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
     const auto doc = document_from_build(built, in.outputs, measurer, {});
     CHECK(doc.cues[0].text.empty());
     CHECK(doc.cues[0].show_ref);
-    const auto& obj = *std::ranges::find_if(doc.decks[0].slides[0].objects,
-                                            [](const auto& o) { return o.cue_linked; });
-    const auto box = seventhslide::freeform::compile_text_object(
-        doc, doc.decks[0], 0, obj, std::map<std::string, std::string>{}, measurer);
+    CHECK(compile(doc, &measurer).lines == built.player.all_lines);
+    const auto box = painted_linked_box(doc, doc.decks[0], measurer);
     REQUIRE(box.lines.size() == 1);
     REQUIRE(box.lines[0].size() == 1);
     CHECK(box.lines[0][0].text == "3:16");
@@ -1513,11 +1327,7 @@ using seventhslide::freeform::Editor;
 [[nodiscard]] seventhslide::layout::OverlayBox box_of(const Editor& editor,
                                                       ApproxTextMeasurer& measurer)
 {
-    const auto& deck = *editor.current_deck();
-    const auto& obj = *std::ranges::find_if(deck.slides[0].objects,
-                                            [](const auto& o) { return o.cue_linked; });
-    return seventhslide::freeform::compile_text_object(
-        editor.document(), deck, 0, obj, std::map<std::string, std::string>{}, measurer);
+    return painted_linked_box(editor.document(), *editor.current_deck(), measurer);
 }
 
 /// Every run of the box's first line, as text / bold.
@@ -1537,7 +1347,7 @@ using seventhslide::freeform::Editor;
 {
     auto in = passage_on(std::move(outputs));
     in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
-    return document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
+    return saved_from(in, measurer);
 }
 
 /// The box selected, with its text as ``from`` replaced by ``to``, as selecting
@@ -1546,8 +1356,7 @@ void style_words(Editor& editor, ApproxTextMeasurer& measurer, const std::string
                  const std::string& to)
 {
     const auto& deck = *editor.current_deck();
-    const auto& obj = *std::ranges::find_if(deck.slides[0].objects,
-                                            [](const auto& o) { return o.cue_linked; });
+    const auto& obj = the_one(deck.slides[0], is_linked);
     editor.select(obj.id);
     auto edit = seventhslide::freeform::linked_edit(editor.document(), deck, 0, obj, measurer);
     const auto at = edit.markup.find(from);
@@ -1746,28 +1555,6 @@ TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
     }
 }
 
-TEST_CASE("A verse number alone in its cue is listed as itself", "[freeform][convert][bible]")
-{
-    ApproxTextMeasurer measurer;
-    OutputConfig oc = make_oc("main", "main", 1920, 1080);
-    th::set_look(oc, {{"font_family", "Helvetica"},
-                      {"show_bible_text", true},
-                      {"show_bible_verse_numbers", true},
-                      {"bible_main_font_family", "Helvetica"},
-                      {"bible_main_font_size", 40},
-                      {"bible_verse_font_size", 80},
-                      {"bible_verse_margin_right_pct", 60},
-                      {"bible_text_box_width", 300},
-                      {"bible_text_box_height", 100}});
-    auto in = input_for(ContentKind::Bible, {oc});
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "Understanding comes."}};
-    const auto built = build_slides(in, measurer);
-    const auto compiled =
-        compile(document_from_build(built, in.outputs, measurer, {}), &measurer);
-    CHECK(compiled.lines == built.player.all_lines);
-}
-
 namespace {
 
 /// One slide of a run-on passage, its box selected, and what editing it shows.
@@ -1784,8 +1571,7 @@ void open_run_on(RunOnEdit& open, ApproxTextMeasurer& measurer, bool numbers)
                                    measurer),
                      "main");
     const auto& deck = *open.editor.current_deck();
-    const auto& obj = *std::ranges::find_if(deck.slides[0].objects,
-                                            [](const auto& o) { return o.cue_linked; });
+    const auto& obj = the_one(deck.slides[0], is_linked);
     open.editor.select(obj.id);
     open.edit = seventhslide::freeform::linked_edit(open.editor.document(), deck, 0, obj, measurer);
 }
@@ -1951,21 +1737,19 @@ TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself"
     CHECK_FALSE(doc.line_control);
     CHECK(doc.cues.empty());
     REQUIRE(doc.decks.size() == 2);
-    const auto is_picture = [](const auto& obj) { return obj.type == ObjectType::Image; };
     for (const auto& deck : doc.decks) {
         REQUIRE(deck.slides.size() == 2);
         for (std::size_t i = 0; i < 2; ++i) {
             const auto& slide = deck.slides[i];
             CHECK(slide.background.kind == SlideBackgroundKind::Color);
             CHECK(slide.background.color == "#000000");
-            const auto picture = std::ranges::find_if(slide.objects, is_picture);
-            REQUIRE(picture != slide.objects.end());
-            CHECK(picture->filename == (i == 0 ? "a.png" : "b.png"));
+            CHECK(the_one(slide, is_a(ObjectType::Image)).filename
+                  == (i == 0 ? "a.png" : "b.png"));
         }
     }
 
     const auto& main = doc.decks[0].slides[0];
-    const auto& picture = *std::ranges::find_if(main.objects, is_picture);
+    const auto& picture = the_one(main, is_a(ObjectType::Image));
     CHECK(picture.x == 100);
     CHECK(picture.y == 50);
     CHECK(picture.w == 1600);
