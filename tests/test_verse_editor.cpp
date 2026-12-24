@@ -16,10 +16,12 @@
 #include <string>
 
 using seventhslide::app::apply_verse_editor_spacing;
+using seventhslide::app::delete_verse_break_at;
 using seventhslide::app::insert_verse_break;
 using seventhslide::app::insert_verse_plain_text;
 using seventhslide::app::load_verse_document;
 using seventhslide::app::plain_lyric_preview;
+using seventhslide::app::sanitize_verse_breaks;
 using seventhslide::app::set_verse_chord;
 using seventhslide::app::split_verse_soft_breaks;
 using seventhslide::app::toggle_verse_format;
@@ -27,6 +29,7 @@ using seventhslide::app::verse_chord_at;
 using seventhslide::app::verse_chord_marks;
 using seventhslide::app::verse_document_markup;
 using seventhslide::app::verse_has_format;
+using seventhslide::app::verse_pos_in_break;
 
 namespace {
 
@@ -59,6 +62,8 @@ TEST_CASE("plain_lyric_preview strips tags, chords, and breaks", "[app][verse_ed
             == QStringLiteral("Line one\nLine two"));
     REQUIRE(plain_lyric_preview(QStringLiteral("<size=80>Soft</size>"))
             == QStringLiteral("Soft"));
+    REQUIRE(plain_lyric_preview(QStringLiteral("\u00a0 Amazing\t\n \u00a0\ngrace\u00a0"))
+            == QStringLiteral("Amazing\ngrace"));
 }
 
 TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
@@ -400,6 +405,94 @@ TEST_CASE("insert verse break does not add a blank line after the break", "[app]
         REQUIRE(doc.markup() == QStringLiteral("Hello\n[---][---]\n world"));
         REQUIRE(empty_blocks(doc) == 0);
     }
+}
+
+TEST_CASE("A slide break taken out leaves its lines as they were", "[app][verse_editor]")
+{
+    VerseDoc doc;
+    const auto break_at = [&doc](int line) {
+        return verse_pos_in_break(&doc, doc.findBlockByNumber(line).position());
+    };
+    const auto delete_line = [&doc](int line) {
+        delete_verse_break_at(&doc, doc.findBlockByNumber(line).position());
+    };
+
+    SECTION("between two lines")
+    {
+        doc.load(QStringLiteral("Hello\n[---][---]\n<p=align:center>World"));
+        delete_line(1);
+        CHECK(doc.markup() == QStringLiteral("Hello\n<p=align:center>World"));
+        CHECK(doc.blockCount() == 2);
+        CHECK_FALSE(break_at(0));
+        CHECK_FALSE(break_at(1));
+    }
+
+    SECTION("on the last line, with the line end before it")
+    {
+        doc.load(QStringLiteral("Hello\n[---][---]"));
+        REQUIRE(doc.blockCount() == 2);
+        delete_line(1);
+        CHECK(doc.toPlainText() == QStringLiteral("Hello"));
+        CHECK(doc.blockCount() == 1);
+        CHECK_FALSE(break_at(0));
+    }
+
+    SECTION("after another break")
+    {
+        doc.load(QStringLiteral("Hello\n[---][---]\n[---][---]"));
+        REQUIRE(doc.blockCount() == 3);
+        delete_line(2);
+        CHECK(doc.blockCount() == 2);
+        CHECK(break_at(1));
+    }
+
+    SECTION("all there is")
+    {
+        doc.load(QStringLiteral("[---][---]"));
+        REQUIRE(break_at(0));
+        delete_line(0);
+        CHECK(doc.toPlainText().isEmpty());
+        CHECK(doc.blockCount() == 1);
+        CHECK_FALSE(break_at(0));
+    }
+
+    SECTION("a line of words is left alone")
+    {
+        doc.load(QStringLiteral("Hello\nWorld"));
+        delete_line(0);
+        CHECK(doc.markup() == QStringLiteral("Hello\nWorld"));
+    }
+
+    SECTION("damaged on the last line, that line stays, empty")
+    {
+        doc.load(QStringLiteral("Hello\n[---][---]"));
+        QTextCursor cur(&doc);
+        cur.movePosition(QTextCursor::End);
+        cur.deletePreviousChar();
+        sanitize_verse_breaks(&doc, QStringLiteral("Slide break"));
+        CHECK(doc.toPlainText() == QStringLiteral("Hello\n"));
+        CHECK(doc.blockCount() == 2);
+        CHECK_FALSE(break_at(1));
+    }
+
+    SECTION("typed into, its words stay as a line")
+    {
+        doc.load(QStringLiteral("Hello\n[---][---]\nWorld"));
+        QTextCursor cur(doc.findBlockByNumber(1));
+        cur.movePosition(QTextCursor::EndOfBlock);
+        cur.insertText(QStringLiteral("s"));
+        sanitize_verse_breaks(&doc, QStringLiteral("Slide break"));
+        CHECK(doc.toPlainText() == QStringLiteral("Hello\nSlide breaks\nWorld"));
+        CHECK_FALSE(break_at(1));
+    }
+}
+
+TEST_CASE("A chord set over lines goes on each, up to a slide break", "[app][verse_editor]")
+{
+    VerseDoc doc;
+    doc.load(QStringLiteral("Hel<b>lo</b>\n\nWorld\n[---][---]\nAgain"));
+    set_verse_chord(&doc, 1, doc.characterCount() - 1, QStringLiteral("G"));
+    CHECK(doc.markup() == QStringLiteral("H[G]el<b>lo</b>\n\n[G]World\n[---][---]\nAgain"));
 }
 
 TEST_CASE("verse format reads and toggles over the range, the caret, and breaks", "[app][verse_editor]")
