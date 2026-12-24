@@ -47,7 +47,6 @@ Row {
     RibbonGroup {
         first: true
         visible: tab.dialog.isFreeform
-        height: parent.height
         tall: [
             RibbonGallery {
                 objectName: "ribbonSlideTransition"
@@ -59,7 +58,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isFreeform
-        height: parent.height
         row1: [
             DurationField {
                 objectName: "ribbonSlideTransitionMs"
@@ -82,7 +80,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isFreeform
-        height: parent.height
         row1: [
             RibbonDropdown {
                 objectName: "ribbonBackgroundTransition"
@@ -108,7 +105,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isFreeform
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonSlideTransitionAll"
@@ -120,7 +116,6 @@ Row {
     RibbonGroup {
         visible: tab.dialog.isTextTheme
         first: true
-        height: parent.height
         // A title slide is a song slide: it changes as the Song's.
         enabled: tab.dialog.themeContext !== "titles"
         tall: [
@@ -134,7 +129,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isTextTheme
-        height: parent.height
         enabled: tab.dialog.themeContext !== "titles"
         row1: [
             DurationField {
@@ -158,7 +152,6 @@ Row {
     }
     // ---- an object's own fade in and out
     RibbonGroup {
-        height: parent.height
         enabled: tab.dialog.hasSel
         row1: [
             RibbonDropdown {
@@ -186,7 +179,6 @@ Row {
     // A background theme's one fade; a text theme has no background of its own.
     RibbonGroup {
         visible: tab.dialog.isTheme && !tab.dialog.isTextTheme
-        height: parent.height
         row1: [
             RibbonDropdown {
                 objectName: "ribbonBgFade"

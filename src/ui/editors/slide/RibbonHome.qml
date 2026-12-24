@@ -73,7 +73,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.text
         row1: [
             RibbonStrip {
@@ -145,7 +144,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         enabled: tab.dialog.hasSel
         row1: [
             RibbonMenuButton {

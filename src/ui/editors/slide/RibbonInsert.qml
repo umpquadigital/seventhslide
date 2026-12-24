@@ -43,7 +43,6 @@ Row {
 
     RibbonGroup {
         first: true
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonInsertText"
@@ -124,7 +123,6 @@ Row {
     }
     // The shapes: one strip of glyphs, and the drawing tools at its end.
     RibbonGroup {
-        height: parent.height
         tall: [
             RibbonShapes {
                 objectName: "ribbonInsertShape"
@@ -143,7 +141,6 @@ Row {
     RibbonGroup {
         visible: tab.dialog.isTextTheme && (tab.kindOffered("video_area") || tab.kindOffered("image_area")
                                             || tab.kindOffered("web_area"))
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonInsertVideoArea"
@@ -171,7 +168,6 @@ Row {
         ]
     }
     RibbonGroup {
-        height: parent.height
         row1: [
             RibbonButton {
                 objectName: "ribbonFields"
