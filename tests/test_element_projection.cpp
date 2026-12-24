@@ -33,7 +33,7 @@ namespace {
 {
     ThemeSelection sel;
     sel.kind = kind;
-    return theme::resolve_theme(oc, sel);
+    return theme::resolve_theme(oc, sel, theme::resolve_theme_ids(oc, sel));
 }
 
 [[nodiscard]] theme::Element* lyrics_of(theme::ElementSet& set)

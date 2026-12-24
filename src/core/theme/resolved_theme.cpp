@@ -5,8 +5,13 @@
 #include "seventhslide/layout/background_fill.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/theme/theme_library.hpp"
+#include "seventhslide/util/enum_names.hpp"
+#include "seventhslide/util/find.hpp"
 
 #include <cmath>
+#include <cstddef>
+#include <iterator>
+#include <ranges>
 #include <utility>
 
 namespace seventhslide::theme {
@@ -86,52 +91,38 @@ void project_body(BodyBox& box, const Element& el)
     static_cast<BodyOptions&>(box) = el.body;
 }
 
+/// Lands ``theme``'s boxes in a theme new but for its elements and behavior.
 void project_boxes(ResolvedTheme& theme)
 {
-    theme.song.shown = false;
-    theme.bible.shown = false;
-    theme.video.enabled = false;
-    theme.image.enabled = false;
-    theme.web.enabled = false;
-
-    for (const auto& el : theme.elements.song) {
-        if (el.binding == ElementBinding::Lyrics) {
-            project_body(theme.song, el);
-        }
+    // The last one, should a stored design hold two.
+    const auto find = [](const std::vector<Element>& elements, ElementBinding binding) {
+        return util::find_by(std::views::reverse(elements), binding, &Element::binding);
+    };
+    if (const auto* el = find(theme.elements.song, ElementBinding::Lyrics)) {
+        project_body(theme.song, *el);
     }
     // With ``active_lines_only``, the lines a title slide shows ahead use the
     // active line's type.
     if (theme.behavior.active_lines_only) {
         theme.song.other_lines = theme.song.active_line;
     }
-    for (const auto& el : theme.elements.bible) {
-        if (el.binding == ElementBinding::BibleText) {
-            project_body(theme.bible, el);
-        }
+    if (const auto* el = find(theme.elements.bible, ElementBinding::BibleText)) {
+        project_body(theme.bible, *el);
     }
-    theme.live.enabled = false;
     // Each media type's area is in its own context.
-    for (const auto& el : theme.elements.image) {
-        if (el.binding == ElementBinding::ImageArea) {
-            theme.image = media_area_of(el.object);
-            theme.image.fit = el.object.object_fit;
-        }
+    if (const auto* el = find(theme.elements.image, ElementBinding::ImageArea)) {
+        theme.image = media_area_of(el->object);
+        theme.image.fit = el->object.object_fit;
     }
-    for (const auto& el : theme.elements.video) {
-        if (el.binding == ElementBinding::VideoArea) {
-            theme.video = media_area_of(el.object);
-        }
+    if (const auto* el = find(theme.elements.video, ElementBinding::VideoArea)) {
+        theme.video = media_area_of(el->object);
     }
-    for (const auto& el : theme.elements.web) {
-        if (el.binding == ElementBinding::WebArea) {
-            theme.web = media_area_of(el.object);
-            theme.web.fit = el.object.object_fit;
-        }
+    if (const auto* el = find(theme.elements.web, ElementBinding::WebArea)) {
+        theme.web = media_area_of(el->object);
+        theme.web.fit = el->object.object_fit;
     }
-    for (const auto& el : theme.elements.live) {
-        if (el.binding == ElementBinding::VideoArea) {
-            theme.live = media_area_of(el.object);
-        }
+    if (const auto* el = find(theme.elements.live, ElementBinding::VideoArea)) {
+        theme.live = media_area_of(el->object);
     }
 
     if (theme.bible.font_family.empty()) {
@@ -142,70 +133,55 @@ void project_boxes(ResolvedTheme& theme)
     }
 }
 
-}  // namespace
+/// The first row is what an unknown name reads as.
+constexpr util::Named<LiveSignalLoss> k_live_signal_loss_names[] = {
+    {LiveSignalLoss::Hold, "hold"},
+    {LiveSignalLoss::Clear, "clear"},
+};
+static_assert(std::size(k_live_signal_loss_names)
+              == static_cast<std::size_t>(LiveSignalLoss::Clear) + 1);
 
-namespace {
+constexpr util::Named<SlideBreaks> k_slide_breaks_names[] = {
+    {SlideBreaks::Fit, "fit"},
+    {SlideBreaks::Fixed, "fixed"},
+    {SlideBreaks::Output, "output"},
+};
+static_assert(std::size(k_slide_breaks_names) == static_cast<std::size_t>(SlideBreaks::Output) + 1);
 
-[[nodiscard]] std::size_t content_index(ElementContext ctx) noexcept
-{
-    const auto settings = settings_context(ctx);
-    for (std::size_t i = 0; i < std::size(k_content_contexts); ++i) {
-        if (k_content_contexts[i] == settings) {
-            return i;
-        }
-    }
-    return 0;
-}
+// Transitions are kept in the order of the content contexts, so a context's
+// value finds its own.
+static_assert(static_cast<std::size_t>(ElementContext::Titles) == std::size(k_content_contexts));
 
 }  // namespace
 
 const model::Transition& ThemeBehavior::transition(ElementContext ctx) const noexcept
 {
-    return transitions[content_index(ctx)];
+    return transitions[static_cast<std::size_t>(settings_context(ctx))];
 }
 
 model::Transition& ThemeBehavior::transition(ElementContext ctx) noexcept
 {
-    return transitions[content_index(ctx)];
+    return transitions[static_cast<std::size_t>(settings_context(ctx))];
 }
 
 std::string_view to_string(LiveSignalLoss loss) noexcept
 {
-    switch (loss) {
-    case LiveSignalLoss::Clear:
-        return "clear";
-    case LiveSignalLoss::Hold:
-        break;
-    }
-    return "hold";
+    return util::name_of(k_live_signal_loss_names, loss);
 }
 
 LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept
 {
-    return key == to_string(LiveSignalLoss::Clear) ? LiveSignalLoss::Clear : LiveSignalLoss::Hold;
+    return util::value_of(k_live_signal_loss_names, key);
 }
 
 std::string_view to_string(SlideBreaks breaks) noexcept
 {
-    switch (breaks) {
-    case SlideBreaks::Fixed:
-        return "fixed";
-    case SlideBreaks::Output:
-        return "output";
-    case SlideBreaks::Fit:
-        break;
-    }
-    return "fit";
+    return util::name_of(k_slide_breaks_names, breaks);
 }
 
 SlideBreaks slide_breaks_from_string(std::string_view key) noexcept
 {
-    for (const auto breaks : {SlideBreaks::Fixed, SlideBreaks::Output}) {
-        if (key == to_string(breaks)) {
-            return breaks;
-        }
-    }
-    return SlideBreaks::Fit;
+    return util::value_of(k_slide_breaks_names, key);
 }
 
 SlideBreaks ThemeBehavior::slide_breaks() const noexcept
@@ -219,6 +195,11 @@ SlideBreaks ThemeBehavior::slide_breaks() const noexcept
 ThemeBehavior read_theme_behavior(const nlohmann::json& style)
 {
     ThemeBehavior behavior;
+    // Each setting left out keeps the default it has.
+    const auto flag = [&style](const char* key, bool& to) { to = json::bool_or(style, key, to); };
+    const auto number = [&style](const char* key, int& to, const canvas::Range& range) {
+        to = range.clamp(json::style_int(style, key, to));
+    };
     if (const auto* stored = json::find(style, k_transitions_key.data());
         stored != nullptr && stored->is_object()) {
         for (const auto ctx : k_content_contexts) {
@@ -228,31 +209,22 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
             }
         }
     }
-    behavior.active_lines_only =
-        json::bool_or(style, "active_lines_only", behavior.active_lines_only);
-    behavior.balance_wrapped_lines =
-        json::bool_or(style, "balance_wrapped_lines", behavior.balance_wrapped_lines);
-    behavior.balance_wrapped_strength = k_balance_strength_range.clamp(
-        json::style_int(style, "balance_wrapped_strength", behavior.balance_wrapped_strength));
-    behavior.bible_fluid_verses =
-        json::bool_or(style, "bible_fluid_verses", behavior.bible_fluid_verses);
-    behavior.fluid_slides = json::bool_or(style, "fluid_slides", behavior.fluid_slides);
-    behavior.follow_lines =
-        k_follow_lines_range.clamp(json::style_int(style, "follow_lines", behavior.follow_lines));
+    flag("active_lines_only", behavior.active_lines_only);
+    flag("balance_wrapped_lines", behavior.balance_wrapped_lines);
+    number("balance_wrapped_strength", behavior.balance_wrapped_strength, k_balance_strength_range);
+    flag("bible_fluid_verses", behavior.bible_fluid_verses);
+    flag("fluid_slides", behavior.fluid_slides);
+    number("follow_lines", behavior.follow_lines, k_follow_lines_range);
     behavior.live_signal_loss =
         live_signal_loss_from_string(json::str_or(style, "live_signal_loss"));
-    behavior.prevent_mixed_active =
-        json::bool_or(style, "prevent_mixed_active", behavior.prevent_mixed_active);
-    behavior.show_title_slides =
-        json::bool_or(style, "show_title_slides", behavior.show_title_slides);
+    flag("prevent_mixed_active", behavior.prevent_mixed_active);
+    flag("show_title_slides", behavior.show_title_slides);
     behavior.slide_breaks_from = json::str_or(style, "slide_breaks_from");
     if (!behavior.slide_breaks_from.empty()) {
         behavior.follow_lines = 0;
     }
-    behavior.title_slide_show_lines =
-        json::bool_or(style, "title_slide_show_lines", behavior.title_slide_show_lines);
-    behavior.verse_gap =
-        k_verse_gap_range.clamp(json::style_int(style, "verse_gap", behavior.verse_gap));
+    flag("title_slide_show_lines", behavior.title_slide_show_lines);
+    number("verse_gap", behavior.verse_gap, k_verse_gap_range);
     return behavior;
 }
 
@@ -322,11 +294,6 @@ ResolvedTheme resolve_styles(const nlohmann::json& text_style,
     return theme;
 }
 
-ResolvedTheme resolve_theme(const model::OutputConfig& oc, const ThemeSelection& sel)
-{
-    return resolve_theme(oc, sel, resolve_theme_ids(oc, sel));
-}
-
 ResolvedTheme resolve_theme(const model::OutputConfig& oc,
                             const ThemeSelection& sel,
                             const ThemeIds& ids)
@@ -342,10 +309,9 @@ ResolvedTheme resolve_theme(const model::OutputConfig& oc,
         ResolvedTheme theme;
         theme.background = read_theme_background(bg_style);
         theme.elements.canvas = canvas;
-        project_boxes(theme);
         return theme;
     }
-    const auto* text = resolve_text_theme(oc, sel, ids);
+    const auto* text = find_theme(theme_list(oc, text_kind_of(*needs.theme)), ids.theme_id);
     const auto& text_style = text != nullptr && text->style.is_object() ? text->style : empty;
     auto theme = resolve_styles(text_style, bg_style, canvas);
     theme.text_theme = text != nullptr;
