@@ -11,16 +11,13 @@ namespace seventhslide::app {
 
 namespace {
 
-/// Compact Arial-metric UI stack (web CSS / XFCE Sans). GNOME's Adwaita Sans
-/// and Cantarell have much taller line metrics at the same pixelSize, which
-/// crushes QML chrome that sizes rows from implicitHeight + tight padding.
-/// Pick a family that is actually installed - QFontInfo can still report a
-/// requested name like "Segoe UI" on Linux when that face is absent.
+/// The first of this system's list that is installed: QFontInfo can name a
+/// family that is not. On Windows and macOS, one that comes with the system.
+/// Elsewhere Liberation Sans first, which has Arial's compact metrics: GNOME's
+/// Adwaita Sans and Cantarell have much taller lines at the same pixelSize,
+/// which crushes QML that sizes rows from implicitHeight and tight padding.
 QString operator_ui_family()
 {
-    // Linux: compact metric-compatible faces first (XFCE/web). Windows/macOS
-    // prefer the native UI face. Never start with a name that merely *exists*
-    // (this machine has Segoe UI *and* Adwaita Sans).
     QStringList preferred;
 #if defined(Q_OS_WIN)
     preferred = {
