@@ -431,6 +431,88 @@ TEST_CASE("A take leaves an item that waits for Play waiting; one played in Prev
     CHECK_FALSE(t.preview().playback().is_playing);
 }
 
+TEST_CASE("Where videos wait for Play, one sent live stands at its start until it is played",
+          "[session][video]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    session.set_autoplay_videos(false);
+    const auto waits = [](const StackRuntime& st) {
+        return st.video_mode_active() && !st.playback().is_playing && st.playback().position_sec == 0.0;
+    };
+
+    // From the library, and sent again once it plays.
+    session.play_media(video("intro.mp4"), t.main_id, Land::Live);
+    CHECK(waits(t.program()));
+    REQUIRE(t.program().media_play());
+    CHECK(t.program().playback().is_playing);
+    REQUIRE(t.program().media_seek(4.0));
+    session.play_media(video("intro.mp4"), t.main_id, Land::Live);
+    CHECK(waits(t.program()));
+
+    // From the rundown, and as what plays with another item. The rows keep
+    // their own autoplay.
+    ServiceItem clip;
+    clip.item_id = 1;
+    clip.item_type = "video";
+    clip.data = {{"filename", "intro.mp4"}, {"autoplay", true}};
+    ServiceItem picture;
+    picture.item_id = 2;
+    picture.item_type = "image";
+    picture.data = {{"filename", "loop.jpg"}, {"also_play", {1}}};
+    session.open_service(1, {}, {clip, picture});
+    REQUIRE(session.select_service_item(0, true, Land::Live));
+    CHECK(waits(t.program()));
+    REQUIRE(session.clear_stack(t.main_id));
+    REQUIRE(session.select_service_item(1, true, Land::Live));
+    CHECK(waits(t.program()));
+    CHECK(session.service_items().at(0).data == clip.data);
+
+    // Sound starts by itself.
+    session.play_media({ContentKind::Audio, {{"filename", "prelude.mp3"}}}, t.lobby_id, Land::Live);
+    CHECK(session.runtime({t.lobby_id})->playback().is_playing);
+}
+
+TEST_CASE("Whether videos wait for Play is asked at the take, and moves nothing live",
+          "[session][preview][video]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    Players players;
+    session.set_players(players.source());
+
+    // Cued while videos played by themselves: the take asks again.
+    session.play_media(video("intro.mp4"), t.main_id);
+    session.set_autoplay_videos(false);
+    REQUIRE(session.transition(t.main_id));
+    CHECK_FALSE(t.program().playback().is_playing);
+    session.set_autoplay_videos(true);
+    CHECK_FALSE(t.program().playback().is_playing);
+
+    session.play_media(video("walk-in.mp4"), t.main_id);
+    REQUIRE(session.transition(t.main_id));
+    session.set_autoplay_videos(false);
+    CHECK(t.program().playback().is_playing);
+
+    // Played in Preview, it plays on into Program.
+    session.play_media(video("intro.mp4"), t.main_id);
+    REQUIRE(t.preview().media_play());
+    REQUIRE(session.transition(t.main_id));
+    CHECK(t.program().playback().is_playing);
+
+    // Played to its end there, it waits at its start.
+    session.play_media(video("intro.mp4"), t.main_id);
+    session.attach_players();
+    auto& intro = players.video_of(t.preview());
+    REQUIRE(intro.load("intro.mp4", false, 0.0));
+    REQUIRE(t.preview().media_play());
+    intro.position = 30.0;
+    intro.end();
+    REQUIRE(session.transition(t.main_id));
+    CHECK_FALSE(t.program().playback().is_playing);
+    CHECK(t.program().playback().position_sec == 0.0);
+}
+
 TEST_CASE("The service's selected row is what is live; its Also play set goes live at the take",
           "[session][preview][service]")
 {
@@ -595,6 +677,15 @@ TEST_CASE("A cued row made another kind of item loads anew, still cued",
     CHECK_FALSE(t.preview().playback().is_playing);
     CHECK(t.program().content_kind() == ContentKind::Video);
     CHECK(t.program().playback().is_playing);
+
+    // Where videos wait for Play, so does the one live.
+    session.replace_service_items({song_item(1, "Cued"), song_item(2, "Live")});
+    REQUIRE(session.refresh_service_item(2));
+    session.set_autoplay_videos(false);
+    session.replace_service_items(clips);
+    REQUIRE(session.refresh_service_item(2));
+    CHECK(t.program().content_kind() == ContentKind::Video);
+    CHECK_FALSE(t.program().playback().is_playing);
 }
 
 TEST_CASE("Clearing either side of a stack leaves it focused while the other holds something",

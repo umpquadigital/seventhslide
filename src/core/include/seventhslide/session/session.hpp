@@ -40,8 +40,11 @@ enum class Land {
     /// Its Preview, when it has one, else its Program: anything the operator
     /// sends (the library, a service row, the web remote, Send to).
     Cue,
-    /// Its Program, live at once, Preview or not (auto-advance, Also play).
+    /// Its Program, live at once, Preview or not (Go Live, a program's schedule).
     Live,
+    /// As Live, for an item of a section that plays: the section's Play was
+    /// the operator's, so its videos start though videos wait for Play.
+    Section,
 };
 
 /**
@@ -90,6 +93,10 @@ public:
 
     /// A blank takes every output's background themes too.
     void set_blank_backgrounds(bool on) noexcept { blank_backgrounds_ = on; }
+
+    /// Whether a video sent live starts by itself or waits for Play. Asked as
+    /// it goes live: what is live already plays on, or waits, as it does.
+    void set_autoplay_videos(bool on) noexcept { autoplay_videos_ = on; }
 
     void set_ccli_licence_number(std::string number);
     [[nodiscard]] const std::string& ccli_licence_number() const noexcept
@@ -162,7 +169,8 @@ public:
     // --- content commands (rebuild) ---
     // Each sends to ``stack_id`` (empty: the armed or default stack for the
     // content), focuses that stack, and returns the side it landed on. Landed
-    // in a Preview, its video or audio waits, paused, for the take.
+    // in a Preview, its video or audio waits, paused, for the take; live, a
+    // video may wait for Play (``set_autoplay_videos``).
     Slot play_song(model::Song song, std::string stack_id = {}, Land land = Land::Cue);
     Slot play_bible(model::BiblePassage bible, std::string stack_id = {}, Land land = Land::Cue);
     Slot play_freeform(LiveFreeformContent content,
@@ -231,8 +239,9 @@ public:
     /// what was live goes back to its Preview where it was. It changes by
     /// ``how`` (the content and the background alike) or, without one, as
     /// the theme says, until the stack next moves. Media that was playing
-    /// plays on; paused, it plays from where it stands, unless its item waits
-    /// for Play (Autoplay off); played to its end in Preview, it starts over.
+    /// plays on; paused, it plays from where it stands, unless it waits for
+    /// Play (its item's Autoplay off, or ``set_autoplay_videos``); played to
+    /// its end in Preview, it starts over, or waits at its start.
     /// What went back is paused (the app lets it play on over the change
     /// first). A blank goes with its side: what was cued blanked goes live
     /// blanked, and what was live blanked comes back blanked; a freeze stays
@@ -532,9 +541,13 @@ private:
     /// focus then: cued, its video or audio waits; live, it drops its row.
     template <class Load>
     Slot send_library(std::string_view item_type, std::string stack_id, Land land, Load load);
-    /// Content has just loaded in ``preview``: cued, nothing starts by
-    /// landing there. Every way into a Preview comes through here.
-    static void arrive_cued(StackRuntime& preview);
+    /// Whether ``live``'s video or audio, going live, starts without Play:
+    /// its item says so, and for a video the library too.
+    [[nodiscard]] bool starts_by_itself(const StackRuntime& live) const noexcept;
+    /// Content has just loaded in ``runtime``, on ``side`` of its stack: cued,
+    /// nothing starts by landing there; live, what does not start by itself
+    /// waits. Every way into a side but the take's swap comes through here.
+    void arrive(StackRuntime& runtime, StackSide side, Land land) const;
     /// Something new was cued on stack ``stack_id``: it is not blanked, as
     /// what it replaced may have been.
     void lift_preview_blank(std::string_view stack_id);
@@ -568,16 +581,19 @@ private:
         Restart,      ///< shown again from its start, as the item it goes with is
         KeepShowing,  ///< left as it is (a take, where nothing starts over)
     };
-    /// Send the rest of this item's Also-play set onto their own stacks. Never
-    /// steals operator focus or the selected rundown row.
+    /// Send the rest of this item's Also-play set onto their own stacks, live
+    /// as the item is (``land``). Never steals operator focus or the selected
+    /// rundown row.
     void fire_also_play(const model::ServiceItem& item,
                         const std::string& item_stack,
-                        Companions showing);
+                        Companions showing,
+                        Land land);
 
     layout::ITextMeasurer& measurer_;
     std::vector<model::OutputConfig> outputs_;
     std::vector<std::string> theme_priority_;
     bool blank_backgrounds_ = false;
+    bool autoplay_videos_ = true;
     std::string ccli_licence_number_;
     std::string message_;
 

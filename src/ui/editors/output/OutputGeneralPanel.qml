@@ -218,7 +218,6 @@ ScrollPage {
         }
         SettingRow {
             label: qsTr("Blank hides background themes")
-            hint: qsTr("When off, Settings or a background theme can still choose this.")
             ToggleSwitch {
                 objectName: "outputBlankBackgrounds"
                 checked: panel.dialog.blankBackgrounds

@@ -231,7 +231,8 @@ std::vector<std::int64_t> Session::also_play_set(std::int64_t item_id) const
 
 void Session::fire_also_play(const model::ServiceItem& item,
                              const std::string& item_stack,
-                             Companions showing)
+                             Companions showing,
+                             Land land)
 {
     if (!item.item_id) {
         return;
@@ -260,6 +261,7 @@ void Session::fire_also_play(const model::ServiceItem& item,
             continue;
         }
         target.program.apply_live_from_service_item(*member, build_context());
+        arrive(target.program, StackSide::Program, land);
     }
 }
 
@@ -395,9 +397,16 @@ StackRuntime& landed_on(Stack& stack, StackSide side)
 
 } // namespace
 
-void Session::arrive_cued(StackRuntime& preview)
+bool Session::starts_by_itself(const StackRuntime& live) const noexcept
 {
-    preview.set_media_playing(false);
+    return live.playback().autoplay_intent && (autoplay_videos_ || !live.video_mode_active());
+}
+
+void Session::arrive(StackRuntime& runtime, StackSide side, Land land) const
+{
+    if (side == StackSide::Preview || (land != Land::Section && !starts_by_itself(runtime))) {
+        runtime.set_media_playing(false);
+    }
 }
 
 void Session::lift_preview_blank(std::string_view stack_id)
@@ -433,10 +442,11 @@ Slot Session::send_library(std::string_view item_type, std::string stack_id, Lan
     }
     auto& stack = stack_or_focused(stack_id);
     const auto side = landing_side(stack, land);
-    load(landed_on(stack, side));
+    auto& landed = landed_on(stack, side);
+    load(landed);
+    arrive(landed, side, land);
     focused_stack_id_ = stack.id();
     if (side == StackSide::Preview) {
-        arrive_cued(landed_on(stack, side));
         lift_preview_blank(stack.id());
     } else {
         drop_service_row(stack.id());
@@ -510,13 +520,13 @@ std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool foc
     const auto side = landing_side(stack, land);
     auto& landed = landed_on(stack, side);
     landed.apply_live_from_service_item(item, build_context());
+    arrive(landed, side, land);
     if (focus_target) {
         focused_stack_id_ = stack.id();
     }
     if (side == StackSide::Preview) {
         // Cued, not live: the selected row is what is live, and the item's
         // Also play set goes live with it at the take.
-        arrive_cued(landed);
         lift_preview_blank(stack.id());
         return Slot{stack.id(), side};
     }
@@ -528,7 +538,7 @@ std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool foc
         return Slot{stack.id(), side};
     }
     show_service_row(stack.id(), index, true);
-    fire_also_play(item, stack.id(), Companions::Restart);
+    fire_also_play(item, stack.id(), Companions::Restart, land);
     return Slot{stack.id(), side};
 }
 
@@ -584,9 +594,9 @@ bool Session::refresh_service_item(std::int64_t item_id)
         if (st.service_item_id() != item_id) {
             return;
         }
-        // A row made another kind of item loads anew: in a Preview, cued.
-        if (st.refresh_from_service_item(*item, ctx) && side == StackSide::Preview) {
-            arrive_cued(st);
+        // A row made another kind of item loads anew, as it would be sent.
+        if (st.refresh_from_service_item(*item, ctx)) {
+            arrive(st, side, Land::Live);
         }
         any = true;
     });
@@ -649,11 +659,15 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
 
     live.player().arrive(how);
     // Playing, it plays on; paused, it plays from where it stands, as Play
-    // would have it (over again, played to its end in Preview), unless its
-    // item waits for Play.
-    if (live.playback().is_playing || live.playback().autoplay_intent) {
+    // would have it (over again, played to its end in Preview), unless it
+    // waits for Play.
+    if (live.playback().is_playing || starts_by_itself(live)) {
         (void)live.media_play();
     } else {
+        // Played to its end in Preview, it waits at its start.
+        if (live.media_ended()) {
+            (void)live.media_seek(0.0);
+        }
         live.set_media_playing(false);
     }
     cued.set_media_playing(false);
@@ -666,7 +680,7 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // is changed while it waits cued is taken by its plan as it then is.
     if (item != nullptr && planned_stack_of(*item) == stack->id()) {
         show_service_row(stack->id(), static_cast<int>(item - service_items_.data()), true);
-        fire_also_play(*item, stack->id(), Companions::KeepShowing);
+        fire_also_play(*item, stack->id(), Companions::KeepShowing, Land::Live);
     } else {
         // Content, or a row sent here off its plan (send_service_item_to),
         // which goes alone and leaves the rundown where it was.

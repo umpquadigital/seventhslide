@@ -62,7 +62,8 @@ when Preview is on, a Preview side. Each side is a `StackRuntime`.
 - Code that decides what is on air looks at Programs only.
 - Code that follows content wherever it is (rebuilds, edits, clears) uses
   `Session::for_every_side`.
-- `Session::arrive_cued` is the only way content gets into a Preview.
+- Content loaded on either side goes through `Session::arrive`, which says
+  whether its video or sound starts.
 
 ### Database
 

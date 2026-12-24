@@ -322,6 +322,32 @@ TEST_CASE("Settings: whether Blank hides background themes is chosen on the Gene
     ui.check_no_warnings();
 }
 
+TEST_CASE("Settings: whether videos play when sent live is chosen on the General page",
+          "[ui][settings]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
+    QObject* toggle = nullptr;
+    REQUIRE(seventhslide::test::wait_until([&] {
+        toggle = dialog->findChild<QObject*>(QStringLiteral("settingsAutoplayVideos"));
+        return toggle != nullptr;
+    }));
+    const auto kept = [&facade] {
+        return facade.getAppSettings().value(QStringLiteral("autoplayVideos")).toBool();
+    };
+
+    REQUIRE(toggle->property("checked").toBool());
+    REQUIRE(QMetaObject::invokeMethod(toggle, "toggled"));
+    CHECK_FALSE(toggle->property("checked").toBool());
+    CHECK(kept());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK_FALSE(kept());
+    ui.check_no_warnings();
+}
+
 TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
           "[ui][settings][audio]")
 {
