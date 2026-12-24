@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, closing, problem_at, report, source_files, unused
+from _check import arguments, blank, closing, problem_at, report, source_files, unused
 
 LOOP = re.compile(r"\b(?:for|while)\s*\(|\bdo\s*\{")
 CALL = re.compile(r"\b(?:prepare|prepare_forward_only|next_order)\s*\(|\bexec\s*\(\s*\*?(?:db_?|database)\b\s*[,)]")
@@ -67,21 +67,6 @@ def bodies(code: str) -> list[tuple[int, int, str]]:
     return out
 
 
-def last_argument(text: str, open_paren: int) -> str:
-    """The last argument of the call whose ``(`` is at ``open_paren``, as written."""
-    code = blank(text)
-    end = closing(code, open_paren)
-    depth, start = 0, open_paren + 1
-    for i in range(open_paren + 1, end):
-        if code[i] in "([{":
-            depth += 1
-        elif code[i] in ")]}":
-            depth -= 1
-        elif code[i] == "," and depth == 0:
-            start = i + 1
-    return " ".join(text[start:end].split())
-
-
 def main() -> int:
     problems = []
     seen = set()
@@ -93,7 +78,8 @@ def main() -> int:
         for m in CALL.finditer(code):
             if not any(b <= m.start() < e for b, e in loops):
                 continue
-            key = f"{rel}: {last_argument(text, code.index('(', m.start()))}"
+            args = arguments(code, code.index("(", m.start()), text)
+            key = f"{rel}: {' '.join(args[-1].split()) if args else ''}"
             if key in ALLOWED:
                 seen.add(key)
                 continue
