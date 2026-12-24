@@ -846,6 +846,30 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
     CHECK_FALSE(t.control("sideTabs")->property("visible").toBool());
 }
 
+TEST_CASE("The sidebar's tabs keep its full width while Properties scrolls", "[ui][slide-editor][layout]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    // Every section open: taller than the sidebar.
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    auto* sidebar = qobject_cast<QQuickItem*>(w.control("slideSidebar"));
+    auto* tabs = qobject_cast<QQuickItem*>(w.control("sideTabs"));
+    auto* properties = qobject_cast<QQuickItem*>(w.control("sideProperties"));
+    auto* section = qobject_cast<QQuickItem*>(w.control("sideFillSection"));
+    REQUIRE(sidebar != nullptr);
+    REQUIRE(tabs != nullptr);
+    REQUIRE(properties != nullptr);
+    REQUIRE(section != nullptr);
+    // The scroll bar has taken its room from the sections.
+    REQUIRE(QTest::qWaitFor([&] {
+        return properties->height() > 0
+               && properties->property("contentHeight").toDouble() > properties->height()
+               && section->width() > 0 && section->width() < properties->width();
+    }));
+    CHECK(tabs->width() == sidebar->width());
+}
+
 TEST_CASE("A theme's boxes take a fill too; its media areas do not", "[ui][slide-editor][fill]")
 {
     EditorWindow w;

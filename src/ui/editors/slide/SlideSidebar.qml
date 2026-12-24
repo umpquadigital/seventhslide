@@ -78,8 +78,6 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        // Its right edge on the sections', short of Properties' scroll bar.
-        anchors.rightMargin: side.tab === "properties" ? Style.scrollGutter(flick) : 0
         height: visible ? implicitHeight : 0
         stretch: true
         accessibleName: qsTr("Sidebar")
