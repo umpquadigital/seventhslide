@@ -134,8 +134,11 @@ jobs:
           python3 tools/db_loop_statements.py
           python3 tools/staging_names.py
 
-      # The system packages and Qt 6.8, as the sanitizer job below has them.
+      # The system packages and Qt 6.8, as the sanitizer job below has them. One
+      # that hangs ends here, not at the job's limit; a slow package mirror has
+      # taken half an hour.
       - name: Install the dependencies
+        timeout-minutes: 40
         uses: ./.github/actions/linux-deps
 
       - name: Compiler cache
@@ -246,6 +249,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
+        timeout-minutes: 40
         uses: ./.github/actions/linux-deps
 
       - name: Compiler cache
@@ -275,6 +279,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
+        timeout-minutes: 40
         uses: ./.github/actions/linux-deps
 
       # Ubuntu 24.04's clang-tidy is 18, which has no
@@ -310,6 +315,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
+        timeout-minutes: 40
         uses: ./.github/actions/linux-deps
         with:
           webengine: 'true'
