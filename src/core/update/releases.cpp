@@ -1,6 +1,7 @@
 #include "seventhslide/update/releases.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -198,17 +199,16 @@ std::string inline_text(std::string_view s)
     return out;
 }
 
-/// A line of only ``-``, ``*`` or ``_`` (three or more, spaces between
-/// allowed): a horizontal rule.
+/// A trimmed line of only ``-``, ``*`` or ``_`` (three or more, spaces
+/// between allowed): a horizontal rule.
 bool is_rule(std::string_view line)
 {
-    const auto t = util::trim_view(line);
-    if (t.size() < 3 || (t.front() != '-' && t.front() != '*' && t.front() != '_')) {
+    if (line.size() < 3 || (line.front() != '-' && line.front() != '*' && line.front() != '_')) {
         return false;
     }
-    const char mark = t.front();
-    return std::count(t.begin(), t.end(), mark) >= 3
-           && std::all_of(t.begin(), t.end(), [mark](char c) { return c == mark || c == ' '; });
+    const char mark = line.front();
+    return std::count(line.begin(), line.end(), mark) >= 3
+           && std::all_of(line.begin(), line.end(), [mark](char c) { return c == mark || c == ' '; });
 }
 
 /// ``text`` with each link to ``repo``'s own pull request or issue as its
@@ -408,6 +408,11 @@ std::optional<Release> release_of(const nlohmann::json& el, const Repository& re
     return r;
 }
 
+constexpr util::Named<Channel> k_channel_names[] = {
+    {Channel::stable, "stable"},
+    {Channel::beta, "beta"},
+};
+
 } // namespace
 
 std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
@@ -435,17 +440,12 @@ std::optional<Release> parse_release(std::string_view json_text, const Repositor
 
 std::string_view channel_name(Channel channel) noexcept
 {
-    return channel == Channel::beta ? "beta" : "stable";
+    return util::name_of(k_channel_names, channel);
 }
 
 std::optional<Channel> parse_channel(std::string_view name) noexcept
 {
-    for (const Channel channel : {Channel::stable, Channel::beta}) {
-        if (name == channel_name(channel)) {
-            return channel;
-        }
-    }
-    return std::nullopt;
+    return util::find_value(k_channel_names, name);
 }
 
 Channel default_channel(const Version& running) noexcept
@@ -453,26 +453,18 @@ Channel default_channel(const Version& running) noexcept
     return running.is_beta() ? Channel::beta : Channel::stable;
 }
 
-const Release* newest_release(const std::vector<Release>& releases, Channel channel)
-{
-    const Release* best = nullptr;
-    for (const auto& r : releases) {
-        if ((channel == Channel::beta || !r.beta) && (best == nullptr || r.version > best->version)) {
-            best = &r;
-        }
-    }
-    return best;
-}
-
 const Release* release_to_offer(const std::vector<Release>& releases,
                                 Channel channel,
                                 const Version& running)
 {
-    const Release* newest = newest_release(releases, channel);
-    if (newest == nullptr || newest->version <= running) {
-        return nullptr;
+    const Release* best = nullptr;
+    for (const auto& r : releases) {
+        if ((channel == Channel::beta || !r.beta)
+            && r.version > (best != nullptr ? best->version : running)) {
+            best = &r;
+        }
     }
-    return newest;
+    return best;
 }
 
 Installer installer_for(std::string_view file_name) noexcept
@@ -501,22 +493,12 @@ std::vector<std::string> install_command(Installer installer,
 {
     const bool digest =
         sha256.size() == 64 && std::all_of(sha256.begin(), sha256.end(), util::is_lower_hex_digit);
-    if (!path.starts_with('/') || !digest) {
+    const bool deb = installer == Installer::deb;
+    if ((!deb && installer != Installer::rpm) || !path.starts_with('/') || !digest) {
         return {};
     }
-    switch (installer) {
-    case Installer::deb:
-        return {"/usr/bin/pkexec", std::string(k_install_helper), std::string(path),
-                std::string(sha256), "deb"};
-    case Installer::rpm:
-        return {"/usr/bin/pkexec", std::string(k_install_helper), std::string(path),
-                std::string(sha256), "rpm"};
-    case Installer::none:
-    case Installer::windows_setup:
-    case Installer::disk_image:
-        break;
-    }
-    return {};
+    return {"/usr/bin/pkexec", std::string(k_install_helper), std::string(path), std::string(sha256),
+            deb ? "deb" : "rpm"};
 }
 
 std::vector<NotesBlock> notes_blocks(std::string_view markdown, const Repository& repo)

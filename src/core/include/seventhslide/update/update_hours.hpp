@@ -10,7 +10,6 @@
 
 #include <optional>
 #include <string>
-#include <string_view>
 
 namespace seventhslide::update {
 
@@ -33,7 +32,5 @@ struct UpdateHours {
 
 /// ``HH:MM`` for ``minute`` after midnight.
 [[nodiscard]] std::string clock_text(int minute);
-/// The minute after midnight ``HH:MM`` is; none for what is not one.
-[[nodiscard]] std::optional<int> clock_minute(std::string_view text);
 
 }  // namespace seventhslide::update

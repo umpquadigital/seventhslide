@@ -1,5 +1,6 @@
 #include "seventhslide/update/staged_update.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/update/signed_release.hpp"
 
 #include <nlohmann/json.hpp>
@@ -17,22 +18,14 @@
 namespace seventhslide::update {
 namespace {
 
-using nlohmann::json;
-
 /// A request, checksums or a signature is far smaller.
 constexpr std::size_t k_max_text = 64 * 1024;
-
-[[nodiscard]] std::optional<Version> version_in(const json& j, const char* key)
-{
-    const auto it = j.find(key);
-    return it != j.end() && it->is_string() ? parse_version(it->get_ref<const std::string&>()) : std::nullopt;
-}
 
 }  // namespace
 
 std::string UpdateRequest::to_text() const
 {
-    json out{{"version", version.text()}};
+    nlohmann::json out{{"version", version.text()}};
     if (replaces) {
         out["replaces"] = replaces->text();
     }
@@ -41,15 +34,16 @@ std::string UpdateRequest::to_text() const
 
 std::optional<UpdateRequest> UpdateRequest::from_text(std::string_view text)
 {
-    const auto j = json::parse(text, nullptr, /*allow_exceptions=*/false);
+    const auto j = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
     if (!j.is_object()) {
         return std::nullopt;
     }
-    const auto version = version_in(j, "version");
-    if (!version || (j.contains("replaces") && !version_in(j, "replaces"))) {
+    const auto version = parse_version(json::str_or(j, "version"));
+    const auto replaces = parse_version(json::str_or(j, "replaces"));
+    if (!version || (j.contains("replaces") && !replaces)) {
         return std::nullopt;
     }
-    return UpdateRequest{*version, version_in(j, "replaces")};
+    return UpdateRequest{*version, replaces};
 }
 
 std::optional<std::string> read_plain_file(const std::filesystem::path& path, std::size_t max_bytes)

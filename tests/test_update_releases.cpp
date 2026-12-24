@@ -252,20 +252,20 @@ TEST_CASE("Only links under the repository's releases on github.com are trusted"
 TEST_CASE("The stable channel offers final versions, the beta channel betas too", "[update]")
 {
     const auto releases = fixture_releases();
-    const Release* stable = newest_release(releases, Channel::stable);
+    const Release* stable = release_to_offer(releases, Channel::stable, Version{});
     REQUIRE(stable != nullptr);
     CHECK(stable->tag == "v1.3.1");
-    const Release* beta = newest_release(releases, Channel::beta);
+    const Release* beta = release_to_offer(releases, Channel::beta, Version{});
     REQUIRE(beta != nullptr);
     CHECK(beta->tag == "v1.4.0-beta.1");
 
     // A release GitHub marks as a prerelease is a beta, whatever its tag.
-    const std::vector<Release> marked = {release("2.0.0", true), release("1.9.0")};
-    CHECK(newest_release(marked, Channel::stable)->tag == "v1.9.0");
-    CHECK(newest_release(marked, Channel::beta)->tag == "v2.0.0");
+    const std::vector<Release> marked = {release("1.9.0"), release("2.0.0", true)};
+    CHECK(release_to_offer(marked, Channel::stable, Version{})->tag == "v1.9.0");
+    CHECK(release_to_offer(marked, Channel::beta, Version{})->tag == "v2.0.0");
 
-    CHECK(newest_release({}, Channel::beta) == nullptr);
-    CHECK(newest_release({release("2.0.0-beta.1")}, Channel::stable) == nullptr);
+    CHECK(release_to_offer({}, Channel::beta, Version{}) == nullptr);
+    CHECK(release_to_offer({release("2.0.0-beta.1")}, Channel::stable, Version{}) == nullptr);
 
     CHECK(default_channel(v("1.3.0")) == Channel::stable);
     CHECK(default_channel(v("1.4.0-beta.1")) == Channel::beta);

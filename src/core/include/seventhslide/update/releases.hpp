@@ -137,10 +137,6 @@ enum class Channel {
 /// tester hears of the next beta, and stable otherwise.
 [[nodiscard]] Channel default_channel(const Version& running) noexcept;
 
-/// The newest of ``releases`` that ``channel`` offers, or nullptr.
-[[nodiscard]] const Release* newest_release(const std::vector<Release>& releases,
-                                            Channel channel);
-
 /// The release to tell the user about: the newest that ``channel`` offers,
 /// when it is newer than ``running``. Nullptr otherwise.
 [[nodiscard]] const Release* release_to_offer(const std::vector<Release>& releases,
