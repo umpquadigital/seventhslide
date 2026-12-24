@@ -6,11 +6,6 @@
 
 namespace seventhslide::audio {
 
-bool SoundLayout::is_default() const
-{
-    return *this == SoundLayout{};
-}
-
 SoundLayout SoundLayout::normalized() const
 {
     SoundLayout out;

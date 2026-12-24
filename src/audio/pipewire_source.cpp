@@ -110,7 +110,6 @@ struct PipeWireSource::Impl {
 
     bool open(std::string_view name)
     {
-        close();
         init_pipewire();
         loop = pw_thread_loop_new("seventhslide-mic", nullptr);
         if (loop == nullptr) {

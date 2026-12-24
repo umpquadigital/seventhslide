@@ -118,9 +118,8 @@ std::string no_encoder_text(VideoCodec codec)
 
 /// Tries the encoders streams ask for (``usable_encoders``), one codec at a
 /// time and in order. A probe cannot be cut short, so a stream stopped
-/// meanwhile leaves it to finish there. The application's end waits for it
-/// (``SrtStreamer::finish_encoder_probes``), so FFmpeg and the GPU drivers
-/// are not opening an encoder while the program's libraries are torn down.
+/// meanwhile leaves it to finish there; see
+/// ``SrtStreamer::finish_encoder_probes``.
 util::SerialWorker& prober()
 {
     static auto* const worker = new util::SerialWorker;

@@ -49,6 +49,7 @@
 #include <cstddef>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -100,10 +101,12 @@ enum class StripKind { Stack, Output };
 
 /// A strip's meter, per side (left, right), in dBFS; -infinity for silence.
 struct MeterReading {
+    static constexpr float k_silence_db = -std::numeric_limits<float>::infinity();
+
     /// The level, falling back at OBS's rate after a peak.
-    std::array<float, k_channels> level_db;
+    std::array<float, k_channels> level_db{k_silence_db, k_silence_db};
     /// The highest recent peak, held for a while (OBS's peak-hold line).
-    std::array<float, k_channels> peak_hold_db;
+    std::array<float, k_channels> peak_hold_db{k_silence_db, k_silence_db};
 };
 
 /**
@@ -152,12 +155,9 @@ struct MeterReading {
  * and fade-outs a plan brings into being are filled at its swap, since they
  * must start from where the blocks before it left their source.
  *
- * A fade-out's ``pending`` flag is the one thing a plan being made reads
- * that a block may change. A plan keeps the fade-outs still pending when it
- * is made and drops the rest; one a block plays before the swap stays in it
- * until the next plan, playing silence, as one played since the last change
- * always has. Old plans, sources and fade-outs are freed on the app's
- * thread, after it lets go of ``block_mu_``.
+ * A plan keeps the fade-outs still ``pending`` when it is made, on a stack it
+ * has, and drops the rest. Old plans, sources and fade-outs are freed on the
+ * app's thread, after it lets go of ``block_mu_``.
  */
 class Mixer {
 public:
@@ -258,24 +258,23 @@ private:
         float current = 1.0f;
         float target = 1.0f;
         float step = 0.0f;
-        /// Where it was and is across the block being mixed.
+        /// Where it was before the block being mixed, across which it moves
+        /// to ``current``.
         float from = 1.0f;
-        float to = 1.0f;
 
         void set(float to_target, std::chrono::milliseconds over) noexcept;
         void advance(std::size_t frames) noexcept;
     };
     /// ``mix`` is the app's side's; the ramps' currents and the meter are a
-    /// block's, and the targets are set under ``block_mu_``.
+    /// block's, and the targets are set under ``block_mu_``. One nobody has
+    /// touched is at full level, unmuted and off Listen, as ``ChannelMix`` is.
     struct Strip {
         library::ChannelMix mix;
         Ramp fader;
         Ramp mute;
-        Ramp listen;
-        std::array<float, k_channels> level_db;
-        std::array<float, k_channels> hold_db;
+        Ramp listen{0.0f, 0.0f};
+        MeterReading meter;
         std::array<double, k_channels> hold_age_sec{};
-        Strip();
     };
     /// Never erased from, so a plan's pointer to a strip stays good.
     using Strips = std::map<std::string, Strip, std::less<>>;
@@ -302,7 +301,6 @@ private:
         std::deque<std::pair<std::string, Level>> outputs;
 
         [[nodiscard]] Level* on(std::string_view output_id) noexcept;
-        [[nodiscard]] const Level* on(std::string_view output_id) const noexcept;
     };
     /// What a source removed would have played next (one block), fading out
     /// across the next block on its stack, at the level each output carried
@@ -335,6 +333,10 @@ private:
         /// hears it at the loudest (its ``rest`` level when none do).
         std::vector<const Level*> carried = {};
     };
+    /// The largest ``part`` among the levels of the outputs carrying a
+    /// source's ``sound`` (``SoundPlan::carried``); its ``rest`` level's when
+    /// none do.
+    [[nodiscard]] static float heard_at(const SoundPlan& sound, float Level::*part);
     struct StackPlan {
         Strip* strip;
         std::vector<SoundPlan> sounds;
@@ -372,13 +374,9 @@ private:
         /// Levels the plan brings in, each to start where its source's rest
         /// level is.
         std::vector<std::pair<Level*, const Level*>> seeds;
-        /// A level ``fade_source`` made, set once it has started.
-        Level* faded = nullptr;
-        float target = 0.0f;
-        std::chrono::milliseconds over{0};
-        /// A source just taken out of ``sources_``, the tail it fades out
-        /// into (null if no stack plays it), and its sound in the plan in.
-        Placed* removed = nullptr;
+        /// The tail a source just taken out of ``sources_`` fades out into,
+        /// and its sound in the plan in, until the swap; null if no stack
+        /// plays it.
         Tail* tail = nullptr;
         const SoundPlan* sound = nullptr;
     };

@@ -478,7 +478,7 @@ nlohmann::json DestinationRegistry::records() const
         if (d.view.blend != EdgeBlend{}) {
             o["blend"] = blend_record(d.view.blend);
         }
-        if (destination_kind_has_sound_device(d.kind) && !d.sound.is_default()) {
+        if (destination_kind_has_sound_device(d.kind) && d.sound != audio::SoundLayout{}) {
             o["sound"] = sound_record(d.sound);
         }
         arr.push_back(std::move(o));

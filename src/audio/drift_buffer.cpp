@@ -52,7 +52,6 @@ DriftBuffer::DriftBuffer(std::size_t target_frames, Backlog backlog)
     , backlog_(backlog)
     , window_((static_cast<std::size_t>(k_max_chunk * (1.0 + k_max_correction)) + 8) * k_channels)
 {
-    average_fill_ = static_cast<double>(target_);
 }
 
 void DriftBuffer::push(const float* frames, std::size_t count)
@@ -284,7 +283,7 @@ void DriftBuffer::reset()
     previous_.fill(0.0f);
     ratio_ = 1.0;
     integral_ = 0.0;
-    average_fill_ = static_cast<double>(target_);
+    average_fill_ = 0.0;
     average_pull_ = 0.0;
     dry_ = false;
     owed_ = 0;

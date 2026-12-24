@@ -9,7 +9,6 @@
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <cstddef>
-#include <cstdint>
 #include <string>
 #include <vector>
 

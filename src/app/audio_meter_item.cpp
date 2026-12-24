@@ -8,18 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 namespace seventhslide::app {
 namespace {
-
-audio::MeterReading silence()
-{
-    audio::MeterReading r{};
-    r.level_db.fill(-std::numeric_limits<float>::infinity());
-    r.peak_hold_db.fill(-std::numeric_limits<float>::infinity());
-    return r;
-}
 
 bool same(const audio::MeterReading& a, const audio::MeterReading& b)
 {
@@ -30,7 +21,6 @@ bool same(const audio::MeterReading& a, const audio::MeterReading& b)
 
 AudioMeterItem::AudioMeterItem(QQuickItem* parent)
     : QQuickPaintedItem(parent)
-    , reading_(silence())
 {
     setAntialiasing(false);
 }
@@ -113,7 +103,7 @@ void AudioMeterItem::read()
                           ? mixer_->meter(kind_ == QLatin1String("output") ? audio::StripKind::Output
                                                                            : audio::StripKind::Stack,
                                           channel_id_.toStdString())
-                          : silence();
+                          : audio::MeterReading{};
     if (same(next, reading_)) {
         return;
     }

@@ -13,11 +13,6 @@
 #include <vector>
 
 namespace seventhslide::audio {
-namespace {
-
-using Clock = std::chrono::steady_clock;
-
-} // namespace
 
 struct AudioEngine::Impl {
     Impl(Mixer& m, Backend b)
@@ -164,6 +159,7 @@ struct AudioEngine::Impl {
     {
         timer_stop = false;
         timer = std::thread([this] {
+            using Clock = std::chrono::steady_clock;
             constexpr auto period = std::chrono::microseconds(
                 static_cast<long long>(k_block_frames) * 1'000'000 / k_sample_rate);
             std::array<float, k_block_frames * k_channels> discard{};
@@ -225,10 +221,7 @@ AudioEngine::AudioEngine(Backend backend)
 {
 }
 
-AudioEngine::~AudioEngine()
-{
-    impl_->stop();
-}
+AudioEngine::~AudioEngine() = default;
 
 bool AudioEngine::start(const ListenDevice& listen)
 {

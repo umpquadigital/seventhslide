@@ -7,14 +7,12 @@
 #include <cassert>
 #include <cmath>
 #include <iterator>
-#include <limits>
 #include <unordered_set>
 #include <utility>
 
 namespace seventhslide::audio {
 namespace {
 
-constexpr float k_silence_db = -std::numeric_limits<float>::infinity();
 constexpr std::size_t k_block_samples = k_block_frames * k_channels;
 
 /// ``frames`` scaled by a gain moving linearly from ``from`` to ``to``.
@@ -55,14 +53,6 @@ void add_scaled(float* dst, const float* src, std::size_t count, float from, flo
 
 } // namespace
 
-Mixer::Strip::Strip()
-{
-    // As a strip nobody has touched: full level, unmuted, off Listen.
-    apply_settings(*this, library::ChannelMix{}, true);
-    level_db.fill(k_silence_db);
-    hold_db.fill(k_silence_db);
-}
-
 Mixer::Mixer(Feeds feeds)
     : plan_(std::make_unique<Plan>())
     , scratch_(k_block_samples)
@@ -92,28 +82,32 @@ void Mixer::Level::advance(std::size_t frames) noexcept
                   : current < target                ? current + by
                                                     : current - by;
     }
-    to = current;
 }
 
 Mixer::Level* Mixer::Placed::on(std::string_view output_id) noexcept
 {
-    const auto it = std::ranges::find(outputs, output_id, [](const auto& e) -> std::string_view {
-        return e.first;
-    });
+    const auto it =
+        std::ranges::find(outputs, output_id, &std::pair<std::string, Level>::first);
     return it != outputs.end() ? &it->second : nullptr;
-}
-
-const Mixer::Level* Mixer::Placed::on(std::string_view output_id) const noexcept
-{
-    return const_cast<Placed*>(this)->on(output_id);
 }
 
 const float* Mixer::Tail::on(std::string_view output_id) const noexcept
 {
-    const auto it = std::ranges::find(outputs, output_id, [](const auto& e) -> std::string_view {
-        return e.first;
-    });
+    const auto it =
+        std::ranges::find(outputs, output_id, &std::pair<std::string, float>::first);
     return it != outputs.end() ? &it->second : &rest;
+}
+
+float Mixer::heard_at(const SoundPlan& sound, float Level::*part)
+{
+    if (sound.carried.empty()) {
+        return sound.placed->rest.*part;
+    }
+    float loudest = 0.0f;
+    for (const auto* level : sound.carried) {
+        loudest = std::max(loudest, level->*part);
+    }
+    return loudest;
 }
 
 void Mixer::apply_settings(Strip& strip, const library::ChannelMix& mix, bool snap)
@@ -142,13 +136,14 @@ void Mixer::meter_block(Strip& strip, const float* frames, std::size_t count)
     const auto fall = static_cast<float>(k_meter_decay_db_per_sec * block_sec);
     for (int c = 0; c < k_channels; ++c) {
         const auto db = static_cast<float>(media::gain_to_db(peak[c]));
-        strip.level_db[c] = std::max(db, strip.level_db[c] - fall);
-        if (strip.level_db[c] < static_cast<float>(media::k_fader_floor_db)) {
-            strip.level_db[c] = k_silence_db;
+        auto& level = strip.meter.level_db[c];
+        level = std::max(db, level - fall);
+        if (level < static_cast<float>(media::k_fader_floor_db)) {
+            level = MeterReading::k_silence_db;
         }
         strip.hold_age_sec[c] += block_sec;
-        if (db >= strip.hold_db[c] || strip.hold_age_sec[c] > k_peak_hold_sec) {
-            strip.hold_db[c] = db;
+        if (db >= strip.meter.peak_hold_db[c] || strip.hold_age_sec[c] > k_peak_hold_sec) {
+            strip.meter.peak_hold_db[c] = db;
             strip.hold_age_sec[c] = 0.0;
         }
     }
@@ -230,7 +225,6 @@ void Mixer::remove_source(AudioSource* source)
     const std::unique_ptr<Placed> removed = std::move(*it);
     sources_.erase(it);
     Swap swap;
-    swap.removed = removed.get();
     swap.sound = sound_of_locked(removed.get());
     if (swap.sound != nullptr) {
         // Its fade-out, made here so the swap only fills it in.
@@ -250,12 +244,10 @@ void Mixer::remove_source(AudioSource* source)
 void Mixer::move_source(AudioSource* source, std::string_view stack_id)
 {
     std::lock_guard changes(change_mu_);
-    for (auto& placed : sources_) {
-        if (placed->source == source) {
-            placed->stack_id = std::string(stack_id);
-        }
+    if (auto* placed = placed_locked(source)) {
+        placed->stack_id = std::string(stack_id);
+        replan_locked(Swap{});
     }
-    replan_locked(Swap{});
 }
 
 void Mixer::fade_source(AudioSource* source,
@@ -268,25 +260,19 @@ void Mixer::fade_source(AudioSource* source,
     if (placed == nullptr) {
         return;
     }
-    if (output_id.empty()) {
-        std::lock_guard block(block_mu_);
-        placed->rest.set(target, over);
-        return;
+    auto* level = output_id.empty() ? &placed->rest : placed->on(output_id);
+    if (level == nullptr) {
+        // An output the routing does not name yet: kept for when it does, and
+        // moved on by every block from the next, so it is planned. No output
+        // carries it until the routing names it, so a block played between
+        // the swap and the set below plays nothing at it.
+        level = &placed->outputs.emplace_back(std::string(output_id), Level{}).second;
+        Swap swap;
+        swap.seeds.emplace_back(level, &placed->rest);
+        replan_locked(std::move(swap));
     }
-    if (auto* level = placed->on(output_id)) {
-        std::lock_guard block(block_mu_);
-        level->set(target, over);
-        return;
-    }
-    // An output the routing does not name yet: kept for when it does, and
-    // moved on by every block from the next, so it is planned.
-    auto& level = placed->outputs.emplace_back(std::string(output_id), Level{}).second;
-    Swap swap;
-    swap.seeds.emplace_back(&level, &placed->rest);
-    swap.faded = &level;
-    swap.target = target;
-    swap.over = over;
-    replan_locked(std::move(swap));
+    std::lock_guard block(block_mu_);
+    level->set(target, over);
 }
 
 void Mixer::set_source_level(AudioSource* source, float level)
@@ -307,7 +293,7 @@ std::optional<float> Mixer::source_level(const AudioSource* source,
                                          std::string_view output_id) const
 {
     std::lock_guard changes(change_mu_);
-    const auto* placed = placed_locked(source);
+    auto* placed = placed_locked(source);
     if (placed == nullptr) {
         return std::nullopt;
     }
@@ -318,14 +304,7 @@ std::optional<float> Mixer::source_level(const AudioSource* source,
     }
     const auto* sound = sound_of_locked(placed);
     std::lock_guard block(block_mu_);
-    if (sound == nullptr || sound->carried.empty()) {
-        return placed->rest.current;
-    }
-    float loudest = 0.0f;
-    for (const auto* level : sound->carried) {
-        loudest = std::max(loudest, level->current);
-    }
-    return loudest;
+    return sound != nullptr ? heard_at(*sound, &Level::current) : placed->rest.current;
 }
 
 bool Mixer::add_sink(std::string_view output_id, OutputAudioSink* sink)
@@ -348,25 +327,16 @@ void Mixer::remove_sink(OutputAudioSink* sink)
 
 MeterReading Mixer::meter(StripKind kind, std::string_view id) const
 {
-    MeterReading out{};
-    out.level_db.fill(k_silence_db);
-    out.peak_hold_db.fill(k_silence_db);
     std::lock_guard changes(change_mu_);
-    const auto routed = [&](const Strip* s) {
-        if (kind == StripKind::Stack) {
-            return std::ranges::any_of(plan_->stacks, [s](const auto& p) { return p.strip == s; });
-        }
-        return std::ranges::any_of(plan_->outputs, [s](const auto& p) { return p.strip == s; });
-    };
     const auto& strips = strips_of(kind);
     const auto it = strips.find(id);
-    if (it == strips.end() || !routed(&it->second)) {
-        return out;
+    if (it == strips.end()) {
+        return {};
     }
+    // One the routing does not name reads silence: a block meters only the
+    // plan's strips, and the swap quiets those that leave it.
     std::lock_guard block(block_mu_);
-    out.level_db = it->second.level_db;
-    out.peak_hold_db = it->second.hold_db;
-    return out;
+    return it->second.meter;
 }
 
 void Mixer::set_planned_hook_for_tests(std::function<void()> hook)
@@ -513,14 +483,11 @@ void Mixer::replan_locked(Swap swap) noexcept
             // waited out a block in progress; after the swap no plan names
             // the source.
             auto& tail = *swap.tail;
-            const auto& removed = *swap.removed;
+            const auto& removed = *swap.sound->placed;
             removed.source->read(scratch_.data(), k_block_frames);
             add_scaled(tail.frames.data(), scratch_.data(), k_block_frames, 1.0f, 0.0f);
             tail.rest = removed.rest.current;
-            tail.stack_level = swap.sound->carried.empty() ? tail.rest : 0.0f;
-            for (const auto* level : swap.sound->carried) {
-                tail.stack_level = std::max(tail.stack_level, level->current);
-            }
+            tail.stack_level = heard_at(*swap.sound, &Level::current);
             // remove_source made one gain for each of its levels, in order.
             assert(tail.outputs.size() == removed.outputs.size());
             for (std::size_t i = 0; i < tail.outputs.size(); ++i) {
@@ -530,14 +497,10 @@ void Mixer::replan_locked(Swap swap) noexcept
         for (const auto& [level, rest] : swap.seeds) {
             *level = *rest;
         }
-        if (swap.faded != nullptr) {
-            swap.faded->set(swap.target, swap.over);
-        }
         plan_.swap(next);
         // A strip that leaves the routing comes back with a quiet meter.
         for (auto* strip : plan_->quiet) {
-            strip->level_db.fill(k_silence_db);
-            strip->hold_db.fill(k_silence_db);
+            strip->meter = {};
         }
     }
 }
@@ -575,18 +538,8 @@ void Mixer::process_adding(float* listen, std::size_t frames)
             float to = 1.0f;
             if (sound.placed != nullptr) {
                 sound.placed->source->read(block, frames);
-                // The strip hears it at the loudest output carrying it.
-                if (sound.carried.empty()) {
-                    from = sound.placed->rest.from;
-                    to = sound.placed->rest.to;
-                } else {
-                    from = 0.0f;
-                    to = 0.0f;
-                    for (const auto* level : sound.carried) {
-                        from = std::max(from, level->from);
-                        to = std::max(to, level->to);
-                    }
-                }
+                from = heard_at(sound, &Level::from);
+                to = heard_at(sound, &Level::current);
             } else if (sound.tail->pending.load(std::memory_order_relaxed)) {
                 // Its one block, once; silence after, until a plan drops it.
                 std::copy_n(sound.tail->frames.data(), samples, block);
@@ -615,7 +568,7 @@ void Mixer::process_adding(float* listen, std::size_t frames)
         std::fill_n(block, samples, 0.0f);
         for (const auto& carried : output.carried) {
             const float from = carried.level != nullptr ? carried.level->from : *carried.gain;
-            const float to = carried.level != nullptr ? carried.level->to : *carried.gain;
+            const float to = carried.level != nullptr ? carried.level->current : *carried.gain;
             add_scaled(block, block_at(carried.block), frames, from, to);
         }
         scale(block, frames, strip.fader.current, strip.fader.target);
