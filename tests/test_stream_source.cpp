@@ -78,16 +78,9 @@ TEST_CASE("Sound at another rate is resampled to the mixer's", "[audio][web]")
 {
     StreamSource source(k_sample_rate / 8);
     constexpr int rate = 44100;
-    // A quarter second at 44.1 kHz, in uneven chunks.
+    // A quarter second at 44.1 kHz (11025 frames), in uneven chunks.
     std::size_t pushed = 0;
-    for (const std::size_t n : {1000u, 2048u, 333u, 4096u}) {
-        const auto chunk = tone(pushed, n, rate);
-        source.push(chunk.data(), n, rate);
-        pushed += n;
-    }
-    constexpr std::size_t quarter = rate / 4;
-    while (pushed < quarter) {
-        const std::size_t n = std::min<std::size_t>(2048, quarter - pushed);
+    for (const std::size_t n : {1000u, 2048u, 333u, 4096u, 2048u, 1500u}) {
         const auto chunk = tone(pushed, n, rate);
         source.push(chunk.data(), n, rate);
         pushed += n;

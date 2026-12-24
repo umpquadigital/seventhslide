@@ -31,10 +31,7 @@ namespace seventhslide::test {
 [[nodiscard]] inline int free_udp_port()
 {
     QUdpSocket socket;
-    if (!socket.bind(QHostAddress::AnyIPv4, 0)) {
-        return 0;
-    }
-    return socket.localPort();
+    return socket.bind(QHostAddress::AnyIPv4, 0) ? socket.localPort() : 0;
 }
 
 class SrtTestReceiver {
@@ -106,14 +103,13 @@ public:
     {
         Counts out;
         deadline_ = std::chrono::steady_clock::now() + timeout;
-        AVPacket* packet = av_packet_alloc();
+        const seventhslide::audio::PacketPtr packet(av_packet_alloc());
         while ((out.video < video || out.audio < audio) && std::chrono::steady_clock::now() < deadline_
-               && av_read_frame(ctx_, packet) >= 0) {
+               && av_read_frame(ctx_, packet.get()) >= 0) {
             out.video += packet->stream_index == video_ ? 1 : 0;
             out.audio += packet->stream_index == audio_ ? 1 : 0;
-            av_packet_unref(packet);
+            av_packet_unref(packet.get());
         }
-        av_packet_free(&packet);
         return out;
     }
 
