@@ -570,9 +570,7 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
             };
             // These tokens stay live after the conversion, like indicators.
             req.keep_live_tokens = true;
-            req.extras.copyright_vars = opts.copyright_vars;
-            req.extras.song_copyright = opts.song_copyright;
-            req.extras.bible_ref_vars = opts.bible_ref_vars;
+            req.extras.values = opts.values;
             const auto frame = build_scene_frame(req);
             const auto& theme = rt.theme_for_slide(s);
             const auto element_ctx = built.kind == build::BuildKind::Bible

@@ -18,6 +18,7 @@
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
+#include "seventhslide/theme/show_values.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 
 #include <algorithm>
@@ -297,10 +298,9 @@ namespace {
         k_sample_bible_first_verse + static_cast<int>(std::size(k_sample_bible_verses)) - 1;
     passage.version = "NKJV";
 
-    SceneExtras extras;
-    extras.copyright_vars = copyright_token_values(song, "123456");
-    extras.bible_ref_vars = bible_ref_token_values(passage);
-    auto pool = frame_token_pool(extras);
+    auto values = layout::song_template_vars(song, "123456");
+    values.merge(bible_ref_token_values(passage));
+    auto pool = theme::value_pool(values);
     auto sections =
         context == theme::ElementContext::Song || context == theme::ElementContext::Titles
             ? parse::section_token_values(sample_sections(context), k_sample_section.current,

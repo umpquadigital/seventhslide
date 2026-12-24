@@ -24,8 +24,8 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/theme/show_values.hpp>
 
 #include <QCoreApplication>
 #include <QCursor>
@@ -1411,7 +1411,9 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     QObject* list = w.control("fieldsList");
     // One row per built-in token.
     REQUIRE(list->property("count").toInt()
-            == static_cast<int>(seventhslide::layout::template_token_names({}).size()));
+            == static_cast<int>(
+                seventhslide::theme::token_names(seventhslide::theme::ElementContext::Song, {})
+                    .size()));
     QQuickItem* row = nullptr;
     REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
     REQUIRE(row != nullptr);

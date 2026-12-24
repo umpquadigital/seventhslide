@@ -4,6 +4,7 @@
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/paint_order.hpp>
@@ -13,6 +14,7 @@
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
+#include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include "freeform_test_helpers.hpp"
@@ -288,10 +290,34 @@ TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][
     // The tokens themselves still go out. A title design is entitled to say
     // ``{authors}`` or ``{song-title}`` for its own reasons, and the toggle is
     // not a statement about those fields.
-    const auto pool = seventhslide::scene::frame_token_pool(extras);
+    const auto pool = seventhslide::theme::value_pool(extras.values);
     REQUIRE(pool.at("song-title") == "We Have This Hope");
     REQUIRE(pool.at("authors") == "Wayne Hooper");
     REQUIRE(pool.at("key") == "A");
+}
+
+TEST_CASE("A song slide fills the tokens a title slide does", "[scene][overlay]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "Amazing Grace";
+    in.song.lyrics = "---[Verse:1]---\nOne\n";
+    in.song.verse_order = "v1";
+    in.song.show_copyright = true;
+    in.song.songbooks = {{"Hymnal", "108", "New Britain"}};
+    auto oc = make_song_oc();
+    auto design = th::design_of(oc);
+    th::set_copyright_text(design, "{Song-Title} {songbook-number:hymnal} {tune: \"Hymnal\"}\n"
+                                   "Psalter {-songbook-number:Psalter}");
+    th::use_design(oc, design);
+    in.outputs.push_back(oc);
+    const auto built = build_slides(in, measurer);
+
+    const auto frame = build_scene_frame(
+        {built.outputs[0], SceneMode::Song, 1920, 1080, 0, song_extras(in.song)});
+    CHECK(element_text(frame, "te_copyright") == "Amazing Grace 108 New Britain");
 }
 
 TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene][copyright][show_when][title]")
@@ -546,7 +572,7 @@ TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]"
                                               .verse_end = 16, .version = "KJV"};
 
     seventhslide::scene::SceneExtras extras;
-    extras.bible_ref_vars = seventhslide::scene::bible_ref_token_values(passage);
+    extras.values = seventhslide::scene::bible_ref_token_values(passage);
     const auto frame =
         build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, extras});
     REQUIRE(element_text(frame, "te_bible_ref") == "John 3:16 (KJV)");

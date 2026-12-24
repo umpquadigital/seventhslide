@@ -11,11 +11,11 @@
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
-#include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 
@@ -99,14 +99,12 @@ inline constexpr const char* k_sample_song_lyrics =
                                                                  : model::RichLine{};
 }
 
-/// What a frame showing ``song`` is told of it: its tokens, and whether its
-/// copyright notice shows.
+/// What a frame showing ``song`` is told of it.
 [[nodiscard]] inline scene::SceneExtras song_extras(const model::Song& song,
                                                     std::string_view ccli_licence = {})
 {
     scene::SceneExtras extras;
-    extras.copyright_vars = scene::copyright_token_values(song, ccli_licence);
-    extras.song_copyright = song.show_copyright;
+    extras.values = layout::song_template_vars(song, ccli_licence);
     return extras;
 }
 

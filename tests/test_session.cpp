@@ -368,8 +368,8 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     REQUIRE(session.focused_stack().program.bible_mode_active());
     REQUIRE(session.focused_stack().program.player().total_lines() >= 1);
     REQUIRE(session.focused_stack().program.player().all_line_labels().at(0) == "3:16");
-    REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.at("reference") == "John 3:16");
-    REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.at("version") == "KJV");
+    REQUIRE(session.focused_stack().program.scene_extras().values.at("reference") == "John 3:16");
+    REQUIRE(session.focused_stack().program.scene_extras().values.at("version") == "KJV");
 
     const auto frames = session.scene_frames();
     REQUIRE_FALSE(frames.empty());
@@ -377,10 +377,14 @@ TEST_CASE("Session bible chrome and scene extras", "[session]")
     REQUIRE(element_text(frames[0], "te_bible_ref") == "John 3:16\nKJV");
     REQUIRE(frames[0].text.has_value());
 
+    // Built again as it plays, the reference stays.
+    session.set_ccli_licence_number("999");
+    REQUIRE(element_text(session.scene_frames().at(0), "te_bible_ref") == "John 3:16\nKJV");
+
     session.clear_all_stacks();
     REQUIRE(session.focused_stack().program.content_kind() == ContentKind::Empty);
     REQUIRE(session.focused_stack().program.player().total_lines() == 0);
-    REQUIRE(session.focused_stack().program.scene_extras().bible_ref_vars.empty());
+    REQUIRE(session.focused_stack().program.scene_extras().values.empty());
 }
 
 TEST_CASE("Session image playlist + scene extras + nav", "[session]")
@@ -600,9 +604,9 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
     song.copyright = "© Test";
     session.play_song(std::move(song));
 
-    REQUIRE(session.focused_stack().program.scene_extras().copyright_vars.at("authors") == "Writer");
-    REQUIRE(session.focused_stack().program.scene_extras().copyright_vars.at("copyright") == "© Test");
-    REQUIRE(session.focused_stack().program.scene_extras().copyright_vars.at("ccli-license") == "999");
+    REQUIRE(session.focused_stack().program.scene_extras().values.at("authors") == "Writer");
+    REQUIRE(session.focused_stack().program.scene_extras().values.at("copyright") == "© Test");
+    REQUIRE(session.focused_stack().program.scene_extras().values.at("ccli-license") == "999");
 
     auto frames = session.scene_frames();
     REQUIRE_FALSE(frames.empty());
@@ -612,7 +616,7 @@ TEST_CASE("Session copyright + indicator chrome", "[session]")
     REQUIRE(element_text(frames[0], "te_indicator").find("V1") != std::string::npos);
 
     session.clear_all_stacks();
-    REQUIRE(session.focused_stack().program.scene_extras().copyright_vars.empty());
+    REQUIRE(session.focused_stack().program.scene_extras().values.empty());
 }
 
 TEST_CASE("Session fills the licence on a song's title slide", "[session][copyright][title]")
@@ -1972,7 +1976,7 @@ TEST_CASE("A stack's frames are built once for what they show, and again when th
     CHECK(third == fresh());
     // What the extras say (the song's tokens) changes the frames too.
     auto extras = stack.scene_extras();
-    extras.copyright_vars["song-title"] = "Another title";
+    extras.values["song-title"] = "Another title";
     stack.set_scene_extras(extras);
     const auto retitled = session.scene_frames();
     CHECK(retitled == fresh());

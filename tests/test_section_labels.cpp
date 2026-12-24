@@ -1,10 +1,9 @@
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/parse/section_labels.hpp>
+#include <seventhslide/theme/show_values.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -74,9 +73,12 @@ TEST_CASE("Section tokens name the current section and the next", "[parse][secti
 
 TEST_CASE("Every section token is one a theme lists", "[parse][section][overlay]")
 {
-    for (const auto& token : k_section_tokens) {
-        INFO(token.name);
-        CHECK(std::ranges::find(seventhslide::layout::k_template_variables, token.name)
-              != std::end(seventhslide::layout::k_template_variables));
+    using seventhslide::theme::ElementContext;
+    for (const auto ctx : {ElementContext::Song, ElementContext::Titles, ElementContext::Bible}) {
+        const auto listed = seventhslide::theme::token_names(ctx, {});
+        for (const auto& token : k_section_tokens) {
+            INFO(token.name);
+            CHECK(std::ranges::count(listed, token.name) == 1);
+        }
     }
 }

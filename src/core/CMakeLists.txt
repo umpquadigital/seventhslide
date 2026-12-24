@@ -170,6 +170,7 @@ add_library(seventhslide_core STATIC
     theme/element_editor.cpp
     theme/element_properties.cpp
     theme/resolved_theme.cpp
+    theme/show_values.cpp
     theme/song_theme_pack.cpp
     theme/theme_category.cpp
     theme/theme_elements.cpp

@@ -3,8 +3,8 @@
 #include "slide_edit_session.hpp"
 
 #include <seventhslide/freeform/tokens.hpp>
-#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/parse/section_labels.hpp>
+#include <seventhslide/theme/show_values.hpp>
 
 namespace seventhslide::app {
 
@@ -90,7 +90,8 @@ int SlideFieldsSession::usage(const QString& name) const
     return freeform::count_field_usage(owner_.freeform_.document(), name.toStdString());
 }
 
-QStringList SlideFieldsSession::tokenNames(const QStringList& songbooks) const
+QStringList SlideFieldsSession::tokenNames(const QString& context,
+                                           const QStringList& songbooks) const
 {
     QStringList out;
     if (!owner_.text_theme_mode()) {
@@ -101,7 +102,8 @@ QStringList SlideFieldsSession::tokenNames(const QStringList& songbooks) const
     for (const auto& book : songbooks) {
         books.push_back(book.toStdString());
     }
-    for (const auto& name : layout::template_token_names(books)) {
+    const auto ctx = theme::element_context_from_string(context.toStdString());
+    for (const auto& name : theme::token_names(ctx, books)) {
         out.push_back(QString::fromStdString(name));
     }
     return out;

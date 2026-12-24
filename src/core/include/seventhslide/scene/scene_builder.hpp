@@ -24,21 +24,10 @@ namespace seventhslide::scene {
 /// Token values / media / transition carried beside the rebuild result.
 struct SceneExtras {
     std::string transition_key;
-    /// Token values for song text elements (``authors``, ``copyright``,
-    /// ``ccli-number``, ``ccli-license``, ``song-title``, ``key``, ...). Empty
-    /// only when no song is playing, which blanks every ``{-token}`` line.
-    ///
-    /// A song that opted out of its copyright still publishes these: the toggle
-    /// hides the elements marked ``ShowWhen::SongCopyrightOn``, so a title
-    /// design using ``{song-title}`` or ``{authors}`` for its own reasons is
-    /// left alone. See ``song_copyright``.
-    std::map<std::string, std::string> copyright_vars;
-    /// The live song's "Display copyright on output" toggle. False when nothing
-    /// or no song is playing.
-    bool song_copyright = false;
-    /// Token values for Bible reference elements. Empty when nothing biblical
-    /// is playing.
-    std::map<std::string, std::string> bible_ref_vars;
+    /// What the item playing has for its theme's tokens
+    /// (``layout::song_template_vars``, ``bible_ref_token_values``). Empty for
+    /// an item with none.
+    std::map<std::string, std::string> values;
     std::optional<SceneImageMedia> image;
     std::optional<SceneVideoMedia> video;
     std::optional<SceneWebMedia> web;
@@ -93,22 +82,6 @@ struct SceneFrameRequest {
 
 [[nodiscard]] SceneMode scene_mode_from_build_kind(build::BuildKind kind) noexcept;
 
-/**
- * Every ``{token}`` a themed text element can fill on this frame.
- *
- * Seeded empty for every built-in name, so a template line asking for something
- * the current item has not got (``{-authors}`` on a passage, ``{-songbooks}``
- * on a song with no songbook) drops that line. The section tokens
- * (``parse::k_section_tokens``) are the slide's, so they are empty here;
- * ``build_scene_frame`` fills them. A songbook's token for a book
- * the song is not in is empty too (``layout::k_songbook_variables``).
- *
- * The per-song copyright toggle is *not* expressed here: it hides whole
- * elements (``theme::ShowWhen``), so the tokens stay filled for everything else
- * on the canvas that happens to use them.
- */
-[[nodiscard]] std::map<std::string, std::string> frame_token_pool(const SceneExtras& extras);
-
 /// What a design preview says in the box of a picture element with no picture
 /// chosen, sized for ``canvas``.
 struct PictureStandIn {
@@ -147,6 +120,8 @@ using IndicatorSource = std::function<std::vector<IndicatorItem>(const freeform:
  * context paints those through the overlay, which layout consults. ``suppress_id``
  * drops one element - the theme designer paints the box it is editing itself.
  * ``conditions`` carries the live facts an element's ``show_when`` tests.
+ * ``tokens`` fills the text boxes (``layout::substitute_variables``); with
+ * none at all, they show their text as written.
  *
  * A picture element with no picture chosen paints nothing. On a design
  * preview, ``picture_stand_in`` gives the label (``stand_in_label``) that

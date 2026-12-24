@@ -1,6 +1,5 @@
 #include <seventhslide/scene/chrome_text.hpp>
 
-#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/theme_keys.hpp"
 #include "seventhslide/model/timer.hpp"
@@ -236,12 +235,6 @@ std::string format_indicator_markup(const std::vector<IndicatorItem>& items, dou
     return line.empty() ? std::string{} : model::format_inline_markup(line);
 }
 
-std::map<std::string, std::string> copyright_token_values(const model::Song& song,
-                                                          std::string_view ccli_licence)
-{
-    return layout::song_template_vars(song, ccli_licence);
-}
-
 namespace {
 
 [[nodiscard]] std::string format_bible_verses_token(const model::BiblePassage& passage)
@@ -281,9 +274,6 @@ namespace {
 std::map<std::string, std::string> bible_ref_token_values(const model::BiblePassage& passage)
 {
     std::map<std::string, std::string> vars;
-    for (const auto name : k_bible_ref_variables) {
-        vars[std::string(name)] = "";
-    }
     vars["book"] = passage.book;
     vars["chapter"] = passage.chapter > 0 ? std::to_string(passage.chapter) : "";
     vars["verse-start"] = passage.verse_start > 0 ? std::to_string(passage.verse_start) : "";

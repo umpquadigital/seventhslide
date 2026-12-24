@@ -69,13 +69,6 @@ constexpr std::array<std::string_view, 5> k_quotes{"\"", "\u201C", "\u201D", "\u
     return util::trim_view(text);
 }
 
-/// ``{token:book}`` as written in a theme: ``token`` (one of
-/// ``k_songbook_variables``) of songbook ``book``.
-[[nodiscard]] std::string songbook_token(std::string_view token, std::string_view book)
-{
-    return std::string(token) + ':' + std::string(book);
-}
-
 /// Whether ``key`` is a songbook's token (``tune:hymnal``).
 [[nodiscard]] bool is_songbook_key(std::string_view key) noexcept
 {
@@ -157,25 +150,9 @@ std::string token_key(std::string_view name)
            + util::to_lower(unquoted(util::trim_view(name.substr(colon + 1))));
 }
 
-std::vector<std::string> template_token_names(const std::vector<std::string>& songbooks)
+std::string songbook_token(std::string_view token, std::string_view book)
 {
-    std::vector<std::string> out;
-    for (const auto name : k_template_variables) {
-        out.emplace_back(name);
-        if (name != "songbooks") {
-            continue;
-        }
-        for (const auto& book : songbooks) {
-            if (book.find_first_of("{}") != std::string::npos) {
-                continue;
-            }
-            for (const auto token : k_songbook_variables) {
-                out.push_back(songbook_token(token, book));
-            }
-        }
-    }
-    out.emplace_back(k_message_token);
-    return out;
+    return std::string(token) + ':' + std::string(book);
 }
 
 double clamp_overlay_line_height(double raw) noexcept
@@ -196,13 +173,44 @@ double clamp_overlay_letter_spacing(double raw) noexcept
     return std::round(clamp_letter_spacing_px(raw) * 1000.0) / 1000.0;
 }
 
+std::string substitute_variables(
+    std::string_view text,
+    const std::map<std::string, std::string>& values)
+{
+    std::string result;
+    bool first = true;
+    for (const auto line : util::split(text, "\n")) {
+        if (line_has_required_empty_token(line, values)) {
+            continue;
+        }
+
+        // Substitute known tokens (including empty -> ""); leave unknown braces.
+        std::string out_line;
+        std::size_t pos = 0;
+        for (auto t = next_token(line, 0); t; t = next_token(line, pos)) {
+            out_line.append(line.substr(pos, t->begin - pos));
+            if (const auto value = token_value(values, t->key)) {
+                out_line += util::trim_view(*value);
+            } else {
+                out_line.append(line.substr(t->begin, t->end - t->begin));
+            }
+            pos = t->end;
+        }
+        out_line.append(line.substr(pos));
+
+        if (!first) {
+            result.push_back('\n');
+        }
+        first = false;
+        result += out_line;
+    }
+    return result;
+}
+
 std::map<std::string, std::string> song_template_vars(const model::Song& song,
                                                      std::string_view ccli_licence)
 {
     std::map<std::string, std::string> vars;
-    for (const auto name : k_template_variables) {
-        vars.try_emplace(std::string(name));
-    }
     vars["song-title"] = song.title;
     std::string books;
     for (const auto& book : song.songbooks) {
@@ -228,6 +236,7 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
     vars["copyright"] = song.copyright;
     vars["ccli-number"] = song.ccli_song_number;
     vars["ccli-license"] = std::string(ccli_licence);
+    vars["shows-copyright"] = song.show_copyright ? "yes" : "";
     return vars;
 }
 

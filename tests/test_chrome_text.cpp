@@ -7,6 +7,7 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
+#include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include <cstddef>
@@ -42,9 +43,10 @@ namespace {
         }
     }
     seventhslide::theme::ElementConditions conditions;
-    conditions.song_copyright = extras.song_copyright;
+    conditions.song_copyright = extras.values.contains("shows-copyright")
+                                && !extras.values.at("shows-copyright").empty();
     const auto objects = seventhslide::scene::build_theme_element_objects(
-        elements, 0, 1, seventhslide::scene::frame_token_pool(extras), {}, false, {},
+        elements, 0, 1, seventhslide::theme::value_pool(extras.values), {}, false, {},
         conditions);
     for (const auto& so : objects) {
         if (so.id == element_id && so.text) {
@@ -65,7 +67,7 @@ namespace {
 [[nodiscard]] std::string reference_text(const BiblePassage& passage, std::string_view text = {})
 {
     SceneExtras extras;
-    extras.bible_ref_vars = bible_ref_token_values(passage);
+    extras.values = bible_ref_token_values(passage);
     return stock_element_text(ElementContext::Bible, "te_bible_ref", extras, text);
 }
 
