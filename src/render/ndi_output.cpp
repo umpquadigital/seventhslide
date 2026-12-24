@@ -23,7 +23,7 @@
 namespace seventhslide::render {
 namespace {
 
-/// Receivers and tally are asked for about twice a second.
+/// Receivers are asked for about twice a second.
 constexpr int k_status_poll_ms = 500;
 
 /// NDI timecodes count 100 ns.
@@ -76,8 +76,6 @@ struct NdiSink::AudioPath {
 
     AudioPath(const AudioPath&) = delete;
     AudioPath& operator=(const AudioPath&) = delete;
-
-    void push(const float* frames, std::size_t count) { drift.push(frames, count); }
 
     void run()
     {
@@ -179,9 +177,6 @@ struct NdiSink::VideoPath {
                 return;
             }
             if (!next.image.isNull()) {
-                // The alpha setting as it is now. Changing it marks the sink
-                // dirty, so the next picture is drawn for the new setting.
-                const bool keyed = alpha.load();
                 // Into the buffer NDI is not reading, kept from picture to
                 // picture while the size holds. ARGB32 (not premultiplied)
                 // is NDI's BGRA.
@@ -192,7 +187,8 @@ struct NdiSink::VideoPath {
                 }
                 const bool written =
                     !buf.isNull()
-                    && write_bgra(next.image, keyed ? BgraAlpha::Straight : BgraAlpha::Opaque,
+                    && write_bgra(next.image,
+                                  next.keyable ? BgraAlpha::Straight : BgraAlpha::Opaque,
                                   buf.bits(), buf.bytesPerLine(), buf.height());
                 next.image = QImage();  // the presenter's buffer, given back at once
                 if (!written) {
@@ -201,7 +197,7 @@ struct NdiSink::VideoPath {
                     continue;
                 }
                 index = spare;
-                alphas[index] = keyed;
+                alphas[index] = next.keyable;
             }
             const QImage& buf = buffers[index];
             if (buf.isNull()) {
@@ -214,23 +210,17 @@ struct NdiSink::VideoPath {
             const util::FrameRatio rate = frame_rate.load();
             frame.frame_rate_N = rate.num;
             frame.frame_rate_D = rate.den;
-            frame.picture_aspect_ratio = 0.0F;  // 0 => square pixels, from xres/yres
-            frame.frame_format_type = ndi::k_format_progressive;
-            frame.timecode = ndi::k_timecode_synthesize;
             frame.p_data = const_cast<std::uint8_t*>(buf.constBits());
             frame.line_stride_in_bytes = static_cast<std::int32_t>(buf.bytesPerLine());
-            frame.p_metadata = nullptr;
-            frame.timestamp = 0;
             api.send_send_video_async_v2(sender, &frame);
         }
     }
 
     const ndi::Api& api;
     ndi::send_instance_t sender;
-    /// What the window's thread hands over, whether to send it keyed, and the
-    /// frame rate receivers are told.
+    /// What the window's thread hands over, and the frame rate receivers are
+    /// told.
     LatestFrame frames;
-    std::atomic<bool> alpha{false};
     std::atomic<util::FrameRatio> frame_rate{util::FrameRatio{}};
     /// The sending thread's: ping-pong for the in-flight async send. Neither
     /// is shared, so writing one never copies it.
@@ -297,13 +287,12 @@ std::uint64_t NdiSink::audio_frames_sent() const noexcept
 void NdiSink::push(const float* frames, std::size_t count)
 {
     // Only between add_sink and remove_sink, so audio_ is there.
-    audio_->push(frames, count);
+    audio_->drift.push(frames, count);
 }
 
 void NdiSink::attach_audio()
 {
-    if (audio_ || sender_ == nullptr || api_ == nullptr || !link_.wanted()
-        || api_->send_send_audio_v3 == nullptr) {
+    if (sender_ == nullptr || !link_.wanted() || api_->send_send_audio_v3 == nullptr) {
         return;
     }
     audio_ = std::make_unique<AudioPath>(*api_, sender_);
@@ -337,11 +326,7 @@ void NdiSink::set_alpha_enabled(bool on)
 
 OffscreenSink::Status NdiSink::status() const
 {
-    Status s;
-    s.receivers = connections_;
-    s.on_program = on_program_;
-    s.on_preview = on_preview_;
-    return s;
+    return {.receivers = connections_};
 }
 
 bool NdiSink::on_start(QSize size)
@@ -361,7 +346,6 @@ bool NdiSink::on_start(QSize size)
 
     ndi::send_create_t create;
     create.p_ndi_name = name_utf8_.constData();
-    create.p_groups = nullptr;
     // The sink's own timer paces the pictures; NDI's clock would pace
     // them a second time, by blocking each send.
     create.clock_video = false;
@@ -377,8 +361,6 @@ bool NdiSink::on_start(QSize size)
         return false;
     }
     connections_ = 0;
-    on_program_ = false;
-    on_preview_ = false;
     status_timer_->start();
     pictures_ = std::make_unique<VideoPath>(*api_, sender_);
     attach_audio();
@@ -392,46 +374,30 @@ void NdiSink::on_stop()
     // destroyed below.
     detach_audio();
     pictures_.reset();
-    if (api_ != nullptr && sender_ != nullptr) {
+    if (sender_ != nullptr) {
         api_->send_destroy(sender_);
     }
     sender_ = nullptr;
     api_ = nullptr;
     name_utf8_.clear();
     connections_ = -1;
-    on_program_ = false;
-    on_preview_ = false;
 }
 
 void NdiSink::deliver(const QImage& image, bool changed)
 {
-    if (pictures_ && !image.isNull()) {
-        pictures_->alpha = alpha_;
-        pictures_->frame_rate = util::frame_ratio(frame_rate());
-        pictures_->frames.put(changed ? image : QImage());
-    }
+    pictures_->frame_rate = util::frame_ratio(frame_rate());
+    // Painted over a transparent letterbox, it is sent keyed.
+    pictures_->frames.put(changed ? image : QImage(), picture_letterbox().alpha() == 0);
 }
 
 void NdiSink::poll_status()
 {
-    if (api_ == nullptr || sender_ == nullptr) {
+    if (api_->send_get_no_connections == nullptr) {
         return;
     }
-    const int connections = connections_;
-    const bool on_program = on_program_;
-    const bool on_preview = on_preview_;
-    if (api_->send_get_no_connections != nullptr) {
-        // Timeout 0: never block the GUI thread.
-        connections_ = api_->send_get_no_connections(sender_, 0);
-    }
-    if (api_->send_get_tally != nullptr) {
-        ndi::tally_t tally;
-        if (api_->send_get_tally(sender_, &tally, 0)) {
-            on_program_ = tally.on_program;
-            on_preview_ = tally.on_preview;
-        }
-    }
-    if (connections != connections_ || on_program != on_program_ || on_preview != on_preview_) {
+    // Timeout 0: never block the GUI thread.
+    const int connections = api_->send_get_no_connections(sender_, 0);
+    if (std::exchange(connections_, connections) != connections) {
         emit statusChanged();
     }
 }

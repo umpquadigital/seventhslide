@@ -61,8 +61,8 @@ namespace seventhslide::render {
  * audio streams pictures only. With video off (``set_video_enabled``) the
  * source carries the sound alone.
  *
- * Receivers and tally are polled on a timer of the sink's own, so a source
- * sending sound alone still reports them.
+ * Receivers are polled on a timer of the sink's own, so a source sending
+ * sound alone still reports them.
  */
 class NdiSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT
@@ -75,8 +75,8 @@ public:
     /// downstream switcher can key the output. Takes effect on the next frame.
     void set_alpha_enabled(bool on) override;
 
-    /// Receivers connected (-1 when the runtime cannot report it), and the
-    /// program / preview tally from a downstream switcher.
+    /// Receivers connected: -1 while not live, 0 from a runtime that cannot
+    /// say.
     [[nodiscard]] Status status() const override;
 
     void set_audio(audio::Mixer* mixer, std::string output_id, bool on) override;
@@ -99,7 +99,7 @@ protected:
     [[nodiscard]] QColor letterbox_color() const override;
 
 private:
-    /// Ask the runtime for receivers and tally; never blocks.
+    /// Ask the runtime for receivers; never blocks.
     void poll_status();
     /// Join the mixer when everything sound needs is there.
     void attach_audio();
@@ -113,8 +113,6 @@ private:
     ndi::send_instance_t sender_ = nullptr;
     bool alpha_ = false;
     int connections_ = -1;
-    bool on_program_ = false;
-    bool on_preview_ = false;
     /// Runs poll_status while live.
     QTimer* status_timer_ = nullptr;
 

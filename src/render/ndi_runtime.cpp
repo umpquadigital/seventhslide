@@ -32,7 +32,6 @@ using LibHandle = HMODULE;
 #else
 using LibHandle = void*;
 #endif
-constexpr LibHandle k_null_handle = nullptr;
 
 /// Env vars the NDI installers set, newest first.
 const char* const k_runtime_env_vars[] = {
@@ -292,10 +291,9 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
     load(api->send_destroy, "NDIlib_send_destroy");
     load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2");
 
-    // Optional: present since NDI 3, but nullptr-checked at the call sites so a
+    // Optional: present since NDI 3, but checked where it is called, so a
     // stripped build still streams video.
     load(api->send_get_no_connections, "NDIlib_send_get_no_connections");
-    load(api->send_get_tally, "NDIlib_send_get_tally");
 
     // Optional: without it the destination streams pictures only.
     load(api->send_send_audio_v3, "NDIlib_send_send_audio_v3");
@@ -326,7 +324,7 @@ void probe_locked()
     const NdiTransport transport = set_up_transport_locked();
     for (const QString& path : candidate_paths()) {
         LibHandle handle = open_library(path);
-        if (handle == k_null_handle) {
+        if (handle == nullptr) {
             continue;
         }
         ndi::Api api;
@@ -350,20 +348,14 @@ void probe_locked()
     }
 }
 
-void ensure_probed()
+/// ``field`` of the runtime, once looked for.
+template <class T>
+[[nodiscard]] T probed(T Runtime::*field)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_runtime.probed) {
         probe_locked();
     }
-}
-
-/// ``field`` of the runtime, once looked for.
-template <class T>
-[[nodiscard]] T probed(T Runtime::*field)
-{
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
     return g_runtime.*field;
 }
 
@@ -440,9 +432,8 @@ QByteArray ndi_config_sending_over(NdiTransport transport, const QByteArray& own
 
 const ndi::Api* ndi_api()
 {
-    ensure_probed();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.available ? &g_runtime.api : nullptr;
+    // A runtime once loaded stays, and its entry points with it.
+    return ndi_runtime_available() ? &g_runtime.api : nullptr;
 }
 
 QString ndi_missing_message()

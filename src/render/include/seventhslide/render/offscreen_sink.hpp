@@ -99,11 +99,8 @@ public:
     /// What the destination list shows about a running sink. A transport
     /// leaves the fields it has nothing to say about at their defaults.
     struct Status {
-        /// Receivers connected (NDI); -1 when unknown.
+        /// Receivers connected (NDI); -1 where none are counted.
         int receivers = -1;
-        /// Program / preview tally from a downstream switcher (NDI).
-        bool on_program = false;
-        bool on_preview = false;
         /// The broadcast mode a fixed-format transport opened (Blackmagic).
         QString mode_name;
         /// The transport's own keyer is on (Blackmagic).
@@ -194,7 +191,8 @@ protected:
     /// Close the transport. Must be safe to call when never started.
     virtual void on_stop() = 0;
 
-    /// Hand one rendered frame to the transport, on the GUI thread.
+    /// Hand one rendered frame to the transport, on the GUI thread: only while
+    /// live, and never a null image.
     /// ``changed`` is false on keepalive ticks where the image is byte-for-byte
     /// the one passed last time. The image is the presenter's: a sink that
     /// keeps it (to convert it on a thread of its own) makes the presenter
