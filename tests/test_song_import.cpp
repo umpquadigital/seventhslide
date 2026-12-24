@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "sparse_file_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -10,11 +11,11 @@
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,6 +30,7 @@ using seventhslide::parse::SongFormat;
 using seventhslide::parse::heading_label;
 using seventhslide::parse::read_song_bytes;
 using seventhslide::parse::read_song_file;
+namespace util = seventhslide::util;
 
 namespace {
 
@@ -61,6 +63,15 @@ std::vector<std::string> author_names(const Song& song)
         out.push_back(author.name);
     }
     return out;
+}
+
+/// An OpenLyrics song called T: ``verses`` (its <verse> elements), and what
+/// ``properties`` adds to its title.
+std::string openlyrics_song(std::string_view verses, std::string_view properties = "")
+{
+    return "<?xml version=\"1.0\"?>\n<song xmlns=\"http://openlyrics.info/namespace/2009/song\" "
+           "version=\"0.8\">\n<properties><titles><title>T</title></titles>"
+           + std::string(properties) + "</properties>\n<lyrics>" + std::string(verses) + "</lyrics>\n</song>\n";
 }
 
 }  // namespace
@@ -520,61 +531,47 @@ TEST_CASE("OpenLP's key at the start of the words fills the Key field", "[parse]
 TEST_CASE("A key at the start of the words is the song's key", "[parse][song_import]")
 {
     // OpenLyrics, the chords as OpenLP writes them.
-    const auto read_file = [](std::string_view properties, std::string_view verses, bool crlf = false) {
-        std::string xml = "<?xml version=\"1.0\"?>\n<song xmlns=\"http://openlyrics.info/namespace/2009/song\" "
-                          "version=\"0.8\">\n<properties><titles><title>T</title></titles>"
-                          + std::string(properties) + "</properties>\n<lyrics>" + std::string(verses)
-                          + "</lyrics>\n</song>\n";
-        if (crlf) {
-            std::string out;
-            for (const char c : xml) {
-                out += c == '\n' ? std::string("\r\n") : std::string(1, c);
-            }
-            xml = out;
-        }
-        return read_song_bytes("song.xml", xml);
+    const auto two_verses = [](std::string_view lines) {
+        return "<verse name=\"v1\"><lines>" + std::string(lines)
+               + "</lines></verse><verse name=\"v2\"><lines>More</lines></verse>";
     };
-    const auto read = [&](std::string_view properties, std::string_view lines, bool crlf = false) {
-        return only_song(read_file(
-            properties, "<verse name=\"v1\"><lines>" + std::string(lines)
-                            + "</lines></verse><verse name=\"v2\"><lines>More</lines></verse>",
-            crlf));
+    const auto read = [&](std::string_view lines, std::string_view properties = "") {
+        return only_song(read_song_bytes("song.xml", openlyrics_song(two_verses(lines), properties)));
     };
 
     // The same key: nothing to say.
-    const auto same = read("<key>G</key>", "<chord name=\"=G\"/> <chord name=\"G\"/>Words");
+    const auto same = read("<chord name=\"=G\"/> <chord name=\"G\"/>Words", "<key>G</key>");
     CHECK(same.song.key == "G");
     CHECK(same.song.lyrics == "---[Verse:1]---\n[G]Words\n\n---[Verse:2]---\nMore");
     CHECK(same.warnings.empty());
-    CHECK(read("<key>G major</key>", "<chord name=\"=G\"/>Words").warnings.empty());
+    CHECK(read("<chord name=\"=G\"/>Words", "<key>G major</key>").warnings.empty());
 
     // Another: the marker moves with the chords, so it is what they are in.
-    const auto other = read("<key>A</key>", "<chord name=\"=G\"/>Words");
+    const auto other = read("<chord name=\"=G\"/>Words", "<key>A</key>");
     CHECK(other.song.key == "G");
     CHECK(other.warnings == std::vector<std::string>{"Key G taken from [=G] in the words, not A"});
 
     // A line of its own goes with it; Windows line ends are no different.
-    for (const bool crlf : {false, true}) {
-        const auto alone = read("", "<chord name=\"=Bbm\"/><br/>Words", crlf);
+    const auto marker_alone = openlyrics_song(two_verses("<chord name=\"=Bbm\"/><br/>Words"));
+    for (const auto& xml : {marker_alone, util::join(util::split(marker_alone, "\n"), "\r\n")}) {
+        const auto alone = only_song(read_song_bytes("song.xml", xml));
         CHECK(alone.song.key == "Bbm");
         CHECK(alone.song.lyrics == "---[Verse:1]---\nWords\n\n---[Verse:2]---\nMore");
     }
 
     // A verse of its own goes, and leaves the order.
-    const auto verse = only_song(read_file(
-        "<verseOrder>v1 v2 v1</verseOrder>",
-        "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>"
-        "<verse name=\"v2\"><lines>More</lines></verse>"));
+    const auto verse = read("<chord name=\"=D\"/>", "<verseOrder>v1 v2 v1</verseOrder>");
     CHECK(verse.song.key == "D");
     CHECK(verse.song.lyrics == "---[Verse:2]---\nMore");
     CHECK(verse.song.verse_order == "v2");
 
     // A song with nothing else has no words.
-    const auto empty = read_file("", "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>");
+    const auto empty = read_song_bytes(
+        "song.xml", openlyrics_song("<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>"));
     CHECK(empty.error == "No lyrics found");
 
     // What names no key stays.
-    const auto odd = read("", "<chord name=\"=x\"/>Words");
+    const auto odd = read("<chord name=\"=x\"/>Words");
     CHECK(odd.song.key.empty());
     CHECK(odd.song.lyrics == "---[Verse:1]---\n[=x]Words\n\n---[Verse:2]---\nMore");
     CHECK(odd.warnings.empty());
@@ -694,32 +691,22 @@ TEST_CASE("fill_verse_order gives an order only to a song that has none", "[pars
 
 TEST_CASE("A song file that gives no verse order plays its verses as written", "[parse][song_import]")
 {
-    const auto openlyrics = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
-<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
-  <properties><titles><title>T</title></titles></properties>
-  <lyrics>
+    const auto openlyrics = only_song(read_song_bytes("T.xml", openlyrics_song(R"(
     <verse name="v1"><lines>One</lines></verse>
     <verse name="c1"><lines>Sing</lines></verse>
-    <verse name="v2"><lines>Two</lines></verse>
-  </lyrics>
-</song>)"));
+    <verse name="v2"><lines>Two</lines></verse>)")));
     CHECK(openlyrics.song.verse_order == "v1 c1 v2");
 
     // The chorus written out again, a verse in parts apart, names of no known
     // type, and a title.
-    const auto repeated = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
-<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
-  <properties><titles><title>T</title></titles></properties>
-  <lyrics>
+    const auto repeated = only_song(read_song_bytes("T.xml", openlyrics_song(R"(
     <verse name="t1"><lines>Title</lines></verse>
     <verse name="x1"><lines>Hum</lines></verse>
     <verse name="v1a"><lines>One</lines></verse>
     <verse name="c1"><lines>Sing<br/>it</lines></verse>
     <verse name="v1b"><lines>Two</lines></verse>
     <verse name="c1"><lines>Sing<br/>it</lines></verse>
-    <verse name="y1"><lines>Hush</lines></verse>
-  </lyrics>
-</song>)"));
+    <verse name="y1"><lines>Hush</lines></verse>)")));
     const auto& song = repeated.song;
     CHECK(song.verse_order == "o1 v1 c1 v2 c1 o2");
     CHECK(song.lyrics.starts_with("---[Title:1]---\nTitle\n"));
@@ -734,11 +721,8 @@ TEST_CASE("A song file that gives no verse order plays its verses as written", "
         "T", "<song><title>T</title><presentation>V1 C V1</presentation><lyrics>[C]\n Sing\n[V1]\n Words</lyrics></song>"));
     CHECK(ordered.song.verse_order == "v1 c1 v1");
 
-    const auto titled = read_song_bytes("T.xml", R"(<?xml version="1.0"?>
-<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9">
-  <properties><titles><title>T</title></titles></properties>
-  <lyrics><verse name="t1"><lines>Only a title</lines></verse></lyrics>
-</song>)");
+    const auto titled = read_song_bytes(
+        "T.xml", openlyrics_song("<verse name=\"t1\"><lines>Only a title</lines></verse>"));
     CHECK(titled.songs.empty());
     CHECK(titled.error == "No lyrics found");
 }
@@ -875,10 +859,7 @@ std::string nested(std::string_view name, int count, std::string_view inner)
 std::string openlyrics_nested_to(int depth)
 {
     // <song>, <lyrics>, <verse> and <lines> are the first four.
-    return R"(<song xmlns="http://openlyrics.info/namespace/2009/song">)"
-           R"(<properties><titles><title>T</title></titles></properties>)"
-           R"(<lyrics><verse name="v1"><lines>)"
-           + nested("b", depth - 4, "Deep") + "</lines></verse></lyrics></song>";
+    return openlyrics_song("<verse name=\"v1\"><lines>" + nested("b", depth - 4, "Deep") + "</lines></verse>");
 }
 
 }  // namespace
@@ -942,9 +923,7 @@ TEST_CASE("A file far too big for a song is not read whole", "[parse][song_impor
 {
     const seventhslide::test::TempDir tmp;
     const auto path = tmp.path / "Sunday.txt";
-    {
-        std::ofstream(path) << "Words";
-    }
+    seventhslide::test::write_file(path, "Words");
     seventhslide::test::lengthen_unstored(path, std::uint64_t{1} << 36);  // 64 GiB
     const auto file = read_song_file(path);
     CHECK(file.songs.empty());
@@ -953,17 +932,12 @@ TEST_CASE("A file far too big for a song is not read whole", "[parse][song_impor
 
 TEST_CASE("OpenLyrics verse names spelled out are read as what they say", "[parse][song_import]")
 {
-    const auto imported = only_song(read_song_bytes("T.xml", R"(<?xml version="1.0"?>
-<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
-  <properties><titles><title>T</title></titles></properties>
-  <lyrics>
+    const auto imported = only_song(read_song_bytes("T.xml", openlyrics_song(R"(
     <verse name="verse2"><lines>Two</lines></verse>
     <verse name="chorus"><lines>Refrain</lines></verse>
     <verse name="c2a"><lines>Part</lines></verse>
     <verse name="Tag"><lines>Tagged</lines></verse>
-    <verse name="Zed"><lines>Own</lines></verse>
-  </lyrics>
-</song>)"));
+    <verse name="Zed"><lines>Own</lines></verse>)")));
     CHECK(imported.song.lyrics
           == "---[Verse:2]---\nTwo\n\n---[Chorus:1]---\nRefrain\n\n---[Chorus:2]---\nPart\n\n"
              "---[Other:1]---\nTagged\n\n---[Zed]---\nOwn");
