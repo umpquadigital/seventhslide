@@ -69,6 +69,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
@@ -83,16 +84,6 @@ using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
 namespace {
-
-/// ``object.method(args...)``, as QML calls it.
-template <class... Args>
-QVariant call(QObject* object, const char* method, const Args&... args)
-{
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(object, method, Q_RETURN_ARG(QVariant, out),
-                                      Q_ARG(QVariant, QVariant(args))...));
-    return out;
-}
 
 /// ``row``'s ``role`` straight from the C++ model.
 QVariant model_value(const QAbstractItemModel* model, int row, int role)

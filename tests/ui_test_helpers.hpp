@@ -18,6 +18,7 @@
 #include <QSizeF>
 #include <QString>
 #include <QTest>
+#include <QVariant>
 #include <QWheelEvent>
 #include <QtQuickTest/quicktest.h>
 
@@ -36,6 +37,16 @@ inline QObject* qml_object(QObject* parent, const char* type)
         }
     }
     return nullptr;
+}
+
+/// ``object.method(args...)``, as QML calls it.
+template <class... Args>
+QVariant call(QObject* object, const char* method, const Args&... args)
+{
+    QVariant out;
+    REQUIRE(QMetaObject::invokeMethod(object, method, Q_RETURN_ARG(QVariant, out),
+                                      Q_ARG(QVariant, QVariant(args))...));
+    return out;
 }
 
 /// The first item on screen under ``root`` showing ``text``, found the way a

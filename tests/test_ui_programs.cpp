@@ -44,20 +44,11 @@ using Catch::Matchers::ContainsSubstring;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::SignageRepository;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
 using seventhslide::test::qml_object;
 using namespace seventhslide::test::ui;
 
 namespace {
-
-/// ``object.method(args...)``, as QML calls it.
-template <class... Args>
-QVariant call(QObject* object, const char* method, const Args&... args)
-{
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(object, method, Q_RETURN_ARG(QVariant, out),
-                                      Q_ARG(QVariant, QVariant(args))...));
-    return out;
-}
 
 /// The visible item named ``name`` under ``root``; null for none.
 QQuickItem* visible_named(QQuickItem* root, const char* name)
