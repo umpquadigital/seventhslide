@@ -45,8 +45,6 @@ struct MediaProbe {
     /// The sound's samples a second and channels; 0 when unknown.
     int sample_rate = 0;
     int channels = 0;
-
-    [[nodiscard]] bool operator==(const MediaProbe&) const = default;
 };
 
 /// A codec as people call it, from ffmpeg's name for it: ``h264`` is
