@@ -46,7 +46,7 @@ TEST_CASE("Each kind of content takes its looks from one category", "[theme][pic
     REQUIRE(theme_needs(ContentKind::Song) == ThemeNeeds{ThemeCategory::Song, ThemeCategory::Song});
     REQUIRE(theme_needs(ContentKind::Bible)
             == ThemeNeeds{ThemeCategory::Bible, ThemeCategory::Bible});
-    for (const auto media : {ContentKind::Image, ContentKind::ImageFolder, ContentKind::Video,
+    for (const auto media : {ContentKind::Image, ContentKind::Video,
                              ContentKind::Audio, ContentKind::Web, ContentKind::Live}) {
         REQUIRE(theme_needs(media) == ThemeNeeds{ThemeCategory::Media, std::nullopt});
     }

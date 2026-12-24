@@ -356,7 +356,7 @@ TEST_CASE("Session image playlist + scene extras + nav", "[session]")
     session.set_outputs({oc});
 
     session.play_media(
-        {ContentKind::ImageFolder,
+        {ContentKind::Image,
          {{"folder_name", "Slides"},
           {"images", nlohmann::json::array({"a.png", "b.png", "c.png"})}}});
     REQUIRE(session.mode() == SessionMode::Image);
@@ -403,22 +403,11 @@ TEST_CASE("Session service image item loads playlist", "[session]")
     img.item_type = "image";
     img.data = {{"filename", "solo.jpg"}};
 
-    ServiceItem folder;
-    folder.item_type = "image_folder";
-    folder.data = {{"folder_name", "Pack"},
-                   {"images", nlohmann::json::array({"x.png", "y.png"})}};
-
-    session.open_service(1, {}, {img, folder});
+    session.open_service(1, {}, {img});
     REQUIRE(session.select_service_item(0));
     REQUIRE(session.focused_stack().program.image_mode_active());
     REQUIRE(session.focused_stack().program.image_playlist().count() == 1);
     REQUIRE(session.focused_stack().program.scene_extras().image->url == "/static/images/solo.jpg");
-
-    REQUIRE(session.select_service_item(1));
-    REQUIRE(session.focused_stack().program.image_playlist().count() == 2);
-    REQUIRE(session.focused_stack().program.image_playlist().folder_name == "Pack");
-    REQUIRE(session.focused_stack().program.next_slide());
-    REQUIRE(session.focused_stack().program.image_playlist().index == 1);
 }
 
 TEST_CASE("A rundown item's own picks are the content tier, for its own category only",
@@ -1051,11 +1040,11 @@ TEST_CASE("Session output disabled_content_types leaves those layers out", "[ses
     CHECK(frames[1].mode == seventhslide::scene::SceneMode::Song);
     CHECK(frames[1].stacked_below.empty());
 
-    // An image folder is an image.
-    LiveMediaContent folder;
-    folder.kind = seventhslide::model::ContentKind::ImageFolder;
-    folder.data = {{"filename", "loop.jpg"}};
-    session.play_media(std::move(folder), main_id);
+    // An image is not a video.
+    LiveMediaContent image;
+    image.kind = seventhslide::model::ContentKind::Image;
+    image.data = {{"filename", "loop.jpg"}};
+    session.play_media(std::move(image), main_id);
     frames = session.scene_frames();
     REQUIRE(frames.size() == 2);
     CHECK(frames[0].stacked_below.size() == 1);
@@ -2160,7 +2149,7 @@ TEST_CASE("An image folder's place and a video's clock reach the frames at once"
     seventhslide::test::set_look(oc, {{"image_enabled", true}, {"video_enabled", true}});
     session.set_outputs({oc});
 
-    session.play_media({ContentKind::ImageFolder,
+    session.play_media({ContentKind::Image,
                         {{"folder_name", "Slides"},
                          {"images", nlohmann::json::array({"a.png", "b.png"})}}});
     auto& stack = session.focused_stack().program;

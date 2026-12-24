@@ -45,7 +45,6 @@ enum class BuildKind {
     case model::ContentKind::Freeform:
         return BuildKind::Freeform;
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
     case model::ContentKind::Video:
     case model::ContentKind::Audio:
     case model::ContentKind::Web:

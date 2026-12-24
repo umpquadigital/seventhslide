@@ -154,7 +154,6 @@ ListView {
             required property var itemId
             required property bool selected
             required property int displayNumber
-            required property var folderImages
             required property string mediaFile
             required property int mediaKind
             required property string stackId
@@ -178,14 +177,6 @@ ListView {
 
             width: ListView.view.width - Style.scrollGutter(ListView.view)
             readonly property bool isDivider: row.itemType === "divider"
-            readonly property bool isImageFolder: row.itemType === "image_folder"
-            readonly property var images: {
-                if (!row.isImageFolder || !row.folderImages)
-                    return []
-                return row.folderImages
-            }
-            readonly property bool folderOpen: row.isImageFolder
-                    && itemList.panel.isFolderExpanded(row.itemId)
             readonly property bool isDragging: itemList.dragActive
                     && (itemList.reorder.from === row.itemIndex
                         || (itemList.dragMoveCount > 1
@@ -219,10 +210,8 @@ ListView {
             /// none above the first row.
             readonly property int gapAbove: row.isDivider && row.itemIndex > 0 ? Style.sectionGap : 0
             readonly property int headerH: row.lineH + (row.entry ? 14 : 0)
-            readonly property int nestedH: row.folderOpen
-                    ? Math.max(0, row.images.length) * 28 : 0
             // A hidden row takes back the gap the view puts after it.
-            height: row.folded ? -itemList.spacing : row.gapAbove + row.headerH + row.nestedH
+            height: row.folded ? -itemList.spacing : row.gapAbove + row.headerH
             radius: Style.radiusSmall
             opacity: row.isDragging ? 0.4 : 1
             // A divider's band is its own (dividerBand).
@@ -309,15 +298,6 @@ ListView {
                         source: Icons.url(row.sectionShut ? "chevronRight" : "chevronDown", Style.textCaption, 2.5)
                         sourceSize: Qt.size(10, 10)
                     }
-                    Image {
-                        visible: row.isImageFolder
-                        Layout.preferredWidth: 10
-                        Layout.preferredHeight: 10
-                        Layout.rightMargin: 2
-                        source: Icons.url(row.folderOpen ? "chevronDown" : "chevronRight",
-                                          row.selected || row.uiSelected ? Style.textStrong : Style.textCaption, 2.5)
-                        sourceSize: Qt.size(10, 10)
-                    }
 
                     Text {
                         visible: !row.isDivider && row.displayNumber > 0
@@ -365,13 +345,6 @@ ListView {
                                  ? itemList.panel.session.media.arrival(row.mediaKind, row.mediaFile,
                                                                         itemList.panel.session.media.arrivalsRevision)
                                  : ({})
-                    }
-
-                    Text {
-                        visible: row.isImageFolder && row.images.length > 0
-                        text: String(row.images.length)
-                        color: row.selected ? Style.countInkSel : Style.textMuted
-                        font.pixelSize: Style.fontSmall
                     }
 
                     Image {
@@ -466,12 +439,6 @@ ListView {
                             itemList.reorder.from = -1
                             return
                         }
-                        // Chevron hit - expand/collapse instead of drag.
-                        if (row.isImageFolder && mouse.x < 28) {
-                            itemList.panel.toggleFolderExpanded(row.itemId)
-                            itemList.reorder.from = -1
-                            return
-                        }
                         itemList.currentIndex = row.itemIndex
                         itemList.reorder.press(row.itemIndex)
                     }
@@ -535,99 +502,6 @@ ListView {
                         itemList.panel.itemSelection.selectOnly(row.itemId)
                         itemList.panel.show.live.selectServiceItem(
                             row.itemIndex, !!(mouse.modifiers & Qt.ShiftModifier))
-                    }
-                }
-            }
-
-            Column {
-                id: nestedImages
-                visible: row.folderOpen
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: row.headerH
-
-                Repeater {
-                    model: row.images
-                    delegate: Rectangle {
-                        id: nested
-                        required property int index
-                        required property string modelData
-                        // Not parent.width: a row being torn down has no parent.
-                        width: nestedImages.width
-                        height: 28
-                        color: {
-                            const live = row.selected
-                                    && itemList.panel.show
-                                    && itemList.panel.show.program.imageMode
-                                    && itemList.panel.show.program.lineCursor === nested.index
-                            if (live)
-                                return nestedHover.containsMouse ? Style.lineLiveHover : Style.lineLive
-                            return nestedHover.containsMouse ? Style.chipBg : Style.thumbWell
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 28
-                            anchors.rightMargin: 8
-                            spacing: 6
-
-                            Text {
-                                text: (nested.index + 1) + "/" + row.images.length
-                                color: Style.textMuted
-                                font.pixelSize: Style.fontCaption
-                                Layout.preferredWidth: 36
-                            }
-
-                            Image {
-                                Layout.preferredWidth: 32
-                                Layout.preferredHeight: 18
-                                source: itemList.panel.session
-                                        ? itemList.panel.session.media.mediaThumbUrl(MediaKind.Image, nested.modelData,
-                                                                               itemList.panel.session.media.filesRevision)
-                                        : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                sourceSize: Qt.size(64, 36)
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: itemList.panel.session
-                                      ? (itemList.panel.session.media.mediaFileDisplayName(MediaKind.Image, nested.modelData)
-                                         || nested.modelData)
-                                      : nested.modelData
-                                color: Style.text
-                                font.pixelSize: Style.fontSmall
-                                elide: Text.ElideRight
-                            }
-
-                            ArrivalMark {
-                                Layout.maximumWidth: nestedImages.width / 2
-                                maxWidth: nestedImages.width / 2
-                                arrival: itemList.panel.session
-                                         ? itemList.panel.session.media.arrival(MediaKind.Image, nested.modelData,
-                                                                                itemList.panel.session.media.arrivalsRevision)
-                                         : ({})
-                            }
-                        }
-
-                        MouseArea {
-                            id: nestedHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onPressed: itemList.forceActiveFocus()
-                            onClicked: {
-                                itemList.panel.itemSelection.selectOnly(row.itemId)
-                            }
-                            onDoubleClicked: function (mouse) {
-                                itemList.panel.itemSelection.selectOnly(row.itemId)
-                                itemList.panel.show.live.selectServiceItemAtImage(
-                                    row.itemIndex, nested.index,
-                                    !!(mouse.modifiers & Qt.ShiftModifier))
-                            }
-                        }
                     }
                 }
             }

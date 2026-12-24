@@ -278,19 +278,16 @@ public:
     }
 
     /// ``path`` in the package as ``Media/NN <name>`` (``row`` from 1), or the
-    /// name it already has there. ``within`` puts it in a folder of its own
-    /// ("NN Notices/MM <name>").
-    std::string add(const fs::path& path, std::size_t row, std::string_view name, std::string_view within = {},
-                    std::size_t at = 0, std::size_t of = 0)
+    /// name it already has there.
+    std::string add(const fs::path& path, std::size_t row, std::string_view name)
     {
         const auto key = path.string();
         if (const auto it = by_path_.find(key); it != by_path_.end()) {
             return it->second;
         }
         const auto ext = util::to_lower(path.extension().string());
-        std::string entry = std::string(exchange::k_package_media_dir) + padded(row, rows_) + " ";
-        entry += within.empty() ? std::string(name) + ext
-                                : std::string(within) + "/" + padded(at, of) + " " + std::string(name) + ext;
+        std::string entry =
+            std::string(exchange::k_package_media_dir) + padded(row, rows_) + " " + std::string(name) + ext;
         by_path_.emplace(key, entry);
         titles_.emplace(entry, std::string(name));
         files_.push_back({entry, path});
@@ -367,7 +364,7 @@ namespace {
     case model::ContentKind::Audio: {
         const auto filename = text("filename");
         if (const auto path = loose.here(media_kind_of(row.kind), filename)) {
-            row.files = {loose.add(*path, place, title_stem(row.title, fs::path(filename).extension().string()))};
+            row.file = loose.add(*path, place, title_stem(row.title, fs::path(filename).extension().string()));
         } else {
             // The row goes all the same, without its file.
             job.notes.push_back(
@@ -385,36 +382,6 @@ namespace {
                 }
             }
         }
-        return true;
-    }
-    case model::ContentKind::ImageFolder: {
-        const auto folder_name = text("folder_name").empty() ? row.title : text("folder_name");
-        const auto folder = util::portable_file_name(folder_name, "Pictures");
-        const auto images = data.find("images");
-        const std::size_t count = images != data.end() && images->is_array() ? images->size() : 0;
-        std::size_t missing = 0;
-        for (std::size_t i = 0; i < count; ++i) {
-            const auto& v = (*images)[i];
-            const auto filename = v.is_string() ? v.get<std::string>() : std::string();
-            const auto path = loose.here(db::MediaKind::Image, filename);
-            if (!path) {
-                ++missing;
-                continue;
-            }
-            const auto title_it = job.media.picture_titles.find(filename);
-            const auto title = title_it != job.media.picture_titles.end() ? title_it->second : filename;
-            row.files.push_back(loose.add(*path, place,
-                                          title_stem(title, fs::path(filename).extension().string()),
-                                          folder, i + 1, count));
-        }
-        if (missing > 0) {
-            job.notes.push_back(ExportController::tr("%n of the %1 pictures of “%2” are not on this computer, so they are not in "
-                                    "the file.",
-                                    "", static_cast<int>(missing))
-                                    .arg(count)
-                                    .arg(row_title()));
-        }
-        row.data["folder_name"] = folder_name;
         return true;
     }
     case model::ContentKind::Web:

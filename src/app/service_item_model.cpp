@@ -83,21 +83,6 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         }
         return num;
     }
-    case FolderImagesRole: {
-        QStringList names;
-        if (item.item_type == model::k_item_type_image_folder && item.data.is_object()) {
-            const auto& images = item.data.value("images", nlohmann::json::array());
-            if (images.is_array()) {
-                names.reserve(static_cast<int>(images.size()));
-                for (const auto& v : images) {
-                    if (v.is_string()) {
-                        names.push_back(QString::fromStdString(v.get<std::string>()));
-                    }
-                }
-            }
-        }
-        return names;
-    }
     case ImageFileRole:
         if (item.item_type == model::k_item_type_image && item.data.is_object()) {
             const auto file = item.data.find("filename");
@@ -183,7 +168,6 @@ QHash<int, QByteArray> ServiceItemModel::roleNames() const
         {ItemIdRole, "itemId"},
         {SelectedRole, "selected"},
         {DisplayNumberRole, "displayNumber"},
-        {FolderImagesRole, "folderImages"},
         {ImageFileRole, "imageFile"},
         {MediaFileRole, "mediaFile"},
         {MediaKindRole, "mediaKind"},

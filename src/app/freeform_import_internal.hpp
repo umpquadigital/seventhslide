@@ -44,7 +44,6 @@ namespace seventhslide::app {
 {
     switch (kind) {
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
         return db::MediaKind::Image;
     case model::ContentKind::Video:
         return db::MediaKind::Video;

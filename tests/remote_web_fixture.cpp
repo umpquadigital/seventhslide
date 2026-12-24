@@ -191,6 +191,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         {"freeformId", lib.freeform},
         {"threeSlidesId", deck},
         {"freeformFolderId", lib.freeform_folder},
+        {"imageFolderId", lib.image_folder},
     };
 }
 

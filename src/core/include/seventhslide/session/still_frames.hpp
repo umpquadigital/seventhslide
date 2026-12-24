@@ -35,8 +35,7 @@ struct OutputStills {
 
 /**
  * ``source`` on every output in ``ctx.outputs``, in that order: a frame per
- * slide of a song, a Bible passage or a Freeform, a frame per image of an
- * image or an image folder.
+ * slide of a song, a Bible passage or a Freeform, one of an image.
  *
  * Content that shows no still picture of its own - video, audio, a web page,
  * a live source, a divider - has no frames on any output. A theme background

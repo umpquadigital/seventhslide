@@ -267,14 +267,14 @@ TEST_CASE("still_frames gives a frame per slide, per image, and none for media",
     CHECK(song[0].frames.size() == 2);
     CHECK(song[1].frames.size() == 2);
 
-    seventhslide::model::ServiceItem folder;
-    folder.item_type = seventhslide::model::k_item_type_image_folder;
-    folder.data = {{"folder_name", "Pack"}, {"images", {"a.png", "b.png", "c.png"}}};
-    const auto images = seventhslide::session::still_frames(folder, ctx);
+    seventhslide::model::ServiceItem picture;
+    picture.item_type = seventhslide::model::k_item_type_image;
+    picture.data = seventhslide::model::image_item_data("a.png", "A");
+    const auto images = seventhslide::session::still_frames(picture, ctx);
     REQUIRE(images.size() == 2);
-    REQUIRE(images[0].frames.size() == 3);
-    REQUIRE(images[0].frames[2].image.has_value());
-    CHECK(images[0].frames[2].image->url == "/static/images/c.png");
+    REQUIRE(images[0].frames.size() == 1);
+    REQUIRE(images[0].frames[0].image.has_value());
+    CHECK(images[0].frames[0].image->url == "/static/images/a.png");
 
     seventhslide::model::ServiceItem video;
     video.item_type = seventhslide::model::k_item_type_video;
@@ -300,10 +300,10 @@ TEST_CASE("first_still_frame gives the first of still_frames on one output",
     CHECK(song->slide_index == 0);
     CHECK(song->text == all[1].frames[0].text);
 
-    seventhslide::model::ServiceItem folder;
-    folder.item_type = seventhslide::model::k_item_type_image_folder;
-    folder.data = {{"folder_name", "Pack"}, {"images", {"a.png", "b.png"}}};
-    const auto image = first_still_frame(folder, ctx, "out-main");
+    seventhslide::model::ServiceItem picture;
+    picture.item_type = seventhslide::model::k_item_type_image;
+    picture.data = seventhslide::model::image_item_data("a.png", "A");
+    const auto image = first_still_frame(picture, ctx, "out-main");
     REQUIRE(image.has_value());
     REQUIRE(image->image.has_value());
     CHECK(image->image->url == "/static/images/a.png");

@@ -91,14 +91,6 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
         (void)services.add_item(sid, "image", {{"filename", "a.png"}});
         REQUIRE(referenced(media, "a.png"));
     }
-    SECTION("image folder service item lists its images under 'images'")
-    {
-        (void)services.add_item(sid, "image_folder",
-                                {{"folder_name", "F"},
-                                 {"images", nlohmann::json::array({"b.png", "a.png"})}});
-        REQUIRE(referenced(media, "a.png"));
-        REQUIRE(referenced(media, "b.png"));
-    }
     SECTION("freeform service item document: object and background")
     {
         (void)services.add_item(sid, "freeform", {{"document", doc_with_image("a.png")}});
@@ -141,7 +133,7 @@ TEST_CASE("referenced_files sees every place an image is shown", "[db][media][re
     SECTION("other filenames and malformed rows do not count")
     {
         (void)services.add_item(sid, "image", {{"filename", "other.png"}});
-        (void)services.add_item(sid, "image_folder", {{"images", "not-an-array"}});
+        (void)services.add_item(sid, "image", {{"filename", nlohmann::json::array({"a.png"})}});
         (void)services.add_item(sid, "freeform", {{"document", "not-an-object"}});
         REQUIRE_FALSE(referenced(media, "a.png"));
     }
@@ -155,9 +147,7 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     FreeformRepository freeforms(db);
     const auto sid = services.create_service("S");
     const auto image = services.add_item(sid, "image", {{"filename", "a.png"}});
-    const auto folder_item = services.add_item(
-        sid, "image_folder",
-        {{"images", nlohmann::json::array({"b.png", "images/a.png"})}});
+    const auto by_path = services.add_item(sid, "image", {{"filename", "images/a.png"}});
     const auto in_service = services.add_item(
         sid, "freeform", {{"document", doc_with_image("a.png", "/static/images/a.png")}});
     const auto other = services.add_item(sid, "image", {{"filename", "keep.png"}});
@@ -173,9 +163,8 @@ TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][med
     CHECK(media.retarget_file(MediaKind::Image, "a.png", "n.webp") == 6);
 
     CHECK(services.get_item(image)->data["filename"] == "n.webp");
-    CHECK(services.get_item(folder_item)->data["images"]
-          == nlohmann::json::array({"b.png", "images/n.webp"}));
     // The path before the leaf stays.
+    CHECK(services.get_item(by_path)->data["filename"] == "images/n.webp");
     const auto shown = services.get_item(in_service)->data["document"];
     CHECK(shown["decks"][0]["slides"][0]["objects"][0]["filename"] == "n.webp");
     CHECK(shown["decks"][0]["slides"][0]["background"]["image"] == "/static/images/n.webp");
@@ -347,9 +336,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
 
     const auto sid = facade.library()->createService(QStringLiteral("S"));
     REQUIRE(sid > 0);
-    (void)facade.service_repo()->add_item(
-        sid, "image_folder",
-        {{"folder_name", "Pack"}, {"images", nlohmann::json::array({"in-folder-item.png"})}});
+    (void)facade.service_repo()->add_item(sid, "image", {{"filename", "in-folder-item.png"}});
     seventhslide::model::FreeformItem promo{.name = "Promo",
                                             .document = doc_with_image("in-freeform.png")};
     (void)facade.freeform_repo()->create_item(promo);
@@ -373,7 +360,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     {
         REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({}, {static_cast<qint64>(folder)}).isEmpty());
         REQUIRE(media->folders(MediaKind::Image).list().empty());
-        // Used by the image-folder rundown item: kept on disk, hidden, name kept.
+        // Used by the rundown item: kept on disk, hidden, name kept.
         REQUIRE(std::filesystem::exists(root / "images" / "in-folder-item.png"));
         const auto kept = media->get_file(seventhslide::db::MediaKind::Image, "in-folder-item.png");
         REQUIRE(kept);

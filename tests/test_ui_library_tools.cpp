@@ -963,7 +963,7 @@ TEST_CASE("Several kinds of library item dropped together land in order as one c
     QStringList expected = before;
     expected.insert(1, QStringLiteral("Delta"));
     expected.insert(2, QStringLiteral("Alpha"));
-    expected.insert(3, QStringLiteral("Set"));
+    expected.insert(3, QStringLiteral("c.png"));
     expected.insert(4, QStringLiteral("b.png"));
     expected.insert(5, QStringLiteral("a.png"));
     CHECK(rundown_titles(facade) == expected);

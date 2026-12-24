@@ -18,7 +18,7 @@ using seventhslide::signage::times_refusal;
 
 TEST_CASE("Each kind of content has its pace and its starting speed", "[signage][schedule]")
 {
-    for (const auto* type : {"song", "bible", "freeform", "image_folder"}) {
+    for (const auto* type : {"song", "bible", "freeform"}) {
         CHECK(pace_of(type) == Pace::Steps);
         CHECK(default_speed_ms(type) == 8000);
     }

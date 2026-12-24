@@ -101,21 +101,6 @@ bool LiveController::selectServiceItem(int index, bool live, const QString& stac
                           [this] { changed(true); });
 }
 
-bool LiveController::selectServiceItemAtImage(int index, int image_index, bool live)
-{
-    return guarded_change(
-        *this, __func__,
-        [&] {
-            const auto landed = session_.select_service_item(index, true, land_of(live));
-            // It starts at that picture on the side it landed on, cued or live.
-            if (auto* st = landed && image_index > 0 ? session_.runtime(*landed) : nullptr) {
-                (void)st->jump_to_line(image_index);
-            }
-            return landed.has_value();
-        },
-        [this] { changed(true); });
-}
-
 bool LiveController::next_slide_on_stack(const QString& stack_id)
 {
     return guarded_change(*this, __func__,
@@ -232,7 +217,7 @@ try {
         return false;
     }
     const auto landed = session_.play_media(
-        {.kind = model::ContentKind::ImageFolder, .data = std::move(*data)}, *stack, land_of(live));
+        {.kind = model::ContentKind::Image, .data = std::move(*data)}, *stack, land_of(live));
     if (start_index > 0) {
         (void)session_.runtime(landed)->set_image_index(start_index);
     }

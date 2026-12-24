@@ -708,34 +708,6 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     REQUIRE(number(4) == 3);  // numbering continues across the divider
 }
 
-TEST_CASE("ServiceItemModel: folderImages is empty for non-folder rows", "[app][service_items]")
-{
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    facade.set_outputs({make_main()});
-
-    ServiceItem folder;
-    folder.item_type = seventhslide::model::k_item_type_image_folder;
-    folder.data = nlohmann::json{{"name", "Pack"},
-                                 {"images", nlohmann::json::array({"a.png", "b.png"})}};
-
-    std::vector<ServiceItem> items;
-    items.push_back(make_song_item("A song"));
-    items.push_back(folder);
-    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
-
-    auto* model = facade.library_show().rundown()->items();
-    REQUIRE(model->data(model->index(0), ServiceItemModel::FolderImagesRole)
-                .toStringList()
-                .isEmpty());
-
-    const QStringList names =
-        model->data(model->index(1), ServiceItemModel::FolderImagesRole).toStringList();
-    REQUIRE(names.size() == 2);
-    REQUIRE(names.at(0) == QStringLiteral("a.png"));
-    REQUIRE(names.at(1) == QStringLiteral("b.png"));
-}
-
 TEST_CASE("Service list snapshots carry every role by its QML name", "[app][services]")
 {
     seventhslide::test::ensure_qt_application();

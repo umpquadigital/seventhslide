@@ -33,7 +33,7 @@ namespace seventhslide::signage {
 
 /// What an entry's speed is, by its content.
 enum class Pace {
-    /// Song, Bible, Freeform, image folder: the time each step shows.
+    /// Song, Bible, Freeform: the time each step shows.
     Steps,
     /// Image, web page, live source: how long it shows; 0 is Until it ends.
     Hold,

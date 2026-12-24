@@ -26,7 +26,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using namespace seventhslide::test::facade;
 namespace refusal = seventhslide::app::refusal;
 
-TEST_CASE("SessionFacade image folder add + nav", "[app]")
+TEST_CASE("An image folder goes into a service as its images, one by one", "[app]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -34,41 +34,37 @@ TEST_CASE("SessionFacade image folder add + nav", "[app]")
     REQUIRE(facade.library()->createService(QStringLiteral("Img svc")) > 0);
 
     using seventhslide::db::MediaKind;
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
-    facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "b.png", "B");
+    for (const auto& [file, title] : {std::pair{"a.png", "A"}, {"b.png", "B"}, {"c.png", "C"}}) {
+        facade.media_repo()->upsert_file(MediaKind::Image, file, title);
+    }
     const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
-    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "a.png");
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "b.png");
+    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "a.png");
+    const auto empty_id = facade.media_repo()->folders(MediaKind::Image).create("Empty");
     facade.refresh_library();
-    REQUIRE(facade.media_repo()->folders(MediaKind::Image).list().size() == 1);
 
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
-    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
-    REQUIRE(facade.library_show().program()->imageMode());
-    REQUIRE(facade.library_show().program()->totalLines() == 2);
-    REQUIRE(facade.library_show().program()->lineCursor() == 0);
-    REQUIRE(facade.library_show().program()->lines()->rowCount() == 2);
-    REQUIRE(facade.library_show().program()->nextSlide());
-    REQUIRE(facade.library_show().program()->lineCursor() == 1);
-    REQUIRE(facade.library_show().program()->jumpToLine(0));
-    REQUIRE(facade.library_show().program()->lineCursor() == 0);
-
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(add_image(*rundown, QStringLiteral("c.png")));
+    REQUIRE(add_image_folder(*rundown, static_cast<qint64>(folder_id), 0));
+    // In the folder's order, where the folder was dropped, each a plain image.
+    const auto& rows = facade.library_show().session().service_items();
+    REQUIRE(rows.size() == 3);
+    std::vector<std::string> titles;
+    for (const auto& row : rows) {
+        CHECK(row.kind() == seventhslide::model::ContentKind::Image);
+        titles.push_back(row.title());
+    }
+    CHECK(titles == std::vector<std::string>{"B", "A", "C"});
+    REQUIRE(facade.library_show().live()->selectServiceItem(1));
+    CHECK(facade.library_show().program()->totalLines() == 1);
     const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());
     REQUIRE(frames[0].image.has_value());
-    REQUIRE(frames[0].image->url == "/static/images/a.png");
+    CHECK(frames[0].image->url == "/static/images/a.png");
 
-    const auto folder_images =
-        facade.library_show().rundown()->items()
-            ->data(facade.library_show().rundown()->items()->index(0),
-                   seventhslide::app::ServiceItemModel::FolderImagesRole)
-            .toStringList();
-    REQUIRE(folder_images.size() == 2);
-    REQUIRE(folder_images[0] == QStringLiteral("a.png"));
-
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1));
-    REQUIRE(facade.library_show().program()->lineCursor() == 1);
+    // A folder with nothing in it adds nothing.
+    CHECK_FALSE(add_image_folder(*rundown, static_cast<qint64>(empty_id)));
+    CHECK(rundown->items()->rowCount() == 3);
 }
 
 TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
@@ -88,8 +84,13 @@ TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
     REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id), 1));
     REQUIRE(facade.library_show().program()->imageMode());
     REQUIRE(facade.library_show().program()->totalLines() == 2);
+    REQUIRE(facade.library_show().program()->lines()->rowCount() == 2);
     REQUIRE(facade.library_show().program()->lineCursor() == 1);
     REQUIRE(facade.library_show().live()->mode() == QStringLiteral("image"));
+    REQUIRE(facade.library_show().program()->jumpToLine(0));
+    CHECK(facade.library_show().program()->lineCursor() == 0);
+    REQUIRE(facade.library_show().program()->nextSlide());
+    CHECK(facade.library_show().program()->lineCursor() == 1);
 }
 
 TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
@@ -1008,8 +1009,6 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "a.png");
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "b.png");
     facade.refresh_library();
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(pack)));
 
     using seventhslide::app::FileArrival;
     auto* media = facade.media();
@@ -1022,7 +1021,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     CHECK(facade.library_show().liveArrivals().isEmpty());
 
     // Live, showing the first picture: the next is still coming.
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(pack)));
     REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().liveArrivals().isEmpty(); }, 2000));
     REQUIRE(facade.library_show().liveArrivals().size() == 1);
     auto b = facade.library_show().liveArrivals().front().toMap();

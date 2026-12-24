@@ -1428,11 +1428,6 @@ try {
         } else if (kind == model::ContentKind::Image || kind == model::ContentKind::Video
                    || kind == model::ContentKind::Audio) {
             add(media_kind_of(kind), item.data.value("filename", nlohmann::json()));
-        } else if (kind == model::ContentKind::ImageFolder && item.data.contains("images")
-                   && item.data["images"].is_array()) {
-            for (const auto& name : item.data["images"]) {
-                add(db::MediaKind::Image, name);
-            }
         }
     }
     if (const auto coming = still_coming(media_, sync_paths, &job->fonts, job->media.media_root); !coming.isEmpty()) {

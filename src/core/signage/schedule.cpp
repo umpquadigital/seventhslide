@@ -35,7 +35,6 @@ std::optional<Pace> pace_of(std::string_view item_type)
     case model::ContentKind::Song:
     case model::ContentKind::Bible:
     case model::ContentKind::Freeform:
-    case model::ContentKind::ImageFolder:
         return Pace::Steps;
     case model::ContentKind::Image:
     case model::ContentKind::Web:

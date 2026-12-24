@@ -29,8 +29,7 @@
 namespace seventhslide::session {
 
 /// Operator-facing play context. Derived from ContentKind: a rundown row
-/// reports Service, and an image folder reports Image. Not a second content
-/// vocabulary.
+/// reports Service. Not a second content vocabulary.
 enum class SessionMode {
     Song,
     Bible,
@@ -62,7 +61,6 @@ enum class SessionMode {
     case model::ContentKind::Audio:
         return SessionMode::Audio;
     case model::ContentKind::Image:
-    case model::ContentKind::ImageFolder:
         return SessionMode::Image;
     case model::ContentKind::Web:
         return SessionMode::Web;
@@ -102,6 +100,7 @@ struct LiveMediaContent {
     nlohmann::json data = nlohmann::json::object();
 };
 
+/// The images a stack steps through: a library folder's, or one alone.
 struct ImagePlaylist {
     std::string folder_name;
     std::vector<std::string> images;

@@ -189,7 +189,6 @@ constexpr WireField k_service_item_fields[] = {
     {"itemId", ServiceItemModel::ItemIdRole},
     {"selected", ServiceItemModel::SelectedRole},
     {"displayNumber", ServiceItemModel::DisplayNumberRole},
-    {"folderImages", ServiceItemModel::FolderImagesRole},
     {"imageFile", ServiceItemModel::ImageFileRole},
     {"stackId", ServiceItemModel::StackIdRole},
     {"stackIcon", ServiceItemModel::StackIconRole},
@@ -739,10 +738,6 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::SelectServiceItem:
         return from_bool(live->selectServiceItem(arg_int(a, "index")),
                          refusal::service_item_gone());
-    case Command::SelectServiceItemAtImage:
-        return from_bool(
-            live->selectServiceItemAtImage(arg_int(a, "index"), arg_int(a, "imageIndex")),
-            refusal::service_item_gone());
 
     // Library: play only, never change
     case Command::PlaySong:

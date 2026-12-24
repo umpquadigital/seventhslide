@@ -481,8 +481,8 @@ TEST_CASE("A library add of every kind lands in order as one change", "[app][run
     CHECK(changed.count() == 1);
     const auto& rows = facade.library_show().session().service_items();
     const std::vector<std::string> added{"song", "bible", "bible", "freeform", "freeform", "image",
-                                         "image_folder", "video", "video", "audio", "audio", "web",
-                                         "web", "live"};
+                                         "image", "image", "video", "video", "audio", "audio",
+                                         "web", "web", "live"};
     REQUIRE(rows.size() == before + added.size());
     std::vector<std::string> types;
     for (std::size_t i = 1; i <= added.size(); ++i) {

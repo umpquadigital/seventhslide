@@ -309,7 +309,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
         keys.insert(key);
     }
     const std::set<std::string> wire{"title",        "itemType",     "itemId",    "selected",
-                                     "displayNumber", "folderImages", "imageFile", "stackId",
+                                     "displayNumber", "imageFile",    "stackId",
                                      "stackIcon",    "alsoPlayIds",  "alsoPlayWith", "cued"};
     REQUIRE(keys == wire);
     REQUIRE(items[0]["title"] == "Test Song");

@@ -81,12 +81,11 @@ QQuickItem* shown_one(QQuickWindow* window, const char* name)
     return found.front();
 }
 
-/// A library whose service holds one folder of forty images.
-void build_images(SessionFacade& facade)
+/// A library with one folder of forty images: the folder's id.
+qint64 build_images(SessionFacade& facade)
 {
     using seventhslide::db::MediaKind;
     REQUIRE(facade.open_memory_database());
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Pack");
     for (int i = 0; i < 40; ++i) {
         const std::string file = "image-" + std::to_string(i) + ".png";
@@ -94,7 +93,7 @@ void build_images(SessionFacade& facade)
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
     }
     facade.refresh_library();
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder)));
+    return static_cast<qint64>(folder);
 }
 
 /// Where the top of image ``index``'s thumb stands below ``gallery``'s; none
@@ -148,7 +147,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
-    build_images(facade);
+    const auto folder = build_images(facade);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     window->requestActivate();
@@ -157,7 +156,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
 
     // Nothing live: no gallery to size.
     CHECK(shown_named(window->contentItem(), QStringLiteral("gallerySize")).empty());
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 20, /*live=*/true));
+    REQUIRE(facade.library_show().live()->playImageFolder(folder, 20, /*live=*/true));
 
     REQUIRE(wait_until([&] {
         return !shown_named(window->contentItem(), QStringLiteral("thumbEdge")).empty();
@@ -360,10 +359,10 @@ TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
-    build_images(facade);
+    const auto folder = build_images(facade);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 0, /*live=*/true));
+    REQUIRE(facade.library_show().live()->playImageFolder(folder, 0, /*live=*/true));
     REQUIRE(wait_until([&] {
         return shown_named(window->contentItem(), QStringLiteral("thumbEdge")).size() > 1;
     }));
@@ -414,12 +413,10 @@ TEST_CASE("A gallery's pictures keep the thumbs' rounded corners", "[ui][gallery
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder)));
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     REQUIRE(QTest::qWaitForWindowExposed(window));
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 0, /*live=*/true));
+    REQUIRE(facade.library_show().live()->playImageFolder(folder, 0, /*live=*/true));
 
     // Every thumb's picture in.
     const auto pictures = [&] { return thumb_pictures(window->contentItem()); };

@@ -230,8 +230,8 @@ public:
     /// Asked after each import that placed files; an empty one asks nothing.
     void set_import_note(ImportNote note) { importer_.set_note(std::move(note)); }
 
-    /// The data an image-folder live item or rundown row carries: the folder's
-    /// name and its images in order. Nullopt when there is no such folder,
+    /// The data an image folder played as a gallery carries: the folder's name
+    /// and its images in order. Nullopt when there is no such folder,
     /// or no library.
     [[nodiscard]] std::optional<nlohmann::json> image_folder_data(std::int64_t folder_id) const;
     /// The listing of ``kind``'s folders, read again (a folder made elsewhere).

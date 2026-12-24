@@ -89,9 +89,6 @@ TEST_CASE("output_enables_type leaves out what is listed, by the type it plays a
     REQUIRE(output_enables_type({}, "video"));
     REQUIRE(output_enables_type({"song"}, "video"));
     REQUIRE_FALSE(output_enables_type({"video"}, "video"));
-    // An image folder plays as an image.
-    REQUIRE_FALSE(output_enables_type({"image"}, "image_folder"));
-    REQUIRE(output_enables_type({"video"}, "image_folder"));
     // Nothing is left out for having no content.
     REQUIRE(output_enables_type({"song"}, "empty"));
     REQUIRE(output_enables_type({"song"}, ""));
@@ -313,9 +310,6 @@ TEST_CASE("StackTypeDefaults::for_type reaches every slot", "[model][stacks]")
     REQUIRE(c.for_type("audio") == "f");
     REQUIRE(c.for_type("web") == "g");
     REQUIRE(c.for_type("live") == "h");
-
-    // Synonyms route to the same slot as their canonical type.
-    REQUIRE(c.for_type("image_folder") == "d");
 
     // Anything unrecognised lands on the song slot rather than dangling.
     REQUIRE(c.for_type("") == "a");

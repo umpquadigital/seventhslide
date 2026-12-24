@@ -36,8 +36,6 @@ public:
         SelectedRole,
         /// 1-based ordinal among non-divider items; 0 for dividers.
         DisplayNumberRole,
-        /// Filenames snapshot for ``image_folder`` items (empty otherwise).
-        FolderImagesRole,
         /// An ``image`` item's file in the library (empty otherwise): its
         /// title is the image's, the file named for good on import.
         ImageFileRole,

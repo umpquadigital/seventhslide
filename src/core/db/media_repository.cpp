@@ -37,29 +37,6 @@ namespace {
     return f;
 }
 
-/// ``fn(path)`` for every library image a service item of ``type`` shows, in
-/// its ``data``: an image item's file or an image folder's list (a Freeform
-/// copy's document is walked with the library's, freeform_documents). ``path``
-/// is the JSON string node, so a caller may read it or point it at another
-/// file. A malformed row is walked as far as it goes.
-template <class Json, class Fn>
-void visit_item_images(const QString& type, Json& data, Fn&& fn)
-{
-    if (type == QLatin1String("image")) {
-        if (auto* file = json::member(data, "filename"); file != nullptr && file->is_string()) {
-            fn(*file);
-        }
-    } else if (type == QLatin1String("image_folder")) {
-        if (auto* list = json::member(data, "images"); list != nullptr && list->is_array()) {
-            for (auto& el : *list) {
-                if (el.is_string()) {
-                    fn(el);
-                }
-            }
-        }
-    }
-}
-
 /// ``fn(path)`` for every library file of ``kind`` a Freeform document names.
 template <class Json, class Fn>
 void visit_document_files(Json& doc, canvas::MediaRefKind kind, Fn&& fn)
@@ -71,6 +48,21 @@ void visit_document_files(Json& doc, canvas::MediaRefKind kind, Fn&& fn)
     });
 }
 
+/// What a Freeform document calls ``kind``'s files; none for audio, which it
+/// does not name.
+[[nodiscard]] std::optional<canvas::MediaRefKind> document_ref_kind(MediaKind kind)
+{
+    switch (kind) {
+    case MediaKind::Image:
+        return canvas::MediaRefKind::Picture;
+    case MediaKind::Video:
+        return canvas::MediaRefKind::Video;
+    case MediaKind::Audio:
+        break;
+    }
+    return std::nullopt;
+}
+
 /// ``path`` with its leaf ``old_name`` swapped for ``new_name``, any folder
 /// before it kept. False, and ``path`` untouched, when its leaf is another.
 bool retarget_leaf(std::string& path, std::string_view old_name, std::string_view new_name)
@@ -80,19 +72,6 @@ bool retarget_leaf(std::string& path, std::string_view old_name, std::string_vie
     }
     path = path.substr(0, path.size() - old_name.size()) + std::string(new_name);
     return true;
-}
-
-/// Every image ``visit`` walks that is ``old_name``, retargeted. True when
-/// one changed.
-template <class Visit>
-[[nodiscard]] bool retarget_images(Visit&& visit, std::string_view old_name,
-                                   std::string_view new_name)
-{
-    bool changed = false;
-    visit([&](nlohmann::json& path) {
-        changed = retarget_leaf(path.get_ref<std::string&>(), old_name, new_name) || changed;
-    });
-    return changed;
 }
 
 }  // namespace
@@ -254,51 +233,30 @@ std::vector<std::string> MediaRepository::unlist_files(
 
 namespace {
 
-/// The item_type of the items that play ``kind``'s files.
-[[nodiscard]] QString playback_item_type(MediaKind kind)
+/// The item_type of the items that show or play ``kind``'s files.
+[[nodiscard]] QString item_type_of(MediaKind kind)
 {
     switch (kind) {
+    case MediaKind::Image:
+        return QString::fromUtf8(model::k_item_type_image);
     case MediaKind::Video:
         return QString::fromUtf8(model::k_item_type_video);
     case MediaKind::Audio:
         return QString::fromUtf8(model::k_item_type_audio);
-    case MediaKind::Image:
-        break;
     }
-    throw std::invalid_argument("images are not played by filename alone");
+    throw std::invalid_argument("not a media kind");
 }
 
-/// Calls ``visit(name)`` for every image something shows, as it names it (a
-/// name, or a path or URL ending in it).
+/// Calls ``visit(name)`` for every ``kind`` file something shows or plays, as
+/// it names it (a name, or a path or URL ending in it). Rows whose data
+/// carries no string ``filename`` are skipped.
 template <typename Visit>
-void visit_image_refs(Database& db, Visit&& visit)
+void visit_refs(Database& db, MediaKind kind, Visit&& visit)
 {
-    const auto note = [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); };
     // Service rows and program entries keep their filenames in the data JSON.
     for (const auto table : k_item_data_tables) {
-        auto items = exec(db,
-                          in_table(table, "SELECT item_type, data FROM %1 "
-                                          "WHERE item_type IN ('image', 'image_folder')"),
-                          {}, "read image refs");
-        while (items.next()) {
-            const auto type = items.value(0).toString();
-            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-            visit_item_images(type, data, note);
-        }
-    }
-    for_each_freeform_document(db, [&](const nlohmann::json& doc) {
-        visit_document_files(doc, canvas::MediaRefKind::Picture, note);
-    });
-}
-
-/// Calls ``visit(name)`` for every ``kind`` (Video or Audio) file something
-/// plays. Rows whose data carries no string ``filename`` are skipped.
-template <typename Visit>
-void visit_playback_refs(Database& db, MediaKind kind, Visit&& visit)
-{
-    for (const auto table : k_item_data_tables) {
         auto q = exec(db, in_table(table, "SELECT data FROM %1 WHERE item_type = ?"),
-                      {playback_item_type(kind)}, "read playback refs");
+                      {item_type_of(kind)}, "read media refs");
         while (q.next()) {
             const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
             const auto it = data.find("filename");
@@ -307,15 +265,14 @@ void visit_playback_refs(Database& db, MediaKind kind, Visit&& visit)
             }
         }
     }
-    if (kind != MediaKind::Video) {
-        return;
-    }
-    // A Freeform slide's video objects play their files too: in the
+    // A Freeform document's pictures, or its video objects' files: in the
     // library's items and the services' and programs' copies of them.
-    for_each_freeform_document(db, [&](const nlohmann::json& doc) {
-        visit_document_files(doc, canvas::MediaRefKind::Video,
-                             [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); });
-    });
+    if (const auto ref = document_ref_kind(kind)) {
+        for_each_freeform_document(db, [&](const nlohmann::json& doc) {
+            visit_document_files(doc, *ref,
+                                 [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); });
+        });
+    }
 }
 
 }  // namespace
@@ -334,11 +291,7 @@ std::unordered_set<std::string> MediaRepository::referenced_files(
             referenced.emplace(name);
         }
     };
-    if (kind == MediaKind::Image) {
-        visit_image_refs(db_, note);
-    } else {
-        visit_playback_refs(db_, kind, note);
-    }
+    visit_refs(db_, kind, note);
     return referenced;
 }
 
@@ -505,30 +458,14 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
                                std::string_view old_name, std::string_view new_name)
 {
     std::vector<std::pair<qint64, nlohmann::json>> rewrites;
-    if (kind == MediaKind::Image) {
-        auto items = exec(db,
-                          in_table(table, "SELECT id, item_type, data FROM %1 "
-                                          "WHERE item_type IN ('image', 'image_folder')"),
-                          {}, "read image refs to retarget");
-        while (items.next()) {
-            const auto type = items.value(1).toString();
-            auto data = parse_json_text(items.value(2).toString(), nlohmann::json::object());
-            const bool hit = retarget_images(
-                [&](auto&& fn) { visit_item_images(type, data, fn); }, old_name, new_name);
-            if (hit) {
-                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-            }
-        }
-    } else {
-        auto items = exec(db, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
-                          {playback_item_type(kind)}, "read playback refs to retarget");
-        while (items.next()) {
-            auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-            auto* file = json::member(data, "filename");
-            if (file != nullptr && file->is_string()
-                && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
-                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-            }
+    auto items = exec(db, in_table(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
+                      {item_type_of(kind)}, "read media refs to retarget");
+    while (items.next()) {
+        auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
+        auto* file = json::member(data, "filename");
+        if (file != nullptr && file->is_string()
+            && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
+            rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
         }
     }
     write_rows(db, in_table(table, "UPDATE %1 SET data = ? WHERE id = ?"), rewrites, "retarget an item");
@@ -566,14 +503,15 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
         changed += retarget_item_rows(db_, table, kind, old_name, new_name);
     }
 
-    if (kind != MediaKind::Audio) {
-        // A Freeform document's pictures, or its video objects' files: the
-        // library's items and every copy of one.
-        const auto ref = kind == MediaKind::Image ? canvas::MediaRefKind::Picture
-                                                  : canvas::MediaRefKind::Video;
+    // A Freeform document's pictures, or its video objects' files: the
+    // library's items and every copy of one.
+    if (const auto ref = document_ref_kind(kind)) {
         changed += edit_freeform_documents(db_, [&](nlohmann::json& doc) {
-            return retarget_images([&](auto&& fn) { visit_document_files(doc, ref, fn); }, old_name,
-                                   new_name);
+            bool hit = false;
+            visit_document_files(doc, *ref, [&](nlohmann::json& path) {
+                hit = retarget_leaf(path.get_ref<std::string&>(), old_name, new_name) || hit;
+            });
+            return hit;
         });
     }
     tx.commit();

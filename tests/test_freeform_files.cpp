@@ -195,16 +195,16 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     song.stack_name = "Lyrics";
     song.also_play = {2};
     auto video = row(ContentKind::Video, "Welcome loop");
-    video.files = {"Media/02 Welcome loop.mp4"};
+    video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
-    auto folder = row(ContentKind::ImageFolder, "Notices");
-    folder.files = {"Media/03 Notices/01 a.jpg", "Media/03 Notices/02 b.jpg"};
+    auto picture = row(ContentKind::Image, "Bake sale");
+    picture.file = "Media/03 Bake sale.jpg";
     auto web = row(ContentKind::Web, "Giving");
     web.data = {{"name", "Giving"}, {"url", "https://example.org/give"}, {"width", 1920}, {"height", 1080}, {"zoom", 1.0}};
     auto live = row(ContentKind::Live, "Stream");
     live.data = {{"kind", "stream"}, {"name", "Stream"}, {"url", "srt://host:9000?passphrase=secret"}};
     auto divider = row(ContentKind::Divider, "Sermon");
-    r.rows = {song, video, folder, web, live, divider};
+    r.rows = {song, video, picture, web, live, divider};
 
     std::string refusal;
     const auto back = ex::read_rundown(ex::to_json(r), m.items, refusal);
@@ -222,9 +222,11 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     j = ex::to_json(r);
     j["rows"][0]["also_play"] = {99};
     CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
-    j = ex::to_json(r);
-    j["rows"][0]["kind"] = "nothing";
-    CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
+    for (const char* kind : {"nothing", "image_folder"}) {
+        j = ex::to_json(r);
+        j["rows"][0]["kind"] = kind;
+        CHECK_FALSE(ex::read_rundown(j, m.items, refusal));
+    }
 }
 
 TEST_CASE("A deck goes only to an output of exactly its shape", "[freeform-files]")
@@ -438,7 +440,7 @@ TEST_CASE("A package opens to its bundle, its rundown and its loose files", "[fr
     ex::RundownRow video;
     video.kind = ContentKind::Video;
     video.title = "Loop";
-    video.files = {"Media/02 Loop.mp4"};
+    video.file = "Media/02 Loop.mp4";
     rundown.rows = {song, video};
     source.rundown = rundown;
     REQUIRE(ex::write_bundle(source, tmp.path / "Sunday.ssfb", {}).ok);
@@ -627,17 +629,17 @@ TEST_CASE("A rundown row keeps only what its kind holds, of the types it holds",
     ex::RundownRow video;
     video.kind = ContentKind::Video;
     video.title = "Loop";
-    video.files = {"Media/01 Loop.mp4"};
-    ex::RundownRow folder;
-    folder.kind = ContentKind::ImageFolder;
-    folder.title = "Notices";
+    video.file = "Media/01 Loop.mp4";
+    ex::RundownRow picture;
+    picture.kind = ContentKind::Image;
+    picture.title = "Notices";
     ex::Rundown r;
     r.name = "S";
-    r.rows = {video, folder};
+    r.rows = {video, picture};
     auto j = ex::to_json(r);
     j["rows"][0]["data"] = {{"loop", "yes"}, {"autoplay", false}, {"filename", "../../x"}};
     j["rows"][0]["also_play"] = {0, 1, 1};
-    j["rows"][1]["data"] = {{"folder_name", 5}};
+    j["rows"][1]["data"] = {{"filename", "../../x"}};
     std::string refusal;
     const auto back = ex::read_rundown(j, m.items, refusal);
     REQUIRE(back);

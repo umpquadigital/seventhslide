@@ -408,17 +408,13 @@ QVariantMap FreeformImportController::summary() const
                                         .arg(q(source.name)));
                 }
             }
-            bool all_here = true;
-            for (const auto& name : row.files) {
-                const auto* e = read_->package ? read_->package->find(name) : nullptr;
+            if (kind_of(row.kind)) {
+                const auto* e = read_->package ? read_->package->find(row.file) : nullptr;
                 if (e == nullptr) {
-                    all_here = false;
-                } else if (said.insert("size:" + name).second) {
+                    ++without_files;
+                } else if (said.insert("size:" + row.file).second) {
                     loose_bytes += e->size;
                 }
-            }
-            if (!all_here || (kind_of(row.kind) && row.files.empty())) {
-                ++without_files;
             }
         }
         if (without_files > 0) {
@@ -571,20 +567,18 @@ try {
             if (!kind) {
                 continue;
             }
-            for (const auto& name : row.files) {
-                const auto* e = read_->package->find(name);
-                if (e == nullptr || !loose.insert(name).second) {
-                    continue;
-                }
-                const auto leaf = fs::path(name).filename().string();
-                if (!db::is_media_filename(*kind, leaf)) {
-                    plan->notes.push_back(
-                        tr("“%1” is not a kind of file the library takes, so it is left out.").arg(q(leaf)));
-                } else if (e->size > db::max_import_bytes(*kind)) {
-                    plan->notes.push_back(tr("“%1” is larger than the library takes, so it is left out.").arg(q(leaf)));
-                } else {
-                    plan->needs.push_back({name, true, *kind, loose_title(name), e->size});
-                }
+            const auto* e = read_->package->find(row.file);
+            if (e == nullptr || !loose.insert(row.file).second) {
+                continue;
+            }
+            const auto leaf = fs::path(row.file).filename().string();
+            if (!db::is_media_filename(*kind, leaf)) {
+                plan->notes.push_back(
+                    tr("“%1” is not a kind of file the library takes, so it is left out.").arg(q(leaf)));
+            } else if (e->size > db::max_import_bytes(*kind)) {
+                plan->notes.push_back(tr("“%1” is larger than the library takes, so it is left out.").arg(q(leaf)));
+            } else {
+                plan->needs.push_back({row.file, true, *kind, loose_title(row.file), e->size});
             }
         }
     }

@@ -135,8 +135,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
     REQUIRE(facade.library_show().program()->totalLines() == 3);
 
     OperatorUi ui(facade);
@@ -1089,7 +1088,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
     const auto main = facade.library_show().stacks()->focusedStackId();
 
     OperatorUi ui(facade);
@@ -1141,7 +1139,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(take->isEnabled());
 
     // Cued: the Preview has it, the outputs not.
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
     QTest::qWait(20);
     CHECK(facade.library_show().preview()->totalLines() == 3);
     CHECK_FALSE(facade.library_show().program()->occupied());
@@ -1175,7 +1173,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Transition's ▾ (its right edge): a Fade's length, kept on this
     // computer, and a take by the Fade, what was live going back to the
     // Preview where it was.
-    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id)));
     QTest::qWait(20);
     const int was_live = facade.library_show().program()->lineCursor();
     REQUIRE(was_live > 0);
@@ -1469,6 +1467,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     using seventhslide::db::MediaKind;
     // Two folders of forty pictures each: more rows than a well shows.
+    std::vector<qint64> folders;
     for (const char* folder : {"First", "Second"}) {
         const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create(folder);
         for (int i = 0; i < 40; ++i) {
@@ -1477,7 +1476,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
             (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
         }
         facade.refresh_library();
-        REQUIRE(add_image_folder(*facade.library_show().rundown(), static_cast<qint64>(folder_id)));
+        folders.push_back(static_cast<qint64>(folder_id));
     }
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
@@ -1499,8 +1498,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(QTest::qWaitFor([&] { return program_well->height() > 100; }));
 
     // The first folder live far into it, the second cued not so far.
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 34, /*live=*/true));
-    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(1, 9));
+    REQUIRE(facade.library_show().live()->playImageFolder(folders[0], 34, /*live=*/true));
+    REQUIRE(facade.library_show().live()->playImageFolder(folders[1], 9));
     QTest::qWait(50);
     REQUIRE(live_thumbs->isVisible());
     REQUIRE(cued_thumbs->isVisible());

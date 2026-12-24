@@ -31,15 +31,6 @@ EntryNeeds needs_of(std::string_view item_type, const nlohmann::json& data)
     case model::ContentKind::Image:
         note(needs, model::k_images_subdir, json::str_or(data, "filename"));
         break;
-    case model::ContentKind::ImageFolder:
-        if (const auto* images = json::member(data, "images"); images != nullptr && images->is_array()) {
-            for (const auto& image : *images) {
-                if (image.is_string()) {
-                    note(needs, model::k_images_subdir, image.get<std::string>());
-                }
-            }
-        }
-        break;
     case model::ContentKind::Video:
         note(needs, model::k_videos_subdir, json::str_or(data, "filename"));
         break;

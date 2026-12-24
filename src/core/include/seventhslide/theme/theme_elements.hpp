@@ -45,10 +45,9 @@ inline constexpr std::string_view k_default_bible_ref_template =
 /// elements and settings, and nothing set in one reaches another. Each
 /// context belongs to one kind of text theme (theme_kind.hpp): Song and
 /// Titles to song themes, Bible to Bible themes, the rest to media themes.
-/// An image folder plays as Image. Titles is the design of a song's title
-/// slides, which are Song slides for everything but their elements. Audio is
-/// not a context: it paints nothing, and its fades are each output's own
-/// (``model::AudioFades``).
+/// Titles is the design of a song's title slides, which are Song slides for
+/// everything but their elements. Audio is not a context: it paints nothing,
+/// and its fades are each output's own (``model::AudioFades``).
 /// ``bg`` and ``behavior`` are not contexts: the first is the background
 /// theme, the second the song design with its layout controls in front.
 enum class ElementContext {

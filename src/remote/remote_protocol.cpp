@@ -108,11 +108,8 @@ std::vector<CommandSpec> build_table()
         {C::OpenService, "openService", {{"serviceId", ArgType::Id, true}}, k_everything},
         {C::CloseService, "closeService", {}, k_everything},
         // A row by its place in the service section's items, from 0, dividers
-        // counted; an image folder's from the picture at imageIndex.
+        // counted.
         {C::SelectServiceItem, "selectServiceItem", {{"index", ArgType::Int, true}}, k_everything},
-        {C::SelectServiceItemAtImage, "selectServiceItemAtImage",
-         {{"index", ArgType::Int, true}, {"imageIndex", ArgType::Int, true}},
-         k_everything},
 
         // ---- library: play only, never mutate ----
         {C::PlaySong, "playSong", {{"songId", ArgType::Id, true}}, k_live},

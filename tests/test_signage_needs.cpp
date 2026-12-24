@@ -41,8 +41,6 @@ TEST_CASE("A single file's item needs its file", "[signage][needs]")
           == std::set<std::string>{"videos/v.mp4"});
     CHECK(needs_of(model::k_item_type_audio, {{"filename", "s.mp3"}}).files
           == std::set<std::string>{"audio/s.mp3"});
-    CHECK(needs_of(model::k_item_type_image_folder, {{"images", {"a.png", "b.png"}}}).files
-          == std::set<std::string>{"images/a.png", "images/b.png"});
     CHECK(needs_of(model::k_item_type_web, {{"url", "https://example.com/"}}).files.empty());
 }
 

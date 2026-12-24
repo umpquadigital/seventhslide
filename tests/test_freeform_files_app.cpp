@@ -457,8 +457,8 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     (void)services->add_item(service_id, model::k_item_type_live, model::live_item_data(stream));
     const auto video_row = services->add_item(service_id, model::k_item_type_video,
                                               model::playback_item_data("v1.mp4", "Welcome loop", true));
-    (void)services->add_item(service_id, model::k_item_type_image_folder,
-                             nlohmann::json{{"folder_name", "Notices"}, {"images", {"p1.png", "p2.png"}}});
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "Bake sale"));
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p2.png", "Picnic"));
     // Fades on its output, and on one the library no longer has.
     services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
                                                    {"gone", {{"overlap_ms", 100}}}});
@@ -474,10 +474,10 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
     INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
     REQUIRE(exported.value(QStringLiteral("ok")).toBool());
-    CHECK(exported.value(QStringLiteral("count")).toInt() == 6);
+    CHECK(exported.value(QStringLiteral("count")).toInt() == 7);
     // Nothing was written to the library it left.
     CHECK(from.freeformLibrary()->repo()->list_items().empty());
-    CHECK(services->list_items(service_id).size() == 6);
+    CHECK(services->list_items(service_id).size() == 7);
     CHECK(from.media_repo()->list_files(MediaKind::Image, false).size() == 2);
 
     {
@@ -487,14 +487,14 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(opened->package);
         REQUIRE(opened->rundown);
         const auto& rows = opened->rundown->rows;
-        REQUIRE(rows.size() == 6);
+        REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
         CHECK(rows[0].also_play == std::vector<std::size_t>{4});
         CHECK(rows[0].stack_id == "lyrics");
         CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
-        REQUIRE(rows[4].files.size() == 1);
-        CHECK(opened->package->find(rows[4].files[0]) != nullptr);
-        CHECK(rows[5].files.size() == 2);
+        CHECK(opened->package->find(rows[4].file) != nullptr);
+        CHECK(rows[5].file == "Media/06 Bake sale.png");
+        CHECK(rows[6].file == "Media/07 Picnic.png");
         REQUIRE(opened->items.size() == 1);
         REQUIRE(opened->items[0].document);
         CHECK(opened->items[0].document->decks.size() == 1);
@@ -511,7 +511,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
     CHECK(summary.value(QStringLiteral("kind")).toString() == QStringLiteral("package"));
     const auto service = summary.value(QStringLiteral("service")).toMap();
-    CHECK(service.value(QStringLiteral("rows")).toInt() == 6);
+    CHECK(service.value(QStringLiteral("rows")).toInt() == 7);
     CHECK_FALSE(service.value(QStringLiteral("notes")).toStringList().isEmpty());  // the stack "lyrics"
 
     const auto result = wait_for_import(
@@ -531,13 +531,14 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     // Its fades went with its output, to the output chosen for it here.
     CHECK(imported->audio_fades == nlohmann::json{{"dst-hd", {{"fade_in_ms", 500}}}});
     const auto rows = to.service_repo()->list_items(imported_id);
-    REQUIRE(rows.size() == 6);
+    REQUIRE(rows.size() == 7);
     CHECK(rows[0].kind() == model::ContentKind::Freeform);
     CHECK(rows[1].kind() == model::ContentKind::Divider);
     CHECK(rows[2].kind() == model::ContentKind::Web);
     CHECK(rows[3].kind() == model::ContentKind::Live);
     CHECK(rows[4].kind() == model::ContentKind::Video);
-    CHECK(rows[5].kind() == model::ContentKind::ImageFolder);
+    CHECK(rows[5].kind() == model::ContentKind::Image);
+    CHECK(rows[6].kind() == model::ContentKind::Image);
     // The stack this library does not have is left for the row's own.
     CHECK_FALSE(rows[0].data.contains("stack_id"));
     CHECK(model::service_item_also_play(rows[0]) == std::vector<std::int64_t>{*rows[4].item_id});
@@ -550,14 +551,14 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto video_folders = to.media_repo()->folders(MediaKind::Video).children(std::nullopt);
     REQUIRE(video_folders.size() == 1);
     CHECK(video_folders[0].name == "Sunday 30 November");
-    // The pictures, in a folder of their own beneath the service's.
-    const auto pictures = rows[5].data["images"];
-    REQUIRE(pictures.size() == 2);
+    // The pictures too, in the rows' order.
     const auto folders = to.media_repo()->folders(MediaKind::Image).list();
-    const auto notices = std::ranges::find(folders, std::string("Notices"), &model::Folder::name);
-    REQUIRE(notices != folders.end());
-    CHECK(notices->parent_id.has_value());
-    CHECK(to.media_repo()->list_folder_items(MediaKind::Image, *notices->id).size() == 2);
+    REQUIRE(folders.size() == 1);
+    CHECK(folders[0].name == "Sunday 30 November");
+    const auto pictures = to.media_repo()->list_folder_items(MediaKind::Image, *folders[0].id);
+    REQUIRE(pictures.size() == 2);
+    CHECK(rows[5].data["filename"] == pictures[0].filename);
+    CHECK(rows[6].data["filename"] == pictures[1].filename);
     // The song, as Freeform, on the output here.
     const auto doc = ff::load_document(rows[0].data["document"], "Test Song");
     REQUIRE(doc);
@@ -714,10 +715,9 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     REQUIRE(opened);
     const auto& rows = opened->rundown->rows;
     REQUIRE(rows.size() == 6);
-    REQUIRE(rows[0].files.size() == 1);
-    CHECK(rows[0].files == rows[1].files);  // one file for both rows
-    CHECK(rows[0].files[0] == "Media/01 Bake sale.png");  // its extension once
-    CHECK(rows[3].files.empty());            // the row goes without its file
+    CHECK(rows[0].file == rows[1].file);  // one file for both rows
+    CHECK(rows[0].file == "Media/01 Bake sale.png");  // its extension once
+    CHECK(rows[3].file.empty());            // the row goes without its file
     CHECK(rows[2].data.at("audio_fades") == nlohmann::json{{"fade_out_ms", 2500}});
     CHECK(opened->items.size() == 2);        // the Bible passage and the Freeform
     std::size_t media_entries = 0;
@@ -899,8 +899,9 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     auto* services = from.service_repo();
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "One"));
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p2.png", "Two"));
-    (void)services->add_item(service_id, model::k_item_type_image_folder,
-                             nlohmann::json{{"folder_name", "Notices"}, {"images", {"p3.png", "p4.png", "p1.png"}}});
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p3.png", "Three"));
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p4.png", "Four"));
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "One again"));
     auto& exporter = *from.exporter();
     const auto file = out.path / "Morning.zip";
     REQUIRE(wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)))
@@ -923,19 +924,21 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     INFO(result.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
     const auto rows = to.service_repo()->list_items(result.value(QStringLiteral("serviceId")).toLongLong());
-    REQUIRE(rows.size() == 3);
+    REQUIRE(rows.size() == 5);
     // The two green pictures are one library file.
     const auto green_name = rows[0].data["filename"].get<std::string>();
     CHECK(rows[1].data["filename"] == green_name);
-    // Blue, the library's own red, then green: in the row's order.
+    CHECK(rows[4].data["filename"] == green_name);
+    // Green, blue, then the library's own red: in the rows' order.
     const auto folders = to.media_repo()->folders(MediaKind::Image).list();
-    const auto notices = std::ranges::find(folders, std::string("Notices"), &model::Folder::name);
-    REQUIRE(notices != folders.end());
-    const auto in_folder = to.media_repo()->list_folder_items(MediaKind::Image, *notices->id);
+    REQUIRE(folders.size() == 1);
+    CHECK(folders[0].name == "Morning");
+    const auto in_folder = to.media_repo()->list_folder_items(MediaKind::Image, *folders[0].id);
     REQUIRE(in_folder.size() == 3);
-    CHECK(in_folder[1].filename == "own-red.png");
-    CHECK(in_folder[2].filename == green_name);
-    CHECK(rows[2].data["images"] == nlohmann::json{in_folder[0].filename, "own-red.png", green_name});
+    CHECK(in_folder[0].filename == green_name);
+    CHECK(rows[2].data["filename"] == in_folder[1].filename);
+    CHECK(in_folder[2].filename == "own-red.png");
+    CHECK(rows[3].data["filename"] == "own-red.png");
     // Green and blue new, red the library's, and in its library again.
     CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 3);
     CHECK(to.media_repo()->get_file(MediaKind::Image, "own-red.png")->library_visible);
