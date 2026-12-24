@@ -66,10 +66,7 @@ AppUpdater::AppUpdater(QObject* parent)
 
 AppUpdater::~AppUpdater()
 {
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-    }
+    drop_reply(reply_, this);
     // A download still running is stopped by its own destructor, as a child.
     // An install still running is left to QProcess: it stops pkexec while
     // the password is still being asked for, and cannot stop apt-get or dnf
@@ -79,7 +76,7 @@ AppUpdater::~AppUpdater()
     }
 }
 
-void AppUpdater::start(std::chrono::milliseconds first, std::chrono::milliseconds every)
+void AppUpdater::start(std::chrono::milliseconds first)
 {
     if (!checks_) {
         return;
@@ -89,11 +86,11 @@ void AppUpdater::start(std::chrono::milliseconds first, std::chrono::millisecond
     }
     // The first check is not held to a day: a day-old reply is all the app
     // would otherwise know of, and it starts knowing nothing.
-    QTimer::singleShot(first, this, [this, every] {
+    QTimer::singleShot(first, this, [this] {
         if (autoCheck() && !busy()) {
             fetch_releases();
         }
-        timer_.start(every);
+        timer_.start(std::chrono::hours(1));
     });
 }
 
@@ -227,22 +224,21 @@ void AppUpdater::reconsider()
     }
     const update::Release* offer = update::release_to_offer(releases, channel_value(), running_);
     offer_.reset();
-    offer_checksums_.clear();
+    notes_.clear();
     if (offer != nullptr) {
-        offer_ = *offer;
-        offer_checksums_ = releases_[static_cast<std::size_t>(offer - releases.data())].checksums;
+        offer_ = releases_[static_cast<std::size_t>(offer - releases.data())];
+        notes_ = notes_list(offer->notes);
     }
-    notes_ = offer_ ? notes_list(offer_->notes) : QVariantList{};
 }
 
 QString AppUpdater::latestVersion() const
 {
-    return offer_ ? q(offer_->version.text()) : QString{};
+    return offer_ ? q(offer_->release.version.text()) : QString{};
 }
 
 QString AppUpdater::releaseUrl() const
 {
-    return offer_ ? q(offer_->page_url) : QString{};
+    return offer_ ? q(offer_->release.page_url) : QString{};
 }
 
 const update::ReleaseFile* AppUpdater::own_file() const
@@ -250,8 +246,8 @@ const update::ReleaseFile* AppUpdater::own_file() const
     if (!offer_ || package_file_.empty()) {
         return nullptr;
     }
-    const update::ReleaseFile* file = offer_->file(package_file_);
-    return file != nullptr && offer_checksums_.contains(package_file_) ? file : nullptr;
+    const update::ReleaseFile* file = offer_->release.file(package_file_);
+    return file != nullptr && offer_->checksums.contains(package_file_) ? file : nullptr;
 }
 
 bool AppUpdater::canDownload() const
@@ -285,13 +281,13 @@ QString AppUpdater::installNote() const
 bool AppUpdater::downloaded() const
 {
     std::error_code ec;
-    return offer_ && downloaded_ && downloaded_->version == offer_->version
-           && std::filesystem::is_regular_file(downloaded_path_, ec);
+    return offer_ && downloaded_ && downloaded_->version == offer_->release.version
+           && std::filesystem::is_regular_file(downloaded_->path, ec);
 }
 
 bool AppUpdater::installed() const
 {
-    return offer_ && installed_version_ == offer_->version;
+    return offer_ && installed_version_ == offer_->release.version;
 }
 
 void AppUpdater::report(bool ok, const QString& message)
@@ -382,7 +378,6 @@ void AppUpdater::fail_check(const QString& message)
 {
     check_.reset();
     report(false, message);
-    emit checked(false, message);
 }
 
 QUrl AppUpdater::release_file(const update::Release& release, std::string_view name) const
@@ -457,18 +452,14 @@ void AppUpdater::finish_check()
     // The newest this channel would offer, signed or not: when it is not
     // the one offered, it was not signed.
     const update::Release* newest = update::release_to_offer(done.listed, channel_value(), running_);
-    if (newest != nullptr && (!offer_ || offer_->version != newest->version)) {
-        const QString message = tr("SeventhSlide %1 is on GitHub, but it is not signed with "
-                                   "SeventhSlide’s release key, so it is not offered.")
-                                    .arg(q(newest->version.text()));
-        report(false, message);
-        emit checked(false, message);
+    if (newest != nullptr && (!offer_ || offer_->release.version != newest->version)) {
+        report(false, tr("SeventhSlide %1 is on GitHub, but it is not signed with "
+                         "SeventhSlide’s release key, so it is not offered.")
+                          .arg(q(newest->version.text())));
         return;
     }
-    const QString message = offer_ ? tr("SeventhSlide %1 is available.").arg(latestVersion())
-                                   : tr("SeventhSlide is up to date.");
-    report(true, message);
-    emit checked(true, message);
+    report(true, offer_ ? tr("SeventhSlide %1 is available.").arg(latestVersion())
+                        : tr("SeventhSlide is up to date."));
 }
 
 // ---- The download -----------------------------------------------------------
@@ -479,24 +470,23 @@ void AppUpdater::download()
     if (busy() || file == nullptr || !offer_ || downloaded()) {
         return;
     }
-    const Target target{offer_->version, *file, offer_checksums_.at(file->name)};
     const std::filesystem::path dir = download_dir();
+    const Target target{offer_->release.version, dir / file->name, offer_->checksums.at(file->name)};
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     // The folder is the updater's own: a file an earlier download left,
     // whole or not, goes.
     clear_download_dir();
     downloaded_.reset();
-    downloaded_path_.clear();
     progress_ = 0.0;
     percent_ = -1;
     // GitHub's link sends the download on to where its files are kept: a
     // redirect to another host, over HTTPS still (Qt's default policy).
-    const QUrl url = release_file(*offer_, file->name);
+    const QUrl url = release_file(offer_->release, file->name);
     VerifiedDownload::Spec spec;
     spec.request = github_request(url);
     spec.part = dir / (file->name + ".part");
-    spec.target = dir / file->name;
+    spec.target = target.path;
     spec.sha256 = target.sha256;
     // More than GitHub said the file holds is not the file.
     spec.max_bytes = file->size;
@@ -564,16 +554,12 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
         }
         progress_ = 0.0;
         report(false, message);
-        emit downloadFinished(false, message);
         return;
     }
     progress_ = 1.0;
-    downloaded_path_ = download_dir() / target.file.name;
     downloaded_ = target;
-    const QString message = tr("SeventhSlide %1 is downloaded and ready to install.")
-                                .arg(q(target.version.text()));
-    report(true, message);
-    emit downloadFinished(true, message);
+    report(true, tr("SeventhSlide %1 is downloaded and ready to install.")
+                     .arg(q(target.version.text())));
 }
 
 // ---- The install ------------------------------------------------------------
@@ -592,17 +578,16 @@ void AppUpdater::install()
     // while the password is asked for. The Windows installer and the disk
     // image are opened by the system just after this check, with no such
     // copy.
-    if (crypto::sha256_hex_of_file(downloaded_path_) != target.sha256) {
+    if (crypto::sha256_hex_of_file(target.path) != target.sha256) {
         std::error_code ec;
-        std::filesystem::remove(downloaded_path_, ec);
+        std::filesystem::remove(target.path, ec);
         downloaded_.reset();
-        downloaded_path_.clear();
         report(false, tr("The downloaded file has changed since it was checked, so it "
                          "was not installed. Download it again."));
         return;
     }
     const update::Installer kind = update::installer_for(package_file_);
-    const QString path = path_text(downloaded_path_);
+    const QString path = path_text(target.path);
     if (kind == update::Installer::windows_setup || kind == update::Installer::disk_image) {
         // Opened as a double-click opens it: Windows asks to run the
         // installer as an administrator, which starting it directly would
@@ -618,7 +603,7 @@ void AppUpdater::install()
         return;
     }
     const std::vector<std::string> command =
-        update::install_command(kind, downloaded_path_.string(), target.sha256);
+        update::install_command(kind, target.path.string(), target.sha256);
     if (command.empty()) {
         report(false, tr("SeventhSlide cannot install %1 itself.").arg(path));
         return;
@@ -652,10 +637,9 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
         const QString version = q(downloaded_->version.text());
         // Installed: the package is not needed again.
         std::error_code ec;
-        std::filesystem::remove(downloaded_path_, ec);
+        std::filesystem::remove(downloaded_->path, ec);
         std::filesystem::remove(log, ec);
         downloaded_.reset();
-        downloaded_path_.clear();
         report(true, tr("SeventhSlide %1 is installed. Restart SeventhSlide to use it.")
                          .arg(version));
         return;
@@ -665,7 +649,7 @@ void AppUpdater::on_installer_done(int exit_code, QProcess::ExitStatus how)
         report(false, tr("The installation was cancelled."));
         return;
     }
-    QFile file(path_text(log));
+    QFile file(log);
     const QStringList lines = file.open(QIODevice::ReadOnly)
                                   ? QString::fromLocal8Bit(file.readAll())
                                         .split(QLatin1Char('\n'), Qt::SkipEmptyParts)
@@ -697,13 +681,11 @@ void AppUpdater::restart()
     // Opened once this process has gone, so the new version does not start
     // beside it (two listening on the web remote's port, say). A deb or an
     // rpm put the new program where this one was.
-    QString program = program_;
-    program.remove(QStringLiteral(" (deleted)"));
     const bool started = QProcess::startDetached(
         QStringLiteral("/bin/sh"),
         {QStringLiteral("-c"),
          QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$0\""),
-         program, QString::number(QCoreApplication::applicationPid())});
+         program_, QString::number(QCoreApplication::applicationPid())});
     if (!started) {
         report(false, tr("Could not restart SeventhSlide. Close it and open it again."));
         return;

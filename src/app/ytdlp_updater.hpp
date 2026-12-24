@@ -105,19 +105,14 @@ public:
 
     /// Fetch releases from ``base`` (a folder URL, ending in /) instead (tests).
     void set_release_base(const QUrl& base);
-    /// The build for ``platform_id`` on ``arch`` instead of this computer's
-    /// (tests).
-    void set_platform(std::string platform_id, std::string arch);
     /// Give up on a request after ``timeout`` with nothing arriving, instead
     /// of 30 seconds for the checksums and a minute for a build (tests).
     void set_transfer_timeout(std::chrono::milliseconds timeout);
 
     /// Check ``first`` after this call (if ``autoCheck`` is on and the
     /// app's own copy is installed), and again whenever a day has passed
-    /// since the last check, looking every ``every``. The app's own call
-    /// uses two minutes and an hour.
-    void start(std::chrono::milliseconds first = std::chrono::minutes(2),
-               std::chrono::milliseconds every = std::chrono::hours(1));
+    /// since the last check, looking every hour.
+    void start(std::chrono::milliseconds first = std::chrono::minutes(2));
 
     /// Ask whether a newer build is out, downloading nothing; nothing while
     /// ``busy``. ``finished`` reports once, from the event loop.
@@ -160,7 +155,8 @@ signals:
     void finished(bool ok, const QString& message);
 
 private:
-    /// Fetch the checksums: for ``update`` (``installing``) or ``check``.
+    /// Fetch the checksums: for ``update`` (``installing``) or ``check``;
+    /// nothing while ``busy``.
     void fetch_sums(bool installing);
     void on_sums();
     /// The timer's look: a check when one is due.
@@ -177,15 +173,12 @@ private:
     /// ``uninstall`` refused: ``why`` is its ``status``.
     QString refuse_uninstall(const QString& why);
     [[nodiscard]] QUrl url_of(const QString& name) const;
-    /// The platform set for tests, else the tools' own.
-    [[nodiscard]] const std::string& platform_id() const;
+    /// The release's file for this computer; empty when it has none.
+    [[nodiscard]] std::string release_asset() const;
 
     ToolsController& tools_;
     QNetworkAccessManager* network_ = nullptr;
     QUrl base_;
-    /// Set for tests only; empty follows the tools' search.
-    std::string platform_id_;
-    std::string arch_;
     std::chrono::milliseconds sums_timeout_{30'000};
     std::chrono::milliseconds build_timeout_{60'000};
     /// The checksums being fetched, whether they are for ``update``, and

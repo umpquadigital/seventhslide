@@ -1,10 +1,11 @@
 // A download kept only when it is the file expected (verified_download.hpp):
-// each way it can end. A file:// folder and a server on this computer that
-// never answers stand in for the network, so nothing here goes online.
+// each way it can end. A file:// folder and servers on this computer stand
+// in for the network, so nothing here goes online.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "file_test_helpers.hpp"
+#include "http_stub.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -12,6 +13,7 @@
 
 #include <seventhslide/crypto/sha256.hpp>
 
+#include <QCoreApplication>
 #include <QNetworkAccessManager>
 #include <QSignalSpy>
 #include <QTest>
@@ -67,6 +69,8 @@ struct Fixture {
         if (finished.isEmpty()) {
             REQUIRE(finished.wait(10000));
         }
+        // Said once: nothing more comes.
+        QCoreApplication::processEvents();
         REQUIRE(finished.size() == 1);
         return {finished[0][0].value<Outcome>(), finished[0][1].toString()};
     }
@@ -105,6 +109,47 @@ TEST_CASE("A download with another digest, or longer than allowed, is not kept",
 
     CHECK(read_file(f.tmp.path / "kept" / "tool") == "old build");
     CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool.part"));
+}
+
+TEST_CASE("A download over HTTP is stopped as soon as it is longer than allowed",
+          "[app][verified-download]")
+{
+    Fixture f;
+    {
+        std::ofstream{f.tmp.path / "kept" / "tool"} << "old build";
+    }
+    // The rest never comes: only stopping it ends it in time.
+    seventhslide::test::HttpStub server(
+        "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nnot the build");
+    server.keep_open = true;
+    auto spec = f.spec("tool", seventhslide::crypto::sha256_hex("not the build"));
+    spec.request = QNetworkRequest(server.url());
+    spec.max_bytes = 4;
+    VerifiedDownload longer(f.network, std::move(spec));
+    CHECK(f.run(longer).first == Outcome::mismatch);
+    CHECK(read_file(f.tmp.path / "kept" / "tool") == "old build");
+    CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool.part"));
+}
+
+TEST_CASE("A download destroyed while it runs leaves nothing behind", "[app][verified-download]")
+{
+    Fixture f;
+    seventhslide::test::HttpStub server(
+        "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nnew build");
+    server.keep_open = true;
+    auto spec = f.spec("tool", std::string(64, '0'));
+    spec.request = QNetworkRequest(server.url());
+    const fs::path part = spec.part;
+    int said = 0;
+    {
+        VerifiedDownload download(f.network, std::move(spec));
+        QObject::connect(&download, &VerifiedDownload::finished, &f.network, [&said] { ++said; });
+        download.start();
+        REQUIRE(QTest::qWaitFor([&part] { return fs::file_size(part) > 0; }, 5000));
+    }
+    QCoreApplication::processEvents();
+    CHECK(said == 0);
+    CHECK(fs::is_empty(f.tmp.path / "kept"));
 }
 
 TEST_CASE("A download that is not there, or that cannot be written, says which",
@@ -165,6 +210,8 @@ TEST_CASE("A download that gets no answer gives up; one cancelled keeps nothing"
     REQUIRE(QTest::qWaitFor([&server] { return server.connections() >= 2; }, 5000));
     cancelled.cancel();
     REQUIRE((!finished.isEmpty() || finished.wait(10000)));
+    QCoreApplication::processEvents();
+    CHECK(finished.size() == 1);
     CHECK(finished[0][0].value<Outcome>() == Outcome::cancelled);
     CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool.part"));
     CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool"));

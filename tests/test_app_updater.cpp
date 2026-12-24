@@ -24,6 +24,7 @@
 #include <QDateTime>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTest>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -106,22 +107,27 @@ struct Fixture {
         release_key.publish_sums(tmp.path / "release" / tag, version, digests(tag, packages));
     }
 
+    /// Wait for what is under way: whether it went well, and what it says.
+    std::pair<bool, QString> outcome()
+    {
+        REQUIRE(QTest::qWaitFor([this] { return !updater.busy(); }, 10000));
+        return {!updater.failed(), updater.status()};
+    }
+
     /// ``checkNow`` and wait for its outcome.
     std::pair<bool, QString> check()
     {
-        QSignalSpy checked(&updater, &AppUpdater::checked);
         updater.checkNow();
-        REQUIRE(checked.wait(10000));
-        return {checked[0][0].toBool(), checked[0][1].toString()};
+        REQUIRE(updater.busy());
+        return outcome();
     }
 
     /// ``download`` and wait for its outcome.
     std::pair<bool, QString> download()
     {
-        QSignalSpy finished(&updater, &AppUpdater::downloadFinished);
         updater.download();
-        REQUIRE(finished.wait(10000));
-        return {finished[0][0].toBool(), finished[0][1].toString()};
+        REQUIRE(updater.busy());
+        return outcome();
     }
 
     /// Release ``tag``'s folder serves ``content`` as ``name``.
@@ -170,9 +176,6 @@ TEST_CASE("A check finds the newer release, its notes and its page", "[app-updat
     const auto [ok, message] = f.check();
     CHECK(ok);
     CHECK(message == QStringLiteral("SeventhSlide 1.3.1 is available."));
-    CHECK(f.updater.status() == message);
-    CHECK_FALSE(f.updater.failed());
-    CHECK_FALSE(f.updater.busy());
     CHECK(f.updater.lastChecked().isValid());
 
     CHECK(f.updater.available());
@@ -239,7 +242,6 @@ TEST_CASE("A check that fails says so and keeps what was known", "[app-updater]"
     auto [ok, message] = f.check();
     CHECK_FALSE(ok);
     CHECK(message.startsWith(QStringLiteral("Could not reach GitHub")));
-    CHECK(f.updater.failed());
     CHECK(f.updater.available());
 
     {
@@ -261,25 +263,21 @@ TEST_CASE("A build that does not check never asks", "[app-updater]")
     Fixture f;
     f.updater.set_build(*parse_version("1.3.0"), k_deb, false);
     CHECK_FALSE(f.updater.checks());
-    QSignalSpy checked(&f.updater, &AppUpdater::checked);
     f.updater.checkNow();
     f.updater.start(std::chrono::milliseconds(0));
-    CHECK_FALSE(f.updater.busy());
-    CHECK(f.updater.status().isEmpty());
     seventhslide::test::flush_deferred_deletes();
     QCoreApplication::processEvents();
-    CHECK(checked.isEmpty());
+    CHECK_FALSE(f.updater.busy());
+    CHECK(f.updater.status().isEmpty());
 }
 
 TEST_CASE("Starting checks soon after, whenever the last check was", "[app-updater]")
 {
     Fixture f;
     QSettings().setValue(QStringLiteral("updates/checked"), QDateTime::currentDateTimeUtc());
-    QSignalSpy checked(&f.updater, &AppUpdater::checked);
     f.updater.start(std::chrono::milliseconds(0));
-    REQUIRE(checked.wait(10000));
-    CHECK(checked[0][0].toBool());
-    CHECK(f.updater.available());
+    REQUIRE(QTest::qWaitFor([&f] { return f.updater.available(); }, 10000));
+    CHECK_FALSE(f.updater.failed());
 }
 
 TEST_CASE("This build's file is downloaded and kept once it matches its digest", "[app-updater]")
@@ -293,8 +291,7 @@ TEST_CASE("This build's file is downloaded and kept once it matches its digest",
     CHECK(message == QStringLiteral("SeventhSlide 1.3.1 is downloaded and ready to install."));
     REQUIRE(f.updater.downloaded());
     CHECK(f.updater.progress() == 1.0);
-    CHECK(f.updater.downloaded_path() == f.tmp.path / "updates" / k_deb);
-    CHECK(read_file(f.updater.downloaded_path()) == "v1.3.1" + k_deb);
+    CHECK(read_file(f.tmp.path / "updates" / k_deb) == "v1.3.1" + k_deb);
     CHECK_FALSE(fs::exists(f.tmp.path / "updates" / (k_deb + ".part")));
 
     // A release on another channel is another download.
@@ -316,7 +313,6 @@ TEST_CASE("A download that does not match its digest is not kept", "[app-updater
     const auto [ok, message] = f.download();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("checksum")));
-    CHECK(f.updater.failed());
     CHECK_FALSE(f.updater.downloaded());
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
@@ -356,10 +352,10 @@ TEST_CASE("A build that was not packaged offers the release page, not a download
     REQUIRE(f.check().first);
     CHECK(f.updater.available());
     CHECK_FALSE(f.updater.canDownload());
-    QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
+    const QString said = f.updater.status();
     f.updater.download();
     CHECK_FALSE(f.updater.busy());
-    CHECK(finished.isEmpty());
+    CHECK(f.updater.status() == said);
 
     // Nor does a package the release does not have.
     f.updater.set_build(*parse_version("1.3.0"), "seventhslide-linux-arm64.deb");
@@ -392,14 +388,12 @@ TEST_CASE("The first check waits while a download runs, and the download finishe
     Fixture f;
     REQUIRE(f.check().first);
     f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
-    QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
     REQUIRE(f.updater.downloading());
     // The first check comes due while the download runs: it is not started
     // over it.
     f.updater.start(std::chrono::milliseconds(0));
-    REQUIRE(finished.wait(10000));
-    CHECK(finished[0][0].toBool());
+    REQUIRE(QTest::qWaitFor([&f] { return !f.updater.downloading(); }, 10000));
     CHECK(f.updater.downloaded());
 }
 
@@ -408,13 +402,11 @@ TEST_CASE("The channel holds while a download runs", "[app-updater]")
     Fixture f;
     REQUIRE(f.check().first);
     f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
-    QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
     REQUIRE(f.updater.busy());
     f.updater.setChannel(QStringLiteral("beta"));
     CHECK(f.updater.channel() == QStringLiteral("stable"));
-    REQUIRE(finished.wait(10000));
-    CHECK(finished[0][0].toBool());
+    CHECK(f.outcome().first);
     CHECK(f.updater.latestVersion() == QStringLiteral("1.3.1"));
     CHECK(f.updater.downloaded());
 }
@@ -436,14 +428,13 @@ TEST_CASE("A cancelled download keeps nothing", "[app-updater]")
     Fixture f;
     REQUIRE(f.check().first);
     f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
-    QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
+    REQUIRE(f.updater.busy());
     f.updater.cancelDownload();
-    REQUIRE((!finished.isEmpty() || finished.wait(10000)));
-    CHECK_FALSE(finished[0][0].toBool());
-    CHECK(finished[0][1].toString() == QStringLiteral("The download was cancelled."));
+    const auto [ok, message] = f.outcome();
+    CHECK_FALSE(ok);
+    CHECK(message == QStringLiteral("The download was cancelled."));
     CHECK_FALSE(f.updater.downloaded());
-    CHECK_FALSE(f.updater.busy());
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
 
@@ -471,7 +462,7 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
     REQUIRE(f.download().first);
     // Changed where it waits.
     {
-        std::ofstream{f.updater.downloaded_path(), std::ios::binary} << "something else";
+        std::ofstream{f.tmp.path / "updates" / k_deb, std::ios::binary} << "something else";
     }
     f.updater.install();
     CHECK(f.updater.failed());
@@ -507,7 +498,6 @@ TEST_CASE("A release whose checksums are not signed with the release key is not 
     CHECK(message
           == QStringLiteral("SeventhSlide 1.3.1 is on GitHub, but it is not signed with "
                             "SeventhSlide’s release key, so it is not offered."));
-    CHECK(f.updater.failed());
     CHECK_FALSE(f.updater.available());
     CHECK_FALSE(f.updater.canDownload());
     CHECK(f.updater.lastChecked().isValid());
@@ -586,7 +576,6 @@ TEST_CASE("A check that gets no answer gives up", "[app-updater]")
     const auto [ok, message] = f.check();
     CHECK_FALSE(ok);
     CHECK(message.startsWith(QStringLiteral("Could not reach GitHub")));
-    CHECK_FALSE(f.updater.busy());
 
     // Nor do its checksums.
     f.updater.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
@@ -595,5 +584,4 @@ TEST_CASE("A check that gets no answer gives up", "[app-updater]")
     const auto [ok2, message2] = f.check();
     CHECK_FALSE(ok2);
     CHECK(message2.startsWith(QStringLiteral("Could not reach GitHub")));
-    CHECK_FALSE(f.updater.busy());
 }

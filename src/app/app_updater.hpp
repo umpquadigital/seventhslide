@@ -142,16 +142,14 @@ public:
 
     /// Remove what an earlier run downloaded; then check ``first`` after
     /// this call (if ``autoCheck`` is on), and again whenever a day has
-    /// passed since the last check, looking every ``every``. The app's own
-    /// calls use a minute and an hour.
-    void start(std::chrono::milliseconds first = std::chrono::minutes(1),
-               std::chrono::milliseconds every = std::chrono::hours(1));
+    /// passed since the last check, looking every hour.
+    void start(std::chrono::milliseconds first = std::chrono::minutes(1));
 
-    /// Check GitHub now; nothing while ``busy``. ``checked`` reports once,
-    /// from the event loop.
+    /// Check GitHub now; nothing while ``busy``. Once it is over, ``failed``
+    /// and ``status`` say what it came to.
     Q_INVOKABLE void checkNow();
-    /// Download the newer release's file; nothing while ``busy``.
-    /// ``downloadFinished`` reports once.
+    /// Download the newer release's file; nothing while ``busy``. Once it is
+    /// over, ``failed`` and ``status`` say what it came to.
     Q_INVOKABLE void download();
     /// Stop the download in progress, and keep nothing of it.
     Q_INVOKABLE void cancelDownload();
@@ -207,25 +205,21 @@ public:
     void set_transfer_timeout(std::chrono::milliseconds timeout);
     /// Keep downloads in ``dir`` instead of the cache's ``updates/``.
     void set_download_dir(std::filesystem::path dir);
-    /// The downloaded file, once ``downloaded``.
-    [[nodiscard]] std::filesystem::path downloaded_path() const { return downloaded_path_; }
 
 signals:
     void changed();
     void stateChanged();
-    void checked(bool ok, const QString& message);
-    void downloadFinished(bool ok, const QString& message);
     /// The window closes as it does when the user closes it: the installer
     /// replaces the app only once it has quit, or the new version opens
     /// once it has (``restart``).
     void quitForInstall();
 
 private:
-    /// A release's file, as it was when its download began, and the digest
-    /// its signed checksums give it.
+    /// A release's file: where it is downloaded to, and the digest its
+    /// signed checksums give it.
     struct Target {
         update::Version version;
-        update::ReleaseFile file;
+        std::filesystem::path path;
         std::string sha256;
     };
 
@@ -299,13 +293,10 @@ private:
 
     /// The releases the last check found signed.
     std::vector<Signed> releases_;
-    /// A newer signed release on ``channel``, its checksums, and its notes
-    /// laid out.
-    std::optional<update::Release> offer_;
-    std::map<std::string, std::string> offer_checksums_;
+    /// A newer signed release on ``channel``, and its notes laid out.
+    std::optional<Signed> offer_;
     QVariantList notes_;
-    /// The file downloaded and checked, and what it is.
-    std::filesystem::path downloaded_path_;
+    /// The file downloaded and checked.
     std::optional<Target> downloaded_;
     /// The version a deb or an rpm installed.
     std::optional<update::Version> installed_version_;

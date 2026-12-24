@@ -18,6 +18,7 @@
 #include <QDateTime>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSysInfo>
 #include <QTest>
 #include <QUrl>
 
@@ -44,7 +45,8 @@ namespace {
 /// The release's build for this computer: yt-dlp_linux, yt-dlp.exe, ...
 std::string release_asset()
 {
-    return seventhslide::media::ytdlp_release_asset(tool_platform(), "x86_64");
+    return seventhslide::media::ytdlp_release_asset(
+        tool_platform(), QSysInfo::currentCpuArchitecture().toStdString());
 }
 
 /// A release folder holding ``build`` as this computer's asset
@@ -76,7 +78,6 @@ struct Fixture {
         }())
         , updater(*tools.ytdlp())
     {
-        updater.set_platform(tool_platform(), "x86_64");
         updater.set_release_base(QUrl::fromLocalFile(
             QString::fromStdString((tmp.path / "release").string()) + QStringLiteral("/")));
         for (const char* key : {"tools/ytdlpChecked", "tools/ytdlpAutoCheck", "tools/ytdlpNewer",
@@ -228,9 +229,12 @@ TEST_CASE("A release with no build for this computer, or none at all, says so",
     CHECK_FALSE(ok);
     CHECK(message.contains(QString::fromStdString(release_asset())));
 
-    f.updater.set_platform("plan9", "x86_64");
+    auto elsewhere = f.tools.search();
+    elsewhere.platform_id = "plan9";
+    f.tools.set_search(elsewhere);
     std::tie(ok, message) = f.update();
     CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("no build of its own")));
     CHECK_FALSE(f.updater.installed());
 }
 
@@ -338,7 +342,7 @@ TEST_CASE("Checks on their own come at most once a day, with a copy installed an
     // turns, and a check it starts says so (``changed``) as it starts.
     const auto checks = [&f] {
         QSignalSpy changed(&f.updater, &YtdlpUpdater::changed);
-        f.updater.start(std::chrono::milliseconds(0), std::chrono::hours(1));
+        f.updater.start(std::chrono::milliseconds(0));
         QCoreApplication::processEvents();
         return !changed.isEmpty();
     };
