@@ -62,30 +62,16 @@ try {
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Song;
     in.selection.kind = model::ContentKind::Song;
-    in.selection.theme_priority = library_engine_->session().theme_priority();
-    in.outputs = library_engine_->session().outputs();
     in.song = *song;
     in.ccli_licence_number = open_library_.settings().ccli_licence_number;
-    const auto built = build::build_slides(in, previews_.measurer());
     scene::FreeformConvertOptions opts;
-    const auto trimmed = name.trimmed();
-    opts.name = trimmed.isEmpty() ? song->title : trimmed.toStdString();
-    if (opts.name.empty()) {
-        opts.name = "Untitled";
-    }
     // The tokens go out whatever the toggle says - a title design may use
     // ``{song-title}`` or ``{authors}`` for its own reasons. The toggle only
     // decides whether the notice elements paint.
     opts.copyright_vars =
         scene::copyright_token_values(*song, open_library_.settings().ccli_licence_number);
     opts.song_copyright = song->show_copyright;
-    auto doc =
-        scene::document_from_build(built, in.outputs, previews_.measurer(), opts);
-    if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
-        out.insert(QStringLiteral("error"), why);
-        return out;
-    }
-    return save_converted(std::move(doc));
+    return save_built(std::move(in), std::move(opts), name, song->title);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
 }
@@ -100,27 +86,12 @@ try {
         out.insert(QStringLiteral("error"), refusal::no_bible_chosen());
         return out;
     }
-    return save_bible_ref_as_freeform(bible_id, bibles_->selectedBibleBook(),
-                                      bibles_->selectedBibleChapter(), verse_start, verse_end,
-                                      name);
-} catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
-}
-
-QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
-                                                      const QString& book_name,
-                                                      int chapter,
-                                                      int verse_start,
-                                                      int verse_end,
-                                                      const QString& name)
-{
-    QVariantMap out;
-    out.insert(QStringLiteral("id"), static_cast<qint64>(-1));
     if (!freeform_library_->repo()) {
         out.insert(QStringLiteral("error"), refusal::no_library());
         return out;
     }
-    auto live = bibles_->bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+    const auto live = bibles_->bible_passage(bible_id, bibles_->selectedBibleBook(),
+                                             bibles_->selectedBibleChapter(), verse_start, verse_end);
     if (!live) {
         out.insert(QStringLiteral("error"), refusal::passage_not_found());
         return out;
@@ -128,23 +99,28 @@ QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Bible;
     in.selection.kind = model::ContentKind::Bible;
-    in.selection.theme_priority = library_engine_->session().theme_priority();
-    in.outputs = library_engine_->session().outputs();
     in.bible.chapter = live->chapter;
     in.bible.verses = live->verses;
-    const auto built = build::build_slides(in, previews_.measurer());
     scene::FreeformConvertOptions opts;
-    const auto trimmed = name.trimmed();
-    opts.name = trimmed.isEmpty() ? live->ref : trimmed.toStdString();
-    if (opts.name.empty()) {
-        opts.name = "Untitled";
-    }
     opts.bible_ref_vars = scene::bible_ref_token_values(*live);
-    auto doc =
-        scene::document_from_build(built, in.outputs, previews_.measurer(), opts);
+    return save_built(std::move(in), std::move(opts), name, live->ref);
+} catch (const std::exception& ex) {
+    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+}
+
+QVariantMap SessionFacade::save_built(build::SlideBuildInput in,
+                                      scene::FreeformConvertOptions opts,
+                                      const QString& name,
+                                      const std::string& title)
+{
+    in.selection.theme_priority = library_engine_->session().theme_priority();
+    in.outputs = library_engine_->session().outputs();
+    const auto built = build::build_slides(in, previews_.measurer());
+    const auto trimmed = name.trimmed();
+    opts.name = trimmed.isEmpty() ? title : trimmed.toStdString();
+    auto doc = scene::document_from_build(built, in.outputs, previews_.measurer(), opts);
     if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
-        out.insert(QStringLiteral("error"), why);
-        return out;
+        return {{QStringLiteral("id"), static_cast<qint64>(-1)}, {QStringLiteral("error"), why}};
     }
     return save_converted(std::move(doc));
 }

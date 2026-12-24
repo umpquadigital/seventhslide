@@ -95,8 +95,16 @@ namespace seventhslide::sync {
 class Changed;
 }
 
+namespace seventhslide::build {
+struct SlideBuildInput;
+}
+
 namespace seventhslide::freeform {
 struct Document;
+}
+
+namespace seventhslide::scene {
+struct FreeformConvertOptions;
 }
 
 namespace seventhslide::audio {
@@ -541,6 +549,13 @@ private:
     /// own (destinations, console, Audio Mixer, machine.json) whose file is
     /// refused and has not been told of yet (store_problems.hpp).
     void tell_store_problems();
+    /// Build ``in``'s slides on the library show's outputs and themes, and save
+    /// them (``save_converted``) as ``name``, or ``title`` when it is blank.
+    /// Refused while a font they name is on its way (``why_fonts_still_coming``).
+    QVariantMap save_built(build::SlideBuildInput in,
+                           scene::FreeformConvertOptions opts,
+                           const QString& name,
+                           const std::string& title);
     /// Save just-converted ``doc`` as a new item once its slides own their
     /// background files. The result's ``id`` is -1 with no
     /// ``error`` while a file is still being copied in; the item is saved
@@ -550,12 +565,6 @@ private:
     /// on its way, and its words were measured in the stand-in. Empty when it
     /// can.
     [[nodiscard]] QString why_fonts_still_coming(const freeform::Document& doc) const;
-    QVariantMap save_bible_ref_as_freeform(qint64 bible_id,
-                                           const QString& book_name,
-                                           int chapter,
-                                           int verse_start,
-                                           int verse_end,
-                                           const QString& name);
     /// Open ``db``, library ``library_id`` (``open_database``).
     bool finish_open_database(db::Database db, const std::string& library_id);
     /// Record why a library failed to open and drop to not-ready, letting go
