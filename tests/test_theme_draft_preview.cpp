@@ -750,8 +750,6 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     // The same design on an output, showing a picture.
     seventhslide::model::OutputConfig oc;
     oc.name = "Main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     th::use_design(oc, set);
     auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Image, {oc});
     ApproxTextMeasurer measurer;

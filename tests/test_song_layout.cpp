@@ -235,10 +235,7 @@ TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regre
     REQUIRE(ln.wrap_fragments.size() > 1);
 
     // Scene must emit multiple visual lines.
-    seventhslide::build::OutputRuntime rt;
-    rt.name = "Main";
-    rt.layout = result;
-    rt.theme = theme;
+    seventhslide::build::OutputRuntime rt{.name = "Main", .theme = theme, .layout = result};
     // One group covering the line.
     REQUIRE_FALSE(result.groups.empty());
 

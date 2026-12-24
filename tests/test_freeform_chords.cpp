@@ -183,11 +183,7 @@ TEST_CASE("Editing a linked box changes its cues' chords in one step", "[freefor
 TEST_CASE("Save as Freeform keeps a song's chords", "[freeform][chords][convert]")
 {
     ApproxTextMeasurer measurer;
-    seventhslide::model::OutputConfig stage;
-    stage.id = "out-stage";
-    stage.name = "Stage";
-    stage.canvas_width = 1920;
-    stage.canvas_height = 1080;
+    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
     seventhslide::test::set_look(stage, {{"show_chords", true}, {"chord_size_pct", 90}});
     auto in = seventhslide::test::song_input(
         "---[Verse:1]---\nHow[E2] deep the Father's[F#m7] love\nNo chords here", "t1 v1", {stage});
@@ -218,11 +214,7 @@ TEST_CASE("Save as Freeform keeps the chords of a line split to fit", "[freeform
     // Four rows of chords over words in a box two rows high: the line is
     // played in two parts, and each part's cue keeps its own chords.
     ApproxTextMeasurer measurer;
-    seventhslide::model::OutputConfig stage;
-    stage.id = "out-stage";
-    stage.name = "Stage";
-    stage.canvas_width = 1920;
-    stage.canvas_height = 1080;
+    seventhslide::model::OutputConfig stage{.id = "out-stage", .name = "Stage"};
     seventhslide::test::set_look(stage, {{"show_chords", true},
                                          {"font_family", "X"},
                                          {"font_size", 40},
@@ -251,11 +243,7 @@ TEST_CASE("Save as Freeform reads a word cut across rows back whole",
     ApproxTextMeasurer measurer;
     for (const bool chords : {false, true}) {
         INFO("chords " << chords);
-        seventhslide::model::OutputConfig out;
-        out.id = "out";
-        out.name = "Out";
-        out.canvas_width = 1920;
-        out.canvas_height = 1080;
+        seventhslide::model::OutputConfig out{.id = "out", .name = "Out"};
         seventhslide::test::set_look(out, {{"show_chords", chords},
                                            {"font_family", "X"},
                                            {"font_size", 40},
@@ -279,11 +267,7 @@ namespace {
 
 [[nodiscard]] seventhslide::model::OutputConfig output_of(const char* id, nlohmann::json look)
 {
-    seventhslide::model::OutputConfig out;
-    out.id = id;
-    out.name = id;
-    out.canvas_width = 1920;
-    out.canvas_height = 1080;
+    seventhslide::model::OutputConfig out{.id = id, .name = id};
     look["font_family"] = "X";
     seventhslide::test::set_look(out, look);
     return out;

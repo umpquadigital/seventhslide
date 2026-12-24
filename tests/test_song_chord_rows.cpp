@@ -349,8 +349,6 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
         seventhslide::model::OutputConfig oc;
         oc.name = "Main";
         oc.id = "out-main";
-        oc.canvas_width = 1920;
-        oc.canvas_height = 1080;
         auto look = chord_look(400, height);
         look["follow_lines"] = 1;
         look["fluid_slides"] = true;

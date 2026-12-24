@@ -451,11 +451,7 @@ void audit_song_conversion(const std::vector<Look>& audited,
                              << look.active_size << ", chords " << look.show_chords
                              << ", balance " << look.balance << ", verse gap " << look.verse_gap
                              << ", song " << s);
-            seventhslide::model::OutputConfig output;
-            output.id = "out";
-            output.name = "Out";
-            output.canvas_width = 1920;
-            output.canvas_height = 1080;
+            seventhslide::model::OutputConfig output{.id = "out", .name = "Out"};
             seventhslide::test::set_look(output, flat_of(look));
             auto in = seventhslide::test::song_input(k_songs[s], "t1 v1 c1", {output});
             in.song.title = "Song";

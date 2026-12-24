@@ -140,11 +140,7 @@ struct Look {
 
 [[nodiscard]] seventhslide::model::OutputConfig output_of(const char* id, const Look& look)
 {
-    seventhslide::model::OutputConfig out;
-    out.id = id;
-    out.name = id;
-    out.canvas_width = 1920;
-    out.canvas_height = 1080;
+    seventhslide::model::OutputConfig out{.id = id, .name = id};
     seventhslide::test::set_look(out, flat_of(look));
     return out;
 }
@@ -156,8 +152,6 @@ struct Look {
 {
     seventhslide::scene::SceneFrameRequest req{.runtime = rt};
     req.mode = seventhslide::scene::SceneMode::Bible;
-    req.canvas_width = 1920;
-    req.canvas_height = 1080;
     req.slide_index = slide;
     req.measurer = &measurer;
     return seventhslide::scene::build_scene_frame(req).text;
