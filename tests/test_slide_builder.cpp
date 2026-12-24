@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,7 @@ using seventhslide::devsupport::overlay_nonempty_flags;
 using seventhslide::build::pad_line_to_slide;
 using seventhslide::build::set_empty_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::test::chip_pack;
 using seventhslide::test::input_for;
 using seventhslide::test::load_json;
 using seventhslide::test::song_input;
@@ -449,20 +451,11 @@ TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_
         ThemeEntry{"b-b", "BB", {{"background_color", "#222222"}}},
     };
 
-    json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 v1 TH2 c1"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}, {"bg", "b-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}, {"bg", "b-b"}}}}}}}}}}})}};
-
     auto in = song_input(
         "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the song\n",
         "TH1 v1 TH2 c1", {oc});
-    in.song.theme_map = pack;
+    in.song.theme_map = chip_pack("TH1 v1 TH2 c1", {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
+                                                    {"TH2", {{"theme", "t-b"}, {"bg", "b-b"}}}});
     in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
@@ -485,16 +478,8 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
     oc.name = "Main";
     oc.id = "out-main";
     oc.song_themes = {ThemeEntry{"t-a", "A", seventhslide::test::flat_style({{"font_size", 32}})}};
-    json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "v3 TH1 v3"},
-                           {"chips", {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
-
     auto in = song_input("---[Verse:3]---\nThree\n", "v3 TH1 v3", {oc});
-    in.song.theme_map = pack;
+    in.song.theme_map = chip_pack("v3 TH1 v3", {{"TH1", {{"theme", "t-a"}}}});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -529,26 +514,18 @@ TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][t
         ThemeEntry{"b-s", "BS", {{"background_color", "#333333"}}},
     };
 
-    // TH2 changes the text and keeps TH1's background; TH3 keeps TH2's text
-    // and hands the background back to the service.
-    const json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 v1 TH2 c1 TH3 v2"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}, {"bg", "b-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}},
-                             {"TH3", {{"out-main", {{"song", {{"bg", "@above"}}}}}}}}}}})}};
-
     auto in = song_input(
         "---[Verse:1]---\nHello friends tonight\n\n---[Chorus:1]---\nChorus of the "
         "song\n\n---[Verse:2]---\nAnother verse here\n",
         "TH1 v1 TH2 c1 TH3 v2", {oc});
     in.selection.service_themes = seventhslide::theme::service_themes_from_json(
         {{"out-main", {{"song", {{"bg", "b-s"}}}}}});
-    in.song.theme_map = pack;
+    // TH2 changes the text and keeps TH1's background; TH3 keeps TH2's text
+    // and hands the background back to the service.
+    in.song.theme_map = chip_pack("TH1 v1 TH2 c1 TH3 v2",
+                                  {{"TH1", {{"theme", "t-a"}, {"bg", "b-a"}}},
+                                   {"TH2", {{"theme", "t-b"}}},
+                                   {"TH3", {{"bg", "@above"}}}});
     in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
@@ -580,20 +557,11 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
         ThemeEntry{"t-b", "B", look},
     };
 
-    json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 v1 TH2 v2"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
-
     auto in = song_input(
         "---[Verse:1]---\nFirst line\nSecond line\n---[Verse:2]---\nThird line\nFourth line\n",
         "TH1 v1 TH2 v2", {oc});
-    in.song.theme_map = pack;
+    in.song.theme_map =
+        chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
     in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
@@ -651,19 +619,10 @@ TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chi
         ThemeEntry{"t-b", "B", look},
     };
 
-    json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 t1 TH2 v1"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
-
     auto in = song_input("---[Verse:1]---\nHello after the title\nAnd another line\n",
                          "TH1 t1 TH2 v1", {oc});
-    in.song.theme_map = pack;
+    in.song.theme_map =
+        chip_pack("TH1 t1 TH2 v1", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
     in.song.title = "Test";
 
     ApproxTextMeasurer measurer;
@@ -706,15 +665,8 @@ TEST_CASE("A theme showing its active lines only shows none after them", "[sessi
     auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\n---[Verse:2]---\nFour\nFive\n",
                          "TH1 t1 v1 TH2 v2", {oc});
     in.song.title = "Test";
-    in.song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 t1 v1 TH2 v2"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
+    in.song.theme_map =
+        chip_pack("TH1 t1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -799,19 +751,10 @@ TEST_CASE("paging does not mix active lines across a theme chip", "[session][the
         ThemeEntry{"t-b", "B", {{"font_size", 48}}},
     };
 
-    json pack = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"name", "Default"},
-                           {"order", "TH1 v1 TH2 v2"},
-                           {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
-                             {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
-
     auto in = song_input("---[Verse:1]---\nFirst line\n---[Verse:2]---\nSecond line\n",
                          "TH1 v1 TH2 v2", {oc});
-    in.song.theme_map = pack;
+    in.song.theme_map =
+        chip_pack("TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
@@ -861,6 +804,18 @@ namespace {
     return oc;
 }
 
+[[nodiscard]] OutputConfig bible_box(std::string id, int width, int height)
+{
+    OutputConfig oc;
+    oc.id = id;
+    oc.name = std::move(id);
+    seventhslide::test::set_look(oc, {{"show_bible_text", true},
+                                      {"bible_text_box_width", width},
+                                      {"bible_text_box_height", height},
+                                      {"bible_main_font_size", 40}});
+    return oc;
+}
+
 /// Have ``oc``'s song and Bible themes show the slides of output ``id``.
 void show_slides_of(OutputConfig& oc, const std::string& id)
 {
@@ -884,12 +839,11 @@ void show_slides_of(OutputConfig& oc, const std::string& id)
 /// on output "stage".
 [[nodiscard]] json stage_theme_chips(const std::string& order, const std::vector<std::string>& themes)
 {
-    json chips = json::object();
+    std::map<std::string, json> chips;
     for (std::size_t i = 0; i < themes.size(); ++i) {
-        chips["TH" + std::to_string(i + 1)] = {{"stage", {{"song", {{"theme", themes[i]}}}}}};
+        chips["TH" + std::to_string(i + 1)]["theme"] = themes[i];
     }
-    json arrangement = {{"id", "a1"}, {"name", "Default"}, {"order", order}, {"chips", chips}};
-    return {{"active", "a1"}, {"arrangements", json::array({std::move(arrangement)})}};
+    return chip_pack(order, chips, "stage");
 }
 
 }  // namespace
@@ -1147,16 +1101,6 @@ TEST_CASE("A song output showing another's slides shows its own chords on them",
 TEST_CASE("A Bible output shows the slides of the output it takes its breaks from",
           "[slides][bible][slide_breaks]")
 {
-    auto bible_box = [](std::string id, int width, int height) {
-        OutputConfig oc;
-        oc.id = id;
-        oc.name = std::move(id);
-        seventhslide::test::set_look(oc, {{"show_bible_text", true},
-                                          {"bible_text_box_width", width},
-                                          {"bible_text_box_height", height},
-                                          {"bible_main_font_size", 40}});
-        return oc;
-    };
     ApproxTextMeasurer measurer;
     const auto main = bible_box("main", 1600, 240);
     auto stage = bible_box("stage", 400, 60);
@@ -1247,16 +1191,6 @@ TEST_CASE("A slide another output's breaks make too full shrinks to fit the box"
     CHECK(roomy_frame.text->box.font_size == 48);
 
     // A passage's slide too, its verse numbers with it.
-    auto bible_box = [](std::string id, int width, int height) {
-        OutputConfig oc;
-        oc.id = id;
-        oc.name = std::move(id);
-        seventhslide::test::set_look(oc, {{"show_bible_text", true},
-                                          {"bible_text_box_width", width},
-                                          {"bible_text_box_height", height},
-                                          {"bible_main_font_size", 40}});
-        return oc;
-    };
     auto small = bible_box("stage", 600, 60);
     show_slides_of(small, "main");
     auto passage = input_for(ContentKind::Bible, {bible_box("main", 1600, 240), small});
