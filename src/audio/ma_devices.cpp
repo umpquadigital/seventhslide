@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iterator>
+#include <string>
 
 namespace seventhslide::audio::ma {
 namespace {
@@ -19,15 +20,6 @@ constexpr ma_uint32 k_pulse_period_frames = 2048;
 
 constexpr auto k_device_stall = std::chrono::milliseconds(100);
 constexpr int k_stall_periods = 3;
-
-/// Open ``context`` for ``backend``: the system's sound, or the null device.
-bool init_context(ma_context& context, AudioEngine::Backend backend)
-{
-    const ma_backend null_only[] = {ma_backend_null};
-    const bool null = backend == AudioEngine::Backend::Null;
-    return ma_context_init(null ? null_only : nullptr, null ? 1 : 0, nullptr, &context)
-           == MA_SUCCESS;
-}
 
 /// The id a setting keeps for a device: the system's own id for it where the
 /// backend has one (a PulseAudio sink, an ALSA device, a WASAPI endpoint),
@@ -69,8 +61,10 @@ ma_device_config playback_config(const ma_context& context, ma_uint32 channels)
 }
 
 Context::Context(AudioEngine::Backend backend)
-    : backend_(backend)
 {
+    if (backend == AudioEngine::Backend::Null) {
+        only_ = ma_backend_null;
+    }
 }
 
 Context::~Context()
@@ -81,14 +75,10 @@ Context::~Context()
 ma_context* Context::get()
 {
     if (!open_) {
-        if (first_) {
-            const ma_backend only[] = {*first_};
-            open_ = ma_context_init(only, 1, nullptr, &context_) == MA_SUCCESS;
-        } else {
-            open_ = init_context(context_, backend_);
-            if (open_) {
-                first_ = context_.backend;
-            }
+        open_ = ma_context_init(only_ ? &*only_ : nullptr, only_ ? 1 : 0, nullptr, &context_)
+                == MA_SUCCESS;
+        if (open_) {
+            only_ = context_.backend;
         }
     }
     return open_ ? &context_ : nullptr;
@@ -128,10 +118,16 @@ std::optional<std::vector<DeviceInfo>> Context::list()
     return out;
 }
 
-bool Context::list_ids(std::string_view key, ma_device_id& out, bool& listed)
+bool Context::find(std::string_view key, ma_device_id& out)
 {
-    const auto found = devices();
-    listed = found.has_value();
+    if (key.empty()) {
+        return false;
+    }
+    auto found = devices();
+    if (!found) {
+        close();
+        found = devices();
+    }
     if (!found) {
         return false;
     }
@@ -143,22 +139,6 @@ bool Context::list_ids(std::string_view key, ma_device_id& out, bool& listed)
     }
     out = info->id;
     return true;
-}
-
-bool Context::find(std::string_view key, ma_device_id& out)
-{
-    if (key.empty()) {
-        return false;
-    }
-    bool listed = false;
-    if (list_ids(key, out, listed)) {
-        return true;
-    }
-    if (listed) {
-        return false;
-    }
-    close();
-    return list_ids(key, out, listed);
 }
 
 std::int64_t now_ns()

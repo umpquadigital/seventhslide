@@ -23,8 +23,6 @@ struct SoundLayout {
 
     [[nodiscard]] bool operator==(const SoundLayout&) const = default;
 
-    /// Stereo on the first two channels, on time.
-    [[nodiscard]] bool is_default() const;
     /// Each field brought into its range: a channel the sound system could
     /// have, a pair or one, and a delay up to the most. A single channel is
     /// never ``mono``: it is so already.

@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -50,14 +49,13 @@ private:
     /// The devices as the sound system lists them, good until it is asked
     /// again or closed; nothing when the listing fails.
     [[nodiscard]] std::optional<std::span<const ma_device_info>> devices();
-    bool list_ids(std::string_view key, ma_device_id& out, bool& listed);
     void close();
 
-    const AudioEngine::Backend backend_;
     ma_context context_{};
     bool open_ = false;
-    /// The backend it first opened on.
-    std::optional<ma_backend> first_;
+    /// The one backend it may open on: the null device's, or the one it first
+    /// opened on.
+    std::optional<ma_backend> only_;
 };
 
 /// Now on the steady clock, in ns: when a device's callback last ran.

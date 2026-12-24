@@ -106,7 +106,6 @@ struct DeviceSink::Impl {
 
     bool open(DeviceSink& owner, std::string_view device_id, const SoundLayout& wanted)
     {
-        close();
         ma_device_id chosen{};
         if (!context.find(device_id, chosen)) {
             return false;

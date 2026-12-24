@@ -69,18 +69,13 @@ void StreamMix::push(std::int64_t stream, const float* frames, std::size_t count
     StreamSource* source = nullptr;
     // Streams that ended are freed after the lock, on this thread, never on
     // the audio thread.
-    std::array<std::unique_ptr<StreamSource>, k_max_streams> let_go;
+    std::array<Stream, k_max_streams> let_go;
     {
         std::lock_guard lock(mu_);
-        std::size_t gone = 0;
-        for (auto it = streams_.begin(); it != streams_.end();) {
-            if (ended(*it)) {
-                let_go[gone++] = std::move(it->source);
-                it = streams_.erase(it);
-            } else {
-                ++it;
-            }
-        }
+        const auto gone =
+            std::ranges::partition(streams_, [this](const Stream& s) { return !ended(s); });
+        std::ranges::move(gone, let_go.begin());
+        streams_.erase(gone.begin(), gone.end());
         for (auto& s : streams_) {
             if (s.id == stream) {
                 source = s.source.get();
