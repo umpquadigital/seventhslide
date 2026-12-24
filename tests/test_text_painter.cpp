@@ -16,7 +16,6 @@
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 
-#include <QColor>
 #include <QDate>
 #include <QDateTime>
 #include <QImage>
@@ -49,6 +48,7 @@ using seventhslide::scene::SceneObject;
 using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
+using seventhslide::test::count_pixels;
 
 namespace {
 
@@ -90,17 +90,7 @@ void paint_overlay_scene(QPainter& painter,
 
 [[nodiscard]] bool any_ink_outside(const QImage& img, int x0, int y0, int x1, int y1)
 {
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            if (x >= x0 && x < x1 && y >= y0 && y < y1) {
-                continue;
-            }
-            if (!is_near_black(img.pixel(x, y))) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return count_ink(img) > seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0), 7);
 }
 
 [[nodiscard]] int rightmost_ink_x(const QImage& img)
@@ -565,21 +555,8 @@ TEST_CASE("a body span rgb() paints that color, not the box color", "[render][co
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, text); }, {200, 80});
 
-    bool red = false;
-    bool blue = false;
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            const QRgb px = img.pixel(x, y);
-            if (qRed(px) > 200 && qGreen(px) < 40 && qBlue(px) < 40) {
-                red = true;
-            }
-            if (qBlue(px) > 200 && qRed(px) < 40 && qGreen(px) < 40) {
-                blue = true;
-            }
-        }
-    }
-    REQUIRE(red);
-    REQUIRE_FALSE(blue);
+    REQUIRE(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) < 40 && qBlue(px) < 40; }) > 0);
+    REQUIRE(count_pixels(img, [](QRgb px) { return qBlue(px) > 200 && qRed(px) < 40 && qGreen(px) < 40; }) == 0);
 }
 
 // A themed reference box is a text object on the frame, so it paints with the
@@ -747,14 +724,7 @@ TEST_CASE("A clock paints its timer, in overtime in a color of its own", "[rende
         return render_scene_frame_image(timer_frame(std::make_shared<OneReading>(std::move(reading))), 400, 300);
     };
     const auto has = [](const QImage& img, QRgb color) {
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                if ((img.pixel(x, y) & 0xffffffU) == (color & 0xffffffU)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return count_pixels(img, [color](QRgb px) { return (px & 0xffffffU) == (color & 0xffffffU); }) > 0;
     };
     const auto normal = paint(ClockReading{.text = "1:00"});
     REQUIRE(has(normal, qRgb(0x20, 0x20, 0x20)));
@@ -1398,24 +1368,9 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
 
     const QImage img = paint_onto_black([&](QPainter& p) { paint_text_content(p, content); }, {400, 200});
 
-    int red = 0;
-    int blue = 0;
-    int white = 0;
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            const QColor c = img.pixelColor(x, y);
-            if (c.red() > 200 && c.green() < 60 && c.blue() < 60) {
-                ++red;
-            } else if (c.blue() > 200 && c.red() < 60 && c.green() < 60) {
-                ++blue;
-            } else if (c.red() > 200 && c.green() > 200 && c.blue() > 200) {
-                ++white;
-            }
-        }
-    }
-    CHECK(red > 50);
-    CHECK(blue > 20);
-    CHECK(white == 0);
+    CHECK(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) < 60 && qBlue(px) < 60; }) > 50);
+    CHECK(count_pixels(img, [](QRgb px) { return qBlue(px) > 200 && qRed(px) < 60 && qGreen(px) < 60; }) > 20);
+    CHECK(count_pixels(img, [](QRgb px) { return qRed(px) > 200 && qGreen(px) > 200 && qBlue(px) > 200; }) == 0);
     // The other line is set smaller: its row is shorter than the active one.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
@@ -1441,13 +1396,7 @@ TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
         return paint_onto_black([&](QPainter& p) { seventhslide::render::paint_overlay_box(p, box); }, {400, 400});
     };
     const auto lit = [](const QImage& img, const QRect& area) {
-        int n = 0;
-        for (int y = area.top(); y <= area.bottom(); ++y) {
-            for (int x = area.left(); x <= area.right(); ++x) {
-                n += qRed(img.pixel(x, y)) > 128 ? 1 : 0;
-            }
-        }
-        return n;
+        return seventhslide::test::count_pixels_in(img, area, [](QRgb px) { return qRed(px) > 128; });
     };
     // Level: along the box's top; none of it down the right side.
     const QImage level = paint();

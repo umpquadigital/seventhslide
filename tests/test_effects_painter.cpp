@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -197,15 +198,7 @@ TEST_CASE("A text outline paints round the glyphs and a text shadow under them",
         img.fill(Qt::black);
         QPainter p(&img);
         seventhslide::render::paint_overlay_box(p, box);
-        int n = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                if (pred(img.pixel(x, y))) {
-                    ++n;
-                }
-            }
-        }
-        return n;
+        return seventhslide::test::count_pixels(img, pred);
     };
 
     CHECK(count(is_white) > 200);

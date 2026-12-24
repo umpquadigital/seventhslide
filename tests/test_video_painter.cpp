@@ -129,14 +129,7 @@ QImage paint_objects(const SceneFrame& frame, const SourceFrames* frames)
 
 bool any_light(const QImage& img)
 {
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < img.width(); ++x) {
-            if (qRed(img.pixel(x, y)) > 100) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return seventhslide::test::count_pixels(img, [](QRgb px) { return qRed(px) > 100; }) > 0;
 }
 
 }  // namespace

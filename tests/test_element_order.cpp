@@ -19,6 +19,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
+#include <QRect>
 #include <QTransform>
 
 #include <algorithm>
@@ -36,6 +37,8 @@ using seventhslide::render::render_scene_presentation_image;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneObject;
+using seventhslide::test::count_pixels;
+using seventhslide::test::count_pixels_in;
 using seventhslide::test::nearly_rgb;
 
 namespace {
@@ -45,6 +48,8 @@ constexpr int k_h = 100;
 /// Where the shape is: well inside it, and well inside the canvas.
 constexpr int k_spot_x = 40;
 constexpr int k_spot_y = 50;
+/// The inside of the shape, clear of its edges.
+constexpr QRect k_in_shape(22, 32, 36, 36);
 
 /// A picture file, decoded through a cache, and the frames' video, page and
 /// live sources, every one solid red.
@@ -157,31 +162,14 @@ struct Media {
 
 [[nodiscard]] int white_in_shape(const QImage& img)
 {
-    int white = 0;
-    for (int y = 32; y < 68; ++y) {
-        for (int x = 22; x < 58; ++x) {
-            if (nearly_rgb(img.pixel(x, y), 255, 255, 255, 40)) {
-                ++white;
-            }
-        }
-    }
-    return white;
+    return count_pixels_in(img, k_in_shape, [](QRgb px) { return nearly_rgb(px, 255, 255, 255, 40); });
 }
 
 /// Pixels inside the green shape that are not pure green: words showing on
 /// it, however faintly (a dissolve's words are part strength).
 [[nodiscard]] int words_on_shape(const QImage& img)
 {
-    int words = 0;
-    for (int y = 32; y < 68; ++y) {
-        for (int x = 22; x < 58; ++x) {
-            const QRgb px = img.pixel(x, y);
-            if (qRed(px) > 30 || qBlue(px) > 30) {
-                ++words;
-            }
-        }
-    }
-    return words;
+    return count_pixels_in(img, k_in_shape, [](QRgb px) { return qRed(px) > 30 || qBlue(px) > 30; });
 }
 
 /// ``to`` coming in over ``from``, ``progress`` (0 to 1) of the way. Both must
@@ -444,13 +432,7 @@ TEST_CASE("Colour bars in an area too small to see paint at most it", "[render][
             QPainter p(&img);
             seventhslide::render::paint_colour_bars(p, area);
         }
-        int n = 0;
-        for (int y = 0; y < img.height(); ++y) {
-            for (int x = 0; x < img.width(); ++x) {
-                n += qAlpha(img.pixel(x, y)) != 0 ? 1 : 0;
-            }
-        }
-        return n;
+        return count_pixels(img, [](QRgb px) { return qAlpha(px) != 0; });
     };
     CHECK(painted(QRectF(4, 4, 1, 1)) == 1);
     CHECK(painted(QRectF(4, 4, 0, 5)) == 0);
@@ -481,13 +463,7 @@ TEST_CASE("A media stand-in's label reads in the middle of its area", "[render][
     // Pixels in a band across the middle of the top row of bars, where the
     // label is, that ``wanted`` picks.
     const auto count = [](const QImage& img, auto wanted) {
-        int n = 0;
-        for (int y = h / 2 - 40; y < h / 2 + 40; ++y) {
-            for (int x = w / 4; x < 3 * w / 4; ++x) {
-                n += wanted(img.pixel(x, y)) ? 1 : 0;
-            }
-        }
-        return n;
+        return count_pixels_in(img, QRect(w / 4, h / 2 - 40, w / 2, 80), wanted);
     };
     // On the plate: grey words on black.
     const QImage plate = paint_stand_in(false);

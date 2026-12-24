@@ -4,6 +4,7 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
+#include "pixel_compare.hpp"
 #include "preview_job.hpp"
 #include "session_facade_fixture.hpp"
 
@@ -14,6 +15,8 @@
 #include <seventhslide/theme/theme_picks.hpp>
 
 #include <QElapsedTimer>
+#include <QPoint>
+#include <QRect>
 #include <QSignalSpy>
 
 #include <algorithm>
@@ -76,16 +79,9 @@ template <class Wanted>
 {
     const double sx = static_cast<double>(img.width()) / canvas.width();
     const double sy = static_cast<double>(img.height()) / canvas.height();
-    int count = 0;
-    for (int py = static_cast<int>(y * sy); py < static_cast<int>((y + h) * sy) && py < img.height(); ++py) {
-        for (int px = static_cast<int>(x * sx); px < static_cast<int>((x + w) * sx) && px < img.width();
-             ++px) {
-            if (wanted(img.pixel(px, py))) {
-                ++count;
-            }
-        }
-    }
-    return count;
+    const QPoint top_left(static_cast<int>(x * sx), static_cast<int>(y * sy));
+    const QPoint past_end(static_cast<int>((x + w) * sx), static_cast<int>((y + h) * sy));
+    return seventhslide::test::count_pixels_in(img, QRect(top_left, past_end - QPoint(1, 1)), wanted);
 }
 
 /// A red rectangle element at canvas ``x``, ``y``, ``w``, ``h`` and ``z``.
@@ -1104,15 +1100,9 @@ TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]
     const QImage img = finish_preview(
         facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
     REQUIRE(img.width() == 960);
-    int ink = 0;
-    for (int y = 460; y < 520 && y < img.height(); ++y) {
-        for (int x = 60; x < 500 && x < img.width(); ++x) {
-            if (qAlpha(img.pixel(x, y)) > 8) {
-                ++ink;
-            }
-        }
-    }
-    REQUIRE(ink > 0);
+    REQUIRE(seventhslide::test::count_pixels_in(img, QRect(60, 460, 440, 60),
+                                                [](QRgb px) { return qAlpha(px) > 8; })
+            > 0);
 }
 
 // A theme and a Freeform deck are kept on their output's canvas; the designer
