@@ -5,8 +5,10 @@
 
 #include "rich_text_internal.hpp"
 
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/strings.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <optional>
@@ -18,25 +20,9 @@
 namespace seventhslide::model {
 namespace {
 
-[[nodiscard]] std::optional<char> html_entity_char(std::string_view name)
-{
-    if (name == "amp") {
-        return '&';
-    }
-    if (name == "lt") {
-        return '<';
-    }
-    if (name == "gt") {
-        return '>';
-    }
-    if (name == "quot") {
-        return '"';
-    }
-    if (name == "apos") {
-        return '\'';
-    }
-    return std::nullopt;
-}
+constexpr util::Named<char> k_html_entities[] = {
+    {'&', "amp"}, {'<', "lt"}, {'>', "gt"}, {'"', "quot"}, {'\'', "apos"},
+};
 
 /// The character a numeric entity body (``#8217``, ``#x2019``) names, if it
 /// is one a text can hold: not NUL, not a surrogate, at most U+10FFFF.
@@ -86,7 +72,7 @@ namespace {
             i = semi;
             continue;
         }
-        if (const auto ch = html_entity_char(body)) {
+        if (const auto ch = util::find_value(k_html_entities, body)) {
             out.push_back(*ch);
             i = semi;
             continue;
@@ -96,56 +82,40 @@ namespace {
     return out;
 }
 
+/// Whether ``inner``, the text between a '<' and a '>', is a line break:
+/// ``br`` in any case, with an XML prefix (``x:br``) or without, spaces before
+/// it or not, then only spaces and '/'.
+[[nodiscard]] bool is_br(std::string_view inner)
+{
+    inner = util::trim_view(inner);
+    const auto prefix_end = inner.find_first_of(": \t/");
+    if (prefix_end != std::string_view::npos && inner[prefix_end] == ':') {
+        inner.remove_prefix(prefix_end + 1);
+    }
+    return util::starts_with_ci(inner, "br")
+           && std::ranges::all_of(inner.substr(2), [](char c) { return util::is_space(c) || c == '/'; });
+}
+
 [[nodiscard]] std::string br_to_newlines(std::string_view text)
 {
     std::string out;
     out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size();) {
-        if (text[i] == '<') {
-            const std::size_t end = text.find('>', i + 1);
-            if (end == std::string_view::npos) {
-                // No '>' is left, so neither is a tag.
-                out.append(text.substr(i));
-                break;
-            }
-            std::string_view tok = text.substr(i, end - i + 1);
-            // Match ``<(ns:)?br\s*/?>`` case-insensitive.
-            std::string lower = util::to_lower(tok);
-            std::string_view body = lower;
-            if (body.size() >= 2 && body.front() == '<' && body.back() == '>') {
-                body.remove_prefix(1);
-                body.remove_suffix(1);
-                while (!body.empty() && util::is_space(body.front())) {
-                    body.remove_prefix(1);
-                }
-                // Optional XML prefix ``foo:``
-                const auto colon = body.find(':');
-                if (colon != std::string_view::npos
-                    && colon + 1 < body.size()
-                    && body.find_first_of(" \t/", 0) > colon) {
-                    body.remove_prefix(colon + 1);
-                }
-                if (util::starts_with_ci(body, "br")) {
-                    auto rest = body.substr(2);
-                    while (!rest.empty()
-                           && (util::is_space(rest.front()) || rest.front() == '/')) {
-                        rest.remove_prefix(1);
-                    }
-                    if (rest.empty()) {
-                        out.push_back('\n');
-                        i = end + 1;
-                        continue;
-                    }
-                }
-            }
-            out.append(tok);
-            i = end + 1;
-            continue;
+    for (;;) {
+        const auto open = text.find('<');
+        const auto close = text.find('>', open);
+        if (close == std::string_view::npos) {
+            // No '<' left has a '>' after it, so none is a tag.
+            out += text;
+            return out;
         }
-        out.push_back(text[i]);
-        ++i;
+        out += text.substr(0, open);
+        if (is_br(text.substr(open + 1, close - open - 1))) {
+            out.push_back('\n');
+        } else {
+            out += text.substr(open, close + 1 - open);
+        }
+        text.remove_prefix(close + 1);
     }
-    return out;
 }
 
 [[nodiscard]] constexpr bool is_attr_name_char(char c) noexcept
