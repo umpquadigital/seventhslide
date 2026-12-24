@@ -76,11 +76,6 @@ constexpr double k_chord_room = 12.0;
     return style;
 }
 
-[[nodiscard]] QString text_of(std::string_view text)
-{
-    return QString::fromUtf8(text);
-}
-
 /// The sheet's measurer: a chord is as wide as it is painted, its raised
 /// part smaller (``build::sheet_chord_parts``), and the gap after one (a
 /// space in the chord font, as ``layout::place_chord_items`` measures it)
@@ -133,11 +128,7 @@ public:
         , writer_(writer)
         , inner_(measurer)
         , faces_(measurer.faces())
-        , measure_(measurer,
-                   layout::chord_font(lyric_, chord_style()),
-                   raised_font(layout::chord_font(lyric_, chord_style())))
-        , chord_(layout::chord_font(lyric_, chord_style()))
-        , raised_(raised_font(chord_))
+        , measure_(measurer, chord_, raised_)
         , page_w_(writer.width())
         , page_h_(writer.height())
     {
@@ -155,8 +146,6 @@ public:
         }
         footer(sheet);
     }
-
-    void next_page() { writer_.newPage(); }
 
 private:
     [[nodiscard]] static layout::ChordStyle chord_style()
@@ -193,7 +182,7 @@ private:
             return;
         }
         painter_.setFont(faces_.resolve(style).font);
-        painter_.drawText(QPointF(x, baseline), text_of(text));
+        painter_.drawText(QPointF(x, baseline), QString::fromUtf8(text));
     }
 
     /// A line of ``style`` at the cursor, from ``x``; the cursor moves below it.
@@ -280,11 +269,9 @@ private:
                 Row row;
                 row.items = layout::chord_line_part(wrapped.line, run);
                 row.place = layout::place_chord_items(row.items.items, lyric_, chord_, measure_);
-                for (const auto& item : row.items.items) {
-                    if (item.kind == layout::ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty()) {
-                        row.chords = true;
-                    }
-                }
+                row.chords = std::ranges::any_of(row.items.items, [](const auto& item) {
+                    return item.kind == layout::ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty();
+                });
                 rows.push_back(std::move(row));
             }
         }
@@ -406,9 +393,9 @@ private:
     const layout::FontStyle footer_font_ = sheet_font(k_footer_size, false);
     const layout::FontStyle footer_bold_ = sheet_font(k_footer_size, true);
     const layout::FontStyle page_head_font_ = sheet_font(k_page_head_size, false);
+    const layout::FontStyle chord_ = layout::chord_font(lyric_, chord_style());
+    const layout::FontStyle raised_ = raised_font(chord_);
     SheetMeasurer measure_;
-    const layout::FontStyle chord_;
-    const layout::FontStyle raised_;
 
     const double page_w_;
     const double page_h_;
@@ -453,7 +440,7 @@ bool write_song_sheets_pdf(QIODevice& out,
     SheetPainter sheet_painter(painter, writer, measurer);
     for (std::size_t i = 0; i < sheets.size(); ++i) {
         if (i > 0) {
-            sheet_painter.next_page();
+            writer.newPage();
         }
         sheet_painter.song(sheets[i]);
         if (song_done && !song_done(i + 1)) {
