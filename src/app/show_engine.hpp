@@ -88,13 +88,10 @@ public:
     ~ShowEngine() override;
 
     [[nodiscard]] session::Session& session() noexcept { return session_; }
-    [[nodiscard]] const session::Session& session() const noexcept { return session_; }
     [[nodiscard]] IShowSetup& setup() noexcept { return setup_; }
-    [[nodiscard]] const IShowSetup& setup() const noexcept { return setup_; }
     [[nodiscard]] IShowResources& resources() noexcept { return resources_; }
     [[nodiscard]] MixerController& mixer() noexcept { return *mixer_; }
     [[nodiscard]] PlaybackController& playback() noexcept { return *playback_; }
-    [[nodiscard]] const PlaybackController& playback() const noexcept { return *playback_; }
     [[nodiscard]] WebSources& web_sources() noexcept { return *web_sources_; }
     [[nodiscard]] LiveSources& live_sources() noexcept { return *live_sources_; }
     /// When its advancing stacks step. The engine follows and presents each

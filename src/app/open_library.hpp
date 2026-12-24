@@ -89,15 +89,7 @@ public:
     {
         return profiles_.get();
     }
-    [[nodiscard]] const db::StyleProfileRepository* profile_repository() const noexcept
-    {
-        return profiles_.get();
-    }
     [[nodiscard]] db::StyleProfileService* profile_service() noexcept
-    {
-        return profile_service_.get();
-    }
-    [[nodiscard]] const db::StyleProfileService* profile_service() const noexcept
     {
         return profile_service_.get();
     }

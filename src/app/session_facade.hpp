@@ -370,11 +370,9 @@ public:
 
     /// The open library's database, settings and media folder (C++ callers).
     [[nodiscard]] OpenLibrary& open_library() noexcept { return open_library_; }
-    [[nodiscard]] const OpenLibrary& open_library() const noexcept { return open_library_; }
     /// The library show's setup: its outputs, stacks and theme priority, and
     /// the key this computer keeps its own things under.
     [[nodiscard]] LibrarySetup& library_setup() noexcept { return library_setup_; }
-    [[nodiscard]] const LibrarySetup& library_setup() const noexcept { return library_setup_; }
     /// What every show draws and plays with.
     [[nodiscard]] LibraryResources& resources() noexcept { return resources_; }
     [[nodiscard]] db::SongRepository* song_repo() noexcept;
@@ -412,9 +410,7 @@ public:
     Q_INVOKABLE void closeProgram();
     [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
-    [[nodiscard]] const LibraryController* library() const noexcept { return library_.get(); }
     [[nodiscard]] BibleLibraryController* bibles() noexcept { return bibles_.get(); }
-    [[nodiscard]] const BibleLibraryController* bibles() const noexcept { return bibles_.get(); }
     [[nodiscard]] LibraryTabLayout* libraryTabLayout() noexcept { return library_tab_layout_.get(); }
     [[nodiscard]] ControllerLayout* controllerLayout() noexcept { return controller_layout_.get(); }
     [[nodiscard]] MediaController* media() noexcept { return media_.get(); }

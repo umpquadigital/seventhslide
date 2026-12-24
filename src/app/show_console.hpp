@@ -149,28 +149,21 @@ public:
 
     [[nodiscard]] QString id() const { return id_; }
     [[nodiscard]] ShowEngine& engine() noexcept { return engine_; }
-    [[nodiscard]] const ShowEngine& engine() const noexcept { return engine_; }
     [[nodiscard]] session::Session& session() noexcept { return engine_.session(); }
     [[nodiscard]] const session::Session& session() const noexcept { return engine_.session(); }
 
     [[nodiscard]] OutputListModel* outputs() noexcept { return outputs_model_.get(); }
     [[nodiscard]] OutputListModel* outputsOn() noexcept { return outputs_on_model_.get(); }
     [[nodiscard]] SideView* program() noexcept { return program_.get(); }
-    [[nodiscard]] const SideView* program() const noexcept { return program_.get(); }
     [[nodiscard]] SideView* preview() noexcept { return preview_.get(); }
-    [[nodiscard]] const SideView* preview() const noexcept { return preview_.get(); }
     [[nodiscard]] ThemeController* themes() noexcept { return themes_.get(); }
-    [[nodiscard]] const ThemeController* themes() const noexcept { return themes_.get(); }
     [[nodiscard]] DestinationsController* destinations() noexcept { return destinations_.get(); }
     [[nodiscard]] RundownController* rundown() noexcept { return rundown_.get(); }
-    [[nodiscard]] const RundownController* rundown() const noexcept { return rundown_.get(); }
     [[nodiscard]] SectionController* sections() noexcept { return sections_.get(); }
     [[nodiscard]] ScheduleController* schedule() noexcept { return schedule_.get(); }
-    [[nodiscard]] const ScheduleController* schedule() const noexcept { return schedule_.get(); }
     [[nodiscard]] StackController* stacks() noexcept { return stack_ctl_.get(); }
     [[nodiscard]] OutputSettingsController* outputSettings() noexcept { return output_settings_.get(); }
     [[nodiscard]] LiveController* live() noexcept { return live_.get(); }
-    [[nodiscard]] const LiveController* live() const noexcept { return live_.get(); }
     [[nodiscard]] OutputPreviewController* outputPreviews() noexcept { return output_previews_.get(); }
     [[nodiscard]] MixerController* mixer() noexcept { return &engine_.mixer(); }
     [[nodiscard]] PlaybackController* playback() noexcept { return &engine_.playback(); }
