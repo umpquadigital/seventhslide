@@ -9,30 +9,21 @@ snake_case; one nothing uses is deleted. This fails on each, in src, that
 nothing below uses:
 
 - a ``Q_INVOKABLE``, called in the QML or JavaScript of src/ui or of the
-  signage machine's screens (src/signage/qml) as ``x.name(``, or
-  as ``name(`` on its own (a view inside the C++ type it is on; not in a
-  file with a ``function`` or ``signal`` of that name), or passed uncalled
-  as ``x.name`` (``Qt.callLater(x.name)``, ``s.connect(x.name)``);
-- a ``Q_PROPERTY``, in the same files: read or set as ``x.name``, bound as
-  ``name:`` (an object's binding, a key of the map createObject is given),
-  animated as ``Behavior on name {``, handled as ``onNameChanged`` (whatever
-  its NOTIFY signal is called), or named as a string to a ``property:``, a
-  ``properties:`` (each name between its commas) or a ``[]`` lookup;
-- either, by its string in src's C++ (tests are not users): given to
-  ``invokeMethod``, ``property``, ``setProperty``, ``QQmlProperty``,
-  ``indexOfProperty``, ``indexOfMethod``, ``Q_CLASSINFO``, or ``SIGNAL`` or
-  ``SLOT`` (as one of the lookup's own arguments, not inside a lambda or a
-  call given to it); or used, as above, in QML that C++ keeps in a raw
-  string (``R"(import QtQuick ...)"``).
+  signage machine's screens (src/signage/qml) as ``x.name(``, or passed
+  uncalled as ``x.name`` (``Qt.callLater(x.name)``, ``s.connect(x.name)``);
+- a ``Q_PROPERTY``, in the same files: read or set as ``x.name``, or bound as
+  ``name:`` (an object's binding, a key of the map createObject is given).
+
+Other ways to use a name are not looked for: in QML a bare call, ``Behavior
+on name``, a handler ``onNameChanged`` or the name in a string; in C++ the
+name in a string (``invokeMethod``), or QML in a raw string. A name used in
+one of those ways alone is reported too: add that way to this check.
 
 The remote does not count: its bridge calls the controllers as C++, and the
 web remote sends commands by their names on the wire (remote_protocol.hpp),
-never through the meta-object. Comments are not read, nor strings but where
-said. A name is known by its spelling alone: a property ``count`` is used
-wherever any ``x.count`` is.
-
-ALLOWED lists what a test must reach through the meta-object (a QML test of
-a C++ type), each with why; one that matches nothing fails too.
+never through the meta-object. Comments and strings are not read. A name is
+known by its spelling alone: a property ``count`` is used wherever any
+``x.count`` is.
 
     python3 tools/qml_api_unused.py    # exit 1 and list each one nothing uses
 """
@@ -41,10 +32,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import CPP, blank, closing, line_of, report, source_files, unused
-
-# "Class::name": why a test needs it by name. None today.
-ALLOWED: dict[str, str] = {}
+from _check import CPP, blank, closing, line_of, report, source_files
 
 INVOKABLE = re.compile(r"\bQ_INVOKABLE\b[^;{(]*?\b(\w+)\s*\(")
 PROPERTY = re.compile(r"\bQ_PROPERTY\s*\(([^)]*)\)")
@@ -54,38 +42,8 @@ CLASS = re.compile(r"(?<!enum\s)\b(?:class|struct)\s+(?:\w+\s+)*?(\w+)\s*(?:fina
 
 # In QML and JS, comments and strings blanked.
 CALL = re.compile(r"\.\s*(\w+)\s*\(")
-BARE_CALL = re.compile(r"(?<![\w.$])(\w+)\s*\(")
-FUNCTION = re.compile(r"\bfunction\s+(\w+)")
-SIGNAL = re.compile(r"\bsignal\s+(\w+)")
 MEMBER = re.compile(r"\.\s*(\w+)\b(?!\s*\()")
 BINDING = re.compile(r"(?:^|[{;,])\s*(\w+)\s*:(?!:)", re.MULTILINE)
-ON = re.compile(r"\bon\s+(\w+)\s*\{")
-HANDLER = re.compile(r"\bon([A-Z]\w*)Changed\b")
-# In QML and JS, comments blanked, strings kept.
-NAMED = re.compile(r"\bproperty\s*:\s*[\"'](\w+)[\"']|\[\s*[\"'](\w+)[\"']\s*\]")
-NAMED_LIST = re.compile(r"\bproperties\s*:\s*[\"']([\w\s,]*)[\"']")
-# In C++, comments blanked, strings kept.
-LOOKUP = re.compile(r"\b(?:invokeMethod|property|setProperty|QQmlProperty(?:::read|::write)?|"
-                    r"indexOfProperty|indexOfMethod|Q_CLASSINFO)\s*\(")
-SIGNAL_SLOT = re.compile(r"\b(?:SIGNAL|SLOT)\s*\(\s*(\w+)")
-STRING = re.compile(r'"(\w+)"')
-RAW_QML = re.compile(r'R"(\w*)\((\s*import\s+Qt.*?)\)\1"', re.DOTALL)
-
-
-def given_strings(code: str, kept: str, at: int) -> list[str]:
-    """The strings among the arguments of the call whose ``(`` is at ``at``
-    in ``code`` (strings blanked; ``kept`` with them): not one inside a
-    lambda's body or another call it is given."""
-    end = closing(code, at)
-    out = []
-    depth, k = 0, at
-    for m in STRING.finditer(kept, at, end):
-        for c in code[k:m.start()]:
-            depth += 1 if c in "({[" else -1 if c in ")}]" else 0
-        k = m.start()
-        if depth == 1:
-            out.append(m.group(1))
-    return out
 
 
 def declarations() -> list[tuple[str, int, str, str, str]]:
@@ -109,49 +67,20 @@ def declarations() -> list[tuple[str, int, str, str, str]]:
     return out
 
 
-def qml_uses(code: str, kept: str, calls: set[str], props: set[str]) -> None:
-    """Add what QML or JS ``code`` (strings blanked; ``kept`` with them) uses."""
-    # A bare call of a name the file has a function or signal of is to that
-    # (and a signal's declaration is no call).
-    defined = set(FUNCTION.findall(code)) | set(SIGNAL.findall(code))
-    calls.update(CALL.findall(code))
-    calls.update(set(BARE_CALL.findall(code)) - defined)
-    props.update(MEMBER.findall(code))
-    props.update(BINDING.findall(code))
-    props.update(ON.findall(code))
-    props.update(h[0].lower() + h[1:] for h in HANDLER.findall(code))
-    props.update(a or b for a, b in NAMED.findall(kept))
-    props.update(n.strip() for names in NAMED_LIST.findall(kept) for n in names.split(",") if n.strip())
-
-
 def main() -> int:
     calls: set[str] = set()
     props: set[str] = set()
     for _, text in source_files(["src/ui", "src/signage/qml"], {".qml", ".js"}):
-        qml_uses(blank(text), blank(text, strings=False), calls, props)
-    by_string: set[str] = set()
-    for _, text in source_files(["src"], CPP):
-        code, kept = blank(text), blank(text, strings=False)
-        for m in LOOKUP.finditer(kept):
-            if code[m.end() - 1] == "(":  # not one inside a string
-                by_string.update(given_strings(code, kept, m.end() - 1))
-        by_string.update(SIGNAL_SLOT.findall(kept))
-        for m in RAW_QML.finditer(kept):
-            qml_uses(blank(m.group(2)), blank(m.group(2), strings=False), calls, props)
+        code = blank(text)
+        calls.update(CALL.findall(code))
+        props.update(MEMBER.findall(code))
+        props.update(BINDING.findall(code))
 
     # An invokable passed uncalled, as x.name, is among props.
     used = {"Q_INVOKABLE": calls | props, "Q_PROPERTY": props}
-    problems = []
-    allowed = set()
-    for rel, n, cls, name, what in declarations():
-        if name in used[what] or name in by_string:
-            continue
-        if f"{cls}::{name}" in ALLOWED:
-            allowed.add(f"{cls}::{name}")
-            continue
-        problems.append(f"{rel}:{n}: {cls}::{name} (a {what} no QML uses: make it plain C++, "
-                        f"snake_case, or delete it)")
-    problems += unused("qml_api_unused.py", sorted(set(ALLOWED) - allowed))
+    problems = [f"{rel}:{n}: {cls}::{name} (a {what} no QML uses: make it plain C++, "
+                f"snake_case, or delete it)"
+                for rel, n, cls, name, what in declarations() if name not in used[what]]
     return report("qml api unused", problems)
 
 
