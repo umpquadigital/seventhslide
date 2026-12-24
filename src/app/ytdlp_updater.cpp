@@ -140,11 +140,11 @@ QUrl YtdlpUpdater::url_of(const QString& name) const
     return base_.resolved(QUrl(name));
 }
 
-void YtdlpUpdater::start(std::chrono::milliseconds first, std::chrono::milliseconds every)
+void YtdlpUpdater::start(std::chrono::milliseconds first)
 {
-    QTimer::singleShot(first, this, [this, every] {
+    QTimer::singleShot(first, this, [this] {
         on_timer();
-        timer_.start(every);
+        timer_.start(std::chrono::hours(1));
     });
 }
 

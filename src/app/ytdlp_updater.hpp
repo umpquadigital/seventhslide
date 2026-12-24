@@ -114,10 +114,8 @@ public:
 
     /// Check ``first`` after this call (if ``autoCheck`` is on and the
     /// app's own copy is installed), and again whenever a day has passed
-    /// since the last check, looking every ``every``. The app's own call
-    /// uses two minutes and an hour.
-    void start(std::chrono::milliseconds first = std::chrono::minutes(2),
-               std::chrono::milliseconds every = std::chrono::hours(1));
+    /// since the last check, looking every hour.
+    void start(std::chrono::milliseconds first = std::chrono::minutes(2));
 
     /// Ask whether a newer build is out, downloading nothing; nothing while
     /// ``busy``. ``finished`` reports once, from the event loop.
