@@ -129,8 +129,6 @@ private:
     seventhslide::remote::View view_;
 };
 
-/// Runs before any member below it, so SessionFacade is never constructed
-/// without the QGuiApplication its text measurer needs.
 /// A facade with one output and a live song - the state most sections describe.
 struct LiveFixture {
     seventhslide::test::QtBootstrap qt_;

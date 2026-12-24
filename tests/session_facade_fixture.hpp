@@ -60,7 +60,6 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QStringList>
-#include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
