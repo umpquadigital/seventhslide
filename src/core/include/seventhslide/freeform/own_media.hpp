@@ -89,24 +89,15 @@ struct OwnMedia {
 /// the file's own.
 using MediaTitle = std::function<std::string(std::string_view ref, canvas::MediaRefKind kind)>;
 
-/// What ``take_own_media`` did.
-struct TakenMedia {
-    /// Files now in the owner's folder.
-    int taken = 0;
-    /// Files that are not on this computer (still on their way, or gone),
-    /// left named as they were.
-    int missing = 0;
-    /// Files that could not be put in the folder.
-    int failed = 0;
-};
-
 /// Make every file ``doc`` names ``owner``'s own: a library picture or video,
 /// a theme's background, or another document's file is linked into the
 /// owner's folder (copied where the filesystem has no hard links) and named
 /// there. A file another document owns keeps its name; any other takes a new
-/// one from ``title_of``. The same file named twice is taken once.
-TakenMedia take_own_media(Document& doc, std::string_view owner,
-                          const std::filesystem::path& media_root, const MediaTitle& title_of = {});
+/// one from ``title_of``. The same file named twice is taken once. One not on
+/// this computer (still on its way, or gone) stays named as it was. Returns
+/// how many could not be put in the folder.
+int take_own_media(Document& doc, std::string_view owner, const std::filesystem::path& media_root,
+                   const MediaTitle& title_of = {});
 
 /// The places ("<owner>/<name>") of the own files the stored document ``doc``
 /// names, into ``out``.
