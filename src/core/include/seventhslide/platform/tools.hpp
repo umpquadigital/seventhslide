@@ -58,8 +58,8 @@ struct ToolSearch {
     std::filesystem::path tools_dir;
     /// The directory the app's executable is in.
     std::filesystem::path app_dir;
-    /// The PATH variable, as the process has it; unset means none.
-    std::optional<std::string> path_env;
+    /// The PATH variable, as the process has it; empty when it has none.
+    std::string path_env;
     /// Looked after PATH: ``default_extra_dirs`` for the platform.
     std::vector<std::filesystem::path> extra_dirs;
     /// ``windows``, ``macos`` or ``linux``: the file name and PATH's separator.

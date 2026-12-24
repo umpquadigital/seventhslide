@@ -216,10 +216,12 @@ TEST_CASE("ToolSearch::from takes PATH, the platform and the tools dir from the 
     CHECK(search.tools_dir == paths.tools_dir());
     CHECK(search.app_dir == tmp.path / "app");
     CHECK(search.platform_id == "linux");
-    REQUIRE(search.path_env.has_value());
-    CHECK(*search.path_env == "/usr/bin:/bin");
+    CHECK(search.path_env == "/usr/bin:/bin");
     REQUIRE(search.extra_dirs.size() == 2);
     CHECK(search.extra_dirs[0] == tmp.path / "home" / ".local" / "bin");
+
+    env.get_env = [](std::string_view) { return std::nullopt; };
+    CHECK(ToolSearch::from(Paths{env}, tmp.path / "app").path_env.empty());
 }
 
 TEST_CASE("The version is the word after 'version', or the first word", "[tools]")

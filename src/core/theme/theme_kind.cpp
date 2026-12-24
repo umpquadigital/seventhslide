@@ -85,7 +85,7 @@ bool is_theme_key(ThemeKind kind, std::string_view key) noexcept
     case ThemeKind::Media:
         return model::key_in(key, model::k_media_theme_keys);
     case ThemeKind::Bg:
-        return model::is_bg_theme_key(key);
+        return model::key_in(key, model::k_bg_theme_keys);
     }
     return false;
 }

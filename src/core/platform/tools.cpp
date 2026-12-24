@@ -1,5 +1,6 @@
 #include "seventhslide/platform/tools.hpp"
 
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <system_error>
@@ -11,6 +12,13 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view k_windows = "windows";
+
+constexpr util::Named<ToolSource> k_tool_sources[] = {
+    {ToolSource::System, "system"},
+    {ToolSource::Chosen, "chosen"},
+    {ToolSource::Managed, "managed"},
+    {ToolSource::Bundled, "bundled"},
+};
 
 /// ``dir / file`` when the file there is executable.
 std::optional<fs::path> executable_in(const fs::path& dir,
@@ -56,17 +64,7 @@ std::string_view first_word(std::string_view s)
 
 std::string_view to_string(ToolSource source) noexcept
 {
-    switch (source) {
-    case ToolSource::Chosen:
-        return "chosen";
-    case ToolSource::Managed:
-        return "managed";
-    case ToolSource::Bundled:
-        return "bundled";
-    case ToolSource::System:
-        break;
-    }
-    return "system";
+    return util::name_of(k_tool_sources, source);
 }
 
 ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
@@ -75,7 +73,7 @@ ToolSearch ToolSearch::from(const Paths& paths, fs::path app_dir)
     search.tools_dir = paths.tools_dir();
     search.app_dir = std::move(app_dir);
     search.platform_id = paths.env().platform_id;
-    search.path_env = paths.env().get_env("PATH");
+    search.path_env = paths.env().get_env("PATH").value_or("");
     search.extra_dirs = default_extra_dirs(search.platform_id, paths.env().home_dir());
     return search;
 }
@@ -94,14 +92,9 @@ std::optional<ToolLocation> find_tool(std::string_view name,
     if (auto found = executable_in(search.app_dir, file, search.platform_id)) {
         return ToolLocation{std::move(*found), ToolSource::Bundled};
     }
-    if (search.path_env) {
-        for (const auto& dir : split_path_env(*search.path_env, search.platform_id)) {
-            if (auto found = executable_in(dir, file, search.platform_id)) {
-                return ToolLocation{std::move(*found), ToolSource::System};
-            }
-        }
-    }
-    for (const auto& dir : search.extra_dirs) {
+    auto dirs = split_path_env(search.path_env, search.platform_id);
+    dirs.insert(dirs.end(), search.extra_dirs.begin(), search.extra_dirs.end());
+    for (const auto& dir : dirs) {
         if (auto found = executable_in(dir, file, search.platform_id)) {
             return ToolLocation{std::move(*found), ToolSource::System};
         }

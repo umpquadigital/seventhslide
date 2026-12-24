@@ -136,7 +136,7 @@ TEST_CASE("A web page's item carries a snapshot of the page", "[web]")
     CHECK(odd.url.empty());
     CHECK(odd.width == seventhslide::model::k_web_min_side);
     CHECK(odd.zoom == seventhslide::model::k_web_max_zoom);
-    CHECK(seventhslide::model::web_page_from_item_data(nlohmann::json::array()).url.empty());
+    CHECK(seventhslide::model::web_page_from_item_data(nlohmann::json::array()) == WebPage{});
 }
 
 TEST_CASE("A web page item's size no int holds reads as the default size", "[web]")

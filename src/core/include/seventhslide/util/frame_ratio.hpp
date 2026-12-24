@@ -25,8 +25,7 @@ struct FrameRatio {
     for (const int whole : {24, 30, 48, 60, 120}) {
         const FrameRatio ntsc{whole * 1000, 1001};
         if (std::abs(rate - ntsc.rate()) < 0.007) {
-            const int common = std::gcd(ntsc.num, ntsc.den);
-            return {ntsc.num / common, ntsc.den / common};
+            return ntsc;
         }
     }
     const int thousandths = static_cast<int>(std::lround(rate * 1000.0));

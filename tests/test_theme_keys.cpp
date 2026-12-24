@@ -143,8 +143,7 @@ TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys
         REQUIRE_FALSE(key_in("zzz_not_a_key", t.keys));
     }
 
-    REQUIRE(is_bg_theme_key(k_bg_theme_keys[0]));
-    REQUIRE_FALSE(is_bg_theme_key("font_family"));
+    REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
     REQUIRE_FALSE(key_in("name", k_song_theme_keys));
     REQUIRE_FALSE(key_in("is_blank", k_song_theme_keys));
 }

@@ -12,13 +12,7 @@ std::optional<std::string> static_media_url(std::string_view subdir,
     if (name.empty() || name == "." || name == "..") {
         return std::nullopt;
     }
-    std::string out;
-    out.reserve(8 + subdir.size() + 1 + name.size());
-    out.append("/static/");
-    out.append(subdir);
-    out.push_back('/');
-    out.append(name);
-    return out;
+    return "/static/" + std::string(subdir) + '/' + std::string(name);
 }
 
 std::optional<std::string> media_ref_url(std::string_view subdir, std::string_view ref)

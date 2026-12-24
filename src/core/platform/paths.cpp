@@ -60,15 +60,6 @@ PathEnvironment PathEnvironment::system()
 Paths::Paths(PathEnvironment env)
     : env_(std::move(env))
 {
-    if (!env_.get_env) {
-        env_.get_env = system_getenv;
-    }
-    if (!env_.home_dir) {
-        env_.home_dir = system_home_dir;
-    }
-    if (env_.platform_id.empty()) {
-        env_.platform_id = system_platform_id();
-    }
 }
 
 std::optional<std::string> Paths::getenv(std::string_view name) const
