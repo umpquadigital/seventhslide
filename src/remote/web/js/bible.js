@@ -6,12 +6,12 @@ import { api, send } from './connection.js';
 import { clearChosen, makeRow, renderLibrary, syncLibToolbar } from './library.js';
 import { wireMenu } from './menus.js';
 
-// The Bible and chapter shown, the reference typed, the Bibles there are,
-// the chapter's verses, the reference they answer (null none), the book names
-// suggested, and if a reference found nothing, the server's reason.
+// The Bible and chapter shown, the Bibles there are, the chapter's verses,
+// the reference they answer (null none), the book names suggested, and if a
+// reference found nothing, the server's reason. The reference typed is the
+// field's (typedReference).
 const bible = {
   current: { id: '', name: '', book: '', chapter: 0 },
-  search: '',
   list: [],
   verses: [],
   resolvedFor: null,
@@ -21,6 +21,10 @@ const bible = {
   suggestIndex: 0,
   reason: '',
 };
+
+function typedReference() {
+  return $('bibleQuickRef').value;
+}
 
 export async function ensureBibles() {
   const body = await api('/api/v1/library/bibles?q=&offset=0&limit=50');
@@ -76,7 +80,7 @@ export async function liveBibleSearch() {
     renderLibrary();
     return;
   }
-  const reference = bible.search;
+  const reference = typedReference();
   if (!reference.trim()) {
     bible.suggestions = [];
     renderLibrary();
@@ -101,7 +105,7 @@ export async function liveBibleSearch() {
   bible.suggestedFor = reference;
   bible.suggestIndex = 0;
   // Typed on since: the lookup waiting for the pause shows its own.
-  if (bible.search === reference) renderBibleSuggest();
+  if (typedReference() === reference) renderBibleSuggest();
   // Books to choose from answer a reference still being typed; without
   // them, say why it found nothing (or why it was not looked up).
   if (!bible.suggestions.length) bible.reason = data.message || ack.error || '';
@@ -146,18 +150,14 @@ async function acceptBibleSuggestion(book) {
   // reads now, asked again until nothing more is typed while asking. A
   // book it no longer offers is typed in full already, and the reference
   // stays as it is.
-  while (picked && askedFor !== bible.search) {
-    askedFor = bible.search;
+  while (picked && askedFor !== typedReference()) {
+    askedFor = typedReference();
     const books = await bibleBooksFor(askedFor);
     picked = books.find((b) => b.name === book.name);
   }
   const input = $('bibleQuickRef');
-  if (picked) {
-    bible.search = picked.reference;
-    input.value = bible.search;
-  }
+  if (picked) input.value = picked.reference;
   input.focus();
-  $('bibleSearchClear').hidden = !bible.search;
   bible.suggestions = [];
   closeBibleSuggest();
   liveBibleSearch();
@@ -193,7 +193,7 @@ function pickBible(id, name) {
 /* Enter: play the reference as it reads now, or put the highlighted book in
    it. What was found or suggested for an earlier one is no answer to it. */
 async function quickBibleSearch() {
-  const reference = bible.search;
+  const reference = typedReference();
   const book = bible.suggestions[bible.suggestIndex];
   if (book && bible.suggestedFor === reference) {
     acceptBibleSuggestion(book);
@@ -216,9 +216,7 @@ async function quickBibleSearch() {
 }
 
 export function wireBible() {
-  $('bibleQuickRef').addEventListener('input', (e) => {
-    bible.search = e.target.value;
-    $('bibleSearchClear').hidden = !bible.search;
+  $('bibleQuickRef').addEventListener('input', () => {
     clearTimeout(bibleSearchTimer);
     bibleSearchTimer = setTimeout(liveBibleSearch, TYPING_PAUSE_MS);
   });
@@ -245,9 +243,7 @@ export function wireBible() {
     }
   });
   $('bibleSearchClear').onclick = () => {
-    bible.search = '';
     $('bibleQuickRef').value = '';
-    $('bibleSearchClear').hidden = true;
     $('bibleQuickRef').focus();
     liveBibleSearch();
   };
@@ -257,11 +253,7 @@ export function wireBible() {
   });
 }
 
-/* The Bibles tab's part of the library toolbar: the Bible chosen and the
-   reference typed. */
+/* The Bibles tab's part of the library toolbar: the Bible chosen. */
 export function syncBibleToolbar() {
   $('bibleSelectLabel').textContent = bible.current.name || 'Select bible…';
-  const ref = $('bibleQuickRef');
-  if (ref.value !== bible.search) ref.value = bible.search;
-  $('bibleSearchClear').hidden = !bible.search;
 }
