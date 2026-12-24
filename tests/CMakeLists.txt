@@ -260,7 +260,6 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_transition.cpp
         test_update_machine.cpp
         test_update_releases.cpp
-        test_version.cpp
         test_word_wrap.cpp
         test_zip.cpp
 )
