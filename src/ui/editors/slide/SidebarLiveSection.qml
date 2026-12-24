@@ -4,9 +4,7 @@ import SeventhSlide
 // A theme's live source: what shows once its signal is lost
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.liveArea
-    dialog: sec.side.dialog
     sectionId: "live"
     title: qsTr("Live source")
     SidebarRow {

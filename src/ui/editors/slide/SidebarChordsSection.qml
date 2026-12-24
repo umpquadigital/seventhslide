@@ -4,9 +4,7 @@ import SeventhSlide
 // Chords (a linked box with them, or a theme's lyrics box)
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: (sec.side.type === "text" && !!sec.side.sel.cue_linked && !!sec.side.sel.show_chords) || sec.side.lyrics
-    dialog: sec.side.dialog
     sectionId: "chords"
     title: qsTr("Chords")
     SidebarRow {

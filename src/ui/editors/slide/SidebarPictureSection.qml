@@ -4,9 +4,7 @@ import SeventhSlide
 // A picture
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.side.type === "image" && sec.dialog.selSupports("fit")
-    dialog: sec.side.dialog
     sectionId: "picture"
     title: qsTr("Picture")
     SidebarRow {
@@ -39,8 +37,6 @@ SidebarSection {
             percent: true
             label: "L"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
         SidebarNumber {
             objectName: "sideCropRight"
@@ -49,8 +45,6 @@ SidebarSection {
             percent: true
             label: "R"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
     }
     SidebarRow {
@@ -63,8 +57,6 @@ SidebarSection {
             percent: true
             label: "T"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
         SidebarNumber {
             objectName: "sideCropBottom"
@@ -73,8 +65,6 @@ SidebarSection {
             percent: true
             label: "B"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
     }
     SidebarRow {
@@ -109,8 +99,6 @@ SidebarSection {
             dialog: sec.dialog
             prop: "picture_transparency"
             percent: true
-            unit: "%"
-            step: 5
         }
     }
 }

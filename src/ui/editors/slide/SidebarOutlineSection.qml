@@ -5,10 +5,8 @@ import SeventhSlide
 // width and dash, and an open line's ends
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     objectName: "sideLineSection"
     visible: sec.side.fillable
-    dialog: sec.side.dialog
     sectionId: "line"
     title: qsTr("Line")
     SidebarRow {

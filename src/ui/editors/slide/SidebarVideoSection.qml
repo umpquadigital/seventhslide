@@ -4,9 +4,7 @@ import SeventhSlide
 // A video: when it plays, and what shows until it does
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.side.type === "video"
-    dialog: sec.side.dialog
     sectionId: "video"
     title: qsTr("Video")
     SidebarRow {

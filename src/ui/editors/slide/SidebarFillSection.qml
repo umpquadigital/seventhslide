@@ -4,10 +4,8 @@ import SeventhSlide
 // A shape's fill, or the frame behind a box's words
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     objectName: "sideFillSection"
     visible: sec.side.fillable && !sec.side.shapeOpen
-    dialog: sec.side.dialog
     sectionId: "fill"
     title: qsTr("Fill")
     SidebarRow {
@@ -77,8 +75,6 @@ SidebarSection {
             percent: true
             label: "X"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
         SidebarNumber {
             objectName: "sideGradientCenterY"
@@ -87,8 +83,6 @@ SidebarSection {
             percent: true
             label: "Y"
             fieldWidth: 56
-            unit: "%"
-            step: 5
         }
     }
     SidebarRow {

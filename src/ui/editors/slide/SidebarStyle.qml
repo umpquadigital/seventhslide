@@ -3,7 +3,7 @@ import SeventhSlide
 
 // Bold, italic and underline in the sidebar as one strip: the selection's
 // flags ``prefix`` + each of ``parts``, each shown and turned over by its
-// part ("bold").
+// part ("bold"). A flag left to the box (null) is the box's own.
 RibbonStrip {
     id: strip
     required property SlideEditState dialog
@@ -15,6 +15,10 @@ RibbonStrip {
     readonly property var hints: ({ bold: qsTr("Bold"), italic: qsTr("Italic"),
                                     underline: qsTr("Underline") })
 
+    function flag(part) {
+        return !!(strip.dialog.sel[strip.prefix + part] ?? strip.dialog.sel[part])
+    }
+
     compact: true
     items: strip.parts.map(part => ({
         id: part,
@@ -23,9 +27,9 @@ RibbonStrip {
         bold: part === "bold",
         italic: part === "italic",
         underline: part === "underline",
-        on: !!strip.dialog.sel[strip.prefix + part]
+        on: strip.flag(part)
     }))
     onClicked: function (part) {
-        strip.dialog.setProp(strip.prefix + part, !strip.dialog.sel[strip.prefix + part])
+        strip.dialog.setProp(strip.prefix + part, !strip.flag(part))
     }
 }

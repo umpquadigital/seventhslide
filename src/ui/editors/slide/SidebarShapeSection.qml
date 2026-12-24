@@ -4,9 +4,7 @@ import SeventhSlide
 // A shape
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     visible: sec.side.has && sec.side.type === "shape"
-    dialog: sec.side.dialog
     sectionId: "shape"
     title: qsTr("Shape")
     SidebarRow {

@@ -4,10 +4,8 @@ import SeventhSlide
 // Effects: round the shape, frame or picture; on the words
 SidebarSection {
     id: sec
-    required property var side // SlideSidebar
     objectName: "sideEffectsSection"
     visible: sec.side.effectable
-    dialog: sec.side.dialog
     sectionId: "effects"
     title: qsTr("Effects")
     SidebarRow {
