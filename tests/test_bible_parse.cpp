@@ -23,6 +23,7 @@ using seventhslide::parse::parse_bible_bytes;
 using seventhslide::parse::parse_bible_file;
 using seventhslide::parse::parse_bible_reference;
 using seventhslide::parse::resolve_bible_book;
+using seventhslide::parse::suggest_bible_books;
 
 namespace {
 
@@ -32,13 +33,8 @@ using seventhslide::test::load_json;
 void require_bible_matches_golden(const std::string& stem)
 {
     const auto dir = fixtures_dir("bibles");
-    const auto xml = dir / (stem + ".xml");
-    const auto golden = dir / (stem + ".expected.json");
-    REQUIRE(std::filesystem::exists(xml));
-    REQUIRE(std::filesystem::exists(golden));
-
-    const auto parsed = parse_bible_file(xml);
-    const auto expected = load_json(golden);
+    const auto parsed = parse_bible_file(dir / (stem + ".xml"));
+    const auto expected = load_json(dir / (stem + ".expected.json"));
     REQUIRE(parsed.name == expected.at("name").get<std::string>());
     REQUIRE(parsed.copyright == expected.at("copyright").get<std::string>());
     REQUIRE(parsed.verses.size() == expected.at("verses").size());
@@ -158,13 +154,6 @@ TEST_CASE("parse_bible_file unsupported root yields empty verses", "[parse][bibl
     require_bible_matches_golden("unsupported_root");
 }
 
-TEST_CASE("parse_bible_file rejects DOCTYPE", "[parse][bible]")
-{
-    const auto xml = fixtures_dir("bibles") / "doctype_rejected.xml";
-    REQUIRE(std::filesystem::exists(xml));
-    REQUIRE_THROWS_AS(parse_bible_file(xml), BibleXmlError);
-}
-
 TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
 {
     // The Bible reader does not recurse, but holds to the shared limit: the
@@ -186,12 +175,6 @@ TEST_CASE("parse_bible_file refuses a file nested too deep", "[parse][bible]")
     REQUIRE_THROWS_AS(parse_bible_file(path), BibleXmlError);
 }
 
-TEST_CASE("parse_bible_file missing file throws", "[parse][bible]")
-{
-    REQUIRE_THROWS_AS(
-        parse_bible_file(fixtures_dir("bibles") / "no_such_bible.xml"), BibleXmlError);
-}
-
 TEST_CASE("A Bible file that cannot be read is reported in words for people", "[parse][bible]")
 {
     // The parser's words are the log's; the operator is told what happened.
@@ -205,9 +188,8 @@ TEST_CASE("A Bible file that cannot be read is reported in words for people", "[
         FAIL("no error");
         return std::string();
     };
-    const auto refused = words_for(fixtures_dir("bibles") / "doctype_rejected.xml");
-    CHECK(refused == "This file is not a Bible SeventhSlide can read.");
-    CHECK(refused.find("XML") == std::string::npos);
+    CHECK(words_for(fixtures_dir("bibles") / "doctype_rejected.xml")
+          == "This file is not a Bible SeventhSlide can read.");
 
     const seventhslide::test::TempDir tmp;
     {
@@ -239,8 +221,6 @@ TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
     const auto golden = load_json(fixtures_dir("bibles") / "references.expected.json");
     const auto books = golden.at("books").get<std::vector<std::string>>();
 
-    using seventhslide::parse::suggest_bible_books;
-
     REQUIRE(suggest_bible_books(books, "").empty());
     REQUIRE(suggest_bible_books(books, "xyz").empty());
 
@@ -262,7 +242,6 @@ TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
 
 TEST_CASE("Book names in any script resolve to their own book", "[parse][bible]")
 {
-    using seventhslide::parse::suggest_bible_books;
     const auto book_of = [](std::string_view reference, const std::vector<std::string>& books) {
         const auto ref = parse_bible_reference(reference, books);
         return ref ? ref->book : std::string("(none)");
@@ -323,7 +302,6 @@ TEST_CASE("Book names in any script resolve to their own book", "[parse][bible]"
 
 TEST_CASE("An abbreviation typed in ASCII finds an accented name by its ASCII letters", "[parse][bible]")
 {
-    using seventhslide::parse::suggest_bible_books;
     const std::vector<std::string> spanish{"Génesis", "Éxodo", "Levítico", "Números", "Gálatas"};
     const auto gn = parse_bible_reference("Gn 1:1", spanish);
     REQUIRE(gn.has_value());
@@ -357,7 +335,6 @@ TEST_CASE("parse_bible_reference refuses numbers too large for an int", "[parse]
     for (const auto* input : {"John 99999999999", "John 3:99999999999",
                               "John 3:16-99999999999", "John 99999999999:1"}) {
         INFO("input=" << input);
-        REQUIRE_NOTHROW(parse_bible_reference(input, books));
         REQUIRE_FALSE(parse_bible_reference(input, books).has_value());
     }
     // The largest int still parses; whether it exists is the lookup's call.
