@@ -109,6 +109,11 @@ using seventhslide::session::Session;
 
 namespace {
 
+double ms_since(std::chrono::steady_clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
 template <typename Fn>
 double ms_per_call(int iterations, Fn&& fn)
 {
@@ -116,8 +121,7 @@ double ms_per_call(int iterations, Fn&& fn)
     for (int i = 0; i < iterations; ++i) {
         fn();
     }
-    const auto end = std::chrono::steady_clock::now();
-    return std::chrono::duration<double, std::milli>(end - start).count() / iterations;
+    return ms_since(start) / iterations;
 }
 
 void report(const char* what, double ms)
@@ -691,6 +695,59 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     }
 }
 
+namespace {
+
+/// Milliseconds a frame: what asking the workers costs the window's thread,
+/// and how long until every picture is in.
+struct Asked {
+    double asking = 0.0;
+    double arriving = 0.0;
+};
+
+/// As the windows and cards ask: each presenter's worker composites, and the
+/// window's thread only snapshots and asks. ``count`` new pictures of
+/// ``frames`` on every output, each asked for at every one of ``sizes``.
+Asked ask_the_workers(
+    const std::vector<std::unique_ptr<seventhslide::render::ScenePresenter>>& outputs,
+    const std::vector<QImage>& frames, std::size_t& tick, std::initializer_list<QSize> sizes,
+    int count)
+{
+    const QColor black(Qt::black);
+    const QColor clear(Qt::transparent);
+    QObject receiver;
+    // A destination for each size on each output.
+    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
+    for (const auto& presenter : outputs) {
+        for (std::size_t n = 0; n < sizes.size(); ++n) {
+            seats.push_back(presenter->seat());
+        }
+    }
+    Asked total;
+    for (int i = 0; i < count; ++i) {
+        const QImage& frame = frames[++tick % frames.size()];
+        int waiting = 0;
+        std::size_t seat = 0;
+        const auto start = std::chrono::steady_clock::now();
+        for (const auto& presenter : outputs) {
+            presenter->set_background_video_frame(frame);
+            for (const QSize size : sizes) {
+                ++waiting;
+                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
+                                   seventhslide::render::OutputView{}, &receiver,
+                                   [&waiting](QImage) { --waiting; });
+            }
+        }
+        total.asking += ms_since(start);
+        while (waiting > 0) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        }
+        total.arriving += ms_since(start);
+    }
+    return {total.asking / count, total.arriving / count};
+}
+
+}  // namespace
+
 TEST_CASE("bench: video playback frame", "[.bench]")
 {
     // What the window's thread does for each new frame while a
@@ -739,9 +796,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
             QCoreApplication::processEvents();
             const auto start = std::chrono::steady_clock::now();
             QImage frame = player.current_frame();
-            const auto ms = std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - start)
-                                .count();
+            const double ms = ms_since(start);
             const bool fresh = !frame.isNull() && frame.cacheKey() != last;
             if (new_frames < 5) {
                 played.slowest_starting = std::max(played.slowest_starting, ms);
@@ -777,9 +832,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
         (void)player.current_frame();
         (void)player.position_sec();
         (void)player.clock_running();
-        slowest_round = std::max(slowest_round, std::chrono::duration<double, std::milli>(
-                                                    std::chrono::steady_clock::now() - start)
-                                                    .count());
+        slowest_round = std::max(slowest_round, ms_since(start));
         QThread::msleep(10);
     }
 
@@ -852,43 +905,11 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     std::printf("  that is %.0f%% of a 30 fps frame (33.3 ms), %.0f%% of a 60 fps one\n",
                 total / (1000.0 / 30.0) * 100.0, total / (1000.0 / 60.0) * 100.0);
 
-    // As the windows and cards ask: each presenter's worker
-    // composites, and the window's thread only snapshots and asks. Timed:
-    // what asking costs that thread, and how long until every picture is in.
-    QObject receiver;
     // A window and a card on each output.
-    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
-    for (auto& presenter : outputs) {
-        seats.push_back(presenter->seat());
-        seats.push_back(presenter->seat());
-    }
-    double asking = 0.0;
-    double arriving = 0.0;
-    constexpr int k_frames = 40;
-    for (int i = 0; i < k_frames; ++i) {
-        const QImage& frame = frames[++tick % frames.size()];
-        int waiting = 0;
-        std::size_t seat = 0;
-        const auto start = std::chrono::steady_clock::now();
-        for (auto& presenter : outputs) {
-            presenter->set_background_video_frame(frame);
-            for (const QSize size : {QSize(1920, 1080), QSize(320, 180)}) {
-                ++waiting;
-                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
-                                   seventhslide::render::OutputView{}, &receiver,
-                                   [&waiting](QImage) { --waiting; });
-            }
-        }
-        asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
-                      .count();
-        while (waiting > 0) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        }
-        arriving += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
-                        .count();
-    }
-    report("asked of the workers: the window's thread per frame", read_mean + asking / k_frames);
-    report("asked of the workers: until every picture is in", arriving / k_frames);
+    const Asked asked =
+        ask_the_workers(outputs, frames, tick, {QSize(1920, 1080), QSize(320, 180)}, 40);
+    report("asked of the workers: the window's thread per frame", read_mean + asked.asking);
+    report("asked of the workers: until every picture is in", asked.arriving);
 }
 
 TEST_CASE("bench: background image cache", "[.bench]")
@@ -1039,8 +1060,7 @@ TEST_CASE("bench: preview text across a service", "[.bench]")
         paint(slides[k]);
         const auto t0 = std::chrono::steady_clock::now();
         paint(slides[k - 1]);
-        back_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
-                       .count();
+        back_ms += ms_since(t0);
     }
     report("step back to the previous slide", back_ms / static_cast<double>(slides.size() - 1));
 }
@@ -1146,9 +1166,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
     {
         const auto start = std::chrono::steady_clock::now();
         seventhslide::stream::probe_encoders();
-        const auto end = std::chrono::steady_clock::now();
-        report("first encoder probe (was on the window's)",
-               std::chrono::duration<double, std::milli>(end - start).count());
+        report("first encoder probe (was on the window's)", ms_since(start));
     }
 
     // Songs: a large church library's worth.
@@ -1255,9 +1273,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
                 } catch (const std::exception&) {
                     ++failed;
                 }
-                const auto ms = std::chrono::duration<double, std::milli>(
-                                    std::chrono::steady_clock::now() - start)
-                                    .count();
+                const double ms = ms_since(start);
                 if (ms > longest) {
                     longest = ms;
                 }
@@ -1266,9 +1282,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
         });
         const auto start = std::chrono::steady_clock::now();
         const auto result = engine.sync();
-        const auto total = std::chrono::duration<double, std::milli>(
-                               std::chrono::steady_clock::now() - start)
-                               .count();
+        const double total = ms_since(start);
         sending = false;
         window.join();
         std::printf("  (2000 songs of 12 KB: %d changes sent; %d saves, %d failed)\n",
@@ -2049,43 +2063,11 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
         }
     });
 
-    QObject receiver;
-    // A destination for each size on each output.
-    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
-    for (auto& presenter : outputs) {
-        for (std::size_t n = 0; n < sizes.size(); ++n) {
-            seats.push_back(presenter->seat());
-        }
-    }
-    double asking = 0.0;
-    double arriving = 0.0;
-    constexpr int k_frames = 60;
-    for (int i = 0; i < k_frames; ++i) {
-        const QImage& frame = frames[++tick % frames.size()];
-        int left = 0;
-        std::size_t seat = 0;
-        const auto start = std::chrono::steady_clock::now();
-        for (auto& presenter : outputs) {
-            presenter->set_background_video_frame(frame);
-            for (const QSize size : sizes) {
-                ++left;
-                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
-                                   seventhslide::render::OutputView{}, &receiver,
-                                   [&left](QImage) { --left; });
-            }
-        }
-        asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
-                      .count();
-        while (left > 0) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        }
-        arriving += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
-                        .count();
-    }
+    const Asked asked = ask_the_workers(outputs, frames, tick, sizes, 60);
     std::printf("\ncompositing per video frame (1080p background video behind lyrics, 2 outputs and their cards)\n");
     report("the window's thread, compositing and waiting", waiting);
-    report("the window's thread, asking the workers", asking / k_frames);
-    report("until every picture is in, from the workers", arriving / k_frames);
+    report("the window's thread, asking the workers", asked.asking);
+    report("until every picture is in, from the workers", asked.arriving);
 }
 
 namespace {
@@ -2191,35 +2173,27 @@ TEST_CASE("bench: mixer under routing changes", "[.bench]")
 
     const auto quiet = run_blocks();
 
-    // The window's thread: a set of changes (a take: the routing, a source
-    // placed, moved and removed, a sink joining and leaving), again and
+    // The blocks while the window's thread makes a set of changes again and
     // again, ``paced`` a set every 2 ms or else as fast as it can.
+    // ``change`` makes one set and returns how many changes that was.
     long changes = 0;
     std::vector<std::int64_t> change_ns;
-    const auto changing = [&](bool paced) {
+    const auto run_while = [&](auto change, bool paced) {
         std::atomic<bool> stop{false};
         changes = 0;
         change_ns.clear();
         change_ns.reserve(1 << 20);
         std::thread window([&] {
-            bool flipped = false;
-            BenchSink extra_sink;
             while (!stop.load()) {
                 const auto start = std::chrono::steady_clock::now();
-                flipped = !flipped;
-                mixer.set_routing(routing_of(flipped));
-                mixer.add_source(stacks[0], &sources[8], "audio");
-                mixer.move_source(&sources[8], audio::cue_strip_id(stacks[1]));
-                mixer.remove_source(&sources[8]);
-                mixer.add_sink("o0", &extra_sink);
-                mixer.remove_sink(&extra_sink);
+                const int made = change();
                 if (change_ns.size() < change_ns.capacity()) {
                     change_ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                             std::chrono::steady_clock::now() - start)
                                             .count()
-                                        / 6);
+                                        / made);
                 }
-                changes += 6;
+                changes += made;
                 if (paced) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
                 }
@@ -2231,20 +2205,30 @@ TEST_CASE("bench: mixer under routing changes", "[.bench]")
         return ns;
     };
 
-    // The window's thread fading: every source on every output toward a
-    // new level, what each strip hears read back, a source set at once now
-    // and then, and the routing flipped every 64 sets, nonstop.
+    // A take: the routing, a source placed, moved and removed, a sink joining
+    // and leaving.
+    const auto changing = [&](bool paced) {
+        BenchSink extra_sink;
+        return run_while(
+            [&, flipped = false]() mutable {
+                flipped = !flipped;
+                mixer.set_routing(routing_of(flipped));
+                mixer.add_source(stacks[0], &sources[8], "audio");
+                mixer.move_source(&sources[8], audio::cue_strip_id(stacks[1]));
+                mixer.remove_source(&sources[8]);
+                mixer.add_sink("o0", &extra_sink);
+                mixer.remove_sink(&extra_sink);
+                return 6;
+            },
+            paced);
+    };
+
+    // Fading: every source on every output toward a new level, what each
+    // strip hears read back, a source set at once now and then, and the
+    // routing flipped every 64 sets, nonstop.
     const auto fading = [&] {
-        std::atomic<bool> stop{false};
-        changes = 0;
-        change_ns.clear();
-        change_ns.reserve(1 << 20);
-        std::thread window([&] {
-            bool flipped = false;
-            float target = 0.0f;
-            long sets = 0;
-            while (!stop.load()) {
-                const auto start = std::chrono::steady_clock::now();
+        return run_while(
+            [&, flipped = false, target = 0.0f, sets = 0L]() mutable {
                 int made = 0;
                 target = target > 0.5f ? 0.0f : 1.0f;
                 for (std::size_t i = 0; i < 8; ++i) {
@@ -2263,19 +2247,9 @@ TEST_CASE("bench: mixer under routing changes", "[.bench]")
                     mixer.set_routing(routing_of(flipped));
                     ++made;
                 }
-                if (change_ns.size() < change_ns.capacity()) {
-                    change_ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                            std::chrono::steady_clock::now() - start)
-                                            .count()
-                                        / made);
-                }
-                changes += made;
-            }
-        });
-        auto ns = run_blocks();
-        stop = true;
-        window.join();
-        return ns;
+                return made;
+            },
+            false);
     };
 
     std::printf("\nmixer under routing changes (4 stacks + cues, 6 outputs, 8 sources, 6 sinks)\n");
@@ -2704,10 +2678,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
         const auto start = std::chrono::steady_clock::now();
         ask_all();
         if (n >= k_warm) {
-            out.asked_ms += std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - start)
-                                .count()
-                            / frames;
+            out.asked_ms += ms_since(start) / frames;
         }
     }
     return out;
