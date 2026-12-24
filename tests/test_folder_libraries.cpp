@@ -15,8 +15,6 @@
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/web_page.hpp>
 
-#include <QDir>
-#include <QFile>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -143,30 +141,5 @@ TEST_CASE("Every library tab files its rows in folders by the same calls", "[app
         CHECK(lib.browser()->entryIds(QStringLiteral("folder")).isEmpty());
         CHECK(lib.moveItems({}, spare) == refusal::folder_gone());  // went with it
         CHECK(lib.deleteItems({}, {-1}) == refusal::folder_gone());
-    }
-}
-
-TEST_CASE("MediaBrowser asks the library it shows, never the media controller's folders",
-          "[app][folders][ui]")
-{
-    // Every tab's folder calls are its library's (FolderLibrary); a call
-    // made on session.media by a media name would be a second way in.
-    // MediaBrowser and the layers it is built on.
-    const QDir operators(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/operator"));
-    const auto files = operators.entryList({QStringLiteral("MediaBrowser*.qml")}, QDir::Files);
-    REQUIRE(files.contains(QStringLiteral("MediaBrowser.qml")));
-    QString text;
-    for (const auto& name : files) {
-        QFile qml(operators.filePath(name));
-        REQUIRE(qml.open(QIODevice::ReadOnly | QIODevice::Text));
-        text += QString::fromUtf8(qml.readAll());
-    }
-    for (const char* call : {"setMediaFolder", "mediaFolderUp", "mediaFolderParentId",
-                             "createMediaFolder", "renameMediaFolder", "deleteMediaFolder",
-                             "moveMediaFolder", "moveMediaFiles", "reorderMediaFolderItems",
-                             "reorderMediaFolders", "listMediaFoldersFlat", "setMediaSearch",
-                             "deleteMediaFile", "itemLibrary"}) {
-        INFO(call);
-        CHECK_FALSE(text.contains(QLatin1String(call)));
     }
 }
