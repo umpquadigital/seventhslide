@@ -424,7 +424,6 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
     // What the card says of its input; null when it says nothing.
     ComRef<IDeckLinkStatus> card_status;
     BMDDisplayMode display_mode{};
-    QString error;
     // The card takes BGRA (else 8-bit 4:2:2).
     bool bgra = false;
     // The kind the keyer was last turned on as: fill and key, else over the
@@ -497,16 +496,15 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         return Input::OtherMode;
     };
 
-    do {
+    // Open the card: why it could not be, or an empty text.
+    const QString error = [&]() -> QString {
         device = bmd::find_device(target());
         if (!device) {
-            error = bmd_no_device_message();
-            break;
+            return bmd_no_device_message();
         }
         output = bmd::query<IDeckLinkOutput>(device.get(), IID_IDeckLinkOutput);
         if (!output) {
-            error = QStringLiteral("This Blackmagic device has no video output.");
-            break;
+            return QStringLiteral("This Blackmagic device has no video output.");
         }
 
         display_mode = bmd::display_mode_from_key(mode.key);
@@ -516,16 +514,14 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         // card accepts it, so fall back to 8-bit YUV.
         bgra = bmd::output_supports(*output.get(), display_mode, bmdFormat8BitBGRA);
         if (!bgra && !bmd::output_supports(*output.get(), display_mode, bmdFormat8BitYUV)) {
-            error = QStringLiteral("This device cannot output %1.").arg(mode.name);
-            break;
+            return QStringLiteral("This device cannot output %1.").arg(mode.name);
         }
 
         if (output->EnableVideoOutput(display_mode, bmdVideoOutputFlagDefault) != S_OK) {
             // The usual cause by far: something else already owns this output.
-            error = QStringLiteral(
-                        "Could not open the Blackmagic output. Another application may "
-                        "already be using this device.");
-            break;
+            return QStringLiteral(
+                "Could not open the Blackmagic output. Another application may "
+                "already be using this device.");
         }
 
         if (output->CreateVideoFrame(mode.width, mode.height, mode.width * (bgra ? 4 : 2),
@@ -533,9 +529,8 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
                                      bmdFrameFlagDefault, frame.receive())
                 != S_OK
             || !frame) {
-            error = QStringLiteral("Could not allocate a Blackmagic output frame.");
             output->DisableVideoOutput();
-            break;
+            return QStringLiteral("Could not allocate a Blackmagic output frame.");
         }
 
         // The keyer is taken whether or not keying is on, so it can be
@@ -576,7 +571,8 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         if (const bool external = d_->external; keyer && d_->keys(external)) {
             turn_keyer_on(external);
         }
-    } while (false);
+        return {};
+    }();
 
     opened.set_value(error);
     if (!error.isEmpty()) {
