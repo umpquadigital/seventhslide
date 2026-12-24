@@ -196,13 +196,13 @@ TEST_CASE("A shared object takes the incoming z, and one gone by an exit is not 
                                       "object:both:40"});
 }
 
-TEST_CASE("A blank side of a change paints nothing", "[scene][paint_order]")
+TEST_CASE("A blank side of a change paints only the objects it kept", "[scene][paint_order]")
 {
     auto outgoing = picture_frame(10, {object_at("te10", 20)});
     outgoing.is_blank = true;
-    const auto incoming = song_frame(0, {object_at("te10", 20)});
+    const auto incoming = song_frame(0, {object_at("te10", 20), object_at("te11", 30)});
     CHECK(describe(paint_order(outgoing, incoming, {.match_objects = true, .same_media = true}))
-          == std::vector<std::string>{"body:in:0", "object:in:20"});
+          == std::vector<std::string>{"body:in:0", "object:both:20", "object:in:30"});
 }
 
 TEST_CASE("On equal z the body is under the title boxes, and both under the media",
@@ -223,11 +223,11 @@ TEST_CASE("On equal z the body is under the title boxes, and both under the medi
                                       "object:in:10"});
 }
 
-TEST_CASE("A blank frame paints nothing, its objects included", "[scene][paint_order]")
+TEST_CASE("A blank frame paints only the objects it kept", "[scene][paint_order]")
 {
-    auto frame = song_frame(0, {object_at("te10", 20)});
+    auto frame = picture_frame(10, {object_at("te10", 20)});
     frame.is_blank = true;
-    CHECK(paint_order(frame).empty());
+    CHECK(describe(paint_order(frame)) == std::vector<std::string>{"object:in:20"});
 }
 
 TEST_CASE("Matching by id shares neither objects without one nor a second of one id",

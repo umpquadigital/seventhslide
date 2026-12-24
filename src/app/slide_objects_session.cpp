@@ -395,6 +395,7 @@ QVariantMap SlideObjectsSession::supports() const
         {QStringLiteral("grow"), can.fit_type && !fills},
         {QStringLiteral("effects"), can.effects},
         {QStringLiteral("fill"), can.fill},
+        {QStringLiteral("ignore_blank"), can.ignore_blank && owner_.text_theme_mode()},
     };
 }
 

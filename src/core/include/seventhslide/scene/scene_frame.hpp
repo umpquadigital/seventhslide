@@ -298,7 +298,8 @@ struct SceneBuild {
 };
 
 /// A canvas object on the frame: a laid-out text box, or a picture, video,
-/// shape or clock as it paints. Not title-slide overlay chrome.
+/// shape or clock as it paints. Not title-slide overlay chrome, but for a box
+/// that ignores a blank.
 struct SceneObject {
     int z = 0;
     std::string id;
@@ -306,6 +307,8 @@ struct SceneObject {
     /// Its builds in the change into this frame, in the order they start;
     /// none when it simply shows.
     std::vector<SceneBuild> builds;
+    /// It stays on a blank frame (its theme element's setting).
+    bool ignores_blank = false;
     /// A video object whose video runs: one that starts on show, or on a
     /// click that has come.
     bool plays = false;
@@ -364,6 +367,7 @@ struct SceneFrame {
     std::string stack_id;
     std::string transition_key;
 
+    /// Its content is gone but for the ``objects`` that ignore a blank.
     bool is_blank = false;
     bool is_frozen = false;
 
@@ -373,7 +377,8 @@ struct SceneFrame {
     bool background_blanks = false;
     /// Primary lyrics / bible box; nullopt when overlay-only, media, empty, or blank.
     std::optional<SceneTextContent> text;
-    /// Title-slide overlay boxes.
+    /// Title-slide overlay boxes, but for those that ignore a blank, which are
+    /// ``objects``.
     layout::OverlayScene overlay;
     /// Canvas objects for the active slide: the theme's elements (copyright,
     /// reference, indicator, clocks, shapes, images) and a Freeform deck's own.

@@ -1,7 +1,7 @@
 import QtQuick
 import SeventhSlide
 
-// A theme element: which slides
+// A theme element: which slides show it, and whether it stays up on a blank.
 SidebarSection {
     id: sec
     required property var side // SlideSidebar
@@ -47,6 +47,15 @@ SidebarSection {
                 { value: "always", label: qsTr("Always") },
                 { value: "song_copyright", label: qsTr("The song shows copyright") }
             ]
+        }
+    }
+    SidebarRow {
+        visible: sec.dialog.selSupports("ignore_blank")
+        label: qsTr("Ignore Blank")
+        SidebarToggle {
+            objectName: "sideIgnoreBlank"
+            dialog: sec.dialog
+            prop: "ignore_blank"
         }
     }
 }

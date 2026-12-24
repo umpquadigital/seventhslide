@@ -13,7 +13,9 @@
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
+#include <seventhslide/canvas/object.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/offscreen_sink.hpp>
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -294,6 +296,59 @@ TEST_CASE("a stack under a background a blank takes never shows as it goes and c
     sink.set_fade_progress_for_test(0.5);
     CHECK(qRed(corner()) > 60);
     CHECK(qGreen(corner()) == 0);
+}
+
+TEST_CASE("an object a blank leaves up holds still while the slide goes and comes back",
+          "[render][offscreen][fade][transition]")
+{
+    using seventhslide::model::TransitionType;
+    for (const auto type : {TransitionType::Fade, TransitionType::Push}) {
+        INFO("transition " << static_cast<int>(type));
+        StartedSink sink;
+        auto shown = make_frame("song", "#ffffff", true, 500);
+        shown.content_transition.type = type;
+        // A green square on the left and a red one on the right, which goes.
+        for (const bool stays : {true, false}) {
+            seventhslide::scene::SceneObject so;
+            so.id = stays ? "te_kept" : "te_goes";
+            so.ignores_blank = stays;
+            so.transition = seventhslide::model::transition_from_fade(true, 500);
+            auto& shape = so.object.emplace();
+            shape.type = seventhslide::canvas::ObjectType::Shape;
+            shape.x = stays ? 0 : k_canvas_w - 20;
+            shape.y = 0;
+            shape.w = 20;
+            shape.h = 20;
+            shape.fill.kind = seventhslide::canvas::FillKind::Solid;
+            shape.fill.color = stays ? "#00ff00" : "#ff0000";
+            shown.objects.push_back(so);
+        }
+        auto blank = shown;
+        seventhslide::scene::apply_scene_blank(blank);
+        const auto kept = [&sink] { return sink.last().pixel(10, 10); };
+        const auto going = [&sink] { return sink.last().pixel(k_canvas_w - 10, 10); };
+        const QRgb green = qRgb(0, 255, 0);
+
+        sink.present(seventhslide::scene::share_frame(shown));
+        REQUIRE(kept() == green);
+        REQUIRE(qRed(going()) == 255);
+
+        sink.present(seventhslide::scene::share_frame(blank));
+        REQUIRE(sink.is_fading());
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(kept() == green);
+        CHECK(qRed(going()) > 60);
+        CHECK(qRed(going()) < 200);
+        sink.set_fade_progress_for_test(1.0);
+        CHECK(kept() == green);
+        CHECK(qRed(going()) == 0);
+
+        sink.present(seventhslide::scene::share_frame(shown));
+        REQUIRE(sink.is_fading());
+        sink.set_fade_progress_for_test(0.5);
+        CHECK(kept() == green);
+        CHECK(qRed(going()) < 200);
+    }
 }
 
 TEST_CASE("an offscreen sink snaps when the theme asks for a cut", "[render][offscreen][fade]")

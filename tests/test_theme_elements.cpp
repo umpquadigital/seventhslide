@@ -346,6 +346,17 @@ TEST_CASE("show_when round-trips through the element blob", "[theme][elements][s
     REQUIRE(pj.get<Element>().show_when == ShowWhen::Always);
 }
 
+TEST_CASE("Ignoring a blank is kept with the element, and only when on", "[theme][elements][blank]")
+{
+    Element marked = make_element(ObjectType::Shape, ElementBinding::Static, "te9", {1920, 1080});
+    CHECK_FALSE(marked.ignore_blank);
+    CHECK_FALSE(nlohmann::json(marked).contains("ignore_blank"));
+    marked.ignore_blank = true;
+    const nlohmann::json j = marked;
+    CHECK(j.at("ignore_blank") == true);
+    CHECK(j.get<Element>().ignore_blank);
+}
+
 TEST_CASE("Vertical alignment reads as top, middle or bottom", "[theme][elements]")
 {
     // One set of spellings, so the designer's Vertical menu (top / middle /

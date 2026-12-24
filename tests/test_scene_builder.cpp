@@ -6,6 +6,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
+#include <seventhslide/scene/paint_order.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/scene/theme_draft_preview.hpp>
@@ -23,7 +24,9 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
@@ -78,6 +81,14 @@ OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main"
         }
     }
     return nullptr;
+}
+
+/// ``frame``'s object with ``id``, or null.
+[[nodiscard]] const seventhslide::scene::SceneObject* object(
+    const seventhslide::scene::SceneFrame& frame, std::string_view id)
+{
+    const auto it = std::ranges::find(frame.objects, id, &seventhslide::scene::SceneObject::id);
+    return it != frame.objects.end() ? &*it : nullptr;
 }
 
 /// The content kind that plays in ``mode``.
@@ -338,6 +349,99 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
 
     REQUIRE(title_overlay_text(true) == "NOTICE");
     REQUIRE(title_overlay_text(false).empty());
+}
+
+TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elements][blank]")
+{
+    using seventhslide::freeform::ObjectType;
+    using seventhslide::scene::apply_scene_blank;
+    using seventhslide::theme::ElementBinding;
+    const auto element = [](ObjectType type, const char* id, bool ignores) {
+        auto el = seventhslide::theme::make_element(type, ElementBinding::Static, id, {1920, 1080});
+        el.object.text = "Words";
+        el.object.z = 50;
+        el.ignore_blank = ignores;
+        return el;
+    };
+    const auto ids_of = [](const seventhslide::scene::SceneFrame& frame) {
+        std::vector<std::string> ids;
+        for (const auto& so : frame.objects) {
+            ids.push_back(so.id);
+        }
+        return ids;
+    };
+    auto oc = make_song_oc();
+    seventhslide::theme::ElementSet design;
+
+    SECTION("a song's and a passage's")
+    {
+        for (const auto mode : {SceneMode::Song, SceneMode::Bible}) {
+            design = th::design_of(oc);
+            auto& list = mode == SceneMode::Song ? design.song : design.bible;
+            th::add_element(list, element(ObjectType::Shape, "te_kept", true));
+            th::add_element(list, element(ObjectType::Shape, "te_goes", false));
+            th::use_design(oc, design);
+            auto frame = frame_playing(oc, mode);
+            REQUIRE(object(frame, "te_kept") != nullptr);
+            REQUIRE(object(frame, "te_goes") != nullptr);
+            apply_scene_blank(frame);
+            CHECK(ids_of(frame) == std::vector<std::string>{"te_kept"});
+            CHECK_FALSE(frame.text.has_value());
+        }
+    }
+    SECTION("a title slide's words, which are title boxes otherwise")
+    {
+        ApproxTextMeasurer measurer;
+        design = th::design_of(oc);
+        design.titles = {element(ObjectType::Text, "te_kept", true),
+                         element(ObjectType::Text, "te_goes", false)};
+        th::use_design(oc, design);
+        SlideBuildInput in;
+        in.kind = BuildKind::Song;
+        in.selection.kind = ContentKind::Song;
+        in.song.title = "Hymn";
+        in.song.lyrics = "---[Verse:1]---\nOne\n";
+        in.song.verse_order = "t1 v1";
+        in.outputs = {oc};
+        const auto built = build_slides(in, measurer);
+        auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
+        CHECK_FALSE(frame.text.has_value());
+        CHECK(frame.overlay.boxes.size() == 1);
+        CHECK(element_text(frame, "te_kept") == "Words");
+        apply_scene_blank(frame);
+        CHECK(frame.overlay.empty());
+        CHECK(element_text(frame, "te_kept") == "Words");
+        CHECK(ids_of(frame) == std::vector<std::string>{"te_kept"});
+    }
+    SECTION("a video's countdown, which still has its video to count")
+    {
+        ApproxTextMeasurer measurer;
+        const auto stock = th::design_of(oc);
+        for (const bool ignores : {true, false}) {
+            INFO("ignores " << ignores);
+            design = stock;
+            auto countdown = seventhslide::theme::make_element(
+                ObjectType::Clock, ElementBinding::Countdown, "te_left", {1920, 1080});
+            countdown.ignore_blank = ignores;
+            design.video.push_back(countdown);
+            th::use_design(oc, design);
+            SlideBuildInput in;
+            in.kind = BuildKind::Empty;
+            in.selection.kind = ContentKind::Video;
+            in.outputs = {oc};
+            const auto built = build_slides(in, measurer);
+            seventhslide::scene::SceneExtras extras;
+            extras.video = seventhslide::scene::SceneVideoMedia{.source = "content 1",
+                                                                .url = "/static/videos/clip.mp4"};
+            auto frame = build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, extras});
+            REQUIRE(seventhslide::scene::paints_media(frame));
+            apply_scene_blank(frame);
+            CHECK((object(frame, "te_left") != nullptr) == ignores);
+            CHECK(frame.video.has_value() == ignores);
+            // The picture is gone either way.
+            CHECK_FALSE(seventhslide::scene::paints_media(frame));
+        }
+    }
 }
 
 TEST_CASE("a switched-off title design leaves the cue in the song design", "[scene][elements][title]")
@@ -1581,16 +1685,6 @@ TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upco
         return build_scene_frame(
             {built.outputs[0], SceneMode::Song, 1920, 1080, slide, {}, &measurer});
     };
-    const auto object = [](const seventhslide::scene::SceneFrame& frame, std::string_view id)
-        -> const seventhslide::scene::SceneObject* {
-        for (const auto& so : frame.objects) {
-            if (so.id == id) {
-                return &so;
-            }
-        }
-        return nullptr;
-    };
-
     const auto built = build_with(true, "v1 v2");
     REQUIRE(built.outputs[0].layout.groups.size() == 2);
     const auto first = frame_at(built, 0);

@@ -887,6 +887,26 @@ struct ContextSlidePos {
     return out.count > 0 ? out : ContextSlidePos{slide_index, rt.slide_count()};
 }
 
+/// Make objects of the title boxes that ignore a blank, so each is the same
+/// object, holding still, in a change to a blank and back.
+void lift_boxes_that_ignore_blank(SceneFrame& frame)
+{
+    auto& boxes = frame.overlay.boxes;
+    for (auto& box : boxes) {
+        if (box.ignores_blank) {
+            // It changes with the slide's words, as the boxes do.
+            SceneObject so;
+            so.z = box.z;
+            so.id = box.id;
+            so.transition = frame.content_transition;
+            so.ignores_blank = true;
+            so.text = std::move(box);
+            frame.objects.push_back(std::move(so));
+        }
+    }
+    std::erase_if(boxes, [](const layout::OverlayBox& box) { return box.ignores_blank; });
+}
+
 }  // namespace
 
 std::map<std::string, std::string> frame_token_pool(const SceneExtras& extras)
@@ -934,6 +954,7 @@ std::vector<SceneObject> build_theme_element_objects(
         so.z = o.z;
         so.id = o.id;
         so.transition = o.transition;
+        so.ignores_blank = el.ignore_blank;
         switch (el.binding) {
         case theme::ElementBinding::Lyrics:
         case theme::ElementBinding::BibleText:
@@ -1263,6 +1284,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         // A title slide is designed in its own context: the boxes come through
         // the overlay (they gate the upcoming-lines rule in layout), everything
         // else in that list paints here.
+        lift_boxes_that_ignore_blank(frame);
         element_ctx = title_design ? theme::ElementContext::Titles
                                    : theme::ElementContext::Song;
         break;
@@ -1366,12 +1388,16 @@ void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds)
     }
     frame.text = std::nullopt;
     frame.overlay = {};
-    frame.objects.clear();
+    std::erase_if(frame.objects, [](const SceneObject& obj) { return !obj.ignores_blank; });
     // Nothing is left to build: a blank goes in by the slide's transition
     // alone, not for as long as its builds took.
     frame.builds_end_ms = 0;
     frame.image = std::nullopt;
-    frame.video = std::nullopt;
+    if (std::ranges::none_of(frame.objects, [](const SceneObject& obj) {
+            return obj.object && obj.object->clock_mode == ClockMode::Countdown;
+        })) {
+        frame.video = std::nullopt;
+    }
     frame.web = std::nullopt;
     frame.live = std::nullopt;
 }
