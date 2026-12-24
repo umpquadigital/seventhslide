@@ -2,7 +2,6 @@
 
 #include "output_preview_controller.hpp"
 
-#include "open_library.hpp"
 #include "playback_controller.hpp"
 #include "requested_size.hpp"
 #include "side_view.hpp"
@@ -21,14 +20,12 @@ namespace seventhslide::app {
 
 OutputPreviewController::OutputPreviewController(const session::Session& session,
                                                  const PlaybackController& playback,
-                                                 const OpenLibrary& library,
                                                  PreviewResources& previews,
                                                  QString show_id,
                                                  QObject* parent)
     : QObject(parent)
     , session_(session)
     , playback_(playback)
-    , library_(library)
     , previews_(previews)
     , show_id_(std::move(show_id))
 {
