@@ -98,18 +98,18 @@ computer can be malformed on purpose.
 
 - This computer's own settings files (`libraries.json`, `machine.json`, the
   sync key and so on) are read and written through `library::StoreFile` or
-  `library::JsonStoreFile` (`tools/store_files.py`). A damaged file is never
+  `library::JsonStoreFile` (`tools/owned_rules.py`). A damaged file is never
   overwritten.
 - Files enter a library through `MediaImporter::place_file`. A file that is
   still being written uses a name from `library::staging_path`
-  (`tools/staging_names.py`).
+  (`tools/owned_rules.py`).
 - Media-kind differences belong in `db/media_kind.hpp`. Ask it rather than
   testing for a specific kind.
 
 ### Text
 
 - Test ASCII characters with the helpers in `util/strings.hpp`, not
-  `<cctype>`, which depends on the locale (`tools/cctype_calls.py`).
+  `<cctype>`, which depends on the locale (`tools/owned_rules.py`).
 - An enum that is stored or sent by name has a single `util::Named` table
   (`util/enum_names.hpp`).
 
@@ -131,7 +131,7 @@ library's own show, plus a signage program when one is open.
   people. Use `report_entry_error`, and keep `what()` for the log
   (`tools/entry_errors.py`).
 - Convert a `std::string_view` with `QString::fromUtf8(view)`
-  (`tools/qstring_views.py`).
+  (`tools/owned_rules.py`).
 - QML gets the session as required properties of `Main.qml`. Don't add
   context properties.
 - Image provider URLs are built in C++. QML only binds to them.
@@ -144,8 +144,8 @@ The UI is one QML module, `SeventhSlide`, with folders by area: `controls/`,
 `dialogs/`, `operator/`, `editors/`, `settings/` and `js/`.
 
 - Rules about content live in C++ and QML calls them. Don't copy a rule into
-  QML or the web remote's JavaScript (`tools/qml_rules.py`). Values that a view
-  shows come from C++ with their defaults filled in (`tools/qml_defaults.py`).
+  QML or the web remote's JavaScript (`tools/owned_rules.py`). Values that a
+  view shows come from C++ with their defaults filled in.
 - Colors and font sizes come from `Style.qml` (`tools/colour_literals.py`).
   Icons come from `src/app/glyphs.cpp` through `Icons.url`.
 - Build pages from the shared controls in `src/ui/controls`. Several checks
@@ -314,4 +314,6 @@ CI runs clang-tidy with the two checks in `.clang-tidy`:
   (`tools/fetch_pinned.py`).
 - Package lists appear in BUILDING.md, the CI workflows and `release.yml`.
   Change them together (`tools/package_lists.py`).
-- New checks in `tools/` use the helpers in `tools/_check.py`.
+- New checks in `tools/` use the helpers in `tools/_check.py` and are named in
+  `linux.yml`'s list. A pattern that only one place may write is a rule in
+  `tools/owned_rules.py` instead.
