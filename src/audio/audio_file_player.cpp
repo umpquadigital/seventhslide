@@ -231,7 +231,7 @@ void AudioFilePlayer::Impl::run()
     std::uint64_t done_generation = seek_target > 0.0 ? generation - 1 : generation;
     lock.unlock();
 
-    AudioDecoder decoder(&interrupt);
+    AudioDecoder decoder(interrupt);
     if (!decoder.open(file)) {
         lock.lock();
         decoder_failed = true;
