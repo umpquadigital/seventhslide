@@ -5,6 +5,7 @@
 #include "media_thumb_cache.hpp"
 #include "open_library.hpp"
 
+#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/web_page.hpp>
@@ -134,10 +135,25 @@ try {
         return {};
     }
     const auto p = repo_->get_item(page_id);
-    return p ? page_map(*p) : QVariantMap{};
+    const auto uid = db::RecordUids(*db_).uid_of("web_pages", page_id);
+    if (!p || !uid) {
+        return {};
+    }
+    auto out = page_map(*p);
+    out.insert(QStringLiteral("uid"), QString::fromStdString(*uid));
+    return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
+}
+
+qint64 WebLibraryController::pageIdFor(const QString& uid)
+try {
+    return db_ != nullptr ? db::RecordUids(*db_).id_of("web_pages", uid.toStdString()).value_or(0)
+                          : 0;
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return 0;
 }
 
 QString WebLibraryController::urlFromText(const QString& text) const

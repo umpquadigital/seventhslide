@@ -63,8 +63,12 @@ public:
     [[nodiscard]] static int heavyPixels() noexcept { return model::k_web_heavy_pixels; }
 
     // --- pages ---
-    /// A page as ``{id, name, url, width, height, zoom}``; empty when gone.
+    /// A page as ``{id, uid, name, url, width, height, zoom}``; empty when
+    /// gone.
     Q_INVOKABLE QVariantMap page(qint64 page_id);
+    /// The id now of the page of uid ``uid``; 0, which no page has, when it
+    /// is gone.
+    Q_INVOKABLE qint64 pageIdFor(const QString& uid);
     /// Save ``fields`` (``name``, ``url``, ``width``, ``height``, ``zoom``) as
     /// a new page, or over page ``page_id`` (>= 0). A new one goes in folder
     /// ``folderId`` (-1: the root), or without it in the one showing.

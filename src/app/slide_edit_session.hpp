@@ -696,6 +696,8 @@ public:
     /// The show whose themes ``themes`` are is closing: whatever is open in
     /// it goes unsaved, and the editor is the library show's again.
     void let_go_of(const ThemeController& themes);
+    /// A sync changed Freeform items: the one open may have another id.
+    void items_changed();
     Q_INVOKABLE QString setName(const QString& name);
     /// A Freeform deck by its output's name.
     Q_INVOKABLE void setOutput(const QString& name);
@@ -813,6 +815,8 @@ private:
     freeform::Editor freeform_;
     theme::Editor theme_editor_;
     qint64 item_id_ = -1;
+    /// Its uid, which finds it again (``items_changed``).
+    std::string item_uid_;
     /// Bumped whenever a document opens or closes, so a background copy that
     /// lands later knows whether it is still wanted.
     std::uint64_t opened_ = 0;

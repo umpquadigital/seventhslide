@@ -20,8 +20,8 @@ FolderLibrary::FolderLibrary(QObject* parent)
 
 void FolderLibrary::rebuild_browser()
 {
-    if (folders_.drop_missing()) {
-        folder_dropped();
+    if (folders_.follow_folder()) {
+        folder_moved();
     }
     if (!attached()) {
         browser_model_.set_entries({});

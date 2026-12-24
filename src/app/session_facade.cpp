@@ -446,14 +446,15 @@ try {
     if (!program) {
         return refusal::program_gone();
     }
-    const auto with_schedule = [this, id](ShowConsole& show) {
-        show.open_schedule(id, schedule_sources()).open();
+    const auto with_schedule = [&](ShowConsole& show) {
+        show.open_schedule(program->uid, schedule_sources()).open();
     };
-    if (open_show(std::make_unique<SignageSetup>(open_library_, id, program->uid), with_schedule)
+    if (open_show(std::make_unique<SignageSetup>(open_library_, program->uid), with_schedule)
         == nullptr) {
         return tr("The program could not be opened.");
     }
     open_program_id_ = id;
+    open_program_uid_ = program->uid;
     live_library_->set_signage(true);
     emit openProgramChanged();
     return {};
@@ -473,11 +474,13 @@ void SessionFacade::reload_program()
     if (open_program_id_ < 0 || !other_) {
         return;
     }
-    if (programs_->program(open_program_id_).isEmpty()) {
+    const auto id = db::SignageRepository(*open_library_.database()).program_id(open_program_uid_);
+    if (id == 0) {
         // Deleted on another computer.
         close_show();
         return;
     }
+    open_program_id_ = id;
     auto& show = other_->console;
     apply_library_settings(show);
     show.reload_outputs();
@@ -1051,6 +1054,9 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         programs_->refresh();
         reload_program();
     }
+    if (touched({"freeform_items", "signage_entries"})) {
+        slide_edit_->items_changed();
+    }
     if (changed.touches("font_files")) {
         fonts_->library_fonts_changed();
     }
@@ -1096,9 +1102,8 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
     if (touched({"services", "service_items"})) {
         library_->refresh_services();
         // The rundown open, as it is now (unless it went).
-        auto* rundown = library_console_->rundown();
-        if (const auto open = rundown->service_id()) {
-            rundown->openService(*open);
+        if (const auto open = library_->open_service_now()) {
+            library_console_->rundown()->openService(*open);
         }
     }
     // A service deleted takes its own timers with it.

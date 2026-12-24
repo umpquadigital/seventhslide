@@ -4,6 +4,7 @@
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/json/read.hpp"
 
 #include <nlohmann/json.hpp>
@@ -177,6 +178,11 @@ std::vector<SignageProgramRow> SignageRepository::list_programs()
             row.value(2).toString().toStdString(), row.value(3).toString().toStdString(),
             row.value(4).toString().toStdString(), row.value(5).toBool(), row.value(6).toLongLong()};
     });
+}
+
+std::int64_t SignageRepository::program_id(std::string_view uid)
+{
+    return record_id(db_, "signage_programs", uid).value_or(0);
 }
 
 std::optional<model::SignageProgram> SignageRepository::get_program(std::int64_t id)

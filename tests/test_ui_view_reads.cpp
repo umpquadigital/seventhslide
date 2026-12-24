@@ -1773,13 +1773,13 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
         [&] {
             const QObject* made = ui.built_component("ServiceSettingsDialog");
             return made != nullptr && made->property("open").toBool()
-                   && made->property("serviceId").toLongLong() == lib.other_service;
+                   && facade.library()->serviceIdFor(made->property("serviceUid").toString()) == lib.other_service;
         },
         5000));
     QObject* settings = ui.built_component("ServiceSettingsDialog");
     REQUIRE(settings != nullptr);
     CHECK(settings->property("open").toBool());
-    CHECK(settings->property("serviceId").toLongLong() == lib.other_service);
+    CHECK(facade.library()->serviceIdFor(settings->property("serviceUid").toString()) == lib.other_service);
     // Over the Services window, which stays open beneath it.
     CHECK(dialog->property("open").toBool());
     call(settings, "close");
@@ -2111,7 +2111,7 @@ TEST_CASE("Service Settings: Export saves the service as the kind picked, and te
     // Opened again, on another service, the kind picked stays.
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
     CHECK(state->property("kind").toString() == QStringLiteral("images"));
-    CHECK(state->property("serviceId").toLongLong() == lib.other_service);
+    CHECK(facade.library()->serviceIdFor(state->property("serviceUid").toString()) == lib.other_service);
     ui.check_no_warnings();
 }
 
@@ -2143,7 +2143,7 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     QObject* settings = ui.built_component("ServiceSettingsDialog");
     REQUIRE(settings != nullptr);
     CHECK(settings->property("open").toBool());
-    CHECK(settings->property("serviceId").toLongLong() == id);
+    CHECK(facade.library()->serviceIdFor(settings->property("serviceUid").toString()) == id);
     // The cursor is in the title: what is typed names it, on Save.
     QTest::keySequence(ui.window(), QKeySequence::SelectAll);
     type_text(ui.window(), QStringLiteral("Vespers"));

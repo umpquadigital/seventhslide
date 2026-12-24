@@ -13,6 +13,7 @@
 #include "song_editor_fields.hpp"
 #include "timer_fields.hpp"
 
+#include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/db/timer_names.hpp>
 #include <seventhslide/db/timer_repository.hpp>
@@ -104,7 +105,18 @@ void LibraryController::refresh_services()
 void LibraryController::set_open_service(std::optional<std::int64_t> service_id)
 {
     open_service_id_ = service_id;
+    open_service_uid_ =
+        db_ != nullptr && service_id
+            ? db::RecordUids(*db_).uid_of("services", *service_id).value_or(std::string())
+            : std::string();
     services_model_.set_open_service_id(service_id);
+}
+
+std::optional<std::int64_t> LibraryController::open_service_now() const
+{
+    return db_ != nullptr && !open_service_uid_.empty()
+               ? db::RecordUids(*db_).id_of("services", open_service_uid_)
+               : std::nullopt;
 }
 
 void LibraryController::refresh_songs()
@@ -152,12 +164,25 @@ try {
     if (!song) {
         return {};
     }
+    const auto uid = db::RecordUids(*db_).uid_of("songs", song_id);
+    if (!uid) {
+        return {};
+    }
     auto out = song_to_qml(*song);
     out.insert(QStringLiteral("songId"), song_id);
+    out.insert(QStringLiteral("uid"), QString::fromStdString(*uid));
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
+}
+
+qint64 LibraryController::songIdFor(const QString& uid)
+try {
+    return db_ != nullptr ? db::RecordUids(*db_).id_of("songs", uid.toStdString()).value_or(0) : 0;
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return 0;
 }
 
 QVariantMap LibraryController::createSong(const QString& title,
@@ -624,7 +649,8 @@ try {
         return {};
     }
     const auto svc = service_repo_->get_service(service_id);
-    if (!svc) {
+    const auto uid = db::RecordUids(*db_).uid_of("services", service_id);
+    if (!svc || !uid) {
         return {};
     }
     const QDateTime at = db::service_date(svc->service_at);
@@ -633,6 +659,7 @@ try {
         tags.push_back(QString::fromStdString(t));
     }
     return {
+        {QStringLiteral("uid"), QString::fromStdString(*uid)},
         {QStringLiteral("name"), QString::fromStdString(svc->name)},
         {QStringLiteral("date"), at.isValid() ? at.date().toString(Qt::ISODate) : QString()},
         {QStringLiteral("time"), at.isValid() ? at.time().toString(QStringLiteral("HH:mm")) : QString()},
@@ -644,6 +671,15 @@ try {
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
+}
+
+qint64 LibraryController::serviceIdFor(const QString& uid)
+try {
+    return db_ != nullptr ? db::RecordUids(*db_).id_of("services", uid.toStdString()).value_or(0)
+                          : 0;
+} catch (const std::exception& ex) {
+    emit errorOccurred(app::report_entry_error(__func__, ex));
+    return 0;
 }
 
 int LibraryController::serviceItemCount(qint64 service_id)

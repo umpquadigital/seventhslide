@@ -172,10 +172,10 @@ public:
     [[nodiscard]] QVariantList liveArrivals() const { return live_arrivals_; }
     [[nodiscard]] int preview_revision() const noexcept { return preview_revision_; }
 
-    /// The show is program ``program_id``'s: make its schedule, which plays
-    /// what is live here and follows what happens in the show. Once, before
-    /// anything shows the console.
-    ScheduleController& open_schedule(std::int64_t program_id, ScheduleController::Sources sources);
+    /// The show is the program of uid ``program``'s: make its schedule, which
+    /// plays what is live here and follows what happens in the show. Once,
+    /// before anything shows the console.
+    ScheduleController& open_schedule(std::string program, ScheduleController::Sources sources);
 
     /// What holds the pointer on a web page worked from this console's wells
     /// (the operator window's); null leaves it free.

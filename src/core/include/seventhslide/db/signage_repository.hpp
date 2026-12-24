@@ -81,6 +81,9 @@ public:
     /// In the order they were made. Programs made on computers that had not
     /// synced can stand either way round, the same on every computer.
     [[nodiscard]] std::vector<SignageProgramRow> list_programs();
+    /// The id here of the program of uid ``uid``; 0, which no program has,
+    /// when it is gone.
+    [[nodiscard]] std::int64_t program_id(std::string_view uid);
     /// The whole program: its settings, outputs and entries.
     [[nodiscard]] std::optional<model::SignageProgram> get_program(std::int64_t id);
     /// Its settings alone: no outputs or entries.
