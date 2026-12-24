@@ -67,18 +67,6 @@
 // offered to any computer. A hello tells who this computer is, by name, only
 // where it offers a library: anyone can connect.
 //
-// Whether the other end may share a library is asked again whenever the
-// library's member list here changes (``keep_sharing``). One removed, or let
-// in by an invite since withdrawn, used, signed by an admin key replaced or
-// whose join was refused, is sent nothing more of the library but the
-// member list entries here then, for it to learn that it is off the list,
-// or that its leave came; once it says it has them, or after
-// ``PeerShared::taken_back_ms`` whatever it does, a connection left sharing
-// nothing closes. One removed while it was away is refused when it connects
-// again, and learns nothing of it here. A computer this one joins through
-// goes on sharing it until this computer's own join counts here or is
-// turned away, as the list it joins by may still be on its way.
-//
 // A connection made because a better way to the computer was found says so in
 // its hello (``replaces``): both ends then keep it and close the one there was,
 // unless a plain one crosses it just then (``Link::keep_one``).
@@ -140,26 +128,12 @@
 // messages go, handed to whoever holds the peer (``pairing_message``,
 // ``send_pairing``; ``link/pairing.hpp``).
 //
-// Which media is asked for over a connection is the link's to say, as it knows
-// them all (``media_plan.hpp``): the connection says what it may be asked for
-// and how good a way it is (``media_source``), asks for the files it is given
-// (``ask_media``), a few at a time, and lets go of one the link gives to another
-// (``let_go_of_media``). What comes is measured (``route``).
-//
 // A computer that shares its address (``PeerShared::share_address``) asks each
 // connection, per library, to introduce it (``introduce``, with the port it
 // takes connections on: what a router shows of a connection is not that one).
 // The link introduces two members that both asked to each other (``met``: the
 // other's key and the address it is seen at), and a computer told so may reach
 // out there (``Reach``), the key checked as anywhere.
-//
-// A computer that pauses syncing (while something is live on it) says
-// ``pause``: until it says otherwise nothing but the shared log
-// (``sync/shared_log.hpp``) moves over the connection, either way. What each
-// end was fetching through it, and what it fetched that still waits for its
-// media, is let go of, for another connection to fetch, and what is already on
-// its way is let go by, so a part on the disk has one writer. Going on, it says
-// what it has again, and the other end answers with what it has.
 //
 // A message about a library the two do not share is let go by: the other
 // end may see the member list differently for a while, and that stops
@@ -172,27 +146,14 @@
 // a call from the link, it closes this connection and no other
 // (``contained``). Member list entries, log entries and admin keys, like
 // every file, are taken only when asked for, and what was refused, said
-// missing or held back is of what was asked for. What this computer could
-// not keep (its disk, its folder: ``Put::Ours``) is not held against the
-// computer that sent it: it is told (``PeerShared::troubled``), and asked for
-// again of any connection a while later (``FetchTable::not_kept``).
+// missing or held back is of what was asked for.
 //
-// Whatever is asked is answered or let go of. An ``offer`` of a library
-// already shared (it was let go of there and taken up again) ends, at both
-// ends, what each had asked of the other for it but an edition
-// (``new_session``): the ``have`` that follows says what to ask for anew. A connection that has
-// things asked of it and answers none of what was asked of any library for
-// ``PeerShared::unanswered_ms`` has all of it let go of, as if it had said it
-// has not got it (media but cancelled), and is asked nothing more of those
-// libraries until it next says what it has, or answers late
-// (``let_go_of_unanswered``). What it asks or says it has is no answer. An
-// edition being fetched is lost by itself after as long with nothing of it
-// (``let_go_of_quiet_editions``). Nothing the other end sends makes this
-// computer queue without bound: reading stops while what waits to
-// go out to it is over ``k_most_queued`` (``Outbox::has_room``) or a file it
-// sent waits to be checked behind another, as it does while media waits to
-// be written; a ``want`` asks for no more than any computer asks at once,
-// and a file or part come again while one is checked or written is let by.
+// Nothing the other end sends makes this computer queue without bound:
+// reading stops while what waits to go out to it is over ``k_most_queued``
+// (``Outbox::has_room``) or a file it sent waits to be checked behind
+// another, as it does while media waits to be written; a ``want`` asks for no
+// more than any computer asks at once, and a file or part come again while one
+// is checked or written is let by.
 // The thread files are checked on is every connection's
 // (``PeerShared::files``), so large files from one hold up reading another
 // for as long as they take: meanwhile a file checked counts as more on its
@@ -244,20 +205,9 @@
 
 namespace seventhslide::link {
 
-/// The protocol both ends speak: a hello that says another is refused. 6: the
-/// member list says the invites made, and takes their withdrawal, which every
-/// computer letting another in must know. 7: a snapshot is an index and its
-/// parts. 8: a computer off a library's list joins it again, under a new
-/// machine id, which every computer must let in and resolve alike. 9: a
-/// computer apart from the others moves to a new machine id
-/// (``sync::MemberLog::move``), and the newest of two snapshots holding as
-/// many change files is the one from the higher machine id (``sync::older``).
-/// 10: a ``have`` says how far each computer's change files were let go of
-/// there (``dropped``), and none of those is asked of it. 11: a locked admin
-/// key is signed by the admin key it locks (``sync/admin_key.hpp``). 13:
-/// signage machines, which are sent the member list alone; and the fixed
-/// opening (``hello`` with ``app``, then perhaps ``update_now``), read before
-/// the versions are compared.
+/// The protocol both ends speak: a hello that says another is refused, but its
+/// opening (``hello`` with ``app``, then perhaps ``update_now``) is read first
+/// and never changes.
 inline constexpr int k_protocol_version = 13;
 /// The longest SeventhSlide version a hello or ``update_now`` may say.
 inline constexpr std::size_t k_longest_version = 64;
@@ -501,7 +451,12 @@ public:
     /// for, and heard is not here, is not taken for lost.
     void tell_coming(const std::string& library, const std::set<std::string>& paths);
     /// This computer paused syncing, or went on (``PeerShared::paused``):
-    /// the other end hears, and what was moving stops, or goes on.
+    /// the other end hears (``pause``). Paused, nothing but the shared log and
+    /// a signage machine's editions moves, either way. What else each end was
+    /// fetching, and what it fetched that waits for its media, is let go of
+    /// for another connection to fetch, and what is on its way is let by, so a
+    /// part on the disk has one writer.
+    /// Going on, each says again what it has.
     void pause_changed();
     /// Whether the other end has paused syncing.
     [[nodiscard]] bool paused_there() const noexcept { return their_pause_; }
@@ -826,6 +781,8 @@ private:
     /// back, only the member list entries here then go to the other end
     /// (``listed_only_``), for ``PeerShared::taken_back_ms`` at most. What was
     /// refused by who the list let write is forgotten when that changed.
+    /// One removed while it was away is refused when it connects again, and
+    /// learns nothing of it here.
     bool keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read);
     /// A ``type`` message about ``lib``, taken back from the other end: of
     /// a ``want``, the member list entries it was taken back at are sent;

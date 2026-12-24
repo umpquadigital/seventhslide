@@ -17,14 +17,6 @@
 // (``share_media``, by ``plan_media``): of the best with room for it, when it is
 // asked for, and again once it has been a while on its way.
 //
-// Two members of a library connected here that both ask (``Peer::introduce``)
-// are told where the other is, as seen here, so that each may reach the other
-// directly: forwarded, or with IPv6 and an open firewall. Only an address on the
-// internet is told, never one of this place's own networks.
-// Paused (``set_paused``), nothing moves over any of them but each library's
-// shared log (``Peer``). A better way to a computer connected already is
-// taken with ``connect_instead``.
-//
 // Seam: Qt Network.
 
 #include "seventhslide/crypto/signing.hpp"
@@ -191,9 +183,10 @@ public:
     void set_upload_cap(std::int64_t bytes_per_second);
     [[nodiscard]] std::int64_t upload_cap() const noexcept { return shared_.upload.rate(); }
     /// Pause syncing over every connection, or go on (``Peer::pause_changed``):
-    /// while paused nothing is fetched or sent but the shared log, and the
-    /// other computers fetch from elsewhere what they were fetching from this
-    /// one. Connections stay up, so they go on at once.
+    /// while paused nothing is fetched or sent but the shared log and a
+    /// signage machine's editions, and the other computers fetch from
+    /// elsewhere what they were fetching from this one. Connections stay up,
+    /// so they go on at once.
     void set_paused(bool paused);
     [[nodiscard]] bool paused() const noexcept { return shared_.paused; }
     /// How often a quiet connection is asked whether it is there, and how
@@ -317,7 +310,9 @@ private:
     /// hears it, then whoever shows the log (``log_stored``).
     void logged(const std::string& library);
     /// Introduce to each other the members of ``library`` connected here that
-    /// ask to be, at the addresses they are seen at, those on the internet.
+    /// ask to be, at the addresses they are seen at, so that each may reach the
+    /// other directly. Only an address on the internet is told, never one of
+    /// this place's own networks.
     void introduce(const std::string& library);
     /// Measure how fast media comes over every connection.
     void measure_routes();

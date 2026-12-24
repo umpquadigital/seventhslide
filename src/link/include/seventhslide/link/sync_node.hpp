@@ -18,11 +18,6 @@
 // connection but each library's shared log, where a message posted here
 // (``post_message``) goes at once, and a signage machine's editions.
 //
-// Whether it may sync now is asked here, once: not while its host holds it
-// back (``set_paused``: something live on the window), and, when it does not
-// sync automatically (``SyncSettings::sync_automatically``), only from Sync Now
-// until everything has moved (``sync_now``).
-//
 // What its host adds: the app, which libraries (its registry) and the open
 // one's window; the server, which libraries it keeps, and its commands; a
 // signage machine, its status.
@@ -35,21 +30,6 @@
 // writes what a machine has (``model::SignageMachine``) to the library when it
 // differs from its row (``LibrarySync::record_machine``), once the library has
 // arrived here.
-//
-// A library this computer is apart from the others in (``sync/housekeeping.hpp``)
-// syncs no more, and its host decides (``apart``): to take the library as the
-// others have it, its work kept first in a copy or not (``refresh``).
-//
-// An editor's node sends a signage machine of a library a program, wherever
-// either is (``send``): a Send written to the library, which syncs. Every
-// node that holds the library hands each machine connected to it the newest
-// Send the library has for it (``LibrarySync::sends``, ``Peer::offer_send``),
-// now and whenever that changes. A signage machine's node takes the newest
-// Send it is offered, and keeps the editions sent in its folder by digest
-// (``Options::editions``, ``EditionsIn``); it says when one is all here
-// (``edition_arrived``) or a Stop came (``stop_asked``), and its host plays it.
-// The changes to a program with automatic sending on, an editor's node sends by
-// itself to the machines that play it (``AutoSender``).
 //
 // In its data folder it keeps where it last reached each computer
 // (``sync_addresses.json``) and when it last heard from each
@@ -391,7 +371,7 @@ public:
     [[nodiscard]] std::vector<std::string> library_uids() const;
 
     /// Its host holds syncing back, or no longer does: no library syncs, and
-    /// nothing moves over any connection (``Link::set_paused``).
+    /// only what ``Link::set_paused`` lets by moves over any connection.
     void set_paused(bool paused);
     /// Whether nothing syncs now, for whichever reason.
     [[nodiscard]] bool paused() const noexcept { return link_->paused(); }

@@ -17,12 +17,6 @@
 // app's window has its own on the same file (SQLite, WAL), so the two take
 // turns writing.
 //
-// A sync applies what arrived and sends what changed here, and notes what it
-// sent in the library's shared log. It runs a moment after files arrive
-// (``schedule_sync``), a moment after an edit here settles
-// (``Options::watch_edits``: another connection to the database committed,
-// and something is marked to send), and when asked (``sync_now``). Paused (``set_paused``), it waits; files still arrive.
-//
 // While the library's member list cannot be read (``sync::MemberList``), a
 // sync does nothing at all, the report's problem says why, and it is tried
 // again, less often each time; once the list reads, ``listReadable`` says so.
