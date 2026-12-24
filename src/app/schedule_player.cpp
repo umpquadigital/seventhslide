@@ -2,14 +2,20 @@
 
 #include "schedule_player.hpp"
 
+#include "advance_timer.hpp"
 #include "entry_error.hpp"
+#include "live_sources.hpp"
+#include "playback_controller.hpp"
+#include "show_engine.hpp"
 #include "signage_time.hpp"
+#include "web_sources.hpp"
 
 #include <QDateTime>
 #include <QTimer>
 
 #include <algorithm>
 #include <exception>
+#include <string_view>
 #include <utility>
 
 namespace seventhslide::app {
@@ -21,15 +27,18 @@ constexpr qint64 k_look_ms = 60'000;
 
 }  // namespace
 
-SchedulePlayer::SchedulePlayer(Show show, QObject* parent)
-    : QObject(parent), show_(std::move(show)), runner_(show_.session, show_.timer), wake_(new QTimer(this))
+SchedulePlayer::SchedulePlayer(ShowEngine& engine, QObject* parent)
+    : QObject(parent), engine_(engine), runner_(engine.session(), engine.advance()), wake_(new QTimer(this))
 {
     wake_->setSingleShot(true);
     wake_->setTimerType(Qt::PreciseTimer);
     connect(wake_, &QTimer::timeout, this, &SchedulePlayer::run);
+    connect(&engine.advance(), &AdvanceTimer::stepped, this, &SchedulePlayer::stepped);
+    const auto changed = &SchedulePlayer::playing_changed;
+    connect(&engine.playback(), &PlaybackController::programMediaEnded, this, changed);
+    connect(&engine.web_sources(), &WebSources::stateChanged, this, changed);
+    connect(&engine.live_sources(), &LiveSources::stateChanged, this, changed);
 }
-
-SchedulePlayer::~SchedulePlayer() = default;
 
 void SchedulePlayer::set_schedule(const QTimeZone& zone,
                                   const std::vector<model::SignageEntry>& entries,
@@ -115,7 +124,9 @@ try {
     const auto now = QDateTime::currentMSecsSinceEpoch();
     signage::Runner::Probe probe;
     probe.ready = ready_;
-    probe.in_trouble = show_.in_trouble;
+    probe.in_trouble = [this](std::string_view stack_id) {
+        return engine_.program_in_trouble(stack_id);
+    };
     const auto out = runner_.run(now, probe);
     if (out.changed) {
         emit liveChanged();

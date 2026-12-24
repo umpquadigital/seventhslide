@@ -2,18 +2,14 @@
 
 #include "seventhslide/machine/player.hpp"
 
-#include "advance_timer.hpp"
 #include "font_store.hpp"
-#include "live_sources.hpp"
 #include "mixer_controller.hpp"
-#include "playback_controller.hpp"
 #include "preview_resources.hpp"
 #include "schedule_player.hpp"
 #include "show_engine.hpp"
 #include "show_resources.hpp"
 #include "show_setup.hpp"
 #include "signage_entry_rows.hpp"
-#include "web_sources.hpp"
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/freeform/own_media.hpp"
@@ -157,8 +153,7 @@ struct Player::Show {
         : setup(program)
         , resources(previews, media, std::move(factories))
         , engine(resources, setup, audio, app::ShowEngine::Sound::Outputs)
-        , schedule({engine.session(), engine.advance(),
-                    [this](std::string_view stack_id) { return engine.program_in_trouble(stack_id); }})
+        , schedule(engine)
     {
         // An edition carries no timers: a clock that follows one shows nothing
         // here, not the sample a design has.
@@ -256,11 +251,6 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     (void)engine.restore_destinations();
 
     auto& schedule = show_->schedule;
-    connect(&engine.advance(), &app::AdvanceTimer::stepped, &schedule, &app::SchedulePlayer::stepped);
-    const auto playing = &app::SchedulePlayer::playing_changed;
-    connect(&engine.playback(), &app::PlaybackController::programMediaEnded, &schedule, playing);
-    connect(&engine.web_sources(), &app::WebSources::stateChanged, &schedule, playing);
-    connect(&engine.live_sources(), &app::LiveSources::stateChanged, &schedule, playing);
     connect(&schedule, &app::SchedulePlayer::liveChanged, &engine, [&engine] {
         engine.follow_live();
         engine.queue_present();

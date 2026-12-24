@@ -7,16 +7,15 @@
 // It is told the schedule (``set_schedule``: the entries, their times in the
 // program's time zone, the stacks with Loop on, and which entries are
 // ready) and, while it plays, carries the plan out: now, when the plan next
-// changes, when a stack steps (``stepped``), when what plays starts or stops
-// showing or ends (``playing_changed``), and at least once a minute, as the
-// wall clock may be set or the computer wake from sleep. Each is run once,
-// after what asks for it has finished.
+// changes, when its show's stacks step, when what plays there starts or stops
+// showing or ends, and at least once a minute, as the wall clock may be set or
+// the computer wake from sleep. Each is run once, after what asks for it has
+// finished.
 //
 // Seam: Qt Core (the clock, timers). Call on the GUI thread.
 
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/session/advance_clock.hpp>
-#include <seventhslide/session/session.hpp>
 #include <seventhslide/signage/runner.hpp>
 
 #include <QObject>
@@ -27,30 +26,21 @@
 #include <functional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <vector>
 
 class QTimer;
 
 namespace seventhslide::app {
 
+class ShowEngine;
+
 class SchedulePlayer final : public QObject {
     Q_OBJECT
 
 public:
-    /// What of its show it plays.
-    struct Show {
-        session::Session& session;
-        /// What times the show's steps (its AdvanceTimer).
-        session::IStepTimer& timer;
-        /// What stack ``stack_id`` plays is in trouble
-        /// (ShowEngine::program_in_trouble).
-        std::function<bool(std::string_view stack_id)> in_trouble;
-    };
-
-    /// Plays ``show``'s rundown, the schedule, whose parts outlive it.
-    explicit SchedulePlayer(Show show, QObject* parent = nullptr);
-    ~SchedulePlayer() override;
+    /// Plays the rundown of ``engine``'s show, the schedule. ``engine``
+    /// outlives it.
+    explicit SchedulePlayer(ShowEngine& engine, QObject* parent = nullptr);
 
     /// The schedule: ``entries`` (as the rundown has them, by id), their
     /// times read in ``zone``, the stacks with Loop on, and the entries
@@ -60,7 +50,8 @@ public:
                       const std::vector<model::SignageEntry>& entries,
                       std::set<std::string, std::less<>> looping,
                       std::set<std::int64_t> ready);
-    /// Which entries are ready changed: files came, or a source.
+    /// The entries ready to play, as files came or went. The same ones
+    /// again change nothing.
     void set_ready(std::set<std::int64_t> ready);
 
     /// Play from now.
@@ -68,12 +59,6 @@ public:
     /// Stop: what it played clears, and each stack steps as it did before.
     void stop();
     [[nodiscard]] bool playing() const noexcept { return playing_; }
-
-    /// The show's stacks took ``steps``: a turn may have ended.
-    void stepped(const std::vector<session::StackAdvance>& steps);
-    /// A video or sound ended, or a page or a source began or stopped
-    /// showing: a turn may have ended, or be in trouble.
-    void playing_changed();
 
     [[nodiscard]] const signage::Runner& runner() const noexcept { return runner_; }
 
@@ -88,12 +73,17 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
+    /// The show's stacks took ``steps``: a turn may have ended.
+    void stepped(const std::vector<session::StackAdvance>& steps);
+    /// A video or sound ended, or a page or a source began or stopped
+    /// showing: a turn may have ended, or be in trouble.
+    void playing_changed();
     /// Carry the plan out now, and wake when it next changes.
     void run();
     /// ``run``, once, after what asks for it has finished.
     void run_soon();
 
-    Show show_;
+    ShowEngine& engine_;
     signage::Runner runner_;
     std::set<std::int64_t> ready_;
     bool playing_ = false;
