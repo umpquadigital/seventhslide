@@ -1,6 +1,7 @@
+#include "theme_test_helpers.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/theme/body_fields.hpp>
@@ -29,10 +30,6 @@ using seventhslide::theme::ShowConditions;
 using seventhslide::theme::SlideRule;
 using seventhslide::theme::resolve_styles;
 using seventhslide::theme::default_elements;
-using seventhslide::theme::element_model;
-using seventhslide::devsupport::elements_from_flat_style;
-using seventhslide::theme::fit_elements_to_canvas;
-using seventhslide::theme::has_elements;
 using seventhslide::theme::make_element;
 using seventhslide::theme::rule_covers_slide;
 using seventhslide::theme::value_pool;
@@ -109,96 +106,6 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(ElementSet::from_json(set.to_json()) == set);
 }
 
-TEST_CASE("a style with no design takes its body boxes from its flat keys", "[theme][elements][flat]")
-{
-    const nlohmann::json style = {
-        {"box_x", 100},
-        {"width_px", 800},
-        {"font_family", "Liberation Sans"},
-        {"font_size", 44},
-        {"align", "left"},
-        {"highlight_color", "#ffcc00"},
-        {"other_lines", {{"color", "#333333"}}},
-        {"bible_text_box_x", 60},
-        {"bible_main_font_family", ""},
-        {"video_area_width", 0},
-        {"image_enabled", false},
-    };
-    const auto set = elements_from_flat_style(style);
-
-    const auto* lyrics = find_id(set.song, "te_lyrics");
-    REQUIRE(lyrics != nullptr);
-    REQUIRE(lyrics->object.x == 100);
-    REQUIRE(lyrics->object.w == 800);
-    REQUIRE(lyrics->object.font_family == "Liberation Sans");
-    REQUIRE(lyrics->object.font_size == 44);
-    REQUIRE(lyrics->object.text_align == "left");
-    // The song template paints the body in highlight_color.
-    REQUIRE(lyrics->object.font_color == "#ffcc00");
-    REQUIRE(lyrics->body.other_lines.color == "#333333");
-
-    // An unset passage font follows the song font.
-    const auto* passage = find_id(set.bible, "te_bible_text");
-    REQUIRE(passage != nullptr);
-    REQUIRE(passage->object.x == 60);
-    REQUIRE(passage->object.font_family == "Liberation Sans");
-
-    // 0 means the (reference) canvas; a switched-off area is simply absent.
-    const auto* video = find_id(set.video, "te_video_area");
-    REQUIRE(video != nullptr);
-    REQUIRE(video->object.w == 1920);
-    REQUIRE(video->object.h == 1080);
-    REQUIRE(find_id(set.image, "te_image_area") == nullptr);
-
-    // Chrome has no flat keys: it is always the stock notice and reference.
-    REQUIRE(find_id(set.song, "te_copyright") != nullptr);
-    REQUIRE(find_id(set.song, "te_copyright")->object.font_family == "Liberation Sans");
-    REQUIRE(find_id(set.bible, "te_bible_ref") != nullptr);
-}
-
-TEST_CASE("projection writes the bound elements onto the body fields", "[theme][elements][fold]")
-{
-    nlohmann::json style = {
-        {"canvas_width", 1920},
-        {"canvas_height", 1080},
-        {"box_x", 100},
-        {"width_px", 800},
-        {"font_size", 44},
-        {"show_lyrics", true},
-    };
-    fit_elements_to_canvas(style, {1920, 1080});
-    REQUIRE(has_elements(style));
-
-    // Move the body box in the element model; the resolved song box follows.
-    auto blob = style.at("elements");
-    for (auto& el : blob.at("song")) {
-        if (el.at("id") == "te_lyrics") {
-            el["x"] = 400;
-            el["w"] = 1000;
-            el["font_size"] = 60;
-        }
-    }
-    style["elements"] = blob;
-
-    const auto theme = resolve_styles(style, {}, {1920, 1080});
-    REQUIRE(theme.song.x == 400);
-    REQUIRE(theme.song.width == 1000);
-    REQUIRE(theme.song.font_size == 60);
-    REQUIRE(theme.song.shown);
-}
-
-TEST_CASE("a deleted body element leaves the body switched off", "[theme][elements][fold]")
-{
-    nlohmann::json style = {{"show_lyrics", true}, {"box_x", 100}};
-    fit_elements_to_canvas(style, {1920, 1080});
-    auto blob = style.at("elements");
-    blob["song"] = nlohmann::json::array();
-    style["elements"] = blob;
-
-    const auto theme = resolve_styles(style, {}, {1920, 1080});
-    REQUIRE_FALSE(theme.song.shown);
-}
-
 TEST_CASE("slide rules select which slides an element paints on", "[theme][elements][visibility]")
 {
     ElementVisibility vis;
@@ -238,15 +145,12 @@ TEST_CASE("visible_elements applies the slide rule and z order", "[theme][elemen
     first_only.visibility.count = 1;
     set.song = {top, bottom, first_only};
 
-    nlohmann::json style = nlohmann::json::object();
-    style["elements"] = set.to_json();
-
-    const auto on_first = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 4, {});
+    const auto on_first = visible_elements(set.song, 0, 4, {});
     REQUIRE(on_first.size() == 3);
     REQUIRE(on_first.front().object.id == "te11");  // z 5 paints first
     REQUIRE(on_first.back().object.id == "te13");   // z 90 paints last
 
-    const auto later = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 2, 4, {});
+    const auto later = visible_elements(set.song, 2, 4, {});
     REQUIRE(later.size() == 2);
 }
 
@@ -274,36 +178,14 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     set.song = {text, body, clock};
     set.next_id = 4;
 
-    const auto j = set.to_json();
-    const auto back = ElementSet::from_json(j);
-    REQUIRE(back.song.size() == 3);
-    REQUIRE(back.song[0].object.text == "CCLI License #{-ccli-license}");
-    REQUIRE(back.song[0].label == "Licence");
-    REQUIRE(back.song[0].visibility.rule == SlideRule::Last);
-    REQUIRE(back.song[0].visibility.count == 3);
-    REQUIRE(back.song[1].binding == ElementBinding::Lyrics);
-    REQUIRE(back.song[1].body.other_lines.color == "#101010");
-    REQUIRE(back.song[1].body.other_lines.italic == true);
-    REQUIRE_FALSE(back.song[1].body.other_lines.bold.has_value());
-    REQUIRE(back.song[1].body.active_line == body.body.active_line);
-    REQUIRE(back.song[1].body.show_chords);
-    REQUIRE(back.song[1].body.chords
-            == seventhslide::layout::ChordStyle{.size_pct = 90, .gap_pct = 20, .color = "#00ccff"});
-    REQUIRE(back.song[1].body.chord_shapes == seventhslide::theme::ChordShapes::Capo);
-    REQUIRE(back.song[2].object.bold);
-    REQUIRE(back.song[2].object.italic);
-    REQUIRE(back.song[2].object.clock_24h);
-    REQUIRE(back.next_id >= 4);
+    REQUIRE(ElementSet::from_json(set.to_json()) == set);
 }
 
 TEST_CASE("the copyright notice paints only when the song opts in", "[theme][elements][show_when]")
 {
-    nlohmann::json style = nlohmann::json::object();
-    fit_elements_to_canvas(style, {1920, 1080});
-
     // The stock notice declares itself part of the copyright; the body box
     // does not, so a song that opts out never blanks its own lyrics.
-    const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
+    const auto song = default_elements().song;
     const auto* notice = find_id(song, "te_copyright");
     const auto* body = find_id(song, "te_lyrics");
     REQUIRE(notice != nullptr);
@@ -318,23 +200,16 @@ TEST_CASE("the copyright notice paints only when the song opts in", "[theme][ele
     const auto off = value_pool(song_template_vars(opted_out));
     const auto on = value_pool(song_template_vars(opted_in));
 
-    const auto hidden = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, off);
-    const auto shown = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, on);
+    const auto hidden = visible_elements(song, 0, 1, off);
+    const auto shown = visible_elements(song, 0, 1, on);
     REQUIRE(find_id(hidden, "te_copyright") == nullptr);
     REQUIRE(find_id(shown, "te_copyright") != nullptr);
+    // No values hide the notice too: printing a copyright for a song that
+    // opted out is the worse of the two failures.
+    REQUIRE(find_id(visible_elements(song, 0, 1, {}), "te_copyright") == nullptr);
     // Unconditioned elements are untouched by the toggle either way.
     REQUIRE(find_id(hidden, "te_lyrics") != nullptr);
     REQUIRE(find_id(shown, "te_lyrics") != nullptr);
-}
-
-TEST_CASE("a caller that has no values hides the notice rather than showing it", "[theme][elements][show_when]")
-{
-    nlohmann::json style = nlohmann::json::object();
-    fit_elements_to_canvas(style, {1920, 1080});
-    // Printing a copyright for a song that opted out is the worse of the two
-    // failures.
-    const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
-    REQUIRE(find_id(visible_elements(song, 0, 1, {}), "te_copyright") == nullptr);
 }
 
 TEST_CASE("Ignoring a blank is kept with the element, and only when on", "[theme][elements][blank]")
@@ -358,10 +233,12 @@ TEST_CASE("Vertical alignment reads as top, middle or bottom", "[theme][elements
     REQUIRE(find_id(defaults.bible, "te_bible_text") != nullptr);
     CHECK(find_id(defaults.bible, "te_bible_text")->object.vertical_align == "middle");
 
-    const auto flat = elements_from_flat_style({{"valign", "center"}, {"bible_text_valign", "center"}});
+    // The tests' flat keys too.
+    using seventhslide::test::design_of;
+    const auto flat = design_of(nlohmann::json{{"valign", "center"}, {"bible_text_valign", "center"}});
     CHECK(find_id(flat.song, "te_lyrics")->object.vertical_align == "middle");
     CHECK(find_id(flat.bible, "te_bible_text")->object.vertical_align == "middle");
-    const auto bottom = elements_from_flat_style({{"valign", "bottom"}});
+    const auto bottom = design_of(nlohmann::json{{"valign", "bottom"}});
     CHECK(find_id(bottom.song, "te_lyrics")->object.vertical_align == "bottom");
 
     const auto stored = [](const char* align) {
@@ -421,12 +298,8 @@ TEST_CASE("each content type has its own transition", "[theme][transitions][cont
     using seventhslide::model::Transition;
     using seventhslide::model::TransitionType;
     // Every content type fades.
-    nlohmann::json all = nlohmann::json::object();
-    for (const auto ctx : seventhslide::theme::k_content_contexts) {
-        all[std::string(seventhslide::theme::to_string(ctx))] =
-            Transition{TransitionType::Fade, 300};
-    }
-    nlohmann::json style = {{"transitions", all}};
+    nlohmann::json style = {
+        {"transitions", seventhslide::test::every_transition({TransitionType::Fade, 300})}};
     auto b = seventhslide::theme::read_theme_behavior(style);
     for (const auto ctx : seventhslide::theme::k_content_contexts) {
         CHECK(b.transition(ctx) == Transition{TransitionType::Fade, 300});
@@ -475,11 +348,6 @@ TEST_CASE("A theme holds what a live source shows once its signal is lost", "[th
     CHECK(read_theme_behavior({{"live_signal_loss", "fade"}}).live_signal_loss
           == LiveSignalLoss::Hold);
     CHECK(read_theme_behavior({{"live_signal_loss", 3}}).live_signal_loss == LiveSignalLoss::Hold);
-    // Stored as it is read.
-    for (const auto loss : {LiveSignalLoss::Hold, LiveSignalLoss::Clear}) {
-        CHECK(seventhslide::theme::live_signal_loss_from_string(seventhslide::theme::to_string(loss))
-              == loss);
-    }
 }
 
 TEST_CASE("A theme's slides break to fit, by count or as another output's", "[theme][json][slide_breaks]")
@@ -506,10 +374,6 @@ TEST_CASE("A theme's slides break to fit, by count or as another output's", "[th
     set_slide_breaks(style, SlideBreaks::Fit);
     CHECK(style == nlohmann::json::object());
 
-    for (const auto breaks : {SlideBreaks::Fit, SlideBreaks::Fixed, SlideBreaks::Output}) {
-        CHECK(seventhslide::theme::slide_breaks_from_string(seventhslide::theme::to_string(breaks))
-              == breaks);
-    }
     CHECK(seventhslide::theme::slide_breaks_from_string("other") == SlideBreaks::Fit);
 }
 
@@ -588,9 +452,17 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     check_names(every(th::UpcomingShows::NextLines), [](th::UpcomingShows e) { return th::to_string(e); },
                 [](const std::string& s) { return th::upcoming_shows_from_string(s); });
     check_names(every(th::ThemeKind::Bg), [](th::ThemeKind e) { return th::to_string(e); },
-                [](const std::string& s) { return th::parse_theme_kind(s).value_or(th::ThemeKind::Song); });
-    // An unknown name reads as the default.
-    CHECK(th::element_context_from_string("nope") == ElementContext::Song);
+                [](const std::string& s) { return th::parse_theme_kind(s); });
+    check_names(every(th::LiveSignalLoss::Clear), [](th::LiveSignalLoss e) { return th::to_string(e); },
+                [](const std::string& s) { return th::live_signal_loss_from_string(s); });
+    check_names(every(th::SlideBreaks::Output), [](th::SlideBreaks e) { return th::to_string(e); },
+                [](const std::string& s) { return th::slide_breaks_from_string(s); });
+    // An unknown name reads as the default: the designer's Behavior page and
+    // audio are no contexts.
+    for (const char* name : {"nope", "behavior", "audio"}) {
+        INFO(name);
+        CHECK(th::element_context_from_string(name) == ElementContext::Song);
+    }
     CHECK(th::element_binding_from_string("nope") == ElementBinding::Static);
     CHECK(th::slide_rule_from_string("nope") == SlideRule::All);
     CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);

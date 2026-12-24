@@ -31,24 +31,12 @@ std::set<std::string_view> as_set(std::span<const std::string_view> keys)
     return {keys.begin(), keys.end()};
 }
 
-/// Names shared by two key sets, for a readable failure message.
+/// The names two key sets share.
 std::vector<std::string_view> overlap(const std::set<std::string_view>& a,
                                       const std::set<std::string_view>& b)
 {
     std::vector<std::string_view> out;
     std::set_intersection(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(out));
-    return out;
-}
-
-std::string join(const std::vector<std::string_view>& names)
-{
-    std::string out;
-    for (const std::string_view n : names) {
-        if (!out.empty()) {
-            out += ", ";
-        }
-        out += std::string(n);
-    }
     return out;
 }
 
@@ -60,28 +48,20 @@ struct Table {
 /// Every table reached through ``key_in``. Sortedness is a correctness
 /// requirement for these and these only - the priority / category tables below
 /// are ordered by meaning instead.
-const std::vector<Table>& binary_searched_tables()
-{
-    static const std::vector<Table> tables{
-        {"k_song_theme_keys", k_song_theme_keys},
-        {"k_bible_theme_keys", k_bible_theme_keys},
-        {"k_media_theme_keys", k_media_theme_keys},
-        {"k_bg_theme_keys", k_bg_theme_keys},
-    };
-    return tables;
-}
+constexpr Table k_binary_searched[] = {
+    {"k_song_theme_keys", k_song_theme_keys},
+    {"k_bible_theme_keys", k_bible_theme_keys},
+    {"k_media_theme_keys", k_media_theme_keys},
+    {"k_bg_theme_keys", k_bg_theme_keys},
+};
 
 /// Every key some kind of text theme stores. The kinds share ``elements``
 /// and ``transitions``, each holding only its own contexts' in them.
 std::set<std::string_view> text_theme_keys()
 {
     auto keys = as_set(k_song_theme_keys);
-    for (const auto k : k_bible_theme_keys) {
-        keys.insert(k);
-    }
-    for (const auto k : k_media_theme_keys) {
-        keys.insert(k);
-    }
+    keys.merge(as_set(k_bible_theme_keys));
+    keys.merge(as_set(k_media_theme_keys));
     return keys;
 }
 
@@ -103,7 +83,7 @@ std::set<std::string_view> output_keys()
 
 TEST_CASE("theme key tables reached by key_in are sorted", "[model][theme_keys]")
 {
-    for (const Table& t : binary_searched_tables()) {
+    for (const Table& t : k_binary_searched) {
         INFO("table " << t.name);
         REQUIRE_FALSE(t.keys.empty());
 
@@ -120,21 +100,17 @@ TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]
     const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
     const std::set<std::string_view> output = output_keys();
     REQUIRE_FALSE(output.empty());
-    // A key claimed by both kinds would let a background theme silently
-    // overwrite a text theme's field (and the reverse) when both are applied.
-    INFO("text and background: " << join(overlap(text, bg)));
-    REQUIRE(overlap(text, bg).empty());
-    INFO("text and output: " << join(overlap(text, output)));
-    REQUIRE(overlap(text, output).empty());
-    INFO("background and output: " << join(overlap(bg, output)));
-    REQUIRE(overlap(bg, output).empty());
+    const std::vector<std::string_view> none;
+    CHECK(overlap(text, bg) == none);
+    CHECK(overlap(text, output) == none);
+    CHECK(overlap(bg, output) == none);
 }
 
 TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys]")
 {
     // Guards the binary search itself: first, last, and middle elements of a
     // table must all resolve, and a near-miss must not.
-    for (const Table& t : binary_searched_tables()) {
+    for (const Table& t : k_binary_searched) {
         INFO("table " << t.name);
         REQUIRE(key_in(t.keys.front(), t.keys));
         REQUIRE(key_in(t.keys.back(), t.keys));

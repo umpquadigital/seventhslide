@@ -85,8 +85,7 @@ inline nlohmann::json flat_style(nlohmann::json style)
     return style;
 }
 
-/// A resolved look from flat body keys. Layout tests that used to fill an
-/// ``OutputConfig`` and hand it to the packer use this instead.
+/// A resolved look from flat body keys.
 inline theme::ResolvedTheme resolved_from_flat(const nlohmann::json& flat,
                                                int canvas_width = 1920,
                                                int canvas_height = 1080)
@@ -127,11 +126,6 @@ inline theme::Element clock_element(std::string id,
     el.object.id = std::move(id);
     el.object.z = z;
     el.object.font_family = "Helvetica";
-    el.object.bold = false;
-    el.object.italic = false;
-    el.object.font_color = "#ffffff";
-    el.object.clock_24h = false;
-    el.object.clock_seconds = false;
     return el;
 }
 
@@ -144,7 +138,6 @@ inline theme::Element indicator_element(double x = 10, double y = 1000, int font
     el.object.z = 10;
     el.binding = theme::ElementBinding::Indicator;
     el.object.font_family = "Helvetica";
-    el.object.opacity = 1.0;
     return el;
 }
 
@@ -157,10 +150,6 @@ inline theme::Element countdown_element(double x = 10, double y = 50, int font_s
     el.object.z = 20;
     el.binding = theme::ElementBinding::Countdown;
     el.object.font_family = "Helvetica";
-    el.object.bold = false;
-    el.object.italic = false;
-    el.object.font_color = "#ffffff";
-    el.object.text_align = "left";
     return el;
 }
 

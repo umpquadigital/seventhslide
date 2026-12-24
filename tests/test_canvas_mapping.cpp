@@ -274,6 +274,11 @@ TEST_CASE("fit_elements_to_canvas lays a design out on the output's canvas", "[t
     REQUIRE(element_json(style, "song", "te_lyrics")->at("x").get<double>() == Approx(320));
     REQUIRE(element_json(style, "song", "te_lyrics")->at("font_size") == 48);
     REQUIRE(style.at("verse_gap") == 30);
+
+    // A style with no design is given the stock one.
+    nlohmann::json bare = nlohmann::json::object();
+    theme::fit_elements_to_canvas(bare, k_reference_canvas);
+    REQUIRE(theme::ElementSet::from_json(bare.at("elements")) == theme::default_elements());
 }
 
 TEST_CASE("set_elements_canvas declares a canvas without moving anything", "[theme][canvas]")

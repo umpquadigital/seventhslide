@@ -414,6 +414,10 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     // its stand-in.
     const auto gallery_video = draft_frame({{"font_size", 36}}, "video");
     REQUIRE(gallery_video.media_stand_in.has_value());
+    // An area with no size set is the whole canvas.
+    REQUIRE(gallery_video.video.has_value());
+    REQUIRE(gallery_video.video->area.width == 1920);
+    REQUIRE(gallery_video.video->area.height == 1080);
     const auto designer_video = draft_frame(
         {{"font_size", 36}}, "video", 1920, 1080, "preview", nullptr, true);
     REQUIRE(designer_video.media_stand_in == gallery_video.media_stand_in);

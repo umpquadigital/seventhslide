@@ -37,6 +37,7 @@ using seventhslide::scene::build_scene_frame;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::test::input_for;
+using seventhslide::theme::ElementSet;
 
 namespace {
 
@@ -159,6 +160,9 @@ TEST_CASE("bible verse fits a theme that leaves the verse font on inherit", "[la
                                           {"bible_main_font_size", 0},
                                           {"bible_main_font_family", ""}})}};
     oc.category_defaults = json{{"bible", {{"theme", "t1"}}}};
+    // A passage with no font of its own has the song's.
+    auto design = ElementSet::from_json(oc.bible_themes[0].style.at("elements"));
+    REQUIRE(seventhslide::test::element_in(design.bible, "te_bible_text").object.font_family == "Helvetica");
 
     const std::vector<OutputConfig> outputs{oc};
     ApproxTextMeasurer measurer;

@@ -153,8 +153,5 @@ TEST_CASE("Every design context is one kind of theme's", "[theme][kinds]")
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Song) == ThemeKind::Song);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Bible) == ThemeKind::Bible);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Media) == ThemeKind::Media);
-    for (const auto kind : seventhslide::theme::k_theme_kinds) {
-        CHECK(seventhslide::theme::parse_theme_kind(seventhslide::theme::to_string(kind)) == kind);
-    }
     CHECK_FALSE(seventhslide::theme::parse_theme_kind("text"));
 }
