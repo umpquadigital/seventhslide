@@ -277,8 +277,8 @@ TEST_CASE("Mixer: a Listen-only mixer is metered and heard on Listen, and feeds 
     CHECK(listen[0] == Approx(0.5f));
     CHECK(mixer.meter(audio::StripKind::Output, "o1").level_db[0] > -60.0f);
     CHECK(sink.pushes == 0);
+    // One it refused: nothing to take out.
     mixer.remove_sink(&sink);
-    mixer.remove_source(&a);
 }
 
 TEST_CASE("Mixer: meters fall back at OBS's rate and hold their peak", "[audio][mixer]")
@@ -377,7 +377,6 @@ TEST_CASE("Mixer: a moved source plays on its new stack without a break", "[audi
     const auto heard = mix_block(mixer);
     REQUIRE(all_are(heard, 0.5f));
     REQUIRE(mixer.meter(audio::StripKind::Stack, "b").level_db[0] > -7.0f);
-    mixer.remove_source(&a);
 }
 
 TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no output",
@@ -416,8 +415,6 @@ TEST_CASE("Mixer: a cue strip is metered and heard on Listen, and summed into no
     mixer.move_source(&cued, "main");
     mix_block(mixer);
     CHECK(all_are(sink.last, 0.5f));
-    mixer.remove_source(&cued);
-    mixer.remove_sink(&sink);
 }
 
 TEST_CASE("Mixer: an output leaving a type of sound out hears the rest of the stack",
@@ -462,11 +459,6 @@ TEST_CASE("Mixer: an output leaving a type of sound out hears the rest of the st
     mix_block(mixer);
     REQUIRE(thirds.last[0] == Approx(0.5f));
     REQUIRE(main.last[0] == Approx(0.75f));
-
-    mixer.remove_source(&video);
-    mixer.remove_source(&bed);
-    mixer.remove_sink(&thirds);
-    mixer.remove_sink(&main);
 }
 
 TEST_CASE("Mixer: one type handing over to another fades out only where it was carried",
@@ -515,8 +507,6 @@ TEST_CASE("Mixer: one type handing over to another fades out only where it was c
     REQUIRE(main.last[0] == Approx(0.5f * fade_out(0)).margin(1e-6));
     mix_block(mixer);
     REQUIRE(all_are(main.last, 0.0f));
-    mixer.remove_sink(&thirds);
-    mixer.remove_sink(&main);
 }
 
 TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]")
@@ -561,9 +551,6 @@ TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]
     mix_block(mixer);
     REQUIRE(o2.last[0] == Approx(0.5f));
     REQUIRE_FALSE(mixer.source_level(nullptr, "o1"));
-    mixer.remove_source(&a);
-    mixer.remove_sink(&o1);
-    mixer.remove_sink(&o2);
 }
 
 TEST_CASE("Mixer: a stack's strip hears a source at the loudest output carrying it",
@@ -602,8 +589,6 @@ TEST_CASE("Mixer: a stack's strip hears a source at the loudest output carrying 
     mixer.fade_source(&cued, {}, 0.5f, 0ms);
     REQUIRE(mix_block(mixer)[0] == Approx(0.25f));
     REQUIRE(mixer.source_level(&cued, {}) == 0.5f);
-    mixer.remove_source(&a);
-    mixer.remove_source(&cued);
 }
 
 TEST_CASE("Mixer: an output that comes to carry a source starts at the level of those not named",
@@ -640,11 +625,6 @@ TEST_CASE("Mixer: an output that comes to carry a source starts at the level of 
     mix_block(mixer);
     // o3 carries a at its rest level, half, and none of b.
     REQUIRE(o3.last[0] == Approx(0.25f));
-    mixer.remove_source(&a);
-    mixer.remove_source(&b);
-    mixer.remove_sink(&o1);
-    mixer.remove_sink(&o2);
-    mixer.remove_sink(&o3);
 }
 
 TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had it",
@@ -671,8 +651,6 @@ TEST_CASE("Mixer: a source removed mid-fade fades out from where each output had
     mix_block(mixer);
     REQUIRE(all_are(o1.last, 0.0f));
     REQUIRE(all_are(o2.last, 0.0f));
-    mixer.remove_sink(&o1);
-    mixer.remove_sink(&o2);
 }
 
 TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixer][fades]")
@@ -695,9 +673,6 @@ TEST_CASE("Mixer: a fade carries on through a rebuild and a move", "[audio][mixe
     mix_block(mixer);
     REQUIRE(mixer.source_level(&a, "o2").value() == Approx(0.98f).margin(1e-4));
     REQUIRE(o2.last[(k_block - 1) * 2] == Approx(0.5f * 0.98f).margin(1e-4));
-    mixer.remove_source(&a);
-    mixer.remove_source(&other);
-    mixer.remove_sink(&o2);
 }
 
 // --- DriftBuffer -----------------------------------------------------------
@@ -1593,7 +1568,6 @@ TEST_CASE("AudioEngine: a file through a stack and an output to Listen", "[audio
     }
     REQUIRE(player.position_sec() == 0.1);
     REQUIRE(mixer.meter(audio::StripKind::Stack, "main").level_db[0] > -60.0f);
-    mixer.remove_source(&player);
 }
 
 TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, until removed",
@@ -1632,8 +1606,6 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
     engine.render(listen.data(), k_block);
     CHECK(second.reads == reads);
     CHECK(listen[0] == Approx(0.6f));
-    other.remove_source(&second);
-    engine.mixer().remove_source(&first);
 }
 
 TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][engine]")
@@ -1652,7 +1624,6 @@ TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][
     const int reads = source.reads;
     std::this_thread::sleep_for(50ms);
     REQUIRE(source.reads == reads);
-    engine.mixer().remove_source(&source);
 }
 
 TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
@@ -1681,7 +1652,6 @@ TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
     REQUIRE_FALSE(engine.device_name().empty());
     engine.stop();
     REQUIRE_FALSE(engine.running());
-    engine.mixer().remove_source(&source);
 }
 
 TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its timer",
@@ -1742,7 +1712,6 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     CHECK(engine.device_name().empty());
     engine.stop();
     CHECK_FALSE(engine.listen_playing());
-    engine.mixer().remove_source(&source);
 }
 
 namespace {
@@ -1813,7 +1782,6 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
     // its buffer), is all the handovers may add.
     CHECK(blocks <= elapsed_ms / 8 + 3 * static_cast<long long>(turns.size()));
     engine.stop();
-    engine.mixer().remove_sink(&sink);
 }
 
 // --- DeviceSink ---------------------------------------------------------------
@@ -1865,7 +1833,6 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
     CHECK_FALSE(sink.running());
     CHECK(sink.device_name().empty());
     engine.stop();
-    engine.mixer().remove_source(&half);
 }
 
 TEST_CASE("DeviceSink stays silent on a device that is not there", "[audio][device]")
@@ -2219,5 +2186,4 @@ TEST_CASE("PipeWireSource offers an output's mix as a microphone", "[audio][pipe
     CHECK_FALSE(mic.running());
     CHECK(mic.node_name().empty());
     engine.stop();
-    engine.mixer().remove_source(&tone);
 }
