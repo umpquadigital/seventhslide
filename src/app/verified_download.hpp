@@ -93,21 +93,21 @@ signals:
 private:
     void on_data();
     void on_done();
-    /// Write and hash ``chunk``; false (with the reply stopped) once it is
-    /// not the file or cannot be written.
-    bool take(const QByteArray& chunk);
+    /// Write and hash ``chunk``, or say in ``stopped_by_us_`` that it is not
+    /// the file or cannot be written.
+    void take(const QByteArray& chunk);
     void report(Outcome outcome, const QString& detail);
 
     QNetworkAccessManager& network_;
     Spec spec_;
     QFile part_;
     crypto::Sha256 hash_;
+    /// Null before the start, and again once the reply has finished.
     QPointer<QNetworkReply> reply_;
     qint64 received_ = 0;
-    /// Why this side stopped the reply, when it did.
+    /// Why this side stops the reply, when it does.
     std::optional<Outcome> stopped_by_us_;
     QString detail_;
-    bool done_ = false;
 };
 
 /// GET ``request`` for a small file the caller reads whole once the reply

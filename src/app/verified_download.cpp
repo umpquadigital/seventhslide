@@ -13,15 +13,6 @@
 
 namespace seventhslide::app {
 
-namespace {
-
-QString path_text(const std::filesystem::path& path)
-{
-    return QString::fromStdU16String(path.u16string());
-}
-
-} // namespace
-
 VerifiedDownload::VerifiedDownload(QNetworkAccessManager& network, Spec spec, QObject* parent)
     : QObject(parent)
     , network_(network)
@@ -36,14 +27,14 @@ VerifiedDownload::~VerifiedDownload()
         reply_->abort();
         reply_->deleteLater();
     }
-    if (!done_ && part_.isOpen()) {
+    if (part_.isOpen()) {
         part_.remove();
     }
 }
 
 void VerifiedDownload::start()
 {
-    part_.setFileName(path_text(spec_.part));
+    part_.setFileName(spec_.part);
     // Unbuffered: a write the disk refuses fails at once, not unseen at close.
     if (!part_.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Unbuffered)) {
         const QString why = part_.errorString();
@@ -62,7 +53,7 @@ void VerifiedDownload::start()
 
 void VerifiedDownload::cancel()
 {
-    if (done_ || !reply_) {
+    if (!reply_) {
         return;
     }
     stopped_by_us_ = Outcome::cancelled;
@@ -75,39 +66,38 @@ void VerifiedDownload::on_data()
     if (!reply_ || stopped_by_us_ || !reply_->isOpen()) {
         return;
     }
-    (void)take(reply_->readAll());
+    take(reply_->readAll());
+    if (stopped_by_us_) {
+        reply_->abort();
+    }
 }
 
-bool VerifiedDownload::take(const QByteArray& chunk)
+void VerifiedDownload::take(const QByteArray& chunk)
 {
     received_ += chunk.size();
     if (spec_.max_bytes > 0 && received_ > spec_.max_bytes) {
         stopped_by_us_ = Outcome::mismatch;
-        reply_->abort();
-        return false;
+        return;
     }
     hash_.update(std::string_view(chunk.constData(), static_cast<std::size_t>(chunk.size())));
     if (part_.write(chunk) != chunk.size()) {
         stopped_by_us_ = Outcome::not_saved;
         detail_ = part_.errorString();
-        reply_->abort();
-        return false;
     }
-    return true;
 }
 
 void VerifiedDownload::on_done()
 {
     QNetworkReply* reply = reply_;
-    if (done_ || reply == nullptr) {
+    if (reply == nullptr) {
         return;
     }
+    reply_ = nullptr;
     reply->deleteLater();
     // What arrived after the last readyRead.
     if (!stopped_by_us_ && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() > 0) {
-        (void)take(reply->readAll());
+        take(reply->readAll());
     }
-    reply_ = nullptr;
     if (stopped_by_us_) {
         report(*stopped_by_us_, detail_);
         return;
@@ -142,10 +132,6 @@ void VerifiedDownload::on_done()
 
 void VerifiedDownload::report(Outcome outcome, const QString& detail)
 {
-    if (done_) {
-        return;
-    }
-    done_ = true;
     if (outcome != Outcome::saved) {
         part_.remove();
     }
