@@ -116,7 +116,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     frame_picture.cpp
     live_frame_item.cpp
     live_video_item.cpp
-    web_page_item.cpp
     live_web_item.cpp
     live_source_item.cpp
     live_thumb_item.cpp

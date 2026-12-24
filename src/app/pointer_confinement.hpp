@@ -3,7 +3,7 @@
 // The pointer kept inside an area of a window by the windowing system itself,
 // as a game or a virtual machine's window keeps it: it cannot get past the
 // area's edge, however fast it moves. The live web page holds it while it is
-// worked from the Controller (WebPageItem).
+// worked from the Controller (LiveWebItem).
 //
 // Each system has its own way, and the app uses it where the build has it
 // (pointer_confinement_native.hpp):
