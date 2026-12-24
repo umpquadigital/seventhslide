@@ -74,6 +74,34 @@ bool has(const std::vector<std::string>& args, std::string_view a)
     return std::find(args.begin(), args.end(), a) != args.end();
 }
 
+/// Whether a choice of ``format`` with these codecs is taken.
+bool takes(VideoFormat format, VideoCodec video, AudioCodec audio = AudioCodec::Auto)
+{
+    return convert_choice_from_json("video",
+                                    nlohmann::json{{"format", extension_of(format).substr(1)},
+                                                   {"videoCodec", codec_key(video)},
+                                                   {"audioCodec", codec_key(audio)}})
+        .has_value();
+}
+
+bool takes(AudioFormat format, AudioCodec codec)
+{
+    return convert_choice_from_json("audio",
+                                    nlohmann::json{{"format", extension_of(format).substr(1)},
+                                                   {"codec", codec_key(codec)}})
+        .has_value();
+}
+
+/// The format ffmpeg is told to write for ``choice``: ``-f``, just before the
+/// output.
+std::string muxer_of(const ConvertChoice& choice)
+{
+    const auto args = ffmpeg_args(choice, hd_video(), "/m/in.mov", "/m/.import-x.part");
+    REQUIRE(args.size() >= 3);
+    CHECK(args[args.size() - 3] == "-f");
+    return args[args.size() - 2];
+}
+
 } // namespace
 
 TEST_CASE("ffprobe's JSON reads as a probe", "[convert]")
@@ -293,16 +321,11 @@ TEST_CASE("An audio file's and an image's ffmpeg commands follow their choices",
 
 TEST_CASE("The format is given with -f, so a staging name will do", "[convert]")
 {
-    const MediaProbe source = hd_video();
     VideoConvert video;
     video.format = VideoFormat::Mkv;
-    auto args = ffmpeg_args(video, source, "/m/in.mov", "/m/.import-x.part");
-    REQUIRE(args.size() >= 3);
-    CHECK(args[args.size() - 3] == "-f");
-    CHECK(args[args.size() - 2] == "matroska");
-    VideoConvert mp4;
-    mp4.format = VideoFormat::Mp4;
-    CHECK(muxer_of(mp4) == "mp4");
+    CHECK(muxer_of(video) == "matroska");
+    video.format = VideoFormat::Mp4;
+    CHECK(muxer_of(video) == "mp4");
     AudioConvert audio;
     audio.format = AudioFormat::M4a;
     CHECK(muxer_of(audio) == "ipod");
@@ -344,12 +367,10 @@ TEST_CASE("The new file is titled after the source and what changed", "[convert]
     // The same format and nothing scaled: only the encoding changed.
     video = VideoConvert{};
     CHECK(converted_title("Sunrise.MP4", video, source, ".MP4") == "Sunrise (converted).mp4");
-    CHECK(convert_tags(video, source, ".mp4").empty());
-
     video.fps = 30;  // the source's own rate, near enough
-    CHECK(convert_tags(video, source, ".mp4").empty());
+    CHECK(converted_title("Sunrise.mp4", video, source, ".mp4") == "Sunrise (converted).mp4");
     video.fps = 60;
-    CHECK(convert_tags(video, source, ".mp4") == std::vector<std::string>{"60 fps"});
+    CHECK(converted_title("Sunrise.mp4", video, source, ".mp4") == "Sunrise (60 fps).mp4");
 
     // A title with no extension, and a title whose dot is not one.
     CHECK(converted_title("Sunrise", video, source, ".mp4") == "Sunrise (60 fps).mp4");
@@ -473,19 +494,19 @@ TEST_CASE("Each codec has its encoder, and only what its format holds is taken",
     v.audio_bitrate_kbps = 96;
     CHECK(has(ffmpeg_args(v, source, "/m/in", "/m/out"), "-b:a", "96k"));
 
-    CHECK(video_codec_fits(VideoFormat::Mp4, VideoCodec::H265));
-    CHECK_FALSE(video_codec_fits(VideoFormat::Mp4, VideoCodec::Vp9));
-    CHECK_FALSE(video_codec_fits(VideoFormat::Webm, VideoCodec::H264));
-    CHECK(video_codec_fits(VideoFormat::Mov, VideoCodec::ProRes));
-    CHECK(video_codec_fits(VideoFormat::Mkv, VideoCodec::Vp9));
-    CHECK(audio_codec_fits(VideoFormat::Webm, AudioCodec::Vorbis));
-    CHECK_FALSE(audio_codec_fits(VideoFormat::Webm, AudioCodec::Aac));
-    CHECK(audio_codec_fits(VideoFormat::Mov, AudioCodec::Alac));
-    CHECK_FALSE(audio_codec_fits(VideoFormat::Mkv, AudioCodec::Alac));
-    CHECK(audio_codec_fits(AudioFormat::M4a, AudioCodec::Alac));
-    CHECK_FALSE(audio_codec_fits(AudioFormat::Mp3, AudioCodec::Aac));
-    CHECK(audio_codec_fits(AudioFormat::Ogg, AudioCodec::Vorbis));
-    CHECK(audio_codec_fits(AudioFormat::Wav, AudioCodec::Copy));
+    CHECK(takes(VideoFormat::Mp4, VideoCodec::H265));
+    CHECK_FALSE(takes(VideoFormat::Mp4, VideoCodec::Vp9));
+    CHECK_FALSE(takes(VideoFormat::Webm, VideoCodec::H264));
+    CHECK(takes(VideoFormat::Mov, VideoCodec::ProRes));
+    CHECK(takes(VideoFormat::Mkv, VideoCodec::Vp9));
+    CHECK(takes(VideoFormat::Webm, VideoCodec::Auto, AudioCodec::Vorbis));
+    CHECK_FALSE(takes(VideoFormat::Webm, VideoCodec::Auto, AudioCodec::Aac));
+    CHECK(takes(VideoFormat::Mov, VideoCodec::Auto, AudioCodec::Alac));
+    CHECK_FALSE(takes(VideoFormat::Mkv, VideoCodec::Auto, AudioCodec::Alac));
+    CHECK(takes(AudioFormat::M4a, AudioCodec::Alac));
+    CHECK_FALSE(takes(AudioFormat::Mp3, AudioCodec::Aac));
+    CHECK(takes(AudioFormat::Ogg, AudioCodec::Vorbis));
+    CHECK(takes(AudioFormat::Wav, AudioCodec::Copy));
 
     using nlohmann::json;
     CHECK_FALSE(convert_choice_from_json("video", json{{"format", "webm"}, {"videoCodec", "h264"}})
@@ -518,8 +539,6 @@ TEST_CASE("A video can become a sound file, with the sound's own choices", "[con
     CHECK(a.codec == AudioCodec::Alac);
     CHECK(a.sample_rate == 48000);
     CHECK(a.channels == 1);
-    CHECK(is_audio_format_key("mp3"));
-    CHECK_FALSE(is_audio_format_key("mp4"));
 
     const MediaProbe source = hd_video();
     const auto args = ffmpeg_args(*choice, source, "/m/in.mp4", "/m/out");
@@ -656,21 +675,15 @@ TEST_CASE("Every encoder a command names is one that is looked for", "[convert]"
         used.insert(used.end(), named.begin(), named.end());
     };
     for (const VideoFormat format : k_video_formats) {
-        for (const VideoCodec video : k_video_codecs) {
-            for (const AudioCodec audio : k_audio_codecs) {
-                if (video_codec_fits(format, video) && audio_codec_fits(format, audio)) {
-                    VideoConvert c{.format = format, .video_codec = video, .audio_codec = audio};
-                    use(c);
-                }
+        for (const VideoCodec video : offered_video_codecs(format, {})) {
+            for (const AudioCodec audio : offered_audio_codecs(format, {})) {
+                use(VideoConvert{.format = format, .video_codec = video, .audio_codec = audio});
             }
         }
     }
     for (const AudioFormat format : k_audio_formats) {
-        for (const AudioCodec codec : k_audio_codecs) {
-            if (audio_codec_fits(format, codec)) {
-                AudioConvert c{.format = format, .codec = codec};
-                use(c);
-            }
+        for (const AudioCodec codec : offered_audio_codecs(format, {})) {
+            use(AudioConvert{.format = format, .codec = codec});
         }
     }
     for (const ImageFormat format : k_image_formats) {
@@ -696,7 +709,7 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
         std::vector<VideoCodec> video;
         for (const VideoCodec c : k_video_codecs) {
             CHECK(made_codec(format, c, none) == c);
-            if (video_codec_fits(format, c)) {
+            if (takes(format, c)) {
                 video.push_back(c);
             }
         }
@@ -704,7 +717,7 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
         std::vector<AudioCodec> audio;
         for (const AudioCodec c : k_audio_codecs) {
             CHECK(made_codec(format, c, none) == c);
-            if (audio_codec_fits(format, c)) {
+            if (takes(format, VideoCodec::Auto, c)) {
                 audio.push_back(c);
             }
         }
@@ -713,7 +726,13 @@ TEST_CASE("With every encoder, everything is offered and nothing changes", "[con
     for (const AudioFormat format : k_audio_formats) {
         CHECK(format_offered(format, none));
         CHECK(made_codec(format, AudioCodec::Auto, none) == AudioCodec::Auto);
-        CHECK(offered_audio_codecs(format, none).front() == AudioCodec::Auto);
+        std::vector<AudioCodec> audio;
+        for (const AudioCodec c : k_audio_codecs) {
+            if (takes(format, c)) {
+                audio.push_back(c);
+            }
+        }
+        CHECK(offered_audio_codecs(format, none) == audio);
     }
     for (const ImageFormat format : k_image_formats) {
         CHECK(format_offered(format, none));
