@@ -39,10 +39,12 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::control_on_row;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::laid_out;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
@@ -50,27 +52,24 @@ using seventhslide::test::visible_text_under;
 
 namespace {
 
-/// Scroll the Flickable ``item`` is in, if any, so ``item`` shows: the
-/// settings beside the list scroll when they are taller than the panel.
-QQuickItem* into_view(QQuickItem* item)
+/// ``item``, or the nearest item round it, of QML type ``type``.
+QQuickItem* enclosing(QQuickItem* item, const char* type)
 {
-    QQuickItem* flick = item->parentItem();
-    while (flick != nullptr && !flick->inherits("QQuickFlickable")) {
-        flick = flick->parentItem();
+    while (item != nullptr && !is_qml_type(item, type)) {
+        item = item->parentItem();
     }
-    if (flick == nullptr) {
-        return item;
-    }
-    auto* content = flick->property("contentItem").value<QQuickItem*>();
-    REQUIRE(content != nullptr);
-    const QRectF at = item->mapRectToItem(content, QRectF(0, 0, item->width(), item->height()));
-    const qreal top = flick->property("contentY").toReal();
-    if (at.top() < top || at.bottom() > top + flick->height()) {
-        const qreal most = std::max(0.0, flick->property("contentHeight").toReal() - flick->height());
-        REQUIRE(flick->setProperty("contentY", std::clamp(at.top() - 12, 0.0, most)));
-        QTest::qWait(20);
-    }
+    INFO(type);
+    REQUIRE(item != nullptr);
     return item;
+}
+
+/// The button ``label`` of ``confirm``, a confirmation that is open.
+QQuickItem* confirm_button(QQuickItem* confirm, const QString& label)
+{
+    REQUIRE(confirm->property("open").toBool());
+    QQuickItem* text = visible_text_under(confirm, label);
+    REQUIRE(text != nullptr);
+    return text;
 }
 
 /// The output editor on its Destinations tab, with the destinations state
@@ -100,6 +99,21 @@ struct DestinationsTab {
         QTest::qWait(20);
     }
 
+    /// Add two displays, named so their rows can be told apart: their ids.
+    [[nodiscard]] QStringList add_booth_and_stage() const
+    {
+        QStringList ids;
+        for (const char* name : {"Booth", "Stage"}) {
+            call(dests, "addDestination", QStringLiteral("display"));
+            ids << text("selectedDestId");
+            call(dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
+        }
+        REQUIRE(ids.size() == 2);
+        REQUIRE_FALSE(ids.contains(QString()));
+        QTest::qWait(50);
+        return ids;
+    }
+
     /// Every target picker on the page, shown or not.
     [[nodiscard]] QList<QQuickItem*> pickers() const
     {
@@ -116,7 +130,7 @@ struct DestinationsTab {
     {
         for (auto* item : pickers()) {
             if (item->isVisible() && item->property("menuKind").toString() == QLatin1String(kind)) {
-                return into_view(item);
+                return scrolled_to(item, 12);
             }
         }
         INFO("picker " << kind);
@@ -177,13 +191,6 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
     DestinationsTab tab(ui);
     auto* w = ui.window();
 
-    // The picker a value is shown in.
-    const auto picker_of = [](QQuickItem* item) -> QQuickItem* {
-        while (item != nullptr && !is_qml_type(item, "DestinationPicker")) {
-            item = item->parentItem();
-        }
-        return item;
-    };
     // Clicking a picker's value opens that picker's menu, for its destination
     // and checking its current target; clicking again closes it. The open
     // picker says so.
@@ -191,8 +198,8 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
         QQuickItem* field = visible_text_under(tab.panel, value);
         INFO("picker showing " << value.toStdString());
         REQUIRE(field != nullptr);
-        QQuickItem* picker = picker_of(field);
-        REQUIRE(picker != nullptr);
+        // The picker the value is shown in.
+        QQuickItem* picker = enclosing(field, "DestinationPicker");
         CHECK_FALSE(picker->property("open").toBool());
         click(w, centre_of(field));
         QObject* menu = DestinationsTab::menu_of(picker);
@@ -304,11 +311,8 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
     REQUIRE(menu->property("visible").toBool());
     auto* content = menu->property("contentItem").value<QQuickItem*>();
     REQUIRE(content != nullptr);
-    QQuickItem* ndi = visible_text_under(content, QStringLiteral("NDI"));
-    while (ndi != nullptr && !is_qml_type(ndi, "MenuItemRow")) {
-        ndi = ndi->parentItem();
-    }
-    REQUIRE(ndi != nullptr);
+    const QQuickItem* ndi =
+        enclosing(visible_text_under(content, QStringLiteral("NDI")), "MenuItemRow");
     CHECK(ndi->isEnabled() == ndi_here);
 }
 
@@ -450,11 +454,7 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         QQuickItem* item = visible_text_under(menu, title);
         INFO("menu row " << title.toStdString());
         REQUIRE(item != nullptr);
-        while (item != nullptr && !is_qml_type(item, "MenuItemRow")) {
-            item = item->parentItem();
-        }
-        REQUIRE(item != nullptr);
-        return item;
+        return enclosing(item, "MenuItemRow");
     };
 
     SECTION("displays: the current one is checked, and a pick closes the menu")
@@ -672,16 +672,7 @@ TEST_CASE("The destinations list selects one to show and switches each on or off
     DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
-    // Two destinations, named so their rows can be told apart.
-    QStringList ids;
-    for (const char* name : {"Booth", "Stage"}) {
-        call(tab.dests, "addDestination", QStringLiteral("display"));
-        ids << tab.text("selectedDestId");
-        call(tab.dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
-    }
-    REQUIRE(ids.size() == 2);
-    REQUIRE_FALSE(ids.contains(QString()));
-    QTest::qWait(50);
+    const QStringList ids = tab.add_booth_and_stage();
 
     // Looked up once the list is laid out: it makes and lets go of rows then.
     const auto row_of = [&](const QString& title) -> QQuickItem* {
@@ -743,14 +734,7 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
     DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
-    QStringList ids;
-    for (const char* name : {"Booth", "Stage"}) {
-        call(tab.dests, "addDestination", QStringLiteral("display"));
-        ids << tab.text("selectedDestId");
-        call(tab.dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
-    }
-    REQUIRE(ids.size() == 2);
-    QTest::qWait(50);
+    const QStringList ids = tab.add_booth_and_stage();
 
     const auto order = [&] {
         QStringList out;
@@ -876,14 +860,7 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
     DestinationsTab tab(ui);
     REQUIRE(tab.dests->setProperty("shown", true));
 
-    QStringList ids;
-    for (const char* name : {"Booth", "Stage"}) {
-        call(tab.dests, "addDestination", QStringLiteral("display"));
-        ids << tab.text("selectedDestId");
-        call(tab.dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
-    }
-    REQUIRE(ids.size() == 2);
-    QTest::qWait(50);
+    const QStringList ids = tab.add_booth_and_stage();
 
     const auto count = [&] { return tab.dests->property("destinations").toList().size(); };
     QQuickItem* remove = visible_button_under(tab.panel, QStringLiteral("destinationRemove"));
@@ -894,12 +871,6 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
         click(ui.window(), centre_of(item));
         QTest::qWait(20);
     };
-    const auto confirm_button = [&](const QString& label) {
-        REQUIRE(confirm->property("open").toBool());
-        QQuickItem* text = visible_text_under(confirm, label);
-        REQUIRE(text != nullptr);
-        return text;
-    };
 
     // Stage, the last added, is selected; Remove names it and waits.
     press(remove);
@@ -907,12 +878,12 @@ TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]"
     CHECK(confirm->property("blurb").toString().contains(QStringLiteral("Stage")));
     CHECK(count() == 2);
 
-    press(confirm_button(QStringLiteral("Cancel")));
+    press(confirm_button(confirm, QStringLiteral("Cancel")));
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK(count() == 2);
 
     press(remove);
-    press(confirm_button(QStringLiteral("Remove")));
+    press(confirm_button(confirm, QStringLiteral("Remove")));
     CHECK_FALSE(confirm->property("open").toBool());
     REQUIRE(count() == 1);
     CHECK(tab.dests->property("destinations").toList().front().toMap().value(QStringLiteral("id"))
@@ -977,7 +948,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
         REQUIRE(row != nullptr);
         const auto fields = visible_qml_items_of(row, "OptionField");
         REQUIRE(fields.size() == 1);
-        return into_view(fields.front());
+        return scrolled_to(fields.front(), 12);
     };
     const auto size_field = [&] { return field_of("Size"); };
     const auto shows = [&](const char* text) {
@@ -1012,7 +983,7 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     CHECK(stored("n1").frame_rate == 60);
     const auto enter_rate = [&](const char* text) {
         laid_out(w);
-        auto* field = into_view(tab.panel->findChild<QQuickItem*>(QStringLiteral("customFrameRate")));
+        auto* field = scrolled_to(tab.panel->findChild<QQuickItem*>(QStringLiteral("customFrameRate")), 12);
         click(w, centre_of(field));
         QTest::keySequence(w, QKeySequence::SelectAll);
         type_text(w, text);
@@ -1053,14 +1024,8 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     CHECK(visible_text_under(tab.panel, QStringLiteral("Custom rate")) == nullptr);
 
     // The switch on the row labelled ``label``.
-    const auto switch_of = [&](const char* label) -> QQuickItem* {
-        QQuickItem* row = visible_text_under(tab.panel, QString::fromLatin1(label));
-        REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, "ToggleSwitch").isEmpty()) {
-            row = row->parentItem();
-        }
-        REQUIRE(row != nullptr);
-        return into_view(visible_qml_items_of(row, "ToggleSwitch").front());
+    const auto switch_of = [&](const char* label) {
+        return scrolled_to(control_on_row(tab.panel, label, "ToggleSwitch"), 12);
     };
 
     // Its switch lets it have its own, starting from the output's, and the
@@ -1176,14 +1141,8 @@ TEST_CASE("An SRT destination's Stream settings go to its host",
     const auto stored = [&host] { return host.registry().find(QStringLiteral("s1"))->stream; };
 
     // The control of type ``type`` on the row labelled ``label``.
-    const auto control_of = [&](const char* label, const char* type) -> QQuickItem* {
-        QQuickItem* row = visible_text_under(tab.panel, QString::fromLatin1(label));
-        REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, type).isEmpty()) {
-            row = row->parentItem();
-        }
-        REQUIRE(row != nullptr);
-        return into_view(visible_qml_items_of(row, type).front());
+    const auto control_of = [&](const char* label, const char* type) {
+        return scrolled_to(control_on_row(tab.panel, label, type), 12);
     };
     // Pick ``option`` from the dropdown on the row labelled ``label``.
     const auto pick = [&](const char* label, const char* option) {
@@ -1248,15 +1207,7 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
     auto* w = ui.window();
     tab.show({fake("ndi")}, QStringLiteral("d1"));
 
-    const auto transport_field = [&]() -> QQuickItem* {
-        QQuickItem* row = visible_text_under(tab.panel, QStringLiteral("Transport"));
-        REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, "OptionField").isEmpty()) {
-            row = row->parentItem();
-        }
-        REQUIRE(row != nullptr);
-        return visible_qml_items_of(row, "OptionField").front();
-    };
+    const auto transport_field = [&] { return control_on_row(tab.panel, "Transport", "OptionField"); };
     CHECK(facade.ndiTransport() == QStringLiteral("auto"));
     CHECK(transport_field()->property("text").toString() == QStringLiteral("Automatic"));
 
@@ -1323,12 +1274,6 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
         click(ui.window(), centre_of(item));
         QTest::qWait(20);
     };
-    const auto confirm_button = [&](const QString& label) {
-        REQUIRE(confirm->property("open").toBool());
-        QQuickItem* text = visible_text_under(confirm, label);
-        REQUIRE(text != nullptr);
-        return text;
-    };
 
     // On: what is enabled opens.
     press(live);
@@ -1338,13 +1283,13 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     // Off while it sends asks first; Cancel leaves it on.
     press(live);
     CHECK(host.live());
-    press(confirm_button(QStringLiteral("Cancel")));
+    press(confirm_button(confirm, QStringLiteral("Cancel")));
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK(host.is_open(out));
 
     // Turn off stops it, and it stays enabled.
     press(live);
-    press(confirm_button(QStringLiteral("Turn off")));
+    press(confirm_button(confirm, QStringLiteral("Turn off")));
     CHECK_FALSE(facade.library_show().destinations()->liveOn());
     CHECK_FALSE(host.is_open(out));
     CHECK(host.registry().find(dest)->enabled);
@@ -1381,15 +1326,9 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
     QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Ignore Live"));
     REQUIRE(label != nullptr);
     // Its row's switch.
-    QQuickItem* row = label->parentItem();
-    while (row != nullptr
-           && !QString::fromLatin1(row->metaObject()->className()).startsWith(QStringLiteral("SettingRow"))) {
-        row = row->parentItem();
-    }
-    REQUIRE(row != nullptr);
-    const auto toggles = visible_qml_items_of(row, "ToggleSwitch");
+    const auto toggles = visible_qml_items_of(enclosing(label, "SettingRow"), "ToggleSwitch");
     REQUIRE(toggles.size() == 1);
-    QQuickItem* toggle = into_view(toggles.front());
+    QQuickItem* toggle = scrolled_to(toggles.front(), 12);
 
     click(ui.window(), centre_of(toggle));
     CHECK(ignoring());
@@ -1421,15 +1360,9 @@ TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
 
     QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio"));
     REQUIRE(label != nullptr);
-    QQuickItem* row = label->parentItem();
-    while (row != nullptr
-           && !QString::fromLatin1(row->metaObject()->className()).startsWith(QStringLiteral("SettingRow"))) {
-        row = row->parentItem();
-    }
-    REQUIRE(row != nullptr);
-    const auto toggles = visible_qml_items_of(row, "ToggleSwitch");
+    const auto toggles = visible_qml_items_of(enclosing(label, "SettingRow"), "ToggleSwitch");
     REQUIRE(toggles.size() == 1);
-    QQuickItem* toggle = into_view(toggles.front());
+    QQuickItem* toggle = scrolled_to(toggles.front(), 12);
     CHECK(toggle->property("checked").toBool());
 
     click(ui.window(), centre_of(toggle));

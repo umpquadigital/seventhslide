@@ -18,7 +18,6 @@
 #include <QTest>
 #include <QVariant>
 
-#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,8 +26,10 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::control_on_row;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
@@ -62,12 +63,7 @@ struct GeneralTab {
     /// The control on the form row labelled ``label``, of QML type ``type``.
     [[nodiscard]] QQuickItem* on_row(const char* label, const char* type) const
     {
-        QQuickItem* row = visible_text_under(panel, QString::fromLatin1(label));
-        while (row != nullptr && visible_qml_items_of(row, type).isEmpty()) {
-            row = row->parentItem();
-        }
-        REQUIRE(row != nullptr);
-        return visible_qml_items_of(row, type).front();
+        return control_on_row(panel, label, type);
     }
     [[nodiscard]] QQuickItem* canvas_field() const { return on_row("Canvas", "DropdownField"); }
     /// The Size row's two fields.
@@ -122,14 +118,7 @@ struct GeneralTab {
     /// Scroll the row labelled ``label`` into view and click its ToggleSwitch.
     void click_toggle(const char* label) const
     {
-        QQuickItem* toggle = on_row(label, "ToggleSwitch");
-        const QRectF at = toggle->mapRectToItem(panel->property("contentItem").value<QQuickItem*>(),
-                                                toggle->boundingRect());
-        const qreal most = std::max(0.0, panel->property("contentHeight").toReal()
-                                             - panel->height());
-        REQUIRE(panel->setProperty("contentY", std::clamp(at.top() - 12, 0.0, most)));
-        QTest::qWait(10);
-        click(ui.window(), centre_of(toggle));
+        click(ui.window(), centre_of(scrolled_to(on_row(label, "ToggleSwitch"), 12)));
     }
 
     /// Replace what the field on the row labelled ``label`` holds with
