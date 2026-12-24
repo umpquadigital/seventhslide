@@ -30,10 +30,7 @@ ToolsController::ToolsController(platform::ToolSearch search, QObject* parent)
     , search_(std::move(search))
 {
     connect(&jobs_, &ToolJobs::changed, this, &ToolsController::toolsChanged);
-    ytdlp_ = std::make_unique<YtdlpUpdater>(*this);
 }
-
-ToolsController::~ToolsController() = default;
 
 void ToolsController::set_search(platform::ToolSearch search)
 {
@@ -43,7 +40,6 @@ void ToolsController::set_search(platform::ToolSearch search)
     }
     probes_.clear();
     tools_.clear();
-    refreshed_ = false;
     emit toolsChanged();
 }
 
@@ -61,7 +57,6 @@ void ToolsController::refresh()
         tool.location = platform::find_tool(name, search_);
         tools_.push_back(std::move(tool));
     }
-    refreshed_ = true;
     for (Tool& tool : tools_) {
         probe(tool);
     }
@@ -70,7 +65,7 @@ void ToolsController::refresh()
 
 void ToolsController::ensure_refreshed()
 {
-    if (!refreshed_) {
+    if (!refreshed()) {
         refresh();
     }
 }
@@ -89,19 +84,18 @@ QVariantList ToolsController::tools() const
 {
     QVariantList list;
     for (const Tool& tool : tools_) {
-        QVariantMap entry;
-        entry.insert(QStringLiteral("name"), QString::fromStdString(tool.name));
-        entry.insert(QStringLiteral("found"), tool.location.has_value());
-        entry.insert(QStringLiteral("path"),
-                     tool.location ? QString::fromStdString(tool.location->path.string())
-                                   : QString{});
-        entry.insert(QStringLiteral("source"),
-                     tool.location ? QString::fromUtf8(platform::to_string(tool.location->source))
-                                   : QString{});
-        entry.insert(QStringLiteral("version"), QString::fromStdString(tool.version));
-        entry.insert(QStringLiteral("probing"), tool.probing);
-        entry.insert(QStringLiteral("error"), QString::fromStdString(tool.error));
-        list.push_back(entry);
+        list.push_back(QVariantMap{
+            {QStringLiteral("name"), QString::fromStdString(tool.name)},
+            {QStringLiteral("found"), tool.location.has_value()},
+            {QStringLiteral("path"),
+             tool.location ? QString::fromStdString(tool.location->path.string()) : QString{}},
+            {QStringLiteral("source"),
+             tool.location ? QString::fromUtf8(platform::to_string(tool.location->source))
+                           : QString{}},
+            {QStringLiteral("version"), QString::fromStdString(tool.version)},
+            {QStringLiteral("probing"), tool.probing},
+            {QStringLiteral("error"), QString::fromStdString(tool.error)},
+        });
     }
     return list;
 }
@@ -133,27 +127,20 @@ void ToolsController::probe(Tool& tool)
     spec.args = {version_flag(tool.name)};
     spec.capture_stdout = true;
     tool.probing = true;
-    tool.version.clear();
-    tool.error.clear();
-    const std::string name = tool.name;
-    const qint64 id = jobs_.start(std::move(spec), [this, name](const ToolJob& job) {
+    const qint64 id = jobs_.start(std::move(spec), [this, &tool](const ToolJob& job) {
         // A probe a refresh cancelled reports after the refresh's own has
-        // started; it must not answer for the tool found since.
+        // started; it must not answer for the tool found since, and its
+        // ``tool`` is gone.
         const auto out = std::find(probes_.begin(), probes_.end(), job.id);
         if (out == probes_.end()) {
             return;
         }
         probes_.erase(out);
-        const auto it = std::find_if(tools_.begin(), tools_.end(),
-                                     [&name](const Tool& t) { return t.name == name; });
-        if (it == tools_.end() || !it->probing) {
-            return;
-        }
-        it->probing = false;
+        tool.probing = false;
         if (job.state == ToolJobState::Done) {
-            it->version = platform::parse_tool_version(first_line(job.output));
+            tool.version = platform::parse_tool_version(first_line(job.output));
         } else if (job.state == ToolJobState::Failed) {
-            it->error = job.error;
+            tool.error = job.error;
         }
         emit toolsChanged();
     });
