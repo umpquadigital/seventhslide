@@ -184,8 +184,7 @@ TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and ver
     open_layout_menu(ui);
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Outputs")));
     CHECK(layout->hidden() == QStringList{QStringLiteral("outputs"), QStringLiteral("timers")});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder across",

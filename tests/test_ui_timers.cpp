@@ -4,9 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "dock_layout.hpp"
+#include "facade_helpers.hpp"
 #include "library_controller.hpp"
 #include "operator_ui.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
@@ -25,6 +25,7 @@
 #include <vector>
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -131,16 +132,13 @@ void add_clock_following(SessionFacade& facade, const char* name)
 
 TEST_CASE("The Timers panel is hidden until asked for, and works the timer picked", "[ui][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     auto& timers = *facade.timers();
     const auto picked = [&] {
         return timers.globalList()->picked().value(QStringLiteral("name")).toString().toStdString();
     };
-    ui.dock_layout()->reset();
     timers.setShownTab(QStringLiteral("service"));
     CHECK(named(ui.window()->contentItem(), "timerStart") == nullptr);
     CHECK_FALSE(timers.listed());
@@ -193,23 +191,19 @@ TEST_CASE("The Timers panel is hidden until asked for, and works the timer picke
     ui.dock_layout()->reset();
     timers.setShownTab(QStringLiteral("service"));
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings' Timers page keeps each change to a global timer as it is made", "[ui][timers][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     auto& timers = *facade.timers();
     const auto field = [&](int row, const char* key) {
         return timers.globalFields().at(row).toMap().value(QLatin1StringView(key)).toString().toStdString();
     };
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("timers"))));
     REQUIRE(wait_until([&] { return named(ui.window()->contentItem(), "timerNew") != nullptr; }));
 
@@ -251,21 +245,17 @@ TEST_CASE("Settings' Timers page keeps each change to a global timer as it is ma
     REQUIRE(QMetaObject::invokeMethod(ask, "submit"));
     REQUIRE(timers.globalFields().size() == 1);
     CHECK(field(0, "name") == "Doors");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[ui][timers][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const qint64 service = facade.library()->createService(QStringLiteral("Sabbath"));
     REQUIRE(service > 0);
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(settings != nullptr);
     const auto kept = [&](const char* key) {
         std::vector<std::string> out;
         for (const auto& fields : facade.timers()->fieldsOfService(service)) {
@@ -337,6 +327,5 @@ TEST_CASE("Service Settings' Timers are kept on Save, and dropped on Cancel", "[
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(asked() == nullptr);
     CHECK(kept("name") == Values{"Message"});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

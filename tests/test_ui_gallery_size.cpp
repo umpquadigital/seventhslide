@@ -7,7 +7,6 @@
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
 #include "operator_ui.hpp"
-#include "rundown_adds.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -38,11 +37,10 @@
 #include <utility>
 #include <vector>
 
-using namespace seventhslide::test::rundown_adds;
-
 using seventhslide::app::ControllerLayout;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -87,7 +85,6 @@ QQuickItem* shown_one(QQuickWindow* window, const char* name)
 qint64 build_images(SessionFacade& facade)
 {
     using seventhslide::db::MediaKind;
-    REQUIRE(facade.open_memory_database());
     const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Pack");
     for (int i = 0; i < 40; ++i) {
         const std::string file = "image-" + std::to_string(i) + ".png";
@@ -147,8 +144,7 @@ TEST_CASE("How many the gallery shows side by side is kept on this computer", "[
 TEST_CASE("The Controller's size slider sets how many images stand side by side",
           "[ui][gallery]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
+    MemoryFacade facade;
     const auto folder = build_images(facade);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -357,8 +353,7 @@ TEST_CASE("The Controller's size slider sets how many images stand side by side"
 
 TEST_CASE("Only the live image is edged, over the picture", "[ui][gallery]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
+    MemoryFacade facade;
     const auto folder = build_images(facade);
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
