@@ -989,10 +989,8 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
           "[ui][library-tools][convert]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     const auto folder = facade.media_repo()
                             ->folders(seventhslide::db::MediaKind::Image)
                             .create("Backgrounds");
@@ -1080,26 +1078,21 @@ TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone f
     const auto items = facade.freeform_repo()->list_items();
     CHECK(std::ranges::any_of(items, [](const auto& item) { return item.name == "Backgrounds (edit)"; }));
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-tools][convert]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     const auto folder =
         facade.media_repo()->folders(seventhslide::db::MediaKind::Video).create("Loops");
     facade.refresh_library();
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 3));
     laid_out(ui.window());
     QObject* browser = browser_of(panel, "isVideo");
-    REQUIRE(browser != nullptr);
     CHECK(browser->property("convertChoices").toList().size() == 1);
     REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(folder)),
@@ -1107,8 +1100,7 @@ TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-to
     REQUIRE(browser->property("selectedEntryCount").toInt() == 1);
     CHECK_FALSE(panel->property("canConvert").toBool());
     CHECK(browser->property("convertHint").toString() == QStringLiteral("Convert"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][library-tools][sync]")
@@ -1247,7 +1239,7 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
                        != nullptr;
             },
             5000));
-        REQUIRE(browser_of(panel, "isAudio") != nullptr);
+        (void)browser_of(panel, "isAudio");  // it is there
         auto* content = ui.window()->contentItem();
 
         const auto src = dir.path / "hymn.mp3";
@@ -2607,10 +2599,8 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
 TEST_CASE("A library with no songs says so, whole and inside the list, and a search says nothing",
           "[ui][library-tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel->setProperty("tabIndex", 0));
@@ -2643,23 +2633,19 @@ TEST_CASE("A library with no songs says so, whole and inside the list, and a sea
     REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
     REQUIRE(list->property("count").toInt() == 0);
     CHECK(empty_notes(ui, list) == 0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A media tab with nothing in it says so, and a search that finds nothing does not",
           "[ui][library-tools]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     const QString mode = GENERATE(QStringLiteral("icons"), QStringLiteral("list"));
     INFO(mode.toStdString());
     facade.media()->setMediaViewMode(mode);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     const auto shown = [&](int index, const char* kind) {
         REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, index)));
         auto* browser = qobject_cast<QQuickItem*>(browser_of(panel, kind));
@@ -2691,8 +2677,7 @@ TEST_CASE("A media tab with nothing in it says so, and a search that finds nothi
     CHECK(visible_text_under(web, QStringLiteral("No web pages in this folder")) != nullptr);
     REQUIRE(web->setProperty("search", QStringLiteral("no such page")));
     CHECK(empty_notes(ui, web) == 0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Library toolbar on Live: sources found are played and put in the service",
