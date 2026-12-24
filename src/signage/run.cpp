@@ -29,6 +29,7 @@
 #include <seventhslide/platform/quit_on_signals.hpp>
 #include <seventhslide/update/releases.hpp>
 #include <seventhslide/update/signed_release.hpp>
+#include <seventhslide/util/numbers.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QCoreApplication>
@@ -43,7 +44,6 @@
 #include <QWindow>
 
 #include <cerrno>
-#include <charconv>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -182,13 +182,11 @@ SignageCommandLine read_signage_command_line(const std::vector<std::string>& arg
         if (a == "--data") {
             out.data = value();
         } else if (a == "--port") {
-            const auto& text = value();
-            unsigned port = 0;
-            const auto [at, ec] = std::from_chars(text.data(), text.data() + text.size(), port);
-            if (ec != std::errc{} || at != text.data() + text.size() || port > 65535) {
+            const auto port = util::number_of<std::uint16_t>(value());
+            if (!port) {
                 throw std::invalid_argument("--port takes a port number, 0 to 65535.");
             }
-            out.port = static_cast<std::uint16_t>(port);
+            out.port = *port;
         } else if (a == "--name") {
             out.name = value();
         } else if (a == "--help" || a == "-h") {

@@ -1,7 +1,8 @@
 #include "dock_layout.hpp"
 
+#include <seventhslide/util/numbers.hpp>
+
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <optional>
 #include <unordered_set>
@@ -271,13 +272,11 @@ N* node_at(N& root, std::string_view path)
     while (!path.empty()) {
         const auto dot = path.find('.');
         const auto part = path.substr(0, dot);
-        std::size_t index = 0;
-        const auto [end, ec] = std::from_chars(part.data(), part.data() + part.size(), index);
-        if (ec != std::errc{} || end != part.data() + part.size() || n->is_leaf()
-            || index >= n->children.size()) {
+        const auto index = util::number_of<std::size_t>(part);
+        if (!index || n->is_leaf() || *index >= n->children.size()) {
             return nullptr;
         }
-        n = &n->children[index];
+        n = &n->children[*index];
         path = dot == std::string_view::npos ? std::string_view{} : path.substr(dot + 1);
     }
     return n;

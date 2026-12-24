@@ -788,7 +788,11 @@ TEST_CASE("A signage machine answers its commands over its control socket", "[si
     CHECK(read_signage_command_line({"quit"}).command == "quit");
     CHECK_THROWS_AS(read_signage_command_line({"quit", "now"}), std::invalid_argument);
     CHECK_THROWS_AS(read_signage_command_line({"dance"}), std::invalid_argument);
-    CHECK_THROWS_AS(read_signage_command_line({"--port", "99999"}), std::invalid_argument);
+    CHECK(read_signage_command_line({"--port", "65535"}).port == 65535);
+    for (const auto* port : {"65536", "99999", "-1", "80x", ""}) {
+        CAPTURE(port);
+        CHECK_THROWS_AS(read_signage_command_line({"--port", port}), std::invalid_argument);
+    }
 }
 
 namespace {

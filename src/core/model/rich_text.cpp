@@ -8,15 +8,14 @@
 
 #include "rich_text_internal.hpp"
 
+#include <seventhslide/util/numbers.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
-#include <charconv>
 #include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace seventhslide::model {
@@ -298,12 +297,11 @@ std::optional<LineFormat> parse_line_format(std::string_view value)
             out.align = std::string(val);
             continue;
         }
-        int number = 0;
-        const auto [end, ec] = std::from_chars(val.data(), val.data() + val.size(), number);
-        if (ec != std::errc{} || end != val.data() + val.size() || number < 0) {
+        const auto asked = util::number_of<int>(val);
+        if (!asked || *asked < 0) {
             return std::nullopt;
         }
-        number = std::min(number, k_max_line_format_pct);
+        const int number = std::min(*asked, k_max_line_format_pct);
         if (key == "before") {
             out.before_pct = number;
         } else if (key == "after") {

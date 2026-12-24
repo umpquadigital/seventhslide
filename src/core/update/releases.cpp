@@ -3,12 +3,12 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/find.hpp"
+#include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <charconv>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -31,12 +31,7 @@ std::optional<int> number_of(std::string_view s)
     if (!util::all_digits(s) || (s.size() > 1 && s.front() == '0')) {
         return std::nullopt;
     }
-    int value = 0;
-    const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (result.ec != std::errc{} || result.ptr != s.data() + s.size()) {
-        return std::nullopt;
-    }
-    return value;
+    return util::number_of<int>(s);
 }
 
 /// One label identifier against another: numbers by value, below any word,

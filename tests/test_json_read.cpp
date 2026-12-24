@@ -132,6 +132,21 @@ TEST_CASE("int_from says when a number does not fit the type", "[json][read]")
     CHECK_FALSE(int_from<std::int64_t>(-1e19));
 }
 
+TEST_CASE("number_of reads a text that is a number and nothing else", "[util][numbers]")
+{
+    using seventhslide::util::number_of;
+    CHECK(number_of<int>("007") == 7);
+    CHECK(number_of<int>("-7") == -7);
+    CHECK(number_of<double>("2.5") == 2.5);
+    CHECK(number_of<std::uint16_t>("65535") == 65535);
+    for (const auto* text : {"", "-", "+7", " 7", "7 ", "7px", "NA", "2147483648"}) {
+        CAPTURE(text);
+        CHECK_FALSE(number_of<int>(text));
+    }
+    CHECK_FALSE(number_of<std::uint16_t>("65536"));
+    CHECK_FALSE(number_of<std::uint16_t>("-1"));
+}
+
 TEST_CASE("bool_or reads booleans only", "[json][read]")
 {
     const auto obj = nlohmann::json::parse(R"({"yes":true,"no":false,"one":1,"zero":0,"s":"true"})");
