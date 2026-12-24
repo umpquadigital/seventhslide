@@ -568,27 +568,14 @@ target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core 
                                                              Qt6::Sql seventhslide_warnings)
 set_target_properties(seventhslide_bench_sync_memory PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-# The helper a deb or an rpm installs the app's own updates with, as root
-# (packaging/linux/seventhslide-install-update), run as this user with a
-# stand-in apt-get and dnf.
+# The deb's and the rpm's scripts (packaging/linux), run as this user with
+# stand-ins for the package managers and systemctl.
 if(UNIX AND NOT APPLE)
-    add_test(NAME install_update_helper
-        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_install_update.sh
-                ${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update)
-    set_tests_properties(install_update_helper PROPERTIES LABELS packaging)
-    # Going back from a signage machine's update that does not run
-    # (packaging/linux/signage/signage-trial), likewise.
-    add_test(NAME signage_trial
-        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_signage_trial.sh
-                ${CMAKE_SOURCE_DIR}/packaging/linux/signage/signage-trial)
-    set_tests_properties(signage_trial PROPERTIES LABELS packaging)
-    # The deb's and the rpm's own scripts, which restart the server on every
-    # install (packaging/linux/debian, packaging/linux/rpm), with a stand-in
-    # systemctl.
-    add_test(NAME package_scripts
-        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_package_scripts.sh
-                ${CMAKE_SOURCE_DIR}/packaging)
-    set_tests_properties(package_scripts PROPERTIES LABELS packaging)
+    foreach(script IN ITEMS install_update signage_trial package_scripts)
+        add_test(NAME ${script}
+            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_${script}.sh ${CMAKE_SOURCE_DIR}/packaging)
+        set_tests_properties(${script} PROPERTIES LABELS packaging)
+    endforeach()
 endif()
 
 # tools/sign_release.py, which the owner signs a release's checksums with:
@@ -599,11 +586,9 @@ if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
     add_test(NAME sign_release
         COMMAND ${SEVENTHSLIDE_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_sign_release.py)
     set_tests_properties(sign_release PROPERTIES LABELS packaging SKIP_RETURN_CODE 77)
-endif()
 
-# The helpers the checks in tools/ walk, blank and report through
-# (tools/_check.py), and every other tests/tools/test_*.py.
-if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
+    # The helpers the checks in tools/ walk, blank and report through
+    # (tools/_check.py), and every other tests/tools/test_*.py.
     add_test(NAME tools_python
         COMMAND ${SEVENTHSLIDE_PYTHON3} -m unittest discover
                 -s ${CMAKE_CURRENT_SOURCE_DIR}/tools -p "test_*.py")

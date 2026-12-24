@@ -3,10 +3,10 @@
 # installers: an update that does not keep running gives way to the version
 # it replaced at its fourth start, and one that does is kept.
 #
-#     sh tests/packaging/test_signage_trial.sh packaging/linux/signage/signage-trial
+#     sh tests/packaging/test_signage_trial.sh packaging
 
 set -eu
-script=$1
+script=$1/linux/signage/signage-trial
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
@@ -15,16 +15,11 @@ fail() {
     exit 1
 }
 
-sed -e "s#^APT_GET=.*#APT_GET=$tmp/apt-get#" \
-    -e "s#^DPKG=.*#DPKG=$tmp/dpkg#" \
-    -e "s#^DNF=.*#DNF=$tmp/dnf#" \
-    -e "s#^DPKG_QUERY=.*#DPKG_QUERY=$tmp/dpkg-query#" \
-    -e "s#^RPM=.*#RPM=$tmp/rpm#" \
-    -e "s#^SYSTEMCTL=.*#SYSTEMCTL=$tmp/systemctl#" \
-    -e "s#^KEPT=.*#KEPT=$tmp/kept#" "$script" >"$tmp/script"
-for name in APT_GET=$tmp/apt-get DPKG=$tmp/dpkg DNF=$tmp/dnf DPKG_QUERY=$tmp/dpkg-query RPM=$tmp/rpm \
-    SYSTEMCTL=$tmp/systemctl KEPT=$tmp/kept; do
-    grep -qx "$name" "$tmp/script" || fail "the script names no ${name%%=*} to replace"
+cp "$script" "$tmp/script"
+for stand_in in APT_GET=apt-get DPKG=dpkg DNF=dnf DPKG_QUERY=dpkg-query RPM=rpm SYSTEMCTL=systemctl KEPT=kept; do
+    name=${stand_in%%=*}
+    grep -q "^$name=" "$tmp/script" || fail "the script names no $name to replace"
+    sed -i "s#^$name=.*#$name=$tmp/${stand_in#*=}#" "$tmp/script"
 done
 for installer in apt-get dpkg dnf; do
     cat >"$tmp/$installer" <<STUB
@@ -49,6 +44,13 @@ run() {
     sh "$tmp/script" "$@" 2>"$tmp/stderr" || fail "'$*' failed"
 }
 
+# The machine started $1 times.
+starts() {
+    for _ in $(seq "$1"); do
+        run started
+    done
+}
+
 # As an install keeps it (unattended_install.cpp).
 keep() {
     rm -rf "$tmp/kept" "$tmp/ran"
@@ -69,9 +71,7 @@ run passed
 
 # Three starts are let by; the fourth goes back.
 keep deb
-run started
-run started
-run started
+starts 3
 [ ! -e "$tmp/ran" ] || fail "it went back before its fourth start"
 [ "$(cat "$tmp/kept/trial/starts")" = 3 ] || fail "three starts were not counted"
 run started
@@ -85,17 +85,13 @@ run started
 [ ! -e "$tmp/ran" ] || fail "it went back twice"
 
 keep rpm
-for _ in 1 2 3 4; do
-    run started
-done
+starts 4
 [ "$(cat "$tmp/ran")" = "dnf downgrade --assumeyes $tmp/kept/trial/replaced.rpm" ] ||
     fail "the replaced rpm was not put back"
 
 # One that has run long enough is kept, however often it starts again.
 keep deb
-run started
-run started
-run started
+starts 3
 run passed
 [ ! -e "$tmp/kept/trial" ] || fail "an update that passed was still on trial"
 run started
@@ -104,15 +100,11 @@ run started
 # The version before that cannot be put back is tried again, and the machine
 # is started meanwhile.
 keep deb
-for _ in 1 2 3; do
-    run started
-done
+starts 3
 FAKE_STATUS=100 run started
 [ ! -e "$tmp/kept/went-back" ] || fail "it was said to have gone back"
 [ "$(cat "$tmp/kept/trial/starts")" = 0 ] || fail "the starts were not counted anew"
-for _ in 1 2 3 4; do
-    run started
-done
+starts 4
 [ "$(cat "$tmp/kept/went-back")" = 1.5.0 ] || fail "it did not go back when it could"
 
 # A count that is none is none so far.
@@ -124,9 +116,7 @@ run started
 # While it is being installed, no start counts.
 keep deb
 echo activating >"$tmp/update-state"
-for _ in 1 2 3 4; do
-    run started
-done
+starts 4
 [ ! -e "$tmp/ran" ] || fail "it went back as the update was installed"
 [ "$(cat "$tmp/kept/trial/starts")" = 0 ] || fail "a start counted as the update was installed"
 echo inactive >"$tmp/update-state"
@@ -148,9 +138,7 @@ run started
 # Where the package manager does not say, it goes back all the same.
 keep deb
 : >"$tmp/package"
-for _ in 1 2 3 4; do
-    run started
-done
+starts 4
 [ -e "$tmp/ran" ] || fail "it did not go back where the package manager says nothing"
 
 echo "signage-trial: all passed"
