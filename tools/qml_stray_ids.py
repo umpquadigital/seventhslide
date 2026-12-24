@@ -24,9 +24,8 @@ from _check import blank, line_of, report, source_files
 
 ID_RE = re.compile(r"^\s*id:\s*(\w+)\s*$", re.M)
 
-# What a view gives each delegate; a model object or id elsewhere may share
-# the name.
-DELEGATE_NAMES = {"model", "modelData", "index"}
+# ``name.member`` or ``typeof name``.
+USE = re.compile(r"(?<![\w.$])\w+(?=\s*\.)|(?<=typeof )\w+")
 
 # Everything else a file can call a name of its own.
 DECLARED_RES = [
@@ -44,10 +43,6 @@ PARAMS_RES = [
 ]
 
 
-def ids_in(text: str) -> set[str]:
-    return set(ID_RE.findall(text))
-
-
 def declared_in(code: str) -> set[str]:
     names = set(ID_RE.findall(code))
     for r in DECLARED_RES:
@@ -60,32 +55,22 @@ def declared_in(code: str) -> set[str]:
     return names
 
 
-def text_uses(code: str, name: str):
-    """The line of each ``name.member`` or ``typeof name`` in ``code``."""
-    pattern = re.compile(
-        r"(?<![\w.$])" + re.escape(name) + r"\b(?=\s*\.)"
-        r"|(?<=typeof )" + re.escape(name) + r"\b")
-    for m in pattern.finditer(code):
-        yield line_of(code, m.start())
-
-
 def main() -> int:
     text = dict(source_files(["src/ui", "src/signage"], {".qml"}))
     # Comments and the insides of strings blanked, every line and column kept.
     code = {f: blank(t) for f, t in text.items()}
-    ids = {f: ids_in(t) for f, t in code.items()}
     # Every id the project declares anywhere, and where.
     owners: dict[str, set[str]] = collections.defaultdict(set)
-    for f, names in ids.items():
-        for n in names:
-            owners[n].add(f)
+    for f, t in code.items():
+        for name in ID_RE.findall(t):
+            owners[name].add(f)
 
     problems = []
     for f in text:
         lines = text[f].split("\n")
-        own = declared_in(code[f]) | DELEGATE_NAMES
-        found = {(line, name) for name in owners if name not in own
-                 for line in text_uses(code[f], name)}
+        own = declared_in(code[f])
+        found = {(line_of(code[f], m.start()), m.group()) for m in USE.finditer(code[f])
+                 if m.group() in owners and m.group() not in own}
         for line, name in sorted(found):
             where = ", ".join(sorted(pathlib.PurePath(owner).name for owner in owners[name]))
             problems.append(f"{f}:{line}: `{name}` is an id in {where}, not here\n"
