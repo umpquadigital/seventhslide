@@ -214,10 +214,6 @@ void prune_cue_overlays(Document& doc);
 [[nodiscard]] Slide* find_slide(Document& doc, std::string_view output_id, int slide_index);
 [[nodiscard]] const Slide* find_slide(const Document& doc, std::string_view output_id,
                                       int slide_index);
-[[nodiscard]] Object* find_object(Document& doc, std::string_view output_id, int slide_index,
-                                  std::string_view object_id);
-[[nodiscard]] const Object* find_object(const Document& doc, std::string_view output_id,
-                                        int slide_index, std::string_view object_id);
 
 /// Sort ``slide.objects`` back-to-front and renumber ``z`` to ``0..n-1``, so a
 /// stacking move is well defined even when objects share a ``z``.
@@ -261,8 +257,9 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping);
 /// so keys the struct does not model (designer-only flags) survive.
 void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping);
 
-/// Carry ``obj`` from ``from`` onto ``to`` as an output resize does
-/// (``canvas::resize_object``, with the cue-linked box's sizes).
+/// Carry ``obj`` from ``from`` onto ``to`` as an output resize does:
+/// ``map_object`` by ``CanvasMapping::resize``, then
+/// ``canvas::keep_proportions``.
 void resize_object(Object& obj, geom::CanvasSize from, geom::CanvasSize to);
 void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::CanvasSize to);
 

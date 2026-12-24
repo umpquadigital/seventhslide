@@ -6,7 +6,6 @@
 #include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/overlays.hpp"
-#include "seventhslide/util/find.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -101,20 +100,6 @@ Slide* find_slide(Document& doc, std::string_view output_id, int slide_index)
 const Slide* find_slide(const Document& doc, std::string_view output_id, int slide_index)
 {
     return slide_in(doc, output_id, slide_index);
-}
-
-Object* find_object(Document& doc, std::string_view output_id, int slide_index,
-                    std::string_view object_id)
-{
-    auto* slide = find_slide(doc, output_id, slide_index);
-    return slide != nullptr ? util::find_by(slide->objects, object_id, &Object::id) : nullptr;
-}
-
-const Object* find_object(const Document& doc, std::string_view output_id, int slide_index,
-                          std::string_view object_id)
-{
-    const auto* slide = find_slide(doc, output_id, slide_index);
-    return slide != nullptr ? util::find_by(slide->objects, object_id, &Object::id) : nullptr;
 }
 
 Object make_text_object(Document& doc, geom::CanvasSize canvas)
