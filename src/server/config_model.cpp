@@ -426,42 +426,31 @@ std::vector<Action> ConfigModel::library_actions(const Snapshot& now, const std:
             [](const json&) { return told("The library's size limit is set."); });
         out.push_back({"Size Limit…", size.intro, std::move(size)});
 
-        auto fields = new_password_fields();
-        fields.insert(fields.begin(), {FormField::Kind::Secret, "Current admin password", {}, {}});
-        const auto password_said = [](const json& reply) {
-            const auto code = reply.value("recovery_code", std::string());
-            return code.empty() ? told("The admin password is changed on every computer of the library.")
-                                : Done{true, recovery_message("The admin password is changed."), code};
+        // A new password, let by what ``first`` asks for, ``key`` in the request.
+        const auto password_form = [&](const std::string& title, std::string intro, std::string first, const char* key) {
+            auto fields = new_password_fields();
+            fields.insert(fields.begin(), {FormField::Kind::Secret, std::move(first), {}, {}});
+            auto form = admin_form(
+                title, std::move(intro), "Change It", std::move(fields),
+                [admin_request, key](const std::vector<std::string>& a) {
+                    if (const auto problem = new_password_problem(a.at(1), a.at(2)); !problem.empty()) {
+                        throw std::invalid_argument(problem);
+                    }
+                    auto request = admin_request("password");
+                    request[key] = a.at(0);
+                    request["new_password"] = a.at(1);
+                    return request;
+                },
+                [](const json& reply) {
+                    const auto code = reply.value("recovery_code", std::string());
+                    return code.empty() ? told("The admin password is changed on every computer of the library.")
+                                        : Done{true, recovery_message("The admin password is changed."), code};
+                });
+            out.push_back({title + "…", form.intro, std::move(form)});
         };
-        auto change = admin_form(
-            "Change Password", "The admin password of the library, on every computer of it.", "Change It", std::move(fields),
-            [admin_request](const std::vector<std::string>& a) {
-                if (const auto problem = new_password_problem(a.at(1), a.at(2)); !problem.empty()) {
-                    throw std::invalid_argument(problem);
-                }
-                auto request = admin_request("password");
-                request["password"] = a.at(0);
-                request["new_password"] = a.at(1);
-                return request;
-            },
-            password_said);
-        out.push_back({"Change Password…", change.intro, std::move(change)});
-
-        fields = new_password_fields();
-        fields.insert(fields.begin(), {FormField::Kind::Secret, "Recovery code", {}, {}});
-        auto forgotten = admin_form(
-            "Forgotten Password", "Set a new one with the recovery code.", "Change It", std::move(fields),
-            [admin_request](const std::vector<std::string>& a) {
-                if (const auto problem = new_password_problem(a.at(1), a.at(2)); !problem.empty()) {
-                    throw std::invalid_argument(problem);
-                }
-                auto request = admin_request("password");
-                request["recovery_code"] = a.at(0);
-                request["new_password"] = a.at(1);
-                return request;
-            },
-            password_said);
-        out.push_back({"Forgotten Password…", forgotten.intro, std::move(forgotten)});
+        password_form("Change Password", "The admin password of the library, on every computer of it.",
+                      "Current admin password", "password");
+        password_form("Forgotten Password", "Set a new one with the recovery code.", "Recovery code", "recovery_code");
 
         auto recovery = admin_form(
             "New Recovery Code", "The old code stops working.", "Make It", {password_field()},
