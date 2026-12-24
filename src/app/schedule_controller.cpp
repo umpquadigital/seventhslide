@@ -250,10 +250,6 @@ void ScheduleController::refresh_entries()
                                  : QString();
         out.insert(QString::number(e.id),
                    QVariantMap{
-                       {QStringLiteral("pace"), pace_name(signage::pace_of(e.item_type))},
-                       {QStringLiteral("speedMs"), static_cast<qint64>(e.speed_ms)},
-                       {QStringLiteral("startsAt"), QString::fromStdString(e.starts_at)},
-                       {QStringLiteral("endsAt"), QString::fromStdString(e.ends_at)},
                        {QStringLiteral("speedText"), speed_text(e)},
                        {QStringLiteral("timesText"), times_text(e)},
                        {QStringLiteral("neverReached"), unreached.contains(e.id)},
