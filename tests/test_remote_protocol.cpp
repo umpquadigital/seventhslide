@@ -1,3 +1,4 @@
+#include "fake_remote_bridge.hpp"
 #include "file_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,65 +10,13 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
-#include <optional>
 #include <regex>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 using namespace seventhslide::remote;
-
-namespace {
-
-/// Records what the protocol layer asked for, and answers whatever the test
-/// wants. No sockets, no facade, no Qt Quick.
-class FakeBridge final : public IRemoteBridge {
-public:
-    struct Call {
-        std::string name;
-        nlohmann::json args;
-    };
-
-    std::vector<Call> calls;
-    bool succeed = true;
-    bool throws = false;
-
-    /// The view the tests' commands run for.
-    View view;
-
-    void settle(View&) const override {}
-    [[nodiscard]] nlohmann::json section(Section s, const View&) const override
-    {
-        return {{"name", std::string(section_name(s))}};
-    }
-
-    [[nodiscard]] CommandResult invoke(seventhslide::remote::Command command,
-                                       const nlohmann::json& args,
-                                       View&) override
-    {
-        const auto& spec = protocol::command_table().at(static_cast<std::size_t>(command));
-        calls.push_back({std::string(spec.name), args});
-        if (throws) {
-            throw std::runtime_error("database is locked");
-        }
-        return succeed ? CommandResult::good() : CommandResult::fail("refused");
-    }
-
-    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery&) const override
-    {
-        return std::nullopt;
-    }
-    [[nodiscard]] std::string glyph_sprite() const override { return {}; }
-    [[nodiscard]] PendingThumb thumb(const ThumbRequest&) const override { return {}; }
-};
-
-bool table_has(std::string_view name)
-{
-    return protocol::find_command(name) != nullptr;
-}
-
-} // namespace
+using seventhslide::test::FakeBridge;
 
 TEST_CASE("Protocol: the table has one entry per command, in order", "[remote]")
 {
@@ -132,7 +81,7 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
           "destination.delete", "destination.update", "stack.create", "stack.delete",
           "theme.update", "freeform.update", "settings.update", "webPage.goTo"}) {
         INFO(forbidden);
-        REQUIRE_FALSE(table_has(forbidden));
+        REQUIRE(protocol::find_command(forbidden) == nullptr);
     }
 }
 
@@ -144,7 +93,7 @@ TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]
     CHECK(out.result.code == ErrorCode::UnknownCommand);
     REQUIRE(out.dirty.empty());
     // Crucially, the bridge was never consulted.
-    REQUIRE(bridge.calls.empty());
+    REQUIRE(bridge.invoked.empty());
 }
 
 TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
@@ -157,7 +106,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         CHECK_FALSE(out.result.ok);
         CHECK(out.result.code == ErrorCode::InvalidArgs);
         CHECK(out.dirty.empty());
-        CHECK(bridge.calls.empty());
+        CHECK(bridge.invoked.empty());
         return out.result.error;
     };
 
@@ -175,6 +124,20 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
               == "argument 'line' must be an integer");
         CHECK(refused("slide.goTo", {{"line", 1.5}}) == "argument 'line' must be an integer");
         CHECK(refused("show.blank", {{"on", 1}}) == "argument 'on' must be a boolean");
+        // A record is named by its uid, a string, never by a number.
+        CHECK(refused("song.play", {{"song", 12}}) == "argument 'song' must be a string");
+    }
+
+    SECTION("a list of strings is checked element by element")
+    {
+        CHECK(refused("rundown.reorder", {{"items", {"a1", 2, "c3"}}})
+              == "argument 'items' must be an array of strings");
+        CHECK(refused("rundown.reorder", {{"items", "a1"}})
+              == "argument 'items' must be an array of strings");
+        const auto out = protocol::dispatch(bridge, "rundown.reorder",
+                                            {{"items", {"c3", "a1", "b2"}}}, bridge.view);
+        CHECK(out.result.ok);
+        CHECK(bridge.invoked.size() == 1);
     }
 
     SECTION("unknown argument fails loudly rather than being ignored")
@@ -198,7 +161,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         REQUIRE(protocol::dispatch(bridge, "stack.clear", {{"stack", "main"}, {"side", "either"}},
                                    bridge.view)
                     .result.ok);
-        CHECK(bridge.calls.size() == 1);
+        CHECK(bridge.invoked.size() == 1);
     }
 
     SECTION("a list of objects is checked to its innermost, and says where it is wrong")
@@ -239,8 +202,8 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         const auto out = protocol::dispatch(
             bridge, "bible.resolve", {{"reference", "John 3:16"}, {"bible", "0b1e"}}, bridge.view);
         REQUIRE(out.result.ok);
-        REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].args.at("bible") == "0b1e");
+        REQUIRE(bridge.invoked.size() == 1);
+        REQUIRE(bridge.last_args.at("bible") == "0b1e");
     }
 
     SECTION("bible.suggestBooks is a read-only lookup")
@@ -249,8 +212,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
             bridge, "bible.suggestBooks", {{"reference", "Reve 3"}, {"bible", "0b1e"}},
             bridge.view);
         REQUIRE(out.result.ok);
-        REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "bible.suggestBooks");
+        REQUIRE(bridge.invoked == std::vector<std::string>{"bible.suggestBooks"});
         REQUIRE(out.dirty.empty());
     }
 }
@@ -262,7 +224,7 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         FakeBridge bridge;
         const auto out =
             protocol::dispatch(bridge, "slide.goTo", {{"line", line}}, bridge.view);
-        CHECK(bridge.calls.size() == (out.result.ok ? 1U : 0U));
+        CHECK(bridge.invoked.size() == (out.result.ok ? 1U : 0U));
         CHECK(out.result.error == (out.result.ok ? "" : "argument 'line' must be an integer"));
         return out.result.ok;
     };
@@ -288,9 +250,8 @@ TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[r
     const auto out = protocol::dispatch(bridge, "slide.goTo", {{"line", 4}}, bridge.view);
 
     REQUIRE(out.result.ok);
-    REQUIRE(bridge.calls.size() == 1);
-    REQUIRE(bridge.calls[0].name == "slide.goTo");
-    REQUIRE(bridge.calls[0].args.at("line") == 4);
+    REQUIRE(bridge.invoked == std::vector<std::string>{"slide.goTo"});
+    REQUIRE(bridge.last_args.at("line") == 4);
     REQUIRE_FALSE(out.dirty.empty());
     REQUIRE(std::find(out.dirty.begin(), out.dirty.end(), Section::Program)
             != out.dirty.end());
@@ -299,41 +260,15 @@ TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[r
 TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
 {
     FakeBridge bridge;
-    bridge.succeed = false;
+    bridge.refuses = true;
     const auto out = protocol::dispatch(bridge, "slide.next", {}, bridge.view);
 
     REQUIRE_FALSE(out.result.ok);
-    REQUIRE(out.result.error == "refused");
+    REQUIRE(out.result.error == "Nothing is live on that stack.");
     CHECK(out.result.code == ErrorCode::Refused);
-    REQUIRE(bridge.calls.size() == 1);
+    REQUIRE(bridge.invoked.size() == 1);
     // Nothing changed, so nothing should be broadcast.
     REQUIRE(out.dirty.empty());
-}
-
-TEST_CASE("Protocol: string arrays are type-checked element by element", "[remote]")
-{
-    FakeBridge bridge;
-
-    const auto bad = protocol::dispatch(bridge, "rundown.reorder",
-                                        {{"items", {"a1", 2, "c3"}}}, bridge.view);
-    REQUIRE_FALSE(bad.result.ok);
-    CHECK(bad.result.error == "argument 'items' must be an array of strings");
-    REQUIRE(bridge.calls.empty());
-
-    const auto not_array =
-        protocol::dispatch(bridge, "rundown.reorder", {{"items", "a1"}}, bridge.view);
-    REQUIRE_FALSE(not_array.result.ok);
-    REQUIRE(bridge.calls.empty());
-
-    // A record is named by its uid, a string, never by a number.
-    const auto by_number = protocol::dispatch(bridge, "song.play", {{"song", 12}}, bridge.view);
-    REQUIRE_FALSE(by_number.result.ok);
-    REQUIRE(bridge.calls.empty());
-
-    const auto good = protocol::dispatch(bridge, "rundown.reorder",
-                                         {{"items", {"c3", "a1", "b2"}}}, bridge.view);
-    REQUIRE(good.result.ok);
-    REQUIRE(bridge.calls.size() == 1);
 }
 
 TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
@@ -454,7 +389,7 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
         FakeBridge bridge;
         const auto out = protocol::dispatch(bridge, d.message->name, d.message->args, bridge.view);
         REQUIRE_FALSE(out.result.ok);
-        REQUIRE(bridge.calls.empty());
+        REQUIRE(bridge.invoked.empty());
     }
 }
 
@@ -490,23 +425,15 @@ nlohmann::json pin_access_json()
 {
     nlohmann::json commands = nlohmann::json::object();
     for (const auto& [command, args] : pin_access().commands) {
-        nlohmann::json names = nlohmann::json::array();
-        for (const std::string_view arg : args) {
-            names.push_back(std::string(arg));
-        }
-        commands[std::string(protocol::command_spec(command).name)] = std::move(names);
+        commands[std::string(protocol::command_spec(command).name)] = args;
     }
     nlohmann::json sections = nlohmann::json::array();
     for (const Section section : pin_access().sections) {
         sections.push_back(std::string(section_name(section)));
     }
-    nlohmann::json reads = nlohmann::json::array();
-    for (const std::string_view route : pin_access().reads) {
-        reads.push_back(std::string(route));
-    }
     return {{"commands", std::move(commands)},
             {"sections", std::move(sections)},
-            {"reads", std::move(reads)}};
+            {"reads", pin_access().reads}};
 }
 
 }  // namespace
@@ -623,7 +550,7 @@ TEST_CASE("Protocol: every event is in the table once, in Event order, named nou
     // No event shares a name with a command: a client's log tells them
     // apart.
     for (const std::string_view name : seen) {
-        CHECK_FALSE(table_has(name));
+        CHECK(protocol::find_command(name) == nullptr);
     }
 }
 

@@ -25,7 +25,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <QByteArray>
 #include <QHostAddress>
 #include <QLocale>
 #include <QNetworkAccessManager>
