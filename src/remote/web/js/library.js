@@ -165,7 +165,6 @@ export function syncLibToolbar() {
     const input = $('libSearch');
     if (input.value !== q) input.value = q;
     input.placeholder = tab().search;
-    $('libSearchClear').hidden = !q;
   }
 }
 
@@ -518,14 +517,12 @@ export function wireLibrary() {
   let searchTimer = null;
   $('libSearch').addEventListener('input', (e) => {
     lib.queries[lib.kind] = e.target.value;
-    $('libSearchClear').hidden = !e.target.value;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadLibrary(true), TYPING_PAUSE_MS);
   });
   $('libSearchClear').onclick = () => {
     lib.queries[lib.kind] = '';
     $('libSearch').value = '';
-    $('libSearchClear').hidden = true;
     $('libSearch').focus();
     loadLibrary(true);
   };
