@@ -150,19 +150,12 @@ struct ThemeBehavior {
     [[nodiscard]] bool operator==(const ThemeBehavior&) const noexcept = default;
 };
 
-/// The background theme.
-struct ThemeBackground {
-    layout::BackgroundType type = layout::BackgroundType::Transparent;
-    std::string color{layout::k_default_fill_color};
-    std::string image;
-    std::string video;
+/// The background theme: what it paints, and how that comes in.
+struct ThemeBackground : layout::BackgroundFill {
     bool enable_fade = false;
     int fade_duration = model::k_default_transition_ms;
     /// A blank takes it with the rest, on every output.
     bool blanks = false;
-
-    /// What it paints, as a slide's own background holds it.
-    [[nodiscard]] layout::BackgroundFill fill() const;
 
     [[nodiscard]] bool operator==(const ThemeBackground&) const noexcept = default;
 };

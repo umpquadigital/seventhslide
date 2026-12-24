@@ -1,7 +1,7 @@
 #pragma once
 
-// A slide's own background, painted instead of its theme's: a Freeform slide
-// given a colour, an image or a background theme of its own.
+// What a background paints: a background theme's, or a slide's own in its
+// place (a Freeform slide given a colour, an image or a theme's background).
 // Plain C++20 (no Qt).
 
 #include "seventhslide/model/transition.hpp"
@@ -33,18 +33,19 @@ enum class BackgroundType {
 /// ``Transparent``, as paint draws it.
 [[nodiscard]] BackgroundType background_type_from_string(std::string_view type) noexcept;
 
-/// Replaces the ``background_*`` keys of the slide's resolved style.
+/// The fill of a theme, of a slide with its own, and of a frame.
 struct BackgroundFill {
-    /// ``Transparent`` unless the style names another: the same default as a
-    /// resolved background theme (which the theme designer shows), so an empty
-    /// Base theme is one fill whichever reader runs.
+    /// ``Transparent`` unless the style names another.
     BackgroundType type = BackgroundType::Transparent;
     /// Solid fill, or the poster behind a video that has no frame yet.
     /// k_default_fill_color only when ``type`` is ``Color`` and the style has
     /// no color.
     /// A blank video poster stays blank.
     std::string color{k_default_fill_color};
+    /// Empty unless ``type`` is ``Image``.
     std::string image;
+    /// Empty unless ``type`` is ``Video``: a looping, muted ``/static/...``
+    /// URL.
     std::string video;
 
     [[nodiscard]] bool operator==(const BackgroundFill&) const noexcept = default;

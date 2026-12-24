@@ -73,16 +73,7 @@ enum class SceneMode {
 }
 
 /// Background after cascade + per-slide title/bg override (paint layer).
-struct SceneBackground {
-    layout::BackgroundType type = layout::BackgroundType::Transparent;
-    std::string color{layout::k_default_fill_color};
-    std::string image;
-    /// ``/static/...`` URL when ``type`` is ``Video``. Looping muted bg. A
-    /// blanked background keeps it, and it plays on unseen.
-    std::string video;
-
-    [[nodiscard]] bool operator==(const SceneBackground&) const noexcept = default;
-};
+using SceneBackground = layout::BackgroundFill;
 
 /// Geometry + typography for the primary lyrics / bible text box.
 using SceneTextBoxStyle = canvas::TextBox;
@@ -373,7 +364,7 @@ struct SceneFrame {
 
     SceneBackground background;
     /// Its background theme goes with a blank (the theme's own setting). On a
-    /// blank frame: the blank took its background.
+    /// blank frame: the blank took its background, whose video plays on unseen.
     bool background_blanks = false;
     /// Primary lyrics / bible box; nullopt when overlay-only, media, empty, or blank.
     std::optional<SceneTextContent> text;

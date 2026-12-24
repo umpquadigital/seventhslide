@@ -28,32 +28,7 @@ namespace seventhslide::scene {
 SceneBackground background_of(const theme::ResolvedTheme& theme,
                               const std::optional<layout::BackgroundFill>& fill)
 {
-    SceneBackground bg;
-    if (fill) {
-        bg.type = fill->type;
-        bg.color = fill->color;
-        bg.image = fill->image;
-        bg.video = fill->video;
-    } else {
-        bg.type = theme.background.type;
-        bg.color = theme.background.color;
-        bg.image = theme.background.image;
-        bg.video = theme.background.video;
-    }
-    switch (bg.type) {
-    case layout::BackgroundType::Video:
-        bg.image.clear();
-        break;
-    case layout::BackgroundType::Image:
-        bg.video.clear();
-        break;
-    case layout::BackgroundType::Transparent:
-    case layout::BackgroundType::Color:
-        bg.image.clear();
-        bg.video.clear();
-        break;
-    }
-    return bg;
+    return fill ? *fill : theme.background;
 }
 
 namespace {
