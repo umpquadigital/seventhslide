@@ -52,6 +52,7 @@ using seventhslide::test::row_of;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
+using seventhslide::test::visible_named;
 
 namespace {
 
@@ -1413,15 +1414,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     QTest::qWait(20);
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
-    const auto named = [root](const QString& name) -> QQuickItem* {
-        for (QQuickItem* item : seventhslide::test::visible_items_of(root, "QQuickItem")) {
-            if (item->objectName() == name) {
-                return item;
-            }
-        }
-        return nullptr;
-    };
-    CHECK(named(QStringLiteral("playSpelling")) == nullptr);
+    CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
 
     QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
     REQUIRE(up != nullptr);
@@ -1429,7 +1422,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     click(ui.window(), centre_of(up));
     CHECK(state->property("keyView").toMap().value(QStringLiteral("playing")).toString()
           == QStringLiteral("F♯"));
-    QQuickItem* names = named(QStringLiteral("playSpelling"));
+    QQuickItem* names = visible_named(root, QStringLiteral("playSpelling"));
     REQUIRE(names != nullptr);
     // The second of the two: G♭.
     click(ui.window(), seventhslide::test::point_in(scrolled_to(names), [](QSizeF size) {
@@ -1459,7 +1452,7 @@ TEST_CASE("The song editor names a key that has two names", "[ui][song-edit]")
     click(ui.window(), centre_of(down));
     CHECK(state->property("transposeSteps").toInt() == 0);
     CHECK(state->property("playSpelling").toString().isEmpty());
-    CHECK(named(QStringLiteral("playSpelling")) == nullptr);
+    CHECK(visible_named(root, QStringLiteral("playSpelling")) == nullptr);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

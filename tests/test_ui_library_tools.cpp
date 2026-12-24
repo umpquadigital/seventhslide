@@ -70,6 +70,7 @@ using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
+using seventhslide::test::visible_named;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
@@ -2350,21 +2351,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     auto* preview = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
     REQUIRE(preview != nullptr);
     CHECK(preview->isVisible());
-    // The transport's buttons are a Repeater's: found by walking the items.
-    const auto transport = [&ui](const char* action) -> QQuickItem* {
-        const QString name = QStringLiteral("transport_") + QLatin1String(action);
-        std::vector<QQuickItem*> todo{ui.window()->contentItem()};
-        while (!todo.empty()) {
-            QQuickItem* item = todo.back();
-            todo.pop_back();
-            if (item->objectName() == name && item->isVisible()) {
-                return item;
-            }
-            for (auto* child : item->childItems()) {
-                todo.push_back(child);
-            }
-        }
-        return nullptr;
+    const auto transport = [&ui](const char* action) {
+        return visible_named(ui.window()->contentItem(), QStringLiteral("transport_") + QLatin1String(action));
     };
     CHECK(transport("prev") == nullptr);
     CHECK(transport("next") == nullptr);
@@ -2628,21 +2616,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     CHECK(text() == QStringLiteral("https://example.com/countdown"));
     auto* problem = seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem"));
     REQUIRE(problem != nullptr);
-    // The transport's buttons are a Repeater's: found by walking the items.
-    const auto transport = [w](const char* action) -> QQuickItem* {
-        const QString name = QStringLiteral("transport_") + QLatin1String(action);
-        std::vector<QQuickItem*> todo{w->contentItem()};
-        while (!todo.empty()) {
-            QQuickItem* item = todo.back();
-            todo.pop_back();
-            if (item->objectName() == name && item->isVisible()) {
-                return item;
-            }
-            for (auto* child : item->childItems()) {
-                todo.push_back(child);
-            }
-        }
-        return nullptr;
+    const auto transport = [w](const char* action) {
+        return visible_named(w->contentItem(), QStringLiteral("transport_") + QLatin1String(action));
     };
     auto* previous = transport("webBack");
     REQUIRE(previous != nullptr);
