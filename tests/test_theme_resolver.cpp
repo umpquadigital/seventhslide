@@ -96,15 +96,8 @@ TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
         REQUIRE(ids.theme_id == c.at("theme_ids").at("theme").get<std::string>());
         REQUIRE(ids.bg_id == c.at("theme_ids").at("bg").get<std::string>());
 
-        const auto* text_theme = seventhslide::theme::resolve_text_theme(oc, sel, ids);
-        if (c.at("text_theme_id").is_null()) {
-            REQUIRE(text_theme == nullptr);
-        } else {
-            REQUIRE(text_theme != nullptr);
-            REQUIRE(text_theme->id == c.at("text_theme_id").get<std::string>());
-        }
-
-        const auto theme = seventhslide::theme::resolve_theme(oc, sel);
+        const auto theme = seventhslide::theme::resolve_theme(oc, sel, ids);
+        REQUIRE(theme.text_theme == !c.at("text_theme_id").is_null());
         const auto spot = c.at("style_spotlight");
         if (spot.at("font_size").is_number()) {
             REQUIRE(theme.song.font_size == spot.at("font_size").get<int>());
@@ -138,13 +131,17 @@ TEST_CASE("a text theme's title-slide switch wins over the output's", "[theme][t
 
     ThemeSelection sel;
     sel.kind = ContentKind::Song;
+    const auto shows_title_slides = [&] {
+        const auto ids = seventhslide::theme::resolve_theme_ids(oc, sel);
+        return seventhslide::theme::resolve_theme(oc, sel, ids).behavior.show_title_slides;
+    };
 
     oc.category_defaults = {{"song", {{"theme", "t_off"}, {"bg", "b"}}}};
-    REQUIRE_FALSE(seventhslide::theme::resolve_theme(oc, sel).behavior.show_title_slides);
+    REQUIRE_FALSE(shows_title_slides());
 
     // A theme that does not mention the switch keeps the default, which is on.
     oc.category_defaults = {{"song", {{"theme", "t_quiet"}, {"bg", "b"}}}};
-    REQUIRE(seventhslide::theme::resolve_theme(oc, sel).behavior.show_title_slides);
+    REQUIRE(shows_title_slides());
 }
 
 TEST_CASE("ThemeResolver find_theme and empty id", "[theme]")

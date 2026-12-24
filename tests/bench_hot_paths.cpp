@@ -969,7 +969,8 @@ TEST_CASE("bench: bible layout", "[.bench]")
     const auto layout = [&](const std::vector<seventhslide::build::BibleVerseInput>& verses) {
         seventhslide::theme::ThemeSelection sel;
         sel.kind = seventhslide::model::ContentKind::Bible;
-        const auto theme = seventhslide::theme::resolve_theme(oc, sel);
+        const auto theme = seventhslide::theme::resolve_theme(
+            oc, sel, seventhslide::theme::resolve_theme_ids(oc, sel));
         const std::vector<const seventhslide::theme::ResolvedTheme*> themes{&theme};
         const auto plan = seventhslide::build::plan_bible_chunks(119, verses, themes, measurer);
         REQUIRE_FALSE(

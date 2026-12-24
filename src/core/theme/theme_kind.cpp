@@ -3,6 +3,7 @@
 #include "seventhslide/model/theme_keys.hpp"
 #include "seventhslide/util/enum_names.hpp"
 
+#include <algorithm>
 #include <iterator>
 
 namespace seventhslide::theme {
@@ -54,17 +55,11 @@ std::span<const ElementContext> contexts_of(ThemeKind kind) noexcept
 
 ThemeKind kind_of(ElementContext ctx) noexcept
 {
-    switch (ctx) {
-    case ElementContext::Song:
-    case ElementContext::Titles:
-        return ThemeKind::Song;
-    case ElementContext::Bible:
-        return ThemeKind::Bible;
-    case ElementContext::Image:
-    case ElementContext::Video:
-    case ElementContext::Web:
-    case ElementContext::Live:
-        return ThemeKind::Media;
+    for (const auto kind : k_theme_kinds) {
+        const auto contexts = contexts_of(kind);
+        if (std::ranges::find(contexts, ctx) != contexts.end()) {
+            return kind;
+        }
     }
     return ThemeKind::Song;
 }

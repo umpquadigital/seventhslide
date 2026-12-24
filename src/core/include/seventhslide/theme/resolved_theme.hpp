@@ -169,12 +169,9 @@ struct ResolvedTheme {
  * leave the struct defaults, and a text theme with no element model, or one
  * the content needs whose id names nothing, paints the stock design. Content
  * that takes no text theme (``theme_needs``) has no elements at all. Elements
- * are fitted to ``oc``'s canvas here, once.
+ * are fitted to ``oc``'s canvas here, once. ``ids`` is what
+ * ``resolve_theme_ids`` gives for ``oc`` and ``sel``.
  */
-[[nodiscard]] ResolvedTheme resolve_theme(const model::OutputConfig& oc,
-                                          const ThemeSelection& sel);
-/// The same, for ``ids`` already resolved for ``sel`` on ``oc``
-/// (``resolve_theme_ids``).
 [[nodiscard]] ResolvedTheme resolve_theme(const model::OutputConfig& oc,
                                           const ThemeSelection& sel,
                                           const ThemeIds& ids);
