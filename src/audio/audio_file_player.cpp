@@ -79,11 +79,6 @@ struct AudioFilePlayer::Impl {
     std::array<float, k_fade_frames * k_channels> tail{};
     std::size_t tail_frames = 0;
     std::size_t tail_read = 0;
-    /// The level a transition sets (fade_level): where it is, where it is
-    /// going, and how far it moves a frame.
-    float level = 1.0f;
-    float level_target = 1.0f;
-    float level_step = 0.0f;
     /// When the mixer last read it.
     std::chrono::steady_clock::time_point last_read{};
 
@@ -574,45 +569,6 @@ void AudioFilePlayer::read(float* out, std::size_t frames)
             out[f * k_channels + c] += impl_->tail[tail_read * k_channels + c];
         }
     }
-    // A transition's level, over everything.
-    auto& level = impl_->level;
-    const float target = impl_->level_target;
-    if (level == 1.0f && target == 1.0f) {
-        return;
-    }
-    for (std::size_t f = 0; f < frames; ++f) {
-        if (level != target) {
-            const float step = impl_->level_step;
-            level = target > level ? std::min(target, level + step) : std::max(target, level - step);
-            // Steps of a fraction do not add up to the target exactly.
-            if (std::abs(target - level) < 0.5f * step) {
-                level = target;
-            }
-        }
-        for (int c = 0; c < k_channels; ++c) {
-            out[f * k_channels + c] *= level;
-        }
-    }
-}
-
-void AudioFilePlayer::fade_level(float target, std::chrono::milliseconds over)
-{
-    std::lock_guard lock(impl_->mu);
-    impl_->level_target = std::clamp(target, 0.0f, 1.0f);
-    const auto frames = over.count() * k_sample_rate / 1000;
-    if (frames <= 0) {
-        impl_->level = impl_->level_target;
-        impl_->level_step = 0.0f;
-        return;
-    }
-    impl_->level_step = std::max(1e-6f, std::abs(impl_->level_target - impl_->level)
-                                            / static_cast<float>(frames));
-}
-
-float AudioFilePlayer::level() const
-{
-    std::lock_guard lock(impl_->mu);
-    return impl_->level;
 }
 
 std::uint64_t AudioFilePlayer::refill_looks() const
