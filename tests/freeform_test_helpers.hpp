@@ -30,7 +30,7 @@ namespace seventhslide::test {
 {
     std::vector<std::string> errs;
     if (!doc.line_control) {
-        if (!freeform::slide_counts_equal(doc)) {
+        if (!freeform::can_disable_line_control(doc)) {
             errs.emplace_back("simple mode requires the same slide count on every output");
         }
         return errs;

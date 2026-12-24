@@ -40,8 +40,6 @@ using canvas::k_default_indicator_gap;
 using canvas::k_default_box_fill;
 using canvas::k_default_shape_fill;
 using canvas::k_default_shape_stroke;
-using canvas::k_max_indicator_gap;
-using canvas::k_min_indicator_gap;
 using canvas::object_type_from_string;
 using canvas::read_vertical_align;
 using canvas::to_string;

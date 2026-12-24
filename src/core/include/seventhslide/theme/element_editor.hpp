@@ -109,7 +109,6 @@ private:
     [[nodiscard]] freeform::EditResult within_limits() const;
     static void after_edit() noexcept {}
     static void after_restore() noexcept {}
-    static void after_gesture() noexcept {}
     /// Theme ids are one sequence: groups and elements alike.
     [[nodiscard]] std::string mint_id(char kind);
     void prepare_copy(Element& el) const;

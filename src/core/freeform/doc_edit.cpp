@@ -275,7 +275,7 @@ bool document_has_deck(const nlohmann::json& blob, std::string_view output_id)
     });
 }
 
-bool slide_counts_equal(const Document& doc) noexcept
+bool can_disable_line_control(const Document& doc) noexcept
 {
     if (doc.decks.empty()) {
         return true;
@@ -283,11 +283,6 @@ bool slide_counts_equal(const Document& doc) noexcept
     const int n = doc.decks.front().slide_count();
     return std::all_of(doc.decks.begin(), doc.decks.end(),
                        [n](const Deck& d) { return d.slide_count() == n; });
-}
-
-bool can_disable_line_control(const Document& doc) noexcept
-{
-    return slide_counts_equal(doc);
 }
 
 } // namespace seventhslide::freeform

@@ -20,12 +20,12 @@
 #include <vector>
 
 using Catch::Approx;
+using seventhslide::canvas::k_max_line_width;
 using seventhslide::freeform::IndicatorFallback;
 using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::is_geometry_property;
 using seventhslide::freeform::k_max_font_size;
-using seventhslide::freeform::k_max_stroke_width;
 using seventhslide::freeform::normalized_rotation;
 using seventhslide::freeform::object_property_ranges;
 using seventhslide::freeform::object_property_values;
@@ -199,7 +199,7 @@ TEST_CASE("Effects are set a field at a time and kept in range", "[freeform][pro
     CHECK_FALSE(set_object_property(o, "shadow_on", 1));
     CHECK_FALSE(set_object_property(o, "glow_color", ""));
     REQUIRE(set_object_property(o, "soft_edge", 1000));
-    CHECK(o.effects.soft_edge == k_max_stroke_width);
+    CHECK(o.effects.soft_edge == k_max_line_width);
     REQUIRE(set_object_property(o, "text_outline_width", 3));
     CHECK(object_property_values(o).at("text_outline_width") == 3.0);
     CHECK(object_property_values(o).at("shadow_angle") == 45.0);
@@ -305,7 +305,7 @@ TEST_CASE("object properties bring numbers into range", "[freeform][properties]"
     REQUIRE(set_object_property(o, "stroke_width", -3));
     CHECK(o.line.width == 0.0);
     REQUIRE(set_object_property(o, "stroke_width", 1000));
-    CHECK(o.line.width == k_max_stroke_width);
+    CHECK(o.line.width == k_max_line_width);
     REQUIRE(set_object_property(o, "upcoming_font_size", 0));
     CHECK(o.upcoming_font_size == 0);
     REQUIRE(set_object_property(o, "upcoming_font_size", 1e9));
