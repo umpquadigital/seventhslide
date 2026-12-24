@@ -223,6 +223,8 @@ add_library(seventhslide_core STATIC
     sync/housekeeping.cpp
     sync/media_pieces.cpp
     sync/member_list.cpp
+    sync/projection.cpp
+    sync/projection_writer.cpp
     sync/replicated_state.cpp
     sync/shared_log.cpp
     sync/snapshot.cpp

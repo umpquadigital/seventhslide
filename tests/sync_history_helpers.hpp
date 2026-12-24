@@ -66,6 +66,7 @@ public:
     {
     }
 
+    [[nodiscard]] const std::string& machine() const { return machine_; }
     [[nodiscard]] const sync::ReplicatedState& state() const { return state_; }
     [[nodiscard]] const sync::StateView& view() const { return view_; }
     [[nodiscard]] bool shows(const sync::RecordId& id) const { return view_.shows(id); }
@@ -339,6 +340,8 @@ struct HistoryRecords {
             documents.push_back({"freeform_items", uid(c)});
             folders.push_back({"freeform_folders", uid(c)});
             pictures.push_back({"image_files", std::string(1, c) + ".jpg"});
+        }
+        for (const char c : {'a', 'b', 'c'}) {
             sends.push_back({"signage_sends", uid(c)});
         }
         for (const char c : {'1', '2'}) {
@@ -621,7 +624,8 @@ inline void work_at_random(Computer& computer, Dice& dice, const HistoryRecords&
                                : computer.create(route, {{"output_id", outputs.front().key}});
             }
         }
-        if (may_create(send)) {
+        // Its uid is new wherever it is made: one computer alone makes it.
+        if (may_create(send) && send.key.front() == computer.machine().front()) {
             computer.create(send, {{"send", value()}});
         } else if (computer.shows(send) && dice.one_in(2)) {
             computer.remove({send});

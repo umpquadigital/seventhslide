@@ -43,6 +43,8 @@ struct TableColumn {
     std::string name;
     bool not_null = false;
     bool primary = false;
+    /// The SQL of what a new row holds when it is not said; empty for null.
+    std::string default_sql;
 };
 
 /**

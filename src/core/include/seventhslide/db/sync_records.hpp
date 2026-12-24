@@ -26,11 +26,18 @@
 // Seam: Qt SQL via Database.
 
 #include "seventhslide/db/database.hpp"
+#include "seventhslide/db/record_uids.hpp"
+#include "seventhslide/db/sync_tables.hpp"
+
+#include <QSqlQuery>
+#include <QString>
 
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -110,6 +117,44 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
 /// Delete ``table``'s record ``key``, with what belongs to it. Returns false
 /// when there was none.
 bool delete_record(Database& db, std::string_view table, std::string_view key);
+
+/// The records of a library, read and written with each statement prepared
+/// once, however many they are. Its statements belong to ``db``: one is kept no
+/// longer than the library stays open. The functions above are for one record.
+class RecordRows {
+public:
+    explicit RecordRows(Database& db) : uids_(db) {}
+
+    /// Whether ``table``'s record ``key`` is here.
+    [[nodiscard]] bool holds(std::string_view table, std::string_view key);
+
+    /// ``read_record``, less the rows that belong to the record
+    /// (``read_part``): a Bible is read without its verses.
+    [[nodiscard]] std::optional<nlohmann::json> read(std::string_view table, std::string_view key);
+
+    /// What a record's document holds under ``part``: its rows of that table.
+    [[nodiscard]] nlohmann::json read_part(const SyncPart& part, std::string_view owner);
+
+    /// What ``read`` would give of a new record of ``table`` nothing was said
+    /// of: each field with the schema's default.
+    [[nodiscard]] const nlohmann::json& defaults(std::string_view table);
+
+    /// ``write_record``.
+    RecordWrite write(std::string_view table, std::string_view key, const nlohmann::json& document,
+                      std::optional<std::int64_t> id_here = std::nullopt);
+
+    /// ``delete_record``.
+    bool remove(std::string_view table, std::string_view key);
+
+private:
+    QSqlQuery& statement(const QString& sql, std::string_view context);
+    std::optional<std::int64_t> find(std::string_view table, std::string_view key);
+    void write_part(const SyncPart& part, std::int64_t owner, const nlohmann::json& value);
+
+    RecordUids uids_;
+    std::map<QString, QSqlQuery> statements_;
+    std::map<std::string, nlohmann::json, std::less<>> defaults_;
+};
 
 /// The keys of the records ``table``'s record ``key``, holding ``document``
 /// (as ``read_record`` reads it, or its shared form), names: every uid in it

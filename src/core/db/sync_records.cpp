@@ -342,29 +342,37 @@ std::string json_id(const SyncTable& t, const QString& text)
     return it != data.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-/// The rowid of ``t``'s record ``key``, if it is here.
-std::optional<std::int64_t> find_rowid(RecordUids& uids, const SyncTable& t, std::string_view key)
+}  // namespace
+
+QSqlQuery& RecordRows::statement(const QString& sql, std::string_view context)
 {
-    auto& db = uids.db();
+    if (const auto it = statements_.find(sql); it != statements_.end()) {
+        return it->second;
+    }
+    return statements_.emplace(sql, prepare(uids_.db(), sql, context)).first->second;
+}
+
+std::optional<std::int64_t> RecordRows::find(std::string_view table, std::string_view key)
+{
+    const auto& t = record_table(table);
     if (t.as == SyncAs::Record) {
-        auto q = exec(db, QStringLiteral("SELECT rowid FROM %1 WHERE uid = ?").arg(sql_name(t.table)),
-                      {sql_text(key)}, "find a record");
-        return q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
+        return uids_.id_of(table, key);
     }
     if (t.as == SyncAs::JsonId) {
-        const auto column = json_member(t.key).first;
-        auto q = exec(db,
-                      QStringLiteral("SELECT rowid, %1 FROM %2 ORDER BY rowid")
-                          .arg(sql_name(column), sql_name(t.table)),
-                      {}, "find a record");
-        while (q.next()) {
+        auto& q = statement(QStringLiteral("SELECT rowid, %1 FROM %2 ORDER BY rowid")
+                                .arg(sql_name(json_member(t.key).first), sql_name(table)),
+                            "find a record");
+        exec(q, {}, "find a record");
+        std::optional<std::int64_t> out;
+        while (!out && q.next()) {
             if (json_id(t, q.value(1).toString()) == key) {
-                return q.value(0).toLongLong();
+                out = q.value(0).toLongLong();
             }
         }
-        return std::nullopt;
+        q.finish();
+        return out;
     }
-    const auto values = key_values(uids, t, key);
+    const auto values = key_values(uids_, t, key);
     if (!values) {
         return std::nullopt;
     }
@@ -372,45 +380,113 @@ std::optional<std::int64_t> find_rowid(RecordUids& uids, const SyncTable& t, std
     for (const auto& [column, value] : *values) {
         where << sql_name(column) + QStringLiteral(" = ?");
     }
-    auto q = prepare(db,
-                     QStringLiteral("SELECT rowid FROM %1 WHERE %2")
-                         .arg(sql_name(t.table), where.join(QStringLiteral(" AND "))),
-                     "find a record");
+    auto& q = statement(QStringLiteral("SELECT rowid FROM %1 WHERE %2")
+                            .arg(sql_name(table), where.join(QStringLiteral(" AND "))),
+                        "find a record");
     for (int i = 0; i < static_cast<int>(values->size()); ++i) {
         q.bindValue(i, (*values)[static_cast<std::size_t>(i)].second);
     }
-    if (!q.exec()) {
-        throw_query(q, "find a record");
-    }
-    return q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
+    exec(q, {}, "find a record");
+    const auto out = q.next() ? std::optional(q.value(0).toLongLong()) : std::nullopt;
+    q.finish();
+    return out;
 }
 
-json read_part(Database& db, const SyncPart& part, std::int64_t owner)
+bool RecordRows::holds(std::string_view table, std::string_view key)
 {
-    const auto columns = part_columns(db, part);
+    return find(table, key).has_value();
+}
+
+std::optional<json> RecordRows::read(std::string_view table, std::string_view key)
+{
+    const auto& t = record_table(table);
+    const auto rowid = find(table, key);
+    if (!rowid) {
+        return std::nullopt;
+    }
+    std::vector<const TableColumn*> columns;
+    QStringList names;
+    for (const auto& c : uids_.db().table_columns(table)) {
+        if (!left_out(t, c)) {
+            names << sql_name(c.name);
+            columns.push_back(&c);
+        }
+    }
+    json doc = json::object();
+    if (columns.empty()) {
+        return doc;
+    }
+    auto& q = statement(QStringLiteral("SELECT %1 FROM %2 WHERE rowid = ?")
+                            .arg(names.join(QStringLiteral(", ")), sql_name(table)),
+                        "read a record");
+    exec(q, {static_cast<qint64>(*rowid)}, "read a record");
+    if (!q.next()) {
+        return std::nullopt;
+    }
+    const Direction to_uids{true};
+    for (int i = 0; i < static_cast<int>(columns.size()); ++i) {
+        const auto& name = columns[static_cast<std::size_t>(i)]->name;
+        json value = to_json(q.value(i));
+        if (const auto* ref = column_reference(table, name)) {
+            value = turn_value(uids_, *ref, value, to_uids);
+        } else if (value.is_string()) {
+            value = turn_json(uids_, table, name, key, value.get<std::string>(), to_uids);
+        }
+        doc[name] = std::move(value);
+    }
+    q.finish();
+    return doc;
+}
+
+json RecordRows::read_part(const SyncPart& part, std::string_view owner)
+{
+    const auto columns = part_columns(uids_.db(), part);
     QStringList names;
     for (const auto& c : columns) {
         names << sql_name(c);
     }
-    auto q = exec(db,
-                  QStringLiteral("SELECT %1 FROM %2 WHERE %3 = ? ORDER BY rowid")
-                      .arg(names.join(QStringLiteral(", ")), sql_name(part.table),
-                           sql_name(part.owner_column)),
-                  {static_cast<qint64>(owner)}, "read a record's parts");
     json rows = json::array();
-    while (q.next()) {
-        json row = json::array();
-        for (int i = 0; i < static_cast<int>(columns.size()); ++i) {
-            row.push_back(to_json(q.value(i)));
+    if (const auto rowid = find(part.owner, owner)) {
+        auto& q = statement(QStringLiteral("SELECT %1 FROM %2 WHERE %3 = ? ORDER BY rowid")
+                                .arg(names.join(QStringLiteral(", ")), sql_name(part.table),
+                                     sql_name(part.owner_column)),
+                            "read a record's parts");
+        exec(q, {static_cast<qint64>(*rowid)}, "read a record's parts");
+        while (q.next()) {
+            json row = json::array();
+            for (int i = 0; i < static_cast<int>(columns.size()); ++i) {
+                row.push_back(to_json(q.value(i)));
+            }
+            rows.push_back(std::move(row));
         }
-        rows.push_back(std::move(row));
+        q.finish();
     }
     return json{{"columns", columns}, {"rows", std::move(rows)}};
 }
 
-void write_part(Database& db, const SyncPart& part, std::int64_t owner, const json& value)
+const json& RecordRows::defaults(std::string_view table)
 {
-    const auto known = part_columns(db, part);
+    if (const auto it = defaults_.find(table); it != defaults_.end()) {
+        return it->second;
+    }
+    const auto& t = record_table(table);
+    json out = json::object();
+    for (const auto& c : uids_.db().table_columns(table)) {
+        if (left_out(t, c)) {
+            continue;
+        }
+        auto& value = out[c.name] = nullptr;
+        if (!c.default_sql.empty()) {
+            auto q = exec(uids_.db(), QStringLiteral("SELECT ") + sql_text(c.default_sql), {}, "read a default");
+            value = q.next() ? to_json(q.value(0)) : json(nullptr);
+        }
+    }
+    return defaults_.emplace(std::string(table), std::move(out)).first->second;
+}
+
+void RecordRows::write_part(const SyncPart& part, std::int64_t owner, const json& value)
+{
+    const auto known = part_columns(uids_.db(), part);
     if (!value.is_object() || !value.contains("columns") || !value.contains("rows")
         || !value["columns"].is_array() || !value["rows"].is_array()) {
         throw std::invalid_argument("Not a record's " + std::string(part.table));
@@ -426,16 +502,14 @@ void write_part(Database& db, const SyncPart& part, std::int64_t owner, const js
         names << sql_name(columns.back());
         marks << QStringLiteral("?");
     }
-    exec(db,
-         QStringLiteral("DELETE FROM %1 WHERE %2 = ?")
-             .arg(sql_name(part.table), sql_name(part.owner_column)),
+    exec(statement(QStringLiteral("DELETE FROM %1 WHERE %2 = ?")
+                       .arg(sql_name(part.table), sql_name(part.owner_column)),
+                   "replace a record's parts"),
          {static_cast<qint64>(owner)}, "replace a record's parts");
-    auto insert = prepare(db,
-                          QStringLiteral("INSERT INTO %1 (%2, %3) VALUES (?, %4)")
-                              .arg(sql_name(part.table), sql_name(part.owner_column),
-                                   names.join(QStringLiteral(", ")),
-                                   marks.join(QStringLiteral(", "))),
-                          "write a record's parts");
+    auto& insert = statement(QStringLiteral("INSERT INTO %1 (%2, %3) VALUES (?, %4)")
+                                 .arg(sql_name(part.table), sql_name(part.owner_column),
+                                      names.join(QStringLiteral(", ")), marks.join(QStringLiteral(", "))),
+                             "write a record's parts");
     for (const auto& row : value["rows"]) {
         if (!row.is_array() || row.size() != columns.size()) {
             throw std::invalid_argument("A row of " + std::string(part.table)
@@ -445,13 +519,138 @@ void write_part(Database& db, const SyncPart& part, std::int64_t owner, const js
         for (std::size_t i = 0; i < columns.size(); ++i) {
             insert.bindValue(static_cast<int>(i) + 1, to_variant(row[i], columns[i]));
         }
-        if (!insert.exec()) {
-            throw_query(insert, "write a record's parts");
-        }
+        exec(insert, {}, "write a record's parts");
     }
 }
 
-}  // namespace
+RecordWrite RecordRows::write(std::string_view table, std::string_view key, const json& document,
+                              std::optional<std::int64_t> id_here)
+{
+    const auto& t = record_table(table);
+    if (!document.is_object()) {
+        throw std::invalid_argument("A record's document is a JSON object");
+    }
+    auto& db = uids_.db();
+    const auto& all_columns = db.table_columns(table);
+    auto parts = parts_of(table);
+
+    Transaction tx(db);
+    RecordWrite out;
+    const Direction to_ids{false, &out};
+    std::vector<std::pair<std::string, QVariant>> keys;
+    if (t.as == SyncAs::Key) {
+        auto values = key_values(uids_, t, key, to_ids);
+        if (!values) {
+            return out;
+        }
+        keys = std::move(*values);
+    } else if (t.as == SyncAs::Record) {
+        keys.emplace_back("uid", sql_text(key));
+    }
+    const auto rowid = find(table, key);
+
+    std::vector<std::pair<std::string, QVariant>> values;
+    for (const auto& [name, value] : document.items()) {
+        if (has(parts, name, &SyncPart::table)) {
+            continue;
+        }
+        const auto column = std::ranges::find(all_columns, name, &TableColumn::name);
+        if (column == all_columns.end() || left_out(t, *column)) {
+            throw std::invalid_argument(std::string(table) + " has no field " + name);
+        }
+        json turned = value;
+        if (const auto* ref = column_reference(table, name)) {
+            turned = turn_value(uids_, *ref, value, to_ids);
+            if (turned.is_null() && !value.is_null() && column->not_null) {
+                RecordWrite without;
+                Direction{false, &without}.missed(*ref, value.is_string() ? value.get<std::string>() : std::string());
+                return without;
+            }
+        } else if (value.is_string()) {
+            turned = turn_json(uids_, table, name, key, value.get<std::string>(), to_ids);
+        }
+        if (t.as == SyncAs::JsonId && name == json_member(t.key).first
+            && json_id(t, sql_text(turned.is_string() ? turned.get<std::string>() : "")) != key) {
+            throw std::invalid_argument("An output's id is not its key");
+        }
+        values.emplace_back(name, to_variant(turned, name));
+    }
+
+    std::int64_t owner = 0;
+    if (rowid) {
+        owner = *rowid;
+        if (!values.empty()) {
+            QStringList sets;
+            for (const auto& [name, value] : values) {
+                sets << sql_name(name) + QStringLiteral(" = ?");
+            }
+            auto& q = statement(QStringLiteral("UPDATE %1 SET %2 WHERE rowid = ?")
+                                    .arg(sql_name(table), sets.join(QStringLiteral(", "))),
+                                "write a record");
+            int i = 0;
+            for (const auto& [name, value] : values) {
+                q.bindValue(i++, value);
+            }
+            q.bindValue(i, static_cast<qint64>(*rowid));
+            exec(q, {}, "write a record");
+        }
+    } else {
+        QStringList names;
+        QStringList marks;
+        for (const auto& [name, value] : keys) {
+            names << sql_name(name);
+            marks << QStringLiteral("?");
+        }
+        for (const auto& [name, value] : values) {
+            names << sql_name(name);
+            marks << QStringLiteral("?");
+        }
+        if (names.isEmpty()) {
+            throw std::invalid_argument("A new " + std::string(table) + " record with nothing in it");
+        }
+        QVariant old_id;  // null: a new id
+        if (id_here && t.as == SyncAs::Record && !uids_.uid_of(table, *id_here)) {
+            old_id = static_cast<qint64>(*id_here);
+            names << QStringLiteral("id");
+            marks << QStringLiteral("?");
+        }
+        auto& q = statement(QStringLiteral("INSERT INTO %1 (%2) VALUES (%3)")
+                                .arg(sql_name(table), names.join(QStringLiteral(", ")),
+                                     marks.join(QStringLiteral(", "))),
+                            "add a record");
+        int i = 0;
+        for (const auto& [name, value] : keys) {
+            q.bindValue(i++, value);
+        }
+        for (const auto& [name, value] : values) {
+            q.bindValue(i++, value);
+        }
+        if (!old_id.isNull()) {
+            q.bindValue(i, old_id);
+        }
+        exec(q, {}, "add a record");
+        owner = q.lastInsertId().toLongLong();
+    }
+    for (const auto& part : parts) {
+        if (const auto it = document.find(part.table); it != document.end()) {
+            write_part(part, owner, *it);
+        }
+    }
+    tx.commit();
+    out.written = true;
+    return out;
+}
+
+bool RecordRows::remove(std::string_view table, std::string_view key)
+{
+    const auto rowid = find(table, key);
+    if (!rowid) {
+        return false;
+    }
+    exec(statement(QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(sql_name(table)), "delete a record"),
+         {static_cast<qint64>(*rowid)}, "delete a record");
+    return true;
+}
 
 std::vector<std::string_view> record_tables_in_order()
 {
@@ -522,173 +721,20 @@ bool has_records(Database& db, std::string_view table)
 
 std::optional<json> read_record(Database& db, std::string_view table, std::string_view key)
 {
-    const auto& t = record_table(table);
-    RecordUids uids(db);
-    const auto rowid = find_rowid(uids, t, key);
-    if (!rowid) {
-        return std::nullopt;
-    }
-    std::vector<const TableColumn*> columns;
-    QStringList names;
-    for (const auto& c : db.table_columns(table)) {
-        if (!left_out(t, c)) {
-            names << sql_name(c.name);
-            columns.push_back(&c);
+    RecordRows rows(db);
+    auto doc = rows.read(table, key);
+    if (doc) {
+        for (const auto& part : parts_of(table)) {
+            (*doc)[std::string(part.table)] = rows.read_part(part, key);
         }
-    }
-    json doc = json::object();
-    if (!columns.empty()) {
-        auto q = exec(db,
-                      QStringLiteral("SELECT %1 FROM %2 WHERE rowid = ?")
-                          .arg(names.join(QStringLiteral(", ")), sql_name(table)),
-                      {static_cast<qint64>(*rowid)}, "read a record");
-        if (!q.next()) {
-            return std::nullopt;
-        }
-        const Direction to_uids{true};
-        for (int i = 0; i < static_cast<int>(columns.size()); ++i) {
-            const auto& name = columns[static_cast<std::size_t>(i)]->name;
-            json value = to_json(q.value(i));
-            if (const auto* ref = column_reference(table, name)) {
-                value = turn_value(uids, *ref, value, to_uids);
-            } else if (value.is_string()) {
-                value = turn_json(uids, table, name, key, value.get<std::string>(), to_uids);
-            }
-            doc[name] = std::move(value);
-        }
-    }
-    for (const auto& part : parts_of(table)) {
-        doc[std::string(part.table)] = read_part(db, part, *rowid);
     }
     return doc;
 }
 
-RecordWrite write_record(Database& db, std::string_view table, std::string_view key,
-                         const json& document, std::optional<std::int64_t> id_here)
+RecordWrite write_record(Database& db, std::string_view table, std::string_view key, const json& document,
+                         std::optional<std::int64_t> id_here)
 {
-    const auto& t = record_table(table);
-    if (!document.is_object()) {
-        throw std::invalid_argument("A record's document is a JSON object");
-    }
-    const auto& all_columns = db.table_columns(table);
-    auto parts = parts_of(table);
-
-    Transaction tx(db);
-    RecordUids uids(db);
-    RecordWrite out;
-    const Direction to_ids{false, &out};
-    std::vector<std::pair<std::string, QVariant>> keys;
-    if (t.as == SyncAs::Key) {
-        auto values = key_values(uids, t, key, to_ids);
-        if (!values) {
-            return out;
-        }
-        keys = std::move(*values);
-    } else if (t.as == SyncAs::Record) {
-        keys.emplace_back("uid", sql_text(key));
-    }
-    const auto rowid = find_rowid(uids, t, key);
-
-    std::vector<std::pair<std::string, QVariant>> values;
-    for (const auto& [name, value] : document.items()) {
-        if (has(parts, name, &SyncPart::table)) {
-            continue;
-        }
-        const auto column = std::ranges::find(all_columns, name, &TableColumn::name);
-        if (column == all_columns.end() || left_out(t, *column)) {
-            throw std::invalid_argument(std::string(table) + " has no field " + name);
-        }
-        json turned = value;
-        if (const auto* ref = column_reference(table, name)) {
-            turned = turn_value(uids, *ref, value, to_ids);
-            if (turned.is_null() && !value.is_null() && column->not_null) {
-                RecordWrite without;
-                Direction{false, &without}.missed(*ref, value.is_string() ? value.get<std::string>() : std::string());
-                return without;
-            }
-        } else if (value.is_string()) {
-            turned = turn_json(uids, table, name, key, value.get<std::string>(), to_ids);
-        }
-        if (t.as == SyncAs::JsonId && name == json_member(t.key).first
-            && json_id(t, sql_text(turned.is_string() ? turned.get<std::string>() : "")) != key) {
-            throw std::invalid_argument("An output's id is not its key");
-        }
-        values.emplace_back(name, to_variant(turned, name));
-    }
-
-    std::int64_t owner = 0;
-    if (rowid) {
-        owner = *rowid;
-        if (!values.empty()) {
-            QStringList sets;
-            for (const auto& [name, value] : values) {
-                sets << sql_name(name) + QStringLiteral(" = ?");
-            }
-            auto q = prepare(db,
-                             QStringLiteral("UPDATE %1 SET %2 WHERE rowid = ?")
-                                 .arg(sql_name(table), sets.join(QStringLiteral(", "))),
-                             "write a record");
-            int i = 0;
-            for (const auto& [name, value] : values) {
-                q.bindValue(i++, value);
-            }
-            q.bindValue(i, static_cast<qint64>(*rowid));
-            if (!q.exec()) {
-                throw_query(q, "write a record");
-            }
-        }
-    } else {
-        QStringList names;
-        QStringList marks;
-        for (const auto& [name, value] : keys) {
-            names << sql_name(name);
-            marks << QStringLiteral("?");
-        }
-        for (const auto& [name, value] : values) {
-            names << sql_name(name);
-            marks << QStringLiteral("?");
-        }
-        if (names.isEmpty()) {
-            throw std::invalid_argument("A new " + std::string(table) + " record with nothing in it");
-        }
-        QVariant old_id;  // null: a new id
-        if (id_here && t.as == SyncAs::Record) {
-            auto taken = exec(db, QStringLiteral("SELECT 1 FROM %1 WHERE id = ?").arg(sql_name(table)),
-                              {static_cast<qint64>(*id_here)}, "find a record's old id");
-            if (!taken.next()) {
-                old_id = static_cast<qint64>(*id_here);
-                names << QStringLiteral("id");
-                marks << QStringLiteral("?");
-            }
-        }
-        auto q = prepare(db,
-                         QStringLiteral("INSERT INTO %1 (%2) VALUES (%3)")
-                             .arg(sql_name(table), names.join(QStringLiteral(", ")),
-                                  marks.join(QStringLiteral(", "))),
-                         "add a record");
-        int i = 0;
-        for (const auto& [name, value] : keys) {
-            q.bindValue(i++, value);
-        }
-        for (const auto& [name, value] : values) {
-            q.bindValue(i++, value);
-        }
-        if (!old_id.isNull()) {
-            q.bindValue(i, old_id);
-        }
-        if (!q.exec()) {
-            throw_query(q, "add a record");
-        }
-        owner = q.lastInsertId().toLongLong();
-    }
-    for (const auto& part : parts) {
-        if (const auto it = document.find(part.table); it != document.end()) {
-            write_part(db, part, owner, *it);
-        }
-    }
-    tx.commit();
-    out.written = true;
-    return out;
+    return RecordRows(db).write(table, key, document, id_here);
 }
 
 std::set<std::string> record_fields(Database& db, std::string_view table)
@@ -708,18 +754,12 @@ std::set<std::string> record_fields(Database& db, std::string_view table)
 
 std::optional<std::int64_t> record_id(Database& db, std::string_view table, std::string_view key)
 {
-    const auto& t = record_table(table);
-    if (t.as != SyncAs::Record) {
-        return std::nullopt;
-    }
-    RecordUids uids(db);
-    return find_rowid(uids, t, key);
+    return record_table(table).as == SyncAs::Record ? RecordUids(db).id_of(table, key) : std::nullopt;
 }
 
 bool record_exists(Database& db, std::string_view table, std::string_view key)
 {
-    RecordUids uids(db);
-    return find_rowid(uids, record_table(table), key).has_value();
+    return RecordRows(db).holds(table, key);
 }
 
 namespace {
@@ -826,15 +866,7 @@ std::set<std::string> names_in(std::string_view table, std::string_view key, con
 
 bool delete_record(Database& db, std::string_view table, std::string_view key)
 {
-    const auto& t = record_table(table);
-    RecordUids uids(db);
-    const auto rowid = find_rowid(uids, t, key);
-    if (!rowid) {
-        return false;
-    }
-    exec(db, QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(sql_name(table)),
-         {static_cast<qint64>(*rowid)}, "delete a record");
-    return true;
+    return RecordRows(db).remove(table, key);
 }
 
 std::vector<std::string> files_owned(std::string_view table, std::string_view key,

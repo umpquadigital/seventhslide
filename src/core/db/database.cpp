@@ -214,11 +214,13 @@ const std::vector<TableColumn>& Database::table_columns(std::string_view table)
     if (const auto it = columns_.find(table); it != columns_.end()) {
         return it->second;
     }
-    auto q = db::exec(*this, QStringLiteral("SELECT name, \"notnull\", pk FROM pragma_table_info(?) ORDER BY cid"),
-                  {sql_text(table)}, "read a table's columns");
+    auto q = db::exec(*this,
+                      QStringLiteral("SELECT name, \"notnull\", pk, dflt_value FROM pragma_table_info(?) ORDER BY cid"),
+                      {sql_text(table)}, "read a table's columns");
     std::vector<TableColumn> out;
     while (q.next()) {
-        out.push_back({q.value(0).toString().toStdString(), q.value(1).toInt() != 0, q.value(2).toInt() != 0});
+        out.push_back({q.value(0).toString().toStdString(), q.value(1).toInt() != 0, q.value(2).toInt() != 0,
+                       q.value(3).toString().toStdString()});
     }
     return columns_.emplace(std::string(table), std::move(out)).first->second;
 }
