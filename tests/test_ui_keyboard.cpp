@@ -895,7 +895,7 @@ Window {
         }
         Ui.FormRow {
             label: "Output"
-            Ui.DropdownField { objectName: "output"; text: "Stage"; onClicked: ++win.opened }
+            Ui.DropdownField { objectName: "output"; text: "Stage"; detail: "16:9"; onClicked: ++win.opened }
         }
         Ui.DropdownField { objectName: "fixed"; text: "Only one"; pickable: false }
         Ui.DropdownField { objectName: "bare"; text: "Nothing else"; onClicked: ++win.opened }
@@ -922,7 +922,7 @@ Window {
     CHECK(description_of(view) == "List");
     CHECK(said(output)->role() == QAccessible::ComboBox);
     CHECK(name_of(output) == "Output");
-    CHECK(description_of(output) == "Stage");
+    CHECK(description_of(output) == "Stage, 16:9");
     CHECK(name_of(item(window, "bare")) == "Nothing else");
 
     // A click works each, and gives none the keyboard.

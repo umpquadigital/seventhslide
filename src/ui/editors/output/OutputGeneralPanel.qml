@@ -138,36 +138,30 @@ ScrollPage {
     GroupHeading {
         text: qsTr("Stacks")
     }
-    GroupList {
+    GroupPairs {
         width: panel.columnWidth
-
-        Repeater {
-            model: panel.dialog.show ? panel.dialog.show.stacks.all : []
-            delegate: IconToggleRow {
-                required property var modelData
-                icon: modelData.icon
-                label: modelData.name || modelData.id
-                checked: panel.dialog.stackIsEnabled(modelData.id)
-                onToggled: panel.dialog.toggleOutputStack(modelData.id)
-            }
+        model: panel.dialog.show ? panel.dialog.show.stacks.all : []
+        delegate: IconToggleRow {
+            required property var modelData
+            icon: modelData.icon
+            label: modelData.name || modelData.id
+            checked: panel.dialog.stackIsEnabled(modelData.id)
+            onToggled: panel.dialog.toggleOutputStack(modelData.id)
         }
     }
 
     GroupHeading {
         text: qsTr("Content")
     }
-    GroupList {
+    GroupPairs {
         width: panel.columnWidth
-
-        Repeater {
-            model: ContentTypes.items
-            delegate: IconToggleRow {
-                required property var modelData
-                icon: modelData.icon
-                label: modelData.label
-                checked: panel.dialog.contentTypeIsEnabled(modelData.key)
-                onToggled: panel.dialog.toggleContentType(modelData.key)
-            }
+        model: ContentTypes.items
+        delegate: IconToggleRow {
+            required property var modelData
+            icon: modelData.icon
+            label: modelData.label
+            checked: panel.dialog.contentTypeIsEnabled(modelData.key)
+            onToggled: panel.dialog.toggleContentType(modelData.key)
         }
     }
 
@@ -199,29 +193,36 @@ ScrollPage {
     GroupHeading {
         text: qsTr("Live control")
     }
-    GroupList {
+    Column {
         width: panel.columnWidth
+        spacing: Style.groupPairGap
 
-        SettingRow {
-            label: qsTr("Ignore global Blank")
-            ToggleSwitch {
-                checked: panel.dialog.exemptBlank
-                onToggled: panel.dialog.exemptBlank = !panel.dialog.exemptBlank
+        GroupPairs {
+            width: parent.width
+            model: [
+                { key: "exemptBlank", label: qsTr("Ignore global Blank") },
+                { key: "exemptFreeze", label: qsTr("Ignore global Freeze") }
+            ]
+            delegate: SettingRow {
+                id: exemption
+                required property var modelData
+                label: modelData.label
+                ToggleSwitch {
+                    checked: panel.dialog[exemption.modelData.key]
+                    onToggled: panel.dialog[exemption.modelData.key] = !checked
+                }
             }
         }
-        SettingRow {
-            label: qsTr("Ignore global Freeze")
-            ToggleSwitch {
-                checked: panel.dialog.exemptFreeze
-                onToggled: panel.dialog.exemptFreeze = !panel.dialog.exemptFreeze
-            }
-        }
-        SettingRow {
-            label: qsTr("Blank hides background themes")
-            ToggleSwitch {
-                objectName: "outputBlankBackgrounds"
-                checked: panel.dialog.blankBackgrounds
-                onToggled: panel.dialog.blankBackgrounds = !panel.dialog.blankBackgrounds
+        GroupList {
+            width: parent.width
+
+            SettingRow {
+                label: qsTr("Blank hides background themes")
+                ToggleSwitch {
+                    objectName: "outputBlankBackgrounds"
+                    checked: panel.dialog.blankBackgrounds
+                    onToggled: panel.dialog.blankBackgrounds = !panel.dialog.blankBackgrounds
+                }
             }
         }
     }

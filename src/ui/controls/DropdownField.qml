@@ -43,7 +43,8 @@ Rectangle {
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: field.accessibleName.length ? field.accessibleName : field.text
-    Accessible.description: field.accessibleName.length ? field.text : ""
+    Accessible.description: [field.accessibleName.length ? field.text : "", field.detail]
+                                .filter(said => said.length).join(", ")
     Accessible.focusable: field.activeFocusOnTab
     Accessible.onPressAction: {
         if (field.enabled && field.pickable)
