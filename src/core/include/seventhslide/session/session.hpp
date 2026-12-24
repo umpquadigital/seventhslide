@@ -523,10 +523,12 @@ private:
     void ensure_default_stack();
     /// Where content sent to ``stack`` goes, by ``land``.
     [[nodiscard]] static StackSide landing_side(const Stack& stack, Land land) noexcept;
-    /// After content landed on ``side`` of ``stack``: the stack has the
-    /// focus, and its video or audio waits in a Preview. Library content
-    /// live on a stack drops its row.
-    void after_send_to(Stack& stack, StackSide side, bool from_library);
+    /// Send library content of ``item_type`` to ``stack_id`` when given, else
+    /// where ``resolve_target_stack`` says; the focused stack if that names
+    /// none. ``load`` puts it in the runtime it goes to. The stack has the
+    /// focus then: cued, its video or audio waits; live, it drops its row.
+    template <class Load>
+    Slot send_library(std::string_view item_type, std::string stack_id, Land land, Load load);
     /// Content has just loaded in ``preview``: cued, nothing starts by
     /// landing there. Every way into a Preview comes through here.
     static void arrive_cued(StackRuntime& preview);
@@ -546,9 +548,6 @@ private:
     void refocus_if_emptied(const Stack& stack);
     [[nodiscard]] const model::OutputConfig* find_output(std::string_view output_id) const;
     [[nodiscard]] Stack& stack_or_focused(std::string_view stack_id);
-    /// Where library content of ``item_type`` goes: ``stack_id`` when given,
-    /// else ``resolve_target_stack``; the focused stack if that names none.
-    [[nodiscard]] Stack& library_target(std::string_view item_type, std::string stack_id);
     /// Land rundown row ``index`` (in range) on ``stack``: select_service_item
     /// and send_service_item_to.
     std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land);
