@@ -208,9 +208,6 @@ LibraryTab {
         // A search that finds nothing leaves the list empty, with no note.
         emptyText: root.search.trim().length > 0 ? "" : qsTr("No live sources found")
         emptyHint: root.unavailable
-        ListInsertGuard {
-            view: list
-        }
 
         delegate: Rectangle {
             id: row
