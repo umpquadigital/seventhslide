@@ -22,6 +22,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
 
@@ -68,12 +69,7 @@ try {
     in.song = *song;
     in.ccli_licence_number = open_library_.settings().ccli_licence_number;
     scene::FreeformConvertOptions opts;
-    // The tokens go out whatever the toggle says - a title design may use
-    // ``{song-title}`` or ``{authors}`` for its own reasons. The toggle only
-    // decides whether the notice elements paint.
-    opts.copyright_vars =
-        scene::copyright_token_values(*song, open_library_.settings().ccli_licence_number);
-    opts.song_copyright = song->show_copyright;
+    opts.values = layout::song_template_vars(*song, in.ccli_licence_number);
     return save_built(std::move(in), std::move(opts), name, song->title);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
@@ -105,7 +101,7 @@ try {
     in.bible.chapter = live->chapter;
     in.bible.verses = live->verses;
     scene::FreeformConvertOptions opts;
-    opts.bible_ref_vars = scene::bible_ref_token_values(*live);
+    opts.values = scene::bible_ref_token_values(*live);
     return save_built(std::move(in), std::move(opts), name, live->ref);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};

@@ -115,12 +115,9 @@ std::optional<freeform::Document> freeform_from_service_item(const model::Servic
     if (!stack.has_build()) {
         return std::nullopt;
     }
-    const auto& extras = stack.scene_extras();
     scene::FreeformConvertOptions opts;
     opts.name = item.title().empty() ? "Untitled" : item.title();
-    opts.copyright_vars = extras.copyright_vars;
-    opts.song_copyright = extras.song_copyright;
-    opts.bible_ref_vars = extras.bible_ref_vars;
+    opts.values = stack.scene_extras().values;
     return scene::document_from_build(stack.last_build(), ctx.outputs, ctx.measurer, opts);
 }
 

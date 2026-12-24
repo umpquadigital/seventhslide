@@ -20,15 +20,9 @@ namespace seventhslide::scene {
 
 struct FreeformConvertOptions {
     std::string name;
-    /// Copyright overlay tokens for chrome snapshots (theme template applied
-    /// per output). Empty skips copyright objects.
-    std::map<std::string, std::string> copyright_vars;
-    /// The song's "Display copyright on output" toggle. Snapshotting bakes the
-    /// notice into objects, so it is answered here: a Freeform document has no
-    /// live toggle of its own. See ``theme::ShowWhen``.
-    bool song_copyright = false;
-    /// Bible reference overlay tokens (theme template applied per output).
-    std::map<std::string, std::string> bible_ref_vars;
+    /// The song's or passage's values (``SceneExtras::values``). The snapshot
+    /// fills them in: a Freeform document has no song to read them from later.
+    std::map<std::string, std::string> values;
 };
 
 /// Bake ``built`` slides (already wrapped) into objects. Always line-control,

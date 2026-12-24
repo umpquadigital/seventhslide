@@ -9,10 +9,10 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/geom/canvas.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
-#include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -327,8 +327,7 @@ TEST_CASE("the stock song design paints inside every output canvas", "[theme][ca
             built.outputs[0], seventhslide::scene::SceneMode::Song, canvas.width, canvas.height,
             0, {}, &measurer,
         };
-        req.extras.copyright_vars = seventhslide::scene::copyright_token_values(song, "");
-        req.extras.song_copyright = true;
+        req.extras.values = seventhslide::layout::song_template_vars(song, "");
         const auto frame = seventhslide::scene::build_scene_frame(req);
 
         // The stock design is laid out for the canvas as a resize lays it out.

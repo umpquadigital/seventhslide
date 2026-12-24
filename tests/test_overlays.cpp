@@ -7,11 +7,11 @@
 #include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
-#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -25,7 +25,11 @@ using seventhslide::model::TextSpan;
 using seventhslide::model::plain_text;
 using seventhslide::layout::song_template_vars;
 using seventhslide::layout::build_overlay_scene;
+using seventhslide::layout::substitute_variables;
 using seventhslide::layout::token_key;
+using seventhslide::theme::ElementContext;
+using seventhslide::theme::token_names;
+using seventhslide::theme::value_pool;
 
 namespace {
 
@@ -88,11 +92,11 @@ std::string filled(std::string_view text, const std::map<std::string, std::strin
                          : seventhslide::model::plain_text_lines(scene.boxes[0].lines);
 }
 
-/// The tokens of a song with nothing filled in, and over them ``vars``, a
-/// fixture's, by their keys.
+/// Every token with nothing filled in, and over them ``vars``, a fixture's, by
+/// their keys.
 std::map<std::string, std::string> tokens_with(const json& vars)
 {
-    auto out = song_template_vars({});
+    auto out = value_pool({});
     for (const auto& [name, value] : vars.items()) {
         out[token_key(name)] = value.get<std::string>();
     }
@@ -150,6 +154,9 @@ TEST_CASE("A line's filled tokens match the golden fixture", "[layout][overlay]"
         INFO(c.at("text").get<std::string>());
         REQUIRE(filled(c.at("text").get<std::string>(), tokens_with(c.at("song_vars")))
                 == c.at("out").get<std::string>());
+        REQUIRE(substitute_variables(c.at("text").get<std::string>(),
+                                     tokens_with(c.at("song_vars")))
+                == c.at("out").get<std::string>());
     }
 }
 
@@ -171,7 +178,7 @@ TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
                       {"The United Methodist Hymnal", "378", "New Britain"},
                       {"Seventh-day Adventist Hymnal", "999", "Wrong"},
                       {{}, {}, "Tune alone"}};
-    const auto values = song_template_vars(song);
+    const auto values = value_pool(song_template_vars(song));
     CHECK(values.at("songbooks")
           == "Seventh-day Adventist Hymnal #108, The United Methodist Hymnal #378, "
              "Seventh-day Adventist Hymnal #999");
@@ -190,7 +197,7 @@ TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
 
     // In no songbook: {songbooks} is there, empty, so its line can go too.
     song.songbooks.clear();
-    const auto none = song_template_vars(song);
+    const auto none = value_pool(song_template_vars(song));
     CHECK(none.at("songbooks").empty());
     CHECK(filled("In {-songbooks}\n{song-title}", none) == "Amazing Grace");
 }
@@ -203,7 +210,7 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
     song.key = "C";
     song.transpose = 3;
     song.capo = 1;
-    const auto values = song_template_vars(song);
+    const auto values = value_pool(song_template_vars(song));
     CHECK(values.at("key") == "E♭");
     CHECK(values.at("written-key") == "C");
     CHECK(values.at("capo") == "1");
@@ -213,7 +220,7 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
     // No capo: empty, so a line that asks for it goes.
     song.capo = 0;
     song.transpose = 0;
-    const auto plain = song_template_vars(song);
+    const auto plain = value_pool(song_template_vars(song));
     CHECK(plain.at("key") == "C");
     CHECK(plain.at("capo").empty());
     CHECK(filled("{song-title}\nCapo {-capo}", plain) == "It Is Well");
@@ -245,7 +252,7 @@ TEST_CASE("A key filled into a title keeps its case", "[layout][overlay][case]")
 TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][overlay]")
 {
     const auto names =
-        seventhslide::layout::template_token_names({"Hymnal", "Odd {book}", "Psalter"});
+        token_names(ElementContext::Song, {"Hymnal", "Odd {book}", "Psalter"});
     const std::vector<std::string> expected{
         "song-title",
         "songbooks",
@@ -272,8 +279,7 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "alert-message",
     };
     CHECK(names == expected);
-    CHECK(seventhslide::layout::template_token_names({}).size()
-          == std::size(seventhslide::layout::k_template_variables) + 1);
+    CHECK(token_names(ElementContext::Titles, {"Hymnal", "Psalter"}) == expected);
 }
 
 TEST_CASE("The stage message takes its token's place as plain text", "[layout][overlay][message]")
@@ -313,6 +319,41 @@ TEST_CASE("The stage message takes its token's place as plain text", "[layout][o
     CHECK(box.lines[0][0].style.italic);
 }
 
+TEST_CASE("A picker lists the tokens a design's own items fill", "[layout][overlay]")
+{
+    const std::vector<std::string> expected{
+        "reference",
+        "book",
+        "chapter",
+        "verses",
+        "verse-start",
+        "verse-end",
+        "version",
+        "current-verse",
+        "current-verse-num",
+        "current-verse-type",
+        "current-verse-type-s",
+        "next-verse",
+        "next-verse-num",
+        "next-verse-type",
+        "next-verse-type-s",
+        "alert-message",
+    };
+    CHECK(token_names(ElementContext::Bible, {"Hymnal"}) == expected);
+    CHECK(token_names(ElementContext::Video, {"Hymnal"}) == std::vector<std::string>{"alert-message"});
+    // One not listed is known all the same: it fills with nothing, where a
+    // token of no value at all stays as written.
+    const auto pool = value_pool({});
+    CHECK(substitute_variables("{ref}{shows-copyright}{no-such}", pool) == "{no-such}");
+}
+
+TEST_CASE("A blank first line keeps its place", "[layout][overlay]")
+{
+    CHECK(substitute_variables("\n{song-title}", {{"song-title", "Hymn"}}) == "\nHymn");
+    CHECK(substitute_variables("{-key}\n{song-title}", {{"key", ""}, {"song-title", "Hymn"}})
+          == "Hymn");
+}
+
 TEST_CASE("A title design's scene matches the golden fixture", "[layout][overlay]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
@@ -333,7 +374,7 @@ TEST_CASE("empty overlay when tokens missing", "[layout][overlay]")
     for (const auto& b : c.at("boxes")) {
         boxes.push_back(box_from_json(b));
     }
-    const auto scene = build_overlay_scene(boxes, song_template_vars({}));
+    const auto scene = build_overlay_scene(boxes, value_pool({}));
     require_scene_eq(scene, c.at("scene"));
     REQUIRE(scene.empty());
 }

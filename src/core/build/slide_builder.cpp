@@ -8,6 +8,7 @@
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
+#include "seventhslide/theme/show_values.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 #include "seventhslide/util/find.hpp"
@@ -154,11 +155,9 @@ struct ThemeOrderSegment {
     if (boxes.empty()) {
         return {};
     }
-    // The section tokens first: ``merge`` keeps what is there, and the song's
-    // map has them empty.
-    auto vars = parse::section_token_values(title, next);
-    vars.merge(layout::song_template_vars(song, ccli_licence));
-    return layout::build_overlay_scene(boxes, vars);
+    auto vars = layout::song_template_vars(song, ccli_licence);
+    vars.merge(parse::section_token_values(title, next));
+    return layout::build_overlay_scene(boxes, theme::value_pool(vars));
 }
 
 /// The section title slide ``group`` of ``layout`` shows, or -1.

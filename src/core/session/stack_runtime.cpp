@@ -3,6 +3,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/library.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
@@ -112,7 +113,6 @@ StackRuntime::ReplacedPage StackRuntime::reset_live_blobs()
     web_tab_ = 0;
     scene_extras_.web = std::nullopt;
     scene_extras_.live = std::nullopt;
-    scene_extras_.bible_ref_vars.clear();
     return replaced;
 }
 
@@ -404,7 +404,6 @@ void StackRuntime::play_bible(model::BiblePassage bible, const StackBuildContext
     if (!bible_.theme_map.is_object()) {
         bible_.theme_map = nlohmann::json::object();
     }
-    scene_extras_.bible_ref_vars = scene::bible_ref_token_values(bible_);
     rebuild(ctx);
 }
 
@@ -508,7 +507,6 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
         return;
     case model::ContentKind::Bible:
         bible_ = model::BiblePassage::from_json(item.data);
-        scene_extras_.bible_ref_vars = scene::bible_ref_token_values(bible_);
         return;
     case model::ContentKind::Freeform: {
         auto row = freeform_row(item);
@@ -570,7 +568,7 @@ void StackRuntime::build(const StackBuildContext& ctx, bool keep_position)
         // The same place, as built: nothing plays again for a rebuild.
         player_.restore(cursor, steps);
     }
-    sync_copyright_base(ctx);
+    sync_values(ctx);
 }
 
 theme::ThemeSelection StackRuntime::theme_selection(const StackBuildContext& ctx) const
@@ -619,21 +617,16 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
     return in;
 }
 
-void StackRuntime::sync_copyright_base(const StackBuildContext& ctx)
+void StackRuntime::sync_values(const StackBuildContext& ctx)
 {
-    if (scene_mode_for_frames() != scene::SceneMode::Song) {
-        scene_extras_.copyright_vars.clear();
-        scene_extras_.song_copyright = false;
-        return;
+    const auto mode = scene_mode_for_frames();
+    if (mode == scene::SceneMode::Song) {
+        scene_extras_.values = layout::song_template_vars(song_, ctx.ccli_licence_number);
+    } else if (mode == scene::SceneMode::Bible) {
+        scene_extras_.values = scene::bible_ref_token_values(bible_);
+    } else {
+        scene_extras_.values.clear();
     }
-    // The song's tokens are published whatever the copyright toggle says: they
-    // are the whole built-in set (``song-title``, ``key``, ``songbooks``...), and a
-    // title design is entitled to use them without opting into a copyright
-    // notice. The toggle only decides whether the elements that declare
-    // themselves part of the notice paint - see ``theme::ShowWhen``.
-    scene_extras_.song_copyright = song_.show_copyright;
-    scene_extras_.copyright_vars =
-        scene::copyright_token_values(song_, ctx.ccli_licence_number);
 }
 
 bool StackRuntime::bible_mode_active() const noexcept

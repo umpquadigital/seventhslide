@@ -534,12 +534,11 @@ public:
     Q_INVOKABLE [[nodiscard]] static QVariantList verseTokens();
     /// How many places use ``{name}`` or ``{-name}``.
     Q_INVOKABLE int usage(const QString& name) const;
-    /// A text theme's tokens: what is filled in as it plays (``song-title``,
-    /// ``authors``, ``alert-message``, ...), which the Fields window lists in place
-    /// of fields, with each of ``songbooks``' own (``tune:Hymnal``; see
-    /// ``layout::template_token_names``). Empty for a Freeform item, whose
-    /// fields are its own.
-    Q_INVOKABLE QStringList tokenNames(const QStringList& songbooks = {}) const;
+    /// The tokens a service fills in where a text theme is designed in
+    /// ``context`` (``theme::token_names``), which the Fields window lists in
+    /// place of fields. Empty for a Freeform item, whose fields are its own.
+    Q_INVOKABLE QStringList tokenNames(const QString& context,
+                                       const QStringList& songbooks) const;
 
     [[nodiscard]] FreeformFieldListModel* list() noexcept { return &list_; }
 

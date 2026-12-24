@@ -353,9 +353,8 @@ json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
                                {"out-stage", {{"song", {{"theme", "t-big"}}}}}}}}}}})}};
 
     seventhslide::scene::SceneExtras extras;
-    extras.copyright_vars =
+    extras.values =
         seventhslide::layout::song_template_vars(in.song, in.ccli_licence_number);
-    extras.song_copyright = true;
     return build_json(in, extras);
 }
 
@@ -375,7 +374,7 @@ json passage_case(const std::vector<OutputConfig>& outs)
             "And I will dwell in the house of the Lord\nForever."},
     };
     seventhslide::scene::SceneExtras extras;
-    extras.bible_ref_vars = {{"reference", "Psalm 23:1-6"}, {"version", "NKJV"}};
+    extras.values = {{"reference", "Psalm 23:1-6"}, {"version", "NKJV"}};
     return build_json(in, extras);
 }
 

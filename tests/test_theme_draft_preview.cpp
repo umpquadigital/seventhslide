@@ -772,6 +772,19 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     CHECK(media_at < over_at);
 }
 
+TEST_CASE("On the designer stage tokens show as written", "[theme][draft_preview]")
+{
+    auto text = th::title_text_element();
+    text.object.id = "te_tokens";
+    text.object.text = "{song-title}\n{-tune:Hymnal}";
+    const auto style = designed({{"font_size", 36}}, {{ElementContext::Song, text}});
+    CHECK(element_text(draft_frame(style, "song", 1920, 1080, "preview", nullptr, true),
+                       "te_tokens")
+          == "{song-title}\n{-tune:Hymnal}");
+    // A card fills them from the sample, which is in no songbook.
+    CHECK(element_text(draft_frame(style, "song"), "te_tokens") == "We Have This Hope");
+}
+
 TEST_CASE("On the designer stage a picture not chosen yet stands in at its place",
           "[theme][draft_preview]")
 {

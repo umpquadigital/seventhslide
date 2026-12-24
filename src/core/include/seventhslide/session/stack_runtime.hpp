@@ -273,7 +273,8 @@ public:
 
 private:
     [[nodiscard]] bool step_image(int delta);
-    void sync_copyright_base(const StackBuildContext& ctx);
+    /// What the item playing has for its theme's tokens, into ``scene_extras_``.
+    void sync_values(const StackBuildContext& ctx);
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;

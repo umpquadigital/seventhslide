@@ -17,35 +17,8 @@
 
 namespace seventhslide::layout {
 
-/// Built-in template token names. ``songbooks`` lists every book a song is
-/// in, with its number there ("Hymnal #45, Psalter #12"). ``key`` is the key
-/// the song is played in (``playing_key_text``), ``written-key`` the one its
-/// chords are written in, and ``capo`` the capo's fret, empty for none. The
-/// last eight are the section tokens (``parse::k_section_tokens``), filled for
-/// each slide.
-inline constexpr std::string_view k_template_variables[] = {
-    "song-title",
-    "songbooks",
-    "authors",
-    "key",
-    "written-key",
-    "capo",
-    "meter",
-    "copyright",
-    "ccli-number",
-    "ccli-license",
-    "current-verse",
-    "current-verse-num",
-    "current-verse-type",
-    "current-verse-type-s",
-    "next-verse",
-    "next-verse-num",
-    "next-verse-type",
-    "next-verse-type-s",
-};
-
-/// The stage message's token. Not one of ``k_template_variables``, which read as
-/// empty without a value: this one stays as written until ``fill_message``.
+/// The stage message's token. A token that has no value reads as empty; this
+/// one stays as written until ``fill_message``.
 inline constexpr std::string_view k_message_token = "alert-message";
 
 /// Tokens of one songbook, which the token names after a colon:
@@ -59,14 +32,9 @@ inline constexpr std::string_view k_songbook_variables[] = {
     "tune",
 };
 
-/// Every token a theme can use for a song, in the order a picker lists them:
-/// ``k_template_variables``, with each of ``songbooks`` (book names, as the
-/// library has them) giving its ``k_songbook_variables`` after ``songbooks``,
-/// and ``k_message_token``.
-/// A book whose name holds a brace cannot be named in a token: it is left
-/// out.
-[[nodiscard]] std::vector<std::string> template_token_names(
-    const std::vector<std::string>& songbooks);
+/// ``{token:book}`` as written in a theme: ``token`` (one of
+/// ``k_songbook_variables``) of songbook ``book``.
+[[nodiscard]] std::string songbook_token(std::string_view token, std::string_view book);
 
 /// One run of an overlay row, placed: drawn in the box font with ``style``
 /// on top (see ``span_font_style``).
@@ -193,11 +161,27 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] int clamp_overlay_line_gap(int raw) noexcept;
 [[nodiscard]] double clamp_overlay_letter_spacing(double raw) noexcept;
 
-/// Song -> built-in token map: every one of ``k_template_variables`` (the
-/// section tokens empty), and ``{token:book}`` for each of the song's songbooks
-/// and ``k_songbook_variables``.
-/// ``ccli_licence`` fills ``ccli-license`` (church licence); ``ccli-number`` is
-/// the song's CCLI catalog number. A book named twice gives the first's.
+/**
+ * Fill ``{token}`` / ``{-token}`` placeholders.
+ *
+ * Empty known tokens substitute to nothing by default (literal neighbors stay);
+ * so does a songbook's token for a book ``values`` has not got. A leading
+ * ``-`` inside the braces (``{-songbook-number:Hymnal}``) opts that token
+ * into whole-line hide when its value is empty, for decoration lines that
+ * mean nothing without their value. A token not known stays as written.
+ */
+[[nodiscard]] std::string substitute_variables(
+    std::string_view text,
+    const std::map<std::string, std::string>& values);
+
+/// ``song``'s values by token name, each of its songbooks'
+/// ``k_songbook_variables`` by ``songbook_token``. ``songbooks`` lists every
+/// book it is in, with its number there ("Hymnal #45, Psalter #12"); a book
+/// named twice gives the first's. ``key`` is the key it is played in
+/// (``playing_key_text``), ``written-key`` the one its chords are written in,
+/// and ``capo`` the capo's fret, empty for none. ``ccli_licence`` (the
+/// church's) fills ``ccli-license``; ``ccli-number`` is the song's own.
+/// ``shows-copyright`` is "yes", or empty for a song set not to show it.
 [[nodiscard]] std::map<std::string, std::string> song_template_vars(
     const model::Song& song,
     std::string_view ccli_licence = {});

@@ -16,6 +16,7 @@
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
+#include "seventhslide/theme/show_values.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -806,24 +807,6 @@ void lift_boxes_that_ignore_blank(SceneFrame& frame)
 
 }  // namespace
 
-std::map<std::string, std::string> frame_token_pool(const SceneExtras& extras)
-{
-    std::map<std::string, std::string> pool;
-    for (const auto name : layout::k_template_variables) {
-        pool[layout::token_key(name)] = "";
-    }
-    for (const auto name : k_bible_ref_variables) {
-        pool[layout::token_key(name)] = "";
-    }
-    for (const auto& [k, v] : extras.copyright_vars) {
-        pool[layout::token_key(k)] = v;
-    }
-    for (const auto& [k, v] : extras.bible_ref_vars) {
-        pool[layout::token_key(k)] = v;
-    }
-    return pool;
-}
-
 std::vector<SceneObject> build_theme_element_objects(
     const std::vector<theme::Element>& elements,
     int slide_index,
@@ -896,7 +879,11 @@ std::vector<SceneObject> build_theme_element_objects(
         }
         switch (o.type) {
         case freeform::ObjectType::Text: {
-            auto box = freeform::text_box_from_object(o, tokens);
+            auto filled = o;
+            if (!tokens.empty()) {
+                filled.text = layout::substitute_variables(o.text, tokens);
+            }
+            auto box = freeform::text_box_from_object(filled, {});
             box.id = o.id;
             const bool has_text = std::ranges::any_of(
                 box.lines, [](const auto& ln) { return !model::plain_text(ln).empty(); });
@@ -1253,8 +1240,9 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     }
 
     if (element_ctx) {
+        auto tokens = theme::value_pool(req.extras.values);
         theme::ElementConditions conditions;
-        conditions.song_copyright = req.extras.song_copyright;
+        conditions.song_copyright = !tokens.at("shows-copyright").empty();
         const auto pos = context_slide_pos(rt, frame.slide_index,
                                            req.mode == SceneMode::Song, title_design);
         // Upcoming boxes show the lines (verses) after this slide.
@@ -1287,7 +1275,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
                                        look, numbered.index, numbered.count);
             };
         }
-        auto tokens = frame_token_pool(req.extras);
         if (req.mode == SceneMode::Song || req.mode == SceneMode::Bible) {
             for (auto& [name, value] : slide_section_tokens(
                      rt, req.mode, frame.slide_index, req.line_index)) {

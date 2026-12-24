@@ -9,6 +9,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/freeform/tokens.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
@@ -83,7 +84,7 @@ FreeformConvertOptions hooper_notice()
 {
     const auto extras =
         th::song_extras({.copyright = "Wayne Hooper  © 1962", .show_copyright = true});
-    return {.copyright_vars = extras.copyright_vars, .song_copyright = extras.song_copyright};
+    return {.values = extras.values};
 }
 
 /// The one object on ``slide`` that ``is`` picks.
@@ -442,7 +443,7 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     in.bible.verses = {{16, "For God so loved the world."}};
 
     FreeformConvertOptions opts;
-    opts.bible_ref_vars =
+    opts.values =
         seventhslide::scene::bible_ref_token_values({.ref = "John 3:16", .version = "KJV"});
     const auto doc = saved_from(in, measurer, opts);
     const auto& slide = doc.decks[0].slides[0];
@@ -981,7 +982,7 @@ TEST_CASE("document_from_build keeps a theme text's verse and message tokens liv
     th::add_element(design.song, text);
     th::use_design(in.outputs[0], design);
     FreeformConvertOptions opts;
-    opts.copyright_vars = {{"song-title", "Hymn"}};
+    opts.values = {{"song-title", "Hymn"}};
     const auto doc = saved_from(in, measurer, opts);
     for (const auto& slide : doc.decks[0].slides) {
         std::vector<std::string> texts;

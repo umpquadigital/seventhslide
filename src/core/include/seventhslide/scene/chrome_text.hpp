@@ -35,25 +35,7 @@ inline constexpr std::string_view k_indicator_inactive_color = "#808080";
     const std::vector<IndicatorItem>& items,
     double gap = freeform::k_default_indicator_gap);
 
-/// Built-in Bible reference tokens. ``ref`` is an alias for ``reference``.
-inline constexpr std::string_view k_bible_ref_variables[] = {
-    "book",
-    "chapter",
-    "ref",
-    "reference",
-    "verse-end",
-    "verse-start",
-    "verses",
-    "version",
-};
-
-/// What the copyright notice's tokens say: ``layout::song_template_vars``.
-[[nodiscard]] std::map<std::string, std::string> copyright_token_values(
-    const model::Song& song,
-    std::string_view ccli_licence);
-
-/// Overlay tokens for the Bible reference box. Always contains every
-/// ``k_bible_ref_variables`` key.
+/// ``passage``'s values by token name. ``ref`` is ``reference`` by another name.
 [[nodiscard]] std::map<std::string, std::string> bible_ref_token_values(
     const model::BiblePassage& passage);
 
