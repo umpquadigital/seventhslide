@@ -167,14 +167,11 @@ target_include_directories(seventhslide_render SYSTEM
 
 target_link_libraries(seventhslide_render
     PUBLIC
-        SeventhSlide::core
         # NDI and the other destinations carry their output's sound from the
         # Audio Mixer (OutputAudioSink).
         SeventhSlide::audio
         # SRT destinations stream through it.
         SeventhSlide::stream
-        Qt6::Core
-        Qt6::Gui
         Qt6::Quick
         SeventhSlide::mpv
     PRIVATE
