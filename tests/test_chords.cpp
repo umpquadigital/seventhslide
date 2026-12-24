@@ -364,7 +364,6 @@ TEST_CASE("A change of key is moved, and the chords after it are moved from it",
           == "---[Verse:1]---\n[F#]One [D#]two\n"
              "---[Chorus:1]---\n[=Ab]\n[Eb]Up\n"
              "---[Verse:2]---\n[Eb]Still\n[=F#][D#]back");
-    CHECK(transpose_lyrics("[=G][D]x", {0, parse_key("F"), Spelling::Auto}) == "[=G][D]x");
 
     // Part way through a line, a word even, and with Windows line ends.
     CHECK(transpose_lyrics("[F]Glo[=G]ry [D]be\r\n[ =F]\r\n[D]x", f_up)

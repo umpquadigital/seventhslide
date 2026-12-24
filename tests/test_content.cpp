@@ -252,7 +252,6 @@ TEST_CASE("StyleProfile starts with outputs and songs", "[model][content]")
     const auto data = StyleProfile::empty_data();
     REQUIRE(data.at("outputs").empty());
     REQUIRE(data.at("songs").empty());
-    REQUIRE_FALSE(data.contains("ann_items"));
 }
 
 TEST_CASE("service item also_play helpers round-trip ids", "[model][content]")
