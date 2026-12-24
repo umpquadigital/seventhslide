@@ -41,48 +41,22 @@ def number(expr: str) -> float:
     return float(eval(expr, {"__builtins__": {}}))  # digits and operators only
 
 
-def colour(text: str):
+def colour(text: str, alpha_first: bool = False):
     """(r, g, b, a) of a colour as Style.qml or CSS writes it, a in 0..1;
-    None for something that is not a colour."""
+    None for something that is not a colour. Of eight hex digits the first
+    two are the alpha in QML (``alpha_first``), the last two in CSS."""
     text = text.strip().strip('"')
-    m = re.fullmatch(r'#([0-9a-fA-F]+)', text)
-    if m:
-        h = m.group(1)
-        if len(h) == 3:
-            return tuple(int(c * 2, 16) for c in h) + (1.0,)
-        if len(h) == 6:
-            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (1.0,)
-        return None  # eight digits: alpha's place depends on the caller
-    m = re.fullmatch(r'(?:Qt\.rgba|rgba?)\((.*)\)', text)
-    if m:
-        parts = [p.strip() for p in m.group(1).split(',')]
-        if len(parts) not in (3, 4):
-            return None
-        if text.startswith('Qt.'):
-            r, g, b = (round(number(p) * 255) for p in parts[:3])
-        else:
-            r, g, b = (round(number(p)) for p in parts[:3])
-        a = number(parts[3]) if len(parts) == 4 else 1.0
-        return (r, g, b, a)
-    return None
-
-
-def qml_colour(text: str):
-    """A Style.qml colour; #aarrggbb puts alpha first, as QML reads it."""
-    t = text.strip().strip('"')
-    if re.fullmatch(r'#[0-9a-fA-F]{8}', t):
-        h = t[1:]
-        return (int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16), int(h[0:2], 16) / 255)
-    return colour(t)
-
-
-def css_colour(text: str):
-    """A CSS colour; #rrggbbaa puts alpha last, as CSS reads it."""
-    t = text.strip()
-    if re.fullmatch(r'#[0-9a-fA-F]{8}', t):
-        h = t[1:]
-        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16) / 255)
-    return colour(t)
+    if re.fullmatch(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})', text):
+        digits = text[1:] if len(text) > 4 else "".join(c * 2 for c in text[1:])
+        parts = [int(digits[i:i + 2], 16) for i in range(0, len(digits), 2)]
+        a = parts.pop(0 if alpha_first else 3) / 255 if len(parts) == 4 else 1.0
+        return (*parts, a)
+    m = re.fullmatch(r'(Qt\.rgba|rgba?)\((.*)\)', text)
+    if not m or m.group(2).count(',') not in (2, 3):
+        return None
+    parts = [number(p.strip()) for p in m.group(2).split(',')]
+    scale = 255 if m.group(1) == 'Qt.rgba' else 1
+    return (*(round(p * scale) for p in parts[:3]), parts[3] if len(parts) == 4 else 1.0)
 
 
 def style_tokens() -> dict:
@@ -99,7 +73,7 @@ def style_tokens() -> dict:
         if alias and alias.group(1) in raw and depth < 10:
             out[name] = resolve(alias.group(1), depth + 1)
         elif kind == "color":
-            out[name] = ("color", qml_colour(value))
+            out[name] = ("color", colour(value, alpha_first=True))
         else:
             try:
                 out[name] = ("number", number(value))
@@ -141,7 +115,7 @@ def check() -> list[str]:
             continue
         kind, want = style[key]
         if kind == "color":
-            got = css_colour(value)
+            got = colour(value)
             if got is None:
                 problems.append(f"{where}: {value!r} is not a colour; Style's {key} is one")
             elif not same_colour(got, want):
@@ -161,11 +135,11 @@ def check() -> list[str]:
     page_bg = style["pageBg"][1]
     theme = re.search(r'<meta name="theme-color" content="([^"]+)"',
                       (ROOT / WEB / "index.html").read_text(encoding="utf-8"))
-    if not theme or not same_colour(css_colour(theme.group(1)), page_bg):
+    if not theme or not same_colour(colour(theme.group(1)), page_bg):
         problems.append("index.html: theme-color is not Style's pageBg")
     manifest = json.loads((ROOT / WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
     for key in ("theme_color", "background_color"):
-        if not same_colour(css_colour(manifest.get(key, "")), page_bg):
+        if not same_colour(colour(manifest.get(key, "")), page_bg):
             problems.append(f"manifest.webmanifest: {key} is not Style's pageBg")
     return problems
 
