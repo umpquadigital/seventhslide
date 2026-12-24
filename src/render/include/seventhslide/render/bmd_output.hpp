@@ -68,7 +68,6 @@ public:
     /// device's best 1080p mode. Set before ``start()``; changing it on a live
     /// sink does nothing until the next start.
     void set_mode_key(QString key);
-    [[nodiscard]] QString mode_key() const;
 
     /// The mode this sink resolved to. Valid once the device has been seen,
     /// even before ``start()``.
@@ -99,7 +98,6 @@ public:
     void push(const float* frames, std::size_t count) override;
 
     // ---- For tests ----------------------------------------------------
-    [[nodiscard]] bool alpha_enabled() const noexcept;
     /// The card's keyer is on now: alpha is asked for, the card and its mode
     /// can key, and the keyer turned on.
     [[nodiscard]] bool keying_active() const noexcept;

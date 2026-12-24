@@ -46,7 +46,6 @@ using seventhslide::render::bmd_list_input_devices;
 using seventhslide::render::bmd_missing_message;
 using seventhslide::render::bmd_no_device_message;
 using seventhslide::render::bmd_runtime_available;
-using seventhslide::render::bmd_runtime_path;
 using seventhslide::render::bmd_runtime_refresh;
 using seventhslide::render::bmd_runtime_state;
 using seventhslide::render::bmd_runtime_version;
@@ -171,7 +170,6 @@ void check_unusable(const FakeDriver& fake, BmdDriverState state, const QString&
     CHECK_FALSE(bmd_runtime_available());
     CHECK(bmd_runtime_state() == state);
     CHECK(bmd_runtime_version() == version);
-    CHECK(bmd_runtime_path().endsWith(QStringLiteral("/libDeckLinkAPI.so")));
     const QString reason = bmd_unavailable_message(state, version);
     CHECK(bmd_missing_message() == reason);
     CHECK_FALSE(destination_kind_available(DestinationKind::Bmd));
@@ -202,7 +200,6 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     REQUIRE(bmd_runtime_available());
     CHECK(bmd_runtime_state() == BmdDriverState::Ready);
     CHECK(bmd_runtime_version() == QStringLiteral("16.6.0"));
-    CHECK(bmd_runtime_path() == QString::fromUtf8(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT));
     CHECK(destination_kind_available(DestinationKind::Bmd));
 
     const auto devices = bmd_list_devices();

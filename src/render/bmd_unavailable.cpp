@@ -15,14 +15,8 @@
 #include <QColor>
 
 #include <chrono>
-#include <utility>
 
 namespace seventhslide::render {
-
-QString bmd_sdk_version()
-{
-    return {};
-}
 
 BmdDriverState bmd_runtime_state()
 {
@@ -39,11 +33,6 @@ QString bmd_runtime_version()
     return {};
 }
 
-QString bmd_runtime_path()
-{
-    return {};
-}
-
 void bmd_runtime_refresh() {}
 
 QString bmd_missing_message()
@@ -51,13 +40,6 @@ QString bmd_missing_message()
     return QStringLiteral(
         "Blackmagic devices are not supported on this system yet: SeventhSlide uses "
         "Desktop Video's devices on Linux and macOS only so far.");
-}
-
-QString bmd_no_device_message()
-{
-    return QStringLiteral(
-        "No Blackmagic output device found. Connect a DeckLink or UltraStudio device, "
-        "then reopen this dialog.");
 }
 
 std::vector<BmdDeviceInfo> bmd_list_devices()
@@ -107,10 +89,7 @@ BmdReceiver::Stats BmdReceiver::stats() const
     return {};
 }
 
-struct BmdSink::Impl {
-    QString mode_key;
-    bool alpha = false;
-};
+struct BmdSink::Impl {};
 
 BmdSink::BmdSink(QObject* parent) : OffscreenSink(parent), d_(std::make_unique<Impl>()) {}
 
@@ -121,26 +100,12 @@ BmdSink::~BmdSink()
 
 void BmdSink::set_mode_key(QString key)
 {
-    d_->mode_key = std::move(key);
-}
-
-QString BmdSink::mode_key() const
-{
-    return d_->mode_key;
+    Q_UNUSED(key);
 }
 
 void BmdSink::set_alpha_enabled(bool on)
 {
-    if (d_->alpha == on) {
-        return;
-    }
-    d_->alpha = on;
-    mark_dirty();
-}
-
-bool BmdSink::alpha_enabled() const noexcept
-{
-    return d_->alpha;
+    Q_UNUSED(on);
 }
 
 void BmdSink::set_external_key(bool on)
@@ -165,9 +130,9 @@ OffscreenSink::Status BmdSink::status() const
 
 void BmdSink::set_audio(audio::Mixer* mixer, std::string output_id, bool on)
 {
-    // Kept, so the output's settings read back; never joined, as no card
-    // takes the sound.
-    link_.set(mixer, std::move(output_id), on);
+    Q_UNUSED(mixer);
+    Q_UNUSED(output_id);
+    Q_UNUSED(on);
 }
 
 void BmdSink::push(const float* frames, std::size_t count)
@@ -204,7 +169,7 @@ QSize BmdSink::negotiate_size(QSize want) const
 
 QColor BmdSink::letterbox_color() const
 {
-    return d_->alpha ? QColor(Qt::transparent) : QColor(Qt::black);
+    return OffscreenSink::letterbox_color();
 }
 
 std::chrono::nanoseconds BmdSink::tick_interval() const
