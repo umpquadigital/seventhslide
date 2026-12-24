@@ -161,12 +161,6 @@ using ConvertChoice = std::variant<VideoConvert, AudioConvert, ImageConvert>;
                                                              bool exact,
                                                              bool even) noexcept;
 
-/// Whether ``format`` can hold ``codec``. Auto and Copy always fit (a copy
-/// that does not is ffmpeg's to refuse).
-[[nodiscard]] bool video_codec_fits(VideoFormat format, VideoCodec codec) noexcept;
-[[nodiscard]] bool audio_codec_fits(VideoFormat format, AudioCodec codec) noexcept;
-[[nodiscard]] bool audio_codec_fits(AudioFormat format, AudioCodec codec) noexcept;
-
 /// A codec as JSON names it: "auto", "copy", "h264", "h265", "vp9", "av1",
 /// "prores"; "aac", "mp3", "opus", "vorbis", "flac", "pcm", "alac".
 [[nodiscard]] std::string_view codec_key(VideoCodec codec) noexcept;
@@ -260,14 +254,6 @@ struct NeededEncoder {
                                                            const MediaProbe& source,
                                                            std::string_view ffmpeg_error);
 
-/// Whether ``kind``'s ``format`` key is a sound format (a video converted to
-/// one becomes a sound file).
-[[nodiscard]] bool is_audio_format_key(std::string_view format) noexcept;
-
-/// The ffmpeg muxer that writes ``choice``'s format: given with ``-f``, so
-/// the output's own name (a staging name) does not have to say it.
-[[nodiscard]] std::string_view muxer_of(const ConvertChoice& choice) noexcept;
-
 /// ffmpeg's arguments to read ``source_path`` and write ``dest_path``
 /// (overwriting it: the caller names a staging file, whatever its
 /// extension; the format is given with ``-f``), with its progress on
@@ -284,17 +270,10 @@ struct NeededEncoder {
 /// Nullopt for any other line, and for a time when the duration is unknown.
 [[nodiscard]] std::optional<double> ffmpeg_progress(std::string_view line, double duration_s);
 
-/// What the conversion changed, for the new file's title: "720p" (an
-/// image's "1440 × 1080"), the format when the extension changes, a codec
-/// that is not the format's own ("H.265"), "30 fps", "128 kbps", "mono".
-/// Empty when nothing changed but the encoding.
-[[nodiscard]] std::vector<std::string> convert_tags(const ConvertChoice& choice,
-                                                    const MediaProbe& source,
-                                                    std::string_view source_extension);
-
 /// The new file's title: the source's title with its extension taken off,
-/// the tags in brackets ("converted" when there are none), then the new
-/// extension: ``Sunrise.mp4`` to ``Sunrise (720p, WebM).webm``.
+/// what the conversion changed in brackets ("converted" for nothing but the
+/// encoding), then the new extension: ``Sunrise.mp4`` to
+/// ``Sunrise (720p, WebM).webm``.
 [[nodiscard]] std::string converted_title(std::string_view source_title,
                                           const ConvertChoice& choice,
                                           const MediaProbe& source,
