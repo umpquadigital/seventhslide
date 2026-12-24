@@ -34,6 +34,7 @@
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
@@ -430,7 +431,8 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     auto song_data = song.to_json();
     song_data["stack_id"] = "lyrics";
     const auto song_row = services->add_item(service_id, model::k_item_type_song, song_data);
-    (void)services->add_item(service_id, model::k_item_type_divider, nlohmann::json{{"title", "Sermon"}});
+    (void)services->add_item(service_id, model::k_item_type_divider,
+                             nlohmann::json{{"title", "Sermon"}, {"advance_ms", 12000}, {"play_next", true}});
     model::WebPage page;
     page.name = "Giving";
     page.url = "https://example.org/give";
@@ -536,6 +538,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     REQUIRE(rows.size() == 7);
     CHECK(rows[0].kind() == model::ContentKind::Freeform);
     CHECK(rows[1].kind() == model::ContentKind::Divider);
+    CHECK(model::section_of(rows[1]) == model::Section{.advance_ms = 12000, .play_next = true});
     CHECK(rows[2].kind() == model::ContentKind::Web);
     CHECK(rows[3].kind() == model::ContentKind::Live);
     CHECK(rows[4].kind() == model::ContentKind::Video);

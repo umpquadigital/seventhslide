@@ -18,6 +18,7 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/live_source.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -383,6 +384,7 @@ namespace {
         row.data = model::live_item_data(model::live_source_from_item_data(data));
         return true;
     case model::ContentKind::Divider:
+        model::set_section(row.data, model::section_of(item));
         return true;
     case model::ContentKind::Empty:
         return false;

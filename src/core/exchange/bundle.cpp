@@ -531,6 +531,11 @@ json row_data(model::ContentKind kind, const json& data)
         keep("name", text);
         keep("url", text);
         break;
+    case model::ContentKind::Divider:
+        keep("advance_ms", whole);
+        keep("loop", boolean);
+        keep("play_next", boolean);
+        break;
     default:
         break;
     }

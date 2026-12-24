@@ -34,6 +34,7 @@
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/section.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/session/session.hpp>
@@ -604,6 +605,7 @@ private:
             break;
         case model::ContentKind::Divider:
             data = {{"title", row.title}};
+            model::set_section(data, model::section_of({.item_type = type, .data = row.data}));
             break;
         case model::ContentKind::Empty:
             return std::nullopt;

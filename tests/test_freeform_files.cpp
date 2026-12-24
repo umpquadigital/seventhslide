@@ -207,6 +207,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     auto live = row(ContentKind::Live, "Stream");
     live.data = {{"kind", "stream"}, {"name", "Stream"}, {"url", "srt://host:9000?passphrase=secret"}};
     auto divider = row(ContentKind::Divider, "Sermon");
+    divider.data = {{"advance_ms", 12000}, {"loop", true}, {"play_next", true}};
     r.rows = {song, video, picture, web, live, divider};
 
     std::string refusal;
