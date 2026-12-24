@@ -35,6 +35,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
+using seventhslide::test::item;
 using seventhslide::test::laid_out;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::QmlScene;
@@ -52,14 +53,6 @@ QQuickWindow* show(QmlScene& scene, const char* qml)
     REQUIRE(QTest::qWaitForWindowActive(window));
     laid_out(window);
     return window;
-}
-
-QQuickItem* item(QQuickWindow* window, const char* name)
-{
-    auto* found = window->findChild<QQuickItem*>(QString::fromLatin1(name));
-    INFO(name);
-    REQUIRE(found != nullptr);
-    return found;
 }
 
 /// Whether ``control`` shows the keyboard's outline.
