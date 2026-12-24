@@ -74,7 +74,7 @@ void paint_overlay_scene(QPainter& painter,
 
 [[nodiscard]] bool is_near_black(QRgb px) noexcept
 {
-    return qRed(px) < 8 && qGreen(px) < 8 && qBlue(px) < 8;
+    return seventhslide::test::near_black(px, 7);
 }
 
 /// Pixels with a channel of 8 or more.
@@ -93,21 +93,18 @@ void paint_overlay_scene(QPainter& painter,
     return count_ink(img) > seventhslide::test::count_ink_in(img, QRect(x0, y0, x1 - x0, y1 - y0), 7);
 }
 
-[[nodiscard]] int rightmost_ink_x(const QImage& img)
+/// The smallest rectangle with all the ink in it; null when there is none.
+[[nodiscard]] QRect ink_box(const QImage& img)
 {
-    int right = -1;
+    QRect box;
     for (int y = 0; y < img.height(); ++y) {
-        for (int x = img.width() - 1; x >= 0; --x) {
-            if (x <= right) {
-                break;
-            }
+        for (int x = 0; x < img.width(); ++x) {
             if (!is_near_black(img.pixel(x, y))) {
-                right = x;
-                break;
+                box |= QRect(x, y, 1, 1);
             }
         }
     }
-    return right;
+    return box;
 }
 
 [[nodiscard]] QPointF ink_centroid(const QImage& img)
@@ -483,16 +480,7 @@ TEST_CASE("Title boxes wrap long lines to their width", "[render][title]")
     // Expect ink on more than one vertical band (wrapped rows).
     int ink_rows = 0;
     for (int y = 10; y < 170; ++y) {
-        bool row_ink = false;
-        for (int x = 10; x < 130; ++x) {
-            if (!is_near_black(img.pixel(x, y))) {
-                row_ink = true;
-                break;
-            }
-        }
-        if (row_ink) {
-            ++ink_rows;
-        }
+        ink_rows += any_ink_in(img, 10, y, 130, y + 1) ? 1 : 0;
     }
     REQUIRE(ink_rows > 40);
 }
@@ -948,12 +936,12 @@ TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
         "1:27 He it is, who coming after me is preferred before me, whose sandal strap I am not worthy to loose.");
 
     const QImage full = paint_scaled(content, faces, 1.0, {1800, 120}, QPainter::TextAntialiasing);
-    const int full_right = rightmost_ink_x(full);
+    const int full_right = ink_box(full).right();
     REQUIRE(full_right > 400);
 
     const double preview_scale = 320.0 / 1920.0;
     const QImage preview = paint_scaled(content, faces, preview_scale, {320, 40}, QPainter::TextAntialiasing);
-    const int preview_right = rightmost_ink_x(preview);
+    const int preview_right = ink_box(preview).right();
     REQUIRE(preview_right > 0);
 
     const double preview_design_right = static_cast<double>(preview_right) / preview_scale;
@@ -1146,31 +1134,6 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
     REQUIRE(underlined_ink > plain_ink);
 }
 
-namespace {
-
-/// Every pixel of two images, compared.
-[[nodiscard]] bool same_pixels(const QImage& a, const QImage& b)
-{
-    return a.size() == b.size() && a.convertToFormat(QImage::Format_ARGB32)
-                                       == b.convertToFormat(QImage::Format_ARGB32);
-}
-
-[[nodiscard]] int leftmost_ink_x(const QImage& img)
-{
-    int left = img.width();
-    for (int y = 0; y < img.height(); ++y) {
-        for (int x = 0; x < left; ++x) {
-            if (!is_near_black(img.pixel(x, y))) {
-                left = x;
-                break;
-            }
-        }
-    }
-    return left;
-}
-
-}  // namespace
-
 // A frame is measured once when it is built; paint draws it exactly as it
 // would have measured it itself (a clock or a hand-built frame).
 TEST_CASE("a measured frame paints exactly as paint would measure it", "[render][metrics]")
@@ -1209,11 +1172,9 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
     REQUIRE(overlay.boxes[0].layout->rows.size() > 1);
 
     REQUIRE(count_ink(text_lazy) > 0);
-    REQUIRE(same_pixels(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); }),
-                        text_lazy));
-    REQUIRE(same_pixels(
-        paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); }),
-        overlay_lazy));
+    REQUIRE(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); }) == text_lazy);
+    REQUIRE(paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); })
+            == overlay_lazy);
 }
 
 // Paint takes a measured frame's word for where text goes: it does not measure
@@ -1232,12 +1193,12 @@ TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics
     line.runs = seventhslide::model::parse_inline_markup("Hello");
     text.lines = {line};
     seventhslide::scene::measure_text_content(text, measurer);
-    const int at = leftmost_ink_x(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); }));
-
+    const auto text_left = [&] {
+        return ink_box(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); })).left();
+    };
+    const int at = text_left();
     text.lines[0].metrics->x[0] += 200.0;
-    const int moved =
-        leftmost_ink_x(paint_onto_black([&](QPainter& p) { paint_text_content(p, text, {.faces = faces}); }));
-    REQUIRE(moved - at == 200);
+    REQUIRE(text_left() - at == 200);
 
     seventhslide::layout::OverlayScene overlay;
     seventhslide::layout::OverlayBox box;
@@ -1251,12 +1212,13 @@ TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics
     box.lines.push_back(seventhslide::model::parse_inline_markup("Hello"));
     box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
     overlay.boxes.push_back(box);
-    const int box_at = leftmost_ink_x(
-        paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); }));
+    const auto box_left = [&] {
+        return ink_box(paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); }))
+            .left();
+    };
+    const int box_at = box_left();
     overlay.boxes[0].layout->rows[0].runs[0].x += 150.0;
-    const int box_moved = leftmost_ink_x(
-        paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); }));
-    REQUIRE(box_moved - box_at == 150);
+    REQUIRE(box_left() - box_at == 150);
 }
 
 TEST_CASE("A still's clock shows the time it is given", "[render]")
@@ -1379,8 +1341,8 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
     };
     const QImage cased = overlay_image("[Am]A mighty fortress is our God", TextCase::Upper);
     REQUIRE(count_ink(cased) > 0);
-    CHECK(same_pixels(cased, overlay_image("[Am]A MIGHTY FORTRESS IS OUR GOD", TextCase::None)));
-    CHECK_FALSE(same_pixels(cased, overlay_image("[Am]A mighty fortress is our God", TextCase::None)));
+    CHECK(cased == overlay_image("[Am]A MIGHTY FORTRESS IS OUR GOD", TextCase::None));
+    CHECK(cased != overlay_image("[Am]A mighty fortress is our God", TextCase::None));
 
     // A song's body box.
     const auto body_image = [&](const char* text, TextCase text_case) {
@@ -1394,7 +1356,7 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
     };
     const QImage body = body_image("[Am]A mighty [Dm]fortress", TextCase::Upper);
     REQUIRE(count_ink(body) > 0);
-    CHECK(same_pixels(body, body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::None)));
-    CHECK(same_pixels(body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::Lower),
-                      body_image("[Am]a mighty [Dm]fortress", TextCase::None)));
+    CHECK(body == body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::None));
+    CHECK(body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::Lower)
+          == body_image("[Am]a mighty [Dm]fortress", TextCase::None));
 }
