@@ -32,7 +32,7 @@ void FolderLibrary::rebuild_browser()
     std::erase_if(folders, [&](const model::Folder& f) {
         return !query.matches(std::string_view(f.name));
     });
-    auto entries = folders_.folder_entries(folders, folder_item_counts());
+    auto entries = folders_.folder_entries(folders);
     auto files = file_rows(query);
     entries.reserve(entries.size() + files.rows.size());
     std::ranges::move(files.rows, std::back_inserter(entries));

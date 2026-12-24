@@ -89,7 +89,6 @@ public:
 protected:
     // --- FolderLibrary: pages keyed by id ---
     [[nodiscard]] bool attached() const override { return repo_ != nullptr; }
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;
     /// The folder's pages, found by name or address; then the thumbnails of
     /// those without one are asked for.
     [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;

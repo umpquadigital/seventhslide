@@ -271,7 +271,7 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
         REQUIRE(media.add_folder_item(kind, root, "a.file") > 0);
         REQUIRE(media.add_folder_item(kind, child, "b.file") > 0);
         REQUIRE_THROWS(media.add_folder_item(kind, root, "a.file"));
-        REQUIRE(media.folder_item_counts(kind).at(root) == 1);
+        REQUIRE(media.list_folder_items(kind, root).size() == 1);
 
         // The other kinds see none of it.
         for (const auto other : seventhslide::db::k_media_kinds) {

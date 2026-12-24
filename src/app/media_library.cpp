@@ -22,11 +22,6 @@ bool MediaLibrary::attached() const
     return media_.attached();
 }
 
-std::unordered_map<std::int64_t, int> MediaLibrary::folder_item_counts()
-{
-    return media_.media_repo_->folder_item_counts(kind_);
-}
-
 FolderLibrary::FileRows MediaLibrary::file_rows(const db::SearchQuery& /*query*/)
 {
     return media_.media_file_rows(kind_);

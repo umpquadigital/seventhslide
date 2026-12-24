@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 using seventhslide::db::Database;
@@ -103,8 +102,8 @@ TEMPLATE_TEST_CASE("A library's rows are filed in its folders, and filing leaves
     REQUIRE(repo.move_item(ids[1], inner));
     CHECK_FALSE(repo.move_item(9999, inner));
     REQUIRE(repo.move_item(ids[3], other));
-    CHECK(repo.folder_item_counts()
-          == std::unordered_map<std::int64_t, int>{{outer, 2}, {inner, 1}, {other, 1}});
+    CHECK(names_in<Kind>(repo, inner) == std::vector<std::string>{"Bravo"});
+    CHECK(names_in<Kind>(repo, other) == std::vector<std::string>{"Delta"});
 
     // In the order asked.
     repo.reorder_items(outer, {ids[0], ids[2]});
@@ -123,10 +122,8 @@ TEMPLATE_TEST_CASE("A library's rows are filed in its folders, and filing leaves
     CHECK(gone == expected);
     CHECK_FALSE(repo.folders().get(inner));
     CHECK_FALSE(repo.get_item(ids[1]));
-    CHECK(repo.get_item(ids[3]));
-    CHECK(repo.folder_item_counts() == std::unordered_map<std::int64_t, int>{{other, 1}});
+    CHECK(names_in<Kind>(repo, other) == std::vector<std::string>{"Delta"});
 
     CHECK(repo.remove_item(ids[3]));
     CHECK_FALSE(repo.remove_item(ids[3]));
-    CHECK(repo.folder_item_counts().empty());
 }

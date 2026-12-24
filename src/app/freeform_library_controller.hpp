@@ -127,7 +127,6 @@ signals:
 
 protected:
     // --- FolderLibrary: items keyed by id ---
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;
     /// The folder's items found by name, each with its thumbnail's URL.
     [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
     /// Items and folders with the items in them, their thumbnails and their

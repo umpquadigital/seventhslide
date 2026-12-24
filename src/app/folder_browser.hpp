@@ -22,7 +22,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace seventhslide::app {
@@ -82,11 +81,9 @@ public:
     [[nodiscard]] std::vector<model::Folder> children() const;
 
     /// The browser's leading rows: ".." inside a folder, except while
-    /// searching (it is navigation, not a match), then ``folders`` with their
-    /// item counts from ``counts``.
+    /// searching (it is navigation, not a match), then ``folders``.
     [[nodiscard]] std::vector<MediaBrowserEntry> folder_entries(
-        const std::vector<model::Folder>& folders,
-        const std::unordered_map<std::int64_t, int>& counts) const;
+        const std::vector<model::Folder>& folders) const;
 
 private:
     void show(std::optional<std::int64_t> folder);

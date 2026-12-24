@@ -79,7 +79,6 @@ struct MediaBrowserEntry {
     std::int64_t id = -1;       ///< Folder id (Folder) or item id (File); unused for Parent.
     std::string name;
     std::string filename;       ///< File only.
-    int count = 0;              ///< Folder direct item count.
     std::string thumb_url;      ///< ``image://mediathumb`` thumb for images and videos; empty for sound/folder.
 
     [[nodiscard]] bool operator==(const MediaBrowserEntry&) const = default;
@@ -95,7 +94,6 @@ public:
         IdRole,
         NameRole,
         FilenameRole,
-        CountRole,
         ThumbUrlRole
     };
     Q_ENUM(Roles)
