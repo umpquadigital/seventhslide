@@ -54,6 +54,9 @@ runs:
     # chooses and downloads Qt's archives are each one fixed version (pip
     # takes aqtinstall's own dependencies as it finds them). The top-level
     # CMakeLists.txt names this version too: change both (its error says how).
+    # GitHub also restores a cache whose key only begins with the key asked
+    # for, and the key ends with the modules. So Qt with WebEngine has a prefix
+    # of its own, or the jobs without it could be given it.
     - name: Install Qt 6.8
       uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
       with:
@@ -63,6 +66,7 @@ runs:
         target: desktop
         arch: linux_gcc_64
         modules: >-
-          qthttpserver qtwebsockets qtshadertools
+          qthttpserver qtwebsockets
           ${{ inputs.webengine == 'true' && 'qtwebengine qtwebchannel qtpositioning' || '' }}
         cache: ${{ inputs.qt-cache == 'true' }}
+        cache-key-prefix: ${{ inputs.webengine == 'true' && 'qt-webengine' || 'qt' }}
