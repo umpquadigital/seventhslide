@@ -21,7 +21,6 @@
 #include <QString>
 #include <QVariantList>
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -57,13 +56,14 @@ public:
     };
 
     explicit ToolsController(platform::ToolSearch search, QObject* parent = nullptr);
-    ~ToolsController() override;
 
     /// Look elsewhere (tests). Forgets what was found until the next refresh.
     void set_search(platform::ToolSearch search);
 
     /// Look for every tool again and read its version.
     Q_INVOKABLE void refresh();
+    /// ``refresh`` has run.
+    [[nodiscard]] bool refreshed() const noexcept { return !tools_.empty(); }
     /// ``refresh`` once, if it has not run yet.
     void ensure_refreshed();
 
@@ -78,11 +78,9 @@ public:
     /// version is read beside a conversion, not after it.
     [[nodiscard]] static std::string version_lane(std::string_view name);
     [[nodiscard]] const platform::ToolSearch& search() const noexcept { return search_; }
-    [[nodiscard]] YtdlpUpdater* ytdlp() noexcept { return ytdlp_.get(); }
+    [[nodiscard]] YtdlpUpdater* ytdlp() noexcept { return &ytdlp_; }
 
     // ---- For tests ----------------------------------------------------
-    /// ``refresh`` has run.
-    [[nodiscard]] bool refreshed() const noexcept { return refreshed_; }
     /// The tools the last refresh found.
     [[nodiscard]] const std::vector<Tool>& found() const noexcept { return tools_; }
 
@@ -93,13 +91,13 @@ private:
     void probe(Tool& tool);
 
     platform::ToolSearch search_;
+    /// Every tool, found or not, once ``refresh`` has run; empty before.
     std::vector<Tool> tools_;
     ToolJobs jobs_;
     /// The version probes still out, so a refresh can drop them.
     std::vector<qint64> probes_;
-    bool refreshed_ = false;
     /// Last: it reads the search above.
-    std::unique_ptr<YtdlpUpdater> ytdlp_;
+    YtdlpUpdater ytdlp_{*this};
 };
 
 } // namespace seventhslide::app

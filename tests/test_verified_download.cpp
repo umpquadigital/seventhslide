@@ -6,7 +6,6 @@
 
 #include "file_test_helpers.hpp"
 #include "http_stub.hpp"
-#include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "verified_download.hpp"
@@ -196,9 +195,10 @@ TEST_CASE("A download that gets no answer gives up; one cancelled keeps nothing"
           "[app][verified-download]")
 {
     Fixture f;
-    seventhslide::test::SilentServer server;
+    // A network that takes the request and never answers.
+    seventhslide::test::HttpStub server;
     auto spec = f.spec("tool", std::string(64, '0'));
-    spec.request = QNetworkRequest(server.url().resolved(QUrl(QStringLiteral("tool"))));
+    spec.request = QNetworkRequest(server.url());
     spec.timeout = std::chrono::milliseconds(300);
     VerifiedDownload quiet(f.network, spec);
     CHECK(f.run(quiet).first == Outcome::timed_out);

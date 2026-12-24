@@ -8,7 +8,6 @@
 #include "fake_tool.hpp"
 #include "file_test_helpers.hpp"
 #include "http_stub.hpp"
-#include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
@@ -182,7 +181,7 @@ TEST_CASE("A check that gets no answer gives up, and says so", "[ytdlp][updater]
     f.install(k_build_a);
 
     // A network that takes the request and never answers.
-    seventhslide::test::SilentServer github;
+    seventhslide::test::HttpStub github;
     f.updater.set_release_base(github.url());
     f.updater.set_transfer_timeout(std::chrono::milliseconds(300));
     const auto [ok, message] = f.check();
@@ -306,7 +305,8 @@ TEST_CASE("A download waits for an install or update, never for a check", "[ytdl
 {
     Fixture f;
     f.install(k_build_a);
-    seventhslide::test::SilentServer github;
+    // A network that takes the request and never answers.
+    seventhslide::test::HttpStub github;
     f.updater.set_release_base(github.url());
     f.updater.set_transfer_timeout(std::chrono::milliseconds(500));
 

@@ -49,7 +49,6 @@ qint64 ToolJobs::start(ToolJobSpec spec, Finished on_finished)
 {
     auto entry = std::make_unique<Entry>();
     entry->job.id = next_id_++;
-    entry->job.tool = spec.tool;
     entry->spec = std::move(spec);
     entry->on_finished = std::move(on_finished);
     const qint64 id = entry->job.id;
@@ -80,16 +79,8 @@ void ToolJobs::cancel(qint64 id)
     }
     process.closeWriteChannel();
     process.terminate();
-    entry->kill_timer = new QTimer(this);
-    entry->kill_timer->setSingleShot(true);
-    entry->kill_timer->setInterval(k_grace_ms);
-    connect(entry->kill_timer, &QTimer::timeout, this, [id, this] {
-        if (Entry* e = find(id); e != nullptr && e->process
-            && e->process->state() != QProcess::NotRunning) {
-            e->process->kill();
-        }
-    });
-    entry->kill_timer->start();
+    // Goes with the process, and does nothing to one that has ended.
+    QTimer::singleShot(k_grace_ms, &process, &QProcess::kill);
 }
 
 void ToolJobs::cancel_all()
@@ -119,7 +110,7 @@ std::vector<ToolJob> ToolJobs::jobs() const
 std::optional<ToolJob> ToolJobs::running(std::string_view tool) const
 {
     for (const auto& entry : entries_) {
-        if (entry->job.state == ToolJobState::Running && entry->job.tool == tool) {
+        if (entry->job.state == ToolJobState::Running && entry->spec.tool == tool) {
             return entry->job;
         }
     }
@@ -129,7 +120,7 @@ std::optional<ToolJob> ToolJobs::running(std::string_view tool) const
 bool ToolJobs::has_jobs(std::string_view tool) const
 {
     return std::any_of(entries_.begin(), entries_.end(),
-                       [tool](const auto& entry) { return entry->job.tool == tool; });
+                       [tool](const auto& entry) { return entry->spec.tool == tool; });
 }
 
 void ToolJobs::pump()
@@ -138,7 +129,7 @@ void ToolJobs::pump()
         if (candidate->job.state != ToolJobState::Queued) {
             continue;
         }
-        if (running(candidate->job.tool).has_value()) {
+        if (running(candidate->spec.tool).has_value()) {
             continue;
         }
         launch(*candidate);
@@ -162,28 +153,18 @@ void ToolJobs::launch(Entry& entry)
     env.insert(QStringLiteral("NO_COLOR"), QStringLiteral("1"));
     process.setProcessEnvironment(env);
 
-    const qint64 id = entry.job.id;
-    connect(&process, &QProcess::readyReadStandardOutput, this, [id, this] {
-        if (Entry* e = find(id)) {
-            read(*e, QProcess::StandardOutput);
-        }
-    });
-    connect(&process, &QProcess::readyReadStandardError, this, [id, this] {
-        if (Entry* e = find(id)) {
-            read(*e, QProcess::StandardError);
-        }
-    });
+    // The entry outlives these: before it goes, its process has ended or is
+    // disconnected.
+    connect(&process, &QProcess::readyReadStandardOutput, this,
+            [this, &entry] { read(entry, QProcess::StandardOutput); });
+    connect(&process, &QProcess::readyReadStandardError, this,
+            [this, &entry] { read(entry, QProcess::StandardError); });
     connect(&process, &QProcess::finished, this,
-            [id, this](int exit_code, QProcess::ExitStatus status) {
-                if (Entry* e = find(id)) {
-                    on_finished(*e, exit_code, status);
-                }
+            [this, &entry](int exit_code, QProcess::ExitStatus status) {
+                on_finished(entry, exit_code, status);
             });
-    connect(&process, &QProcess::errorOccurred, this, [id, this](QProcess::ProcessError error) {
-        if (Entry* e = find(id)) {
-            on_error(*e, error);
-        }
-    });
+    connect(&process, &QProcess::errorOccurred, this,
+            [this, &entry](QProcess::ProcessError error) { on_error(entry, error); });
     emit changed();
     process.start(QIODevice::ReadWrite);
 }
@@ -251,13 +232,12 @@ void ToolJobs::on_finished(Entry& entry, int exit_code, QProcess::ExitStatus sta
         on_line(entry, QProcess::StandardError, entry.stderr_partial);
         entry.stderr_partial.clear();
     }
-    entry.job.exit_code = status == QProcess::NormalExit ? exit_code : -1;
     if (entry.cancel_asked) {
         report(entry, ToolJobState::Cancelled);
         return;
     }
     if (status != QProcess::NormalExit || exit_code != 0) {
-        std::string tail = error_tail(entry);
+        std::string tail = util::join(entry.stderr_tail, "\n");
         if (tail.empty()) {
             tail = status != QProcess::NormalExit
                        ? "The program stopped unexpectedly."
@@ -291,11 +271,6 @@ void ToolJobs::report(Entry& entry, ToolJobState state, std::string error)
     }
     entry.job.state = state;
     entry.job.error = std::move(error);
-    if (entry.kill_timer != nullptr) {
-        entry.kill_timer->stop();
-        entry.kill_timer->deleteLater();
-        entry.kill_timer = nullptr;
-    }
     const qint64 id = entry.job.id;
     QMetaObject::invokeMethod(
         this,
@@ -328,18 +303,6 @@ ToolJobs::Entry* ToolJobs::find(qint64 id)
         }
     }
     return nullptr;
-}
-
-std::string ToolJobs::error_tail(const Entry& entry) const
-{
-    std::string out;
-    for (const auto& line : entry.stderr_tail) {
-        if (!out.empty()) {
-            out += '\n';
-        }
-        out += line;
-    }
-    return out;
 }
 
 } // namespace seventhslide::app

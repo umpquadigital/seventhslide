@@ -6,6 +6,7 @@
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/strings.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QCoreApplication>
@@ -35,11 +36,6 @@ constexpr std::int64_t k_max_package_bytes = 4LL * 1024 * 1024 * 1024;
 [[nodiscard]] QString q(const std::string& s)
 {
     return QString::fromStdString(s);
-}
-
-[[nodiscard]] std::string first_line(const std::string& text)
-{
-    return text.substr(0, text.find('\n'));
 }
 
 /// The kind of package ``name`` is, as the helper is told it; empty for none.
@@ -191,7 +187,8 @@ void ServiceInstaller::install(std::function<void(std::string)> done)
             return;
         }
         const auto why = update::read_plain_file(options_.kept / "failed", k_max_text);
-        done(why && !first_line(*why).empty() ? first_line(*why) : "The update could not be installed.");
+        std::string line{why ? util::first_line(*why) : std::string_view{}};
+        done(line.empty() ? "The update could not be installed." : std::move(line));
     });
 }
 
@@ -213,7 +210,7 @@ std::optional<update::Version> ServiceInstaller::went_back_from() const
 std::optional<update::Version> ServiceInstaller::version_in(const fs::path& file) const
 {
     const auto text = update::read_plain_file(file, k_max_text);
-    return text ? update::parse_version(first_line(*text)) : std::nullopt;
+    return text ? update::parse_version(util::first_line(*text)) : std::nullopt;
 }
 
 void ServiceInstaller::start(std::string_view service, std::function<void(bool)> done)

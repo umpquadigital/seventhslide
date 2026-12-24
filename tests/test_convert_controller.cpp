@@ -6,12 +6,11 @@
 
 #include "convert_controller.hpp"
 #include "convert_text.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "rundown_adds.hpp"
-#include "test_qt_app.hpp"
 #include "fake_ffmpeg.hpp"
 #include "fake_tool.hpp"
 #include "real_ffmpeg.hpp"
@@ -43,10 +42,11 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
 using seventhslide::app::ConvertController;
 using seventhslide::app::ConvertText;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::answer_encoders;
+using seventhslide::test::any_staging;
 using seventhslide::test::encoder_listing;
+using seventhslide::test::need_fake_tool;
 using seventhslide::test::wait_for_import;
 
 namespace {
@@ -56,14 +56,6 @@ constexpr const char* k_probe_json = R"({"streams":[
   {"codec_type":"audio","codec_name":"aac"}],
   "format":{"duration":"2.0","size":"1000","bit_rate":"4000"}})";
 
-void write_script(const fs::path& path, const std::string& body)
-{
-    if (!seventhslide::test::fake_tools_runnable()) {
-        SKIP("no sh to run a stand-in tool with");
-    }
-    (void)seventhslide::test::write_fake_tool(path.parent_path(), path.filename().string(), body);
-}
-
 /// A fake ffprobe that prints ``k_probe_json``, and a fake ffmpeg that reports
 /// its progress and writes ``converted`` to its last argument (after
 /// checking it was told the format with -f). ``ffmpeg_body`` replaces the
@@ -72,19 +64,19 @@ seventhslide::platform::ToolSearch fake_tools(
     const fs::path& dir, const std::string& ffmpeg_body = {},
     const std::string& encoders = seventhslide::test::answer_encoders())
 {
-    write_script(dir / "ffprobe", std::string("cat <<'JSON'\n") + k_probe_json + "\nJSON\n");
+    need_fake_tool(dir, "ffprobe", std::string("cat <<'JSON'\n") + k_probe_json + "\nJSON\n");
     // A version check runs it with -version alone, as for the real one: it
     // answers and writes nothing.
-    write_script(dir / "ffmpeg",
-                 std::string("[ \"$1\" = -version ] && { echo 'ffmpeg version 9.9-fake'; exit 0; }\n")
-                     + encoders
-                     + (ffmpeg_body.empty()
-                     ? "told=no; prev=\n"
-                       "for a; do [ \"$prev\" = \"-f\" ] && told=yes; prev=$a; dest=$a; done\n"
-                       "[ $told = yes ] || { echo 'no -f' >&2; exit 2; }\n"
-                       "echo out_time_us=1000000\necho progress=continue\n"
-                       "printf converted > \"$dest\"\necho progress=end\n"
-                     : ffmpeg_body));
+    need_fake_tool(dir, "ffmpeg",
+                   std::string("[ \"$1\" = -version ] && { echo 'ffmpeg version 9.9-fake'; exit 0; }\n")
+                       + encoders
+                       + (ffmpeg_body.empty()
+                       ? "told=no; prev=\n"
+                         "for a; do [ \"$prev\" = \"-f\" ] && told=yes; prev=$a; dest=$a; done\n"
+                         "[ $told = yes ] || { echo 'no -f' >&2; exit 2; }\n"
+                         "echo out_time_us=1000000\necho progress=continue\n"
+                         "printf converted > \"$dest\"\necho progress=end\n"
+                       : ffmpeg_body));
     seventhslide::platform::ToolSearch search;
     search.platform_id = seventhslide::test::tool_platform();
     search.path_env = dir.string();
@@ -92,17 +84,13 @@ seventhslide::platform::ToolSearch fake_tools(
 }
 
 struct Library {
-    /// First: the facade measures text as it is built.
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    seventhslide::test::DiskFacade facade{dir.path};
     std::string clip;
 
     explicit Library(const std::string& ffmpeg_body = {},
                      const std::string& encoders = seventhslide::test::answer_encoders())
     {
-        seventhslide::test::ensure_qt_application();
-        REQUIRE(facade.open_database(dir.path / "library.db"));
         facade.tools()->set_search(fake_tools(dir.path / "bin", ffmpeg_body, encoders));
         const fs::path src = dir.path / "clip.mp4";
         std::ofstream{src} << "source bytes";
@@ -149,16 +137,6 @@ struct Library {
     }
 };
 
-bool any_staging(const std::vector<std::string>& names)
-{
-    for (const auto& n : names) {
-        if (n.starts_with(".import-")) {
-            return true;
-        }
-    }
-    return false;
-}
-
 } // namespace
 
 TEST_CASE("A conversion lands beside its source, titled by what changed", "[app][convert]")
@@ -186,7 +164,7 @@ TEST_CASE("A conversion lands beside its source, titled by what changed", "[app]
     std::string bytes;
     in >> bytes;
     CHECK(bytes == "converted");
-    CHECK_FALSE(any_staging(lib.on_disk()));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK(lib.facade.media()->browser(MediaKind::Video)->rowCount() == 2);
     CHECK_FALSE(lib.facade.convert()->converting());
 }
@@ -225,7 +203,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     const auto& rundown = lib.facade.library_show().session().service_items();
     REQUIRE(rundown.size() == 1);
     CHECK(rundown[0].data["filename"] == made);
-    CHECK_FALSE(any_staging(lib.on_disk()));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }
 
 TEST_CASE("A video made into sound lands in Audio, in the folder given", "[app][convert]")
@@ -326,7 +304,7 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
     CHECK(job.value(QStringLiteral("title")).toString() == QStringLiteral("clip (MKV).mkv"));
     CHECK(job.value(QStringLiteral("progress")).toDouble() == 0.25);
     CHECK(convert.progress() == 0.25);
-    REQUIRE(any_staging(lib.on_disk()));
+    REQUIRE(any_staging(lib.facade, MediaKind::Video));
 
     convert.cancelConversion(job.value(QStringLiteral("id")).toLongLong());
     REQUIRE(QTest::qWaitFor([&] { return done; }, seventhslide::test::k_tool_wait_ms));
@@ -385,7 +363,7 @@ TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][co
     // The same program, with other libraries: read again, the answer before
     // standing until then.
     const fs::path answer = lib.dir.path / "bin" / "answer";
-    write_script(lib.dir.path / "bin" / "ffmpeg", "cat '" + answer.generic_string() + "'\n");
+    need_fake_tool(lib.dir.path / "bin", "ffmpeg", "cat '" + answer.generic_string() + "'\n");
     std::ofstream{answer, std::ios::binary} << encoder_listing({"libwebp"});
     open();
     CHECK(convert.reading_encoders());
@@ -394,17 +372,17 @@ TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][co
     CHECK(convert.missing_encoders() == QStringList{"libwebp"});
 
     // One that answers no more is said to, and one that answers with no list.
-    write_script(lib.dir.path / "bin" / "ffmpeg", "echo 'cannot open libavcodec' >&2\nexit 127\n");
+    need_fake_tool(lib.dir.path / "bin", "ffmpeg", "echo 'cannot open libavcodec' >&2\nexit 127\n");
     open();
     wait();
     CHECK(convert.missing_encoders().isEmpty());
     CHECK(convert.encoders_error()
           == QStringLiteral("ffmpeg could not be asked what it can make: cannot open libavcodec"));
-    write_script(lib.dir.path / "bin" / "ffmpeg", "echo hello\n");
+    need_fake_tool(lib.dir.path / "bin", "ffmpeg", "echo hello\n");
     open();
     wait();
     CHECK(convert.encoders_error() == QStringLiteral("ffmpeg did not say what it can make."));
-    write_script(lib.dir.path / "bin" / "ffmpeg", answer_encoders());
+    need_fake_tool(lib.dir.path / "bin", "ffmpeg", answer_encoders());
     open();
     wait();
     CHECK(convert.encoders_error().isEmpty());
@@ -446,9 +424,9 @@ TEST_CASE("A choice ffmpeg has no encoder for is refused by name, and not run", 
 {
     Library lib;
     const fs::path ran = lib.dir.path / "ran";
-    write_script(lib.dir.path / "bin" / "ffmpeg",
-                 answer_encoders(encoder_listing({"libx264", "libx265", "libsvtav1", "libmp3lame"}))
-                     + "[ \"$1\" = -version ] && exit 0\necho ran > '" + ran.generic_string() + "'\nexit 1\n");
+    need_fake_tool(lib.dir.path / "bin", "ffmpeg",
+                   answer_encoders(encoder_listing({"libx264", "libx265", "libsvtav1", "libmp3lame"}))
+                       + "[ \"$1\" = -version ] && exit 0\necho ran > '" + ran.generic_string() + "'\nexit 1\n");
     const auto error_of = [&](const QVariantMap& choice, bool replace) {
         const auto result = lib.convert(choice, replace);
         CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());

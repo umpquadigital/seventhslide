@@ -11,19 +11,18 @@
 #include "tools_controller.hpp"
 
 #include <QCoreApplication>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <seventhslide/platform/tools.hpp>
 
 #include <charconv>
-#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace fs = std::filesystem;
 using seventhslide::app::ToolJob;
 using seventhslide::app::ToolJobs;
 using seventhslide::app::ToolJobSpec;
@@ -31,19 +30,9 @@ using seventhslide::app::ToolJobState;
 using seventhslide::app::ToolsController;
 using seventhslide::platform::ToolSearch;
 using seventhslide::platform::ToolSource;
+using seventhslide::test::need_fake_tool;
 
 namespace {
-
-/// A tool named as ``path`` says whose body is ``script`` (after
-/// ``#!/bin/sh``): its path, as this system names a program.
-fs::path write_script(const fs::path& path, std::string_view script)
-{
-    if (!seventhslide::test::fake_tools_runnable()) {
-        SKIP("no sh to run a stand-in tool with");
-    }
-    return seventhslide::test::write_fake_tool(path.parent_path(), path.filename().string(),
-                                               script);
-}
 
 /// ``progress=0.25`` lines give their number.
 std::optional<double> parse_progress(std::string_view line)
@@ -88,7 +77,7 @@ struct FakeJob : private seventhslide::test::QtBootstrap {
     explicit FakeJob(std::string_view script)
     {
         spec.tool = "fake";
-        spec.program = write_script(tmp.path / "fake", script);
+        spec.program = need_fake_tool(tmp.path, "fake", script);
     }
 
     qint64 start() { return jobs.start(spec, into(report)); }
@@ -116,7 +105,6 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     CHECK(fake.report.job.id == id);
     CHECK(fake.report.job.state == ToolJobState::Done);
     CHECK(fake.report.job.progress == 1.0);
-    CHECK(fake.report.job.exit_code == 0);
     CHECK(fake.report.job.error.empty());
     CHECK(fake.report.job.output == "progress=0.25\nhello\nprogress=0.5\nprogress=1.0");
     CHECK_FALSE(fake.jobs.busy());
@@ -131,7 +119,6 @@ TEST_CASE("A job that exits with an error reports Failed with the last of its st
     fake.start();
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.state == ToolJobState::Failed);
-    CHECK(fake.report.job.exit_code == 3);
     CHECK(fake.report.job.error == "warming up\nboom: no such codec");
 }
 
@@ -178,6 +165,18 @@ TEST_CASE("Cancelling a running job stops it and reports Cancelled", "[tools][jo
     CHECK_FALSE(fake.jobs.busy());
 }
 
+TEST_CASE("A job that will not stop when asked or terminated is killed", "[tools][jobs]")
+{
+    // Never ends by itself, so only the kill can end the wait below.
+    FakeJob fake("trap '' TERM\necho progress=0.1\nwhile :; do sleep 0.1; done\n");
+    fake.spec.progress = parse_progress;
+    const qint64 id = fake.start();
+    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    fake.jobs.cancel(id);
+    REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
+}
+
 TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools][jobs]")
 {
     // Like ffmpeg: a 'q' on stdin, and it finishes up and exits 0.
@@ -197,8 +196,8 @@ TEST_CASE("Jobs of one tool run one at a time; another tool's runs beside them",
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     // Each waits until a file named after its argument appears.
-    const auto tool = write_script(tmp.path / "fake",
-                                   "while [ ! -e \"$1\" ]; do sleep 0.05; done\n");
+    const auto tool = need_fake_tool(tmp.path, "fake",
+                                     "while [ ! -e \"$1\" ]; do sleep 0.05; done\n");
     ToolJobs jobs;
     Report first;
     Report second;
@@ -246,7 +245,7 @@ TEST_CASE("cancel_all takes the queued jobs too, and each reports Cancelled", "[
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    const auto tool = write_script(tmp.path / "fake", "sleep 30\n");
+    const auto tool = need_fake_tool(tmp.path, "fake", "sleep 30\n");
     ToolJobs jobs;
     Report first;
     Report second;
@@ -266,7 +265,7 @@ TEST_CASE("Destroying the runner kills what is running and reports nothing", "[t
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    const auto tool = write_script(tmp.path / "fake", "sleep 30\n");
+    const auto tool = need_fake_tool(tmp.path, "fake", "sleep 30\n");
     Report report;
     {
         ToolJobs jobs;
@@ -283,10 +282,10 @@ TEST_CASE("The tools controller finds the tools and reads their versions", "[too
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto ffmpeg_path =
-        write_script(tmp.path / "bin" / "ffmpeg",
-                     "echo 'ffmpeg version 9.9-test Copyright (c) the FFmpeg developers'\n"
-                     "echo 'built with gcc'\n");
-    write_script(tmp.path / "bin" / "yt-dlp", "echo 2025.01.15\n");
+        need_fake_tool(tmp.path / "bin", "ffmpeg",
+                       "echo 'ffmpeg version 9.9-test Copyright (c) the FFmpeg developers'\n"
+                       "echo 'built with gcc'\n");
+    need_fake_tool(tmp.path / "bin", "yt-dlp", "echo 2025.01.15\n");
     ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
                       .platform_id = seventhslide::test::tool_platform()};
 
@@ -329,7 +328,7 @@ TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    write_script(tmp.path / "bin" / "yt-dlp", "echo 2025.01.15\n");
+    need_fake_tool(tmp.path / "bin", "yt-dlp", "echo 2025.01.15\n");
     ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
                       .platform_id = seventhslide::test::tool_platform()};
 
@@ -343,11 +342,34 @@ TEST_CASE("Refreshing while versions are read still reads each one", "[tools]")
     CHECK(tools.found()[2].error.empty());
 }
 
+TEST_CASE("A version still being read when the search changes answers for no tool", "[tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    need_fake_tool(tmp.path / "bin", "yt-dlp", "echo 2025.01.15\n");
+    ToolSearch search{.tools_dir = tmp.path / "tools", .path_env = (tmp.path / "bin").string(),
+                      .platform_id = seventhslide::test::tool_platform()};
+
+    ToolsController tools{search};
+    tools.refresh();
+    REQUIRE(tools.probing());
+    tools.set_search(search);
+    // toolsChanged follows each change of the jobs; an answer would add one.
+    const QSignalSpy jobs_changed(&tools.jobs(), &ToolJobs::changed);
+    const QSignalSpy tools_changed(&tools, &ToolsController::toolsChanged);
+    REQUIRE(QTest::qWaitFor([&tools] { return !tools.jobs().busy(); },
+                            seventhslide::test::k_tool_wait_ms));
+    CHECK_FALSE(tools.refreshed());
+    CHECK(tools.found().empty());
+    CHECK(jobs_changed.size() > 0);
+    CHECK(tools_changed.size() == jobs_changed.size());
+}
+
 TEST_CASE("A tool that is there but will not run is found, with its error", "[tools]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    write_script(tmp.path / "bin" / "ffprobe", "echo 'wrong architecture' >&2\nexit 126\n");
+    need_fake_tool(tmp.path / "bin", "ffprobe", "echo 'wrong architecture' >&2\nexit 126\n");
     ToolSearch search;
     search.platform_id = seventhslide::test::tool_platform();
     search.path_env = (tmp.path / "bin").string();
@@ -360,7 +382,7 @@ TEST_CASE("A tool that is there but will not run is found, with its error", "[to
     CHECK(tools.found()[1].error == "wrong architecture");
 
     // Refreshing after the tool is fixed reads it again.
-    write_script(tmp.path / "bin" / "ffprobe", "echo 'ffprobe version 7.0 Copyright'\n");
+    need_fake_tool(tmp.path / "bin", "ffprobe", "echo 'ffprobe version 7.0 Copyright'\n");
     tools.refresh();
     REQUIRE(QTest::qWaitFor([&tools] { return !tools.probing(); }, seventhslide::test::k_tool_wait_ms));
     CHECK(tools.found()[1].version == "7.0");

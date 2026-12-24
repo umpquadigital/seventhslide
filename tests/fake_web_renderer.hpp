@@ -16,6 +16,7 @@
 #include <QQuickWindow>
 #include <QSinglePointEvent>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <vector>
@@ -161,11 +162,8 @@ struct FakeWebRenderers {
     }
     [[nodiscard]] int running() const
     {
-        int n = 0;
-        for (const auto& r : made) {
-            n += r ? 1 : 0;
-        }
-        return n;
+        return static_cast<int>(
+            std::ranges::count_if(made, [](const auto& r) { return !r.isNull(); }));
     }
     [[nodiscard]] FakeWebRenderer* last() const { return made.empty() ? nullptr : made.back().data(); }
 };

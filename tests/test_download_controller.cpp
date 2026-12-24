@@ -5,11 +5,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "download_controller.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "media_controller.hpp"
-#include "test_qt_app.hpp"
+#include "media_import_helpers.hpp"
 #include "fake_tool.hpp"
-#include "silent_server.hpp"
+#include "http_stub.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
@@ -30,8 +30,10 @@
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
 using seventhslide::app::DownloadController;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::any_staging;
+using seventhslide::test::k_tool_wait_ms;
+using seventhslide::test::wait_for_reply;
 
 namespace {
 
@@ -57,23 +59,16 @@ std::string fake_ytdlp(const std::string& body = {})
 }
 
 struct Library {
-    /// First: the facade measures text as it is built.
-    seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
-    SessionFacade facade;
+    seventhslide::test::DiskFacade facade{dir.path};
 
     /// yt-dlp installed as the system's (or, with ``managed``, as the app's
     /// own copy, its releases a folder that is not there, so no test goes
     /// online).
     explicit Library(const std::string& script = fake_ytdlp(), bool managed = false)
     {
-        seventhslide::test::ensure_qt_application();
-        REQUIRE(facade.open_database(dir.path / "library.db"));
-        if (!seventhslide::test::fake_tools_runnable()) {
-            SKIP("no sh to run a stand-in yt-dlp with");
-        }
         const fs::path where = managed ? dir.path / "tools" : dir.path / "bin";
-        (void)seventhslide::test::write_fake_tool(where, "yt-dlp", script);
+        seventhslide::test::need_fake_tool(where, "yt-dlp", script);
         seventhslide::platform::ToolSearch search;
         search.platform_id = seventhslide::test::tool_platform();
         search.path_env = (dir.path / "bin").string();
@@ -86,37 +81,20 @@ struct Library {
 
     QVariantMap lookup(const QString& url)
     {
-        QSignalSpy spy(facade.download(), &DownloadController::lookupFinished);
-        const qint64 id = facade.download()->lookupUrl(url);
-        REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
-        CHECK(spy[0][0].toLongLong() == id);
-        return spy[0][1].toMap();
+        auto& download = *facade.download();
+        return wait_for_reply<QVariantMap>(download, &DownloadController::lookupFinished,
+                                           download.lookupUrl(url), k_tool_wait_ms);
     }
 
     QVariantMap download(const QVariantMap& options, qint64 video_folder = -1,
                          qint64 audio_folder = -1)
     {
-        QSignalSpy spy(facade.download(), &DownloadController::downloadFinished);
-        const qint64 id = facade.download()->downloadUrl(QStringLiteral("https://v.example/abc"),
-                                                         options, QStringLiteral("Sunday"),
-                                                         video_folder, audio_folder);
-        REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
-        CHECK(spy[0][0].toLongLong() == id);
-        return spy[0][1].toMap();
-    }
-
-    [[nodiscard]] bool any_staging(MediaKind kind) const
-    {
-        const fs::path media = facade.media_root() / seventhslide::db::media_subdir(kind);
-        if (!fs::exists(media)) {
-            return false;
-        }
-        for (const auto& e : fs::directory_iterator(media)) {
-            if (e.path().filename().string().starts_with(".import-")) {
-                return true;
-            }
-        }
-        return false;
+        auto& download = *facade.download();
+        const qint64 id =
+            download.downloadUrl(QStringLiteral("https://v.example/abc"), options,
+                                 QStringLiteral("Sunday"), video_folder, audio_folder);
+        return wait_for_reply<QVariantMap>(download, &DownloadController::downloadFinished, id,
+                                           k_tool_wait_ms);
     }
 };
 
@@ -186,7 +164,7 @@ TEST_CASE("A video lands in Videos, in the folder showing, titled as the site ti
     const auto items = media.media_repo()->list_folder_items(MediaKind::Video, folder);
     REQUIRE(items.size() == 1);
     CHECK(items[0].filename == made);
-    CHECK_FALSE(lib.any_staging(MediaKind::Video));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK_FALSE(lib.facade.download()->downloading());
 }
 
@@ -202,7 +180,7 @@ TEST_CASE("Sound alone lands in Audio", "[app][download]")
     REQUIRE(repo.get_file(MediaKind::Audio, made).has_value());
     CHECK(repo.get_file(MediaKind::Audio, made)->title() == "Sunday Highlights.m4a");
     CHECK(repo.list_files(MediaKind::Video).empty());
-    CHECK_FALSE(lib.any_staging(MediaKind::Audio));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Audio));
 }
 
 TEST_CASE("Only files in the download's own folder are taken in", "[app][download]")
@@ -233,7 +211,7 @@ TEST_CASE("A failure says what yt-dlp said, and suggests an update only for the 
         CHECK(result.value(QStringLiteral("errors")).toStringList()
               == QStringList{QStringLiteral("[youtube] abc: Unable to extract uploader id")});
         CHECK_FALSE(result.value(QStringLiteral("updateSuggested")).toBool());
-        CHECK_FALSE(lib.any_staging(MediaKind::Video));
+        CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     }
     {
         Library lib(fake_ytdlp(fail), true);
@@ -268,13 +246,13 @@ TEST_CASE("A download can be stopped, and leaves nothing behind", "[app][downloa
     CHECK(job.value(QStringLiteral("title")).toString() == QStringLiteral("Sunday"));
     CHECK(job.value(QStringLiteral("running")).toBool());
     CHECK(job.value(QStringLiteral("progress")).toDouble() == 0.25);
-    REQUIRE(lib.any_staging(MediaKind::Video));
+    REQUIRE(any_staging(lib.facade, MediaKind::Video));
 
     download.cancelDownload(job.value(QStringLiteral("id")).toLongLong());
     REQUIRE(spy.wait(seventhslide::test::k_tool_wait_ms));
     CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Stopped")});
-    CHECK_FALSE(lib.any_staging(MediaKind::Video));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
     CHECK_FALSE(download.downloading());
 }
 
@@ -282,7 +260,7 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
 {
     Library lib(fake_ytdlp(), true);
     // The app's own copy is being updated, and the update gets no answer.
-    seventhslide::test::SilentServer github;
+    seventhslide::test::HttpStub github;
     lib.facade.tools()->ytdlp()->set_release_base(github.url());
     lib.facade.tools()->ytdlp()->update();
     auto& download = *lib.facade.download();
@@ -301,5 +279,5 @@ TEST_CASE("A download waiting for yt-dlp's update stops at once when stopped", "
     CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
           == QStringList{QStringLiteral("Stopped")});
     CHECK_FALSE(download.downloading());
-    CHECK_FALSE(lib.any_staging(MediaKind::Video));
+    CHECK_FALSE(any_staging(lib.facade, MediaKind::Video));
 }
