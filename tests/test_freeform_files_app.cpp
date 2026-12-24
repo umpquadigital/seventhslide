@@ -444,6 +444,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                               model::playback_item_data("v1.mp4", "Welcome loop", true));
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p1.png", "Bake sale"));
     (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("p2.png", "Picnic"));
+    services->set_service_at(service_id, "2026-11-30T10:00:00");
     // Fades on its output, and on one the library no longer has.
     services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
                                                    {"gone", {{"overlap_ms", 100}}}});
@@ -522,6 +523,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto imported = to.service_repo()->get_service(imported_id);
     REQUIRE(imported);
     CHECK(imported->name == "Sunday 30 November");
+    CHECK(imported->service_at == "2026-11-30T10:00:00");
     // Its fades went with its output, to the output chosen for it here.
     CHECK(imported->audio_fades == nlohmann::json{{"dst-hd", {{"fade_in_ms", 500}}}});
     // Settings and clocks have its timers at once.
@@ -567,6 +569,49 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     REQUIRE(doc->decks.size() == 1);
     CHECK(doc->decks[0].output_id == "dst-hd");
     CHECK(doc->decks[0].canvas == seventhslide::geom::CanvasSize{1280, 720});
+}
+
+TEST_CASE("A package made elsewhere comes in without a date or a file the library does not take",
+          "[freeform-files][app]")
+{
+    namespace ex = seventhslide::exchange;
+    const seventhslide::test::TempDir out;
+    write_file(out.path / "notes.txt", "some notes");
+    ex::BundleSource source;
+    source.outputs = {{"main", "Main", {1920, 1080}}};
+    ex::Rundown rundown;
+    rundown.name = "Sunday";
+    rundown.service_at = "2026-13-40T10:00:00";
+    ex::RundownRow picture;
+    picture.kind = model::ContentKind::Image;
+    picture.title = "Notes";
+    picture.file = "Media/01 notes.txt";
+    rundown.rows = {picture};
+    source.rundown = rundown;
+    REQUIRE(ex::write_bundle(source, out.path / "Sunday.ssfb", {}).ok);
+    const auto file = out.path / "Sunday.zip";
+    REQUIRE(ex::write_package(file, "Sunday.ssfb", out.path / "Sunday.ssfb",
+                              {{"Media/01 notes.txt", out.path / "notes.txt"}}, {})
+                .ok);
+
+    MediaFacade to;
+    auto& import = *to.freeformImport();
+    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
+    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
+    const auto result = wait_for_import(import, import.importRead({}));
+    INFO(result.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    CHECK(result.value(QStringLiteral("notes")).toStringList()
+          == QStringList{QStringLiteral("“01 notes.txt” is not a kind of file the library takes, so it is left out.")});
+    const auto id = result.value(QStringLiteral("serviceId")).toLongLong();
+    // Dated as a new service is.
+    const auto service = to.service_repo()->get_service(id);
+    REQUIRE(service);
+    CHECK(service->service_at == service->created_at);
+    const auto rows = to.service_repo()->list_items(id);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].data["filename"] == "");
 }
 
 TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][app][session]")
