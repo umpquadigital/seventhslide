@@ -4,6 +4,7 @@
 #include "seventhslide/db/record_uids.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <QSqlQuery>
 #include <QStringList>
@@ -716,11 +717,6 @@ bool record_exists(Database& db, std::string_view table, std::string_view key)
 
 namespace {
 
-bool is_hex_digit(char c)
-{
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-}
-
 /// Whether the run at ``at`` in ``text`` is the owner in a Freeform's own
 /// file's URL (``/static/freeform_media/<owner>/<name>``): it says where the
 /// file is kept (``k_sync_files``), not that the owner is used, and a service's
@@ -737,12 +733,12 @@ bool own_media_owner(std::string_view text, std::size_t at)
 void add_uids(std::string_view text, std::set<std::string>& out)
 {
     for (std::size_t at = 0; at < text.size();) {
-        if (!is_hex_digit(text[at])) {
+        if (!util::is_lower_hex_digit(text[at])) {
             ++at;
             continue;
         }
         auto end = at;
-        while (end < text.size() && is_hex_digit(text[end])) {
+        while (end < text.size() && util::is_lower_hex_digit(text[end])) {
             ++end;
         }
         if (end - at == 32 && !own_media_owner(text, at)) {
@@ -856,9 +852,8 @@ std::vector<std::string> files_owned(std::string_view table, std::string_view ke
         const auto prefix = "/static/" + folder + "/";
         const auto part_end = [&text](std::size_t from) {
             while (from < text.size()
-                   && ((text[from] >= 'a' && text[from] <= 'z') || (text[from] >= 'A' && text[from] <= 'Z')
-                       || (text[from] >= '0' && text[from] <= '9') || text[from] == '.'
-                       || text[from] == '_' || text[from] == '-')) {
+                   && (util::is_alnum(text[from]) || text[from] == '.' || text[from] == '_'
+                       || text[from] == '-')) {
                 ++from;
             }
             return from;

@@ -36,6 +36,7 @@
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/model/static_media.hpp"
+#include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
@@ -437,12 +438,8 @@ inline constexpr std::array k_sync_latest_wins = {
 /// (``k_sync_references``).
 [[nodiscard]] constexpr bool points_at(std::string_view table, std::string_view target)
 {
-    for (const auto& r : k_sync_references) {
-        if (r.table == table && r.target == target) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_references,
+                               [&](const SyncReference& r) { return r.table == table && r.target == target; });
 }
 
 /// Whether a record of ``table`` may name another of it (a folder its parent).
@@ -548,48 +545,29 @@ inline constexpr auto k_sync_parts = [] {
 /// Whether ``owner`` has part tables.
 [[nodiscard]] constexpr bool has_parts(std::string_view owner)
 {
-    for (const auto& p : k_sync_parts) {
-        if (p.owner == owner) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::find(k_sync_parts, owner, &SyncPart::owner) != k_sync_parts.end();
 }
 
 /// Whether ``table``'s records are files, each named by its file's name
 /// (``FileIn::Key``).
 [[nodiscard]] constexpr bool is_file_table(std::string_view table)
 {
-    for (const auto& f : k_sync_files) {
-        if (f.table == table && f.in == FileIn::Key) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_files,
+                               [&](const SyncFile& f) { return f.table == table && f.in == FileIn::Key; });
 }
 
 /// Whether ``table``'s records own media files (``k_sync_files``): by their
 /// name, or named in their JSON.
 [[nodiscard]] constexpr bool owns_files(std::string_view table)
 {
-    for (const auto& f : k_sync_files) {
-        if (f.table == table) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::find(k_sync_files, table, &SyncFile::table) != k_sync_files.end();
 }
 
 /// Whether the size limit lets ``table``'s records go whatever files they
 /// own (``SyncFile::never_held``).
 [[nodiscard]] constexpr bool never_held_back(std::string_view table)
 {
-    for (const auto& f : k_sync_files) {
-        if (f.table == table && f.never_held) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_files, [&](const SyncFile& f) { return f.table == table && f.never_held; });
 }
 
 /// The tables whose records name no other: what they hold is a copy, not a
@@ -603,58 +581,39 @@ inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signag
 /// Whether ``table``'s records name others (``db::names_in``).
 [[nodiscard]] constexpr bool names_records(std::string_view table)
 {
-    for (const auto t : k_sync_names_nothing) {
-        if (t == table) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::find(k_sync_names_nothing, table) == k_sync_names_nothing.end();
 }
 
 /// Whether ``table``'s ``column`` may name a media file (``k_sync_file_names``).
 [[nodiscard]] constexpr bool names_files(std::string_view table, std::string_view column)
 {
-    for (const auto& f : k_sync_file_names) {
-        if (f.table == table && f.column == column) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_file_names,
+                               [&](const SyncFileName& f) { return f.table == table && f.column == column; });
 }
 
 /// Whether ``table``'s ``field`` is a list of words (``k_sync_word_lists``).
 [[nodiscard]] constexpr bool is_word_list(std::string_view table, std::string_view field)
 {
-    for (const auto& w : k_sync_word_lists) {
-        if (w.table == table && w.field == field) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_word_lists,
+                               [&](const SyncWordList& w) { return w.table == table && w.field == field; });
 }
 
 /// Whether ``table``'s ``column`` holds JSON (``k_sync_json_columns``), a list
 /// of words included.
 [[nodiscard]] constexpr bool is_json_column(std::string_view table, std::string_view column)
 {
-    for (const auto& j : k_sync_json_columns) {
-        if (j.table == table && j.column == column) {
-            return true;
-        }
-    }
-    return is_word_list(table, column);
+    return is_word_list(table, column)
+           || std::ranges::any_of(k_sync_json_columns, [&](const SyncJsonColumn& j) {
+                  return j.table == table && j.column == column;
+              });
 }
 
 /// Whether ``table``'s ``field``, changed on two computers at once, takes the
 /// later change and makes no copy (``k_sync_latest_wins``).
 [[nodiscard]] constexpr bool latest_wins(std::string_view table, std::string_view field)
 {
-    for (const auto& l : k_sync_latest_wins) {
-        if (l.table == table && l.field == field) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(k_sync_latest_wins,
+                               [&](const SyncLatestWins& l) { return l.table == table && l.field == field; });
 }
 
 /// The field a copy's name goes in, for a table whose records keep both
@@ -682,8 +641,7 @@ inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signag
 /// 32 lower-case hex digits.
 [[nodiscard]] constexpr bool is_uid(std::string_view text)
 {
-    return text.size() == 32
-           && std::ranges::all_of(text, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+    return text.size() == 32 && std::ranges::all_of(text, util::is_lower_hex_digit);
 }
 
 /// The longest key of a record named by text of its own (a setting's key, an
