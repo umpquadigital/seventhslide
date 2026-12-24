@@ -35,9 +35,6 @@ void Author::add_role(AuthorRole role)
 std::string normalize_author_role_type(std::string_view raw)
 {
     const auto key = util::fold_alnum(raw);
-    if (key.empty()) {
-        return {};
-    }
     if (key == "words" || key == "word" || key == "lyrics" || key == "lyricist"
         || key == "text") {
         return std::string(k_author_role_words);

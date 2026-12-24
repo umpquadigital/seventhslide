@@ -13,13 +13,13 @@
 
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
-using seventhslide::model::is_bg_theme_key;
 using seventhslide::model::k_default_theme_priority;
 using seventhslide::model::normalize_theme_priority;
 
 TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
 {
     using seventhslide::model::key_in;
+    using seventhslide::model::k_bg_theme_keys;
     using seventhslide::model::k_bible_theme_keys;
     using seventhslide::model::k_media_theme_keys;
     using seventhslide::model::k_song_theme_keys;
@@ -53,9 +53,9 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     REQUIRE_FALSE(key_in("bible_fluid_verses", k_song_theme_keys));
     REQUIRE_FALSE(key_in("audio", k_media_theme_keys));
     REQUIRE_FALSE(key_in("audio", k_song_theme_keys));
-    REQUIRE(is_bg_theme_key("background_type"));
-    REQUIRE_FALSE(is_bg_theme_key("elements"));
-    REQUIRE_FALSE(is_bg_theme_key("font_family"));
+    REQUIRE(key_in("background_type", k_bg_theme_keys));
+    REQUIRE_FALSE(key_in("elements", k_bg_theme_keys));
+    REQUIRE_FALSE(key_in("font_family", k_bg_theme_keys));
 }
 
 TEST_CASE("the title-slide switch lives on the text theme", "[model][output][title]")

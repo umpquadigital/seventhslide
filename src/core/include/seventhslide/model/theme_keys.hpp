@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -64,7 +63,9 @@ inline constexpr std::string_view k_media_theme_keys[] = {
     "transitions",
 };
 
-/// The theme priority tiers, in their default order. A stored priority is any
+/// The theme priority tiers, in their default order: a slide's theme can be
+/// chosen on the item or song (``content``), on the service, or as the
+/// output's default for the category (``global``). A stored priority is any
 /// permutation of these (see ``normalize_theme_priority``).
 inline constexpr std::string_view k_default_theme_priority[] = {
     "content",
@@ -78,38 +79,6 @@ inline constexpr std::string_view k_default_theme_priority[] = {
 {
     return std::binary_search(keys.begin(), keys.end(), key);
 }
-
-[[nodiscard]] inline bool is_bg_theme_key(std::string_view key) noexcept
-{
-    return key_in(key, k_bg_theme_keys);
-}
-
-/// Where a slide's theme can be chosen: on the item (or song), on the service,
-/// or as the output's default for the category.
-enum class ThemeTier {
-    Content,
-    Service,
-    Global,
-};
-
-/// The tier ``name`` spells, as stored in a theme priority.
-[[nodiscard]] constexpr std::optional<ThemeTier> theme_tier_from_string(
-    std::string_view name) noexcept
-{
-    if (name == "content") {
-        return ThemeTier::Content;
-    }
-    if (name == "service") {
-        return ThemeTier::Service;
-    }
-    if (name == "global") {
-        return ThemeTier::Global;
-    }
-    return std::nullopt;
-}
-static_assert(std::ranges::all_of(k_default_theme_priority, [](std::string_view name) {
-    return theme_tier_from_string(name).has_value();
-}));
 
 /// ``order`` (each tier name trimmed) when it is a permutation of the theme
 /// priority tiers, else the default order.

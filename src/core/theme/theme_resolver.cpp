@@ -18,24 +18,10 @@ ThemeIds resolve_theme_ids(const model::OutputConfig& oc, const ThemeSelection& 
     const auto& service = sel.service_themes.picks(oc.id);
     const auto& content = sel.content_themes.picks(oc.id);
 
-    // normalize_theme_priority gives every tier once, each by a name it reads.
+    // normalize_theme_priority gives content, service and global, each once.
     std::vector<const ThemePicks*> tiers;
     for (const auto& name : model::normalize_theme_priority(sel.theme_priority)) {
-        const auto tier = model::theme_tier_from_string(name);
-        if (!tier) {
-            continue;
-        }
-        switch (*tier) {
-        case model::ThemeTier::Content:
-            tiers.push_back(&content);
-            break;
-        case model::ThemeTier::Service:
-            tiers.push_back(&service);
-            break;
-        case model::ThemeTier::Global:
-            tiers.push_back(&defaults);
-            break;
-        }
+        tiers.push_back(name == "content" ? &content : name == "service" ? &service : &defaults);
     }
     const auto first = [&](const std::optional<ThemeCategory>& category,
                            ThemeField field) -> std::string {

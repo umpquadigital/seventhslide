@@ -12,6 +12,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -53,9 +54,7 @@ inline constexpr int k_max_take_fade_ms = 10000;
 /// Clamp a stored / entered Fade length into its range.
 [[nodiscard]] constexpr int normalize_take_fade_ms(int ms) noexcept
 {
-    return ms < k_min_take_fade_ms ? k_min_take_fade_ms
-         : ms > k_max_take_fade_ms ? k_max_take_fade_ms
-                                   : ms;
+    return std::clamp(ms, k_min_take_fade_ms, k_max_take_fade_ms);
 }
 
 /// Default remote port - also the fallback when a stored value is out of range.

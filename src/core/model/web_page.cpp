@@ -154,13 +154,8 @@ nlohmann::json web_item_data(const WebPage& page)
 WebPage web_page_from_item_data(const nlohmann::json& data)
 {
     WebPage page;
-    if (!data.is_object()) {
-        return page;
-    }
     page.url = json::str_or(data, "url");
-    if (const auto name = data.find("name"); name != data.end() && name->is_string()) {
-        page.name = name->get<std::string>();
-    }
+    page.name = json::str_or(data, "name");
     page.width = json::int_or(data, "width", page.width);
     page.height = json::int_or(data, "height", page.height);
     page.zoom = json::num_or(data, "zoom", page.zoom);

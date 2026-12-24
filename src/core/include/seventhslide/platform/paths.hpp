@@ -20,7 +20,8 @@ inline constexpr std::string_view k_data_dir_env = "SEVENTHSLIDE_DATA_DIR";
 inline constexpr std::string_view k_tools_dirname = "tools";
 
 
-/// Injectable OS face for unit tests. Defaults come from ``PathEnvironment::system()``.
+/// What ``Paths`` asks the system for, all three given: by ``system()`` in the
+/// app, by hand in a unit test.
 struct PathEnvironment {
     /// Look up an environment variable; empty optional means unset.
     std::function<std::optional<std::string>(std::string_view name)> get_env;
