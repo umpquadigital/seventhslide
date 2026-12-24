@@ -296,17 +296,12 @@ target_include_directories(seventhslide_applib
 
 target_link_libraries(seventhslide_applib
     PUBLIC
-        SeventhSlide::core
         SeventhSlide::link
-        SeventhSlide::audio
         SeventhSlide::render
         SeventhSlide::remote
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Qml
+        # By name, though render passes it on: Qt has a QML module's qmldir
+        # depend on QtQuick only when the module's target itself names it.
         Qt6::Quick
-        Qt6::Sql
-        Qt6::Network
         Qt6::Svg
 )
 target_link_libraries(seventhslide_applib PRIVATE seventhslide_warnings)
@@ -437,8 +432,7 @@ else()
     message(WARNING "App icon not found at ${SEVENTHSLIDE_ICON_PNG}")
 endif()
 
-# applib passes on core, render, remote, the Qt modules it is built on, and
-# its headers.
+# applib and ui pass on what they are built on.
 target_link_libraries(seventhslide
     PRIVATE
         SeventhSlide::applib
@@ -448,8 +442,6 @@ target_link_libraries(seventhslide
         seventhslide_uiplugin
         seventhslide_applibplugin
         seventhslide_signageplugin
-        Qt6::QuickLayouts
-        Qt6::QuickDialogs2
 )
 target_link_libraries(seventhslide PRIVATE seventhslide_warnings)
 

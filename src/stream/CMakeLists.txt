@@ -18,7 +18,6 @@ target_include_directories(seventhslide_stream PUBLIC include)
 
 target_link_libraries(seventhslide_stream
     PUBLIC
-        SeventhSlide::core
         SeventhSlide::audio
     PRIVATE
         SeventhSlide::ffmpeg

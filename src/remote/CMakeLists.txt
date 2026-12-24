@@ -25,14 +25,7 @@ add_library(SeventhSlide::remote ALIAS seventhslide_remote)
 
 target_include_directories(seventhslide_remote PUBLIC include)
 
-target_link_libraries(seventhslide_remote
-    PUBLIC
-        SeventhSlide::core
-        Qt6::Core
-        Qt6::Network
-        Qt6::HttpServer
-        Qt6::WebSockets
-)
+target_link_libraries(seventhslide_remote PUBLIC SeventhSlide::core Qt6::HttpServer Qt6::WebSockets)
 target_link_libraries(seventhslide_remote PRIVATE seventhslide_warnings)
 
 # The project's own icon file, served at /favicon.ico.

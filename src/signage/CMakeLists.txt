@@ -52,17 +52,7 @@ qt_add_qml_module(seventhslide_signage
 # registration and the tests find it by name, as applib's do.
 target_include_directories(seventhslide_signage PUBLIC include "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(seventhslide_signage
-    PUBLIC
-        SeventhSlide::core
-        SeventhSlide::link
-        SeventhSlide::render
-        SeventhSlide::audio
-        SeventhSlide::applib
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Network
-        Qt6::Qml
-        Qt6::Quick
-)
+# Qt6::Quick by name, though applib passes it on: Qt has a QML module's qmldir
+# depend on QtQuick only when the module's target itself names it.
+target_link_libraries(seventhslide_signage PUBLIC SeventhSlide::applib Qt6::Quick)
 target_link_libraries(seventhslide_signage PRIVATE seventhslide_warnings)
