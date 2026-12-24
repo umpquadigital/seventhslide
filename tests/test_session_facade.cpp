@@ -769,16 +769,7 @@ TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]"
 
     const auto sunday = facade.profiles()->activeProfileId();
     REQUIRE(sunday >= 0);
-    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
-
-    qint64 evening = -1;
-    for (const auto& row : facade.profiles()->styleProfiles()) {
-        const auto m = row.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
-            evening = m.value(QStringLiteral("id")).toLongLong();
-        }
-    }
-    REQUIRE(evening >= 0);
+    const auto evening = new_profile(facade, QStringLiteral("Evening"));
 
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
     REQUIRE(facade.profiles()->activeProfileId() == evening);
@@ -889,15 +880,7 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
 
     const auto sunday = facade.profiles()->activeProfileId();
     REQUIRE(sunday >= 0);
-    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
-    qint64 evening = -1;
-    for (const auto& row : facade.profiles()->styleProfiles()) {
-        const auto m = row.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
-            evening = m.value(QStringLiteral("id")).toLongLong();
-        }
-    }
-    REQUIRE(evening >= 0);
+    const auto evening = new_profile(facade, QStringLiteral("Evening"));
 
     // Evening: a default of its own, and the library's song played its own way.
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
@@ -942,15 +925,7 @@ TEST_CASE("Closing a library writes nothing to its style profile, and the next s
     CHECK(facade.song_repo()->get(sid)->theme_map == song.theme_map);
 
     // Left for another, the profile takes the song's theme, and gives it back.
-    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
-    qint64 evening = -1;
-    for (const auto& row : facade.profiles()->styleProfiles()) {
-        const auto m = row.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
-            evening = m.value(QStringLiteral("id")).toLongLong();
-        }
-    }
-    REQUIRE(evening >= 0);
+    const auto evening = new_profile(facade, QStringLiteral("Evening"));
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
     CHECK(stored(sunday)["songs"][std::to_string(sid)]["main"]["song"]["theme"] == "t1");
     CHECK(facade.song_repo()->get(sid)->theme_map != song.theme_map);

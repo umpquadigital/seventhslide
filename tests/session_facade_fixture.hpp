@@ -1,8 +1,9 @@
 #pragma once
 
 // What the SessionFacade tests share: a Main output, a demo song, song theme
-// maps with a TH1 chip, a library Freeform and a document store with no
-// database. Split by controller like the app (test_facade_*.cpp).
+// maps with a TH1 chip, a flat background theme, a style profile, a library
+// Freeform and a document store with no database. Split by controller like
+// the app (test_facade_*.cpp).
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -173,6 +174,21 @@ inline ServiceItem make_song_item(std::string title, std::string lyrics)
         {"theme_map", nlohmann::json::object()},
     };
     return item;
+}
+
+/// Add a style profile and leave the active one active; its id.
+inline qint64 new_profile(SessionFacade& facade, const QString& name)
+{
+    REQUIRE(facade.profiles()->createProfile(name).isEmpty());
+    qint64 id = -1;
+    for (const auto& row : facade.profiles()->styleProfiles()) {
+        const auto profile = row.toMap();
+        if (profile.value(QStringLiteral("name")).toString() == name) {
+            id = profile.value(QStringLiteral("id")).toLongLong();
+        }
+    }
+    REQUIRE(id >= 0);
+    return id;
 }
 
 /// A new background theme of Main's in one flat ``color``; its id.
