@@ -143,10 +143,7 @@ struct RawPeer {
     /// would write.
     void send_text(const std::string& text)
     {
-        const auto n = static_cast<std::uint32_t>(text.size() + 1);
-        const char head[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16), static_cast<char>(n >> 8),
-                             static_cast<char>(n), 0};
-        socket.write(QByteArray(head, sizeof head) + QByteArray::fromStdString(text));
+        socket.write(frame_head(static_cast<std::int64_t>(text.size())) + QByteArray::fromStdString(text));
     }
     void send_bytes(const QByteArray& b) { socket.write(seventhslide::link::encode_bytes(b)); }
     /// The join entry the invite ``code`` makes for this computer, written by
@@ -1273,9 +1270,7 @@ TEST_CASE("What a computer says it has is bounded, and what it says of computers
         // change makes one.
         nlohmann::json keys = nlohmann::json::array();
         for (unsigned n = 0; n < 300; ++n) {
-            char hex[65];
-            std::snprintf(hex, sizeof hex, "%064x", n);
-            keys.push_back(hex);
+            keys.push_back(made_up_fingerprint(n));
         }
         raw.got.clear();
         raw.send({{"type", "have"}, {"library", church.uid}, {"admin_keys", keys}});
@@ -1516,9 +1511,7 @@ TEST_CASE("A computer that keeps sending what is refused is closed", "[link][har
     const auto say_more = [&] {
         nlohmann::json keys = nlohmann::json::array();
         for (int i = 0; i < 200; ++i, ++said) {
-            char hex[65];
-            std::snprintf(hex, sizeof hex, "%064x", said);
-            keys.push_back(hex);
+            keys.push_back(made_up_fingerprint(said));
         }
         raw.send({{"type", "have"}, {"library", church.uid}, {"admin_keys", keys}});
     };
@@ -2893,28 +2886,22 @@ TEST_CASE("No message is longer than a change file sent whole makes one", "[link
                                 {"text", std::string(static_cast<std::size_t>(k_inline_file), '\x01')}};
     CHECK(static_cast<std::int64_t>(seventhslide::link::encode_message(change).size()) - 5 <= k_max_json_frame);
 
-    const auto header = [](std::int64_t payload, char kind) {
-        const auto n = static_cast<std::uint32_t>(payload + 1);
-        const char bytes[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16), static_cast<char>(n >> 8),
-                              static_cast<char>(n), kind};
-        return QByteArray(bytes, sizeof bytes);
-    };
     seventhslide::link::FrameReader reader;
     SECTION("a message as long as one may be is taken")
     {
-        reader.feed(header(k_max_json_frame, 0) + QByteArray(static_cast<qsizetype>(k_max_json_frame), ' '));
+        reader.feed(frame_head(k_max_json_frame) + QByteArray(static_cast<qsizetype>(k_max_json_frame), ' '));
         const auto frame = reader.next();
         REQUIRE(frame);
         CHECK(frame->payload.size() == k_max_json_frame);
     }
     SECTION("one a byte longer is not")
     {
-        reader.feed(header(k_max_json_frame + 1, 0));
+        reader.feed(frame_head(k_max_json_frame + 1));
         CHECK_THROWS_AS(reader.next(), std::runtime_error);
     }
     SECTION("nor a bytes frame longer than a piece")
     {
-        reader.feed(header(k_max_bytes_frame + 1, 1));
+        reader.feed(frame_head(k_max_bytes_frame + 1, 1));
         CHECK_THROWS_AS(reader.next(), std::runtime_error);
     }
 }
@@ -3146,10 +3133,7 @@ TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[l
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         // Only the header of a message longer than one may be before hello.
-        const auto n = static_cast<std::uint32_t>(seventhslide::link::k_max_json_frame_unadmitted + 2);
-        const char header[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16),
-                               static_cast<char>(n >> 8), static_cast<char>(n), 0};
-        raw.socket.write(header, sizeof header);
+        raw.socket.write(frame_head(seventhslide::link::k_max_json_frame_unadmitted + 1));
         REQUIRE(raw.run_until_closed());
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("not a sync message"));
@@ -4012,13 +3996,9 @@ TEST_CASE("Connections that go away, however many, leave the door open", "[link]
 
 TEST_CASE("Those hanging back from many addresses give way to a real computer", "[link][hardening]")
 {
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.1.1"))) {
-        SKIP("Needs the loopback address 127.0.1.1 (on macOS: sudo ifconfig lo0 alias 127.0.1.1 up)");
-    }
     // One address for each share of the places, and one more for after.
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.1.9"))) {
-        SKIP("Needs the loopback address 127.0.1.9 (on macOS: sudo ifconfig lo0 alias 127.0.1.9 up)");
-    }
+    need_loopback("127.0.1.1");
+    need_loopback("127.0.1.9");
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     const auto port = church.port();
@@ -4091,12 +4071,8 @@ TEST_CASE("Connections count as from one address by IPv4 address, or by IPv6 net
 
 TEST_CASE("On a port taking both IPv4 and IPv6, IPv4 addresses each have their share", "[link][hardening]")
 {
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.1.1"))) {
-        SKIP("Needs the loopback address 127.0.1.1 (on macOS: sudo ifconfig lo0 alias 127.0.1.1 up)");
-    }
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.1.2"))) {
-        SKIP("Needs the loopback address 127.0.1.2 (on macOS: sudo ifconfig lo0 alias 127.0.1.2 up)");
-    }
+    need_loopback("127.0.1.1");
+    need_loopback("127.0.1.2");
     QTcpServer probe;
     if (!probe.listen(QHostAddress::Any)) {
         SKIP("This computer takes no IPv6");
@@ -4864,8 +4840,7 @@ TEST_CASE("Change files are checked, stored and read off the connection's thread
 TEST_CASE("What connections from strangers cost the thread the link runs on", "[.scanners]")
 {
     Computer church{"church", "Church PC"};
-    const auto founded = put_online(church);
-    (void)founded;
+    (void)put_online(church);
     const auto port = church.port();
 
     // Clients on threads of their own, as computers elsewhere would be.
@@ -4935,13 +4910,9 @@ TEST_CASE("What connections from strangers cost the thread the link runs on", "[
         }
         tick.stop();
         stop = true;
-        while (std::ranges::any_of(threads, [](const std::thread& t) { return t.joinable(); })) {
-            for (auto& t : threads) {
-                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-                if (t.joinable()) {
-                    t.join();
-                }
-            }
+        for (auto& t : threads) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            t.join();
         }
         std::ranges::sort(gaps);
         const auto at = [&](double share) { return gaps[static_cast<std::size_t>(share * static_cast<double>(gaps.size() - 1))]; };
@@ -5544,6 +5515,64 @@ TEST_CASE("Of two snapshots holding as many change files, each computer fetches 
     CHECK(at_laptop == std::vector<seventhslide::sync::SnapshotName>{{"laptop", 5}});
 }
 
+namespace {
+
+/// A program of one picture, ab12.png.
+seventhslide::signage::EditionContent one_picture()
+{
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "0123456789abcdef0123456789abcdef";
+    seventhslide::model::SignageEntry picture;
+    picture.uid = "fedcba9876543210fedcba9876543210";
+    picture.item_type = "image";
+    picture.data = {{"filename", "ab12.png"}};
+    content.program.entries = {picture};
+    return content;
+}
+
+/// The edition of ``content`` for the signage machine "raw", from ``church``'s
+/// media.
+std::shared_ptr<const seventhslide::signage::Edition> edition_for_raw(
+    const Computer& church, const seventhslide::signage::EditionContent& content)
+{
+    return std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
+        content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+}
+
+/// A Send of ``edition`` to "raw", as the library keeps it: sealed by the
+/// church, with the ``files`` the church has of it as it names them.
+std::shared_ptr<seventhslide::link::SentSend> sent_to_raw(
+    const Computer& church, const std::shared_ptr<const seventhslide::signage::Edition>& edition,
+    std::set<std::string> files = {})
+{
+    auto out = std::make_shared<seventhslide::link::SentSend>();
+    const seventhslide::signage::Send send{seventhslide::signage::new_send_uid(),
+                                           church.uid,
+                                           "raw",
+                                           edition->index.program,
+                                           edition->hash,
+                                           seventhslide::signage::send_time_now(),
+                                           church.me.machine};
+    out->send = seventhslide::signage::unseal_send(seventhslide::signage::seal_send(send, church.me.key));
+    out->edition = edition;
+    out->files = std::move(files);
+    return out;
+}
+
+/// The church's connection from ``raw``, once it is ready.
+seventhslide::link::Peer* ready_side(Computer& church, const RawPeer& raw)
+{
+    seventhslide::link::Peer* peer = nullptr;
+    REQUIRE(wait_until([&] {
+        peer = church_side(church, raw);
+        return peer != nullptr && peer->ready();
+    }));
+    return peer;
+}
+
+}  // namespace
+
 TEST_CASE("A computer serves a signage machine what it offers it alone, and only while it is what it offers",
           "[link][signage]")
 {
@@ -5556,48 +5585,12 @@ TEST_CASE("A computer serves a signage machine what it offers it alone, and only
     RawPeer raw("raw");
     REQUIRE(raw.connect_to(church.port()));
     raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), "Lobby screen");
-    seventhslide::link::Peer* peer = nullptr;
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            for (auto* each : church.link.peers()) {
-                if (each->ready() && each->machine() == "raw") {
-                    peer = each;
-                }
-            }
-            return peer != nullptr;
-        },
-        5000));
+    auto* peer = ready_side(church, raw);
 
-    // A program of one picture, sent it.
-    seventhslide::signage::EditionContent content;
-    content.program = seventhslide::signage::new_program("Lobby", "UTC");
-    content.program.uid = "0123456789abcdef0123456789abcdef";
-    seventhslide::model::SignageEntry picture;
-    picture.uid = "fedcba9876543210fedcba9876543210";
-    picture.item_type = "image";
-    picture.data = {{"filename", "ab12.png"}};
-    content.program.entries = {picture};
-    const auto edition = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
-        content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+    auto content = one_picture();
+    const auto edition = edition_for_raw(church, content);
     REQUIRE(edition->index.files.size() == 1);
-    // As the library keeps it: a Send sealed by the church, with the files
-    // the church has of it as it names them.
-    const auto sent = [&](const std::shared_ptr<const seventhslide::signage::Edition>& e,
-                          std::set<std::string> files) {
-        auto out = std::make_shared<seventhslide::link::SentSend>();
-        const seventhslide::signage::Send send{seventhslide::signage::new_send_uid(),
-                                               church.uid,
-                                               "raw",
-                                               e->index.program,
-                                               e->hash,
-                                               seventhslide::signage::send_time_now(),
-                                               church.me.machine};
-        out->send = seventhslide::signage::unseal_send(seventhslide::signage::seal_send(send, church.me.key));
-        out->edition = e;
-        out->files = std::move(files);
-        return out;
-    };
-    peer->offer_send(church.uid, sent(edition, {"images/ab12.png"}));
+    peer->offer_send(church.uid, sent_to_raw(church, edition, {"images/ab12.png"}));
     REQUIRE(raw.run_until("signage_send"));
     const auto offered = raw.first("signage_send");
     CHECK(seventhslide::signage::unseal_send(offered->value("send", std::string())).send.edition == edition->hash);
@@ -5618,12 +5611,10 @@ TEST_CASE("A computer serves a signage machine what it offers it alone, and only
     CHECK(parts == 1);  // asked twice, sent once
 
     // Another offered in its place: the first is gone.
-    auto next_content = content;
-    next_content.program.name = "Front lobby";
-    const auto next = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
-        next_content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+    content.program.name = "Front lobby";
+    const auto next = edition_for_raw(church, content);
     // The church has the picture no more as the edition names it.
-    peer->offer_send(church.uid, sent(next, {}));
+    peer->offer_send(church.uid, sent_to_raw(church, next));
     raw.send({{"type", "signage_want"}, {"library", church.uid}, {"edition", edition->hash}, {"parts", {part}}});
     REQUIRE(raw.run_until("signage_gone"));
     CHECK(raw.first("signage_gone")->value("edition", std::string()) == edition->hash);
@@ -5648,39 +5639,11 @@ TEST_CASE("An edition's part asked for before a signage machine offers its libra
     RawPeer raw("raw");
     REQUIRE(raw.connect_to(church.port()));
     raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), "Lobby screen");
-    seventhslide::link::Peer* peer = nullptr;
-    REQUIRE(wait_until([&] {
-        for (auto* each : church.link.peers()) {
-            if (each->ready() && each->machine() == "raw") {
-                peer = each;
-            }
-        }
-        return peer != nullptr;
-    }));
+    auto* peer = ready_side(church, raw);
     REQUIRE(raw.run_until("have"));
 
-    // A program of one picture, offered it.
-    seventhslide::signage::EditionContent content;
-    content.program = seventhslide::signage::new_program("Lobby", "UTC");
-    content.program.uid = "0123456789abcdef0123456789abcdef";
-    seventhslide::model::SignageEntry picture;
-    picture.uid = "fedcba9876543210fedcba9876543210";
-    picture.item_type = "image";
-    picture.data = {{"filename", "ab12.png"}};
-    content.program.entries = {picture};
-    const auto edition = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
-        content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
-    auto sent = std::make_shared<seventhslide::link::SentSend>();
-    const seventhslide::signage::Send send{seventhslide::signage::new_send_uid(),
-                                           church.uid,
-                                           "raw",
-                                           edition->index.program,
-                                           edition->hash,
-                                           seventhslide::signage::send_time_now(),
-                                           church.me.machine};
-    sent->send = seventhslide::signage::unseal_send(seventhslide::signage::seal_send(send, church.me.key));
-    sent->edition = edition;
-    peer->offer_send(church.uid, sent);
+    const auto edition = edition_for_raw(church, one_picture());
+    peer->offer_send(church.uid, sent_to_raw(church, edition));
     REQUIRE(raw.run_until("signage_send"));
 
     // A member list entry asked for, waiting to be read; a part of the

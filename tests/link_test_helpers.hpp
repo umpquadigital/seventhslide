@@ -25,6 +25,7 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <QByteArray>
 #include <QHostAddress>
 #include <QtLogging>
 #include <QSqlQuery>
@@ -36,6 +37,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -72,13 +74,33 @@ inline Database new_library()
     return db;
 }
 
-/// Whether this computer can listen at ``address`` on its loopback: Linux
-/// and Windows at any of 127.0.0.0/8, macOS only at the ones added to lo0
-/// (``sudo ifconfig lo0 alias 127.0.0.2 up``; the macOS CI job adds them).
-inline bool loopback_has(const QString& address)
+/// Skip the test unless this computer can listen at ``address`` on its
+/// loopback: Linux and Windows can at any of 127.0.0.0/8, macOS only at the
+/// ones added to lo0 (the macOS CI job adds them).
+inline void need_loopback(const std::string& address)
 {
     QTcpServer probe;
-    return probe.listen(QHostAddress(address));
+    if (!probe.listen(QHostAddress(QString::fromStdString(address)))) {
+        SKIP("Needs the loopback address " + address + " (on macOS: sudo ifconfig lo0 alias " + address + " up)");
+    }
+}
+
+/// The start of a frame of the link's (frames.hpp) that says ``payload``
+/// bytes follow; ``kind`` is 0 for a message and 1 for bytes.
+inline QByteArray frame_head(std::int64_t payload, char kind = 0)
+{
+    const auto n = static_cast<std::uint32_t>(payload + 1);
+    const char head[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16), static_cast<char>(n >> 8),
+                         static_cast<char>(n), kind};
+    return {head, sizeof head};
+}
+
+/// The ``n``th of many keys' fingerprints, none of them a real key's.
+inline std::string made_up_fingerprint(unsigned n)
+{
+    char hex[65];
+    std::snprintf(hex, sizeof hex, "%064x", n);
+    return hex;
 }
 
 /// A computer: its library, store, engine and link, listening on loopback.
