@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <source_location>
 
 namespace seventhslide::test {
 
@@ -37,6 +38,16 @@ inline QObject* qml_object(QObject* parent, const char* type)
         }
     }
     return nullptr;
+}
+
+/// The same, for one that must be there: fails the test when there is none.
+inline QObject* need_qml_object(QObject* parent, const char* type,
+                                std::source_location at = std::source_location::current())
+{
+    QObject* found = qml_object(parent, type);
+    INFO(type << ", asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(found != nullptr);
+    return found;
 }
 
 /// ``object.method(args...)``, as QML calls it.

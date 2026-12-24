@@ -27,6 +27,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
@@ -45,9 +46,7 @@ struct GeneralTab {
         : ui(operator_ui)
     {
         dialog = ui.find_component("OutputEditDialog");
-        REQUIRE(dialog != nullptr);
-        state = qml_object(dialog, "OutputEditState");
-        REQUIRE(state != nullptr);
+        state = need_qml_object(dialog, "OutputEditState");
         panel = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputGeneralPanel"));
         REQUIRE(panel != nullptr);
         open();
@@ -340,8 +339,7 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
     GeneralTab tab(ui);
-    QObject* shell = qml_object(tab.dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
     const auto error = [&] { return tab.state->property("errorText").toString(); };
 
     tab.type_size(0, "9000");
@@ -377,8 +375,7 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
     GeneralTab tab(ui);
-    QObject* shell = qml_object(tab.dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
     const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
     CHECK_FALSE(can_save());
 
@@ -407,8 +404,7 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     GeneralTab tab(ui);
-    QObject* shell = qml_object(tab.dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
     QSignalSpy saves(shell, SIGNAL(accepted()));
     const auto is_open = [&tab] { return tab.state->property("open").toBool(); };
     const auto save_key = [window] { QTest::keySequence(window, QKeySequence(QKeySequence::Save)); };
@@ -460,8 +456,7 @@ TEST_CASE("Each theme library's page in the output window has its own content's 
     REQUIRE(facade.init_libraries(dir.path / "data"));
     OperatorUi ui(facade);
     const GeneralTab tab(ui);
-    QObject* shell = qml_object(tab.dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
 
     std::vector<std::pair<std::string, std::string>> icons;
     for (const auto& page : shell->property("pages").toList()) {

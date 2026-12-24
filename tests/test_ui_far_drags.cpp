@@ -39,7 +39,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
-using seventhslide::test::qml_object;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::row_of;
 using namespace seventhslide::test::ui;
 
@@ -129,7 +129,6 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
     QObject* browser = browser_of(panel, "isImage");
@@ -176,7 +175,6 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     laid_out(qobject_cast<QQuickItem*>(panel)->window());
     QObject* browser = browser_of(panel, "isImage");
@@ -229,7 +227,6 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     REQUIRE(add_song(*rundown, lib.songs[1]));
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
-    REQUIRE(column != nullptr);
     QTest::qWait(50);
     QQuickItem* list = list_view_of(column, rundown->items());
     REQUIRE(list != nullptr);
@@ -303,7 +300,6 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     REQUIRE(show != nullptr);
     QTest::qWait(50);
     QObject* panel = ui.find_component("OutputsPanel");
-    REQUIRE(panel != nullptr);
     QAbstractItemModel* on = show->outputsOn();
     QQuickItem* list = list_view_of(panel, on);
     REQUIRE(list != nullptr);
@@ -349,8 +345,7 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
     const auto [dialog, state] = ui.open_song(id);
     REQUIRE(QMetaObject::invokeMethod(state, "setLyricsMode", Q_ARG(QVariant, QStringLiteral("guided"))));
     QTest::qWait(50);
-    QObject* pane = qml_object(dialog, "SongVerseList");
-    REQUIRE(pane != nullptr);
+    QObject* pane = need_qml_object(dialog, "SongVerseList");
     auto* list = pane->property("list").value<QQuickItem*>();
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == count);

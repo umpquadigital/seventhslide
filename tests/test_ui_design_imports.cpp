@@ -53,6 +53,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 
 namespace {
@@ -89,9 +90,7 @@ SlideEditor open_slide_editor(OperatorUi& ui)
 {
     SlideEditor out;
     out.window = ui.find_component("SlideEditorWindow");
-    REQUIRE(out.window != nullptr);
-    out.state = qml_object(out.window, "SlideEditState");
-    REQUIRE(out.state != nullptr);
+    out.state = need_qml_object(out.window, "SlideEditState");
     return out;
 }
 
@@ -337,7 +336,6 @@ TEST_CASE("The library panel imports media in the background", "[ui][import]")
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     // The Videos tab, as its Import button would.
     REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 3)));
     QObject* videos = panel->property("activeTab").value<QObject*>();
@@ -368,9 +366,7 @@ SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char*
     REQUIRE_FALSE(themes.isEmpty());
     const auto theme_id = themes.front().toMap().value(QStringLiteral("id")).toString();
     QObject* dialog = ui.find_component("OutputEditDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "OutputEditState");
     ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
     REQUIRE(QMetaObject::invokeMethod(state, "enterDesign", Q_ARG(QVariant, theme_id)));
     REQUIRE(facade.slideEdit()->active());
@@ -689,8 +685,7 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(objects->setLocked(true).isEmpty());
     // The Arrange menus act through it.
-    QObject* home = qml_object(editor.window, "RibbonHome");
-    REQUIRE(home != nullptr);
+    QObject* home = need_qml_object(editor.window, "RibbonHome");
 
     REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("align")),
                                       Q_ARG(QVariant, int(CanvasAlignQml::Left))));
@@ -842,8 +837,7 @@ TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arr
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
     // The Arrange menus act through it.
-    QObject* home = qml_object(editor.window, "RibbonHome");
-    REQUIRE(home != nullptr);
+    QObject* home = need_qml_object(editor.window, "RibbonHome");
     auto* objects = edit->objects();
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
 
@@ -961,7 +955,6 @@ TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][f
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SlideEditorWindow");
-    REQUIRE(dialog != nullptr);
     QTest::qWait(50);
     QObject* slides = edit->list();
     REQUIRE(slides != nullptr);
@@ -1004,7 +997,6 @@ TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freefo
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SlideEditorWindow");
-    REQUIRE(dialog != nullptr);
     REQUIRE(edit->openFreeform(freeform));
     REQUIRE(edit->objects()
                 ->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("triangle")}})

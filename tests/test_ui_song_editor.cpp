@@ -48,6 +48,7 @@ using seventhslide::test::click;
 using seventhslide::test::point_in;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
 using seventhslide::test::scrolled_to;
@@ -148,8 +149,7 @@ TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* shell = qml_object(dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(dialog, "WindowShell");
     QTest::qWait(20);
     // The error weighs the edit once it is done.
     const auto error = [&] {
@@ -210,10 +210,8 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* pane = qml_object(dialog, "SongVerseEditor");
-    REQUIRE(pane != nullptr);
-    QObject* bar = qml_object(pane, "AppScrollBar");
-    REQUIRE(bar != nullptr);
+    QObject* pane = need_qml_object(dialog, "SongVerseEditor");
+    QObject* bar = need_qml_object(pane, "AppScrollBar");
     QTest::qWait(50);
 
     const auto select = [&](int verse) {
@@ -319,16 +317,13 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
-    REQUIRE(dialog != nullptr);
     const auto open = [&] {
         REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                           Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
     };
     open();
-    QObject* state = qml_object(dialog, "SongEditState");
-    REQUIRE(state != nullptr);
-    QObject* editor = qml_object(dialog, "SongVerseEditor");
-    REQUIRE(editor != nullptr);
+    QObject* state = need_qml_object(dialog, "SongEditState");
+    QObject* editor = need_qml_object(dialog, "SongVerseEditor");
     auto* text = editor->property("textEdit").value<QObject*>();
     REQUIRE(text != nullptr);
     auto* document = text->property("textDocument").value<QQuickTextDocument*>();
@@ -484,8 +479,7 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH10"));
     REQUIRE(QTest::qWaitFor([&] { return cards->isVisible(); }, 1000));
     CHECK(cards->property("count").toInt() == k_changes);
-    QObject* list = qml_object(dialog, "SongThemeChangeList");
-    REQUIRE(list != nullptr);
+    QObject* list = need_qml_object(dialog, "SongThemeChangeList");
     CHECK(list->property("selectedIndex").toInt() == 9);
     CHECK(list->property("looks").toList().size() == k_changes);
 
@@ -595,10 +589,8 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* panel = qml_object(dialog, "SongLyricsPanel");
-    QObject* title_order = qml_object(dialog, "SongTitleOrder");
-    REQUIRE(panel != nullptr);
-    REQUIRE(title_order != nullptr);
+    QObject* panel = need_qml_object(dialog, "SongLyricsPanel");
+    QObject* title_order = need_qml_object(dialog, "SongTitleOrder");
     auto* chips = title_order->property("chips").value<QQuickItem*>();
     REQUIRE(chips != nullptr);
     QQuickItem* repeater = chip_repeater(*chips);
@@ -673,8 +665,7 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* title_order = qml_object(dialog, "SongTitleOrder");
-    REQUIRE(title_order != nullptr);
+    QObject* title_order = need_qml_object(dialog, "SongTitleOrder");
     auto* chips = title_order->property("chips").value<QQuickItem*>();
     REQUIRE(chips != nullptr);
     QQuickItem* repeater = chip_repeater(*chips);
@@ -837,16 +828,14 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     QTest::qWait(30);
-    QObject* editor = qml_object(dialog, "SongVerseEditor");
-    REQUIRE(editor != nullptr);
+    QObject* editor = need_qml_object(dialog, "SongVerseEditor");
     auto* text = editor->property("textEdit").value<QObject*>();
     REQUIRE(text != nullptr);
 
     // The chord field is always there, beside the words: Enter sets the
     // chord of the word the cursor is in and gives the words the keys back;
     // Escape in it puts its chord back before it leaves the editor.
-    QObject* tools = qml_object(dialog, "SongVerseTools");
-    REQUIRE(tools != nullptr);
+    QObject* tools = need_qml_object(dialog, "SongVerseTools");
     auto* chord = tools->property("chordInput").value<QObject*>();
     REQUIRE(chord != nullptr);
     CHECK_FALSE(text->property("readOnly").toBool());
@@ -866,8 +855,7 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     CHECK(dialog->property("open").toBool());
 
     // An open menu takes Escape too.
-    QObject* menu = qml_object(dialog, "AppMenu");
-    REQUIRE(menu != nullptr);
+    QObject* menu = need_qml_object(dialog, "AppMenu");
     REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
     QTest::qWait(30);
     REQUIRE(menu->property("visible").toBool());
@@ -953,7 +941,6 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 
     // A folder in the Library.
     QObject* panel = ui.find_component("LibraryPanel");
-    REQUIRE(panel != nullptr);
     QObject* images = browser_of(panel, "isImage");
     REQUIRE(QMetaObject::invokeMethod(images, "newFolder"));
     CHECK(shown() == Shown{QStringLiteral("New folder"), QStringLiteral("Create")});
@@ -970,7 +957,6 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
 
     // A divider in the service: a dialog of its own, to add one or edit it.
     QObject* service = ui.find_component("ServicePanel");
-    REQUIRE(service != nullptr);
     REQUIRE(QMetaObject::invokeMethod(service, "openDividerDialog"));
     QObject* divider = ui.built_component("DividerDialog");
     REQUIRE(divider != nullptr);
@@ -1327,9 +1313,7 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "SongEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SongEditState");
     const auto open = [&] {
         REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                           Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
@@ -1351,8 +1335,7 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
 
     // Guided: what is typed in the open verse is kept, and the verse stays open.
     open();
-    QObject* editor = qml_object(dialog, "SongVerseEditor");
-    REQUIRE(editor != nullptr);
+    QObject* editor = need_qml_object(dialog, "SongVerseEditor");
     auto* text = editor->property("textEdit").value<QObject*>();
     REQUIRE(text != nullptr);
     REQUIRE(state->property("selectedVerse").toInt() == 0);
@@ -1503,11 +1486,9 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openItem",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(item_id))));
-    QObject* state = qml_object(dialog, "SongEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "SongEditState");
     QTest::qWait(20);
     auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
     REQUIRE(root != nullptr);
@@ -1605,8 +1586,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     const auto [dialog, state] = ui.open_song(id);
     REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
     QTest::qWait(20);
-    QObject* panel = qml_object(dialog, "SongDetailsPanel");
-    REQUIRE(panel != nullptr);
+    QObject* panel = need_qml_object(dialog, "SongDetailsPanel");
     auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
         state->property("authorModel").value<QObject*>());
     auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
@@ -1754,8 +1734,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* shell = qml_object(dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(dialog, "WindowShell");
     QTest::qWait(20);
     const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
     CHECK_FALSE(can_save());
@@ -1768,8 +1747,7 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
     // A topic typed and not added yet is kept by Save.
     REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
     QTest::qWait(20);
-    QObject* field = qml_object(dialog, "TagField");
-    REQUIRE(field != nullptr);
+    QObject* field = need_qml_object(dialog, "TagField");
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     QTest::keyClick(ui.window(), Qt::Key_H);
     CHECK(can_save());
@@ -1801,8 +1779,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     const auto [dialog, state] = ui.open_song(id);
-    QObject* shell = qml_object(dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(dialog, "WindowShell");
     QTest::qWait(20);
     QSignalSpy saves(shell, SIGNAL(accepted()));
     const auto is_open = [state] { return state->property("open").toBool(); };
@@ -1829,8 +1806,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     {
         REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
         QTest::qWait(20);
-        QObject* field = qml_object(dialog, "TagField");
-        REQUIRE(field != nullptr);
+        QObject* field = need_qml_object(dialog, "TagField");
         REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
         for (const char c : std::string("Hope")) {
             QTest::keyClick(window, c);
@@ -1846,8 +1822,7 @@ TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
     SECTION("the keys in the theme picker over it")
     {
         REQUIRE(state->setProperty("titleText", QStringLiteral("Not saved")));
-        QObject* picker = qml_object(dialog, "ThemePickerDialog");
-        REQUIRE(picker != nullptr);
+        QObject* picker = need_qml_object(dialog, "ThemePickerDialog");
         REQUIRE(QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
                                           Q_ARG(QVariant, QStringLiteral("song")),
                                           Q_ARG(QVariant, QString())));
@@ -1891,8 +1866,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     const auto [dialog, state] = ui.open_song(id);
     REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
     QTest::qWait(20);
-    QObject* field = qml_object(dialog, "TagField");
-    REQUIRE(field != nullptr);
+    QObject* field = need_qml_object(dialog, "TagField");
     REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
     // A comma or Enter adds what is typed; a repeat in another case does not.
     for (const char c : std::string("Advent,christmas")) {
@@ -1942,8 +1916,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
 
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
-    QObject* shell = qml_object(dialog, "WindowShell");
-    REQUIRE(shell != nullptr);
+    QObject* shell = need_qml_object(dialog, "WindowShell");
 
     SECTION("an author's name")
     {
@@ -1963,8 +1936,7 @@ TEST_CASE("The song editor saves a name or topic still being typed", "[ui][song-
     {
         REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
         QTest::qWait(20);
-        QObject* field = qml_object(dialog, "TagField");
-        REQUIRE(field != nullptr);
+        QObject* field = need_qml_object(dialog, "TagField");
         REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
         type_text(ui.window(), "Hope");
         REQUIRE(QMetaObject::invokeMethod(shell, "accept"));

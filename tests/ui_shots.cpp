@@ -104,6 +104,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <string>
 #include <utility>
 #include <vector>
@@ -455,22 +456,17 @@ private:
     int count_ = 0;
 };
 
-QObject* component(OperatorUi& ui, const char* name)
+QObject* component(OperatorUi& ui, const char* name,
+                   std::source_location at = std::source_location::current())
 {
-    QObject* found = ui.find_component(name);
-    INFO("component " << name);
-    REQUIRE(found != nullptr);
-    return found;
+    return ui.find_component(name, at);
 }
 
 /// The first object of QML type ``state`` under the component ``dialog``: a
 /// dialog's view-model, or a view's own prompt.
 QObject* state_of(OperatorUi& ui, const char* dialog, const char* state)
 {
-    QObject* found = seventhslide::test::qml_object(component(ui, dialog), state);
-    INFO("state " << state);
-    REQUIRE(found != nullptr);
-    return found;
+    return seventhslide::test::need_qml_object(component(ui, dialog), state);
 }
 
 /// The first instance of the QML component ``name`` (or of one built on it: a
@@ -735,8 +731,7 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     const auto id = facade.song_repo()->insert(song);
     QObject* dialog = component(ui, "SongEditDialog");
     call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
-    QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
     set(state, "chipMaps", maps);
     set(state, "orderChips", QVariantList{"TH1", "T1", "V1", "C1", "V2", "C1", "TH2", "V3",
                                           "C1", "TH3", "C1"});
@@ -913,8 +908,7 @@ std::vector<Scene> main_window_scenes()
                                           Q_ARG(QVariant, ids), Q_ARG(QVariant, ids.front()),
                                           Q_ARG(QVariant, ids.front())));
         call(songs, "exportChosen", QStringLiteral("images"));
-        QObject* ask = seventhslide::test::qml_object(songs, "ExportImagesDialog");
-        REQUIRE(ask != nullptr);
+        QObject* ask = seventhslide::test::need_qml_object(songs, "ExportImagesDialog");
         REQUIRE(ask->property("open").toBool());
         if (output != nullptr) {
             const QString id = facade.library_show().outputSettings()
@@ -1523,8 +1517,7 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_picker_other", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "select", QVariant::fromValue<qint64>(lib.other_service));
                  }});
     // Configure Programs on its Signage page: two programs, the second picked.
@@ -1538,24 +1531,21 @@ std::vector<Scene> service_scenes()
                                  .isEmpty());
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("signage"));
-                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
-                     REQUIRE(page != nullptr);
+                     QObject* page = seventhslide::test::need_qml_object(dialog, "SignageProgramsPage");
                      page->setProperty("selectedId", made.value(QStringLiteral("id")));
                  }});
     // Program Settings over it, on the program just made.
     s.push_back({"program_settings", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("signage"));
-                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
-                     REQUIRE(page != nullptr);
+                     QObject* page = seventhslide::test::need_qml_object(dialog, "SignageProgramsPage");
                      call(page, "createProgram");
                  }});
     // Its time zone's menu: the search, and the zones it leaves.
     s.push_back({"program_time_zone_menu", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "showPage", QStringLiteral("signage"));
-                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
-                     REQUIRE(page != nullptr);
+                     QObject* page = seventhslide::test::need_qml_object(dialog, "SignageProgramsPage");
                      call(page, "createProgram");
                      QObject* settings = component(ui, "ProgramSettingsDialog");
                      auto* field = settings->findChild<QObject*>(QStringLiteral("programTimeZoneField"));
@@ -1714,8 +1704,7 @@ std::vector<Scene> service_scenes()
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "sortBy", QStringLiteral("name"));
                  }});
     // The tag menu, its search narrowing the tags to those with "ve".
@@ -1733,8 +1722,7 @@ std::vector<Scene> service_scenes()
                      REQUIRE(facade.library_show().rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "toggleTag", QStringLiteral("Vespers"));
                      call(state, "toggleTag", QStringLiteral("Youth"));
                      call(dialog, "toggleTagMenu");
@@ -1776,8 +1764,7 @@ std::vector<Scene> service_scenes()
                      REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      // Of the first 24 (a service's most), so all are its.
                      for (const auto* name : {"Advent", "Baptism", "Children", "Communion", "Family",
                                               "Guest Speaker", "Harvest", "Holy Week", "Mission",
@@ -1798,8 +1785,7 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_picker_tag", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServicesState");
                      call(state, "toggleTag", QStringLiteral("Easter"));
                  }});
     // Settings over the Services window, on the service picked there.
@@ -1836,8 +1822,7 @@ std::vector<Scene> service_scenes()
                      const auto output = service_audio(facade, lib);
                      QObject* settings = component(ui, "ServiceSettingsDialog");
                      call(settings, "openDialog", QStringLiteral("themes"));
-                     QObject* dialog = seventhslide::test::qml_object(settings, "ServiceAudioDialog");
-                     REQUIRE(dialog != nullptr);
+                     QObject* dialog = seventhslide::test::need_qml_object(settings, "ServiceAudioDialog");
                      call(dialog, "openFor", output,
                           QString::fromStdString(facade.library_show().session().outputs().front().name));
                  }});
@@ -1862,8 +1847,7 @@ std::vector<Scene> service_scenes()
     s.push_back({"service_settings_export_images", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "ServiceSettingsDialog");
                      call(dialog, "openDialog", QStringLiteral("export"));
-                     QObject* state = seventhslide::test::qml_object(dialog, "ServiceExportState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "ServiceExportState");
                      set(state, "kind", QStringLiteral("images"));
                  }});
     return s;
@@ -1934,8 +1918,7 @@ std::vector<Scene> song_editor_scenes()
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
                      set(dialog, "tab", QStringLiteral("authors"));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "toggleAuthorRole", 0, QStringLiteral("words"));
                  }});
     // The Details page of a hymn credited in full: authors in their credit
@@ -1963,13 +1946,11 @@ std::vector<Scene> song_editor_scenes()
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                          set(dialog, "tab", QStringLiteral("authors"));
-                         QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                         REQUIRE(state != nullptr);
+                         QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                          call(state, "selectSongbook", 0);
                          if (end) {
                              Shooter::settle(*ui.window());
-                             QObject* page = seventhslide::test::qml_object(dialog, "SongDetailsPanel");
-                             REQUIRE(page != nullptr);
+                             QObject* page = seventhslide::test::need_qml_object(dialog, "SongDetailsPanel");
                              set(page, "contentY",
                                  std::max(0.0, page->property("contentHeight").toReal()
                                                    - page->property("height").toReal()));
@@ -1981,8 +1962,7 @@ std::vector<Scene> song_editor_scenes()
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
                      set(dialog, "tab", QStringLiteral("authors"));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "addSongbook");
                      Shooter::settle(*ui.window());
                      const auto type = [&ui](const char* text) {
@@ -1999,29 +1979,24 @@ std::vector<Scene> song_editor_scenes()
     s.push_back({"song_edit_theme_change", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "addThemeChip");
                  }});
     s.push_back({"song_edit_xml", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "setLyricsMode", QStringLiteral("raw"));
                  }});
     s.push_back({"song_edit_chords", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     seventhslide::test::need_qml_object(dialog, "SongEditState");
                      // A chord on the first word, the cursor in it, once the
                      // verse editor has loaded the verse.
                      QTest::qWait(50);
-                     QObject* editor = seventhslide::test::qml_object(dialog, "SongVerseEditor");
-                     QObject* panel = seventhslide::test::qml_object(dialog, "SongLyricsPanel");
-                     REQUIRE(editor != nullptr);
-                     REQUIRE(panel != nullptr);
+                     QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
+                     QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
                      auto* text = editor->property("textEdit").value<QObject*>();
                      REQUIRE(text != nullptr);
                      set(text, "cursorPosition", 2);
@@ -2074,8 +2049,7 @@ std::vector<Scene> song_editor_scenes()
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                      set(dialog, "tab", QStringLiteral("authors"));
-                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
-                     REQUIRE(state != nullptr);
+                     QObject* state = seventhslide::test::need_qml_object(dialog, "SongEditState");
                      call(state, "askChordRewrite");
                  }});
     // The Lyrics page of a song played moved: the chords as written, and a
@@ -2092,10 +2066,8 @@ std::vector<Scene> song_editor_scenes()
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                      QTest::qWait(50);
-                     QObject* editor = seventhslide::test::qml_object(dialog, "SongVerseEditor");
-                     QObject* panel = seventhslide::test::qml_object(dialog, "SongLyricsPanel");
-                     REQUIRE(editor != nullptr);
-                     REQUIRE(panel != nullptr);
+                     QObject* editor = seventhslide::test::need_qml_object(dialog, "SongVerseEditor");
+                     QObject* panel = seventhslide::test::need_qml_object(dialog, "SongLyricsPanel");
                      auto* text = editor->property("textEdit").value<QObject*>();
                      REQUIRE(text != nullptr);
                      set(text, "cursorPosition", 2);

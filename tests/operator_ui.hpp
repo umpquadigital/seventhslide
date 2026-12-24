@@ -24,6 +24,7 @@
 #include <QString>
 #include <QVariant>
 
+#include <source_location>
 #include <string>
 
 namespace seventhslide::test {
@@ -83,12 +84,17 @@ public:
     // made only when first asked for (a LazyLoader named for it) is made now,
     // as opening it would. Nothing else is made: what is inside a window not
     // made yet is there once the test opens that window, as the app does.
-    [[nodiscard]] QObject* find_component(const char* name) const
+    // Fails the test when there is none.
+    [[nodiscard]] QObject* find_component(
+        const char* name, std::source_location at = std::source_location::current()) const
     {
-        return component_under(window(), name);
+        QObject* found = component_under(window(), name);
+        INFO("component " << name << ", asked for at " << at.file_name() << ':' << at.line());
+        REQUIRE(found != nullptr);
+        return found;
     }
 
-    // The same under ``root``.
+    // The same under ``root``; null when there is none.
     static QObject* component_under(QObject* root, const char* name)
     {
         if (QObject* found = built_under(root, name)) {
@@ -110,10 +116,8 @@ public:
     QObject* open_output(const QString& name, const QString& tab) const
     {
         QObject* dialog = find_component("OutputEditDialog");
-        if (dialog != nullptr) {
-            QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, window()->property("show")),
-                                      Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
-        }
+        QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, window()->property("show")),
+                                  Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
         return dialog;
     }
 
@@ -127,11 +131,9 @@ public:
     [[nodiscard]] SongEditor open_song(qint64 id) const
     {
         QObject* dialog = find_component("SongEditDialog");
-        REQUIRE(dialog != nullptr);
         REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
                                           Q_ARG(QVariant, QVariant::fromValue(id))));
-        QObject* state = built_under(dialog, "SongEditState");
-        REQUIRE(state != nullptr);
+        QObject* state = need_qml_object(dialog, "SongEditState");
         return {dialog, state};
     }
 

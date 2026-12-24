@@ -54,6 +54,7 @@ using seventhslide::test::point_in;
 using seventhslide::test::dialog_titled;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
@@ -101,13 +102,11 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     QTest::qWait(50);
 
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("outputs"))));
     QTest::qWait(50);
     REQUIRE(QMetaObject::invokeMethod(settings, "close"));
 
     QObject* editor = ui.find_component("SongEditDialog");
-    REQUIRE(editor != nullptr);
     REQUIRE(QMetaObject::invokeMethod(editor, "openLibrary",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
     QTest::qWait(50);
@@ -156,7 +155,6 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
     REQUIRE_FALSE(facade.library_show().live()->global_blank());
 
     QObject* dialog = ui.find_component("AppDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(dialog->setProperty("open", true));
     QCoreApplication::processEvents();
 
@@ -261,7 +259,6 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     QTest::qWait(50);
 
@@ -270,8 +267,7 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     QQuickItem* down = visible_button_under(sheet, QStringLiteral("priorityMoveDown"));
     REQUIRE(up != nullptr);
     REQUIRE(down != nullptr);
-    QObject* general = qml_object(dialog, "SettingsGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(dialog, "SettingsGeneralState");
 
     // Each tier is named in its row, beside a glyph the app has.
     CHECK(visible_text_under(sheet, QStringLiteral("Item")) != nullptr);
@@ -321,7 +317,6 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
                 .isEmpty());
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     const auto field = [&] {
         REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
         QQuickItem* found = nullptr;
@@ -385,7 +380,6 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     QTest::qWait(50);
@@ -432,7 +426,6 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
                           .toString().toStdString();
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     REQUIRE(dialog->setProperty("tab", QStringLiteral("stacks")));
     QTest::qWait(50);
@@ -549,9 +542,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     SECTION("the song editor")
     {
         QObject* dialog = ui.find_component("SongEditDialog");
-        REQUIRE(dialog != nullptr);
-        QObject* state = qml_object(dialog, "SongEditState");
-        REQUIRE(state != nullptr);
+        QObject* state = need_qml_object(dialog, "SongEditState");
         check(
             dialog, "songDiscardConfirm",
             [&] { invoke(dialog, "openLibrary", QVariant::fromValue<qint64>(song_id)); },
@@ -564,9 +555,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     SECTION("Settings")
     {
         QObject* dialog = ui.find_component("AppSettingsDialog");
-        REQUIRE(dialog != nullptr);
-        QObject* general = qml_object(dialog, "SettingsGeneralState");
-        REQUIRE(general != nullptr);
+        QObject* general = need_qml_object(dialog, "SettingsGeneralState");
         check(
             dialog, "settingsDiscardConfirm", [&] { invoke(dialog, "openDialog"); },
             [&] { REQUIRE(general->setProperty("organizationName", QStringLiteral("St Mark's"))); });
@@ -575,9 +564,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     SECTION("Service Settings")
     {
         QObject* dialog = ui.find_component("ServiceSettingsDialog");
-        REQUIRE(dialog != nullptr);
-        QObject* general = qml_object(dialog, "ServiceGeneralState");
-        REQUIRE(general != nullptr);
+        QObject* general = need_qml_object(dialog, "ServiceGeneralState");
         check(
             dialog, "serviceDiscardConfirm",
             [&] {
@@ -592,9 +579,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
     SECTION("the output editor")
     {
         QObject* dialog = ui.find_component("OutputEditDialog");
-        REQUIRE(dialog != nullptr);
-        QObject* state = qml_object(dialog, "OutputEditState");
-        REQUIRE(state != nullptr);
+        QObject* state = need_qml_object(dialog, "OutputEditState");
         const auto width = [&facade] {
             return facade.library_show().outputSettings()->getOutputSettings(QStringLiteral("Main"))
                 .value(QStringLiteral("canvasWidth")).toInt();
@@ -646,14 +631,12 @@ TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
     QObject* dialog = ui.find_component("ServiceSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
                                       Q_ARG(QVariant, false)));
     QTest::qWait(20);
     REQUIRE(dialog->property("open").toBool());
-    QObject* picker = qml_object(dialog, "ThemePickerDialog");
-    REQUIRE(picker != nullptr);
+    QObject* picker = need_qml_object(dialog, "ThemePickerDialog");
 
     for (const char* way : {"Escape", "Cancel"}) {
         INFO(way);
@@ -740,9 +723,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("OutputEditDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "OutputEditState");
     QObject* theme_confirm = dialog_titled(dialog, QStringLiteral("Delete theme"));
     REQUIRE(theme_confirm != nullptr);
 
@@ -773,9 +754,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("OutputEditDialog");
-    REQUIRE(dialog != nullptr);
-    QObject* state = qml_object(dialog, "OutputEditState");
-    REQUIRE(state != nullptr);
+    QObject* state = need_qml_object(dialog, "OutputEditState");
     ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
     auto* gallery = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputThemeGallery"));
@@ -993,7 +972,6 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
-    REQUIRE(panel != nullptr);
     QObject* menu = seventhslide::test::OperatorUi::component_under(panel, "StackSendMenu");
     REQUIRE(menu != nullptr);
     REQUIRE(panel->setProperty("stackMenuIds", QVariantList{item_id}));
@@ -1018,7 +996,6 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* menu = ui.find_component("ControllerOptionsMenu");
-    REQUIRE(menu != nullptr);
     auto* button = menu->property("button").value<QQuickItem*>();
     REQUIRE(button != nullptr);
     const auto stack = facade.library_show().stacks()->focusedStackId();
@@ -1067,7 +1044,6 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     QObject* controller = ui.find_component("ControllerColumn");
-    REQUIRE(controller != nullptr);
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
     auto* program_well = seventhslide::test::program_well(window);
     REQUIRE(preview_well != nullptr);
@@ -1333,7 +1309,6 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     QObject* controller = ui.find_component("ControllerColumn");
-    REQUIRE(controller != nullptr);
     auto* program_well = seventhslide::test::program_well(window);
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
     REQUIRE(program_well != nullptr);
@@ -1437,7 +1412,6 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
     QObject* controller = ui.find_component("ControllerColumn");
-    REQUIRE(controller != nullptr);
     auto* program_well = seventhslide::test::program_well(window);
     auto* preview_well = window->findChild<QQuickItem*>(QStringLiteral("previewWell"));
     REQUIRE(program_well != nullptr);
@@ -1517,8 +1491,8 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     }
     // Asking for what is inside a window not opened (a Settings page's state,
     // the Collaboration window's panel) makes nothing.
-    CHECK(ui.find_component("SettingsSyncState") == nullptr);
-    CHECK(ui.find_component("CollaborationPanel") == nullptr);
+    CHECK(OperatorUi::component_under(ui.window(), "SettingsSyncState") == nullptr);
+    CHECK(OperatorUi::component_under(ui.window(), "CollaborationPanel") == nullptr);
     CHECK(ui.built_component("AppSettingsDialog") == nullptr);
     CHECK(ui.built_component("CollaborationWindow") == nullptr);
 
@@ -1531,8 +1505,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     REQUIRE(edit->openFreeform(first));
     auto* editor = qobject_cast<QQuickItem*>(ui.built_component("SlideEditorWindow"));
     REQUIRE(editor != nullptr);
-    QObject* editState = qml_object(editor, "SlideEditState");
-    REQUIRE(editState != nullptr);
+    QObject* editState = need_qml_object(editor, "SlideEditState");
     CHECK(editor->isVisible());
     CHECK(editor->parentItem() == ui.window()->contentItem());
     CHECK(editor->width() == ui.window()->width());
@@ -1550,7 +1523,6 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
 
     // The bar's Settings makes Settings, with the page it opens on.
     QObject* bar = ui.find_component("AppBar");
-    REQUIRE(bar != nullptr);
     REQUIRE(QMetaObject::invokeMethod(bar, "settingsRequested"));
     QObject* settings = ui.built_component("AppSettingsDialog");
     REQUIRE(settings != nullptr);
@@ -1575,7 +1547,6 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
     REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
     auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));

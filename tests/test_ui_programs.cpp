@@ -45,7 +45,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::db::SignageRepository;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
-using seventhslide::test::qml_object;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::visible_named;
 using namespace seventhslide::test::ui;
 
@@ -81,11 +81,9 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     CHECK(visible_named(content, "exitProgramButton") == nullptr);
 
     QObject* window = ui.find_component("ServicePickerDialog");
-    REQUIRE(window != nullptr);
     call(window, "showPage", QStringLiteral("signage"));
     CHECK(window->property("page") == QStringLiteral("signage"));
-    QObject* page = qml_object(window, "SignageProgramsPage");
-    REQUIRE(page != nullptr);
+    QObject* page = need_qml_object(window, "SignageProgramsPage");
     CHECK(page->property("editable").toBool());
 
     // New: a program, and its settings over the window, its name to type.
@@ -93,7 +91,6 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     REQUIRE(facade.programs()->programs().size() == 1);
     const auto id = page->property("selectedId").toLongLong();
     QObject* settings = ui.find_component("ProgramSettingsDialog");
-    REQUIRE(settings != nullptr);
     CHECK(settings->property("open").toBool());
     settings->setProperty("draftName", QStringLiteral("Lobby"));
     settings->setProperty("draftZone", QStringLiteral("Europe/London"));
@@ -135,13 +132,11 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     // The Output window: a program's outputs are previewed here only, and
     // have no Destinations page; the library's have.
     QObject* output = ui.find_component("OutputEditDialog");
-    REQUIRE(output != nullptr);
     const auto output_pages = [&] {
         ui.open_output(QString::fromStdString(facade.shown_show().session().outputs().front().name),
                        QStringLiteral("general"));
         QTest::qWait(20);
-        QObject* box = qml_object(output, "WindowShell");
-        REQUIRE(box != nullptr);
+        QObject* box = need_qml_object(output, "WindowShell");
         QStringList ids;
         for (const auto& tab : box->property("pages").toList()) {
             ids.push_back(tab.toMap().value(QStringLiteral("id")).toString());
@@ -158,11 +153,9 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
 
     // Settings' Stacks page has each stack's Loop, for the program's.
     QObject* app_settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(app_settings != nullptr);
     call(app_settings, "openPage", QStringLiteral("stacks"));
     QTest::qWait(50);
-    QObject* stacks = qml_object(app_settings, "SettingsStacksPanel");
-    REQUIRE(stacks != nullptr);
+    QObject* stacks = need_qml_object(app_settings, "SettingsStacksPanel");
     CHECK(stacks->property("loopsKept").toBool());
     auto* sheet = qobject_cast<QQuickItem*>(app_settings);
     const auto loop_toggle = [sheet] { return visible_named(sheet, "stackLoop"); };
@@ -196,8 +189,7 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     QTest::qWait(20);
     const auto service = facade.library_show().rundown()->serviceId();
     REQUIRE(service > 0);
-    QObject* services = qml_object(window, "ServicesState");
-    REQUIRE(services != nullptr);
+    QObject* services = need_qml_object(window, "ServicesState");
     call(services, "openService", QVariant::fromValue(service));
     QTest::qWait(20);
     CHECK(&facade.shown_show() == &facade.library_show());
@@ -224,21 +216,17 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
 
     // What the Fonts page names is the library's, whatever show is shown.
     QObject* settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(settings != nullptr);
     call(settings, "openPage", QStringLiteral("fonts"));
-    QObject* fonts = qml_object(settings, "SettingsFontsState");
-    REQUIRE(fonts != nullptr);
+    QObject* fonts = need_qml_object(settings, "SettingsFontsState");
     call(fonts, "openUse", QVariantMap{{QStringLiteral("kind"), QStringLiteral("output")},
                                        {QStringLiteral("name"), name}});
     QObject* output = ui.find_component("OutputEditDialog");
-    REQUIRE(output != nullptr);
     CHECK(output->property("open").toBool());
     CHECK(shown_by(output) == &facade.library_show());
 
     // The program closes: the library's output is edited on, and Settings
     // keeps what is typed in it.
-    QObject* general = qml_object(settings, "SettingsGeneralState");
-    REQUIRE(general != nullptr);
+    QObject* general = need_qml_object(settings, "SettingsGeneralState");
     general->setProperty("organizationName", QStringLiteral("Typed"));
     facade.closeProgram();
     QTest::qWait(20);
@@ -259,7 +247,6 @@ TEST_CASE("With a program open, each window edits the show it was opened on, and
 
     // Its stacks go by its schedule: no auto-advance to set.
     auto* menu = ui.find_component("ControllerOptionsMenu");
-    REQUIRE(menu != nullptr);
     call(output, "close");
     call(menu, "openAt");
     QTest::qWait(20);
@@ -298,8 +285,7 @@ TEST_CASE("The theme designer draws the draft of the show it edits", "[ui][signa
     QTest::qWait(50);
     REQUIRE(facade.slideEdit()->openTheme(show.themes(), output, QStringLiteral("song"), theme));
     QTest::qWait(50);
-    QObject* editor = ui.find_component("SlideEditorWindow");
-    REQUIRE(editor != nullptr);
+    (void)ui.find_component("SlideEditorWindow");
     QStringList drafts;
     for (QQuickItem* image : seventhslide::test::visible_items_of(ui.window()->contentItem(), "QQuickImage")) {
         const auto source = image->property("source").toString();
@@ -331,7 +317,6 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     QTest::qWait(50);
 
     QObject* panel = ui.find_component("ServicePanel");
-    REQUIRE(panel != nullptr);
     CHECK(panel->property("scheduleShown").toBool());
     auto* window_item = qobject_cast<QQuickItem*>(panel);
     // The entry's row says how long it plays, and when.
@@ -341,7 +326,6 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     REQUIRE(visible_named(window_item, "entrySettingsButton") != nullptr);
     // Run is the Controller's, in Auto's place.
     QObject* controller = ui.find_component("ControllerColumn");
-    REQUIRE(controller != nullptr);
     auto* run = visible_named(qobject_cast<QQuickItem*>(controller), "runScheduleButton");
     REQUIRE(run != nullptr);
 
@@ -354,7 +338,6 @@ TEST_CASE("A program's service panel is its schedule: each entry says how it pla
     CHECK(panel->property("canSetEntry").toBool());
     REQUIRE(QMetaObject::invokeMethod(panel, "toolEntrySettings"));
     QObject* settings = ui.find_component("EntrySettingsDialog");
-    REQUIRE(settings != nullptr);
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("draftSeconds").toString() == QStringLiteral("8"));
     settings->setProperty("draftSeconds", QStringLiteral("0"));
@@ -457,12 +440,10 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     OperatorUi ui(facade);
     QTest::qWait(50);
     QObject* app_settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(app_settings != nullptr);
     call(app_settings, "openPage", QStringLiteral("signage"));
     QTest::qWait(50);
     auto* sheet = qobject_cast<QQuickItem*>(app_settings);
-    QObject* signage = qml_object(app_settings, "SettingsSignageState");
-    REQUIRE(signage != nullptr);
+    QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
     call(signage, "pick", QStringLiteral("lobby"));
     QTest::qWait(20);
     // None of it under the list: in the machine's window, on its second page.
@@ -472,15 +453,13 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     call(signage, "edit");
     QTest::qWait(50);
     QObject* window = ui.find_component("MachineEditDialog");
-    REQUIRE(window != nullptr);
     auto* card = qobject_cast<QQuickItem*>(window);
     CHECK(window->property("page") == QStringLiteral("destinations"));
     CHECK(visible_named(card, "machineUpdatesPage") == nullptr);
     window->setProperty("page", QStringLiteral("updates"));
     QTest::qWait(20);
     CHECK(visible_named(card, "machineDestinationsTable") == nullptr);
-    QObject* updates = qml_object(window, "MachineUpdatesState");
-    REQUIRE(updates != nullptr);
+    QObject* updates = need_qml_object(window, "MachineUpdatesState");
     const auto version = [&] { return visible_named(card, "machineVersion")->property("text").toString().toStdString(); };
     const auto hint = [&](const char* row) {
         return visible_named(card, row)->property("hint").toString().toStdString();
@@ -662,15 +641,13 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
 
     // Settings › Signage: the machine, and its destinations.
     QObject* app_settings = ui.find_component("AppSettingsDialog");
-    REQUIRE(app_settings != nullptr);
     call(app_settings, "openPage", QStringLiteral("signage"));
     QTest::qWait(50);
     auto* sheet = qobject_cast<QQuickItem*>(app_settings);
     auto* machine_list = visible_named(sheet, "machineList");
     REQUIRE(machine_list != nullptr);
     CHECK(machine_list->property("count").toInt() == 1);
-    QObject* signage = qml_object(app_settings, "SettingsSignageState");
-    REQUIRE(signage != nullptr);
+    QObject* signage = need_qml_object(app_settings, "SettingsSignageState");
     // The search leaves the machines whose names have its words.
     signage->setProperty("search", QStringLiteral("porch"));
     QTest::qWait(20);
@@ -693,12 +670,10 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(edit));
     QTest::qWait(50);
     QObject* card = ui.find_component("MachineEditDialog");
-    REQUIRE(card != nullptr);
     REQUIRE(card->property("open").toBool());
     auto* card_item = qobject_cast<QQuickItem*>(card);
     REQUIRE(visible_named(card_item, "machineDestinationsTable") != nullptr);
-    QObject* dests = qml_object(card, "OutputDestinationsState");
-    REQUIRE(dests != nullptr);
+    QObject* dests = need_qml_object(card, "OutputDestinationsState");
     CHECK(dests->property("destinations").toList().isEmpty());
     call(dests, "addDestination", QStringLiteral("display"));
     QTest::qWait(20);
@@ -742,10 +717,8 @@ TEST_CASE("Settings › Signage sets up each machine's destinations once, and Se
     // Configure Programs: the program, with its thumbnail; Send drops down
     // the machines.
     QObject* window = ui.find_component("ServicePickerDialog");
-    REQUIRE(window != nullptr);
     call(window, "showPage", QStringLiteral("signage"));
-    QObject* page = qml_object(window, "SignageProgramsPage");
-    REQUIRE(page != nullptr);
+    QObject* page = need_qml_object(window, "SignageProgramsPage");
     page->setProperty("selectedId", QVariant::fromValue(program));
     QTest::qWait(20);
     CHECK(page->property("canSend").toBool());
@@ -831,7 +804,6 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     OperatorUi ui(facade, QStringLiteral("live"));
     QTest::qWait(50);
     QObject* tab = ui.find_component("LiveSourcesTab");
-    REQUIRE(tab != nullptr);
     const auto kinds = [&] {
         QStringList out;
         for (const auto& s : live.sources()) {
@@ -858,7 +830,6 @@ TEST_CASE("With a program open, the Live tab adds device specific live sources, 
     // Named in its dialog: listed, and selected.
     call(tab, "createChosen", QStringLiteral("deviceSpecific"));
     QObject* dialog = ui.find_component("DeviceSpecificDialog");
-    REQUIRE(dialog != nullptr);
     CHECK(dialog->property("open").toBool());
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
     dialog->setProperty("name", QStringLiteral("Stage camera"));
