@@ -11,7 +11,6 @@ namespace seventhslide::app {
 
 OpenLibrary::~OpenLibrary()
 {
-    stop_profiles();
     close();
 }
 
