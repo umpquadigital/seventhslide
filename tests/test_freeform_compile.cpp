@@ -40,6 +40,8 @@ using seventhslide::freeform::set_cue_verse;
 using seventhslide::freeform::set_line_control;
 using seventhslide::freeform::slide_preview_key;
 using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::scene::SceneMode;
+using seventhslide::scene::build_scene_frame;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
 using seventhslide::build::BuildKind;
@@ -572,10 +574,8 @@ TEST_CASE("An indicator with a frame is one scene object, words and frame togeth
     in.freeform.document = doc;
     auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0,
-    };
-    const auto frame = seventhslide::scene::build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0});
     int indicators = 0;
     for (const auto& so : frame.objects) {
         if (so.object && so.object->type == seventhslide::canvas::ObjectType::Indicator) {
@@ -634,17 +634,8 @@ TEST_CASE("scene frame carries live clock layout without overlay text", "[freefo
     auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        seventhslide::scene::SceneMode::Freeform,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-        0,
-    };
-    auto frame = seventhslide::scene::build_scene_frame(req);
+    auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0});
     bool saw_clock = false;
     for (const auto& obj : frame.objects) {
         if (obj.object && obj.object->type == seventhslide::canvas::ObjectType::Clock) {
@@ -677,16 +668,8 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     REQUIRE_FALSE(built.outputs.empty());
 
     seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        seventhslide::scene::SceneMode::Freeform,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-        0,
-    };
-    auto frame = seventhslide::scene::build_scene_frame(req);
+        built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0};
+    auto frame = build_scene_frame(req);
     // The resolved indicator joins the object stack (in its z slot), not the
     // theme overlay.
     REQUIRE(frame.overlay.boxes.empty());
@@ -701,7 +684,7 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     REQUIRE(line0.front().style.bold);
 
     req.line_index = 1;
-    frame = seventhslide::scene::build_scene_frame(req);
+    frame = build_scene_frame(req);
     const auto& line1 = frame.objects.back().text->lines.front();
     REQUIRE(line1.size() >= 2);
     REQUIRE_FALSE(line1.front().style.bold);
@@ -710,17 +693,8 @@ TEST_CASE("scene frame resolves live indicator from current cue", "[freeform][co
     REQUIRE(set_cue_verse(doc, 0, "", 1));
     in.freeform.document = doc;
     built = build_slides(in, measurer);
-    seventhslide::scene::SceneFrameRequest unlabeled{
-        built.outputs[0],
-        seventhslide::scene::SceneMode::Freeform,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-        0,
-    };
-    frame = seventhslide::scene::build_scene_frame(unlabeled);
+    frame =
+        build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0});
     REQUIRE_FALSE(frame.objects.empty());
     REQUIRE(frame.objects.back().text.has_value());
     REQUIRE(seventhslide::model::plain_text(frame.objects.back().text->lines.front()).find("1/")
@@ -744,10 +718,8 @@ TEST_CASE("scene frame sets a Freeform indicator's labels its gap apart", "[free
     in.freeform.document = doc;
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs.empty());
-    const seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0,
-    };
-    const auto frame = seventhslide::scene::build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, 0});
     REQUIRE_FALSE(frame.objects.empty());
     REQUIRE(frame.objects.back().text.has_value());
     CHECK(frame.objects.back().text->lines.front()
@@ -776,11 +748,8 @@ TEST_CASE("Freeform text names the verse of the current cue", "[freeform][compil
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[0].line_to_slide == std::vector<int>{0, 0});
     const auto lines_at = [&](int line) {
-        seventhslide::scene::SceneFrameRequest req{
-            built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, 0, {}, &measurer,
-            line,
-        };
-        const auto frame = seventhslide::scene::build_scene_frame(req);
+        const auto frame = build_scene_frame(
+            {built.outputs[0], SceneMode::Freeform, 1920, 1080, 0, {}, &measurer, line});
         std::vector<std::string> out;
         for (const auto& ln : frame.objects.at(0).text->lines) {
             out.push_back(seventhslide::model::plain_text(ln));
@@ -1375,8 +1344,8 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
             == seventhslide::layout::BackgroundType::Video);
     CHECK(built.outputs[0].slide_bg_overrides[2]->video == "/static/videos/clip.mp4");
     for (int s = 0; s < 3; ++s) {
-        const auto frame = seventhslide::scene::build_scene_frame(
-            {built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, s, {}});
+        const auto frame =
+            build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, s, {}});
         CAPTURE(s);
         CHECK_FALSE(frame.background_transition.plays());
         CHECK(frame.background.color != "#010203");
@@ -1390,9 +1359,7 @@ TEST_CASE("A Freeform takes nothing of a theme's: its own transitions, or cuts",
     REQUIRE(unthemed.outputs.size() == 1);
     for (int s = 0; s < 3; ++s) {
         CAPTURE(s);
-        CHECK(seventhslide::scene::build_scene_frame(
-                  {unthemed.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, s, {}})
-              == seventhslide::scene::build_scene_frame(
-                  {built.outputs[0], seventhslide::scene::SceneMode::Freeform, 1920, 1080, s, {}}));
+        CHECK(build_scene_frame({unthemed.outputs[0], SceneMode::Freeform, 1920, 1080, s, {}})
+              == build_scene_frame({built.outputs[0], SceneMode::Freeform, 1920, 1080, s, {}}));
     }
 }
