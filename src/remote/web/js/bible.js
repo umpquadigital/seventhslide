@@ -1,21 +1,19 @@
 // The Bibles tab: which Bible, the reference typed and the book names
 // suggested for it, and the chapter's verses to choose and play.
 
-import { $, TYPING_PAUSE_MS, el, emptyNote, paintSelected } from './dom.js';
+import { $, TYPING_PAUSE_MS, el, emptyNote } from './dom.js';
 import { api, send } from './connection.js';
-import { makeRow, renderLibrary, syncLibToolbar } from './library.js';
-import { closeMenu, menuOpen, wireMenu } from './menus.js';
+import { clearChosen, makeRow, renderLibrary, syncLibToolbar } from './library.js';
+import { wireMenu } from './menus.js';
 
 // The Bible and chapter shown, the reference typed, the Bibles there are,
-// the chapter's verses and the one chosen (0 none), the reference they
-// answer (null none), the book names suggested, and if a reference found
-// nothing, the server's reason.
+// the chapter's verses, the reference they answer (null none), the book names
+// suggested, and if a reference found nothing, the server's reason.
 const bible = {
   current: { id: '', name: '', book: '', chapter: 0 },
   search: '',
   list: [],
   verses: [],
-  selected: 0,
   resolvedFor: null,
   // Each {name, reference}: the reference picking it makes of suggestedFor.
   suggestions: [],
@@ -24,11 +22,9 @@ const bible = {
   reason: '',
 };
 
-export async function ensureBibles(force) {
-  if (force || !bible.list.length) {
-    const body = await api('/api/v1/library/bibles?q=&offset=0&limit=50');
-    bible.list = (body.rows || []).filter((b) => b.id);
-  }
+export async function ensureBibles() {
+  const body = await api('/api/v1/library/bibles?q=&offset=0&limit=50');
+  bible.list = (body.rows || []).filter((b) => b.id);
   // A Bible the list no longer has (another library was opened) is no
   // choice: the first one is chosen instead.
   const known = bible.list.some((b) => b.id === bible.current.id);
@@ -50,31 +46,16 @@ export function renderBibleVerses(list) {
   }
   for (const v of bible.verses) {
     const { id, book, chapter } = bible.current;
-    const row = makeRow({
+    list.appendChild(makeRow({
       cls: 'verse-item',
       thumb: el('span', 'verse-num', String(v.verse)),
       title: v.text || '',
       key: `verse:${id}:${book}:${chapter}:${v.verse}`,
-      isChosen: () => bible.selected === v.verse,
-      choose: () => {
-        bible.selected = v.verse;
-        paintBibleSelection();
-      },
-      activate: () => {
-        if (!book || !chapter) return;
-        send('bible.play', {
-          bible: id, book, chapter, verseStart: v.verse, verseEnd: v.verse,
-        });
-      },
-    });
-    row.dataset.verse = String(v.verse);
-    list.appendChild(row);
+      activate: () => send('bible.play', {
+        bible: id, book, chapter, verseStart: v.verse, verseEnd: v.verse,
+      }),
+    }));
   }
-}
-
-function paintBibleSelection() {
-  paintSelected(document.querySelectorAll('#libList .verse-item'),
-    (row) => Number(row.dataset.verse) === bible.selected);
 }
 
 let bibleSearchGen = 0;
@@ -90,7 +71,7 @@ export async function liveBibleSearch() {
   bible.resolvedFor = null;
   bible.reason = '';
   bible.verses = [];
-  bible.selected = 0;
+  clearChosen();
   if (!bible.current.id) {
     renderLibrary();
     return;
@@ -108,8 +89,7 @@ export async function liveBibleSearch() {
     bible.resolvedFor = reference;
     bible.current.book = data.book;
     bible.current.chapter = data.chapter;
-    bible.verses = data.verses || [];
-    bible.selected = 0;
+    bible.verses = data.verses;
     bible.suggestions = [];
     closeBibleSuggest();
     renderLibrary();
@@ -156,7 +136,6 @@ function renderBibleSuggest() {
     };
     box.appendChild(btn);
   });
-  box.hidden = false;
   box.classList.add('open');
 }
 
@@ -184,9 +163,8 @@ async function acceptBibleSuggestion(book) {
   liveBibleSearch();
 }
 
-export function closeBibleSuggest() {
+function closeBibleSuggest() {
   const box = $('bibleSuggest');
-  box.hidden = true;
   box.classList.remove('open');
   box.textContent = '';
 }
@@ -203,10 +181,6 @@ function fillBibleMenu() {
     btn.onclick = () => pickBible(b.id, b.name);
     menu.appendChild(btn);
   }
-}
-
-export function closeBibleMenu() {
-  if (menuOpen($('bibleMenu'))) closeMenu();
 }
 
 function pickBible(id, name) {
@@ -233,7 +207,6 @@ async function quickBibleSearch() {
     if (offered) acceptBibleSuggestion(offered);
     return;
   }
-  if (!bible.verses.length) return;
   const start = bible.verses[0].verse;
   const end = bible.verses[bible.verses.length - 1].verse;
   send('bible.play', {

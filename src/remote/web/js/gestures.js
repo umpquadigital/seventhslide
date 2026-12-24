@@ -26,7 +26,7 @@ export function selectOrActivate(e, key, isSelected, select, activate) {
 
 // The rows of a list that can be chosen: the rundown's items, the library's
 // rows, a chapter's verses.
-const CHOOSABLE = '.list-item[data-item-id], .list-item[data-key], .list-item[data-verse]';
+const CHOOSABLE = '.list-item';
 
 /* A list given the focus from the keyboard (role="listbox") takes the
    arrow keys, which move the row chosen, and Enter, which plays (or opens)
