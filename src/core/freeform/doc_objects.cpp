@@ -3,7 +3,6 @@
 
 #include "seventhslide/freeform/doc_edit.hpp"
 
-#include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/overlays.hpp"
 
@@ -21,8 +20,8 @@ void place_centered(Object& obj, double frac_w, double frac_h)
 {
     const double cw = geom::k_reference_canvas.width;
     const double ch = geom::k_reference_canvas.height;
-    obj.w = std::max(40.0, cw * frac_w);
-    obj.h = std::max(40.0, ch * frac_h);
+    obj.w = cw * frac_w;
+    obj.h = ch * frac_h;
     obj.x = (cw - obj.w) * 0.5;
     obj.y = (ch - obj.h) * 0.36;
 }
@@ -59,15 +58,6 @@ auto slide_in(Doc& doc, std::string_view output_id, int slide_index)
     return &deck->slides[static_cast<std::size_t>(slide_index)];
 }
 
-/// Start ``obj``'s size and alignment on what its kind paints by default.
-void set_type_defaults(Object& obj)
-{
-    const auto defaults = type_defaults(obj.type);
-    obj.font_size = defaults.font_size;
-    obj.text_align = defaults.text_align;
-    obj.vertical_align = defaults.vertical_align;
-}
-
 [[nodiscard]] Object new_object(Document& doc, ObjectType type)
 {
     Object obj;
@@ -81,7 +71,10 @@ void set_type_defaults(Object& obj)
 [[nodiscard]] Object make_chrome_object(Document& doc, ObjectType type, double y)
 {
     Object obj = new_object(doc, type);
-    set_type_defaults(obj);
+    const auto defaults = type_defaults(type);
+    obj.font_size = defaults.font_size;
+    obj.text_align = defaults.text_align;
+    obj.vertical_align = defaults.vertical_align;
     obj.x = 10;
     obj.y = y;
     obj.w = geom::k_reference_canvas.width - obj.x;
@@ -219,27 +212,12 @@ void fit_drawn_box(canvas::Object& obj)
 
 Object make_drawn_object(Document& doc, std::vector<geom::PathPoint> points, bool closed)
 {
-    double left = points.front().x;
-    double right = left;
-    double top = points.front().y;
-    double bottom = top;
-    for (const auto& pt : points) {
-        left = std::min(left, pt.x);
-        right = std::max(right, pt.x);
-        top = std::min(top, pt.y);
-        bottom = std::max(bottom, pt.y);
-    }
     Object obj = new_object(doc, ObjectType::Shape);
     obj.shape_kind = geom::ShapeKind::Drawn;
-    obj.x = left;
-    obj.y = top;
-    // The points' own box, any width at all; fit_drawn_box settles it.
-    obj.w = std::max(1.0, right - left);
-    obj.h = std::max(1.0, bottom - top);
-    for (auto& pt : points) {
-        pt.x = (pt.x - left) / obj.w;
-        pt.y = (pt.y - top) / obj.h;
-    }
+    // In a box of one pixel at the corner of the canvas, canvas pixels are
+    // shares of the box; fit_drawn_box then finds the outline's own.
+    obj.w = 1;
+    obj.h = 1;
     obj.shape_adjust.path = std::move(points);
     obj.shape_adjust.closed = closed && obj.shape_adjust.path.size() >= 3;
     fit_drawn_box(obj);
