@@ -1531,7 +1531,7 @@ TEST_CASE("A document past a limit is refused before anything is built from it",
     }
 }
 
-TEST_CASE("A document claiming millions of slides and decks is refused at once",
+TEST_CASE("A document claiming millions of slides and decks is refused as it is stored",
           "[freeform][document][limits]")
 {
     // A few bytes each in the file: built and evened, terabytes.

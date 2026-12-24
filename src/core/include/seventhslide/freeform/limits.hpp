@@ -37,7 +37,7 @@ inline constexpr std::size_t k_max_text_bytes = 4 * 1024 * 1024;
 
 /// Which limit a stored document is past, as a sentence for people; empty
 /// when it is within them. Reads only the lengths of the stored lists and
-/// texts, so a document claiming millions of slides is refused at once.
+/// texts: nothing is built from a document claiming millions of slides.
 /// A list's every element counts, whatever it is.
 [[nodiscard]] std::string limits_refusal(const nlohmann::json& blob);
 

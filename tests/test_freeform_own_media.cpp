@@ -116,7 +116,7 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
 
     auto doc = document("ab12.png", "/static/theme_backgrounds/t1.image.cd34.png",
                         ff::own_media_url(others));
-    // The library's picture named twice: one file.
+    // The library's picture again, by its URL.
     doc.decks[0].slides[0].objects[0].fill.kind = seventhslide::canvas::FillKind::Picture;
     doc.decks[0].slides[0].objects[0].fill.picture.file = "/static/images/ab12.png";
     const int failed = ff::take_own_media(doc, k_owner, root, [](std::string_view ref, seventhslide::canvas::MediaRefKind) {
