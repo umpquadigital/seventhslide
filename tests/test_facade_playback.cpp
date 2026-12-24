@@ -133,22 +133,13 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
 
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().live()->service_item_index() == 0);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::SelectedRole)
-                .toBool());
-    REQUIRE_FALSE(facade.library_show().rundown()->items()
-                       ->data(facade.library_show().rundown()->items()->index(1),
-                              seventhslide::app::ServiceItemModel::SelectedRole)
-                       .toBool());
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::SelectedRole).toBool());
+    REQUIRE_FALSE(rundown_row(facade, 1, ServiceItemModel::SelectedRole).toBool());
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("First"));
 
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     REQUIRE(facade.library_show().live()->service_item_index() == 1);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::SelectedRole)
-                .toBool());
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::SelectedRole).toBool());
     REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Second"));
 }
 

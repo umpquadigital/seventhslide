@@ -40,6 +40,7 @@ using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using namespace seventhslide::test::ui;
 
 
@@ -407,10 +408,7 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     const auto order = [&facade] {
         std::vector<qint64> out;
         for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(facade.library_show().rundown()->items()
-                              ->data(facade.library_show().rundown()->items()->index(r, 0),
-                                     seventhslide::app::ServiceItemModel::ItemIdRole)
-                              .toLongLong());
+            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
         }
         return out;
     };

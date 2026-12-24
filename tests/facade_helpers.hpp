@@ -2,7 +2,8 @@
 
 // SessionFacade as the tests open it: each type is the application, the facade
 // and an open library in one line. Opening it is a check, so a library that
-// does not open fails the test. The functions put things in the library.
+// does not open fails the test. The functions put things in the library, or read
+// its rundown.
 
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -14,6 +15,7 @@
 #include <seventhslide/model/content.hpp>
 
 #include <QString>
+#include <QVariant>
 #include <QVariantMap>
 
 #include <cstdint>
@@ -69,6 +71,13 @@ inline QString new_stack(app::SessionFacade& facade, const char* name, const cha
     auto* stacks = facade.library_show().stacks();
     REQUIRE(stacks->addStack(QString::fromUtf8(name), QString::fromUtf8(icon)).isEmpty());
     return stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
+}
+
+/// What the open service's rundown gives for ``role`` in row ``row``.
+inline QVariant rundown_row(app::SessionFacade& facade, int row, int role)
+{
+    const auto* items = facade.library_show().rundown()->items();
+    return items->data(items->index(row), role);
 }
 
 }  // namespace seventhslide::test

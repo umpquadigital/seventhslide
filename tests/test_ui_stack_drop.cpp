@@ -40,6 +40,7 @@ using seventhslide::test::drag_released_with;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
 using namespace seventhslide::test::ui;
@@ -102,10 +103,7 @@ bool tab_gone(const OperatorUi& ui, const QString& name)
 /// Whether rundown row ``row`` is marked as the focused stack's (blue).
 bool marked(SessionFacade& facade, int row)
 {
-    return facade.library_show().rundown()->items()
-        ->data(facade.library_show().rundown()->items()->index(row, 0),
-               seventhslide::app::ServiceItemModel::SelectedRole)
-        .toBool();
+    return rundown_row(facade, row, seventhslide::app::ServiceItemModel::SelectedRole).toBool();
 }
 
 /// The Songs tab's list, shown.
@@ -227,10 +225,7 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     const auto order = [&facade] {
         std::vector<qint64> out;
         for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
-            out.push_back(facade.library_show().rundown()->items()
-                              ->data(facade.library_show().rundown()->items()->index(r, 0),
-                                     seventhslide::app::ServiceItemModel::ItemIdRole)
-                              .toLongLong());
+            out.push_back(rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
         }
         return out;
     };

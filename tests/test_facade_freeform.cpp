@@ -151,11 +151,7 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     REQUIRE(add_freeform(*facade.library_show().rundown(), dup));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::ItemTypeRole)
-                .toString()
-            == QStringLiteral("freeform"));
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::ItemTypeRole).toString() == QStringLiteral("freeform"));
 
     auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
     // The fixture's decks are keyed by fixture ids; bind them to this

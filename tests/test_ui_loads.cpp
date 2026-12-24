@@ -58,6 +58,7 @@ using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
+using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
@@ -947,9 +948,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");

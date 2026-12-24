@@ -101,28 +101,13 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
 
     REQUIRE(facade.library_show().rundown()->moveItemTo(0, 1));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Beta"));
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Alpha"));
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Beta"));
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Alpha"));
 
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
     REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Alpha"));
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("Alpha"));
 }
 
 TEST_CASE("A song added at a place goes in there", "[app][dnd]")
@@ -139,21 +124,9 @@ TEST_CASE("A song added at a place goes in there", "[app][dnd]")
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_c), 1));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("First"));
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Insert"));
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(2),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Second"));
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::TitleRole).toString() == QStringLiteral("First"));
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Insert"));
+    REQUIRE(rundown_row(facade, 2, ServiceItemModel::TitleRole).toString() == QStringLiteral("Second"));
 }
 
 TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divider]")
@@ -170,43 +143,16 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
 
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::ItemTypeRole)
-                .toString()
-            == QStringLiteral("divider"));
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Worship"));
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::ItemTypeRole).toString() == QStringLiteral("divider"));
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Worship"));
     // Dividers are not numbered; songs keep 1-based ordinals.
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(0),
-                       seventhslide::app::ServiceItemModel::DisplayNumberRole)
-                .toInt()
-            == 1);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::DisplayNumberRole)
-                .toInt()
-            == 0);
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(2),
-                       seventhslide::app::ServiceItemModel::DisplayNumberRole)
-                .toInt()
-            == 2);
+    REQUIRE(rundown_row(facade, 0, ServiceItemModel::DisplayNumberRole).toInt() == 1);
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::DisplayNumberRole).toInt() == 0);
+    REQUIRE(rundown_row(facade, 2, ServiceItemModel::DisplayNumberRole).toInt() == 2);
 
-    const auto div_id = facade.library_show().rundown()->items()
-                            ->data(facade.library_show().rundown()->items()->index(1),
-                                   seventhslide::app::ServiceItemModel::ItemIdRole)
-                            .toLongLong();
+    const auto div_id = rundown_row(facade, 1, ServiceItemModel::ItemIdRole).toLongLong();
     REQUIRE(facade.library_show().rundown()->setDivider(div_id, QStringLiteral("Message"), {}).isEmpty());
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(1),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Message"));
+    REQUIRE(rundown_row(facade, 1, ServiceItemModel::TitleRole).toString() == QStringLiteral("Message"));
 
     // How its section plays: what is not sent is kept, and a time is held
     // within its limits.
@@ -224,11 +170,7 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
 
     // Empty title falls back to "Section".
     REQUIRE(facade.library_show().rundown()->addDivider(QString()));
-    REQUIRE(facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(3),
-                       seventhslide::app::ServiceItemModel::TitleRole)
-                .toString()
-            == QStringLiteral("Section"));
+    REQUIRE(rundown_row(facade, 3, ServiceItemModel::TitleRole).toString() == QStringLiteral("Section"));
 
     REQUIRE(facade.library_show().live()->selectServiceItem(1));
     REQUIRE(facade.library_show().session().focused_stack().program.service_item_id().has_value());
@@ -894,10 +836,7 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
     const int lines_before = facade.library_show().program()->totalLines();
     REQUIRE(lines_before > 0);
 
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
     REQUIRE(item_id > 0);
 
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
@@ -940,10 +879,7 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
     const auto song_id = facade.song_repo()->insert(lib);
     REQUIRE(facade.library()->createService(QStringLiteral("Keys")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
 
     // The copy starts as the library plays it.
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
@@ -986,10 +922,7 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
     const auto song_id = insert_song(facade, "T", "[V1]\nOne");
     REQUIRE(facade.library()->createService(QStringLiteral("Bad")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
 
     const QString err = facade.library_show().rundown()->updateSongItem(
         item_id,
@@ -1196,10 +1129,7 @@ TEST_CASE("SessionFacade keeps a theme change's Above through library and servic
 
     REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), song_id));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
     CHECK(bg_of(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))) == above);
     REQUIRE(facade.library_show().rundown()
                 ->updateSongItem(item_id, QStringLiteral("Hope"),
@@ -1234,10 +1164,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening service")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
     const auto copied = facade.service_repo()->get_item(item_id);
     REQUIRE(copied);
     CHECK(copied->data.at("verse_order") == "TH1 C1 V1 C1");
@@ -1268,10 +1195,7 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
 
     REQUIRE(facade.library()->createService(QStringLiteral("Theme svc")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
-    const auto item_id = facade.library_show().rundown()->items()
-                             ->data(facade.library_show().rundown()->items()->index(0),
-                                    seventhslide::app::ServiceItemModel::ItemIdRole)
-                             .toLongLong();
+    const auto item_id = rundown_row(facade, 0, ServiceItemModel::ItemIdRole).toLongLong();
 
     const auto loaded = facade.library_show().rundown()->songItem(item_id);
     REQUIRE(first_chip(loaded.value(QStringLiteral("themeMap")))
