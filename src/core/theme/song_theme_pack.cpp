@@ -32,12 +32,22 @@ std::vector<ThemeRun> theme_runs(const ChipMaps& chips, std::string_view verse_o
 {
     std::vector<ThemeRun> out;
     OutputThemeMap played;
-    for (auto& segment : split_order_by_theme_chips(verse_order)) {
-        if (!segment.chip_id.empty()) {
-            const auto it = chips.find(segment.chip_id);
+    for (const auto token : util::split_ws(verse_order)) {
+        auto chip_id = canonical_theme_chip_id(token);
+        if (!chip_id.empty()) {
+            const auto it = chips.find(chip_id);
             played = (it != chips.end() ? it->second : OutputThemeMap{}).following(played);
+            out.push_back({.chip_id = std::move(chip_id), .verse_order = {}, .picks = played});
+            continue;
         }
-        out.push_back({.segment = std::move(segment), .picks = played});
+        if (out.empty()) {
+            out.emplace_back();
+        }
+        auto& order = out.back().verse_order;
+        if (!order.empty()) {
+            order.push_back(' ');
+        }
+        order.append(util::to_lower(token));
     }
     return out;
 }
@@ -138,11 +148,7 @@ SongThemeMap pack_song_theme_map(const nlohmann::json& arrangements, std::string
                         {"order", str_or(list[i], "order")},
                         {"chips", seventhslide::json::object_or_empty(list[i], "chips")}});
     }
-    std::string chosen(active);
-    if (chosen.empty() && !arrs.empty()) {
-        chosen = arrs.front().at("id").get<std::string>();
-    }
-    return SongThemeMap::from_json({{"active", chosen}, {"arrangements", std::move(arrs)}});
+    return SongThemeMap::from_json({{"active", active}, {"arrangements", std::move(arrs)}});
 }
 
 nlohmann::json song_theme_map_with_order(const nlohmann::json& theme_map, std::string_view order)
@@ -172,32 +178,6 @@ bool verse_order_has_theme_chips(std::string_view verse_order) noexcept
     return std::ranges::any_of(util::split_ws(verse_order), [](std::string_view tok) {
         return parse::is_theme_code(util::to_lower(tok));
     });
-}
-
-std::vector<ThemeChipSegment> split_order_by_theme_chips(std::string_view verse_order)
-{
-    std::vector<ThemeChipSegment> out;
-    ThemeChipSegment cur;
-
-    for (auto tok : util::split_ws(verse_order)) {
-        const auto lower = util::to_lower(tok);
-        if (parse::is_theme_code(lower)) {
-            if (!cur.verse_order.empty() || !cur.chip_id.empty()) {
-                out.push_back(cur);
-            }
-            cur = ThemeChipSegment{};
-            cur.chip_id = canonical_theme_chip_id(lower);
-            continue;
-        }
-        if (!cur.verse_order.empty()) {
-            cur.verse_order.push_back(' ');
-        }
-        cur.verse_order.append(lower);
-    }
-    if (!cur.verse_order.empty() || !cur.chip_id.empty()) {
-        out.push_back(std::move(cur));
-    }
-    return out;
 }
 
 }  // namespace seventhslide::theme

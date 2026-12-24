@@ -83,7 +83,6 @@ struct WorkingOutput {
 }
 
 struct ThemeOrderSegment {
-    std::string chip_id;
     std::string verse_order;
     theme::ThemeSelection selection;
 };
@@ -98,12 +97,11 @@ struct ThemeOrderSegment {
         // still take its picks: runs() settles them before any is skipped.
         const auto stored = theme::SongThemeMap::from_json(input.song.theme_map);
         for (auto& run : stored.runs(order)) {
-            if (run.segment.verse_order.empty()) {
+            if (run.verse_order.empty()) {
                 continue;
             }
             ThemeOrderSegment w;
-            w.chip_id = std::move(run.segment.chip_id);
-            w.verse_order = std::move(run.segment.verse_order);
+            w.verse_order = std::move(run.verse_order);
             w.selection = input.selection;
             w.selection.content_themes = std::move(run.picks);
             out.push_back(std::move(w));
