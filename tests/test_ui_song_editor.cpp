@@ -43,12 +43,10 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::app::SessionFacade;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
-using seventhslide::test::point_in;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
@@ -694,10 +692,8 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
 // arrangement.
 TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Titles";
     song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
@@ -735,8 +731,7 @@ TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
     REQUIRE(QMetaObject::invokeMethod(state, "addTitleChip"));
     CHECK(labels() == QStringLiteral("Ti1 V1 Ti2 Ti3"));
     CHECK(state->property("dirty").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A chip dragged to another place in the order takes the pick with it, and a
@@ -1562,8 +1557,7 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     click(ui.window(), centre_of(reset));
     CHECK(state->property("transposeSteps").toInt() == 0);
     CHECK(state->property("capoFret").toInt() == 3);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // What is typed in a cell is kept when a well's button is pressed, before the
@@ -1670,43 +1664,39 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
 {
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
+    seventhslide::model::Song song;
+    song.title = "Rename";
+    song.lyrics = "---[Verse:1]---\nOne";
+    song.verse_order = "v1";
+    const auto id = facade.song_repo()->insert(song);
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    // A new author opens with the cursor in its name.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Ada"));
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    auto* model = state->property("authorModel").value<QAbstractItemModel*>();
+    REQUIRE(model != nullptr);
+    CHECK(model->rowCount() == 1);
+    CHECK(model->index(0, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Ada"));
+    CHECK(state->property("selectedAuthorIndex").toInt() == 0);
 
-    SECTION("a song author")
-    {
-        seventhslide::model::Song song;
-        song.title = "Rename";
-        song.lyrics = "---[Verse:1]---\nOne";
-        song.verse_order = "v1";
-        const auto id = facade.song_repo()->insert(song);
-        OperatorUi ui(facade);
-        const auto [dialog, state] = ui.open_song(id);
-        REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-        QTest::qWait(20);
-        // A new author opens with the cursor in its name.
-        REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-        QTest::qWait(20);
-        type_text(ui.window(), QStringLiteral("Ada"));
-        QTest::keyClick(ui.window(), Qt::Key_Return);
-        auto* model = state->property("authorModel").value<QAbstractItemModel*>();
-        REQUIRE(model != nullptr);
-        CHECK(model->rowCount() == 1);
-        CHECK(model->index(0, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Ada"));
-        CHECK(state->property("selectedAuthorIndex").toInt() == 0);
+    // Escape leaves the field with what was typed, as every field here does.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Bob"));
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK(model->index(1, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Bob"));
+    CHECK(dialog->property("open").toBool());
 
-        // Escape leaves the field with what was typed, as every field here does.
-        REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-        QTest::qWait(20);
-        type_text(ui.window(), QStringLiteral("Bob"));
-        QTest::keyClick(ui.window(), Qt::Key_Escape);
-        CHECK(model->index(1, 0).data(Qt::UserRole + 1).toString() == QStringLiteral("Bob"));
-        CHECK(dialog->property("open").toBool());
-
-        // One added and left without a name goes when its row closes.
-        REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
-        REQUIRE(QMetaObject::invokeMethod(state, "closeAuthor"));
-        CHECK(model->rowCount() == 2);
-        ui.check_no_warnings();
-    }
+    // One added and left without a name goes when its row closes.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    REQUIRE(QMetaObject::invokeMethod(state, "closeAuthor"));
+    CHECK(model->rowCount() == 2);
+    ui.check_no_warnings();
 }
 
 // Save is there only while there is something to save: an edit not saved yet,

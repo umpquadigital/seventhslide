@@ -11,7 +11,6 @@
 #include "mixer_controller.hpp"
 #include "operator_ui.hpp"
 #include "stack_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
@@ -20,7 +19,6 @@
 
 #include <QQuickItem>
 #include <QQuickWindow>
-#include <QSettings>
 #include <QString>
 #include <QTest>
 
@@ -31,10 +29,8 @@
 #include <utility>
 
 using seventhslide::app::AudioMeterItem;
-using seventhslide::app::DockLayout;
 using seventhslide::app::MixerController;
 using seventhslide::test::DiskFacade;
-using seventhslide::library::ChannelMix;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -99,17 +95,10 @@ QPoint button_of(QQuickItem* strip, const char* icon)
     return centre_of(button);
 }
 
-void forget_tab()
-{
-    QSettings().remove(QStringLiteral("audioMixer/tab"));
-}
-
 }  // namespace
 
 TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
@@ -166,8 +155,6 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
 
 TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
@@ -204,8 +191,6 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
 
 TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     for (const char* name : {"Lobby", "Walk-in", "Countdown"}) {
@@ -309,8 +294,6 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
 
 TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][audio][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
@@ -335,8 +318,6 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
 
 TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     MixerController& mixer = *facade.library_show().mixer();
@@ -359,7 +340,6 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
     // The next window opens on the tab left showing.
     MixerController again(facade.library_show().session(), facade.library_show().mixer()->mixer());
     CHECK(again.shownTab() == QStringLiteral("outputs"));
-    forget_tab();
 }
 
 TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audio]")
@@ -402,8 +382,6 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
 
 TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    forget_tab();
     const seventhslide::test::TempDir dir;
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
@@ -415,6 +393,5 @@ TEST_CASE("The Audio Mixer's strips run down to the panel's foot", "[ui][audio]"
     REQUIRE(strips->height() > 0);
     const double foot = strips->mapToItem(panel, QPointF(0, strips->height())).y();
     CHECK(std::abs(foot - panel->height()) < 1.0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

@@ -40,12 +40,17 @@ using seventhslide::test::visible_text_under;
 
 namespace {
 
+/// Why a canvas larger than an output can have is refused.
+const QString k_too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
+
 /// The output editor on its General tab.
 struct GeneralTab {
     OperatorUi& ui;
     QObject* dialog = nullptr;
     QObject* state = nullptr;
     QQuickItem* panel = nullptr;
+    /// The window's frame: its pages, its error and its Save.
+    QObject* shell = nullptr;
 
     explicit GeneralTab(OperatorUi& operator_ui)
         : ui(operator_ui)
@@ -55,6 +60,7 @@ struct GeneralTab {
         panel = qobject_cast<QQuickItem*>(qml_object(dialog, "OutputGeneralPanel"));
         REQUIRE(panel != nullptr);
         open();
+        shell = need_qml_object(dialog, "WindowShell");
     }
 
     void open() const
@@ -122,13 +128,6 @@ struct GeneralTab {
     void click_toggle(const char* label) const
     {
         click(ui.window(), centre_of(scrolled_to(on_row(label, "ToggleSwitch"), 12)));
-    }
-
-    /// Replace what the field on the row labelled ``label`` holds with
-    /// ``text``, typed.
-    void type_into(const char* label, const QString& text) const
-    {
-        type_in(on_row(label, "DialogField"), text);
     }
 
     /// Replace what the field at ``index`` on the Size row holds with ``text``,
@@ -342,10 +341,9 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     // A size an output cannot have says why under the fields, and Save says
     // the same and keeps the window open.
     tab.type_size(0, "9000");
-    const QString too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
-    CHECK(visible_text_under(tab.panel, too_large) != nullptr);
+    CHECK(visible_text_under(tab.panel, k_too_large) != nullptr);
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
-    CHECK(tab.state->property("errorText").toString() == too_large);
+    CHECK(tab.state->property("errorText").toString() == k_too_large);
     CHECK(tab.state->property("open").toBool());
     tab.type_size(0, "");
     CHECK(visible_text_under(tab.panel, QStringLiteral("The canvas needs a width and a height"))
@@ -354,7 +352,7 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     // Saved, the output has it, and opens again as Custom.
     tab.type_size(0, "1366");
     tab.type_size(1, "768");
-    CHECK(visible_text_under(tab.panel, too_large) == nullptr);
+    CHECK(visible_text_under(tab.panel, k_too_large) == nullptr);
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK_FALSE(tab.state->property("open").toBool());
     CHECK(facade.library_show().session().outputs().front().canvas_width == 1366);
@@ -389,28 +387,26 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     GeneralTab tab(ui);
-    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
     const auto error = [&] { return tab.state->property("errorText").toString(); };
 
     tab.type_size(0, "9000");
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
-    const QString too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
-    REQUIRE(error() == too_large);
-    CHECK(shell->property("errorText").toString() == too_large);
+    REQUIRE(error() == k_too_large);
+    CHECK(tab.shell->property("errorText").toString() == k_too_large);
 
     // Refused again, or another page shown and General again: it stays.
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
-    CHECK(error() == too_large);
+    CHECK(error() == k_too_large);
     for (const char* page : {"song", "general"}) {
         REQUIRE(QMetaObject::invokeMethod(tab.state, "switchTab",
                                           Q_ARG(QVariant, QString::fromLatin1(page))));
     }
-    CHECK(error() == too_large);
+    CHECK(error() == k_too_large);
 
     // A field changed is an edit: it goes.
     tab.type_size(0, "1920");
     CHECK(error().isEmpty());
-    CHECK(shell->property("errorText").toString().isEmpty());
+    CHECK(tab.shell->property("errorText").toString().isEmpty());
 
     ui.check_no_warnings();
 }
@@ -422,8 +418,7 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     GeneralTab tab(ui);
-    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
-    const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
+    const auto can_save = [&] { return tab.shell->property("acceptEnabled").toBool(); };
     CHECK_FALSE(can_save());
 
     const QString width = tab.size_fields().at(0)->property("text").toString();
@@ -448,14 +443,13 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     window->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(window));
     GeneralTab tab(ui);
-    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
-    QSignalSpy saves(shell, SIGNAL(accepted()));
+    QSignalSpy saves(tab.shell, SIGNAL(accepted()));
     const auto is_open = [&tab] { return tab.state->property("open").toBool(); };
     const auto save_key = [window] { QTest::keySequence(window, QKeySequence(QKeySequence::Save)); };
 
     SECTION("nothing to save")
     {
-        REQUIRE_FALSE(shell->property("acceptEnabled").toBool());
+        REQUIRE_FALSE(tab.shell->property("acceptEnabled").toBool());
         save_key();
         CHECK(saves.isEmpty());
         CHECK(is_open());
@@ -472,11 +466,10 @@ TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][ge
     {
         tab.type_size(0, "9000");
         save_key();
-        const QString too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
         CHECK(saves.size() == 1);
         CHECK(is_open());
-        CHECK(tab.state->property("errorText").toString() == too_large);
-        CHECK(shell->property("errorText").toString() == too_large);
+        CHECK(tab.state->property("errorText").toString() == k_too_large);
+        CHECK(tab.shell->property("errorText").toString() == k_too_large);
     }
     SECTION("a page that keeps each change")
     {
@@ -497,10 +490,9 @@ TEST_CASE("Each theme library's page in the output window has its own content's 
     LibrariesFacade facade(dir.path / "data");
     OperatorUi ui(facade);
     const GeneralTab tab(ui);
-    QObject* shell = need_qml_object(tab.dialog, "WindowShell");
 
     std::vector<std::pair<std::string, std::string>> icons;
-    for (const auto& page : shell->property("pages").toList()) {
+    for (const auto& page : tab.shell->property("pages").toList()) {
         const auto map = page.toMap();
         icons.emplace_back(map.value(QStringLiteral("id")).toString().toStdString(),
                            map.value(QStringLiteral("icon")).toString().toStdString());

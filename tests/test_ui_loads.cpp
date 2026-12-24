@@ -66,9 +66,8 @@ using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
 
-// The operator UI is one QML module. A component that is not registered, or a
-// type that does not resolve, stops the whole window from loading - and no
-// other test instantiates the module.
+// A component not registered, or a type that does not resolve, stops the
+// whole window from loading.
 TEST_CASE("The operator UI loads", "[ui][smoke]")
 {
     MemoryFacade facade;
