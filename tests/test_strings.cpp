@@ -170,6 +170,10 @@ TEST_CASE("util::parse_leading_int reads like stoi but never throws", "[util][st
 
     REQUIRE_FALSE(util::parse_leading_int(""));
     REQUIRE_FALSE(util::parse_leading_int("-"));
+    REQUIRE_FALSE(util::parse_leading_int("+"));
+    REQUIRE_FALSE(util::parse_leading_int("+-5"));
+    REQUIRE_FALSE(util::parse_leading_int("-+5"));
+    REQUIRE_FALSE(util::parse_leading_int("- 5"));
     REQUIRE_FALSE(util::parse_leading_int("bold"));
     REQUIRE_FALSE(util::parse_leading_int("2147483648"));
     REQUIRE_FALSE(util::parse_leading_int("-2147483649"));
