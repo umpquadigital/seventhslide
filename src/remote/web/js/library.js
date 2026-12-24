@@ -14,34 +14,34 @@ import { ensureBibles, liveBibleSearch, renderBibleVerses, syncBibleToolbar } fr
 
 /* Each tab, as the console's LibraryTab: its ``kind`` (the server's list, and
    what this browser tab keeps of it), what it is called, what its
-   search field and its empty list say, whether it has folders, and how one of its
-   rows is drawn and played (``row`` answers the row's element). Bibles is
-   bible.js's. The first STRIP_TABS are on the strip; the rest are behind
-   its arrow. */
+   search field and its empty list say, and how one of its rows is drawn and
+   played (``row`` answers the row's element). Bibles is bible.js's. The first
+   STRIP_TABS are on the strip; the rest are behind its arrow. */
 const TABS = [
   { kind: 'songs', label: 'Songs', search: 'Search songs…', empty: 'No songs', row: songRow },
   {
     kind: 'freeform', label: 'Freeform', search: 'Search Freeform…', empty: 'No Freeform items',
-    emptyFolder: 'No Freeform items in this folder', folders: true, row: freeformRow,
+    emptyFolder: 'No Freeform items in this folder', row: freeformRow,
   },
   { kind: 'bibles', label: 'Bibles' },
   {
     kind: 'videos', label: 'Videos', search: 'Search videos…', empty: 'No videos',
-    emptyFolder: 'No media in this folder', folders: true,
+    emptyFolder: 'No media in this folder',
     row: (r) => mediaRow(r, 'videos', () => send('video.play', { filename: r.filename })),
   },
   {
     kind: 'images', label: 'Images', search: 'Search images…', empty: 'No images',
-    emptyFolder: 'No media in this folder', folders: true,
+    emptyFolder: 'No media in this folder',
     row: (r) => mediaRow(r, 'images', () => send('image.play', { filename: r.filename })),
   },
   {
     kind: 'audio', label: 'Audio', search: 'Search audio…', empty: 'No audio',
-    emptyFolder: 'No media in this folder', folders: true, row: audioRow,
+    emptyFolder: 'No media in this folder',
+    row: (r) => mediaRow(r, 'audio', () => send('audio.play', { filename: r.filename })),
   },
   {
     kind: 'web-pages', label: 'Browser', search: 'Search browser…', empty: 'No web pages',
-    emptyFolder: 'No web pages in this folder', folders: true, row: webRow,
+    emptyFolder: 'No web pages in this folder', row: webRow,
   },
   {
     kind: 'live-sources', label: 'Live', search: 'Search Live…', empty: 'No live sources found',
@@ -344,8 +344,9 @@ function syncMore() {
 
 /* A row: chosen with a tap, played (or opened) with a tap on it chosen or a
    double tap, as every list here. ``thumb`` leads it; ``sub``, when given,
-   is a second line under ``title`` (``subCls`` its own class). */
-export function makeRow({ cls = '', thumb, title, sub, subCls, key, activate }) {
+   is a second line under ``title`` (``subCls`` its own class). ``cls``,
+   unless given, is that of a row with a picture. */
+export function makeRow({ cls = 'lib-media', thumb, title, sub, subCls, key, activate }) {
   const isChosen = () => lib.sel === key;
   const choose = () => {
     lib.sel = key;
@@ -398,7 +399,6 @@ function entryRow(row) {
 
 function folderRow(row) {
   return makeRow({
-    cls: 'lib-media',
     thumb: thumbBox('folder', '', 'ic-folder-fill'),
     title: row.name,
     key: `folder:${row.id}`,
@@ -408,7 +408,6 @@ function folderRow(row) {
 
 function parentRow() {
   return makeRow({
-    cls: 'lib-media',
     thumb: thumbBox('parent', '', 'ic-parent'),
     title: '..',
     key: 'parent',
@@ -419,6 +418,7 @@ function parentRow() {
 function songRow(row) {
   // Found by a lyric line, the song says which, as the console's list does.
   return makeRow({
+    cls: '',
     title: row.title,
     sub: row.matchedLine || row.authors || '',
     subCls: row.matchedLine ? 'is-lyric' : '',
@@ -429,7 +429,6 @@ function songRow(row) {
 
 function freeformRow(row) {
   return makeRow({
-    cls: 'lib-media',
     thumb: thumbBox('freeform', `/api/v1/thumbs/freeform/${row.id}?width=160`),
     title: row.name,
     key: `freeform:${row.id}`,
@@ -438,32 +437,20 @@ function freeformRow(row) {
 }
 
 // Each media kind's glyph while its row has no picture.
-const MEDIA_GLYPHS = { videos: 'video', images: 'image' };
+const MEDIA_GLYPHS = { videos: 'video', images: 'image', audio: 'audio' };
 
 function mediaRow(row, kind, activate) {
   return makeRow({
-    cls: 'lib-media',
-    thumb: thumbBox(MEDIA_GLYPHS[kind],
-      `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`),
+    thumb: thumbBox(MEDIA_GLYPHS[kind], kind === 'audio' ? ''
+      : `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`),
     title: row.title || row.filename,
     key: `${kind}:${row.filename}`,
     activate,
   });
 }
 
-function audioRow(row) {
-  return makeRow({
-    cls: 'lib-media',
-    thumb: thumbBox('audio', ''),
-    title: row.title || row.filename,
-    key: `audio:${row.filename}`,
-    activate: () => send('audio.play', { filename: row.filename }),
-  });
-}
-
 function webRow(row) {
   return makeRow({
-    cls: 'lib-media',
     thumb: thumbBox('globe',
       `/api/v1/thumbs/web-page/${row.id}?width=160&revision=${encodeURIComponent(row.revision)}`),
     title: row.name,
