@@ -4,6 +4,7 @@
 // a failed call into an exception. Not part of the public API.
 
 #include <openssl/bio.h>
+#include <openssl/bn.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/x509.h>
@@ -19,6 +20,7 @@ struct Free {
     void operator()(EVP_MD_CTX* p) const { EVP_MD_CTX_free(p); }
     void operator()(EVP_CIPHER_CTX* p) const { EVP_CIPHER_CTX_free(p); }
     void operator()(BIO* p) const { BIO_free(p); }
+    void operator()(BIGNUM* p) const { BN_free(p); }
     void operator()(X509* p) const { X509_free(p); }
     void operator()(X509_NAME* p) const { X509_NAME_free(p); }
 };

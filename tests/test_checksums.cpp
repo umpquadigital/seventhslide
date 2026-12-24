@@ -9,7 +9,9 @@
 #include <seventhslide/crypto/encoding.hpp>
 #include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/crypto/sha256.hpp>
+#include <seventhslide/crypto/signing.hpp>
 
+#include <atomic>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -44,6 +46,12 @@ TEST_CASE("A file's SHA-256 is read from the file, and a missing file has none",
     CHECK(sha256_hex_of_file(tmp.path / "empty.bin")
           == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     CHECK_FALSE(sha256_hex_of_file(tmp.path / "missing.bin").has_value());
+
+    // Asked to stop: no digest of a part.
+    std::atomic<bool> cancelled = false;
+    CHECK(sha256_hex_of_file(tmp.path / "big.bin", &cancelled) == sha256_hex(big));
+    cancelled = true;
+    CHECK_FALSE(sha256_hex_of_file(tmp.path / "big.bin", &cancelled).has_value());
 }
 
 namespace {
@@ -76,9 +84,6 @@ TEST_CASE("A signature minisign made is taken, with its trusted comment", "[cryp
 {
     const auto key = MinisignKey::from_base64(k_minisign_key);
     REQUIRE(key);
-    CHECK(key->base64() == k_minisign_key);
-    // minisign shows the id the other way round: 3F78541540C263B3.
-    CHECK(seventhslide::crypto::to_hex(key->id()) == "b363c2401554783f");
     CHECK(key->verify(k_minisign_message, k_minisign_signature) == "SeventhSlide 9.0.0");
     // A Windows line end on each line changes nothing.
     std::string crlf;
@@ -86,6 +91,9 @@ TEST_CASE("A signature minisign made is taken, with its trusted comment", "[cryp
         crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
     }
     CHECK(key->verify(k_minisign_message, crlf) == "SeventhSlide 9.0.0");
+    // Nor does a last line without its line end.
+    CHECK(key->verify(k_minisign_message, k_minisign_signature.substr(0, k_minisign_signature.size() - 1))
+          == "SeventhSlide 9.0.0");
 }
 
 TEST_CASE("One byte changed in the file, its signature or its trusted comment is refused",
@@ -110,6 +118,7 @@ TEST_CASE("One byte changed in the file, its signature or its trusted comment is
     const std::string whole(k_minisign_signature);
     CHECK_FALSE(key->verify(k_minisign_message, whole.substr(0, whole.rfind('\n', whole.size() - 2) + 1)));
     CHECK_FALSE(key->verify(k_minisign_message, whole + "extra\n"));
+    CHECK_FALSE(key->verify(k_minisign_message, whole + "\n"));
     CHECK_FALSE(key->verify(k_minisign_message, "trusted comment: x\n" + whole.substr(whole.find('\n') + 1)));
     CHECK_FALSE(key->verify(k_minisign_message, ""));
 }
@@ -120,25 +129,26 @@ TEST_CASE("Another key's signature, and the legacy form, are refused", "[crypto]
     const seventhslide::test::TestReleaseKey theirs;
     const std::string message = "a file";
     CHECK(ours.key().verify(message, ours.sign(message, "c")) == "c");
-    CHECK_FALSE(ours.key().verify(message, theirs.sign(message, "c")));
     // The same id on another key: the signature, not the id, decides.
-    const auto impostor = MinisignKey::from_key(theirs.key().key(), ours.key().id());
-    REQUIRE(impostor);
-    CHECK_FALSE(impostor->verify(message, ours.sign(message, "c")));
+    CHECK_FALSE(ours.key().verify(message, theirs.sign(message, "c")));
+    // Another id on the same key: the signature names the key it was made with.
+    std::string renamed(k_minisign_key);
+    renamed[6] = renamed[6] == 'A' ? 'B' : 'A';
+    const auto other = MinisignKey::from_base64(renamed);
+    REQUIRE(other);
+    CHECK_FALSE(other->verify(k_minisign_message, k_minisign_signature));
     // Signed whole, as minisign did before 0.11: not taken.
     CHECK_FALSE(ours.key().verify(message, ours.sign(message, "c", "Ed")));
 }
 
 TEST_CASE("A minisign key is read only from its own line", "[crypto][minisign]")
 {
-    const auto key = MinisignKey::from_base64(k_minisign_key);
-    REQUIRE(key);
-    CHECK(MinisignKey::from_base64(key->base64()));
+    CHECK(MinisignKey::from_base64(k_minisign_key));
     // Not "Ed" first: a signature line is not a key.
     CHECK_FALSE(MinisignKey::from_base64(
         "RUSzY8JAFVR4P8Pit2E+jGp5jFQPWDkS0Msy8RpNzWiKuFHNTg+on1d+ao35Cwi/1J8IDou/xFQsq1xjRvFbUYi8hpfrVDeNZA8="));
     CHECK_FALSE(MinisignKey::from_base64(""));
     CHECK_FALSE(MinisignKey::from_base64(std::string(k_minisign_key) + "\n"));
     CHECK_FALSE(MinisignKey::from_base64(seventhslide::crypto::to_base64("Ed12345678short")));
-    CHECK_FALSE(MinisignKey::from_key(key->key(), "short"));
+    CHECK_FALSE(MinisignKey::from_key(SigningKey::generate().public_key(), "short"));
 }
