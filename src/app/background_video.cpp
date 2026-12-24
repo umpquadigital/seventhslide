@@ -1,6 +1,5 @@
 #include "background_video.hpp"
 
-#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/static_assets.hpp>
 
 #include <utility>
@@ -14,9 +13,6 @@ void BackgroundVideo::stop()
     }
     loaded_path_.clear();
     frame_ = {};
-    if (windows_ != nullptr) {
-        windows_->set_background_video_frame({});
-    }
 }
 
 bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
@@ -70,9 +66,6 @@ bool BackgroundVideo::take_picture()
     QImage picture = player_->current_frame();
     if (!picture.isNull()) {
         frame_ = std::move(picture);
-    }
-    if (windows_ != nullptr) {
-        windows_->set_background_video_frame(frame_);
     }
     return frame_.cacheKey() != before;
 }

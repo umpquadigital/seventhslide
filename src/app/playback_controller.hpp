@@ -74,7 +74,8 @@ public:
     ~PlaybackController() override;
 
     /// The windows the frames go to; null detaches (tests, headless). They
-    /// are handed the videos' latest pictures at once.
+    /// are handed at once the latest pictures of the videos, the video objects
+    /// and the background.
     void set_output_host(render::OutputWindowHost* host);
 
     /// Every video item's latest picture and clock, by its source
@@ -337,8 +338,9 @@ private:
     /// Read every video deck's picture and clock into ``content_frames_``
     /// (or ``cued_frames_`` while it is Cued).
     PicturesMoved take_content_pictures();
-    /// Hand the outputs ``content_frames_``.
-    void give_windows_content() const;
+    /// Hand the outputs the latest pictures of the videos, the video objects
+    /// and the background.
+    void give_windows() const;
     /// The session's clocks read back, ``take_content_pictures``, and gone
     /// videos' pictures whose moment has passed let go: the outputs handed
     /// what is left. True when a picture moved.
