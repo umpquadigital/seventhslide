@@ -42,6 +42,7 @@ using seventhslide::test::is_qml_type;
 using seventhslide::test::item;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
+using seventhslide::test::need_qml_object;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::point_in;
 using seventhslide::test::program_well;
@@ -51,6 +52,7 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::works_its_menu;
 
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
@@ -1175,6 +1177,104 @@ Window {
     laid_out(window);
     QCoreApplication::processEvents();
     CHECK(visible_qml_items_of(window->contentItem(), "FocusRing").empty());
+}
+
+TEST_CASE("A ribbon control's menu is worked by the mouse and from the keyboard", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 500; height: 400
+    property string picked: ""
+    readonly property var options: ["a", "b", "c"].map(id => ({ value: id, label: "Option " + id }))
+    Column {
+        Ui.RibbonDropdown {
+            objectName: "dropdown"
+            options: win.options
+            value: "b"
+            onPicked: value => win.picked = value
+        }
+        Ui.RibbonChoice {
+            objectName: "choice"
+            icon: "columns"
+            options: win.options
+            value: "b"
+            onPicked: value => win.picked = value
+        }
+        Ui.RibbonMenuButton {
+            objectName: "button"
+            label: "Align"
+            onClicked: toggleMenu()
+            Ui.MenuItemRow { label: "Option a"; onTriggered: win.picked = "a" }
+            Ui.MenuItemRow { label: "Option c"; onTriggered: win.picked = "c" }
+        }
+        // Its icon picks this one; only its arrow opens the menu.
+        Ui.RibbonChoice {
+            objectName: "split"
+            icon: "bullets"
+            options: win.options
+            defaultValue: "a"
+            onPicked: value => win.picked = value
+        }
+    }
+}
+)QML");
+    const auto picked = [&] { return window->property("picked").toString().toStdString(); };
+
+    for (const char* name : {"dropdown", "choice", "button"}) {
+        INFO(name);
+        auto* control = item(window, name);
+        const auto is_open = [menu = need_qml_object(control, "AppMenu")] {
+            return menu->property("visible").toBool();
+        };
+        // The dropdown's field, or the button itself, has the keys.
+        QTest::keyClick(window, Qt::Key_Tab);
+        REQUIRE(focused(window) == name);
+        QQuickItem* const face = window->activeFocusItem();
+        works_its_menu(window, face, is_open);
+
+        // Down opens it too, and Return picks: that closes it.
+        REQUIRE(window->setProperty("picked", QString()));
+        QTest::keyClick(window, Qt::Key_Down);
+        CHECK(is_open());
+        QTest::keyClick(window, Qt::Key_End);
+        QTest::keyClick(window, Qt::Key_Return);
+        CHECK(picked() == "c");
+        CHECK_FALSE(is_open());
+        CHECK(face->hasActiveFocus());
+
+        // A press elsewhere closes it, and one click opens it again.
+        click(window, centre_of(face));
+        CHECK(is_open());
+        click(window, QPoint(490, 390));
+        CHECK_FALSE(is_open());
+        click(window, centre_of(face));
+        CHECK(is_open());
+
+        // Hidden, it takes its menu with it, and comes back with it closed.
+        control->setVisible(false);
+        CHECK_FALSE(is_open());
+        control->setVisible(true);
+        laid_out(window);
+        CHECK_FALSE(is_open());
+        face->forceActiveFocus(Qt::TabFocusReason);
+    }
+
+    auto* split = item(window, "split");
+    QObject* split_menu = need_qml_object(split, "AppMenu");
+    click(window, seventhslide::test::point_in(split, QPointF(5, 5)));
+    CHECK(picked() == "a");
+    CHECK_FALSE(split_menu->property("visible").toBool());
+    const auto arrow = seventhslide::test::point_in(split, [](QSizeF size) {
+        return QPointF(size.width() - 5, size.height() / 2);
+    });
+    click(window, arrow);
+    CHECK(split_menu->property("visible").toBool());
+    click(window, arrow);
+    CHECK_FALSE(split_menu->property("visible").toBool());
 }
 
 TEST_CASE("Rows to tick, a window's pages, a sorted column and a tag say what they are", "[ui][keyboard][rows]")

@@ -49,6 +49,7 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::works_its_menu;
 
 namespace {
 
@@ -310,6 +311,31 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
     const QQuickItem* ndi =
         enclosing(visible_text_under(content, QStringLiteral("NDI")), "MenuItemRow");
     CHECK(ndi->isEnabled() == ndi_here);
+}
+
+TEST_CASE("The New menu and a destination's picker are worked by the mouse and from the keyboard",
+          "[ui][output-edit][destinations]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    // The monitors a picker lists are a host's.
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    tab.show({fake("display")}, QStringLiteral("d1"));
+
+    const auto* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
+    REQUIRE(menu != nullptr);
+    // New takes the keys from the field being typed in, to the table.
+    auto* table = qobject_cast<QQuickItem*>(need_qml_object(tab.panel, "DestinationsTable"));
+    REQUIRE(table != nullptr);
+    works_its_menu(ui.window(), visible_button_under(tab.panel, QStringLiteral("destinationsNewButton")),
+                   [&] { return menu->property("visible").toBool(); }, table);
+
+    QQuickItem* picker = tab.picker("display");
+    works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Each destination setter reports a refusal and reloads or says it was not taken",

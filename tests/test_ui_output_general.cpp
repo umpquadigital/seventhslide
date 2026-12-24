@@ -37,6 +37,7 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::works_its_menu;
 
 namespace {
 
@@ -377,6 +378,18 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(tab.fields_show() == QStringLiteral("1280x720"));
     CHECK(tab.field("text") == QStringLiteral("720p 16:9"));
 
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The Canvas menu is worked by the mouse and from the keyboard", "[ui][output-edit][general]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path / "data");
+    OperatorUi ui(facade);
+    ui.window()->resize(1280, 900);  // room for the menu under its field
+    const GeneralTab tab(ui);
+    QQuickItem* field = tab.canvas_field();
+    works_its_menu(ui.window(), field, [&] { return field->property("open").toBool(); });
     ui.check_no_warnings();
 }
 

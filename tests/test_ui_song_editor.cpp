@@ -59,6 +59,7 @@ using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
+using seventhslide::test::works_its_menu;
 
 namespace {
 
@@ -832,6 +833,26 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     QTest::qWait(30);
     CHECK_FALSE(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The song editor's verse picker is worked by the mouse and from the keyboard", "[ui][song-edit]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    seventhslide::model::Song song;
+    song.title = "Verses";
+    song.lyrics = "---[Verse:1]---\nAmazing grace";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    const auto editor = ui.open_song(id);
+    QTest::qWait(30);
+    auto* picker = qobject_cast<QQuickItem*>(need_qml_object(editor.dialog, "SongVersePicker"));
+    REQUIRE(picker != nullptr);
+    REQUIRE(picker->isEnabled());
+    works_its_menu(ui.window(), picker, [&] { return picker->property("open").toBool(); });
+    CHECK(editor.dialog->property("open").toBool());
     ui.check_no_warnings();
 }
 

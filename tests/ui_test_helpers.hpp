@@ -339,6 +339,43 @@ inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifie
     QTest::qWait(10);
 }
 
+/// Work the menu that ``control`` opens as an operator may, ``is_open`` saying
+/// whether it shows: a click on ``control`` opens it and the next closes it;
+/// Space, Return and Enter open it, Down goes to its first row, and Escape
+/// closes it and gives the keys to ``after``: ``control``, unless given.
+inline void works_its_menu(QQuickWindow* window, QQuickItem* control,
+                           const std::function<bool()>& is_open, QQuickItem* after = nullptr,
+                           std::source_location at = std::source_location::current())
+{
+    INFO("asked for at " << at.file_name() << ':' << at.line());
+    REQUIRE(control != nullptr);
+    for (const bool open : {true, false, true}) {
+        const QPoint middle = centre_of(control);
+        for (const QQuickItem* row : visible_qml_items_of(window->contentItem(), "MenuItemRow")) {
+            INFO("the menu covers its control: the window is too low for this");
+            REQUIRE_FALSE(row->contains(row->mapFromScene(middle)));
+        }
+        click(window, middle);
+        CHECK(is_open() == open);
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    CHECK_FALSE(is_open());
+
+    for (const auto key : {Qt::Key_Space, Qt::Key_Return, Qt::Key_Enter}) {
+        INFO("key " << key);
+        control->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, key);
+        CHECK(is_open());
+        QTest::keyClick(window, Qt::Key_Down);
+        const QQuickItem* const at_row = window->activeFocusItem();
+        REQUIRE(at_row != nullptr);
+        CHECK(is_qml_type(at_row, "MenuItemRow"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(is_open());
+        CHECK((after != nullptr ? after : control)->hasActiveFocus());
+    }
+}
+
 /// Type ``text`` (Latin-1) into what has ``window``'s focus, a key a character,
 /// none with Shift held.
 inline void type_text(QWindow* window, const QString& text)
