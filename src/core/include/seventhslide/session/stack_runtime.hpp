@@ -265,7 +265,6 @@ public:
 private:
     [[nodiscard]] bool step_image(int delta);
     void sync_copyright_base(const StackBuildContext& ctx);
-    void sync_bible_chrome();
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
@@ -289,8 +288,6 @@ private:
     void sync_video_scene_extras();
     void load_web_from_media(const ReplacedPage& replaced);
     void load_live_from_media();
-    void clear_bible_chrome();
-    void clear_copyright_base();
     /// Let go of the content shown. Returns the page it showed, if any.
     ReplacedPage reset_live_blobs();
     /// Copy a rundown item's content into the live blobs (no build).

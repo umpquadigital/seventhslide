@@ -46,19 +46,8 @@ namespace {
 
 [[nodiscard]] std::vector<std::string> filenames_from_json_array(const nlohmann::json& arr)
 {
-    std::vector<std::string> out;
-    if (!arr.is_array()) {
-        return out;
-    }
-    out.reserve(arr.size());
-    for (const auto& v : arr) {
-        if (v.is_string()) {
-            const auto s = v.get<std::string>();
-            if (!s.empty()) {
-                out.push_back(s);
-            }
-        }
-    }
+    auto out = json::strings_in(arr);
+    std::erase(out, "");
     return out;
 }
 
@@ -123,7 +112,7 @@ StackRuntime::ReplacedPage StackRuntime::reset_live_blobs()
     web_tab_ = 0;
     scene_extras_.web = std::nullopt;
     scene_extras_.live = std::nullopt;
-    clear_bible_chrome();
+    scene_extras_.bible_ref_vars.clear();
     return replaced;
 }
 
@@ -419,7 +408,7 @@ void StackRuntime::play_bible(model::BiblePassage bible, const StackBuildContext
     if (!bible_.theme_map.is_object()) {
         bible_.theme_map = nlohmann::json::object();
     }
-    sync_bible_chrome();
+    scene_extras_.bible_ref_vars = scene::bible_ref_token_values(bible_);
     rebuild(ctx);
 }
 
@@ -523,7 +512,7 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
         return;
     case model::ContentKind::Bible:
         bible_ = model::BiblePassage::from_json(item.data);
-        sync_bible_chrome();
+        scene_extras_.bible_ref_vars = scene::bible_ref_token_values(bible_);
         return;
     case model::ContentKind::Freeform: {
         auto row = freeform_row(item);
@@ -634,21 +623,11 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
     return in;
 }
 
-void StackRuntime::clear_bible_chrome()
-{
-    scene_extras_.bible_ref_vars.clear();
-}
-
-void StackRuntime::clear_copyright_base()
-{
-    scene_extras_.copyright_vars.clear();
-    scene_extras_.song_copyright = false;
-}
-
 void StackRuntime::sync_copyright_base(const StackBuildContext& ctx)
 {
     if (scene_mode_for_frames() != scene::SceneMode::Song) {
-        clear_copyright_base();
+        scene_extras_.copyright_vars.clear();
+        scene_extras_.song_copyright = false;
         return;
     }
     // The song's tokens are published whatever the copyright toggle says: they
@@ -659,15 +638,6 @@ void StackRuntime::sync_copyright_base(const StackBuildContext& ctx)
     scene_extras_.song_copyright = song_.show_copyright;
     scene_extras_.copyright_vars =
         scene::copyright_token_values(song_, ctx.ccli_licence_number);
-}
-
-void StackRuntime::sync_bible_chrome()
-{
-    if (!bible_mode_active()) {
-        scene_extras_.bible_ref_vars.clear();
-        return;
-    }
-    scene_extras_.bible_ref_vars = scene::bible_ref_token_values(bible_);
 }
 
 bool StackRuntime::bible_mode_active() const noexcept
@@ -754,9 +724,7 @@ std::string_view StackRuntime::transition_key_for_frames() const noexcept
 scene::SceneExtras StackRuntime::frame_extras() const
 {
     auto extras = scene_extras_;
-    if (extras.transition_key.empty()) {
-        extras.transition_key = transition_key_for_frames();
-    }
+    extras.transition_key = transition_key_for_frames();
     return extras;
 }
 
