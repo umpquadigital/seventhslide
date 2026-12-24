@@ -285,9 +285,10 @@ private:
     /// or the output's fade out (audio), Leaving, then is Cued; still, or cut
     /// on every output, it is Cued now.
     void take_out(MediaDeck& deck, const session::StackRuntime& st);
-    /// ``deck`` is Cued on ``st``, its Preview: on the cue strip at full level,
-    /// where ``st`` says it stands, playing or paused as it says. ``st`` is
-    /// handed the player at the next ``Session::attach_players``.
+    /// ``deck``, Live or Leaving until now, is Cued on ``st``, its Preview: on
+    /// the cue strip at full level, where ``st`` says it stands, playing or
+    /// paused as it says. ``st`` is handed the player at the next
+    /// ``Session::attach_players``.
     void cue(MediaDeck& deck, const session::StackRuntime& st);
     /// The Preview runtime holding ``media_instance``; null when none does.
     [[nodiscard]] const session::StackRuntime* cued_runtime(std::uint64_t media_instance) const;

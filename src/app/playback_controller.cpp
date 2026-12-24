@@ -581,8 +581,6 @@ void PlaybackController::take_out(MediaDeck& deck, const session::StackRuntime& 
 
 void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
 {
-    const bool was_shown = deck.state == MediaDeck::State::Live
-                           || deck.state == MediaDeck::State::Leaving;
     deck.state = MediaDeck::State::Cued;
     deck.then_cued = false;
     deck.fresh = false;
@@ -592,20 +590,18 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
         deck.pause_at_ms = 0;
         deck.transport_down = false;
     }
-    if (was_shown) {
-        // Off the stack's strip as any sound that stops goes, its next block
-        // fading out there (what that reads ahead, the seek below takes
-        // back), and on to the cue strip by the sync below.
-        deck.place(mixer_, {});
-    }
-    if (was_shown && deck.video) {
+    // Off the stack's strip as any sound that stops goes, its next block
+    // fading out there (what that reads ahead, the seek below takes back), and
+    // on to the cue strip by the sync below.
+    deck.place(mixer_, {});
+    if (deck.video) {
         // The outputs' outgoing side may still paint its last picture.
         held_content_.hold(scene::content_video_key(st.media_instance()),
                            leaving_clock_.elapsed()
                                + std::max<qint64>(k_keep_last_picture_ms,
                                                   session_.transition_ms_on(st.id)));
     }
-    if (was_shown && deck.player().has_media()) {
+    if (deck.player().has_media()) {
         // Back where it was taken off (or where the Preview moved it since).
         deck.player().seek(st.playback().position_sec);
     }
@@ -884,16 +880,14 @@ void PlaybackController::sync_background_video(const std::vector<scene::SharedSc
 
 void PlaybackController::start_tick()
 {
-    if (tick_ && !tick_->isActive()) {
+    if (!tick_->isActive()) {
         tick_->start();
     }
 }
 
 void PlaybackController::stop_tick()
 {
-    if (tick_ && tick_->isActive()) {
-        tick_->stop();
-    }
+    tick_->stop();
 }
 
 bool PlaybackController::program_media_open(std::string_view stack_id) const
