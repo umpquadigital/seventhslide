@@ -151,6 +151,22 @@ void paint_overlay_scene(QPainter& painter,
     return make_line_box(std::move(box), words);
 }
 
+/// A Freeform frame with one clock on it, a 24-hour one 10 px from the top left.
+[[nodiscard]] SceneFrame clock_frame(int font_size)
+{
+    auto clock = seventhslide::test::scene_clock();
+    clock.x = 10;
+    clock.y = 10;
+    clock.font_size = font_size;
+    clock.clock_24h = true;
+    SceneFrame frame;
+    frame.mode = SceneMode::Freeform;
+    frame.canvas_width = 400;
+    frame.canvas_height = 300;
+    frame.objects.push_back({.object = std::move(clock)});
+    return frame;
+}
+
 /// The white in ``img``, as so many wholly white pixels.
 [[nodiscard]] double ink_mass(const QImage& img)
 {
@@ -585,10 +601,8 @@ TEST_CASE("a themed text element and clock paint together", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
+    auto frame = clock_frame(28);
     frame.mode = SceneMode::Song;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
 
     seventhslide::layout::OverlayBox box;
     box.x = 10;
@@ -605,18 +619,6 @@ TEST_CASE("a themed text element and clock paint together", "[render]")
     SceneObject text_obj{.id = "te_copyright", .text = box};
     frame.objects.push_back(std::move(text_obj));
 
-    seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
-    clk.x = 10;
-    clk.y = 10;
-    clk.font_size = 28;
-    clk.font_family = "Liberation Sans";
-    clk.font_color = "#ffffff";
-    clk.clock_24h = true;
-    SceneObject clock_obj;
-    clock_obj.id = "te_clock";
-    clock_obj.object = clk;
-    frame.objects.push_back(std::move(clock_obj));
-
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
     const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
 
@@ -628,21 +630,7 @@ TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-    seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
-    clk.x = 10;
-    clk.y = 10;
-    clk.font_size = 28;
-    clk.font_family = "Liberation Sans";
-    clk.font_color = "#ffffff";
-    clk.clock_24h = true;
-    clk.clock_seconds = false;
-    SceneObject so;
-    so.object = clk;
-    frame.objects.push_back(std::move(so));
+    const auto frame = clock_frame(28);
 
     // Every clock is an object: it paints with the z-ordered stack, at its own
     // slot, whether it came from a Freeform deck or a text theme.
@@ -672,24 +660,13 @@ private:
 /// A frame with one clock that follows a timer, on a box of its own color.
 [[nodiscard]] SceneFrame timer_frame(std::shared_ptr<const seventhslide::scene::ClockTimers> timers)
 {
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-    seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
-    clk.x = 10;
-    clk.y = 10;
-    clk.w = 200;
-    clk.h = 60;
-    clk.font_size = 40;
-    clk.font_family = "Liberation Sans";
-    clk.font_color = "#ffffff";
-    clk.fill.color = "#202020";
-    clk.clock_mode = seventhslide::canvas::ClockMode::Timer;
-    clk.clock_timer.over_color = "#ff0000";
-    SceneObject so;
-    so.object = clk;
-    frame.objects.push_back(std::move(so));
+    auto frame = clock_frame(40);
+    auto& clock = *frame.objects[0].object;
+    clock.w = 200;
+    clock.h = 60;
+    clock.fill.color = "#202020";
+    clock.clock_mode = seventhslide::canvas::ClockMode::Timer;
+    clock.clock_timer.over_color = "#ff0000";
     frame.clock_timers = std::move(timers);
     return frame;
 }
@@ -756,23 +733,9 @@ TEST_CASE("clock objects honour bold and italic", "[render]")
 
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
     auto render = [&](bool bold, bool italic) {
-        SceneFrame frame;
-        frame.canvas_width = 400;
-        frame.canvas_height = 300;
-        frame.mode = SceneMode::Freeform;
-        seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
-        clk.x = 10;
-        clk.y = 10;
-        clk.font_size = 40;
-        clk.font_family = "Liberation Sans";
-        clk.font_color = "#ffffff";
-        clk.bold = bold;
-        clk.italic = italic;
-        clk.clock_24h = true;
-        SceneObject so;
-        so.object = clk;
-        frame.objects.push_back(std::move(so));
-
+        auto frame = clock_frame(40);
+        frame.objects[0].object->bold = bold;
+        frame.objects[0].object->italic = italic;
         return paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
     };
 
@@ -1225,22 +1188,8 @@ TEST_CASE("A still's clock shows the time it is given", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
-    SceneFrame frame;
-    frame.mode = SceneMode::Freeform;
-    frame.canvas_width = 400;
-    frame.canvas_height = 300;
-    seventhslide::canvas::Object clk = seventhslide::test::scene_clock();
-    clk.x = 10;
-    clk.y = 10;
-    clk.font_size = 28;
-    clk.font_family = "Liberation Sans";
-    clk.font_color = "#ffffff";
-    clk.clock_24h = true;
-    SceneObject clock_obj{.id = "te_clock", .object = clk};
-    frame.objects.push_back(std::move(clock_obj));
-
     seventhslide::render::StillPaint still;
-    still.frame = seventhslide::scene::share_frame(std::move(frame));
+    still.frame = seventhslide::scene::share_frame(clock_frame(28));
     still.size = QSize(400, 300);
     const auto at = [&](QTime time) {
         still.now = QDateTime(QDate(2000, 1, 1), time);
