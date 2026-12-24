@@ -34,7 +34,6 @@
 #include <cstdlib>
 #include <cstdint>
 #include <string>
-#include <type_traits>
 
 using seventhslide::audio::StreamSource;
 using seventhslide::render::BmdDriverState;
@@ -68,22 +67,10 @@ constexpr std::uint32_t k_ancillary_from_input = 0x696B6169;  // 'ikai'
 const QString k_device = QStringLiteral("fake:1");
 const QString k_name = QStringLiteral("Fake DeckLink (1)");
 
-/// The stand-in's controls (fake_decklink.hpp), found in the library loaded.
-struct FakeDriver {
-    decltype(&fake_decklink_log) log = nullptr;
-    decltype(&fake_decklink_plug) plug = nullptr;
-    decltype(&fake_decklink_send_frame) send_frame = nullptr;
-    decltype(&fake_decklink_signal) signal = nullptr;
-    decltype(&fake_decklink_set_keyers) set_keyers = nullptr;
-    decltype(&fake_decklink_set_keyable) set_keyable = nullptr;
-    decltype(&fake_decklink_refuse_keyer) refuse_keyer = nullptr;
-    decltype(&fake_decklink_set_input) set_input = nullptr;
-};
-
 /// Loads the stand-in at ``path`` (one of the SEVENTHSLIDE_FAKE_DECKLINK_
 /// paths) as this process's Desktop Video, before anything probes for one:
 /// the dispatch then finds it by its name, libDeckLinkAPI.so.
-FakeDriver load_driver(const char* path)
+FakeDeckLinkControls load_driver(const char* path)
 {
     static std::string loaded;
     if (!loaded.empty()) {
@@ -96,21 +83,10 @@ FakeDriver load_driver(const char* path)
     loaded = path;
     seventhslide::test::ensure_qt_application();
 
-    const auto find = [handle](auto& to, const char* name) {
-        INFO(name);
-        to = reinterpret_cast<std::remove_reference_t<decltype(to)>>(::dlsym(handle, name));
-        REQUIRE(to != nullptr);
-    };
-    FakeDriver out;
-    find(out.log, "fake_decklink_log");
-    find(out.plug, "fake_decklink_plug");
-    find(out.send_frame, "fake_decklink_send_frame");
-    find(out.signal, "fake_decklink_signal");
-    find(out.set_keyers, "fake_decklink_set_keyers");
-    find(out.set_keyable, "fake_decklink_set_keyable");
-    find(out.refuse_keyer, "fake_decklink_refuse_keyer");
-    find(out.set_input, "fake_decklink_set_input");
-    return out;
+    const auto controls = reinterpret_cast<decltype(&fake_decklink_controls)>(
+        ::dlsym(handle, "fake_decklink_controls"));
+    REQUIRE(controls != nullptr);
+    return *controls();
 }
 
 /// Within a step or two of rounding.
@@ -162,7 +138,7 @@ struct Mixer {
 
 /// A 1080p59.94 output asked to key, ``external``ly or over its input, sends
 /// its picture over black instead, with the keyer off, and says ``reason``.
-void check_unkeyed(const FakeDriver& fake, const QString& reason, bool external = false)
+void check_unkeyed(const FakeDeckLinkControls& fake, const QString& reason, bool external = false)
 {
     INFO(reason.toStdString());
     BmdSink sink;
@@ -187,7 +163,7 @@ void check_unkeyed(const FakeDriver& fake, const QString& reason, bool external 
 
 /// A driver that cannot be used greys Blackmagic out everywhere, with the
 /// one reason its state gives, and never touches a card.
-void check_unusable(const FakeDriver& fake, BmdDriverState state, const QString& version)
+void check_unusable(const FakeDeckLinkControls& fake, BmdDriverState state, const QString& version)
 {
     CHECK_FALSE(bmd_runtime_available());
     CHECK(bmd_runtime_state() == state);
@@ -217,7 +193,7 @@ void check_unusable(const FakeDriver& fake, BmdDriverState state, const QString&
 
 TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     REQUIRE(bmd_runtime_available());
     CHECK(bmd_runtime_state() == BmdDriverState::Ready);
@@ -265,7 +241,7 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
 TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its sound",
           "[render][bmd][audio]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
     Mixer mixer;
 
     {
@@ -331,7 +307,7 @@ TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its 
 TEST_CASE("A Blackmagic output with no mode its card has opens in 1080p, and holds the card",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     // None chosen, and one this card does not offer.
     for (const char* key : {"", "4k60"}) {
@@ -356,7 +332,7 @@ TEST_CASE("A Blackmagic output with no mode its card has opens in 1080p, and hol
 
 TEST_CASE("A mode the card plays only in YUV is sent as 8-bit YUV, unkeyed", "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     {
         BmdSink sink;
@@ -388,7 +364,7 @@ TEST_CASE("A mode the card plays only in YUV is sent as 8-bit YUV, unkeyed", "[r
 TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the output stops cleanly",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     {
         BmdSink sink;
@@ -432,7 +408,7 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
 TEST_CASE("A Blackmagic output keys and stops keying while it runs, never opening the card again",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     {
         BmdSink sink;
@@ -495,7 +471,7 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
           "input while it runs",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
     // The first pixel shown is red ``r`` at alpha ``a``, within rounding.
     const auto red = [&fake](int r, int a) {
         const auto log = fake.log();
@@ -582,7 +558,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
           "key over",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
     const QString no_signal =
         QStringLiteral("There is no signal on the Blackmagic device's input to key over.");
     const auto not_in = [](const char* mode) {
@@ -645,7 +621,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
 TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over black and says why",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     // Each in turn, not as sections: a case loads its driver once.
     // A mode the card does not key in.
@@ -677,7 +653,7 @@ TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over blac
 TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sound",
           "[render][bmd][live]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
 
     {
         std::atomic<int> arrived{0};
@@ -728,7 +704,7 @@ TEST_CASE("A DeckLink input follows its signal and hands on its pictures and sou
 TEST_CASE("A Desktop Video older than 16.0 greys Blackmagic out and says to update it",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_OLD);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_OLD);
     check_unusable(fake, BmdDriverState::Outdated, QStringLiteral("15.3.1"));
     CHECK(bmd_missing_message().contains(QStringLiteral("16.0")));
 }
@@ -736,12 +712,12 @@ TEST_CASE("A Desktop Video older than 16.0 greys Blackmagic out and says to upda
 TEST_CASE("A Desktop Video too old for this build's way of listing cards is refused by its version",
           "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_ANCIENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_ANCIENT);
     check_unusable(fake, BmdDriverState::Outdated, QStringLiteral("10.11.2"));
 }
 
 TEST_CASE("A Desktop Video that does not answer says so, not that it is missing", "[render][bmd]")
 {
-    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_SILENT);
+    const auto fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_SILENT);
     check_unusable(fake, BmdDriverState::Unanswering, QStringLiteral("16.6.0"));
 }

@@ -1,8 +1,8 @@
 #pragma once
 
 // The controls of the stand-in Desktop Video (fake_decklink.cpp), which a
-// test reaches with dlsym on the library it loaded. Plain C, so the test and
-// the library need share nothing but this file.
+// test reaches with dlsym on the library it loaded. Plain functions and
+// structs, so the test and the library need share nothing but this file.
 
 #include <cstdint>
 
@@ -45,6 +45,37 @@ struct FakeDeckLinkLog {
     bool input_streaming;
 };
 
+/// What a test does with the stand-in card.
+struct FakeDeckLinkControls {
+    /// What the card has done so far.
+    FakeDeckLinkLog (*log)();
+    /// The card is plugged in (1) or not (0): an unplugged card is not listed,
+    /// and what was opened on it refuses to show frames.
+    void (*plug)(int plugged);
+    /// Hands the input callback one 2x2 frame of a single color, as 8-bit YUV
+    /// (``y``, ``u``, ``v``) or, once the signal is RGB, as BGRA (blue ``y``,
+    /// green ``u``, red ``v``), with two sample frames of sound at half of full
+    /// scale. 0 when no input is streaming.
+    int (*send_frame)(std::uint8_t y, std::uint8_t u, std::uint8_t v);
+    /// Tells the input callback the signal changed to ``mode``, RGB or not.
+    /// 0 when no input is streaming.
+    int (*signal)(std::uint32_t mode, int rgb);
+    /// Which keyers the card has (internal keys over its input, external sends
+    /// fill and key out). It starts with the internal one only. Its keyer
+    /// refuses to turn on as one it lacks.
+    void (*set_keyers)(int internal, int external);
+    /// Whether the card can key in 1080p59.94 and 1080p29.97 (it can at
+    /// first). 1080i59.94, played only in YUV, never keys.
+    void (*set_keyable)(int keyable);
+    /// The keyer refuses to turn on though the card says it has one: as
+    /// internal (1), as external (2), as either (3) or never (0).
+    void (*refuse_keyer)(int refuse);
+    /// What the card says of its input: a signal (1) or none (0), and the mode
+    /// it detects there (bmdModeUnknown when it cannot tell); -1 says nothing,
+    /// as at first.
+    void (*set_input)(int locked, std::uint32_t detected);
+};
+
 class IDeckLinkAPIInformation;
 class IDeckLinkIterator;
 
@@ -53,31 +84,6 @@ extern "C" {
 IDeckLinkIterator* CreateDeckLinkIteratorInstance_0004();
 IDeckLinkAPIInformation* CreateDeckLinkAPIInformationInstance_0001();
 
-/// What the card has done so far.
-FakeDeckLinkLog fake_decklink_log();
-/// The card is plugged in (1) or not (0): an unplugged card is not listed,
-/// and what was opened on it refuses to show frames.
-void fake_decklink_plug(int plugged);
-/// Hands the input callback one 2x2 frame of a single colour, as 8-bit YUV
-/// (``y``, ``u``, ``v``) or, once the signal is RGB, as BGRA (blue ``y``,
-/// green ``u``, red ``v``), with two sample frames of sound at half of full
-/// scale. 0 when no input is streaming.
-int fake_decklink_send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v);
-/// Tells the input callback the signal changed to ``mode``, RGB or not.
-/// 0 when no input is streaming.
-int fake_decklink_signal(std::uint32_t mode, int rgb);
-/// Which keyers the card has (internal keys over its input, external sends
-/// fill and key out). It starts with the internal one only. Its keyer
-/// refuses to turn on as one it lacks.
-void fake_decklink_set_keyers(int internal, int external);
-/// Whether the card can key in 1080p59.94 and 1080p29.97 (it can at
-/// first). 1080i59.94, played only in YUV, never keys.
-void fake_decklink_set_keyable(int keyable);
-/// The keyer refuses to turn on though the card says it has one: as
-/// internal (1), as external (2), as either (3) or never (0).
-void fake_decklink_refuse_keyer(int refuse);
-/// What the card says of its input: a signal (1) or none (0), and the mode
-/// it detects there (bmdModeUnknown when it cannot tell); -1 says nothing,
-/// as at first.
-void fake_decklink_set_input(int locked, std::uint32_t detected);
+/// The stand-in's own: found by its name in the library loaded.
+const FakeDeckLinkControls* fake_decklink_controls();
 }

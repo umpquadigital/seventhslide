@@ -925,21 +925,7 @@ IDeckLinkInputCallback* streaming_callback(BMDPixelFormat* format)
     return state().callback;
 }
 
-}  // namespace
-
-#if FAKE_DECKLINK_ITERATOR
-FAKE_DECKLINK_EXPORT IDeckLinkIterator* CreateDeckLinkIteratorInstance_0004()
-{
-    return new FakeIterator;
-}
-#endif
-
-FAKE_DECKLINK_EXPORT IDeckLinkAPIInformation* CreateDeckLinkAPIInformationInstance_0001()
-{
-    return new FakeInformation;
-}
-
-FAKE_DECKLINK_EXPORT FakeDeckLinkLog fake_decklink_log()
+FakeDeckLinkLog card_log()
 {
     std::lock_guard lock(state().mu);
     FakeDeckLinkLog out = state().log;
@@ -947,13 +933,13 @@ FAKE_DECKLINK_EXPORT FakeDeckLinkLog fake_decklink_log()
     return out;
 }
 
-FAKE_DECKLINK_EXPORT void fake_decklink_plug(int plugged)
+void plug_card(int plugged)
 {
     std::lock_guard lock(state().mu);
     state().plugged = plugged != 0;
 }
 
-FAKE_DECKLINK_EXPORT int fake_decklink_send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
+int send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v)
 {
     BMDPixelFormat format = 0;
     IDeckLinkInputCallback* callback = streaming_callback(&format);
@@ -984,7 +970,7 @@ FAKE_DECKLINK_EXPORT int fake_decklink_send_frame(std::uint8_t y, std::uint8_t u
     return 1;
 }
 
-FAKE_DECKLINK_EXPORT int fake_decklink_signal(std::uint32_t mode, int rgb)
+int change_signal(std::uint32_t mode, int rgb)
 {
     BMDPixelFormat format = 0;
     const ModeInfo* info = find_mode(mode);
@@ -1001,28 +987,58 @@ FAKE_DECKLINK_EXPORT int fake_decklink_signal(std::uint32_t mode, int rgb)
     return 1;
 }
 
-FAKE_DECKLINK_EXPORT void fake_decklink_set_keyers(int internal, int external)
+void set_keyers(int internal, int external)
 {
     std::lock_guard lock(state().mu);
     state().internal_keyer = internal != 0;
     state().external_keyer = external != 0;
 }
 
-FAKE_DECKLINK_EXPORT void fake_decklink_set_keyable(int keyable)
+void set_keyable(int keyable)
 {
     std::lock_guard lock(state().mu);
     state().keyable = keyable != 0;
 }
 
-FAKE_DECKLINK_EXPORT void fake_decklink_refuse_keyer(int refuse)
+void refuse_keyer(int refuse)
 {
     std::lock_guard lock(state().mu);
     state().refuse_keyer = refuse;
 }
 
-FAKE_DECKLINK_EXPORT void fake_decklink_set_input(int locked, std::uint32_t detected)
+void set_input(int locked, std::uint32_t detected)
 {
     std::lock_guard lock(state().mu);
     state().input_locked = locked;
     state().input_detected = detected;
+}
+
+constexpr FakeDeckLinkControls k_controls{
+    .log = card_log,
+    .plug = plug_card,
+    .send_frame = send_frame,
+    .signal = change_signal,
+    .set_keyers = set_keyers,
+    .set_keyable = set_keyable,
+    .refuse_keyer = refuse_keyer,
+    .set_input = set_input,
+};
+
+}  // namespace
+
+#if FAKE_DECKLINK_ITERATOR
+FAKE_DECKLINK_EXPORT IDeckLinkIterator* CreateDeckLinkIteratorInstance_0004()
+{
+    return new FakeIterator;
+}
+#endif
+
+FAKE_DECKLINK_EXPORT IDeckLinkAPIInformation* CreateDeckLinkAPIInformationInstance_0001()
+{
+    return new FakeInformation;
+}
+
+FAKE_DECKLINK_EXPORT const FakeDeckLinkControls* fake_decklink_controls()
+{
+    return &k_controls;
 }
