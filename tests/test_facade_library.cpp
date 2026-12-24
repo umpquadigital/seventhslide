@@ -302,6 +302,22 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     REQUIRE(facade.bibles()->selectedBibleId() < 0);
 }
 
+TEST_CASE("A library closed takes the Bible selected and its verses with it", "[app][bible]")
+{
+    MemoryFacade facade;
+    auto* library = facade.bibles();
+    const auto kjv = facade.bible_repo()->import_bible(
+        "KJV", "", {{.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved"}});
+    library->refresh_bibles();
+    REQUIRE(library->selectedBibleId() == kjv);
+    REQUIRE(library->resolveBibleRef(QStringLiteral("John 3:16")).value(QStringLiteral("success")).toBool());
+    REQUIRE(library->bibleVerses()->rowCount() == 1);
+
+    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    CHECK(library->selectedBibleId() < 0);
+    CHECK(library->bibleVerses()->rowCount() == 0);
+}
+
 TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[app][bible]")
 {
     MemoryFacade facade;
