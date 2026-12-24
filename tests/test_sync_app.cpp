@@ -3442,26 +3442,11 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
         REQUIRE(input != nullptr);
         return input;
     };
-    const auto cards = [&](const char* type) {
-        std::vector<QObject*> out;
-        const QString prefix = QString::fromLatin1(type) + QStringLiteral("_QMLTYPE_");
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix)) {
-                out.push_back(o);
-            }
-        }
-        return out;
-    };
 
     constexpr int k_hidden = 2;  // TextInput.Password
     // Put online: the new password, twice.
     REQUIRE(QMetaObject::invokeMethod(page, "putOnline"));
-    QObject* card = nullptr;
-    for (QObject* o : cards("AppDialog")) {
-        if (o->property("open").toBool()) {
-            card = o;
-        }
-    }
+    QObject* card = seventhslide::test::open_dialog(ui.window(), "AppDialog");
     REQUIRE(card != nullptr);
     // Typed into each field's input, as a person does, then the field left:
     // what was typed must stay there (the field puts its own text back when
@@ -3506,12 +3491,7 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
 
     // An invite: the admin password.
     REQUIRE(QMetaObject::invokeMethod(page, "invite", Q_ARG(QVariant, QStringLiteral("viewer"))));
-    QObject* prompt = nullptr;
-    for (QObject* o : cards("AppPromptDialog")) {
-        if (o->property("open").toBool()) {
-            prompt = o;
-        }
-    }
+    QObject* prompt = seventhslide::test::open_dialog(ui.window(), "AppPromptDialog");
     REQUIRE(prompt != nullptr);
     CHECK(prompt->property("password").toBool());
     prompt->setProperty("value", QString::fromLatin1(k_password));
@@ -3542,16 +3522,10 @@ TEST_CASE("An invite pasted to join a library is kept no longer than its card is
     invite.name = "Kids";
     const auto code =
         QString::fromStdString(seventhslide::sync::invite_code(invite, seventhslide::crypto::SigningKey::generate()));
-    const auto pasted = [&]() -> QObject* {
+    const auto pasted = [&] {
         REQUIRE(QMetaObject::invokeMethod(page, "askJoinLibrary"));
         page->setProperty("inviteCode", code);
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(QStringLiteral("AppDialog_QMLTYPE_"))
-                && o->property("open").toBool()) {
-                return o;
-            }
-        }
-        return nullptr;
+        return seventhslide::test::open_dialog(ui.window(), "AppDialog");
     };
     const auto forgotten = [&] { return page->property("inviteCode").toString().isEmpty(); };
 
@@ -3579,15 +3553,7 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
     REQUIRE(QMetaObject::invokeMethod(dialog, "openPage", Q_ARG(QVariant, QStringLiteral("sync"))));
     QObject* page = ui.find_component("SettingsSyncState");
     REQUIRE(page != nullptr);
-    const auto open_prompt = [&]() -> QObject* {
-        const QString prefix = QStringLiteral("AppPromptDialog_QMLTYPE_");
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix) && o->property("open").toBool()) {
-                return o;
-            }
-        }
-        return nullptr;
-    };
+    const auto open_prompt = [&] { return seventhslide::test::open_dialog(ui.window(), "AppPromptDialog"); };
     const auto answer = [&](const QString& value) {
         QObject* prompt = open_prompt();
         REQUIRE(prompt != nullptr);
@@ -3650,15 +3616,7 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
     CHECK_FALSE(computer(machine).value(QStringLiteral("joined")).toString().isEmpty());
 
     // The Edit card: open for another computer, not for this one.
-    const auto open_card = [&]() -> QObject* {
-        const QString prefix = QStringLiteral("ComputerEditDialog_QMLTYPE_");
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix) && o->property("open").toBool()) {
-                return o;
-            }
-        }
-        return nullptr;
-    };
+    const auto open_card = [&] { return seventhslide::test::open_dialog(ui.window(), "ComputerEditDialog"); };
     const auto strings = [](const QVariant& v) { return v.toStringList(); };
     const auto is_open = [](QObject* o) { return o->property("open").toBool(); };
     page->setProperty("selectedKey", q_machine(church));
@@ -3830,12 +3788,7 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
     // scrollbar goes, with no margin left to scroll.
     {
         card = fresh_card();
-        QObject* scroll = nullptr;
-        for (QObject* o : card->findChildren<QObject*>()) {
-            if (QByteArray(o->metaObject()->className()).startsWith("ScrollPage_QMLTYPE_")) {
-                scroll = o;
-            }
-        }
+        QObject* scroll = seventhslide::test::qml_object(card, "ScrollPage");
         REQUIRE(scroll != nullptr);
         QObject* bar = nullptr;
         for (QObject* o : card->findChildren<QObject*>()) {
@@ -4257,12 +4210,7 @@ TEST_CASE("Sync shots", "[.syncshots]")
         QObject* state = ui.find_component("SettingsSyncState");
         state->setProperty("selectedKey", q_machine(laptop));
         REQUIRE(QMetaObject::invokeMethod(state, "editSelected"));
-        for (QObject* o : ui.window()->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(QStringLiteral("ComputerEditDialog_QMLTYPE_"))) {
-                return o;
-            }
-        }
-        return nullptr;
+        return seventhslide::test::qml_object(ui.window(), "ComputerEditDialog");
     };
     shoot(church, "sync", "sync_edit_computer", [&](seventhslide::test::OperatorUi& ui) {
         QObject* card = edit_card(ui);

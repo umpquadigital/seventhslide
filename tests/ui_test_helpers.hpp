@@ -60,6 +60,18 @@ QVariant call(QObject* object, const char* method, const Args&... args)
     return out;
 }
 
+/// The dialog of a QML type that is open under ``root``; none when none is.
+inline QObject* open_dialog(QObject* root, const char* type)
+{
+    const QByteArray prefix = QByteArray(type) + "_QMLTYPE_";
+    for (QObject* o : root->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith(prefix) && o->property("open").toBool()) {
+            return o;
+        }
+    }
+    return nullptr;
+}
+
 /// The first item on screen under ``root`` showing ``text``, found the way a
 /// user finds a row. Walks the visual tree: a view's delegates are not
 /// QObject children of the view.
