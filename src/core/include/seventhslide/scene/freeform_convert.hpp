@@ -10,6 +10,7 @@
 #include "seventhslide/build/slide_builder.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
+#include "seventhslide/model/library.hpp"
 #include "seventhslide/model/output_config.hpp"
 
 #include <map>
@@ -37,16 +38,16 @@ struct FreeformConvertOptions {
     layout::ITextMeasurer& measurer,
     const FreeformConvertOptions& opts);
 
-/// ``pictures`` (library filenames) as a document called ``name``: a slide for
-/// each on every output, in order, as the picture plays there by itself. That
-/// is on black, in the theme's image area, among the theme's other elements
-/// and changing by its image transition. ``built`` is the build an image
-/// plays with: no content, its themes picked for an image.
+/// ``pictures`` as a document called ``name``: a slide for each on every
+/// output, in order, as the picture plays there by itself, but numbered among
+/// them. That is on black, in the theme's image area, among the theme's other
+/// elements and changing by its image transition. ``built`` is the build an
+/// image plays with: no content, its themes picked for an image.
 [[nodiscard]] freeform::Document document_from_pictures(
     const build::SlideBuildResult& built,
     const std::vector<model::OutputConfig>& outputs,
     layout::ITextMeasurer& measurer,
     std::string name,
-    const std::vector<std::string>& pictures);
+    const std::vector<model::MediaFile>& pictures);
 
 }  // namespace seventhslide::scene

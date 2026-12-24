@@ -187,6 +187,7 @@ inline constexpr int k_max_line_gap = 300;
 /// (``playing_key_text``), ``written-key`` the one its chords are written in,
 /// and ``capo`` the capo's fret, empty for none. ``ccli_licence`` (the
 /// church's) fills ``ccli-license``; ``ccli-number`` is the song's own.
+/// ``words-by`` and ``music-by`` are the authors credited for each.
 /// ``shows-copyright`` is "yes", or empty for a song set not to show it.
 [[nodiscard]] std::map<std::string, std::string> song_template_vars(
     const model::Song& song,

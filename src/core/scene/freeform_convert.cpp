@@ -720,7 +720,7 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
                                           const std::vector<model::OutputConfig>& outputs,
                                           layout::ITextMeasurer& measurer,
                                           std::string name,
-                                          const std::vector<std::string>& pictures)
+                                          const std::vector<model::MediaFile>& pictures)
 {
     freeform::Document doc;
     doc.name = name.empty() ? "Untitled" : std::move(name);
@@ -729,7 +729,6 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
         deck.output_id = rt.output_id;
         const auto* oc = model::find_output_by_id(outputs, rt.output_id);
         deck.canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
-        // Every picture has the frame an image has here, only its file its own.
         SceneFrameRequest req{
             .runtime = rt,
             .mode = SceneMode::Image,
@@ -740,49 +739,47 @@ freeform::Document document_from_pictures(const build::SlideBuildResult& built,
         };
         // The message's token stays live after the conversion.
         req.keep_live_tokens = true;
-        req.extras.image = SceneImageMedia{};
-        const auto frame = build_scene_frame(req);
-        freeform::Slide design;
-        design.background.kind = freeform::SlideBackgroundKind::Color;
-        design.background.color = frame.background.color;
-        if (frame.background_transition.plays()) {
-            design.background_transition = frame.background_transition;
-        }
-        // Set even when it is a cut: a slide with none takes as long as the
-        // longest of its objects' own.
-        design.transition = frame.content_transition;
-        std::vector<freeform::Object> media;
-        std::size_t media_at = 0;
-        for (const auto& step : paint_order(frame)) {
-            if (step.part == PaintPart::Media) {
-                media_at = design.objects.size();
-                auto shown = picture_from_scene(doc, *frame.image, {}, deck.canvas);
-                if (media_at > 0) {
-                    media.push_back(plate_under(doc, shown));
-                }
-                media.push_back(std::move(shown));
-            } else if (step.part == PaintPart::Object) {
-                // No indicators: an image has no lines for one to show.
-                if (auto obj = object_from_scene(doc, frame.objects[step.index], {})) {
-                    design.objects.push_back(std::move(*obj));
-                }
-            }
-        }
-        for (const auto& picture : pictures) {
-            // The theme's elements keep their ids from slide to slide, so
-            // they stay as they are while the picture changes.
-            auto slide = design;
+        // A theme's element is one object from slide to slide, so it stays as
+        // it is while the picture changes. By its id there, and which of those
+        // with that id it is.
+        std::map<std::pair<std::string, int>, std::string> element_ids;
+        for (std::size_t i = 0; i < pictures.size(); ++i) {
+            req.extras.image = SceneImageMedia{.index = static_cast<int>(i),
+                                               .count = static_cast<int>(pictures.size())};
+            req.extras.values = {{"media-title", pictures[i].title()}};
+            const auto frame = build_scene_frame(req);
+            freeform::Slide slide;
             slide.id = freeform::alloc_id(doc, 's');
-            for (auto& obj : media) {
-                obj.id = freeform::alloc_id(doc, 'o');
+            slide.background.kind = freeform::SlideBackgroundKind::Color;
+            slide.background.color = frame.background.color;
+            if (frame.background_transition.plays()) {
+                slide.background_transition = frame.background_transition;
             }
-            if (!media.empty()) {
-                media.back().filename = picture;
+            // Set even when it is a cut: a slide with none takes as long as the
+            // longest of its objects' own.
+            slide.transition = frame.content_transition;
+            std::map<std::string, int> seen;
+            for (const auto& step : paint_order(frame)) {
+                if (step.part == PaintPart::Media) {
+                    auto shown = picture_from_scene(doc, *frame.image, pictures[i].filename,
+                                                    deck.canvas);
+                    if (!slide.objects.empty()) {
+                        slide.objects.push_back(plate_under(doc, shown));
+                    }
+                    slide.objects.push_back(std::move(shown));
+                } else if (step.part == PaintPart::Object) {
+                    const auto& element = frame.objects[step.index];
+                    // No indicators: an image has no lines for one to show.
+                    if (auto obj = object_from_scene(doc, element, {})) {
+                        obj->id = element_ids
+                                      .try_emplace({element.id, seen[element.id]++}, obj->id)
+                                      .first->second;
+                        slide.objects.push_back(std::move(*obj));
+                    }
+                }
             }
-            slide.objects.insert(slide.objects.begin() + static_cast<std::ptrdiff_t>(media_at),
-                                 media.begin(), media.end());
-            for (std::size_t i = 0; i < slide.objects.size(); ++i) {
-                slide.objects[i].z = static_cast<int>(i);
+            for (std::size_t z = 0; z < slide.objects.size(); ++z) {
+                slide.objects[z].z = static_cast<int>(z);
             }
             deck.slides.push_back(std::move(slide));
         }

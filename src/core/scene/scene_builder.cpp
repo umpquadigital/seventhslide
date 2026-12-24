@@ -768,8 +768,8 @@ struct ContextSlidePos {
 }
 
 /**
- * The slide number an indicator shows, counted among the slides its design
- * paints. Unlike ``context_slide_pos``, that includes title slides when the
+ * The slide number an indicator and ``{slide-num}`` show, counted among the
+ * slides its design paints. Unlike ``context_slide_pos``, that includes title slides when the
  * theme's title slides are off, so no two slides share a number.
  */
 [[nodiscard]] ContextSlidePos numbered_slide_pos(const build::OutputRuntime& rt, int slide_index,
@@ -803,6 +803,21 @@ void lift_boxes_that_ignore_blank(SceneFrame& frame)
         }
     }
     std::erase_if(boxes, [](const layout::OverlayBox& box) { return box.ignores_blank; });
+}
+
+/// How often the play order has come to the section on ``slide_index``, this
+/// time included; 0 for a title, and for lyrics with no sections.
+[[nodiscard]] std::ptrdiff_t section_plays(const build::OutputRuntime& rt, int slide_index)
+{
+    const int current = section_on_slide(sections_of(rt), slide_index).current;
+    if (current < 0 || static_cast<std::size_t>(current) >= rt.verse_codes.size()) {
+        return 0;
+    }
+    const auto here = rt.verse_codes.begin() + current;
+    if (here->empty() || parse::is_title_code(*here)) {
+        return 0;
+    }
+    return std::count(rt.verse_codes.begin(), here + 1, *here);
 }
 
 }  // namespace
@@ -1193,8 +1208,26 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
             values.insert_or_assign(name, std::move(value));
         }
     }
-    const auto pos = context_slide_pos(rt, frame.slide_index, req.mode == SceneMode::Song,
-                                       title_design);
+    // An image folder's slides are its pictures.
+    const auto picture = req.mode == SceneMode::Image && req.extras.image
+                             ? std::optional(ContextSlidePos{req.extras.image->index,
+                                                             std::max(1, req.extras.image->count)})
+                             : std::nullopt;
+    const auto pos = picture.value_or(context_slide_pos(
+        rt, frame.slide_index, req.mode == SceneMode::Song, title_design));
+    const auto numbered =
+        picture.value_or(numbered_slide_pos(rt, frame.slide_index, title_design));
+    values["output-name"] = rt.name;
+    if (numbered.count > 0) {
+        values["slide-num"] = std::to_string(numbered.index + 1);
+        values["slide-count"] = std::to_string(numbered.count);
+        values["last-slide"] = numbered.index + 1 == numbered.count ? "yes" : "";
+    }
+    if (req.mode == SceneMode::Song) {
+        if (const auto plays = section_plays(rt, frame.slide_index); plays > 0) {
+            values["current-verse-plays"] = std::to_string(plays);
+        }
+    }
     const auto shown = element_ctx ? theme::visible_elements(theme.elements.at(*element_ctx),
                                                              pos.index, pos.count, values)
                                    : std::vector<theme::Element>{};
@@ -1303,7 +1336,6 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
         }
         IndicatorSource indicators;
         if (req.mode == SceneMode::Song) {
-            const auto numbered = numbered_slide_pos(rt, frame.slide_index, title_design);
             indicators = [&rt, numbered,
                           slide = frame.slide_index](const freeform::IndicatorLook& look) {
                 // The song's whole order shows on every slide, with a verse or not.

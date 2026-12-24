@@ -139,20 +139,22 @@ try {
     if (!folders) {
         return refused(refusal::folder_gone());
     }
-    std::vector<std::string> pictures;
+    std::vector<model::MediaFile> pictures;
     for (const auto folder : *folders) {
         if (!media->folders(db::MediaKind::Image).get(folder)) {
             return refused(refusal::folder_gone());
         }
         for (const auto& item : media->list_folder_items(db::MediaKind::Image, folder)) {
-            pictures.push_back(item.filename);
+            pictures.push_back(media->get_file(db::MediaKind::Image, item.filename)
+                                   .value_or(model::MediaFile{.filename = item.filename, .display_name = {}}));
         }
     }
     for (const auto& filename : filenames) {
-        if (!media->get_file(db::MediaKind::Image, filename.toStdString())) {
+        auto file = media->get_file(db::MediaKind::Image, filename.toStdString());
+        if (!file) {
             return refused(refusal::media_file_gone());
         }
-        pictures.push_back(filename.toStdString());
+        pictures.push_back(std::move(*file));
     }
     if (pictures.empty()) {
         return refused(tr("There are no images in that folder."));

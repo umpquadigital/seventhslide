@@ -20,17 +20,23 @@ constexpr ElementContext k_song[] = {ElementContext::Song, ElementContext::Title
 constexpr ElementContext k_bible[] = {ElementContext::Bible};
 constexpr ElementContext k_sections[] = {ElementContext::Song, ElementContext::Titles,
                                          ElementContext::Bible};
+constexpr ElementContext k_slides[] = {ElementContext::Song, ElementContext::Titles,
+                                       ElementContext::Bible, ElementContext::Image};
+constexpr ElementContext k_media[] = {ElementContext::Image, ElementContext::Video,
+                                      ElementContext::Web, ElementContext::Live};
 
-/// In the order a picker lists them. The last eight are
-/// ``parse::k_section_tokens``.
+/// In the order a picker lists them, ``parse::k_section_tokens`` among them.
 constexpr ShowValue k_values[] = {
     {"song-title", k_song},
     {"songbooks", k_song},
     {"authors", k_song},
+    {"words-by", k_song},
+    {"music-by", k_song},
     {"key", k_song},
     {"written-key", k_song},
     {"capo", k_song},
     {"meter", k_song},
+    {"topics", k_song},
     {"copyright", k_song},
     {"ccli-number", k_song},
     {"ccli-license", k_song},
@@ -43,14 +49,20 @@ constexpr ShowValue k_values[] = {
     {"verse-start", k_bible},
     {"verse-end", k_bible},
     {"version", k_bible},
+    {"media-title", k_media},
     {"current-verse", k_sections},
     {"current-verse-num", k_sections},
     {"current-verse-type", k_sections},
     {"current-verse-type-s", k_sections},
+    {"current-verse-plays", k_song},
     {"next-verse", k_sections},
     {"next-verse-num", k_sections},
     {"next-verse-type", k_sections},
     {"next-verse-type-s", k_sections},
+    {"slide-num", k_slides},
+    {"slide-count", k_slides},
+    {"last-slide"},
+    {"output-name", k_element_contexts},
 };
 
 }  // namespace
