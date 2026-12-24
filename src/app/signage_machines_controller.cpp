@@ -246,7 +246,7 @@ try {
     return {{QStringLiteral("outputs"), output_list},
             {QStringLiteral("destinations"), destination_list},
             {QStringLiteral("sources"), source_list},
-            {QStringLiteral("sourceChoices"), sourceChoices(machine)}};
+            {QStringLiteral("sourceChoices"), source_choices(machine)}};
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
     return {};
@@ -287,7 +287,7 @@ try {
     return {};
 }
 
-QVariantList SignageMachinesController::sourceChoices(const QString& machine) const
+QVariantList SignageMachinesController::source_choices(const QString& machine) const
 {
     QVariantList out;
     const auto hardware = hardware_of(machine.toStdString());
@@ -379,7 +379,7 @@ try {
     }
     // Every pick checked before anything is kept.
     const auto named = sources(program_id, machine);
-    const auto choices = sourceChoices(machine);
+    const auto choices = source_choices(machine);
     std::map<std::string, nlohmann::json> picks;
     for (auto it = live.cbegin(); it != live.cend(); ++it) {
         const auto pick = it.value().toMap();
@@ -401,14 +401,15 @@ try {
         tx.commit();
     }
     library_changed();
-    return send_now(program_id, machine);
+    send_now(program_id, machine);
+    return {};
 } catch (const std::invalid_argument&) {
     return tr("The program no longer has that output.");
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
-QString SignageMachinesController::send_now(qint64 program_id, const QString& machine)
+void SignageMachinesController::send_now(qint64 program_id, const QString& machine)
 {
     const auto id = machine.toStdString();
     const auto uid = db::library_uid(*library_.database());
@@ -424,7 +425,6 @@ QString SignageMachinesController::send_now(qint64 program_id, const QString& ma
                         emit errorOccurred(report_entry_error("send", ex));
                     }
                 });
-    return {};
 }
 
 void SignageMachinesController::send_made(const std::string& uid, const std::string& machine,

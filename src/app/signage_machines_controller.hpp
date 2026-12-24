@@ -34,14 +34,6 @@
 // (signage_machine_rows.hpp), and compared with what this computer would send
 // it (EditionComparer): Up to date, or Changes not sent (``upToDate``).
 //
-// A machine updates itself from SeventhSlide's releases on GitHub, so what
-// it says of that is listed too, with the version it runs. From a computer
-// connected to it an editor has it check (``checkNow``), and says whether it
-// updates by itself (``setUpdateAutomatic``), when (``setUpdateHours``) and
-// from which release channel (``setUpdateChannel``); one on its own network
-// tells it to at once (``updateNow``), which reaches even a machine too old
-// to sync with this computer.
-//
 // Seam: Qt Core + Qt Sql through db/.
 
 #include "edition_comparer.hpp"
@@ -156,16 +148,15 @@ public:
     /// sources: [{key, kind, name, mapped}], sourceChoices}``: the output
     /// that drives each destination, as last sent (sent to none of these
     /// yet: each takes the output in its place, in order), and the live
-    /// sources that want a device of the machine's own (``sources``,
-    /// ``sourceChoices``).
+    /// sources that want a device of the machine's own (``sources``), with
+    /// what it has to show for one (``sourceChoices``: ``[{kind, name,
+    /// label}]``).
     Q_INVOKABLE [[nodiscard]] QVariantMap sendPlan(qint64 program_id, const QString& machine);
 
     /// The live sources program ``program_id``'s entries name, and what
     /// ``machine`` shows for each: ``[{key, kind, name, mapped: {kind, name}
     /// or null}]``. An NDI source or a stream with none shows itself there.
-    Q_INVOKABLE [[nodiscard]] QVariantList sources(qint64 program_id, const QString& machine);
-    /// What ``machine`` has to show for a source: ``[{kind, name, label}]``.
-    Q_INVOKABLE [[nodiscard]] QVariantList sourceChoices(const QString& machine) const;
+    [[nodiscard]] QVariantList sources(qint64 program_id, const QString& machine);
     /// Send program ``program_id`` to ``machine``, wherever it is, to play
     /// in place of what it was sent: ``routes`` the output that drives each
     /// destination (by destination id; none, or empty, leaves it dark),
@@ -182,10 +173,13 @@ public:
     /// here: the machines sent it last are sent a Stop.
     void stop_deleted(const QString& uid);
     /// Tell ``machine`` to update now: to the version it says it may, or,
-    /// saying none, to this computer's. Empty when it is told; else why not.
+    /// saying none, to this computer's. It is told on this computer's own
+    /// network, and even when it is too old to sync with this computer.
+    /// Empty when it is told; else why not.
     Q_INVOKABLE QString updateNow(const QString& machine);
-    /// Tell ``machine`` to check for an update. Empty when it is told; else
-    /// why not.
+    /// Tell ``machine`` to check for an update. This, and how its updates are
+    /// set, it is told only while it is connected here. Empty when it is
+    /// told; else why not.
     Q_INVOKABLE QString checkNow(const QString& machine);
     /// Let ``machine`` update by itself, or not. Empty when it is told; else
     /// why not.
@@ -229,14 +223,17 @@ private:
     [[nodiscard]] QString name_of(const std::string& machine) const;
     /// What ``machine`` last said it has; empty when it said nothing.
     [[nodiscard]] model::MachineHardware hardware_of(const std::string& machine) const;
+    /// What ``machine`` has to show for a source: ``[{kind, name, label}]``.
+    [[nodiscard]] QVariantList source_choices(const QString& machine) const;
     /// What ``machine`` shows for source ``key`` of program ``program_id``
     /// if ``kind``/``name`` is picked (null for none) into ``data``; why not,
-    /// or empty. ``named`` is ``sources``, ``choices`` ``sourceChoices``.
+    /// or empty. ``named`` is ``sources``, ``choices``
+    /// ``source_choices``.
     [[nodiscard]] QString source_pick(const QVariantList& named, const QVariantList& choices, const QString& key,
                                       const QString& kind, const QString& name, nlohmann::json& data) const;
 
     /// Send ``machine`` program ``program_id`` as it is kept for it.
-    QString send_now(qint64 program_id, const QString& machine);
+    void send_now(qint64 program_id, const QString& machine);
     /// Send ``machine`` of library ``uid`` ``edition``.
     void send_made(const std::string& uid, const std::string& machine,
                    std::shared_ptr<const signage::Edition> edition);
