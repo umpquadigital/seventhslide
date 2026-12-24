@@ -270,11 +270,6 @@ void MediaController::delete_unlisted_files(db::MediaKind kind,
     emit filesRemoved();
 }
 
-QString MediaController::delete_media_file(db::MediaKind kind, const QString& filename)
-{
-    return delete_media(kind, {filename.toStdString()}, {});
-}
-
 QString MediaController::delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
                                       const std::vector<std::int64_t>& folder_ids)
 {

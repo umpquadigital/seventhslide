@@ -28,11 +28,6 @@ public:
 
     [[nodiscard]] db::MediaKind kind() const noexcept { return kind_; }
 
-    /// Take file ``filename`` out of the library, as
-    /// ``MediaController::delete_media_file`` describes. Empty on success,
-    /// else why not. (QML deletes through deleteItems.)
-    QString delete_file(const QString& filename);
-
 protected:
     [[nodiscard]] bool attached() const override;
     [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;

@@ -1,6 +1,5 @@
 #include "media_library.hpp"
 
-#include "entry_error.hpp"
 #include "media_controller.hpp"
 
 #include <seventhslide/util/leaf_filename.hpp>
@@ -16,13 +15,6 @@ MediaLibrary::MediaLibrary(MediaController& media, db::MediaKind kind, QObject* 
     , media_(media)
     , kind_(kind)
 {
-}
-
-QString MediaLibrary::delete_file(const QString& filename)
-try {
-    return media_.delete_media_file(kind_, filename);
-} catch (const std::exception& ex) {
-    return report_entry_error(__func__, ex);
 }
 
 bool MediaLibrary::attached() const

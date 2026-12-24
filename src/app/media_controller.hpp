@@ -313,15 +313,12 @@ private:
     /// only once the transaction that took them out of ``kind``'s library has
     /// committed.
     void delete_unlisted_files(db::MediaKind kind, const std::vector<std::string>& removed);
-    /// Delete a library file. Empty return = ok.
-    /// One still shown or played by a service, a signage program or a Freeform
-    /// is hidden (kept on disk, until a library opening finds nothing uses it:
-    /// ``prune_hidden_files``); any other is removed from disk.
-    QString delete_media_file(db::MediaKind kind, const QString& filename);
-    /// Files ``filenames`` (each as ``delete_media_file`` deletes it) and
-    /// folders ``folder_ids``, each with its subfolders and their files, at
-    /// once. A folder's file follows the ``delete_media_file`` rules, except
-    /// that one still filed in a folder outside the deleted trees stays.
+    /// Delete library files ``filenames`` and folders ``folder_ids``, each with
+    /// its subfolders and their files, at once. Empty return = ok.
+    /// A file still shown or played by a service, a signage program or a
+    /// Freeform is hidden (kept on disk, until a library opening finds nothing
+    /// uses it: ``prune_hidden_files``); any other is removed from disk. A
+    /// folder's file that is also filed outside the deleted trees stays.
     QString delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
                          const std::vector<std::int64_t>& folder_ids);
 

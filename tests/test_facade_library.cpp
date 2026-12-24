@@ -1729,11 +1729,11 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     const auto img_filename =
         QString::fromStdString(facade.media_repo()->list_files(MediaKind::Image).front().filename);
     REQUIRE_FALSE(img_filename.isEmpty());
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->delete_file(img_filename).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItems({img_filename}, {}).isEmpty());
     REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 0);
     REQUIRE_FALSE(std::filesystem::exists(tmp / "images" / img_filename.toStdString()));
 
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(clip).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({clip}, {}).isEmpty());
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
     REQUIRE_FALSE(std::filesystem::exists(tmp / "videos" / clip.toStdString()));
     REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, clip.toStdString()));
@@ -1755,7 +1755,7 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     REQUIRE(sid >= 0);
     REQUIRE(facade.library_show().rundown()->openService(sid));
     REQUIRE(add_video(*facade.library_show().rundown(), keep));
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(keep).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({keep}, {}).isEmpty());
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
     REQUIRE(std::filesystem::exists(tmp / "videos" / keep.toStdString()));
     REQUIRE(facade.media_repo()->get_file(MediaKind::Video, keep.toStdString()));
