@@ -355,10 +355,7 @@ if(SEVENTHSLIDE_BUILD_APP)
     # under the prefix; the program finds its libraries through its RPATH,
     # and the rest through the qt.conf beside it. /usr/bin/seventhslide is a
     # link to it. Qt writes CONTENT out with its variables filled in, so it
-    # names only paths known now. deploy_qt.cmake edits Qt's own deploy
-    # through names Qt keeps private, which any Qt release may change, so it
-    # runs only with the Qt it was tried with: the one
-    # .github/actions/linux-deps installs.
+    # names only paths known now.
     if(SEVENTHSLIDE_BUNDLE_QT)
         # Each folder in quotes of its own: a ; would end CONTENT, which Qt
         # passes on unquoted.
@@ -421,11 +418,9 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
             DESTINATION /usr/lib/systemd/system COMPONENT seventhslide)
     endif()
 
-    # Every deb: an AppArmor profile that lets Qt WebEngine's sandbox make its
-    # user namespaces, as Ubuntu allows only a program a profile names
-    # (packaging/linux/apparmor-seventhslide.in). The program, where it is
-    # installed; and Qt WebEngine's process too where the deb carries it, as
-    # Ubuntu's own profile names only its own.
+    # Every deb: an AppArmor profile, for the program and for Qt WebEngine's
+    # process where the deb carries it (packaging/linux/apparmor-seventhslide.in
+    # says why).
     if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
         set(SS_PROGRAM "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/seventhslide")
         set(SS_WEBENGINE_PROFILE "")

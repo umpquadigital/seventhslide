@@ -1,28 +1,8 @@
 name: Release
 
-# A tag v1.2.3 (or v1.2.3-beta.1, a pre-release) builds every package from the
-# tagged commit and puts them in a draft release of that tag, with their
-# checksums and a GitHub attestation of where each was built. It stops at once
-# unless the Linux, macOS and Windows workflows have passed on that commit.
-# Nothing is published until the draft is: check it, then publish it on
-# GitHub. The files have the same names in every release
-# (cmake/SeventhSlidePackaging.cmake), so .../releases/latest/download/<name>
-# is always the newest:
-#
-#   seventhslide-ubuntu-24.04-amd64.deb   Ubuntu 24.04, Mint 22
-#   seventhslide-ubuntu-26.04-amd64.deb   Ubuntu 26.04 and what is built on it
-#   seventhslide-fedora-<N>-x86_64.rpm    each of the two current Fedoras
-#                                         (fedora-44 and fedora-45, say)
-#   SeventhSlide-macOS-arm64.dmg          macOS 26 and later, Apple silicon
-#   SeventhSlide-Windows-x64-Setup.exe    Windows 10 1903 and later
-#   SHA2-256SUMS                          the checksum of each
-#
-# Started by hand (Actions > Release > Run workflow) on any branch, it builds
-# the packages and keeps them with the run, with no release: a trial before
-# tagging, which CI not having passed only warns of. A trial is labelled
-# alpha.dev.<run number> (1.3.0-alpha.dev.57), so it comes before every beta
-# and release of its version and they install over it as upgrades.
-# docs/BUILDING.md, "Releases", says how a release is made.
+# A tag builds every package into a draft release; started by hand, it builds
+# them as a trial kept with the run. docs/BUILDING.md, "Releases", names the
+# files and says how a release is made.
 #
 # The jobs that build have only read access; only the last one, which makes
 # the release, can write. The actions from outside this repository are pinned
@@ -89,8 +69,7 @@ jobs:
           done
           if [ "$level" = error ]; then exit $missing; fi
 
-  # Ubuntu 24.04's Qt is below the 6.8 floor, so this deb carries Qt from aqt
-  # in /opt/seventhslide.
+  # This deb carries its own Qt, from aqt (CMakeLists.txt says why).
   deb-ubuntu-24-04:
     needs: version
     runs-on: ubuntu-24.04

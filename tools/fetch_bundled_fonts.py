@@ -38,7 +38,7 @@ OUT = Path(__file__).resolve().parent.parent / "third_party" / "fonts"
 # for each kind of design, and the same widths as Calibri, Cambria and Georgia.
 # Not every good font: each one more is one more to look past in the list. All
 # under the SIL Open Font License. Liberation Sans, Serif and Mono are not
-# fetched (docs/BUILDING.md).
+# fetched (third_party/fonts/README.md).
 FAMILIES = [
     # Sans
     "Carlito", "Montserrat", "Nunito", "Open Sans", "Poppins", "Raleway", "Roboto",

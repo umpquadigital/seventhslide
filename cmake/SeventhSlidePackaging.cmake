@@ -4,10 +4,6 @@
 # is the macos_app target's (src/app/CMakeLists.txt) and the Windows
 # installer packaging/windows/seventhslide.iss's; they need nothing here.
 #
-# Each file has the same name in every release (SEVENTHSLIDE_PACKAGE_FILE),
-# so https://github.com/<owner>/<repo>/releases/latest/download/<name> is
-# always the newest one (.github/workflows/release.yml lists them all).
-#
 # deb: one Ubuntu (SEVENTHSLIDE_DEB_FOR) and what is built on it (Mint).
 #      dpkg-shlibdeps names the system libraries the program needs (mpv,
 #      FFmpeg, OpenSSL, X11 and Wayland, NSS for WebEngine) as dependencies,
