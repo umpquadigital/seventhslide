@@ -85,6 +85,15 @@ protected:
         return fading_ ? FadePresentAction::StartFade : FadePresentAction::Snap;
     }
 
+    /// Go back to what it is changing from, from where it stands: over
+    /// already when it had not set out.
+    [[nodiscard]] FadePresentAction turn_back() noexcept
+    {
+        std::swap(current_, outgoing_);
+        set_progress(1.0 - progress_);
+        return fading_ ? FadePresentAction::StartFade : FadePresentAction::Snap;
+    }
+
     T current_{};
 
 private:
@@ -111,7 +120,9 @@ private:
     FadeConfig last_config_;
 };
 
-/// The background's own fade: only when what it paints changes.
+/// The background's own fade: only when what it paints changes. One coming
+/// from nothing or going to it, asked back, turns back where it stands by the
+/// transition it was playing; its ``progress`` is then above 0 from the start.
 class BackgroundFadePresenter : public Crossfade<std::optional<scene::SceneBackground>> {
 public:
     [[nodiscard]] FadePresentAction present(scene::SceneBackground next,

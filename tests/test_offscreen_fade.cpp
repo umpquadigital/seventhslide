@@ -257,6 +257,26 @@ TEST_CASE("a background a blank takes goes and comes back with the content",
     }
 }
 
+TEST_CASE("a background a blank is taking, asked back, has only as far to go as it had come",
+          "[render][offscreen][fade][transition]")
+{
+    // A fade of a minute, asked back a hundredth of the way in: there at once
+    // but for that hundredth, and whole long before the minute is up.
+    StartedSink sink;
+    const auto shown = make_frame("song", "#ffffff", true, 60'000, "#ff0000");
+    auto blank = shown;
+    seventhslide::scene::apply_scene_blank(blank, true);
+    const auto red = [&sink] { return qRed(sink.last().pixel(2, 2)); };
+    sink.present(seventhslide::scene::share_frame(shown));
+    REQUIRE(red() == 255);
+    sink.present(seventhslide::scene::share_frame(blank));
+    sink.set_fade_progress_for_test(0.01);
+    sink.present(seventhslide::scene::share_frame(shown));
+    CHECK(red() > 240);
+    CHECK(seventhslide::test::wait_until([&] { return red() == 255; },
+                                         seventhslide::test::scaled(10'000)));
+}
+
 TEST_CASE("a stack under a background a blank takes never shows as it goes and comes back",
           "[render][offscreen][fade][transition]")
 {

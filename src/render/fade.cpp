@@ -92,6 +92,10 @@ FadePresentAction BackgroundFadePresenter::present(scene::SceneBackground next,
     if (current_ == next || (current_ && paints_nothing(*current_) && paints_nothing(next))) {
         return FadePresentAction::Noop;
     }
+    if (spec.plays() && is_fading() && current_ && outgoing() == next
+        && (paints_nothing(*current_) || paints_nothing(next))) {
+        return turn_back();
+    }
     last_spec_ = spec;
     return change(std::move(next), spec.plays());
 }

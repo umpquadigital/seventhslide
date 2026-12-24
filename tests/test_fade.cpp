@@ -235,6 +235,29 @@ TEST_CASE("BackgroundFadePresenter fades only on payload change", "[render][tran
         CHECK(bp.last_spec() == dip);
     }
 
+    SECTION("one going to nothing, asked back, turns back where it stands")
+    {
+        SceneBackground gone = a;
+        gone.type = seventhslide::layout::BackgroundType::Transparent;
+        const Transition dip{TransitionType::FadeThroughBlack, 700};
+        REQUIRE(bp.present(a, dissolve) == FadePresentAction::Snap);
+        // At once: it is still there.
+        REQUIRE(bp.present(gone, dissolve) == FadePresentAction::StartFade);
+        CHECK(bp.present(a, dissolve) == FadePresentAction::Snap);
+        CHECK_FALSE(bp.is_fading());
+
+        REQUIRE(bp.present(gone, dissolve) == FadePresentAction::StartFade);
+        bp.set_progress(0.3);
+        REQUIRE(bp.present(a, dip) == FadePresentAction::StartFade);
+        CHECK(bp.current() == a);
+        CHECK(bp.outgoing() == gone);
+        CHECK(bp.progress() == Catch::Approx(0.7));
+        CHECK(bp.last_spec() == dissolve);
+        // To cut to nothing is to be gone at once.
+        REQUIRE(bp.present(gone, Transition{}) == FadePresentAction::Snap);
+        CHECK_FALSE(bp.is_fading());
+    }
+
     SECTION("cut never fades")
     {
         REQUIRE(bp.present(a, Transition{}) == FadePresentAction::Snap);

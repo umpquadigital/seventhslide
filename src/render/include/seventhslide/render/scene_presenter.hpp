@@ -253,7 +253,8 @@ private:
         /// takes it back.
         double reached = 0.0;
 
-        void start(int ms);
+        /// ``from``: how far along it starts.
+        void start(int ms, double from = 0.0);
         void stop() noexcept { running = false; }
         /// Linear 0..1 at the last beat of ``grid``; 1.0 when stopped.
         [[nodiscard]] double fraction(std::chrono::nanoseconds grid);
