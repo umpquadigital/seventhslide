@@ -49,12 +49,13 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    /// The library's songs, with their lyrics (for the search) where loaded.
+    /// The library's songs, each with its id, and its lyrics (for the search)
+    /// where loaded.
     void set_songs(std::vector<model::Song> songs);
-    /// Some songs changed: each of ``changed`` takes the place of the one
-    /// with its id, or is added; those with an id in ``gone`` go. Only these
-    /// are read for the search again, and only their rows change when the
-    /// list stays in the same order.
+    /// Some songs changed: each of ``changed``, all with their ids, takes the
+    /// place of the one with its id, or is added; those with an id in
+    /// ``gone`` go. Only these are read for the search again, and only their
+    /// rows change when the list stays in the same order.
     void change_songs(const std::vector<model::Song>& changed, const std::vector<std::int64_t>& gone);
     /// The id of every song held, in no order.
     [[nodiscard]] std::vector<std::int64_t> song_ids() const;
@@ -86,7 +87,7 @@ signals:
 private:
     /// A song with the strings the list shows and searches, built once.
     struct Entry {
-        std::optional<std::int64_t> id;
+        std::int64_t id = -1;
         QString title;
         QString authors;
         /// The song's topics: searched, not shown.
@@ -119,10 +120,9 @@ private:
     friend struct RowSteps;
 
     /// A row the view shows, or a search finds: the song (shared with
-    /// ``songs_``; a song read again is another), its id (-1 for none), and
-    /// the lyric line that found it (or -1).
+    /// ``songs_``; a song read again is another), and the lyric line that
+    /// found it (or -1).
     struct Row {
-        qint64 id = -1;
         std::shared_ptr<const Entry> entry;
         int line = -1;
 
@@ -135,7 +135,6 @@ private:
     /// Show ``songs`` from now on. Only the rows whose song is another (read
     /// again) or found by another line change.
     void replace(Entries songs);
-    [[nodiscard]] const Entry* entry_at(int row) const;
     /// The rows of ``entries`` that search ``filter`` lets through, in the
     /// order the view shows them.
     [[nodiscard]] static std::vector<Row> visible_rows(const Entries& entries, const QString& filter);
