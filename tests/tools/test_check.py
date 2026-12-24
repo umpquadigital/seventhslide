@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """tools/_check.py, the helpers every check in tools/ walks, blanks and
 reports through.
 
@@ -220,7 +219,3 @@ class Unused(unittest.TestCase):
                          ["tools/x.py: ALLOWED's a matches nothing; remove it",
                           "tools/x.py: ALLOWED's b matches nothing; remove it"])
         self.assertEqual(unused("x.py", []), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

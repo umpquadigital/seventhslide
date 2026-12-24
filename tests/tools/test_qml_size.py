@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """tools/qml_size.py: a QML file's lines, and the files it fails on.
 
     python3 -m unittest discover -s tests/tools -p "test_*.py"
@@ -48,7 +47,3 @@ class Problems(unittest.TestCase):
     def test_a_listed_file_gone_leaves_the_list(self):
         [problem] = problems_in([], {"a.qml": 20}, 10)
         self.assertIn("matches nothing", problem)
-
-
-if __name__ == "__main__":
-    unittest.main()
