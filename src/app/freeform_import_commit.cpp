@@ -377,10 +377,7 @@ private:
                 continue;
             }
             if (const auto same = plan_.got[n].same_as) {
-                if (const auto it = name_of_.find(plan_.needs[*same].entry); it != name_of_.end()) {
-                    const auto filename = it->second;
-                    name_of_.emplace(plan_.needs[n].entry, filename);
-                }
+                name_of_.emplace(plan_.needs[n].entry, library_name(plan_.needs[*same].entry));
             }
         }
     }

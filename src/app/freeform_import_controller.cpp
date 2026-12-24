@@ -276,17 +276,17 @@ qint64 FreeformImportController::readFile(const QString& url)
             [this, id, path, key, cancelled, file = std::move(file), refusal = std::move(refusal),
              previews = std::move(previews)] {
                 set_busy(false);
+                const auto fail = [this, id](const QString& why) {
+                    emit fileRead(id, {{QStringLiteral("error"), why}});
+                };
                 if (cancelled->load()) {
-                    emit fileRead(id, {{QStringLiteral("error"), stopped_text()}});
-                    return;
+                    return fail(stopped_text());
                 }
                 if (key != library_key()) {
-                    emit fileRead(id, {{QStringLiteral("error"), tr("The library changed while the file was read.")}});
-                    return;
+                    return fail(tr("The library changed while the file was read."));
                 }
                 if (!file) {
-                    emit fileRead(id, {{QStringLiteral("error"), q(refusal)}});
-                    return;
+                    return fail(q(refusal));
                 }
                 read_ = file;
                 read_name_ = path.stem().string();
@@ -387,7 +387,6 @@ QVariantMap FreeformImportController::summary() const
         QStringList notes;
         std::set<std::string> said;
         const auto& defs = session_.stack_defs();
-        std::uint64_t loose_bytes = 0;
         int without_files = 0;
         for (const auto& row : r.rows) {
             if (!row.stack_id.empty() && said.insert("stack:" + row.stack_id).second
@@ -408,7 +407,7 @@ QVariantMap FreeformImportController::summary() const
                 if (e == nullptr) {
                     ++without_files;
                 } else if (said.insert("size:" + row.file).second) {
-                    loose_bytes += e->size;
+                    bytes += static_cast<qint64>(e->size);
                 }
             }
         }
@@ -416,7 +415,6 @@ QVariantMap FreeformImportController::summary() const
             notes.push_back(tr("%n row(s) come in without their files: they are not with this file.", "",
                                without_files));
         }
-        bytes += static_cast<qint64>(loose_bytes);
         out.insert(QStringLiteral("service"), QVariantMap{
                                                   {QStringLiteral("name"), q(r.name)},
                                                   {QStringLiteral("rows"), static_cast<int>(r.rows.size())},
