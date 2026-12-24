@@ -37,10 +37,6 @@ UI = "src/ui/"
 APP = "src/app/"
 SUFFIXES = {".qml", ".js", ".cpp", ".hpp", ".mm"}
 
-# Used, though no source names them as above: the QML name. None today; each
-# needs a reason (a Loader whose source is a computed string, say).
-ALLOWED: set[str] = set()
-
 # ``class Name;``: says a type exists, not that anything uses it.
 FORWARD = re.compile(r"^\s*(?:class|struct)\s+\w+\s*;", re.MULTILINE)
 # What makes a class or namespace a QML type, and the class or namespace it is
@@ -148,8 +144,6 @@ def main() -> int:
 
     problems = []
     for label, names, uses, own in checks:
-        if names[0] in ALLOWED:
-            continue
         users = set().union(*(holding.get(n, set()) for n in names)) - own
         if not any(u.search(sources[path]) for path in sorted(users) for u in uses):
             problems.append(f"{label}: no source names it")
