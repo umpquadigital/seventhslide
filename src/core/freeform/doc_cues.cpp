@@ -493,35 +493,6 @@ std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
     return rows;
 }
 
-std::vector<CueSpan> deck_spans(const Document& doc, const Deck& deck)
-{
-    const int slides = deck.slide_count();
-    const int cues = static_cast<int>(doc.cues.size());
-    std::vector<CueSpan> spans;
-    spans.reserve(static_cast<std::size_t>(std::max(0, slides)));
-    for (int s = 0; s < slides; ++s) {
-        CueSpan span;
-        span.slide_index = s;
-        span.first_cue = cues;
-        span.last_cue = -1;
-        if (!doc.line_control && s < cues) {
-            span.first_cue = s;
-            span.last_cue = s;
-        }
-        spans.push_back(span);
-    }
-    if (!doc.line_control) {
-        return spans;
-    }
-    const auto map = cue_slides(doc, deck);
-    for (std::size_t c = 0; c < map.size(); ++c) {
-        if (map[c] >= 0 && map[c] < slides) {
-            take_cue(spans[static_cast<std::size_t>(map[c])], static_cast<int>(c));
-        }
-    }
-    return spans;
-}
-
 std::optional<CueSpan> span_of(const Document& doc, const Deck& deck, int slide_index)
 {
     if (slide_index < 0 || slide_index >= deck.slide_count()) {
