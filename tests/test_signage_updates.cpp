@@ -996,7 +996,7 @@ TEST_CASE("An editor says how a machine's updates are set, to check for one, and
         },
         20000));
     // Published now, a beta or not: found, and left for an editor to install.
-    older.releases.publish(editors_version());
+    older.releases.publish(std::string(seventhslide::version_string()));
     CHECK_THAT(node.check_machine_updates(net.uid(), "church"), ContainsSubstring("not a signage machine"));
     REQUIRE(node.check_machine_updates(net.uid(), net.id()).empty());
     REQUIRE(seventhslide::test::wait_until(
@@ -1057,5 +1057,5 @@ TEST_CASE("An editor hears a machine that speaks another protocol, and says to u
     CHECK(node.update_machine(net.uid(), id).empty());
     const auto said = OtherProtocol(me, net.host->port(), earlier, "0.9.0").update_now();
     REQUIRE(said.is_object());
-    CHECK(said.value("version", std::string()) == editors_version());
+    CHECK(said.value("version", std::string()) == seventhslide::version_string());
 }

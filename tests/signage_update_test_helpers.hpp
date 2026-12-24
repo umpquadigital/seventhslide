@@ -13,7 +13,6 @@
 #include <seventhslide/update/releases.hpp>
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
-#include <seventhslide/version.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -139,13 +138,6 @@ struct FakeInstaller final : machine::IUpdateInstaller {
     }
     [[nodiscard]] std::optional<update::Version> went_back_from() const override { return back; }
 };
-
-/// The version this build runs, as the computers of the tests below do: the
-/// one their Update Now names.
-inline std::string editors_version()
-{
-    return std::string(version_string());
-}
 
 /// A machine running 0.0.1, and the releases it checks.
 struct OlderMachine {
