@@ -2,6 +2,7 @@
 
 #include "seventhslide/platform/paths.hpp"
 #include "seventhslide/server/data_folder.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -29,6 +30,18 @@ int whole_number(const std::string& text, const std::string& option, int low, in
     return value;
 }
 
+/// The word for each command. Running the server is none: it takes no word.
+constexpr util::Named<Command> k_commands[] = {
+    {Command::Join, "join"},
+    {Command::Status, "status"},
+    {Command::Sync, "sync"},
+    {Command::Admin, "admin"},
+    {Command::Address, "address"},
+    {Command::Leave, "leave"},
+    {Command::Settings, "settings"},
+    {Command::Config, "config"},
+    {Command::Help, "help"},
+};
 
 }  // namespace
 
@@ -88,27 +101,13 @@ CommandLine parse_command_line(const std::vector<std::string>& args)
 
     if (!positional.empty()) {
         const auto& word = positional.front();
-        if (word == "join") {
-            out.command = Command::Join;
-        } else if (word == "status") {
-            out.command = Command::Status;
-        } else if (word == "sync") {
-            out.command = Command::Sync;
-        } else if (word == "admin") {
-            out.command = Command::Admin;
-        } else if (word == "address") {
-            out.command = Command::Address;
-        } else if (word == "leave") {
-            out.command = Command::Leave;
-        } else if (word == "settings") {
-            out.command = Command::Settings;
-        } else if (word == "config") {
-            out.command = Command::Config;
-        } else if (word == "help") {
-            out.command = Command::Help;
-            return out;
-        } else {
+        const auto command = util::find_value(k_commands, word);
+        if (!command) {
             wrong("There is no command \"" + word + "\".");
+        }
+        out.command = *command;
+        if (out.command == Command::Help) {
+            return out;
         }
     }
     const auto takes = [&](std::size_t low, std::size_t high) {
