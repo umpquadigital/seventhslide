@@ -110,8 +110,8 @@ struct FrameCache {
     std::uint64_t measurer_revision = 0;
     scene::SceneMode mode = scene::SceneMode::Empty;
     scene::SceneExtras extras;
-    /// One output's frame, and its own inputs.
-    struct Entry {
+    /// The canvas and the place in the content one output's frame is for.
+    struct Place {
         int canvas_width = 0;
         int canvas_height = 0;
         int slide_index = 0;
@@ -120,6 +120,11 @@ struct FrameCache {
         bool animate_step = false;
         bool within_slide = false;
         std::optional<model::Transition> transition;
+
+        [[nodiscard]] bool operator==(const Place&) const = default;
+    };
+    struct Entry {
+        Place place;
         scene::SceneFrame frame;
     };
     /// By output id.
