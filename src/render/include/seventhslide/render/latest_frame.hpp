@@ -32,9 +32,9 @@ public:
     };
 
     /// Hand over ``image``, or a null image for a keepalive. ``keyable`` goes
-    /// with the picture: it was painted over a transparent background, for a
-    /// keyer (the DeckLink writer). A keepalive leaves a waiting picture's as
-    /// it is.
+    /// with the picture: it was painted over a transparent background, to be
+    /// keyed (the NDI sender and the DeckLink writer read it). A keepalive
+    /// leaves a waiting picture's as it is.
     void put(QImage image, bool keyable = false)
     {
         {
