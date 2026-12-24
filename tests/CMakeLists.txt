@@ -418,6 +418,7 @@ seventhslide_add_tests(remote_app APP LIBS SeventhSlide::devsupport SOURCES
 seventhslide_add_tests(sync
     LIBS SeventhSlide::link SeventhSlide::server seventhslide_fault_store ftxui::component Qt6::Network
     SOURCES
+        test_capture.cpp
         test_cloud_folder.cpp
         test_computer_key.cpp
         test_crypto.cpp
@@ -443,6 +444,7 @@ seventhslide_add_tests(sync
         test_state_rules.cpp
         test_state_storage.cpp
         test_sync_engine.cpp
+        test_sync_laws.cpp
         test_sync_members.cpp
         test_sync_order.cpp
         test_sync_outbox.cpp
@@ -473,6 +475,9 @@ set_tests_properties("Every store call failed once, the end is the same" PROPERT
 # not held to this project's warnings.
 FetchContent_GetProperties(ftxui)
 target_include_directories(seventhslide_tests_sync SYSTEM PRIVATE ${ftxui_SOURCE_DIR}/include)
+# test_sync_laws.cpp reads the engine's sources: no table is named in them.
+target_compile_definitions(seventhslide_tests_sync
+    PRIVATE SEVENTHSLIDE_SYNC_SRC_DIR="${CMAKE_SOURCE_DIR}/src/core/sync")
 
 # The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML

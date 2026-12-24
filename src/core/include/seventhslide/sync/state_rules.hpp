@@ -47,6 +47,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::sync {
@@ -85,6 +86,17 @@ struct StateView {
 /// ``std::out_of_range`` for a state without a context the rules ask for.
 [[nodiscard]] StateView view_of(const ReplicatedState& state);
 
+/// A record that another's key names.
+struct NamedInKey {
+    RecordId id;
+    /// What it is an entry of (a folder), rather than what it is there (the
+    /// folder's file).
+    bool owner = false;
+};
+
+/// The records an entry's key names; none for a record of another kind.
+[[nodiscard]] std::vector<NamedInKey> named_in_key(const RecordId& entry);
+
 /// The writes of ``record``'s owner field that stand: each that no other's
 /// writer had seen, the latest first. One, unless it was moved on two
 /// computers at once. It reads the first whose owner is alive (the top is),
@@ -102,11 +114,29 @@ using NamePredicate = std::function<bool(const RecordId&)>;
 
 /// ``value``, field ``field`` of record ``id``, without the references in it
 /// (``db::k_sync_references``) that ``keep`` says no to: a key of an object
-/// and a member of a list left out, and the list too once it is empty; a
-/// single one, a setting's among them, null. A column that does not parse
-/// holds none.
+/// and the entry of a list that has it left out, and the list too once it is
+/// empty; a setting null. A column that does not parse holds none.
 [[nodiscard]] nlohmann::json without_names(const RecordId& id, std::string_view field,
                                            const nlohmann::json& value, const NamePredicate& keep);
+
+/// ``value``, field ``field`` of record ``id``, with the references that
+/// ``from``, another value of the field, holds and ``put`` says yes to, each
+/// where it is there: a key of an object with what it holds, the whole entry of
+/// a list after the nearest one before it that ``value`` has too, or first.
+/// Equal entries are matched in order. A setting is not put back. ``value`` when
+/// either does not parse.
+[[nodiscard]] nlohmann::json with_names(const RecordId& id, std::string_view field, const nlohmann::json& value,
+                                        const nlohmann::json& from, const NamePredicate& put);
+
+/// A record named inside a JSON column, and by which reference
+/// (``db::SyncReference::field``).
+using NameInPlace = std::pair<std::string_view, RecordId>;
+
+/// The records ``value``, field ``field`` of record ``id``, names in its JSON;
+/// none for a value that does not parse. A media file's name is not one
+/// (``db::names_in``).
+[[nodiscard]] std::set<NameInPlace> names_in_json(const RecordId& id, std::string_view field,
+                                                  const nlohmann::json& value);
 
 /// What ``field`` of record ``id`` holds, as the record's document would: its
 /// last write, less the names of what ``view`` does not show; for a list of

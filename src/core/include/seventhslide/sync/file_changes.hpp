@@ -68,6 +68,9 @@ struct DeletedRecords {
 
 struct FileChanges {
     FileId file;
+    /// The last file of what its writer sent in one go, this one's number when
+    /// it is all of it. The files of one go are folded in together.
+    std::int64_t last = 0;
     std::int64_t counter = 0;
     /// How many of each other computer's files its writer had folded in.
     FileCounts seen;

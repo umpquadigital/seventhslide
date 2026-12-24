@@ -188,6 +188,9 @@ public:
             first.records.erase(middle, first.records.end());
             files.push_back(std::move(second));
         }
+        for (auto& made : files) {
+            made.last = files.back().file.sequence;
+        }
         fold(files);
         sent_.push_back(std::move(files));
     }
@@ -233,10 +236,9 @@ private:
                                              const nlohmann::json& value)
     {
         std::set<sync::RecordId> out;
-        static_cast<void>(sync::without_names(id, field, value, [&out](const sync::RecordId& named) {
+        for (const auto& [place, named] : sync::names_in_json(id, field, value)) {
             out.insert(named);
-            return true;
-        }));
+        }
         return out;
     }
 

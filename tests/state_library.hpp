@@ -8,10 +8,12 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
+#include <seventhslide/sync/capture.hpp>
 #include <seventhslide/sync/file_changes.hpp>
 #include <seventhslide/sync/projection.hpp>
 #include <seventhslide/sync/projection_writer.hpp>
 #include <seventhslide/sync/replicated_state.hpp>
+#include <seventhslide/sync/rows.hpp>
 #include <seventhslide/sync/state_rules.hpp>
 #include <seventhslide/sync/state_storage.hpp>
 
@@ -153,6 +155,22 @@ public:
             }
         }
         return fold(files, std::move(left), std::move(also));
+    }
+
+    /// What a capture on ``machine`` says of ``compared``; ``not_made`` as
+    /// ``RowsRead`` has it.
+    [[nodiscard]] std::optional<sync::FileChanges> captured(const std::string& machine,
+                                                            const std::set<sync::RecordId>& compared,
+                                                            std::set<sync::RecordId> not_made = {})
+    {
+        db::RecordRows rows(db);
+        storage.load_values(state, compared);
+        auto read = read_rows(rows, view, compared);
+        read.not_made = std::move(not_made);
+        return capture(state, view, read, {machine, sync::count_of(state.absorbed, machine) + 1}, state.greatest_counter + 1,
+                       [this](sync::ReplicatedState& after, const std::set<sync::RecordId>& records) {
+                           storage.load_contexts(after, records);
+                       });
     }
 
     [[nodiscard]] std::optional<nlohmann::json> row(const sync::RecordId& id)

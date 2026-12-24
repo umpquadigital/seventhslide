@@ -177,14 +177,13 @@ std::map<RecordId, Ties> part_of(const json& j)
 }
 
 /// The records ``id``'s ``values`` name.
-std::set<RecordId> names_in(const RecordId& id, const RecordValues& values)
+std::set<RecordId> named_in(const RecordId& id, const RecordValues& values)
 {
     std::set<RecordId> out;
     for (const auto& [field, write] : values.fields) {
-        static_cast<void>(without_names(id, field, write.value, [&out](const RecordId& named) {
+        for (const auto& [place, named] : names_in_json(id, field, write.value)) {
             out.insert(named);
-            return true;
-        }));
+        }
     }
     return out;
 }
@@ -249,8 +248,6 @@ ReplicatedState StateStorage::load()
     return out;
 }
 
-/// Reads into ``state`` the contexts the rules ask for of ``records`` that it
-/// does not hold.
 void StateStorage::load_contexts(ReplicatedState& state, const std::set<RecordId>& records)
 {
     std::set<FileId> files;
@@ -421,7 +418,7 @@ void StateStorage::save_values(const ReplicatedState& state, const std::set<Reco
         const auto& values = state.values.at(id);
         exec(held, {table, key, sql_json(values_to_json(values))}, "keep a record's values");
         exec(unname, {table, key}, "clear what a record names");
-        for (const auto& named : names_in(id, values)) {
+        for (const auto& named : named_in(id, values)) {
             exec(name, {table, key, sql_text(named.table), sql_text(named.key)}, "keep what a record names");
         }
     }
