@@ -95,7 +95,8 @@ signals:
     void stateChanged();
 
 private:
-    void take_frame(const std::string& source);
+    /// ``source``'s ``renderer`` drew a new picture.
+    void take_frame(const std::string& source, const WebRenderer& renderer);
     /// Have pages drawn every ``period``.
     void set_frame_period(std::chrono::nanoseconds period);
 

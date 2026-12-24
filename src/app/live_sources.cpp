@@ -100,15 +100,13 @@ void LiveSources::sync()
                 return nullptr;
             }
             auto* r = receiver.get();
-            connect(r, &LiveReceiver::frameChanged, this, [this, key] { take_frame(key); });
+            connect(r, &LiveReceiver::frameChanged, this,
+                    [this, key, r] { take_frame(key, *r); });
             connect(r, &LiveReceiver::problemChanged, this, &LiveSources::stateChanged);
-            connect(r, &LiveReceiver::lostChanged, this, [this, key] {
+            connect(r, &LiveReceiver::lostChanged, this, [this, key, r] {
                 // Lost or back: an output whose theme lets go of a lost
                 // source changes with it.
-                if (const auto* found = this->receiver(key); found != nullptr) {
-                    show(key, *found);
-                    routing_.publish(true);
-                }
+                take_frame(key, *r);
                 emit stateChanged();
             });
             return receiver;
@@ -140,13 +138,9 @@ void LiveSources::sync()
     }
 }
 
-void LiveSources::take_frame(const std::string& source)
+void LiveSources::take_frame(const std::string& source, const LiveReceiver& receiver)
 {
-    const auto* r = receiver(source);
-    if (r == nullptr) {
-        return;
-    }
-    show(source, *r);
+    show(source, receiver);
     routing_.publish(true);
 }
 

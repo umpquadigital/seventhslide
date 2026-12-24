@@ -85,16 +85,14 @@ void WebSources::sync()
     const bool changed = routing_.keep_shown(
         renderers_, shown,
         [this](const std::string& source, const Shown&) -> std::unique_ptr<WebRenderer> {
-            if (!factory_) {
-                return nullptr;
-            }
-            auto renderer = factory_();
+            auto renderer = factory_ ? factory_() : nullptr;
             if (!renderer) {
                 return nullptr;
             }
             renderer->set_frame_period(frame_period_);
             auto* r = renderer.get();
-            connect(r, &WebRenderer::frameChanged, this, [this, source] { take_frame(source); });
+            connect(r, &WebRenderer::frameChanged, this,
+                    [this, source, r] { take_frame(source, *r); });
             connect(r, &WebRenderer::problemChanged, this, &WebSources::stateChanged);
             connect(r, &WebRenderer::navigated, this, &WebSources::stateChanged);
             return renderer;
@@ -116,14 +114,10 @@ void WebSources::sync()
     }
 }
 
-void WebSources::take_frame(const std::string& source)
+void WebSources::take_frame(const std::string& source, const WebRenderer& renderer)
 {
-    const auto* r = renderer(source);
-    if (r == nullptr) {
-        return;
-    }
     const bool first = !frames().contains(source);
-    routing_.set_picture(source, r->frame());
+    routing_.set_picture(source, renderer.frame());
     routing_.publish(true);
     if (first && frames().contains(source)) {
         emit stateChanged();  // loaded
