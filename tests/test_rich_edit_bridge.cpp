@@ -27,7 +27,6 @@
 #include <QVariantMap>
 
 #include <string>
-#include <vector>
 
 using seventhslide::app::CanvasRichEdit;
 using seventhslide::app::TextEditTools;
@@ -101,28 +100,7 @@ TEST_CASE("TextEditTools.plainText reads the document, not the serialized HTML",
 
     TextEditTools tools;
 
-    SECTION("two styled lines come back as two lines")
-    {
-        // The shape SlideEditState feeds the overlay: one block per line,
-        // regular spaces + pre-wrap so the box wraps by word (matching paint)
-        // while leading / trailing / consecutive spaces still survive.
-        edit->setProperty(
-            "text",
-            QStringLiteral(
-                "<div style=\"margin:0; padding:0;\">"
-                "<div style=\"padding:0; margin:0; line-height:60px;\">"
-                "<span style=\"white-space:pre-wrap;\">"
-                "<span style=\"font-weight:700;\">A Mighty Fortress</span>"
-                "</span></div>"
-                "<div style=\"padding:0; margin:0; line-height:60px;\">"
-                "<span style=\"white-space:pre-wrap;\">"
-                "<span style=\"font-weight:400;\">Hymn #506</span>"
-                "</span></div></div>"));
-        REQUIRE(tools.plainText(edit)
-                == QStringLiteral("A Mighty Fortress\nHymn #506"));
-    }
-
-    SECTION("&nbsp; in overlay HTML round-trips to U+0020")
+    SECTION("a pasted &nbsp; comes back as a space")
     {
         edit->setProperty(
             "text",
@@ -134,39 +112,6 @@ TEST_CASE("TextEditTools.plainText reads the document, not the serialized HTML",
                 "</span></div></div>"));
         REQUIRE(tools.plainText(edit)
                 == QStringLiteral("A Mighty Fortress"));
-    }
-
-    SECTION("pre-wrap keeps leading and trailing spaces without &nbsp;")
-    {
-        edit->setProperty(
-            "text",
-            QStringLiteral(
-                "<div style=\"margin:0; padding:0;\">"
-                "<div style=\"padding:0; margin:0; line-height:60px;\">"
-                "<span style=\"white-space:pre-wrap;\">"
-                "<span>  Hello  world  </span>"
-                "</span></div></div>"));
-        REQUIRE(tools.plainText(edit)
-                == QStringLiteral("  Hello  world  "));
-    }
-
-    SECTION("a blank line survives the trip through the overlay")
-    {
-        // Qt drops a block with no text, so the dialogs mark empty lines the way
-        // Qt's own serializer does. Without it the blank line disappears as soon
-        // as the box is opened for editing.
-        edit->setProperty(
-            "text",
-            QStringLiteral(
-                "<div style=\"margin:0; padding:0;\">"
-                "<div style=\"padding:0; margin:0; line-height:60px;\">"
-                "<span style=\"white-space:pre-wrap;\"><span style=\"font-size:48px;\">a</span></span></div>"
-                "<div style=\"padding:0; margin:0; line-height:60px; -qt-paragraph-type:empty;"
-                " font-size:48px;\"><br/></div>"
-                "<div style=\"padding:0; margin:0; line-height:60px;\">"
-                "<span style=\"white-space:pre-wrap;\"><span style=\"font-size:48px;\">b</span></span></div>"
-                "</div>"));
-        REQUIRE(tools.plainText(edit) == QStringLiteral("a\n\nb"));
     }
 
     SECTION("no document → empty string")
@@ -249,15 +194,13 @@ TEST_CASE("freeform overlay HTML wraps at word boundaries", "[app][rich_edit][wr
                                  "    font.pixelSize: 28\n"
                                  "}\n");
 
-    edit->setProperty(
-        "text",
-        QStringLiteral(
-            "<div style=\"margin:0; padding:0;\">"
-            "<div style=\"padding:0; margin:0; line-height:34px;\">"
-            "<span style=\"white-space:pre-wrap;\">"
-            "<span style=\"font-size:28px;\">"
-            "The Lord is my shepherd I shall not want"
-            "</span></span></div></div>"));
+    seventhslide::layout::EditorHtmlOptions opts;
+    opts.font_size = 28;
+    opts.stage_scale = 1;
+    edit->setProperty("text",
+                      QString::fromStdString(seventhslide::layout::editor_html(
+                          {{seventhslide::model::TextSpan{"The Lord is my shepherd I shall not want", {}}}},
+                          opts)));
 
     auto* wrap = edit->property("textDocument").value<QQuickTextDocument*>();
     REQUIRE(wrap != nullptr);
@@ -351,8 +294,6 @@ TEST_CASE("A verse number's gap draws as wide while its text is edited", "[app][
     CHECK(width_with_gap(50) - none < 23.0);
 }
 
-// The editor's HTML, loaded into the TextEdit typed into, reads back as the
-// lines it was made from: an empty first line does not become two.
 TEST_CASE("Editor HTML keeps a family with quotes and brackets whole", "[app][rich_edit]")
 {
     seventhslide::test::ensure_qt_application();
@@ -370,6 +311,8 @@ TEST_CASE("Editor HTML keeps a family with quotes and brackets whole", "[app][ri
     CHECK(format.foreground().color() == QColor(QStringLiteral("#123456")));
 }
 
+// The editor's HTML, loaded into the TextEdit typed into, reads back as the
+// lines it was made from: an empty first line does not become two.
 TEST_CASE("Editor HTML reads back as its lines, an empty first line included", "[app][rich_edit]")
 {
     seventhslide::test::QmlScene scene;
@@ -378,16 +321,15 @@ TEST_CASE("Editor HTML reads back as its lines, an empty first line included", "
     seventhslide::layout::EditorHtmlOptions opts;
     opts.font_size = 48;
     opts.stage_scale = 1;
-    const auto read_back = [&](const std::vector<std::string>& words) {
-        std::vector<seventhslide::model::RichLine> lines;
-        for (const auto& w : words) {
-            lines.push_back({seventhslide::model::TextSpan{w, {}}});
-        }
+    const auto read_back = [&](const std::string& markup) {
+        const auto lines = seventhslide::model::parse_editor_lines(markup, false, false, false);
         edit->setProperty("text", QString::fromStdString(seventhslide::layout::editor_html(lines, opts)));
         return tools.plainText(edit);
     };
-    CHECK(read_back({""}) == QString());
-    CHECK(read_back({"", "abc"}) == QStringLiteral("\nabc"));
-    CHECK(read_back({"abc", "", "def"}) == QStringLiteral("abc\n\ndef"));
-    CHECK(read_back({"abc"}) == QStringLiteral("abc"));
+    CHECK(read_back("") == QString());
+    CHECK(read_back("\nabc") == QStringLiteral("\nabc"));
+    CHECK(read_back("abc\n\ndef") == QStringLiteral("abc\n\ndef"));
+    CHECK(read_back("abc") == QStringLiteral("abc"));
+    CHECK(read_back("<b>A Mighty Fortress</b>\nHymn #506") == QStringLiteral("A Mighty Fortress\nHymn #506"));
+    CHECK(read_back("  Hello  world  ") == QStringLiteral("  Hello  world  "));
 }
