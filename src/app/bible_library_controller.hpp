@@ -121,7 +121,7 @@ public:
 
     /// Import one Zefania/OSIS/OpenSong bible XML, read and written off the
     /// window's thread. Returns a request id at once; ``bibleImported``
-    /// tells {id, name, verseCount} or {error}.
+    /// tells {id} or {error}.
     Q_INVOKABLE qint64 importBible(const QString& local_path);
 
     [[nodiscard]] BibleListModel* bibles() noexcept { return &bible_model_; }

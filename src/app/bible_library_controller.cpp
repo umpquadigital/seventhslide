@@ -323,8 +323,8 @@ parse::ParsedBible read_bible_file(const std::filesystem::path& path)
 struct BibleImported {
     /// None when the file has no verse, or the write was stopped.
     std::optional<std::int64_t> id;
-    std::string name;
-    int verses = 0;
+    /// The file has no verse.
+    bool empty = false;
 };
 
 [[nodiscard]] QVariantMap import_failed(const QString& why)
@@ -359,11 +359,10 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
             // However it ends, the write is over: it is let go of.
             const auto over = qScopeGuard([&write] { write->close(); });
             const auto bible = read_bible_file(path);
-            BibleImported out{.name = bible.name, .verses = static_cast<int>(bible.verses.size())};
-            if (!bible.verses.empty()) {
-                out.id = import_bible_into(database, bible, *write);
+            if (bible.verses.empty()) {
+                return BibleImported{.id = std::nullopt, .empty = true};
             }
-            return out;
+            return BibleImported{.id = import_bible_into(database, bible, *write), .empty = false};
         },
         [this, id, generation = generation_](const OffGui<BibleImported>& imported) {
             const auto fail = [this, id](const QString& why) {
@@ -378,7 +377,7 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
                 return;
             }
             const auto& done = *imported.value;
-            if (done.verses == 0) {
+            if (done.empty) {
                 fail(tr("That file has no verses SeventhSlide can read."));
                 return;
             }
@@ -393,9 +392,7 @@ qint64 BibleLibraryController::importBible(const QString& local_path)
                 // It is in: told so, whatever the list says.
                 (void)report_entry_error("importBible", ex);
             }
-            emit bibleImported(id, {{QStringLiteral("id"), static_cast<qint64>(*done.id)},
-                                    {QStringLiteral("name"), QString::fromStdString(done.name)},
-                                    {QStringLiteral("verseCount"), done.verses}});
+            emit bibleImported(id, {{QStringLiteral("id"), static_cast<qint64>(*done.id)}});
         });
     return id;
 }

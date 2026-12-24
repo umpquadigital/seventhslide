@@ -1471,8 +1471,13 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     CHECK(told.front().at(0).toLongLong() == id);
     const auto result = told.front().at(1).toMap();
     CHECK_FALSE(result.contains(QStringLiteral("error")));
-    CHECK(result.value(QStringLiteral("name")).toString() == QStringLiteral("Big Test"));
-    CHECK(result.value(QStringLiteral("verseCount")).toInt() == 60 * 20 * 25);
+    const auto bible_id = result.value(QStringLiteral("id")).toLongLong();
+    const auto bible = facade.bible_repo()->get(bible_id);
+    REQUIRE(bible);
+    CHECK(bible->name == "Big Test");
+    CHECK(facade.open_library().database()->query_int("SELECT COUNT(*) FROM verses WHERE bible_id = "
+                                                      + std::to_string(bible_id))
+          == 60 * 20 * 25);
     CHECK(library->bibles()->rowCount() == before + 1);
 
     // A file with no verse says so, and adds nothing.
