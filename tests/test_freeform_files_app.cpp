@@ -9,6 +9,7 @@
 #include "pixel_compare.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "theme_test_helpers.hpp"
 
 #include "export_controller.hpp"
@@ -43,7 +44,6 @@
 #include <QBuffer>
 #include <QElapsedTimer>
 #include <QImage>
-#include <QTest>
 #include <QThread>
 #include <QUrl>
 
@@ -64,6 +64,7 @@ using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
 using seventhslide::test::wait_for_export;
 using seventhslide::test::wait_for_reply;
+using seventhslide::test::wait_until;
 using seventhslide::test::write_file;
 namespace ff = seventhslide::freeform;
 namespace model = seventhslide::model;
@@ -85,15 +86,38 @@ namespace {
     return wait_for_reply<QVariantMap>(import, &FreeformImportController::importFinished, id, 60000);
 }
 
-[[nodiscard]] std::string png_bytes(QColor colour)
+/// ``file`` as ``import`` reads it, which must go well.
+QVariantMap read_ok(FreeformImportController& import, const fs::path& file)
 {
-    QImage image(16, 9, QImage::Format_RGB32);
-    image.fill(colour);
+    auto summary = wait_for_read(import, import.readFile(url_of(file)));
+    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
+    return summary;
+}
+
+/// What import ``id`` came to, which must go well.
+QVariantMap import_ok(FreeformImportController& import, qint64 id)
+{
+    auto result = wait_for_import(import, id);
+    INFO(result.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    return result;
+}
+
+[[nodiscard]] std::string png_of(const QImage& image)
+{
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
     REQUIRE(image.save(&buffer, "PNG"));
     return bytes.toStdString();
+}
+
+[[nodiscard]] std::string png_bytes(QColor color)
+{
+    QImage image(16, 9, QImage::Format_RGB32);
+    image.fill(color);
+    return png_of(image);
 }
 
 [[nodiscard]] model::OutputConfig output(SessionFacade& facade, std::string id, std::string name, int w, int h)
@@ -122,6 +146,20 @@ void add_fonts(SessionFacade& facade, std::initializer_list<std::string_view> fi
         CAPTURE(file);
         REQUIRE(fonts.import_file(seventhslide::test::fixture_font(file)).error.empty());
     }
+}
+
+/// Give the open library an SSFixture Sans Regular of its own, made in ``folder``:
+/// other bytes than the fixture's, in the same slot. The name of its file.
+[[nodiscard]] std::string add_own_face(SessionFacade& facade, const fs::path& folder)
+{
+    const auto file = folder / "own-regular.ttf";
+    write_file(file, read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"))
+                         + std::string(4, '\0'));
+    seventhslide::app::FontStore fonts(*facade.open_library().database(), facade.media_root());
+    const auto added = fonts.import_file(file);
+    REQUIRE(added.error.empty());
+    REQUIRE(added.faces.size() == 1);
+    return added.faces.front().filename;
 }
 
 /// A document with a picture and a line of text in ``family`` on each output.
@@ -205,9 +243,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     add_file(to, MediaKind::Image, "zzz.png", "Old sunrise", picture);
 
     auto& import = *to.freeformImport();
-    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
+    const auto summary = read_ok(import, file);
     // Its size as Convert says one, from the same bytes.
     CHECK(summary.value(QStringLiteral("bytesText")).toString()
           == QString::fromStdString(seventhslide::media::format_file_size(
@@ -229,12 +265,10 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
                                    {QStringLiteral("mapping"), QStringList{"dst-uhd", "dst-uhd"}}}));
     CHECK_FALSE(twice.value(QStringLiteral("ok")).toBool());
 
-    const auto result = wait_for_import(
+    const auto result = import_ok(
         import, import.importRead({{QStringLiteral("items"), QVariantList{0, 1}},
                                    {QStringLiteral("mapping"), QStringList{"dst-uhd", ""}},
                                    {QStringLiteral("folderName"), QStringLiteral("Sunday things")}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("items")).toInt() == 2);
 
     // The folders: the one named, with the file's beneath it.
@@ -281,8 +315,7 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
 
     // The fonts come once the font controller has taken them.
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
-    CHECK(QTest::qWaitFor([&] { return to_fonts.list_family(seventhslide::test::k_fixture_sans).size() == 2; },
-                          20000));
+    CHECK(wait_until([&] { return to_fonts.list_family(seventhslide::test::k_fixture_sans).size() == 2; }));
 
     // What was read is gone with the import.
     const auto again = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
@@ -352,8 +385,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
     if (!linked) {
         import.copy_instead_of_linking_for_test();
     }
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(out.path / "Shared.ssfb")))
-                      .contains(QStringLiteral("error")));
+    read_ok(import, out.path / "Shared.ssfb");
 
     const auto staging = to.media_root() / std::string(model::k_freeform_media_subdir);
     const auto staged = [&] {
@@ -376,9 +408,7 @@ TEST_CASE("Items that share a picture each have it before the import commits", "
     }
     CHECK(staged() == 3);
 
-    const auto result = wait_for_import(import, id);
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const auto result = import_ok(import, id);
     CHECK(staged() == 0);
     std::vector<fs::path> files;
     for (const auto& item : to.freeformLibrary()->repo()->list_items()) {
@@ -507,20 +537,16 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     MediaFacade to;
     to.set_outputs({output(to, "dst-hd", "Projector", 1280, 720)});
     auto& import = *to.freeformImport();
-    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
+    const auto summary = read_ok(import, file);
     const auto service = summary.value(QStringLiteral("service")).toMap();
     CHECK(service.value(QStringLiteral("rows")).toInt() == 7);
     CHECK_FALSE(service.value(QStringLiteral("notes")).toStringList().isEmpty());  // the stack "lyrics"
 
-    const auto result = wait_for_import(
+    const auto result = import_ok(
         import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
                                    {QStringLiteral("mapping"), QStringList{"dst-hd"}},
                                    {QStringLiteral("addService"), true},
                                    {QStringLiteral("addItemsToLibrary"), false}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     const auto imported_id = result.value(QStringLiteral("serviceId")).toLongLong();
     REQUIRE(imported_id > 0);
     CHECK(to.freeformLibrary()->repo()->list_items().empty());
@@ -604,12 +630,8 @@ TEST_CASE("A package made elsewhere comes in without a date or a file the librar
 
     MediaFacade to;
     auto& import = *to.freeformImport();
-    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
-    const auto result = wait_for_import(import, import.importRead({}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    read_ok(import, file);
+    const auto result = import_ok(import, import.importRead({}));
     CHECK(result.value(QStringLiteral("notes")).toStringList()
           == QStringList{QStringLiteral("“01 notes.txt” is not a kind of file the library takes, so it is left out.")});
     const auto id = result.value(QStringLiteral("serviceId")).toLongLong();
@@ -779,14 +801,12 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     MediaFacade to;
     to.set_outputs({output(to, "dst-square", "Square", 1080, 1080)});
     auto& import = *to.freeformImport();
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
-    const auto result = wait_for_import(
+    read_ok(import, file);
+    const auto result = import_ok(
         import, import.importRead({{QStringLiteral("items"), QVariantList{}},
                                    {QStringLiteral("mapping"), QStringList{""}},
                                    {QStringLiteral("addService"), true},
                                    {QStringLiteral("addItemsToLibrary"), false}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     const auto imported = to.service_repo()->list_items(result.value(QStringLiteral("serviceId")).toLongLong());
     REQUIRE(imported.size() == 4);  // the two pictures, the audio, the video without its file
     CHECK(imported[0].data["filename"] == imported[1].data["filename"]);
@@ -863,7 +883,7 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     };
 
     // Stopped before it commits.
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
+    read_ok(import, file);
     const auto stopped_id = import.importRead(choices);
     import.cancel();
     const auto stopped = wait_for_import(import, stopped_id);
@@ -872,7 +892,7 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     nothing_left();
 
     // The library's media folder changes before it commits.
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
+    read_ok(import, file);
     const auto moved_id = import.importRead(choices);
     facade.set_media_root(other_root.path);
     const auto moved = wait_for_import(import, moved_id);
@@ -904,34 +924,20 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
 
     // The library it comes into has its own SSFixture Sans Regular: other bytes, one slot.
     MediaFacade to;
-    auto own = read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
-    own += std::string(4, '\0');
-    write_file(out.path / "own-regular.ttf", own);
-    std::string own_name;
-    {
-        seventhslide::app::FontStore fonts(*to.open_library().database(), to.media_root());
-        const auto added = fonts.import_file(out.path / "own-regular.ttf");
-        REQUIRE(added.error.empty());
-        REQUIRE(added.faces.size() == 1);
-        own_name = added.faces.front().filename;
-    }
+    const auto own_name = add_own_face(to, out.path);
     to.fonts()->refresh();
 
     auto& import = *to.freeformImport();
-    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
+    const auto summary = read_ok(import, file);
     QStringList mapping;
     for (const auto& o : summary.value(QStringLiteral("outputs")).toList()) {
         mapping.push_back(o.toMap().value(QStringLiteral("suggested")).toString());
     }
-    const auto result = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
-                                                                   {QStringLiteral("mapping"), mapping}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const auto result = import_ok(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
+                                                             {QStringLiteral("mapping"), mapping}}));
     CHECK(result.value(QStringLiteral("notes")).toStringList().join(QStringLiteral(" ")).contains(QStringLiteral("kept")));
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
-    REQUIRE(QTest::qWaitFor([&] { return to_fonts.list_family(seventhslide::test::k_fixture_sans).size() == 2; },
-                            20000));
+    REQUIRE(wait_until([&] { return to_fonts.list_family(seventhslide::test::k_fixture_sans).size() == 2; }));
     bool own_kept = false;
     for (const auto& face : to_fonts.list_family(seventhslide::test::k_fixture_sans)) {
         if (!face.bold) {
@@ -971,12 +977,10 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     add_file(to, MediaKind::Image, "own-red.png", "Red", red);
     to.media_repo()->set_file_visible(MediaKind::Image, "own-red.png", false);
     auto& import = *to.freeformImport();
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
-    const auto result = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{}},
-                                                                   {QStringLiteral("mapping"), QStringList{}},
-                                                                   {QStringLiteral("addService"), true}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    read_ok(import, file);
+    const auto result = import_ok(import, import.importRead({{QStringLiteral("items"), QVariantList{}},
+                                                             {QStringLiteral("mapping"), QStringList{}},
+                                                             {QStringLiteral("addService"), true}}));
     const auto rows = to.service_repo()->list_items(result.value(QStringLiteral("serviceId")).toLongLong());
     REQUIRE(rows.size() == 5);
     // The two green pictures are one library file.
@@ -1020,24 +1024,14 @@ TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[
     REQUIRE(seventhslide::exchange::write_bundle(source, file, {}).ok);
 
     // The library has its own SSFixture Sans Regular: other bytes, that slot.
-    auto own = read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
-    own += std::string(4, '\0');
-    write_file(out.path / "own-regular.ttf", own);
-    std::string own_name;
-    {
-        seventhslide::app::FontStore fonts(*to.open_library().database(), to.media_root());
-        const auto added = fonts.import_file(out.path / "own-regular.ttf");
-        REQUIRE(added.error.empty());
-        own_name = added.faces.front().filename;
-    }
+    const auto own_name = add_own_face(to, out.path);
     auto& import = *to.freeformImport();
-    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
-    const auto result = wait_for_import(
+    read_ok(import, file);
+    const auto result = import_ok(
         import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
                                    {QStringLiteral("mapping"), QStringList{QString::fromStdString(ids.front())}}}));
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("fonts")).toInt() == 1);  // handed to the font controller
-    REQUIRE(QTest::qWaitFor([&] { return !to.fonts()->adding(); }, 20000));
+    REQUIRE(wait_until([&] { return !to.fonts()->adding(); }));
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
     const auto faces = to_fonts.list_family(seventhslide::test::k_fixture_sans);
     REQUIRE(faces.size() == 1);
@@ -1057,11 +1051,7 @@ namespace {
             image.setPixelColor(x, y, colours[static_cast<std::size_t>(quarter)]);
         }
     }
-    QByteArray bytes;
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    REQUIRE(image.save(&buffer, "PNG"));
-    return bytes.toStdString();
+    return png_of(image);
 }
 
 /// Every slide of ``source`` on output ``output_id``, as ``library`` paints
@@ -1101,40 +1091,15 @@ namespace {
                         output_id);
 }
 
-/// How two paintings differ: the pixels that do, the most any channel does,
-/// and the first that does.
-struct PixelDifference {
-    qint64 pixels = 0;
-    int worst = 0;
-    QPoint first{-1, -1};
-};
-
-[[nodiscard]] PixelDifference pixel_difference(const QImage& a, const QImage& b)
+/// The slides painted ``after`` are those painted ``before``, to the pixel.
+void check_same_slides(const std::vector<QImage>& before, const std::vector<QImage>& after, std::string_view where)
 {
-    REQUIRE(a.size() == b.size());
-    PixelDifference out;
-    for (int y = 0; y < a.height(); ++y) {
-        const auto* ra = reinterpret_cast<const QRgb*>(a.constScanLine(y));
-        const auto* rb = reinterpret_cast<const QRgb*>(b.constScanLine(y));
-        for (int x = 0; x < a.width(); ++x) {
-            if (ra[x] == rb[x]) {
-                continue;
-            }
-            if (out.pixels++ == 0) {
-                out.first = {x, y};
-            }
-            out.worst = std::max({out.worst, std::abs(qRed(ra[x]) - qRed(rb[x])),
-                                  std::abs(qGreen(ra[x]) - qGreen(rb[x])), std::abs(qBlue(ra[x]) - qBlue(rb[x])),
-                                  std::abs(qAlpha(ra[x]) - qAlpha(rb[x]))});
-        }
+    REQUIRE(after.size() == before.size());
+    for (std::size_t s = 0; s < before.size(); ++s) {
+        INFO(where << " slide " << s + 1 << ": the mean difference is "
+                   << seventhslide::test::mean_abs_diff(before[s], after[s]));
+        CHECK(after[s] == before[s]);
     }
-    return out;
-}
-
-[[nodiscard]] std::string describe(const PixelDifference& d)
-{
-    return std::to_string(d.pixels) + " pixels differ, by up to " + std::to_string(d.worst) + ", the first at ("
-           + std::to_string(d.first.x()) + ", " + std::to_string(d.first.y()) + ")";
 }
 
 [[nodiscard]] bool looks_like(QRgb px, const QColor& colour)
@@ -1296,22 +1261,16 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
 
     auto& import = *to.freeformImport();
     const auto bring = [&](const QStringList& mapping) {
-        const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-        INFO(summary.value(QStringLiteral("error")).toString().toStdString());
-        REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
-        const auto result = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
-                                                                       {QStringLiteral("mapping"), mapping}}));
-        INFO(result.value(QStringLiteral("error")).toString().toStdString());
-        REQUIRE(result.value(QStringLiteral("ok")).toBool());
+        read_ok(import, file);
+        const auto result = import_ok(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
+                                                                 {QStringLiteral("mapping"), mapping}}));
         CHECK(result.value(QStringLiteral("notes")).toStringList().isEmpty());
     };
     bring({QStringLiteral("dst-front"), QStringLiteral("dst-side")});
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return !to.fonts()->adding() && to_fonts.list_family(seventhslide::test::k_fixture_wide).size() == 2;
-        },
-        20000));
+    REQUIRE(wait_until([&] {
+        return !to.fonts()->adding() && to_fonts.list_family(seventhslide::test::k_fixture_wide).size() == 2;
+    }));
     auto items = to.freeformLibrary()->repo()->list_items();
     REQUIRE(items.size() == 1);
     const auto came = ff::load_document(items.front().document, "Pixels");
@@ -1333,8 +1292,8 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
         bare.set_outputs(from_outputs);
         const auto main_bare = paint_slides(bare, made, from_outputs, "src-main");
         REQUIRE(main_bare.size() == 2);
-        CHECK(pixel_difference(main_made[0], main_bare[0]).pixels > 0);
-        CHECK(pixel_difference(main_made[1], main_bare[1]).pixels > 0);  // the font alone
+        CHECK(main_made[0] != main_bare[0]);
+        CHECK(main_made[1] != main_bare[1]);  // the font alone
         // Each line of it, in the stand-in, is narrower.
         const auto ink_wide = [](const QImage& image, int top, int bottom) {
             int left = image.width();
@@ -1362,12 +1321,7 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
         const auto before = paint_slides(from, made, from_outputs, made_on);
         const auto after = paint_slides(to, *came, to_outputs, came_on);
         REQUIRE(before.size() == 2);
-        REQUIRE(after.size() == before.size());
-        for (std::size_t s = 0; s < before.size(); ++s) {
-            const auto diff = pixel_difference(before[s], after[s]);
-            INFO(came_on << " slide " << s + 1 << ": " << describe(diff));
-            CHECK(diff.pixels == 0);
-        }
+        check_same_slides(before, after, came_on);
     }
 
     // Onto a smaller output of its shape: as the library it was made in would
@@ -1387,13 +1341,8 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     from_small.front().canvas_height = 720;
     const auto before = paint_slides(from, made, from_small, "src-main");
     const auto after = paint_slides(to, *small, to_outputs, "dst-small");
-    REQUIRE(after.size() == before.size());
-    for (std::size_t s = 0; s < before.size(); ++s) {
-        const auto diff = pixel_difference(before[s], after[s]);
-        const double mean = seventhslide::test::mean_abs_diff(before[s], after[s]);
-        INFO("dst-small slide " << s + 1 << ": " << describe(diff) << ", mean " << mean);
-        CHECK(diff.pixels == 0);
-    }
+    REQUIRE(before.size() == 2);
+    check_same_slides(before, after, "dst-small");
 }
 
 TEST_CASE("A song or passage in a package paints, imported, as it played in its service",
@@ -1458,22 +1407,16 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
     MediaFacade to;
     to.set_outputs({output(to, "dst-front", "Front", 1920, 1080)});
     auto& import = *to.freeformImport();
-    const auto summary = wait_for_read(import, import.readFile(url_of(file)));
-    INFO(summary.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
-    const auto result = wait_for_import(
+    read_ok(import, file);
+    const auto result = import_ok(
         import, import.importRead({{QStringLiteral("items"), QVariantList{0, 1}},
                                    {QStringLiteral("mapping"), QStringList{"dst-front"}},
                                    {QStringLiteral("addService"), true},
                                    {QStringLiteral("addItemsToLibrary"), false}}));
-    INFO(result.value(QStringLiteral("error")).toString().toStdString());
-    REQUIRE(result.value(QStringLiteral("ok")).toBool());
     seventhslide::db::FontRepository to_fonts(*to.open_library().database());
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return !to.fonts()->adding() && to_fonts.list_family(seventhslide::test::k_fixture_wide).size() == 2;
-        },
-        20000));
+    REQUIRE(wait_until([&] {
+        return !to.fonts()->adding() && to_fonts.list_family(seventhslide::test::k_fixture_wide).size() == 2;
+    }));
     const auto rows = to.service_repo()->list_items(result.value(QStringLiteral("serviceId")).toLongLong());
     REQUIRE(rows.size() == 2);
 
@@ -1496,13 +1439,8 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
         const auto before = paint_slides(from, played[r], from_outputs, "src-main");
         const auto after = paint_slides(to, rows[r], to_outputs, "dst-front");
         REQUIRE(before.size() >= 2);
-        REQUIRE(after.size() == before.size());
         CHECK(looks_like(before[0].pixel(10, 10), k_back[0]));
         CHECK(seventhslide::test::count_ink_in(before[0], QRect(0, 0, 1920, 1080), 230) > 0);
-        for (std::size_t s = 0; s < before.size(); ++s) {
-            const auto diff = pixel_difference(before[s], after[s]);
-            INFO("row " << r + 1 << " slide " << s + 1 << ": " << describe(diff));
-            CHECK(diff.pixels == 0);
-        }
+        check_same_slides(before, after, "row " + std::to_string(r + 1));
     }
 }
