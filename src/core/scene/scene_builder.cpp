@@ -1059,12 +1059,7 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
                                      static_cast<double>(text_avail_w(content.box)))
         : layout::WidthMeasurer{};
 
-    std::size_t start = 0;
-    while (start <= slide_text.size()) {
-        const std::size_t end = slide_text.find('\n', start);
-        const std::string_view piece = end == std::string_view::npos
-            ? slide_text.substr(start)
-            : slide_text.substr(start, end - start);
+    for (const auto piece : util::split(slide_text, "\n")) {
         if (measure && !piece.empty()) {
             // Verse text is plain, measured with its citations.
             auto rows = layout::wrap_plain_text_to_width(
@@ -1076,10 +1071,6 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
         } else {
             append_runs_line(content, piece, SceneLineRole::Normal, {}, 0);
         }
-        if (end == std::string_view::npos) {
-            break;
-        }
-        start = end + 1;
     }
 
     apply_bible_citation_spans(content, theme, cite, citations);

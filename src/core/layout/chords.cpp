@@ -304,22 +304,15 @@ std::string transpose_lyrics(std::string_view lyrics, const music::Transposition
     auto moving = t;
     std::string out;
     out.reserve(lyrics.size() + 16);
-    std::size_t at = 0;
-    while (at <= lyrics.size()) {
-        const auto end = lyrics.find('\n', at);
-        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos
-                                                                          : end - at);
+    for (const auto line : util::split(lyrics, "\n")) {
         if (parse::is_verse_header(line)) {
             out += line;
         } else {
             move_chord_marks(line, moving, out);
         }
-        if (end == std::string_view::npos) {
-            break;
-        }
         out += '\n';
-        at = end + 1;
     }
+    out.pop_back();
     return out;
 }
 

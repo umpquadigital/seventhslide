@@ -478,22 +478,6 @@ void plan_parts(SongStep& step,
     }
 }
 
-/// ``verse``'s lines, without their line breaks.
-[[nodiscard]] std::vector<std::string_view> lines_of(std::string_view verse)
-{
-    std::vector<std::string_view> out;
-    std::size_t start = 0;
-    while (true) {
-        const auto nl = verse.find('\n', start);
-        if (nl == std::string_view::npos) {
-            out.push_back(verse.substr(start));
-            return out;
-        }
-        out.push_back(verse.substr(start, nl - start));
-        start = nl + 1;
-    }
-}
-
 /// Whether ``a`` and ``b`` have as many verses, each of as many lines: the
 /// same song with its chords moved two ways, as read_song reads them side by
 /// side.
@@ -536,7 +520,7 @@ void plan_parts(SongStep& step,
         std::vector<std::vector<std::string_view>> lines;
         lines.reserve(views.size());
         for (const auto& view : views) {
-            lines.push_back(lines_of(view.verses[v]));
+            lines.push_back(util::split(view.verses[v], "\n"));
         }
         // Each output's gap before the verse goes on the first line it shows.
         std::vector<bool> shown_in_verse(lays.size(), false);

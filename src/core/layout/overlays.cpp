@@ -201,15 +201,7 @@ std::string substitute_variables(
     const std::map<std::string, std::string>& values)
 {
     std::string result;
-    std::size_t line_start = 0;
-    while (line_start <= text.size()) {
-        auto line_end = text.find('\n', line_start);
-        if (line_end == std::string_view::npos) {
-            line_end = text.size();
-        }
-        const auto line = text.substr(line_start, line_end - line_start);
-        line_start = line_end + 1;
-
+    for (const auto line : util::split(text, "\n")) {
         if (line_has_required_empty_token(line, values)) {
             continue;
         }

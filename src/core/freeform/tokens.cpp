@@ -140,16 +140,9 @@ std::string substitute_fields(std::string_view text,
                               const std::map<std::string, std::string>& values)
 {
     std::string result;
-    std::size_t line_start = 0;
     std::size_t emitted = 0;
     std::vector<LineHit> hits;
-    while (line_start <= text.size()) {
-        std::size_t line_end = text.find('\n', line_start);
-        if (line_end == std::string_view::npos) {
-            line_end = text.size();
-        }
-        const std::string_view line = text.substr(line_start, line_end - line_start);
-
+    for (const auto line : util::split(text, "\n")) {
         hits.clear();
         for_each_token(line, [&](std::size_t b, std::size_t e, std::string_view name, bool hide) {
             hits.push_back(LineHit{b, e, std::string(name), hide});
@@ -190,11 +183,6 @@ std::string substitute_fields(std::string_view text,
             result += out_line;
             ++emitted;
         }
-
-        if (line_end >= text.size()) {
-            break;
-        }
-        line_start = line_end + 1;
     }
     return result;
 }
