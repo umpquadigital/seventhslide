@@ -42,6 +42,7 @@
 using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
@@ -904,15 +905,7 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     // A folder in the Library.
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel != nullptr);
-    QObject* images = nullptr;
-    const QString browser = QStringLiteral("MediaBrowser_QMLTYPE_");
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QString::fromLatin1(o->metaObject()->className()).startsWith(browser)
-            && o->property("tabId").toString() == QStringLiteral("images")) {
-            images = o;
-        }
-    }
-    REQUIRE(images != nullptr);
+    QObject* images = browser_of(panel, "isImage");
     REQUIRE(QMetaObject::invokeMethod(images, "newFolder"));
     CHECK(shown() == Shown{QStringLiteral("New folder"), QStringLiteral("Create")});
 

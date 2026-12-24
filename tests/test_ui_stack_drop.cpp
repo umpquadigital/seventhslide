@@ -24,7 +24,6 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 
-#include <QByteArray>
 #include <QQuickItem>
 #include <QString>
 #include <QTest>
@@ -34,6 +33,7 @@
 
 using seventhslide::app::SessionFacade;
 using seventhslide::session::StackSide;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
@@ -298,14 +298,7 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
     REQUIRE(panel != nullptr);
     REQUIRE(panel->setProperty("tabIndex", 4));
     QTest::qWait(50);
-    QObject* browser = nullptr;
-    for (QObject* o : panel->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-            && o->property("isImage").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(panel, "isImage");
     QQuickItem* list =
         list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
     REQUIRE(list != nullptr);

@@ -67,6 +67,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::call;
+using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
@@ -174,14 +175,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         QObject* panel = ui.find_component("LibraryPanel");
         REQUIRE(panel != nullptr);
         REQUIRE(panel->setProperty("tabIndex", 4));
-        QObject* browser = nullptr;
-        for (QObject* o : panel->findChildren<QObject*>()) {
-            if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
-                && o->property("isImage").toBool()) {
-                browser = o;
-            }
-        }
-        REQUIRE(browser != nullptr);
+        QObject* browser = browser_of(panel, "isImage");
         REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
         using seventhslide::app::MediaBrowserModel;
         const auto* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
@@ -1872,13 +1866,7 @@ TEST_CASE("The Library's Edit on an audio file sets its name and its own fades",
     const auto filename = files.front().filename;
     const auto extension = std::filesystem::path(files.front().title()).extension().string();
     REQUIRE(ui.find_component("LibraryPanel")->setProperty("tabIndex", 5));
-    QObject* browser = nullptr;
-    for (QObject* o : ui.window()->findChildren<QObject*>()) {
-        if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isAudio").toBool()) {
-            browser = o;
-        }
-    }
-    REQUIRE(browser != nullptr);
+    QObject* browser = browser_of(ui.window(), "isAudio");
     REQUIRE(wait_until([&] { return browser->property("visible").toBool(); }, 5000));
     call(browser, "selectFile", QString::fromStdString(filename), false);
     call(browser, "promptRename");
