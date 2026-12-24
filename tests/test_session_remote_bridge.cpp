@@ -353,7 +353,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
     CHECK(items[1]["type"] == "divider");
     CHECK(items[1]["number"] == nullptr);
     CHECK(items[1]["section"]
-          == nlohmann::json{{"playing", false}, {"intervalSec", 8}, {"loop", false}});
+          == nlohmann::json{{"playing", false}, {"intervalSec", 8}, {"loop", false}, {"playNext", false}});
 }
 
 TEST_CASE("Bridge: the lines section leaves out per-row cursor flags", "[app][remote][bridge]")
@@ -1861,16 +1861,18 @@ TEST_CASE("Bridge: a divider keeps what a change to it leaves out",
     const auto divider = [&fx] { return fx.items()[0]; };
     CHECK(divider()["title"] == "Before we start");
     CHECK(divider()["section"]
-          == nlohmann::json{{"playing", false}, {"intervalSec", 12}, {"loop", true}});
+          == nlohmann::json{{"playing", false}, {"intervalSec", 12}, {"loop", true},
+                           {"playNext", false}});
 
     REQUIRE(fx.run(Command::RundownSetDivider, {{"item", id}, {"title", "Welcome loop"}}));
     CHECK(divider()["title"] == "Welcome loop");
     CHECK(divider()["section"]["intervalSec"] == 12);
     CHECK(divider()["section"]["loop"] == true);
-    REQUIRE(fx.run(Command::RundownSetDivider, {{"item", id}, {"loop", false}}));
+    REQUIRE(fx.run(Command::RundownSetDivider, {{"item", id}, {"loop", false}, {"playNext", true}}));
     CHECK(divider()["title"] == "Welcome loop");
     CHECK(divider()["section"]["intervalSec"] == 12);
     CHECK(divider()["section"]["loop"] == false);
+    CHECK(divider()["section"]["playNext"] == true);
     // Brought to the nearest end.
     REQUIRE(fx.run(Command::RundownSetDivider, {{"item", id}, {"intervalSec", 2147483647}}));
     CHECK(divider()["section"]["intervalSec"] == 3600);

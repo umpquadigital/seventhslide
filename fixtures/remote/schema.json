@@ -1934,6 +1934,12 @@
           "type": "bool"
         },
         {
+          "description": "After its section's last item, the next section plays. Ignored while `loop` is on.",
+          "name": "playNext",
+          "required": false,
+          "type": "bool"
+        },
+        {
           "description": "Its place, counted from 0. Without it, the end.",
           "name": "index",
           "required": false,
@@ -1967,6 +1973,12 @@
         {
           "description": "Its section starts again after its last item.",
           "name": "loop",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "description": "After its section's last item, the next section plays. Ignored while `loop` is on.",
+          "name": "playNext",
           "required": false,
           "type": "bool"
         }
@@ -2722,6 +2734,12 @@
                 {
                   "description": "It then starts again after its last item.",
                   "name": "loop",
+                  "nullable": false,
+                  "type": "bool"
+                },
+                {
+                  "description": "After its last item, the next section plays, unless `loop` is on.",
+                  "name": "playNext",
                   "nullable": false,
                   "type": "bool"
                 }

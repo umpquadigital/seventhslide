@@ -759,7 +759,8 @@ video or sound plays to its end. One set to loop, or to wait for Play, stays
 for `intervalSec` instead. A section's videos start by themselves even with
 "Autoplay videos when sent live" off in Settings. Several sections can play at
 the same time, on different stacks. `items[].section.playing` in `rundown` says
-which do.
+which do. When a section with `playNext` ends, the next one that has anything
+to play starts. If that one already plays, it plays on from where it is.
 
 While a section plays, `autoAdvance` has its time for the stack its item is
 on. It is off there while a video or sound plays to its end, and `loop` is
@@ -1683,6 +1684,7 @@ Add a divider. Scope: `rundown`.
 | `title` | string | no | What the divider says. |
 | `intervalSec` | int | no | How long each slide of its section stays when the section is played, in seconds: 1 to 3600. |
 | `loop` | bool | no | Its section starts again after its last item. |
+| `playNext` | bool | no | After its section's last item, the next section plays. Ignored while `loop` is on. |
 | `index` | int | no | Its place, counted from 0. Without it, the end. |
 
 ### `rundown.setDivider`
@@ -1695,6 +1697,7 @@ Change a divider. What is left out stays as it is. Scope: `rundown`.
 | `title` | string | no | What the divider says. |
 | `intervalSec` | int | no | How long each slide of its section stays when the section is played, in seconds: 1 to 3600. |
 | `loop` | bool | no | Its section starts again after its last item. |
+| `playNext` | bool | no | After its section's last item, the next section plays. Ignored while `loop` is on. |
 
 ### `rundown.getSong`
 
@@ -1882,6 +1885,7 @@ The open service and its items.
 | `items[].section.playing` | bool | It is being played as a whole. |
 | `items[].section.intervalSec` | int | How long each slide stays when it is, in seconds. |
 | `items[].section.loop` | bool | It then starts again after its last item. |
+| `items[].section.playNext` | bool | After its last item, the next section plays, unless `loop` is on. |
 
 ### `autoAdvance`
 

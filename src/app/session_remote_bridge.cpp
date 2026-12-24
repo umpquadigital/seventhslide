@@ -359,7 +359,8 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             const auto kept = model::section_of(row);
             section = {{"playing", playing.contains(QVariant::fromValue(qml_id(row.item_id)))},
                        {"intervalSec", kept.advance_ms / 1000},
-                       {"loop", kept.loop}};
+                       {"loop", kept.loop},
+                       {"playNext", kept.play_next}};
         }
         items.push_back({
             {"id", or_null(ids.uid(k_items, row.item_id))},

@@ -158,13 +158,16 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
     // within its limits.
     auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->setDivider(div_id, QStringLiteral("Message"),
-                                {{QStringLiteral("advanceMs"), 12000}, {QStringLiteral("loop"), true}})
+                                {{QStringLiteral("advanceMs"), 12000},
+                                 {QStringLiteral("loop"), true},
+                                 {QStringLiteral("playNext"), true}})
                 .isEmpty());
     REQUIRE(rundown->setDivider(div_id, QStringLiteral("Message"), {{QStringLiteral("advanceMs"), 1}}).isEmpty());
     const auto kept = rundown->divider(div_id);
     CHECK(kept.value(QStringLiteral("title")).toString() == QStringLiteral("Message"));
     CHECK(kept.value(QStringLiteral("advanceMs")).toInt() == seventhslide::model::k_section_advance_min_ms);
     CHECK(kept.value(QStringLiteral("loop")).toBool());
+    CHECK(kept.value(QStringLiteral("playNext")).toBool());
     // A new divider's: the defaults.
     CHECK(rundown->divider(-1).value(QStringLiteral("advanceMs")).toInt() == seventhslide::model::k_section_advance_ms);
 

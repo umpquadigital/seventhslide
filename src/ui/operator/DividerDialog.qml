@@ -4,9 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// A divider, added or edited: its name, and how its section plays when it
-// is played as a whole (the play button on its row): each slide shown for a
-// time, videos and audio to their end, and round again with Loop.
+// A divider, added or edited: its name, and how its section plays from the
+// play button on its row.
 AppDialog {
     id: root
 
@@ -15,7 +14,13 @@ AppDialog {
     property var itemId: -1
     property string name: ""
     property real advanceMs: 0
-    property bool loop: false
+    /// What the section does at its end: an index into ``_endings``.
+    property int ending: 0
+    readonly property var _endings: [
+        { label: qsTr("Stop"), loop: false, playNext: false },
+        { label: qsTr("Loop"), loop: true, playNext: false },
+        { label: qsTr("Play next section"), loop: false, playNext: true }
+    ]
 
     readonly property bool adding: root.itemId < 0
 
@@ -47,14 +52,15 @@ AppDialog {
         root.itemId = which
         root.name = which < 0 ? qsTr("Section") : String(kept.title)
         root.advanceMs = Number(kept.advanceMs)
-        root.loop = !!kept.loop
+        root.ending = kept.loop ? 1 : kept.playNext ? 2 : 0
         root.open = true
     }
 
     onAccepted: {
         if (!root.show)
             return
-        const section = { advanceMs: root.advanceMs, loop: root.loop }
+        const ending = root._endings[root.ending]
+        const section = { advanceMs: root.advanceMs, loop: ending.loop, playNext: ending.playNext }
         if (root.adding) {
             root.show.rundown.addDivider(root.name.trim(), -1, section)
             return
@@ -89,19 +95,9 @@ AppDialog {
         }
     }
 
-    Text {
-        Layout.fillWidth: true
-        Layout.topMargin: 6
-        text: qsTr("When the section is played")
-        color: Style.textMuted
-        font.pixelSize: Style.fontSmall
-        font.bold: true
-    }
-
     FormRow {
         Layout.fillWidth: true
         label: qsTr("Each slide shows for")
-        hint: qsTr("Videos and audio play to their end.")
         DurationField {
             objectName: "dividerAdvance"
             label: ""
@@ -118,12 +114,12 @@ AppDialog {
 
     FormRow {
         Layout.fillWidth: true
-        label: qsTr("Loop")
-        hint: qsTr("Starts again after its last item.")
-        ToggleSwitch {
-            objectName: "dividerLoop"
-            checked: root.loop
-            onToggled: root.loop = !root.loop
+        label: qsTr("When it ends")
+        SegmentedControl {
+            objectName: "dividerEnding"
+            options: root._endings.map(ending => ending.label)
+            current: root.ending
+            onChosen: function (index) { root.ending = index }
         }
     }
 }

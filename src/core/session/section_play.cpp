@@ -38,7 +38,7 @@ bool SectionPlay::start(std::int64_t divider_id)
                != model::k_item_type_divider) {
         return false;
     }
-    Run run{.divider_id = divider_id};
+    Run run;
     if (!land_first(run, rows_under(divider_row), divider_row)) {
         return false;
     }
@@ -112,49 +112,68 @@ bool SectionPlay::land(Run& run, int row, int divider_row)
     // Landing changes what stacks show, never the rows.
     const auto& items = session_.service_items();
     const auto& item = items[static_cast<std::size_t>(row)];
-    if (!item.item_id) {
+    const auto& divider = items[static_cast<std::size_t>(divider_row)];
+    if (!item.item_id || !divider.item_id) {
         return false;
     }
     const auto slot = session_.select_service_item(row, false, Land::Section);
     if (!slot || session_.service_item_index_on(slot->stack_id) != row) {
         return false;
     }
-    if (row <= session_.service_row_of(run.item_id)) {
-        run.companions.clear();  // round again
-    }
     std::ranges::copy(session_.also_play_set(*item.item_id), std::back_inserter(run.companions));
+    run.divider_id = *divider.item_id;
     run.item_id = *item.item_id;
     run.stack_id = slot->stack_id;
     run.to_end = plays_to_end(item);
     run.pace = {};
     run.pace.enabled = !run.to_end;
-    run.pace.interval_ms = model::section_of(items[static_cast<std::size_t>(divider_row)]).advance_ms;
+    run.pace.interval_ms = model::section_of(divider).advance_ms;
     session_.set_auto_advance(run.stack_id, run.pace);
     timer_.came_in(run.stack_id);
     ran_out_.erase(run.stack_id);
     return true;
 }
 
-bool SectionPlay::land_first(Run& run, const std::vector<int>& rows, int divider_row)
+bool SectionPlay::land_first(Run& run, std::span<const int> rows, int divider_row)
 {
-    return std::ranges::any_of(rows, [&](int row) { return land(run, row, divider_row); });
+    const auto& items = session_.service_items();
+    return std::ranges::any_of(rows, [&](int row) {
+        const auto id = items[static_cast<std::size_t>(row)].item_id;
+        const bool shown = id && std::ranges::find(run.companions, *id) != run.companions.end();
+        return !shown && land(run, row, divider_row);
+    });
 }
 
 bool SectionPlay::go_on(Run& run, int row, int divider_row)
 {
     const auto& items = session_.service_items();
-    const auto rows = rows_under(divider_row);
-    const auto at = std::ranges::find(rows, row);
-    std::vector<int> next(std::next(at), rows.end());
-    if (model::section_of(items[static_cast<std::size_t>(divider_row)]).loop) {
-        next.insert(next.end(), rows.begin(), std::next(at));
+    const auto section = model::section_of(items[static_cast<std::size_t>(divider_row)]);
+    auto rows = rows_under(divider_row);
+    const auto after = std::next(std::ranges::find(rows, row));
+    if (land_first(run, {after, rows.end()}, divider_row)) {
+        return true;
     }
-    // What went live with an earlier item is not played again in this round.
-    std::erase_if(next, [&](int r) {
-        const auto id = items[static_cast<std::size_t>(r)].item_id;
-        return id && *id != run.item_id && std::ranges::find(run.companions, *id) != run.companions.end();
-    });
-    return land_first(run, next, divider_row);
+    run.companions.clear();
+    if (section.loop) {
+        return land_first(run, {rows.begin(), after}, divider_row);
+    }
+    if (!section.play_next) {
+        return false;
+    }
+    while (true) {
+        divider_row += 1 + static_cast<int>(rows.size());
+        if (divider_row >= static_cast<int>(items.size())) {
+            return false;
+        }
+        const auto next = items[static_cast<std::size_t>(divider_row)].item_id;
+        if (next && std::ranges::find(runs_, *next, &Run::divider_id) != runs_.end()) {
+            return false;
+        }
+        rows = rows_under(divider_row);
+        if (land_first(run, rows, divider_row)) {
+            return true;
+        }
+    }
 }
 
 void SectionPlay::end(const Run& run)

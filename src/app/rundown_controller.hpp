@@ -138,16 +138,17 @@ public:
                        int verse_end,
                        int at_index = -1);
     /// A labelled section divider. Empty title -> "Section". ``section`` is
-    /// how its section plays (``divider``'s ``advanceMs`` and ``loop``);
-    /// what it leaves out is the default. False when no rundown is open.
+    /// how its section plays (``divider``'s ``advanceMs``, ``loop`` and
+    /// ``playNext``); what it leaves out is the default. False when no
+    /// rundown is open.
     Q_INVOKABLE bool addDivider(const QString& title = QString(),
                                 int at_index = -1,
                                 const QVariantMap& section = {});
 
     // --- editing rows ---
-    /// Divider ``item_id``: its ``title``, and its section's ``advanceMs``
-    /// and ``loop``. For an id that is no divider of the open service (-1), a
-    /// new divider's section, with no ``title``.
+    /// Divider ``item_id``: its ``title``, and its section's ``advanceMs``,
+    /// ``loop`` and ``playNext``. For an id that is no divider of the open
+    /// service (-1), a new divider's section, with no ``title``.
     Q_INVOKABLE [[nodiscard]] QVariantMap divider(qint64 item_id) const;
     /// Set divider ``item_id``'s title and its section, as ``divider`` gives
     /// them; what ``section`` leaves out is kept. Empty return = ok.
