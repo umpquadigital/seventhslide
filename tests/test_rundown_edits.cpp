@@ -28,6 +28,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 
@@ -426,10 +427,8 @@ TEST_CASE("A library add is one write and one reading of the rundown", "[app][ru
 
 TEST_CASE("A library add of every kind lands in order as one change", "[app][rundown]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto lib = seventhslide::test::fill_sample_library(facade);
     auto* media = facade.media_repo();
     const auto videos = media->folders(MediaKind::Video).create("Loops");

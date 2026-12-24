@@ -46,7 +46,6 @@
 #include <QImage>
 #include <QSignalSpy>
 #include <QString>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QVariantMap>
 
@@ -59,6 +58,7 @@
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 
@@ -1071,9 +1071,8 @@ TEST_CASE("Bridge: a media thumb is decoded on the worker", "[app][remote][bridg
     // decode, and the thumbnail write on a miss, belong to the encode, not
     // to the GUI thread that took the request.
     LiveFixture fx;
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto root = std::filesystem::path(dir.path().toStdString());
+    const seventhslide::test::TempDir dir;
+    const auto& root = dir.path;
     std::filesystem::create_directories(root / "images");
     QImage red(640, 480, QImage::Format_RGB32);
     red.fill(Qt::red);
@@ -1098,12 +1097,8 @@ TEST_CASE("Bridge: a media thumb is decoded on the worker", "[app][remote][bridg
 TEST_CASE("Bridge: a stale Freeform tile is painted and stored on the worker",
           "[app][remote][bridge]")
 {
-    seventhslide::test::QtBootstrap qt;
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto root = std::filesystem::path(dir.path().toStdString());
-    SessionFacade facade;
-    REQUIRE(facade.open_database(root / "library.db"));
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
     Remote bridge{facade};
 
     auto doc = seventhslide::freeform::make_document(

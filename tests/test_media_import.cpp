@@ -443,7 +443,6 @@ TEST_CASE("An import with no library open still reports", "[app][media][import]"
 TEST_CASE("A library opens without the staging and thumbnail temp files a crash left",
           "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     fs::path root;
     {
@@ -482,7 +481,6 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
 
 TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto src = dir.path / "long.mp4";
     write_filler_file(src, 64u * 1024u * 1024u, 'v');

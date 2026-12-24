@@ -33,6 +33,7 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 namespace audio = seventhslide::audio;
@@ -83,12 +84,10 @@ QStringList listen_rows(const SessionFacade& facade)
 TEST_CASE("A new library's first output Listens, and what is left is kept",
           "[app][audio][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     std::string main_output;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         auto& mixer = *facade.library_show().mixer();
         main_output = first_output(facade);
 
@@ -120,8 +119,7 @@ TEST_CASE("A new library's first output Listens, and what is left is kept",
         REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -9.0).isEmpty());
     }
 
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     REQUIRE(first_output(restarted) == main_output);
     // Listen stays off where it was turned off: first use is over.
     REQUIRE(engine_strip(restarted, audio::StripKind::Output, main_output) == ChannelMix{});
@@ -132,10 +130,8 @@ TEST_CASE("A new library's first output Listens, and what is left is kept",
 
 TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     auto& mixer = *facade.library_show().mixer();
     const auto sunday_output = first_output(facade);
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -20.0).isEmpty());
@@ -173,10 +169,8 @@ TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")
 
 TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     auto& mixer = *facade.library_show().mixer();
 
     // A stack added gets a strip at the defaults, in the stacks' order.
@@ -217,12 +211,10 @@ TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]
 TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level",
           "[app][audio][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     std::string stage;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         auto& mixer = *facade.library_show().mixer();
         REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
         stage = facade.library_show().session().outputs().back().id;
@@ -238,8 +230,7 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
         CHECK(AudioMixStore(tmp.path).load("default")->output(stage).gain_db == -12.0);
     }
     // Still off after a restart; on again, its strip has its level.
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     auto& mixer = *restarted.library_show().mixer();
     CHECK_FALSE(mixer.outputs()->contains(stage));
     REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
@@ -310,10 +301,8 @@ TEST_CASE("The facade's destinations send their output's mix", "[app][audio][ndi
 TEST_CASE("A stack with Preview on has a cue strip under it, kept with the others",
           "[app][audio][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     auto& mixer = *facade.library_show().mixer();
     const auto lobby = new_stack(facade, "Lobby", "info");
     const auto cue = audio::cue_strip_id(lobby.toStdString());

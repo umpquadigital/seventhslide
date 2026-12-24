@@ -2,14 +2,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "file_test_helpers.hpp"
 #include "refusals.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "qvariant_json.hpp"
 #include "theme_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
@@ -31,6 +30,8 @@
 using seventhslide::app::OutputSettingsController;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ThemeController;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
@@ -144,10 +145,8 @@ void set_outputs_aside(const fs::path& library, bool aside)
 
 TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto theme_id = first_bg_theme(themes);
     const auto before = bg_image(themes, theme_id);
@@ -172,10 +171,8 @@ TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][i
 
 TEST_CASE("An upload refused before copying still reports from the event loop", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     QSignalSpy finished(&themes, &ThemeController::assetUploadFinished);
 
@@ -206,10 +203,8 @@ TEST_CASE("An upload refused before copying still reports from the event loop", 
 
 TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
     const auto src = dir.path / "bg.png";
@@ -224,10 +219,8 @@ TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][
 
 TEST_CASE("Switching library stops a theme background upload", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Other")).isEmpty());
     auto& themes = *facade.library_show().themes();
     const auto old_dir = seventhslide::theme::theme_assets_dir(facade.media_root());
@@ -246,10 +239,8 @@ TEST_CASE("Switching library stops a theme background upload", "[app][theme][imp
 
 TEST_CASE("A duplicated theme gets its own background file at once", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 4u * 1024u * 1024u);
@@ -277,10 +268,8 @@ TEST_CASE("A duplicated theme gets its own background file at once", "[app][them
 TEST_CASE("A theme waits for a background it would share that is on its way",
           "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 1024);
@@ -337,11 +326,9 @@ TEST_CASE("A theme waits for a background it would share that is on its way",
 TEST_CASE("A deleted background theme's files go only once the outputs are saved",
           "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Doomed"));
     give_background(themes, theme_id, dir.path / "bg.png", 1000);
@@ -370,11 +357,9 @@ TEST_CASE("A deleted background theme's files go only once the outputs are saved
 TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
           "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto theme_id = new_bg_theme(themes, QStringLiteral("Pictured"));
     give_background(themes, theme_id, dir.path / "first.png", 1000);
@@ -416,11 +401,9 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
 TEST_CASE("A theme's background changed by an edit goes only once the outputs are saved",
           "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     // Two themes, each with a picture of its own.
     const auto edited = new_bg_theme(themes, QStringLiteral("Edited"));
@@ -467,11 +450,9 @@ TEST_CASE("A theme's background changed by an edit goes only once the outputs ar
 
 TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     give_background(themes, original, dir.path / "bg.png", 1000);
@@ -491,11 +472,9 @@ TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app
 TEST_CASE("A deleted output's theme files go only once the outputs are saved",
           "[app][theme][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto path = dir.path / "library.db";
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     auto& themes = *facade.library_show().themes();
     auto& settings = *facade.library_show().outputSettings();
     const auto stage =

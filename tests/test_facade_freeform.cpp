@@ -759,14 +759,11 @@ QString freeform_tile_url(SessionFacade& facade, const QString& name)
 TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in every run",
           "[app][freeform][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    seventhslide::test::TempDir tmp;
-    const auto db_path = tmp.path / "library.db";
+    const seventhslide::test::TempDir tmp;
     qint64 id = -1;
     QString edited;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(db_path));
+        DiskFacade facade(tmp.path);
         id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
         REQUIRE(id >= 0);
         const auto first = freeform_tile_url(facade, QStringLiteral("Card"));
@@ -794,8 +791,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
 
     // The next run names the same themes the same way, so the thumb written
     // above is still current and the provider serves it from disk.
-    SessionFacade again;
-    REQUIRE(again.open_database(db_path));
+    DiskFacade again(tmp.path);
     const auto url = freeform_tile_url(again, QStringLiteral("Card"));
     CHECK(url == edited);
     const QUrlQuery query(QUrl(url).query());
@@ -946,10 +942,8 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
           "another font",
           "[app][freeform][thumbs][fonts]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     facade.fonts()->set_may_reload([] { return true; });
     const std::string wide(seventhslide::test::k_fixture_wide);
     // The library has no font of it: its text shows the stand-in.
@@ -1189,10 +1183,8 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
 
 TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][freeform][fonts]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     facade.set_outputs({make_main()});
     facade.fonts()->set_may_reload([] { return true; });
 
@@ -1241,10 +1233,8 @@ TEST_CASE("A song saved as Freeform waits for a font still on its way", "[app][f
 TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on its way",
           "[app][freeform][fonts]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     facade.set_outputs({make_main()});
     facade.fonts()->set_may_reload([] { return true; });
 
