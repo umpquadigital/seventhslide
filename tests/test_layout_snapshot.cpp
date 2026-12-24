@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -47,6 +48,8 @@ using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
+using seventhslide::test::input_for;
+using seventhslide::test::song_input;
 
 namespace {
 
@@ -337,14 +340,9 @@ constexpr SongCase k_songs[] = {
 
 json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
 {
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.outputs = outs;
+    auto in = song_input(c.lyrics, c.order, outs);
     in.ccli_licence_number = "1234567";
     in.song.title = c.title;
-    in.song.lyrics = c.lyrics;
-    in.song.verse_order = c.order;
     in.song.key = "G";
     in.song.transpose = 2;
     in.song.capo = 2;
@@ -372,10 +370,7 @@ json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
 
 json passage_case(const std::vector<OutputConfig>& outs)
 {
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.outputs = outs;
+    auto in = input_for(ContentKind::Bible, outs);
     in.bible.chapter = 23;
     in.bible.verses = {
         {1, "The Lord is my shepherd;\nI shall not want."},

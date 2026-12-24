@@ -14,6 +14,7 @@
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
 
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <algorithm>
@@ -42,6 +43,8 @@ using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::test::input_for;
+using seventhslide::test::song_input;
 namespace th = seventhslide::test;
 
 namespace {
@@ -56,16 +59,14 @@ OutputConfig make_oc(std::string id, std::string name, int w, int h)
     return oc;
 }
 
-SlideBuildInput song_input()
+SlideBuildInput fortress_input()
 {
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input(
+        "[V1]\nA mighty fortress is our God\nA bulwark never failing\n\n"
+        "[V2]\nDid we in our own strength confide\nOur striving would be losing",
+        "v1 v2",
+        {make_oc("out-main", "Main", 1920, 1080), make_oc("out-lt", "Lower Third", 1920, 240)});
     in.song.title = "A Mighty Fortress";
-    in.song.lyrics = "[V1]\nA mighty fortress is our God\nA bulwark never failing\n\n[V2]\nDid we in our own strength confide\nOur striving would be losing";
-    in.song.verse_order = "v1 v2";
-    in.outputs.push_back(make_oc("out-main", "Main", 1920, 1080));
-    in.outputs.push_back(make_oc("out-lt", "Lower Third", 1920, 240));
     return in;
 }
 
@@ -74,7 +75,7 @@ SlideBuildInput song_input()
 TEST_CASE("document_from_build copies cues and line maps", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     const auto built = build_slides(in, measurer);
     REQUIRE(built.kind == BuildKind::Song);
     REQUIRE(built.player.total_lines > 0);
@@ -112,7 +113,7 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
     using seventhslide::model::ThemeEntry;
     using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.outputs[0].bg_themes = {ThemeEntry{"dusk", "Dusk",
                                           nlohmann::json{{"background_type", "color"},
                                                          {"background_color", "#654321"},
@@ -145,7 +146,7 @@ TEST_CASE("document_from_build gives each slide its own copy of the background t
 
     // With no background theme a slide has no background of its own, nor a
     // transition: it keeps the document's for a background given it later.
-    const auto plain = song_input();
+    const auto plain = fortress_input();
     const auto bare = document_from_build(build_slides(plain, measurer), plain.outputs, measurer, {});
     for (const auto& slide : bare.decks[0].slides) {
         CHECK(slide.background.is_none());
@@ -160,11 +161,6 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
     using seventhslide::model::ThemeEntry;
     using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     oc.bg_themes = {
         ThemeEntry{"songs", "Songs",
@@ -175,7 +171,9 @@ TEST_CASE("document_from_build gives a passage's slides the Bible background",
                                   {"bg_enable_fade", true},
                                   {"bg_fade_duration", 900}}}};
     oc.category_defaults = {{"song", {{"bg", "songs"}}}, {"bible", {{"bg", "scripture"}}}};
-    in.outputs = {oc};
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
 
     const auto doc = document_from_build(build_slides(in, measurer), in.outputs, measurer, {});
     REQUIRE(doc.decks.size() == 1);
@@ -196,23 +194,6 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
     using seventhslide::model::ThemeEntry;
     using seventhslide::model::Transition;
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Chips";
-    in.song.lyrics = "[V1]\nFirst verse line\n\n[V2]\nSecond verse line\n\n[V3]\nThird verse line";
-    // The run before the first chip inherits the output's default.
-    in.song.verse_order = "v1 TH1 v2 TH2 v3";
-    in.song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         nlohmann::json::array(
-             {{{"id", "a1"},
-               {"name", "Default"},
-               {"order", "v1 TH1 v2 TH2 v3"},
-               {"chips",
-                {{"TH1", {{"out-main", {{"song", {{"bg", "dusk"}}}}}}},
-                 {"TH2", {{"out-main", {{"song", {{"bg", "dawn"}}}}}}}}}}})}};
     auto oc = make_oc("out-main", "Main", 1920, 1080);
     oc.bg_themes = {
         ThemeEntry{"base", "Base",
@@ -226,7 +207,21 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
                    nlohmann::json{{"background_type", "image"},
                                   {"background_image", "/static/theme_backgrounds/dawn-bg.png"}}}};
     oc.category_defaults = {{"song", {{"bg", "base"}}}};
-    in.outputs = {oc};
+    auto in = song_input(
+        "[V1]\nFirst verse line\n\n[V2]\nSecond verse line\n\n[V3]\nThird verse line",
+        "v1 TH1 v2 TH2 v3", {oc});
+    in.song.title = "Chips";
+    // The run before the first chip inherits the output's default.
+    in.song.theme_map = {
+        {"active", "a1"},
+        {"arrangements",
+         nlohmann::json::array(
+             {{{"id", "a1"},
+               {"name", "Default"},
+               {"order", "v1 TH1 v2 TH2 v3"},
+               {"chips",
+                {{"TH1", {{"out-main", {{"song", {{"bg", "dusk"}}}}}}},
+                 {"TH2", {{"out-main", {{"song", {{"bg", "dawn"}}}}}}}}}}})}};
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -283,7 +278,7 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
 TEST_CASE("document_from_build stamps content fade onto lyric objects", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
     const auto built = build_slides(in, measurer);
@@ -305,7 +300,7 @@ TEST_CASE("document_from_build stamps content fade onto lyric objects", "[freefo
 TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     th::element_in(design.song, "te_copyright").object.transition =
         seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 200};
@@ -343,7 +338,7 @@ TEST_CASE("document_from_build stamps copyright element dissolve", "[freeform][c
 TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nA mighty fortress is our God\nA bulwark never failing\n";
     in.song.verse_order = "v1";
     th::set_look(in.outputs[0],
@@ -390,11 +385,6 @@ TEST_CASE("document_from_build keeps default chrome Cut while lyrics dissolve", 
 TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}};
     OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"transitions", th::every_transition({TransitionType::Fade, 310})},
                       {"show_bible_text", true},
@@ -404,7 +394,9 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
     th::element_in(design.bible, "te_bible_ref").object.transition =
         seventhslide::model::Transition{seventhslide::model::TransitionType::Fade, 180};
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "For God so loved the world."}};
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -439,11 +431,6 @@ TEST_CASE("document_from_build stamps bible_ref dissolve separately from body", 
 TEST_CASE("document_from_build keeps bible verse superscript in the text box", "[freeform][convert][bible]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 3;
-    in.bible.verses = {{16, "For God so loved the world."}};
     OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"show_bible_text", true},
                       {"show_bible_verse_numbers", true},
@@ -453,7 +440,9 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
                       {"bible_verse_color", "#ffcc00"},
                       {"bible_text_box_width", 1600},
                       {"bible_text_box_height", 600}});
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 3;
+    in.bible.verses = {{16, "For God so loved the world."}};
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -498,11 +487,6 @@ TEST_CASE("document_from_build keeps bible verse superscript in the text box", "
 TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freeform][convert][bible][fluid]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
-    in.bible.chapter = 1;
-    in.bible.verses = {{1, "In the beginning."}, {2, "God said light."}, {3, "It was good."}};
     OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(oc, {{"show_bible_text", true},
                       {"show_bible_verse_numbers", true},
@@ -512,7 +496,9 @@ TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freefo
                       {"bible_verse_valign", "super"},
                       {"bible_text_box_width", 1600},
                       {"bible_text_box_height", 600}});
-    in.outputs.push_back(oc);
+    auto in = input_for(ContentKind::Bible, {oc});
+    in.bible.chapter = 1;
+    in.bible.verses = {{1, "In the beginning."}, {2, "God said light."}, {3, "It was good."}};
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs[0].slide_texts.size() == 1);
@@ -540,7 +526,7 @@ TEST_CASE("document_from_build keeps every run-on verse's superscript", "[freefo
 TEST_CASE("document_from_build stamps content fade per output", "[freeform][convert][transition]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     th::set_look(in.outputs[0],
                  {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
     th::set_look(in.outputs[1], {{"transitions", th::every_transition({})}});
@@ -568,13 +554,9 @@ TEST_CASE("document_from_build stamps content fade per output", "[freeform][conv
 TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("---[Verse:1]---\nFirst line\nSecond line\n\n---[Chorus:1]---\nRefrain\n",
+                         "v1 c1", {make_oc("out-main", "Main", 1920, 1080)});
     in.song.title = "Tagged";
-    in.song.lyrics = "---[Verse:1]---\nFirst line\nSecond line\n\n---[Chorus:1]---\nRefrain\n";
-    in.song.verse_order = "v1 c1";
-    in.outputs.push_back(make_oc("out-main", "Main", 1920, 1080));
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -597,13 +579,9 @@ TEST_CASE("document_from_build copies verse labels onto cues", "[freeform][conve
 TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
+    auto in = song_input("[V1]\nHello <b>bold</b> world\n", "v1",
+                         {make_oc("out-main", "Main", 1920, 1080)});
     in.song.title = "Styled";
-    in.song.lyrics = "[V1]\nHello <b>bold</b> world\n";
-    in.song.verse_order = "v1";
-    in.outputs.push_back(make_oc("out-main", "Main", 1920, 1080));
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -618,12 +596,6 @@ TEST_CASE("document_from_build keeps lyric inline markup", "[freeform][convert]"
 TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Follow";
-    in.song.lyrics = "---[Verse:1]---\nActive line\nUpcoming line\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -637,7 +609,8 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
     auto design = th::design_of(oc);
     th::add_element(design.song, th::indicator_element());
     th::use_design(oc, design);
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nActive line\nUpcoming line\n", "v1", {oc});
+    in.song.title = "Follow";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -695,12 +668,6 @@ TEST_CASE("document_from_build keeps follow-line size and dim color", "[freeform
 TEST_CASE("document_from_build owns only active lines in the cue map", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Four";
-    in.song.lyrics = "---[Verse:1]---\nOne\nTwo\nThree\nFour\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -711,7 +678,8 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
                       {"highlight_color", "#ffffff"},
                       {"other_lines", {{"color", "#888888"}}},
                       {"active_line", {{"size", 72}}}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nOne\nTwo\nThree\nFour\n", "v1", {oc});
+    in.song.title = "Four";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -774,13 +742,6 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
     // cue-linked box stores only the cue being sung. That cue still wraps in
     // the narrow box; the stored text is its words on one line.
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Wrapped cue";
-    in.song.lyrics =
-        "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\nSecond line\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -791,7 +752,10 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
                       {"follow_lines", 1},
                       {"highlight_color", "#ffffff"},
                       {"other_lines", {{"color", "#888888"}}}});
-    in.outputs.push_back(oc);
+    auto in = song_input(
+        "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\nSecond line\n",
+        "v1", {oc});
+    in.song.title = "Wrapped cue";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -813,7 +777,7 @@ TEST_CASE("document_from_build joins a wrapped active line in a cue-linked box",
 TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     auto clock = th::clock_element("te_clock", 20);
     clock.object.clock_24h = true;
@@ -865,7 +829,7 @@ TEST_CASE("document_from_build stamps Clock objects for a theme clock", "[freefo
 TEST_CASE("document_from_build keeps a theme shape's frame", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     seventhslide::theme::Element bar;
     bar.object.id = "te_bar";
@@ -947,7 +911,7 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
 {
     using seventhslide::theme::ElementBinding;
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.verse_order = "t1 v1 v2";
     auto design = th::design_of(in.outputs[0]);
     for (auto& el : design.song) {
@@ -990,7 +954,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
           "[freeform][convert][parts]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     seventhslide::theme::Element note;
     note.object.id = "te_note";
@@ -1032,7 +996,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
 TEST_CASE("document_from_build keeps the body box's margins and frame", "[freeform][convert][parts]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     auto design = th::design_of(in.outputs[0]);
     auto& lyrics = th::element_in(design.song, "te_lyrics").object;
     const double x = lyrics.x;
@@ -1065,20 +1029,15 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
 TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Wrap";
-    in.song.lyrics =
-        "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     th::set_look(oc, {{"width_px", 200}, {"font_size", 48}});
-    in.outputs.push_back(oc);
+    auto in = song_input(
+        "---[Verse:1]---\nHello wrapping world today and also tomorrow forevermore\n", "v1", {oc});
+    in.song.title = "Wrap";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -1097,19 +1056,14 @@ TEST_CASE("document_from_build joins soft-wrap fragments into one line", "[freef
 TEST_CASE("document_from_build copies theme line_height", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "LH";
-    in.song.lyrics = "---[Verse:1]---\nHello\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     th::set_look(oc, {{"font_size", 48}, {"line_height", 1.5}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
+    in.song.title = "LH";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -1124,19 +1078,14 @@ TEST_CASE("document_from_build copies theme line_height", "[freeform][convert]")
 TEST_CASE("document_from_build copies theme letter_spacing", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "LS";
-    in.song.lyrics = "---[Verse:1]---\nHello\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     th::set_look(oc, {{"font_size", 48}, {"letter_spacing", 4.5}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
+    in.song.title = "LS";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -1151,19 +1100,14 @@ TEST_CASE("document_from_build copies theme letter_spacing", "[freeform][convert
 TEST_CASE("document_from_build copies the theme's case", "[freeform][convert][case]")
 {
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Case";
-    in.song.lyrics = "---[Verse:1]---\nHello\n";
-    in.song.verse_order = "v1";
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     th::set_look(oc, {{"font_size", 48}, {"text_case", "upper"}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nHello\n", "v1", {oc});
+    in.song.title = "Case";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -1197,7 +1141,7 @@ TEST_CASE("A deck stored as a mirror of another opens as its own", "[freeform][e
 TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
     in.song.verse_order = "t1 v1 c1";
     auto design = th::design_of(in.outputs[0]);
@@ -1236,7 +1180,7 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
 TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][title]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n";
     in.song.verse_order = "t1 v1 t1";
     const auto built = build_slides(in, measurer);
@@ -1249,7 +1193,7 @@ TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][t
 TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.title = "Hymn";
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
     in.song.verse_order = "v1 c1";
@@ -1280,7 +1224,7 @@ TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freefo
 TEST_CASE("document_from_build keeps a verse played twice running two sections", "[freeform][convert][sections]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Verse:3]---\nOne\nTwo\n";
     in.song.verse_order = "V1 V3 V3";
     const auto built = build_slides(in, measurer);
@@ -1297,7 +1241,7 @@ TEST_CASE("document_from_build keeps a verse played twice running two sections",
 TEST_CASE("document_from_build keeps what a theme indicator shows and its label gap", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;
-    auto in = song_input();
+    auto in = fortress_input();
     in.song.lyrics = "---[Verse:1]---\nHello\n\n---[Chorus:1]---\nWorld\n";
     in.song.verse_order = "v1 c1";
     auto design = th::design_of(in.outputs[0]);
@@ -1332,15 +1276,6 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     // still map to its own slide: a cue map that is not non-decreasing gets
     // clamped forward by ``normalize`` and drags every later cue with it.
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Fluid Fortress";
-    in.song.lyrics =
-        "---[Verse:1]---\nLine one\nLine two\nLine three\nLine four\n"
-        "---[Verse:2]---\nLine five\nLine six\nLine seven\nLine eight\n"
-        "---[Chorus:1]---\nLine nine\nLine ten\nLine eleven\nLine twelve\n";
-    in.song.verse_order = "t1 v1 v2 c1";
     OutputConfig oc;
     oc.name = "Foldback";
     oc.canvas_width = 1920;
@@ -1351,7 +1286,11 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
                       {"fluid_slides", true},
                       {"follow_lines", 2},
                       {"prevent_mixed_active", true}});
-    in.outputs.push_back(oc);
+    auto in = song_input("---[Verse:1]---\nLine one\nLine two\nLine three\nLine four\n"
+                         "---[Verse:2]---\nLine five\nLine six\nLine seven\nLine eight\n"
+                         "---[Chorus:1]---\nLine nine\nLine ten\nLine eleven\nLine twelve\n",
+                         "t1 v1 v2 c1", {oc});
+    in.song.title = "Fluid Fortress";
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
@@ -1385,19 +1324,14 @@ TEST_CASE("document_from_build maps trailing master cues to the last slide", "[f
     // A narrow output splits long lines, so the master output can own more cues
     // than this deck has lines. Those extras belong on the final slide.
     ApproxTextMeasurer measurer;
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
-    in.song.title = "Two Outputs";
-    in.song.lyrics =
-        "---[Verse:1]---\nA line that is quite a lot longer than the narrow box\nShort\n";
-    in.song.verse_order = "v1";
     OutputConfig wide = make_oc("out-main", "Main", 1920, 1080);
     th::set_look(wide, {{"font_size", 40}, {"width_px", 1800}, {"height_px", 600}});
     OutputConfig narrow = make_oc("out-lt", "Lower Third", 1920, 240);
     th::set_look(narrow, {{"font_size", 40}, {"width_px", 300}, {"height_px", 120}});
-    in.outputs.push_back(wide);
-    in.outputs.push_back(narrow);
+    auto in = song_input(
+        "---[Verse:1]---\nA line that is quite a lot longer than the narrow box\nShort\n", "v1",
+        {wide, narrow});
+    in.song.title = "Two Outputs";
 
     const auto built = build_slides(in, measurer);
     FreeformConvertOptions opts;
@@ -1416,17 +1350,14 @@ TEST_CASE("document_from_build gives a passage's cues their verses", "[freeform]
 {
     ApproxTextMeasurer measurer;
     for (const bool numbers : {true, false}) {
-        SlideBuildInput in;
-        in.kind = BuildKind::Bible;
-        in.selection.kind = ContentKind::Bible;
-        in.bible.chapter = 3;
-        in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
         OutputConfig oc = make_oc("out-main", "Main", 1920, 1080);
         th::set_look(oc, {{"show_bible_text", true},
                           {"show_bible_verse_numbers", numbers},
                           {"bible_text_box_width", 1600},
                           {"bible_text_box_height", 600}});
-        in.outputs.push_back(oc);
+        auto in = input_for(ContentKind::Bible, {oc});
+        in.bible.chapter = 3;
+        in.bible.verses = {{16, "For God so loved the world."}, {17, "For God sent not his Son."}};
 
         const auto built = build_slides(in, measurer);
         const auto doc = document_from_build(built, in.outputs, measurer, {});
@@ -1474,14 +1405,11 @@ namespace {
 
 [[nodiscard]] SlideBuildInput passage_on(std::vector<OutputConfig> outputs)
 {
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, std::move(outputs));
     in.bible.chapter = 3;
     in.bible.verses = {{16, "For God so loved the world, and gave his only begotten Son, that "
                             "whosoever believeth should not perish but have everlasting life."},
                        {17, "For God sent not his Son."}};
-    in.outputs = std::move(outputs);
     return in;
 }
 
@@ -1665,12 +1593,9 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
                       {"bible_verse_margin_right_pct", 60},
                       {"bible_text_box_width", 300},
                       {"bible_text_box_height", 100}});
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "Understanding comes."}};
-    in.outputs = {oc};
     const auto built = build_slides(in, measurer);
     REQUIRE(built.player.all_lines.front() == "3:16");
     const auto doc = document_from_build(built, in.outputs, measurer, {});
@@ -1942,12 +1867,9 @@ TEST_CASE("A verse number alone in its cue is listed as itself", "[freeform][con
                       {"bible_verse_margin_right_pct", 60},
                       {"bible_text_box_width", 300},
                       {"bible_text_box_height", 100}});
-    SlideBuildInput in;
-    in.kind = BuildKind::Bible;
-    in.selection.kind = ContentKind::Bible;
+    auto in = input_for(ContentKind::Bible, {oc});
     in.bible.chapter = 3;
     in.bible.verses = {{16, "Understanding comes."}};
-    in.outputs = {oc};
     const auto built = build_slides(in, measurer);
     const auto compiled =
         compile(document_from_build(built, in.outputs, measurer, {}), &measurer);

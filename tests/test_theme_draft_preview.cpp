@@ -753,10 +753,7 @@ TEST_CASE("A media design's draft places its area as a frame that plays does",
     oc.canvas_width = 1920;
     oc.canvas_height = 1080;
     th::use_design(oc, set);
-    seventhslide::build::SlideBuildInput in;
-    in.kind = seventhslide::build::BuildKind::Empty;
-    in.selection.kind = seventhslide::model::ContentKind::Image;
-    in.outputs.push_back(oc);
+    auto in = seventhslide::test::input_for(seventhslide::model::ContentKind::Image, {oc});
     ApproxTextMeasurer measurer;
     const auto built = seventhslide::build::build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);

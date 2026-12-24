@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "layout_test_helpers.hpp"
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -368,15 +369,12 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
                                  {"chips",
                                   {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
                                    {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
-        seventhslide::build::SlideBuildInput in;
-        in.kind = seventhslide::build::BuildKind::Song;
-        in.selection.kind = seventhslide::model::ContentKind::Song;
+        auto in = seventhslide::test::song_input(
+            "---[Verse:1]---\n[G]One\n"
+            "---[Verse:2]---\n[G]Amazing [D]grace how [C]sweet\n",
+            "TH1 v1 TH2 v2", {oc});
         in.song.theme_map = pack;
-        in.song.lyrics = "---[Verse:1]---\n[G]One\n"
-                         "---[Verse:2]---\n[G]Amazing [D]grace how [C]sweet\n";
-        in.song.verse_order = "TH1 v1 TH2 v2";
         in.song.title = "Test";
-        in.outputs = {oc};
         ApproxTextMeasurer measurer;
         const auto built = seventhslide::build::build_slides(in, measurer);
         REQUIRE(built.outputs.size() == 1);

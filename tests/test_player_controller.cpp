@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
+#include "scene_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -15,14 +16,12 @@
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
-using seventhslide::build::BuildKind;
 using seventhslide::session::OutputNavState;
 using seventhslide::session::PlayerController;
-using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
-using seventhslide::model::ContentKind;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
+using seventhslide::test::song_input;
 
 namespace {
 
@@ -106,13 +105,8 @@ TEST_CASE("PlayerController apply_build_result syncs indices and resets the curs
     oc.name = "Main";
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
 
-    SlideBuildInput in;
-    in.kind = BuildKind::Song;
-    in.selection.kind = ContentKind::Song;
     // Forced breaks -> one line per slide so next_slide has change points.
-    in.song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
-    in.song.verse_order = "v1";
-    in.outputs = {oc};
+    auto in = song_input("---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n", "v1", {oc});
 
     ApproxTextMeasurer measurer;
     const auto built = build_slides(in, measurer);
