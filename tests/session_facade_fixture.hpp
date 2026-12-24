@@ -12,6 +12,7 @@
 #include "library_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "theme_controller.hpp"
 #include "slide_edit_session.hpp"
 #include "text_edit_tools.hpp"
@@ -77,6 +78,9 @@ using seventhslide::app::ShowConsole;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
+using seventhslide::test::MemoryFacade;
 
 namespace seventhslide::test::facade {
 

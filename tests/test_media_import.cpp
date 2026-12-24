@@ -11,7 +11,7 @@
 #include "theme_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "shipped_fonts.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -43,6 +43,8 @@ using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::MediaController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::wait_for_import;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
@@ -107,10 +109,8 @@ bool wait_for_staging_file(const fs::path& media_root)
 
 TEST_CASE("Importing a video returns before the file reaches the library", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     const auto root = facade.media_root();
     const auto src = dir.path / "clip.mp4";
@@ -152,10 +152,8 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
 
 TEST_CASE("Imported videos get names of their own and keep their titles", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     fs::create_directories(dir.path / "a");
     fs::create_directories(dir.path / "b");
@@ -185,10 +183,8 @@ TEST_CASE("Imported videos get names of their own and keep their titles", "[app]
 TEST_CASE("Imported audio is registered, lands in its folder and refuses other files",
           "[app][media][import][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     write_filler_file(dir.path / "Prelude in G.mp3", 1000, 'v');
     write_filler_file(dir.path / "clip.mp4", 1000, 'v');
@@ -230,10 +226,8 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
 
 TEST_CASE("An import for an unknown media kind still reports", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     const auto result =
         wait_for_import(media, media.importMedia(static_cast<MediaKindQml::Kind>(7), {}, -1));
@@ -243,10 +237,8 @@ TEST_CASE("An import for an unknown media kind still reports", "[app][media][imp
 
 TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Other")).isEmpty());
     auto& media = *facade.media();
     const auto old_root = facade.media_root();
@@ -275,10 +267,8 @@ TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][
 
 TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     QSignalSpy errors(&media, &MediaController::errorOccurred);
     const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
@@ -299,10 +289,8 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app
 TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loose",
           "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
     REQUIRE(folder > 0);
@@ -326,10 +314,8 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
 
 TEST_CASE("Every new file the library takes in asks the import note once, and nothing else does", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     std::vector<QStringList> asked;
     std::int64_t last_bytes = 0;
@@ -408,10 +394,8 @@ TEST_CASE("Every new file the library takes in asks the import note once, and no
 
 TEST_CASE("Each import reports once, in the order it was started", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     write_filler_file(dir.path / "notes.txt", 10, 'v');
     write_filler_file(dir.path / "clip.mp4", 10, 'v');
@@ -463,8 +447,7 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
     const seventhslide::test::TempDir dir;
     fs::path root;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(dir.path / "library.db"));
+        DiskFacade facade(dir.path);
         root = facade.media_root();
     }
     fs::create_directories(root / "videos");
@@ -484,8 +467,7 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
     write_filler_file(root / "thumbs" / "freeform" / "3.stamp.999999999-1.tmp", 100, 'v');
     write_filler_file(root / "thumbs" / "160" / "a.jpg", 100, 'v');
 
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
 
     REQUIRE_FALSE(fs::exists(root / "videos" / ".import-0123abcd.part"));
     REQUIRE_FALSE(fs::exists(root / "images" / ".import-4567ef01.part"));
@@ -506,8 +488,7 @@ TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app
     write_filler_file(src, 64u * 1024u * 1024u, 'v');
     fs::path root;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(dir.path / "library.db"));
+        DiskFacade facade(dir.path);
         root = facade.media_root();
         (void)facade.media()->import_files(MediaKind::Video, {qpath(src)}, -1);
         REQUIRE(wait_for_staging_file(root));
@@ -516,18 +497,15 @@ TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app
     REQUIRE(committed_files(root / "videos").empty());
     // A copy that finished before teardown is still only staged; the next
     // open clears it.
-    SessionFacade reopened;
-    REQUIRE(reopened.open_database(dir.path / "library.db"));
+    DiskFacade reopened(dir.path);
     REQUIRE(staging_files(root).empty());
     REQUIRE(reopened.media()->browser(MediaKind::Video)->rowCount() == 0);
 }
 
 TEST_CASE("Import progress is published while files copy", "[app][media][import]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto& media = *facade.media();
     write_filler_file(dir.path / "one.mp4", 1000, 'v');
     write_filler_file(dir.path / "two.mp4", 1000, 'v');
@@ -560,8 +538,7 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     // The shipped fonts' files are among those the app writes.
     const seventhslide::test::TakingShippedFonts taking;
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(dir.path / "data"));
+    LibrariesFacade facade(dir.path / "data");
     auto& media = *facade.media();
     write_png(dir.path / "slide.png");
     write_filler_file(dir.path / "clip.mp4", 1000, 'v');

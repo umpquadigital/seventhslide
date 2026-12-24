@@ -79,9 +79,7 @@ public:
 TEST_CASE("A second show plays beside the library show, and nothing done to it reaches the library's",
           "[app][shows]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     auto& library = facade.library_show();
@@ -157,9 +155,7 @@ TEST_CASE("A second show plays beside the library show, and nothing done to it r
 TEST_CASE("A second show's outputs are previewed only, and its sound reaches no device",
           "[app][shows][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     auto* other = facade.open_show(setup_with("Lobby"));
@@ -219,9 +215,7 @@ TEST_CASE("A second show opens only over an open library", "[app][shows]")
 
 TEST_CASE("A second show that fails to open part-way is never the open one", "[app][shows]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     QSignalSpy shown(&facade, &SessionFacade::shownShowChanged);
     CHECK_THROWS(facade.open_show(setup_with("Lobby"), [](ShowConsole&) {
         throw std::runtime_error("the show's setup could not be read");
@@ -237,9 +231,7 @@ TEST_CASE("A second show that fails to open part-way is never the open one", "[a
 TEST_CASE("A second show is heard on the one clock while it is open, and not after",
           "[app][shows][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* other = facade.open_show(setup_with("Lobby"));
     REQUIRE(other != nullptr);
     const auto stack = other->session().stack_defs().front().id;
