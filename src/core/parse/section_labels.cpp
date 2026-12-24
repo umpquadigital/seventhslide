@@ -53,14 +53,11 @@ std::string section_label(std::string_view code, SectionLabel label)
             return {};
         }
         type = verse.type;
-        // A song has one title, so its number is left out. The rest take the
-        // digits of the code: ``verse.number`` is clamped to 1-99.
-        if (!is_title_code(util::to_lower(code))) {
-            const auto base = base_verse_code(code);
-            const auto digits = base.find_first_of("0123456789");
-            number = digits != std::string::npos ? base.substr(digits)
-                                                 : std::to_string(verse.number);
-        }
+        // The digits of the code: ``verse.number`` is clamped to 1-99.
+        const auto base = base_verse_code(code);
+        const auto digits = base.find_first_of("0123456789");
+        number = digits != std::string::npos ? base.substr(digits)
+                                             : std::to_string(verse.number);
     }
     switch (label) {
     case SectionLabel::Type:
@@ -73,7 +70,7 @@ std::string section_label(std::string_view code, SectionLabel label)
     case SectionLabel::Name:
         break;
     }
-    return number.empty() ? type : type + ' ' + number;
+    return type + ' ' + number;
 }
 
 int next_labelled_section(std::span<const std::string> codes, int after)

@@ -363,20 +363,4 @@ OverlayScene build_title_overlay_scene(
     return build_overlay_scene(templates, song_token_values(song_vars));
 }
 
-std::vector<OverlayScene> assign_overlay_to_title_slides(
-    const std::vector<SlideGroup>& groups,
-    const OverlayScene& overlay)
-{
-    std::vector<OverlayScene> out;
-    out.reserve(groups.size());
-    for (const auto& g : groups) {
-        if (g.is_title) {
-            out.push_back(overlay);
-        } else {
-            out.push_back(OverlayScene{});
-        }
-    }
-    return out;
-}
-
 }  // namespace seventhslide::layout

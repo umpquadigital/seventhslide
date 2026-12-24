@@ -30,8 +30,8 @@ struct LyricsBlocks {
 
 /// The verses ``verse_order`` plays from ``---[Label]---`` lyrics (or plain
 /// blank-line verses), in its order: none when it names nothing they have.
-/// ``suppress_titles`` drops baked Title sections and turns ``t1`` order tokens into
-/// virtual empty verses (theme overlays replace them).
+/// ``suppress_titles`` drops baked Title sections and turns title order tokens
+/// (``t1``) into virtual empty verses (theme overlays replace them).
 [[nodiscard]] LyricsBlocks parse_verses(
     std::string_view lyrics,
     std::string_view verse_order,
@@ -166,6 +166,11 @@ struct VerseLabel {
                                          std::string_view type,
                                          int preferred,
                                          int except = -1);
+
+/// ``verse_order`` with its titles numbered by their place among them, whatever
+/// their numbers were: ``t1 v1 t1`` -> ``t1 v1 t2``. The parts of one title
+/// (``t1a t1b``) share its number. Other tokens stay as typed, one space apart.
+[[nodiscard]] std::string number_titles(std::string_view verse_order);
 
 /// The codes of a typed verse order (``v1 c1  v2``), upper-cased.
 [[nodiscard]] std::vector<std::string> verse_order_tokens(std::string_view order);

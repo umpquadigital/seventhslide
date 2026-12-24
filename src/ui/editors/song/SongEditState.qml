@@ -657,7 +657,7 @@ QtObject {
         if (SongText.isThemeCode(code))
             return qsTr("Th")
         if (SongText.isTitleCode(code))
-            return qsTr("Ti")
+            return qsTr("Ti") + String(code).slice(1)
         return String(code || "")
     }
 

@@ -15,10 +15,10 @@ namespace seventhslide::parse {
 /// How a section's code (``v1``, ``3:16``) is written out.
 enum class SectionLabel {
     Code,    ///< ``V1``; a Bible verse's ``3:16``
-    Name,    ///< ``Verse 1``; a title's ``Title``
+    Name,    ///< ``Verse 1``
     Type,    ///< ``Verse``
     Letter,  ///< ``V``
-    Number,  ///< ``1``; none for a title
+    Number,  ///< ``1``
 };
 
 /// Its stored name; an unknown name reads as ``Code``.

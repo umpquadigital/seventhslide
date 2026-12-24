@@ -320,7 +320,9 @@ QVariantMap SongText::unpackThemeMap(const QVariantMap& themeMap, const QString&
         arrangements.push_back(QVariantMap{
             {QStringLiteral("id"), a.value(QStringLiteral("id")).toString()},
             {QStringLiteral("name"), name.isEmpty() ? defaultArrangementName() : name},
-            {QStringLiteral("order"), a.value(QStringLiteral("order")).toString()},
+            {QStringLiteral("order"),
+             QString::fromStdString(parse::number_titles(
+                 a.value(QStringLiteral("order")).toString().toStdString()))},
             {QStringLiteral("chips"), chipMaps(a.value(QStringLiteral("chips")).toMap())}});
     }
     return {{QStringLiteral("arrangements"), arrangements},

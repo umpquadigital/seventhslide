@@ -2,6 +2,8 @@
 
 #include "song_text.hpp"
 
+#include <seventhslide/parse/lyrics_blocks.hpp>
+
 #include <algorithm>
 #include <utility>
 
@@ -28,6 +30,8 @@ namespace {
 
 void SongPlayOrder::setChips(QStringList chips)
 {
+    chips = QString::fromStdString(parse::number_titles(chips.join(u' ').toStdString()))
+                .split(u' ', Qt::SkipEmptyParts);
     if (chips == chips_) {
         return;
     }

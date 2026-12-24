@@ -86,7 +86,7 @@ namespace {
         if (is_title_code(token)) {
             if (suppress_titles) {
                 out.verses.emplace_back();
-                out.verse_codes.emplace_back("t1");
+                out.verse_codes.push_back(base_verse_code(token));
             }
         } else if (!emitted_body) {
             for (auto& v : body_verses) {
@@ -221,7 +221,7 @@ void join_section(std::string& body, std::string_view next)
         }
         if (suppress_titles && is_title_code(token)) {
             out.verses.emplace_back();
-            out.verse_codes.emplace_back("t1");
+            out.verse_codes.push_back(token);
             continue;
         }
         // One token is one section, even where its verse's lettered sections
@@ -710,6 +710,33 @@ int next_free_verse_number(const std::vector<std::string>& labels,
     }
     const int wrapped = first_free(k_min_verse_number);
     return wrapped <= k_max_verse_number ? wrapped : -1;
+}
+
+std::string number_titles(std::string_view verse_order)
+{
+    std::string out;
+    std::string before;  // the base code of the token before
+    int titles = 0;
+    for (const auto token : util::split_ws(verse_order)) {
+        const auto code = util::to_lower(token);
+        auto base = base_verse_code(code);
+        if (!out.empty()) {
+            out.push_back(' ');
+        }
+        if (is_title_code(code)) {
+            const bool next_part = base != code && base == before;
+            if (!next_part) {
+                ++titles;
+            }
+            out.push_back(token.front());
+            out += std::to_string(titles);
+            out += token.substr(base.size());
+        } else {
+            out += token;
+        }
+        before = std::move(base);
+    }
+    return out;
 }
 
 std::vector<std::string> verse_order_tokens(std::string_view order)

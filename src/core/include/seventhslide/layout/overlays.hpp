@@ -5,7 +5,6 @@
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/layout/chords.hpp"
-#include "seventhslide/layout/slide_grouper.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
@@ -228,10 +227,5 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] OverlayScene build_title_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& song_vars);
-
-/// Per-slide overlay scenes: ``overlay`` on title groups, empty elsewhere.
-[[nodiscard]] std::vector<OverlayScene> assign_overlay_to_title_slides(
-    const std::vector<SlideGroup>& groups,
-    const OverlayScene& overlay);
 
 }  // namespace seventhslide::layout

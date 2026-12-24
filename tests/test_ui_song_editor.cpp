@@ -723,6 +723,55 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
     CHECK(ui.warnings().empty());
 }
 
+// Numbering a stored order's titles is no edit, nor is looking at another
+// arrangement.
+TEST_CASE("The song editor numbers the title chips", "[ui][song-edit][title]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Titles";
+    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
+    song.verse_order = "T1 V1 T1";
+    const auto arrangement = [](const char* id, const char* order) {
+        return nlohmann::json{{"id", id}, {"name", id}, {"order", order},
+                              {"chips", nlohmann::json::object()}};
+    };
+    song.theme_map = {{"active", "a1"},
+                      {"arrangements", {arrangement("a1", "T1 V1 T1"), arrangement("a2", "T1 C1 T1")}}};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    const auto [dialog, state] = ui.open_song(id);
+    const auto labels = [&] {
+        QStringList out;
+        for (const auto& code : state->property("orderChips").toStringList()) {
+            QVariant label;
+            REQUIRE(QMetaObject::invokeMethod(state, "chipLabel", Q_RETURN_ARG(QVariant, label),
+                                              Q_ARG(QVariant, code)));
+            out << label.toString();
+        }
+        return out.join(u' ');
+    };
+    const auto show = [&](const char* arrangement_id) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectArrangement",
+                                          Q_ARG(QVariant, QString::fromLatin1(arrangement_id))));
+    };
+    CHECK(labels() == QStringLiteral("Ti1 V1 Ti2"));
+    show("a2");
+    CHECK(labels() == QStringLiteral("Ti1 C1 Ti2"));
+    show("a1");
+    CHECK_FALSE(state->property("dirty").toBool());
+
+    REQUIRE(QMetaObject::invokeMethod(state, "addTitleChip"));
+    CHECK(labels() == QStringLiteral("Ti1 V1 Ti2 Ti3"));
+    CHECK(state->property("dirty").toBool());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // A chip dragged to another place in the order takes the pick with it, and a
 // chip moved past the picked one leaves the pick on its chip. A theme change
 // that plays twice stays picked at its own place.
