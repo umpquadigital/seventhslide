@@ -25,7 +25,6 @@
 #include <QVariantMap>
 
 #include <cstdint>
-#include <string>
 
 namespace seventhslide::app {
 

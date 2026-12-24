@@ -11,10 +11,8 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
-#include <QString>
 #include <QVariant>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <cstdint>
 #include <optional>
