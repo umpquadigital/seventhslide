@@ -124,9 +124,8 @@ std::string QtFontFaces::face_key(const FontStyle& style)
 QtFontFaces::FaceEntry QtFontFaces::load_face(const fonts::FontMatch& match)
 {
     FaceEntry face;
-    face.path = match.path.string();
     face.variable = match.variable;
-    const QString qpath = QString::fromStdString(face.path);
+    const QString qpath = QString::fromStdString(match.path.string());
     if (!QFile::exists(qpath)) {
         return face;
     }
@@ -161,7 +160,6 @@ QtFontFaces::FaceEntry QtFontFaces::load_face(const fonts::FontMatch& match)
     if (face.weight <= 0) {
         face.weight = static_cast<int>(QFont::Normal);
     }
-    face.face_is_bold = face.weight >= static_cast<int>(QFont::DemiBold);
     face.have_file = true;
     return face;
 }
@@ -278,10 +276,6 @@ ResolvedQtFont QtFontFaces::resolve_uncached(const FontStyle& style) const
     const FaceEntry& face = face_for(style);
 
     ResolvedQtFont out;
-    out.request_bold = style.bold;
-    out.request_italic = style.italic;
-    out.face_is_bold = face.face_is_bold;
-    out.face_is_italic = face.face_is_italic;
 
     const int px = std::max(1, static_cast<int>(std::lround(style.size_px)));
     if (!face.qt_family.empty()) {
@@ -344,7 +338,6 @@ ResolvedQtFont QtFontFaces::resolve_uncached(const FontStyle& style) const
         if (tracking != 0.0) {
             out.font.setLetterSpacing(QFont::AbsoluteSpacing, tracking);
         }
-        out.face_is_bold = true;
         return out;
     }
 

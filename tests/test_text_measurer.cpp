@@ -200,7 +200,6 @@ TEST_CASE("QtFontFaces applies requested weight on the resolved family", "[layou
     {
         const auto large_bold = face(k_fixture_sans, 110.0, true);
         REQUIRE(large_bold.resolved);
-        REQUIRE(large_bold.face_is_bold);
         REQUIRE(QFontInfo(large_bold.font).weight() >= static_cast<int>(QFont::DemiBold));
         REQUIRE_FALSE(large_bold.needs_synthetic_embolden());
     }
@@ -322,7 +321,7 @@ TEST_CASE("Text never takes a face of the family's name from the system", "[layo
     const auto bold = faces.resolve({.family = family, .size_px = 40.0, .bold = true});
     CHECK(bold.resolved);
     CHECK(bold.needs_synthetic_embolden());
-    CHECK_FALSE(bold.face_is_bold);
+    CHECK(bold.font.weight() < QFont::DemiBold);
     CHECK(width(bold.font) == Catch::Approx(width(regular.font)));
 
     // Slanted from the file it has: Open Sans's own Italic has other widths.

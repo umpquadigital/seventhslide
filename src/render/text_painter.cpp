@@ -70,8 +70,6 @@ namespace {
         return faces->resolve(style);
     }
     layout::ResolvedQtFont out;
-    out.request_bold = style.bold;
-    out.request_italic = style.italic;
     out.font = QFont(QString::fromStdString(style.family));
     out.font.setPixelSize(std::max(1, static_cast<int>(std::lround(style.size_px))));
     out.font.setStyleStrategy(QFont::PreferAntialias);
@@ -82,8 +80,6 @@ namespace {
         out.font.setLetterSpacing(QFont::AbsoluteSpacing, tracking);
     }
     layout::apply_text_case(out.font, style.text_case);
-    out.face_is_bold = style.bold;
-    out.face_is_italic = style.italic;
     out.resolved = false;
     return out;
 }

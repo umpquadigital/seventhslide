@@ -22,15 +22,10 @@ namespace seventhslide::layout {
  * Resolved face for one FontStyle.
  *
  * ``font`` is ready to measure and paint: pixel size, weight, and italic are
- * already applied. ``face_is_bold`` / ``face_is_italic`` describe the *file*
- * FontRegistry returned (a Regular file used as a synthesis base is not bold).
+ * already applied.
  */
 struct ResolvedQtFont {
     QFont font;
-    bool request_bold = false;
-    bool request_italic = false;
-    bool face_is_bold = false;
-    bool face_is_italic = false;
     bool resolved = false;  // false -> family string only / approx
     /// In-place outline thickness when no heavier face exists (0 = none).
     double synthetic_embolden_px = 0;
@@ -89,12 +84,10 @@ public:
 
 private:
     struct FaceEntry {
-        std::string path;
         int qt_font_id = -1;
         std::string qt_family;
         std::string style_name;
         int weight = static_cast<int>(QFont::Normal);
-        bool face_is_bold = false;
         bool face_is_italic = false;
         bool have_file = false;
         /// The file holds heavier weights Qt can select within it.
