@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "destination_rows.hpp"
+#include "output_host_test_helpers.hpp"
 #include "srt_test_receiver.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
@@ -25,6 +26,7 @@
 using seventhslide::render::OutputWindowHost;
 using seventhslide::stream::SrtMode;
 using seventhslide::stream::StreamSettings;
+using seventhslide::test::added_destination;
 using namespace std::chrono_literals;
 
 namespace {
@@ -52,10 +54,8 @@ TEST_CASE("A new SRT destination waits for a receiver on a port of its own",
         SKIP("this FFmpeg cannot send SRT");
     }
     OutputWindowHost host;
-    const QString a = host.add_destination(QStringLiteral("out-main"), QStringLiteral("srt"));
-    const QString b = host.add_destination(QStringLiteral("out-main"), QStringLiteral("srt"));
-    REQUIRE_FALSE(a.isEmpty());
-    REQUIRE_FALSE(b.isEmpty());
+    const QString a = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
+    const QString b = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
     const auto* da = host.registry().find(a);
     const auto* db = host.registry().find(b);
     CHECK(da->stream.mode == SrtMode::Listener);
@@ -158,8 +158,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
         SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
     }
     OutputWindowHost host;
-    const QString id = host.add_destination(QStringLiteral("out-main"), QStringLiteral("srt"));
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
     StreamSettings s = host.registry().find(id)->stream;
     s.port = seventhslide::test::free_udp_port();
     REQUIRE(s.port > 0);
@@ -198,7 +197,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     CHECK(again.info().frame_rate == 60);
 
     // Another SRT destination waiting on the same port takes it.
-    const QString other = host.add_destination(QStringLiteral("out-main"), QStringLiteral("srt"));
+    const QString other = added_destination(host, QStringLiteral("out-main"), QStringLiteral("srt"));
     REQUIRE(host.set_destination_stream(other, s));
     REQUIRE(host.set_destination_enabled(other, true));
     CHECK_FALSE(host.registry().find(id)->enabled);
