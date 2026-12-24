@@ -7,7 +7,6 @@
 
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/search_text.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/web_page.hpp>
 
 #include <nlohmann/json.hpp>

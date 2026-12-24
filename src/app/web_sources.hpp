@@ -30,7 +30,6 @@
 #include <seventhslide/session/session.hpp>
 
 #include <QObject>
-#include <QString>
 
 #include <chrono>
 #include <map>

@@ -59,7 +59,8 @@ struct ThemeThumbView {
 /// Nothing when ``want`` is larger than any tier (those are not stored).
 [[nodiscard]] std::optional<QSize> theme_thumb_stored_size(const QSize& want);
 
-/// Empty without a media folder or a valid ``size``.
+/// Where the thumb named ``identity`` is stored, as painted at ``size``
+/// (``theme_thumb_stored_size``). None of the three may be empty.
 [[nodiscard]] std::filesystem::path theme_thumb_path(const std::filesystem::path& media_dir,
                                                      std::string_view identity,
                                                      const QSize& size);

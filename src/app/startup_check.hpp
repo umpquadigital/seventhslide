@@ -40,8 +40,7 @@ public:
     /// first frame. ``settle``: how long it goes on after that, for what
     /// loads once the window is up (an asynchronous Loader, an image).
     explicit StartupCheck(std::chrono::milliseconds deadline,
-                          std::chrono::milliseconds settle = std::chrono::seconds(3),
-                          QObject* parent = nullptr);
+                          std::chrono::milliseconds settle = std::chrono::seconds(3));
 
     /// Something that went wrong while the program started.
     void add_problem(const QString& problem);
@@ -70,8 +69,7 @@ signals:
 private:
     void drew();
 
-    std::chrono::milliseconds deadline_;
-    std::chrono::milliseconds settle_;
+    /// The deadline, until the first frame.
     QTimer timer_;
     QTimer settling_;
     QStringList problems_;

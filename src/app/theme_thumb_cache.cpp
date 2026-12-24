@@ -111,9 +111,6 @@ std::filesystem::path theme_thumb_path(const std::filesystem::path& media_dir,
                                        std::string_view identity,
                                        const QSize& size)
 {
-    if (media_dir.empty() || identity.empty() || size.isEmpty()) {
-        return {};
-    }
     const int tier = media_thumb_tier_for_request(size.width(), size.height());
     return media_thumbs_dir(media_dir) / "themes" / std::to_string(tier)
          / (std::string(identity) + ".jpg");
@@ -130,7 +127,7 @@ QImage fit_theme_thumb(const QImage& image, const QSize& size)
 QImage load_theme_thumb(const std::filesystem::path& path, const QSize& size)
 {
     QImage img;
-    if (path.empty() || !img.load(QString::fromStdString(path.string()))) {
+    if (!img.load(QString::fromStdString(path.string()))) {
         return {};
     }
     std::error_code ec;

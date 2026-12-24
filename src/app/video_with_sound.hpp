@@ -22,17 +22,12 @@
 //
 // A file with no sound track plays its picture on mpv's own clock.
 
+#include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/media/media_player.hpp>
+#include <seventhslide/render/mpv_media_player.hpp>
 
 #include <chrono>
-
-namespace seventhslide::audio {
-class AudioFilePlayer;
-}
-
-namespace seventhslide::render {
-class MpvMediaPlayer;
-}
+#include <optional>
 
 namespace seventhslide::app {
 
@@ -86,12 +81,13 @@ public:
 
     /// The transport reads the picture: it is what has the length and what a
     /// file without sound still has.
-    [[nodiscard]] bool has_media() const override;
-    [[nodiscard]] bool is_playing() const override;
-    [[nodiscard]] bool ended() const override;
-    [[nodiscard]] double position_sec() const override;
-    [[nodiscard]] double duration_sec() const override;
-    [[nodiscard]] bool loop() const override;
+    [[nodiscard]] bool has_media() const override { return picture_.has_media(); }
+    [[nodiscard]] bool is_playing() const override { return picture_.is_playing(); }
+    /// A sound track shorter than the picture ends first: the picture says.
+    [[nodiscard]] bool ended() const override { return picture_.ended(); }
+    [[nodiscard]] double position_sec() const override { return picture_.position_sec(); }
+    [[nodiscard]] double duration_sec() const override { return picture_.duration_sec(); }
+    [[nodiscard]] bool loop() const override { return picture_.loop(); }
 
     /// Start the sound once the picture moves, and bring the picture into
     /// step with it. Call every tick while the video plays.
@@ -104,8 +100,10 @@ private:
     /// The picture and the sound, both from ``start_sec``.
     bool do_load(std::string_view path, bool loop, double start_sec) override;
     void set_speed(double speed);
-    /// Hold the sound until mpv's clock runs.
-    void wait_for_picture();
+    /// Hold the sound until mpv's clock runs. ``from_sec``: where the sound
+    /// starts should the picture take too long. ``is_seek``: after a seek made
+    /// while playing.
+    void wait_for_picture(double from_sec, bool is_seek = false);
     /// mpv took ``took_sec`` to show a new place while playing.
     void learn_seek_delay(double took_sec);
 
@@ -126,8 +124,9 @@ private:
     /// Ticks in a row the picture has been too far out.
     int far_ticks_ = 0;
     double seek_delay_sec_ = k_first_seek_delay_sec;
-    bool smoothed_valid_ = false;
-    double smoothed_drift_ = 0.0;
+    /// The gap, smoothed; none until one has been measured since the last
+    /// wait or jump.
+    std::optional<double> smoothed_drift_;
     Clock::time_point last_tick_{};
 };
 

@@ -17,8 +17,8 @@ namespace {
 // them; a check reads them when it finishes. The handler Qt had before is
 // called outside the lock, so a message it writes cannot wait on this one.
 std::mutex g_messages_mutex;
-bool g_keeping = false;
 QStringList g_critical_messages;
+/// Null while no messages are kept: Qt always gives one.
 QtMessageHandler g_previous_handler = nullptr;
 
 void keep_message(QtMsgType type, const QMessageLogContext& context, const QString& message)
@@ -32,6 +32,7 @@ void keep_message(QtMsgType type, const QMessageLogContext& context, const QStri
         }
         previous = g_previous_handler;
     }
+    // Null when keeping them stopped while this one waited for the lock.
     if (previous != nullptr) {
         previous(type, context, message);
     }
@@ -55,40 +56,34 @@ void keep_critical_messages()
     // Under the lock, so a message on another thread waits for the handler
     // it passes on to.
     const std::lock_guard lock(g_messages_mutex);
-    if (g_keeping) {
-        return;
+    if (g_previous_handler == nullptr) {
+        g_previous_handler = qInstallMessageHandler(keep_message);
     }
-    g_keeping = true;
-    g_previous_handler = qInstallMessageHandler(keep_message);
 }
 
 void stop_keeping_critical_messages()
 {
     const std::lock_guard lock(g_messages_mutex);
-    if (!g_keeping) {
+    if (g_previous_handler == nullptr) {
         return;
     }
     qInstallMessageHandler(g_previous_handler);
     g_previous_handler = nullptr;
-    g_keeping = false;
     g_critical_messages.clear();
 }
 
 StartupCheck::StartupCheck(std::chrono::milliseconds deadline,
-                           std::chrono::milliseconds settle,
-                           QObject* parent)
-    : QObject(parent)
-    , deadline_(deadline)
-    , settle_(settle)
+                           std::chrono::milliseconds settle)
 {
     timer_.setSingleShot(true);
     connect(&timer_, &QTimer::timeout, this, [this] {
         add_problem(QStringLiteral("The window drew nothing in %1 seconds")
-                        .arg(std::chrono::duration<double>(deadline_).count()));
+                        .arg(timer_.interval() / 1000.0));
         finish();
     });
-    timer_.start(deadline_);
+    timer_.start(deadline);
     settling_.setSingleShot(true);
+    settling_.setInterval(settle);
     connect(&settling_, &QTimer::timeout, this, &StartupCheck::finish);
 }
 
@@ -123,9 +118,7 @@ void StartupCheck::watch_window(QQuickWindow& window)
 void StartupCheck::drew()
 {
     timer_.stop();
-    if (!done_ && !settling_.isActive()) {
-        settling_.start(settle_);
-    }
+    settling_.start();
 }
 
 void StartupCheck::finish()

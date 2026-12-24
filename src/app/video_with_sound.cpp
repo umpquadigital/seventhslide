@@ -1,8 +1,5 @@
 #include "video_with_sound.hpp"
 
-#include <seventhslide/audio/audio_file_player.hpp>
-#include <seventhslide/render/mpv_media_player.hpp>
-
 #include <algorithm>
 #include <cmath>
 
@@ -54,16 +51,16 @@ bool VideoWithSound::do_load(std::string_view path, bool loop, double start_sec)
     return true;
 }
 
-void VideoWithSound::wait_for_picture()
+void VideoWithSound::wait_for_picture(double from_sec, bool is_seek)
 {
     sound_.pause();
     waiting_ = true;
-    wait_is_seek_ = false;
+    wait_is_seek_ = is_seek;
     jumping_ = false;
     far_ticks_ = 0;
-    wait_mark_sec_ = picture_.position_sec();
+    wait_mark_sec_ = from_sec;
     wait_since_ = Clock::now();
-    smoothed_valid_ = false;
+    smoothed_drift_.reset();
 }
 
 void VideoWithSound::play()
@@ -78,7 +75,7 @@ void VideoWithSound::play()
         return;
     }
     playing_ = true;
-    wait_for_picture();
+    wait_for_picture(picture_.position_sec());
 }
 
 void VideoWithSound::pause()
@@ -95,9 +92,7 @@ void VideoWithSound::seek(double position_sec)
     picture_.seek(position_sec);
     sound_.seek(position_sec);
     if (playing_) {
-        wait_for_picture();
-        wait_mark_sec_ = position_sec;
-        wait_is_seek_ = true;
+        wait_for_picture(position_sec, /*is_seek=*/true);
     }
 }
 
@@ -106,8 +101,7 @@ void VideoWithSound::restart()
     picture_.restart();
     sound_.seek(0.0);
     playing_ = true;
-    wait_for_picture();
-    wait_mark_sec_ = 0.0;
+    wait_for_picture(0.0);
 }
 
 void VideoWithSound::unload()
@@ -118,37 +112,6 @@ void VideoWithSound::unload()
     waiting_ = false;
     picture_.unload();
     sound_.unload();
-}
-
-bool VideoWithSound::has_media() const
-{
-    return picture_.has_media();
-}
-
-bool VideoWithSound::is_playing() const
-{
-    return picture_.is_playing();
-}
-
-bool VideoWithSound::ended() const
-{
-    // A sound track shorter than the picture ends first: the picture says.
-    return picture_.ended();
-}
-
-double VideoWithSound::position_sec() const
-{
-    return picture_.position_sec();
-}
-
-double VideoWithSound::duration_sec() const
-{
-    return picture_.duration_sec();
-}
-
-bool VideoWithSound::loop() const
-{
-    return picture_.loop();
 }
 
 void VideoWithSound::keep_in_step(Clock::time_point now)
@@ -226,21 +189,18 @@ void VideoWithSound::keep_in_step(Clock::time_point now)
             picture_.seek(target);
             last_seek_ = now;
             jumping_ = true;
-            smoothed_valid_ = false;
+            smoothed_drift_.reset();
             set_speed(1.0);
         }
         return;
     }
-    if (!smoothed_valid_) {
-        smoothed_drift_ = drift;
-        smoothed_valid_ = true;
-    } else {
-        const double dt = std::chrono::duration<double>(now - last_tick_).count();
-        const double alpha = dt > 0.0 ? dt / (k_drift_smoothing_sec + dt) : 0.0;
-        smoothed_drift_ += (drift - smoothed_drift_) * alpha;
-    }
+    const double dt = std::chrono::duration<double>(now - last_tick_).count();
+    const double alpha = dt > 0.0 ? dt / (k_drift_smoothing_sec + dt) : 0.0;
+    const double before = smoothed_drift_.value_or(drift);
+    const double smoothed = before + (drift - before) * alpha;
+    smoothed_drift_ = smoothed;
     last_tick_ = now;
-    set_speed(picture_speed_for_drift(smoothed_drift_ - in_step_at));
+    set_speed(picture_speed_for_drift(smoothed - in_step_at));
 }
 
 void VideoWithSound::learn_seek_delay(double took_sec)
