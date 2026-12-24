@@ -2,6 +2,11 @@
 
 #include <seventhslide/model/rich_text.hpp>
 
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::model::TextStyle;
@@ -84,15 +89,44 @@ TEST_CASE("match_markup_tag accepts exactly the tag set", "[model][rich_text]")
     REQUIRE(name_of("<font=>") == "-");
     REQUIRE(name_of("<color=#gg>") == "-");
     REQUIRE(name_of("<size=1234>") == "-");
+    REQUIRE(name_of("<size=>") == "-");
+    REQUIRE(name_of("<size=1x>") == "-");
+    REQUIRE(name_of("<size=+1>") == "-");
+    REQUIRE(name_of("<gap= 1>") == "-");
+    REQUIRE(name_of("<color=#>") == "-");
+    REQUIRE(name_of("<color=#12>") == "-");
+    REQUIRE(name_of("<color=#12345>") == "-");
+    REQUIRE(name_of("<font=A&B>") == "-");
+    REQUIRE(name_of("<font=" + std::string(65, 'a') + ">") == "-");
     REQUIRE(name_of("<b") == "-");
+    REQUIRE(name_of("<>") == "-");
+    REQUIRE(name_of("</>") == "-");
     // A '>' too far away to close any tag leaves the '<' as text.
     REQUIRE(name_of("<b" + std::string(200, ' ') + ">") == "-");
 }
 
+TEST_CASE("match_markup_tag reads a paragraph's settings", "[model][rich_text]")
+{
+    const auto centered = match_markup_tag("<p=align:center,before:20>Line");
+    REQUIRE(centered);
+    CHECK(centered->name == "p");
+    CHECK(centered->value == "align:center,before:20");
+    CHECK(centered->length == 26);
+    // One that sets nothing is a tag as well.
+    CHECK(match_markup_tag("<p=>"));
+
+    CHECK_FALSE(match_markup_tag("<p=align:middle>"));
+    CHECK_FALSE(match_markup_tag("<P=align:center>"));
+    CHECK_FALSE(match_markup_tag("<p=align:center"));
+    // The '>' that ends it is the 128th character at most.
+    CHECK(match_markup_tag("<p=before:" + std::string(117, '0') + ">"));
+    CHECK_FALSE(match_markup_tag("<p=before:" + std::string(118, '0') + ">"));
+}
+
 TEST_CASE("lyrics with angle brackets keep their text", "[model][rich_text]")
 {
-    // Regression: text between '<' and '>' used to be read as a tag and
-    // deleted, or stored HTML-escaped and shown as "&lt;".
+    // Text between '<' and '>' that is no tag is kept, and never shown as
+    // "&lt;".
     REQUIRE(plain_text(parse_inline_markup("if a < b and c > d then"))
             == "if a < b and c > d then");
     REQUIRE(plain_text(parse_inline_markup("Tom <3 you> yes")) == "Tom <3 you> yes");
@@ -141,7 +175,14 @@ TEST_CASE("normalize_imported_markup maps HTML formatting and keeps other text",
 {
     REQUIRE(normalize_imported_markup("a<br>b") == "a\nb");
     REQUIRE(normalize_imported_markup("a<br/>b") == "a\nb");
+    REQUIRE(normalize_imported_markup("a< BR / >b<br\n/>c") == "a\nb\nc");
+    REQUIRE(normalize_imported_markup("a<x:br />b<a\nb:br>c") == "a\nb\nc");
+    for (const auto* text : {"a<br", "<br:x>", "<x:>", "<x: br>", "<a/b:br>", "<br x>"}) {
+        CAPTURE(text);
+        REQUIRE(normalize_imported_markup(text) == text);
+    }
     REQUIRE(normalize_imported_markup("a&amp;b") == "a&b");
+    REQUIRE(normalize_imported_markup("&lt;&gt;&quot;&apos; &AMP; &nbsp;") == "<>\"' &AMP; &nbsp;");
     REQUIRE(normalize_imported_markup("<b>Hi</b>") == "<b>Hi</b>");
     REQUIRE(normalize_imported_markup("<B onclick=\"x\">Hi</B>") == "<b>Hi</b>");
     REQUIRE(normalize_imported_markup("<i style=\"color:red\">y</i>") == "<i>y</i>");
@@ -170,7 +211,7 @@ TEST_CASE("An imported formatting tag is read up to 512 bytes long, and is text 
 }
 
 // A double-escaped file (``&amp;#8217;``) leaves numeric entities behind
-// the XML parser; only ASCII ones used to be decoded.
+// the XML parser.
 TEST_CASE("normalize_imported_markup decodes numeric entities to UTF-8", "[model][rich_text]")
 {
     REQUIRE(normalize_imported_markup("Don&#8217;t") == "Don\u2019t");
@@ -188,97 +229,31 @@ TEST_CASE("normalize_imported_markup decodes numeric entities to UTF-8", "[model
 
 TEST_CASE("parse_inline_markup builds styled spans", "[model][rich_text]")
 {
-    SECTION("plain")
-    {
-        const RichLine line = parse_inline_markup("Hello");
-        REQUIRE(line.size() == 1);
-        REQUIRE(line[0].text == "Hello");
-        REQUIRE(line[0].style == TextStyle{});
-    }
-
-    SECTION("bold then plain")
-    {
-        const RichLine line = parse_inline_markup("<b>Hi</b> there");
-        REQUIRE(line.size() == 2);
-        REQUIRE(line[0] == span("Hi", TextStyle{.bold = true}));
-        REQUIRE(line[1] == span(" there"));
-    }
-
-    SECTION("nested bold italic")
-    {
-        const RichLine line = parse_inline_markup("<b>bold <i>and</i> more</b>");
-        REQUIRE(line.size() == 3);
-        REQUIRE(line[0] == span("bold ", TextStyle{.bold = true}));
-        REQUIRE(line[1] == span("and", TextStyle{.bold = true, .italic = true}));
-        REQUIRE(line[2] == span(" more", TextStyle{.bold = true}));
-    }
-
-    SECTION("size nested innermost wins")
-    {
-        const RichLine line = parse_inline_markup("<size=80>a<size=50>b</size>c</size>");
-        REQUIRE(line.size() == 3);
-        REQUIRE(line[0] == span("a", TextStyle{.size_pct = 80}));
-        REQUIRE(line[1] == span("b", TextStyle{.size_pct = 50}));
-        REQUIRE(line[2] == span("c", TextStyle{.size_pct = 80}));
-    }
-
-    SECTION("size clamped on parse")
-    {
-        const RichLine line = parse_inline_markup("<size=5>tiny</size>");
-        REQUIRE(line.size() == 1);
-        REQUIRE(line[0].style.size_pct == 10);
-    }
-
-    SECTION("chords stay plain text")
-    {
-        const RichLine line = parse_inline_markup("Hello [C] world");
-        REQUIRE(plain_text(line) == "Hello [C] world");
-        REQUIRE(line.size() == 1);
-    }
-
-    SECTION("bold around size")
-    {
-        const RichLine line = parse_inline_markup("<b><size=80>x</size></b>");
-        REQUIRE(line.size() == 1);
-        REQUIRE(line[0] == span("x", TextStyle{.bold = true, .size_pct = 80}));
-    }
-
-    SECTION("color run")
-    {
-        const RichLine line = parse_inline_markup("Hi <color=#888888>dim</color>");
-        REQUIRE(line.size() == 2);
-        REQUIRE(line[0] == span("Hi "));
-        REQUIRE(line[1] == span("dim", TextStyle{.color = "#888888"}));
-    }
-
-    SECTION("font run")
-    {
-        const RichLine line = parse_inline_markup("Hi <font=Times New Roman>serif</font>");
-        REQUIRE(line.size() == 2);
-        REQUIRE(line[0] == span("Hi "));
-        REQUIRE(line[1] == span("serif", TextStyle{.font_family = "Times New Roman"}));
-    }
-
-    SECTION("super run")
-    {
-        const RichLine line = parse_inline_markup("<super>3:16</super> For God");
-        REQUIRE(line.size() == 2);
-        REQUIRE(line[0] == span("3:16", TextStyle{.baseline_rise_pct = 40}));
-        REQUIRE(line[1] == span(" For God"));
-    }
-
-    SECTION("sup alias and nested size")
-    {
-        const RichLine line = parse_inline_markup("<size=50><sup>3:16</sup></size>");
-        REQUIRE(line.size() == 1);
-        REQUIRE(line[0] == span("3:16", TextStyle{.size_pct = 50, .baseline_rise_pct = 40}));
-    }
-
-    SECTION("explicit rise")
-    {
-        const RichLine line = parse_inline_markup("<rise=20>mid</rise>");
-        REQUIRE(line.size() == 1);
-        REQUIRE(line[0].style.baseline_rise_pct == 20);
+    const std::pair<const char*, RichLine> cases[] = {
+        {"Hello", {span("Hello")}},
+        {"<b>Hi</b> there", {span("Hi", {.bold = true}), span(" there")}},
+        {"<b>bold <i>and</i> more</b>",
+         {span("bold ", {.bold = true}), span("and", {.bold = true, .italic = true}),
+          span(" more", {.bold = true})}},
+        // The innermost size counts, and is held to its limits.
+        {"<size=80>a<size=50>b</size>c</size>",
+         {span("a", {.size_pct = 80}), span("b", {.size_pct = 50}), span("c", {.size_pct = 80})}},
+        {"<size=5>tiny</size>", {span("tiny", {.size_pct = 10})}},
+        {"<b><size=80>x</size></b>", {span("x", {.bold = true, .size_pct = 80})}},
+        // Chords stay plain text.
+        {"Hello [C] world", {span("Hello [C] world")}},
+        {"Hi <color=#888888>dim</color>", {span("Hi "), span("dim", {.color = "#888888"})}},
+        {"Hi <font=Times New Roman>serif</font>",
+         {span("Hi "), span("serif", {.font_family = "Times New Roman"})}},
+        {"<super>3:16</super> For God",
+         {span("3:16", {.baseline_rise_pct = 40}), span(" For God")}},
+        {"<size=50><sup>3:16</sup></size>",
+         {span("3:16", {.size_pct = 50, .baseline_rise_pct = 40})}},
+        {"<rise=20>mid</rise>", {span("mid", {.baseline_rise_pct = 20})}},
+    };
+    for (const auto& [markup, line] : cases) {
+        CAPTURE(markup);
+        CHECK(parse_inline_markup(markup) == line);
     }
 }
 
@@ -308,9 +283,7 @@ TEST_CASE("format_inline_markup round-trips through parse", "[model][rich_text]"
         CAPTURE(sample);
         const RichLine once = parse_inline_markup(sample);
         const std::string formatted = format_inline_markup(once);
-        const RichLine again = parse_inline_markup(formatted);
-        REQUIRE(again == once);
-        REQUIRE(plain_text(again) == plain_text(once));
+        REQUIRE(parse_inline_markup(formatted) == once);
     }
 }
 
@@ -345,7 +318,9 @@ TEST_CASE("strip_markup_tags removes tags and decodes entities", "[model][rich_t
 
 TEST_CASE("reconcile_rich_line keeps untouched runs", "[model][rich_text]")
 {
-    const RichLine line{span("A "), span("Mighty", TextStyle{.bold = true}), span(" Fortress")};
+    const TextStyle bold{.bold = true};
+    const TextStyle italic{.italic = true};
+    const RichLine line{span("A "), span("Mighty", bold), span(" Fortress")};
 
     SECTION("unchanged text is returned as-is")
     {
@@ -354,130 +329,89 @@ TEST_CASE("reconcile_rich_line keeps untouched runs", "[model][rich_text]")
 
     SECTION("a character typed inside a run inherits that run")
     {
-        const RichLine out = reconcile_rich_line(line, "A Migxhty Fortress");
-        REQUIRE(plain_text(out) == "A Migxhty Fortress");
-        REQUIRE(out.size() == 3);
-        REQUIRE(out[0].text == "A ");
-        REQUIRE_FALSE(out[0].style.bold);
-        REQUIRE(out[1].text == "Migxhty");
-        REQUIRE(out[1].style.bold);
-        REQUIRE(out[2].text == " Fortress");
-        REQUIRE_FALSE(out[2].style.bold);
+        REQUIRE(reconcile_rich_line(line, "A Migxhty Fortress")
+                == RichLine{span("A "), span("Migxhty", bold), span(" Fortress")});
     }
 
     SECTION("typing over a selection takes the first replaced run's style")
     {
-        const RichLine out = reconcile_rich_line(line, "A Big Fortress");
-        REQUIRE(plain_text(out) == "A Big Fortress");
-        REQUIRE(out.size() == 3);
-        REQUIRE(out[1].text == "Big");
-        REQUIRE(out[1].style.bold);
+        REQUIRE(reconcile_rich_line(line, "A Big Fortress")
+                == RichLine{span("A "), span("Big", bold), span(" Fortress")});
     }
 
     SECTION("appending inherits the trailing run")
     {
-        const RichLine out = reconcile_rich_line(RichLine{span("Hymn", TextStyle{.italic = true})},
-                                                  "Hymn #506");
-        REQUIRE(out.size() == 1);
-        REQUIRE(out[0].text == "Hymn #506");
-        REQUIRE(out[0].style.italic);
+        REQUIRE(reconcile_rich_line({span("Hymn", italic)}, "Hymn #506")
+                == RichLine{span("Hymn #506", italic)});
     }
 
     SECTION("deleting a whole run drops it and fuses the neighbours")
     {
-        const RichLine out = reconcile_rich_line(line, "A  Fortress");
-        REQUIRE(plain_text(out) == "A  Fortress");
-        REQUIRE(out.size() == 1);
-        REQUIRE_FALSE(out[0].style.bold);
+        REQUIRE(reconcile_rich_line(line, "A  Fortress") == RichLine{span("A  Fortress")});
     }
 
     SECTION("clearing the line keeps one run carrying its style")
     {
-        const RichLine out = reconcile_rich_line(RichLine{span("x", TextStyle{.bold = true})}, "");
-        REQUIRE(out.size() == 1);
-        REQUIRE(out[0].text.empty());
-        REQUIRE(out[0].style.bold);
+        REQUIRE(reconcile_rich_line({span("x", bold)}, "") == RichLine{span("", bold)});
     }
 
     SECTION("multi-byte text is never cut mid-character")
     {
-        const RichLine out =
-            reconcile_rich_line(RichLine{span("Grüße", TextStyle{.bold = true})}, "Grüsse");
-        REQUIRE(plain_text(out) == "Grüsse");
-        for (const TextSpan& sp : out) {
-            REQUIRE(sp.style.bold);
-        }
+        REQUIRE(reconcile_rich_line({span("Grüße", bold)}, "Grüsse") == RichLine{span("Grüsse", bold)});
+        // ö and ß begin with the same byte, which is not kept as common.
+        REQUIRE(reconcile_rich_line({span("ü"), span("ß", bold)}, "üöß")
+                == RichLine{span("üö"), span("ß", bold)});
     }
 }
 
 TEST_CASE("reconcile_rich_lines pairs lines from both ends", "[model][rich_text]")
 {
-    const std::vector<RichLine> lines{
-        RichLine{span("A Mighty Fortress", TextStyle{.bold = true})},
-        RichLine{span("Hymn #506")},
-    };
+    using Lines = std::vector<RichLine>;
+    const TextStyle bold{.bold = true};
+    const RichLine title{span("A Mighty Fortress", bold)};
+    const RichLine hymn{span("Hymn #506")};
+    const Lines lines{title, hymn};
 
     SECTION("unchanged text keeps both lines")
     {
-        const auto out = reconcile_rich_lines(lines, "A Mighty Fortress\nHymn #506");
-        REQUIRE(out == lines);
+        REQUIRE(reconcile_rich_lines(lines, "A Mighty Fortress\nHymn #506") == lines);
     }
 
     SECTION("inserting a line does not slide styling down")
     {
-        const auto out = reconcile_rich_lines(lines, "A Mighty Fortress\nEin feste Burg\nHymn #506");
-        REQUIRE(out.size() == 3);
-        REQUIRE(plain_text(out[0]) == "A Mighty Fortress");
-        REQUIRE(out[0][0].style.bold);
-        REQUIRE(plain_text(out[1]) == "Ein feste Burg");
-        REQUIRE(plain_text(out[2]) == "Hymn #506");
-        REQUIRE_FALSE(out[2][0].style.bold);
+        REQUIRE(reconcile_rich_lines(lines, "A Mighty Fortress\nEin feste Burg\nHymn #506")
+                == Lines{title, {span("Ein feste Burg", bold)}, hymn});
     }
 
     SECTION("deleting a line does not slide styling up")
     {
-        std::vector<RichLine> three = lines;
-        three.insert(three.begin() + 1, RichLine{span("Ein feste Burg")});
-        const auto out = reconcile_rich_lines(three, "A Mighty Fortress\nHymn #506");
-        REQUIRE(out.size() == 2);
-        REQUIRE(out[0][0].style.bold);
-        REQUIRE_FALSE(out[1][0].style.bold);
+        REQUIRE(reconcile_rich_lines({title, {span("Ein feste Burg")}, hymn},
+                                     "A Mighty Fortress\nHymn #506")
+                == lines);
     }
 
     SECTION("splitting a line keeps each half's styling")
     {
-        const std::vector<RichLine> one{
-            RichLine{span("A Mighty ", TextStyle{.bold = true}), span("Fortress")}};
-        const auto out = reconcile_rich_lines(one, "A Mighty \nFortress");
-        REQUIRE(out.size() == 2);
-        REQUIRE(plain_text(out[0]) == "A Mighty ");
-        REQUIRE(out[0][0].style.bold);
-        REQUIRE(plain_text(out[1]) == "Fortress");
-        REQUIRE_FALSE(out[1][0].style.bold);
+        REQUIRE(reconcile_rich_lines({{span("A Mighty ", bold), span("Fortress")}},
+                                     "A Mighty \nFortress")
+                == Lines{{span("A Mighty ", bold)}, {span("Fortress")}});
     }
 
     SECTION("a new blank line inherits the line it grew out of")
     {
-        const auto out = reconcile_rich_lines(lines, "A Mighty Fortress\n\nHymn #506");
-        REQUIRE(out.size() == 3);
-        REQUIRE(plain_text(out[1]).empty());
-        REQUIRE(out[1][0].style.bold);
+        REQUIRE(reconcile_rich_lines(lines, "A Mighty Fortress\n\nHymn #506")
+                == Lines{title, {span("", bold)}, hymn});
     }
 
     SECTION("empty text yields one empty line")
     {
-        const auto out = reconcile_rich_lines(lines, "");
-        REQUIRE(out.size() == 1);
-        REQUIRE(out[0].size() == 1);
-        REQUIRE(out[0][0].text.empty());
+        REQUIRE(reconcile_rich_lines(lines, "") == Lines{{span("", bold)}});
     }
 
     SECTION("no previous lines yields plain lines")
     {
-        const auto out = reconcile_rich_lines({}, "one\ntwo");
-        REQUIRE(out.size() == 2);
-        REQUIRE(plain_text(out[0]) == "one");
-        REQUIRE(plain_text(out[1]) == "two");
+        REQUIRE(reconcile_rich_lines({}, "one\n\ntwo") == Lines{{span("one")}, {span("")}, {span("two")}});
+        REQUIRE(reconcile_rich_lines({}, "") == Lines{{span("")}});
     }
 }
 
