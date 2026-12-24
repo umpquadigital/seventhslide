@@ -47,7 +47,7 @@ with `FetchContent`, so network access is needed.
 
 ```bash
 sudo dnf install cmake ninja-build gcc-c++ \
-  qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel \
+  qt6-qtbase-devel qt6-qtdeclarative-devel \
   qt6-qthttpserver-devel qt6-qtwebsockets-devel qt6-qtsvg-devel \
   mpv-devel ffmpeg-free-devel liberation-sans-fonts \
   pipewire-devel openssl-devel qt6-qtwebengine-devel \
@@ -72,7 +72,7 @@ sudo apt-get install cmake ninja-build g++ pkg-config \
 
 python3 -m venv /tmp/aqtenv && /tmp/aqtenv/bin/pip install aqtinstall
 /tmp/aqtenv/bin/aqt install-qt linux desktop 6.8.3 linux_gcc_64 \
-  -m qthttpserver qtwebsockets qtshadertools \
+  -m qthttpserver qtwebsockets \
      qtwebengine qtwebchannel qtpositioning -O "$HOME/Qt"
 ```
 
@@ -88,7 +88,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 ```bash
 sudo apt-get install cmake ninja-build g++ pkg-config \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-httpserver-dev \
-  qt6-websockets-dev qt6-svg-dev qt6-shadertools-dev qt6-webengine-dev \
+  qt6-websockets-dev qt6-svg-dev qt6-webengine-dev \
   qt6-webchannel-dev qt6-positioning-dev \
   qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \

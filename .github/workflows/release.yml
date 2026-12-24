@@ -163,7 +163,7 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates git file dpkg-dev \
             cmake ninja-build g++ pkg-config \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-httpserver-dev \
-            qt6-websockets-dev qt6-svg-dev qt6-shadertools-dev qt6-webengine-dev \
+            qt6-websockets-dev qt6-svg-dev qt6-webengine-dev \
             qt6-webchannel-dev qt6-positioning-dev \
             qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
@@ -243,7 +243,7 @@ jobs:
       - name: Install the dependencies
         run: |
           dnf install -y git rpm-build cmake ninja-build gcc-c++ \
-            qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel \
+            qt6-qtbase-devel qt6-qtdeclarative-devel \
             qt6-qthttpserver-devel qt6-qtwebsockets-devel qt6-qtsvg-devel \
             mpv-devel ffmpeg-free-devel liberation-sans-fonts \
             pipewire-devel openssl-devel qt6-qtwebengine-devel \
@@ -342,7 +342,7 @@ jobs:
           pacboy: >-
             gcc:p cmake:p ninja:p pkgconf:p
             qt6-base:p qt6-declarative:p qt6-httpserver:p qt6-websockets:p
-            qt6-svg:p qt6-shadertools:p qt6-tools:p
+            qt6-svg:p qt6-tools:p
             mpv:p ffmpeg:p openssl:p
 
       - name: Configure
