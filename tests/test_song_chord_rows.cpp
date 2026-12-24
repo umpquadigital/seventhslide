@@ -359,21 +359,12 @@ TEST_CASE("Follow lines past a theme chip count a chord line's rows",
             seventhslide::model::ThemeEntry{"t-a", "A", look},
             seventhslide::model::ThemeEntry{"t-b", "B", look},
         };
-        const nlohmann::json pack = {
-            {"active", "a1"},
-            {"arrangements",
-             nlohmann::json::array(
-                 {nlohmann::json{{"id", "a1"},
-                                 {"name", "Default"},
-                                 {"order", "TH1 v1 TH2 v2"},
-                                 {"chips",
-                                  {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}}}}}}},
-                                   {"TH2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
         auto in = seventhslide::test::song_input(
             "---[Verse:1]---\n[G]One\n"
             "---[Verse:2]---\n[G]Amazing [D]grace how [C]sweet\n",
             "TH1 v1 TH2 v2", {oc});
-        in.song.theme_map = pack;
+        in.song.theme_map = seventhslide::test::chip_pack(
+            "TH1 v1 TH2 v2", {{"TH1", {{"theme", "t-a"}}}, {"TH2", {{"theme", "t-b"}}}});
         in.song.title = "Test";
         ApproxTextMeasurer measurer;
         const auto built = seventhslide::build::build_slides(in, measurer);

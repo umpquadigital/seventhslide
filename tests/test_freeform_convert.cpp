@@ -227,16 +227,8 @@ TEST_CASE("document_from_build gives each slide the background its theme chip pi
         "v1 TH1 v2 TH2 v3", {oc});
     in.song.title = "Chips";
     // The run before the first chip inherits the output's default.
-    in.song.theme_map = {
-        {"active", "a1"},
-        {"arrangements",
-         nlohmann::json::array(
-             {{{"id", "a1"},
-               {"name", "Default"},
-               {"order", "v1 TH1 v2 TH2 v3"},
-               {"chips",
-                {{"TH1", {{"out-main", {{"song", {{"bg", "dusk"}}}}}}},
-                 {"TH2", {{"out-main", {{"song", {{"bg", "dawn"}}}}}}}}}}})}};
+    in.song.theme_map =
+        th::chip_pack("v1 TH1 v2 TH2 v3", {{"TH1", {{"bg", "dusk"}}}, {"TH2", {{"bg", "dawn"}}}});
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
