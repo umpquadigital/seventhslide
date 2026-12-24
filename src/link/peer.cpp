@@ -13,6 +13,7 @@
 #include "peer_internal.hpp"
 
 #include "seventhslide/json/parse.hpp"
+#include "seventhslide/json/read.hpp"
 
 #include <QSslError>
 
@@ -561,8 +562,7 @@ const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
 
 void Peer::take_pause(const json& message)
 {
-    const auto paused = message.find("paused");
-    const bool now = paused != message.end() && paused->is_boolean() && paused->get<bool>();
+    const bool now = seventhslide::json::bool_or(message, "paused", false);
     const bool was = halted();
     const bool went_on = std::exchange(their_pause_, now) && !now;
     if (went_on) {

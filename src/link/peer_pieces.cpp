@@ -6,6 +6,8 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/json/read.hpp"
+
 #include <memory>
 #include <utility>
 
@@ -112,8 +114,7 @@ void Peer::take_media_announced(const SyncedLibrary& lib, const json& m)
     in->library = lib.uid;
     in->path = media_path_of(m);
     in->offset = in->kind == Incoming::Kind::Media ? number_of(m, "offset") : 0;
-    const auto last = m.find("last");
-    in->last = last != m.end() && last->is_boolean() && last->get<bool>();
+    in->last = seventhslide::json::bool_or(m, "last", false);
     // Only a file asked for: its hashes once, then its bytes from where
     // what came ends. Anything else is let go by.
     in->accept = state_[lib.uid].requested.contains(item("media", in->path))
