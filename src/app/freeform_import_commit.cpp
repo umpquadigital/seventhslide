@@ -64,21 +64,6 @@ using nlohmann::json;
     return util::to_lower(fs::path(std::string(name)).extension().string());
 }
 
-/// ``yyyy-MM-ddTHH:mm:ss``, as a service's date is kept.
-[[nodiscard]] bool looks_like_service_date(std::string_view s) noexcept
-{
-    constexpr std::string_view shape = "dddd-dd-ddTdd:dd:dd";
-    if (s.size() != shape.size()) {
-        return false;
-    }
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        if (shape[i] == 'd' ? (s[i] < '0' || s[i] > '9') : s[i] != shape[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
 using Extracted = FreeformImportController::Extracted;
 using Need = FreeformImportController::Need;
 using Got = FreeformImportController::Got;
@@ -636,7 +621,7 @@ private:
             services_.set_service_tags(service_id_, r.tags);
         }
         // A date as services keep them; any other is left off.
-        if (looks_like_service_date(r.service_at)) {
+        if (db::service_date(r.service_at).isValid()) {
             services_.set_service_at(service_id_, r.service_at);
         }
         if (!plan_.audio_fades.empty()) {
