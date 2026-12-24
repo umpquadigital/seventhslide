@@ -188,9 +188,9 @@ public:
     /// How long between tries of an input that cannot be read.
     static constexpr int k_retry_ms = 2000;
 
-    /// The sound goes to ``sound`` when given (one that outlives this input,
-    /// so a stack's strip can keep it across inputs), else to its own.
-    FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource* sound = nullptr);
+    /// The sound goes to ``sound``, which must outlive this input: a reader
+    /// let go of does not touch it again.
+    FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource& sound);
     ~FfmpegLiveInput();
     FfmpegLiveInput(const FfmpegLiveInput&) = delete;
     FfmpegLiveInput& operator=(const FfmpegLiveInput&) = delete;
@@ -203,7 +203,6 @@ public:
     /// The device named by ``Spec::device`` was not found the last time it
     /// was looked for (and has no picture, size or rate meanwhile).
     [[nodiscard]] bool device_missing() const;
-    [[nodiscard]] audio::StreamSource& sound() noexcept;
 
     /// How long stopping waits for the reader before it lets it go. An
     /// input can block in FFmpeg minding no interrupt (avfoundation waits

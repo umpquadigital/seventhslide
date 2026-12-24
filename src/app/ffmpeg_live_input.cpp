@@ -497,10 +497,10 @@ std::vector<CaptureDevice> capture_devices_recent()
 }
 
 struct FfmpegLiveInput::State {
-    State(Spec spec, FrameReady on_frame, audio::StreamSource* sound)
+    State(Spec spec, FrameReady on_frame, audio::StreamSource& sound)
         : spec_(std::move(spec))
         , on_frame_(std::move(on_frame))
-        , sink_(sound != nullptr ? sound : &own_sound_)
+        , sink_(sound)
     {
     }
 
@@ -532,8 +532,7 @@ struct FfmpegLiveInput::State {
 
     Spec spec_;
     FrameReady on_frame_;
-    audio::StreamSource own_sound_;
-    audio::StreamSource* sink_ = &own_sound_;
+    audio::StreamSource& sink_;
     mutable std::mutex mu_;
     QImage frame_;
     Stats stats_;
@@ -548,7 +547,7 @@ struct FfmpegLiveInput::State {
     std::condition_variable done_wake_;
 };
 
-FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource* sound)
+FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource& sound)
     : state_(std::make_shared<State>(std::move(spec), std::move(on_frame), sound))
 {
     register_devices();
@@ -591,11 +590,6 @@ FfmpegLiveInput::~FfmpegLiveInput()
         // if the device ever answers.
         thread_.detach();
     }
-}
-
-audio::StreamSource& FfmpegLiveInput::sound() noexcept
-{
-    return *state_->sink_;
 }
 
 QImage FfmpegLiveInput::frame() const
@@ -760,7 +754,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     std::vector<float> samples;
     std::vector<float> stereo;
     bool mono = false;
-    if (!unless_stopped([this] { sink_->reset(); })) {
+    if (!unless_stopped([this] { sink_.reset(); })) {
         return;
     }
 
@@ -892,7 +886,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         }
                         heard = stereo.data();
                     }
-                    (void)unless_stopped([&] { sink_->push(heard, frames, audio::k_sample_rate); });
+                    (void)unless_stopped([&] { sink_.push(heard, frames, audio::k_sample_rate); });
                 }
             }
         }
