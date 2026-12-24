@@ -17,6 +17,7 @@
 #include "freeform_thumb_cache.hpp"
 #include "freeform_thumb_provider.hpp"
 #include "function_image_provider.hpp"
+#include "image_lru_cache.hpp"
 #include "media_thumb_cache.hpp"
 #include "media_thumb_provider.hpp"
 #include "open_library.hpp"
@@ -965,6 +966,19 @@ TEST_CASE("An image provider paints its placeholder where nothing is drawn", "[a
         QSize size;
         CHECK(provider.requestImage(QStringLiteral("1"), &size, QSize(8, 4)).isNull());
     }
+}
+
+TEST_CASE("The image cache lets the picture longest unused go for a new one", "[app][thumbs]")
+{
+    ImageLruCache cache(2);
+    const QImage picture(4, 4, QImage::Format_RGB32);
+    cache.put(QStringLiteral("a"), picture);
+    cache.put(QStringLiteral("b"), picture);
+    CHECK_FALSE(cache.get(QStringLiteral("a")).isNull());  // a hit is a use
+    cache.put(QStringLiteral("c"), picture);
+    CHECK(cache.get(QStringLiteral("b")).isNull());
+    CHECK_FALSE(cache.get(QStringLiteral("a")).isNull());
+    CHECK_FALSE(cache.get(QStringLiteral("c")).isNull());
 }
 
 TEST_CASE("A picture cached at many sizes is keyed by its size", "[app][thumbs]")
