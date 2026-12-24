@@ -3,6 +3,7 @@
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/music/chord.hpp"
+#include "seventhslide/music/note.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/song_sections.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
@@ -16,9 +17,6 @@
 namespace seventhslide::build {
 
 namespace {
-
-constexpr std::string_view k_sharp = "♯";
-constexpr std::string_view k_flat = "♭";
 
 /// ``text`` with every ``from`` written as ``to``.
 [[nodiscard]] std::string replaced(std::string_view text, std::string_view from, std::string_view to)
@@ -41,8 +39,8 @@ constexpr std::string_view k_flat = "♭";
 /// or ``♭``); 0 for none.
 [[nodiscard]] std::size_t accidental_length(std::string_view text) noexcept
 {
-    if (text.starts_with(k_sharp) || text.starts_with(k_flat)) {
-        return k_sharp.size();
+    if (text.starts_with(music::k_sharp_sign) || text.starts_with(music::k_flat_sign)) {
+        return music::k_sharp_sign.size();
     }
     if (!text.empty() && (text.front() == '#' || text.front() == 'b')) {
         return 1;
@@ -141,7 +139,7 @@ constexpr std::string_view k_flat = "♭";
 /// it: ``#`` and ``b`` for ♯ and ♭.
 [[nodiscard]] std::string printed_spelling(std::string_view text)
 {
-    return replaced(replaced(text, k_sharp, "#"), k_flat, "b");
+    return replaced(replaced(text, music::k_sharp_sign, "#"), music::k_flat_sign, "b");
 }
 
 /// The lines of a section's ``body`` as the sheet prints them: slide breaks

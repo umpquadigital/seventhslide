@@ -23,60 +23,30 @@
 namespace seventhslide::build {
 namespace {
 
-[[nodiscard]] std::string image_fill_url(std::string_view stored)
-{
-    stored = util::trim_view(stored);
-    if (stored.empty()) {
-        return {};
-    }
-    if (stored.starts_with("/static/")) {
-        return std::string(stored);
-    }
-    const auto url = model::static_media_url(model::k_images_subdir, stored);
-    return url.value_or(std::string{});
-}
-
-/// A slide's video background as a ``/static/...`` URL: a library video by
-/// name, or a URL already.
-[[nodiscard]] std::string video_fill_url(std::string_view stored)
-{
-    if (stored.starts_with("/static/")) {
-        return std::string(stored);
-    }
-    const auto url = model::static_media_url(model::k_videos_subdir, stored);
-    return url.value_or(std::string{});
-}
-
 [[nodiscard]] std::optional<layout::BackgroundFill> override_from_slide_background(
     const freeform::SlideBackground& bg)
 {
     using freeform::SlideBackgroundKind;
+    layout::BackgroundFill out;
     switch (bg.kind) {
-    case SlideBackgroundKind::None: {
+    case SlideBackgroundKind::None:
         // Nothing of the background theme's: the slide paints no background,
         // and the stacks behind it show.
-        layout::BackgroundFill out;
         out.type = layout::BackgroundType::Transparent;
         return out;
-    }
-    case SlideBackgroundKind::Color: {
-        layout::BackgroundFill out;
+    case SlideBackgroundKind::Color:
         out.type = layout::BackgroundType::Color;
         out.color = bg.color.empty() ? std::string(layout::k_default_fill_color) : bg.color;
         return out;
-    }
-    case SlideBackgroundKind::Image: {
-        layout::BackgroundFill out;
+    case SlideBackgroundKind::Image:
         out.type = layout::BackgroundType::Image;
-        out.image = image_fill_url(bg.image);
+        out.image =
+            model::media_ref_url(model::k_images_subdir, util::trim_view(bg.image)).value_or("");
         return out;
-    }
-    case SlideBackgroundKind::Video: {
-        layout::BackgroundFill out;
+    case SlideBackgroundKind::Video:
         out.type = layout::BackgroundType::Video;
-        out.video = video_fill_url(bg.video);
+        out.video = model::media_ref_url(model::k_videos_subdir, bg.video).value_or("");
         return out;
-    }
     }
     return std::nullopt;
 }
@@ -654,14 +624,6 @@ void build_bible(SlideBuildResult& result,
     }
 }
 
-[[nodiscard]] const freeform::CompiledDeck* find_compiled_deck(
-    const freeform::CompiledPlayback& compiled,
-    std::string_view output_id)
-{
-    return util::find_by(compiled.decks, output_id, &freeform::CompiledDeck::output_id);
-}
-
-
 void apply_compiled_playback(SlideBuildResult& result,
                              const SlideBuildInput& input,
                              const std::vector<model::OutputConfig>& outputs,
@@ -686,7 +648,8 @@ void apply_compiled_playback(SlideBuildResult& result,
     const int total_lines = result.player.total_lines;
     for (const auto& base : outputs) {
         OutputRuntime rt = make_runtime_shell(working_output(base, sel));
-        const auto* deck = find_compiled_deck(compiled, rt.output_id);
+        const auto* deck =
+            util::find_by(compiled.decks, rt.output_id, &freeform::CompiledDeck::output_id);
         if (deck == nullptr) {
             set_empty_slides(rt, total_lines);
             result.outputs.push_back(std::move(rt));

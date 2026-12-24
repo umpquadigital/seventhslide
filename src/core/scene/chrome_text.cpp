@@ -244,6 +244,18 @@ std::map<std::string, std::string> copyright_token_values(const model::Song& son
 
 namespace {
 
+[[nodiscard]] std::string format_bible_verses_token(const model::BiblePassage& passage)
+{
+    if (passage.verse_start <= 0) {
+        return {};
+    }
+    if (passage.verse_end > passage.verse_start) {
+        return std::to_string(passage.verse_start) + "-"
+            + std::to_string(passage.verse_end);
+    }
+    return std::to_string(passage.verse_start);
+}
+
 [[nodiscard]] std::string format_bible_reference_citation(const model::BiblePassage& passage)
 {
     if (!passage.ref.empty()) {
@@ -258,26 +270,10 @@ namespace {
         ref += std::to_string(passage.chapter);
         if (passage.verse_start > 0) {
             ref.push_back(':');
-            ref += std::to_string(passage.verse_start);
-            if (passage.verse_end > passage.verse_start) {
-                ref.push_back('-');
-                ref += std::to_string(passage.verse_end);
-            }
+            ref += format_bible_verses_token(passage);
         }
     }
     return ref;
-}
-
-[[nodiscard]] std::string format_bible_verses_token(const model::BiblePassage& passage)
-{
-    if (passage.verse_start <= 0) {
-        return {};
-    }
-    if (passage.verse_end > passage.verse_start) {
-        return std::to_string(passage.verse_start) + "-"
-            + std::to_string(passage.verse_end);
-    }
-    return std::to_string(passage.verse_start);
 }
 
 }  // namespace
