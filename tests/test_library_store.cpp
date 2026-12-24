@@ -328,8 +328,7 @@ TEST_CASE("What a connection stores is in the library's view before the computer
         heard.emplace_back(std::ranges::find(on_disk, "laptop") != on_disk.end(),
                            files->view()->members.entries().contains("laptop"));
     });
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     REQUIRE(church.list().find("laptop") != nullptr);
     REQUIRE(std::ranges::any_of(heard, [](const auto& h) { return h.first; }));
@@ -423,8 +422,7 @@ TEST_CASE("An entry put for a connection closed meanwhile is told all the same",
     const int holding = church.faults->add(
         {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
     Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
     CHECK(church.link.busy());
     REQUIRE(church.link.peers().size() == 1);
@@ -449,8 +447,7 @@ TEST_CASE("An entry being put as this computer pauses stays fetched by none othe
     const int holding = church.faults->add(
         {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
     Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
     church.link.set_paused(true);
     // Let go of by the connection, it is still in hand: no other asks for it.
@@ -470,8 +467,7 @@ TEST_CASE("Once a library is shared, what moves between two computers touches it
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     REQUIRE(laptop.list().find("laptop") != nullptr);
     // A change file of the church's engine, written before the count.

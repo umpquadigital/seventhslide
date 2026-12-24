@@ -252,26 +252,11 @@ std::string big_video(std::size_t size)
     return video;
 }
 
-/// ``put_online``, with ``video`` as the library's video.
-MemberLog::Founded put_online_with(Computer& church, const std::string& video)
-{
-    seventhslide::test::fill_library(church.db);
-    church.put_file("images/ab12.png", "lilies");
-    church.put_file("videos/cd34.mp4", video);
-    church.put_file("audio/ef56.mp3", "prelude");
-    church.share(seventhslide::db::library_uid(church.db));
-    auto founded = church.members().found(k_passphrase, k_quick);
-    church.engine.share_everything();
-    REQUIRE(church.sync().changes_sent > 0);
-    return founded;
-}
-
 /// ``server`` invited to ``church``'s library as a viewer given the locked
 /// admin key, saying where it is, and holding all of it.
 void pair_server(Computer& church, Computer& server, const MemberLog::Founded& founded)
 {
-    const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin);
-    join_through(server, church.uid, code, church.key(), church.port());
+    join_library(server, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &server}));
     church.members().set_key_holder("server", true, founded.admin);
     church.changed();
@@ -292,8 +277,7 @@ TEST_CASE("A computer joining is told the library's size by the computers it joi
     const auto founded = put_online(church);
     CHECK(laptop.link.library_size(church.uid) == 0);
     church.size = 5000;
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(seventhslide::test::wait_until([&] { return laptop.link.library_size(church.uid) == 5000; }));
     // The church says nothing of the laptop's size, which has none to say.
     CHECK(church.link.library_size(church.uid) == 0);
@@ -308,8 +292,7 @@ TEST_CASE("A computer joins a library over the link, and the two stay in step", 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     INFO("church closed: " << why(church) << "; laptop closed: " << why(laptop));
     REQUIRE(church.link.peers().size() == 1);
@@ -362,8 +345,7 @@ TEST_CASE("A computer says what it has applied, and old files let go of are not 
                          }
                      });
     const auto founded = put_online(church);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -399,8 +381,7 @@ TEST_CASE("A computer says what it has applied, and old files let go of are not 
     church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
     REQUIRE(church.sync().changes_sent == 1);
     Computer office{"office", "Office"};
-    join_through(office, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(office, church, founded);
     REQUIRE(settle({&church, &office}));
     CHECK(office.store.sequences(Numbered::Changes, "church") == church.store.sequences(Numbered::Changes, "church"));
     office.engine.join(church.uid);
@@ -414,8 +395,7 @@ TEST_CASE("A computer connected lacks an edit made here until it says it has it,
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -486,8 +466,7 @@ TEST_CASE("A computer on the list under two machine ids is a member under either
     const auto founded = put_online(church);
     const auto made_first = church.members().invite(Role::Editor, k_expires, founded.admin);
     Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &laptop}));
     // It joins again under another id, as an editor, by an invite that had
     // not seen it join: both stay.
@@ -631,11 +610,10 @@ TEST_CASE("A transfer cut off mid-video resumes where it stopped", "[link]")
     Computer laptop{"laptop", "Laptop"};
     // Three pieces, the last one short.
     const auto video = big_video(2 * k_media_piece_bytes + 1024 * 1024);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
 
     // The laptop's connection drops once the first piece of the video is in.
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     std::vector<std::int64_t> progress;
     std::map<std::string, seventhslide::link::Arriving> arriving;
     REQUIRE(laptop.link.peers().size() == 1);
@@ -710,8 +688,7 @@ TEST_CASE("A library is all here once nothing of it is still to come, a file no 
     std::filesystem::remove(church.media / "audio/ef56.mp3");
 
     // Before anyone has said what they have, nothing is known to be all here.
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     CHECK_FALSE(laptop.link.has_all_of(church.uid));
 
     // While the change file waits for its video, it is not.
@@ -784,8 +761,7 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
     SECTION("a removed computer, until it joins again by an invite it holds")
     {
         Computer laptop{"laptop", "Laptop"};
-        const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-        join_through(laptop, church.uid, code, church.key(), church.port());
+        join_library(laptop, church, founded);
         REQUIRE(settle({&church, &laptop}));
         REQUIRE(laptop.link.peers().size() == 1);
         const auto made_before = church.members().invite(Role::Editor, k_expires, founded.admin);
@@ -822,8 +798,7 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
     SECTION("a computer that left, joining again by any invite")
     {
         Computer laptop{"laptop", "Laptop"};
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(laptop, church, founded);
         REQUIRE(settle({&church, &laptop}));
         const auto made_before = church.members().invite(Role::Editor, k_expires, founded.admin);
         laptop.members().leave();
@@ -843,8 +818,7 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
     SECTION("a member joining again under a new machine id")
     {
         Computer laptop{"laptop", "Laptop"};
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(laptop, church, founded);
         REQUIRE(settle({&church, &laptop}));
         laptop.link.peers().front()->close("the day ends");
         REQUIRE(settle({&church, &laptop}));
@@ -857,8 +831,7 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
     SECTION("a viewer")
     {
         Computer pew{"pew", "Pew tablet"};
-        const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin);
-        join_through(pew, church.uid, code, church.key(), church.port());
+        join_library(pew, church, founded, Role::Viewer);
         REQUIRE(settle({&church, &pew}));
         CHECK(pew.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1});
         CHECK(pew.file("images/ab12.png") == "lilies");
@@ -948,8 +921,7 @@ TEST_CASE("Nothing a computer on the network sends brings a SeventhSlide down", 
     }
     // The church is still there, and still syncs.
     Computer laptop{"laptop", "Laptop"};
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     CHECK(laptop.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1});
 }
@@ -1610,8 +1582,7 @@ TEST_CASE("Two computers sending each other much at once both go on reading", "[
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -1667,10 +1638,8 @@ TEST_CASE("A viewer given the admin key gets it, and one told to stop is sent no
     Computer bridge{"bridge", "Bridge"};
     Computer stage{"stage", "Stage display"};
     const auto founded = put_online(church);
-    join_through(bridge, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
-                 church.port());
-    join_through(stage, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(bridge, church, founded, Role::Viewer);
+    join_library(stage, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &bridge, &stage}));
     CHECK(bridge.store.admin_keys().empty());
 
@@ -1699,8 +1668,7 @@ TEST_CASE("A signage machine gets every member list entry, from any member, and 
     Computer laptop{"laptop", "Laptop"};
     Computer sign{"sign", "Lobby screen"};
     const auto founded = put_online(church);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     // What the others hold beside the list: a message, a snapshot.
     (void)seventhslide::sync::LogBook(church.store, church.me, church.uid).post_message("Welcome");
@@ -1708,8 +1676,7 @@ TEST_CASE("A signage machine gets every member list entry, from any member, and 
     church.changed();
     REQUIRE(settle({&church, &laptop}));
 
-    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(sign, church, founded, Role::Signage);
     REQUIRE(settle({&church, &laptop, &sign}));
     INFO(why(sign) << " / " << why(church));
     REQUIRE(church.list().find("sign") != nullptr);
@@ -1748,10 +1715,8 @@ TEST_CASE("A signage machine is told of its updates by an editor of its library 
     Computer lounge{"lounge", "Lounge"};
     Computer sign{"sign", "Lobby screen"};
     const auto founded = put_online(church);
-    join_through(lounge, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
-                 church.port());
-    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(lounge, church, founded, Role::Viewer);
+    join_library(sign, church, founded, Role::Signage);
     REQUIRE(settle({&church, &lounge, &sign}));
     lounge.link.connect_to("127.0.0.1", sign.port(), sign.key());
     REQUIRE(settle({&church, &lounge, &sign}));
@@ -1860,8 +1825,7 @@ TEST_CASE("Two signage machines never connect", "[link][signage]")
     Computer hall{"hall", "Hall screen"};
     const auto founded = put_online(church);
     for (auto* sign : {&lobby, &hall}) {
-        join_through(*sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(*sign, church, founded, Role::Signage);
         REQUIRE(settle({&church, &lobby, &hall}));
     }
     REQUIRE(lobby.list().find("hall") != nullptr);
@@ -2009,8 +1973,7 @@ TEST_CASE("A file stored out of turn leaves no gap behind", "[link]")
     for (const auto& path : {"images/ab12.png", "videos/cd34.mp4", "audio/ef56.mp3"}) {
         laptop.put_file(path, church.file(path));
     }
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     CHECK(laptop.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1, 2, 3});
     laptop.engine.join(church.uid);
@@ -2023,8 +1986,7 @@ TEST_CASE("A library taken offline while a computer is connected", "[link]")
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -2079,8 +2041,7 @@ TEST_CASE("A large library's change files and snapshot parts pass in pieces", "[
         CHECK(uid == church.uid);
         ++coming;
     });
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     CHECK(laptop.refused.empty());
@@ -2119,8 +2080,7 @@ TEST_CASE("The largest record passes, in a change file and a snapshot part of it
     CHECK(largest(files) <= k_largest_store_file);
     CHECK(largest(parts) <= k_largest_store_file);
 
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}, seventhslide::test::scaled(20000)));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     CHECK(laptop.refused.empty());
@@ -2179,19 +2139,27 @@ std::vector<std::string> parts_in(seventhslide::sync::SyncStore& store)
     return out;
 }
 
+/// Send the piece at ``offset`` of ``text``, part ``sha256`` of ``uid``.
+void send_piece(RawPeer& raw, const std::string& uid, const std::string& sha256, const std::string& text,
+                std::int64_t offset)
+{
+    const auto size = static_cast<std::int64_t>(text.size());
+    const auto n = std::min<std::int64_t>(seventhslide::link::k_max_bytes_frame, size - offset);
+    raw.send({{"type", "piece"},
+              {"library", uid},
+              {"kind", "part"},
+              {"sha256", sha256},
+              {"offset", offset},
+              {"size", size}});
+    raw.send_bytes(QByteArray(text.data() + offset, static_cast<qsizetype>(n)));
+}
+
 /// Send ``text`` as part ``sha256`` of ``uid``, in pieces as a computer sends one.
 void send_part(RawPeer& raw, const std::string& uid, const std::string& sha256, const std::string& text)
 {
     const auto size = static_cast<std::int64_t>(text.size());
     for (std::int64_t offset = 0; offset < size; offset += seventhslide::link::k_max_bytes_frame) {
-        const auto n = std::min<std::int64_t>(seventhslide::link::k_max_bytes_frame, size - offset);
-        raw.send({{"type", "piece"},
-                  {"library", uid},
-                  {"kind", "part"},
-                  {"sha256", sha256},
-                  {"offset", offset},
-                  {"size", size}});
-        raw.send_bytes(QByteArray(text.data() + offset, static_cast<qsizetype>(n)));
+        send_piece(raw, uid, sha256, text, offset);
     }
 }
 
@@ -2255,8 +2223,7 @@ struct SnapshotToPass {
 
     SnapshotToPass()
     {
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(laptop, church, founded);
         // 12 MB passed and stored: as long as a slow computer takes, but
         // never so long that ctest stops the test before it can say so.
         const seventhslide::test::Deadline deadline(120000);
@@ -2447,16 +2414,7 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
     const auto other = *big == asked[0] ? asked[1] : asked[0];
     const auto whole = text(*big);
     const auto size = static_cast<std::int64_t>(whole.size());
-    const auto piece = [&](std::int64_t offset) {
-        const auto n = std::min<std::int64_t>(seventhslide::link::k_max_bytes_frame, size - offset);
-        raw.send({{"type", "piece"},
-                  {"library", s.church.uid},
-                  {"kind", "part"},
-                  {"sha256", *big},
-                  {"offset", offset},
-                  {"size", size}});
-        raw.send_bytes(QByteArray(whole.data() + offset, static_cast<qsizetype>(n)));
-    };
+    const auto piece = [&](std::int64_t offset) { send_piece(raw, s.church.uid, *big, whole, offset); };
 
     // The first piece of one; then another, damaged: the snapshot is let go
     // of there, and with it the rest of the first as it comes.
@@ -2474,15 +2432,9 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
 
     // Said again, and fetched again: the first comes whole from its start.
     raw.got.clear();
-    raw.send({{"type", "have"},
-              {"library", s.church.uid},
-              {"snapshots", nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files})})}});
+    raw.send(s.have_of());
     REQUIRE(raw.run_until("want"));
-    raw.send({{"type", "snapshot"},
-              {"library", s.church.uid},
-              {"machine", s.name.machine},
-              {"files", s.name.files},
-              {"text", s.index}});
+    s.send_index(raw, s.name, s.index);
     std::set<std::string> sent;
     CHECK(s.send_parts_asked(raw, sent, [&] { return s.stored(); }));
     CHECK(sent.contains(*big));
@@ -2531,8 +2483,7 @@ TEST_CASE("A second snapshot sends only the parts that changed", "[link]")
     Computer laptop{"laptop", "Laptop"};
     add_songs(church, 6000);
     const auto founded = put_online(church);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     REQUIRE(church.engine.snapshot());
     church.changed();
@@ -3246,8 +3197,7 @@ TEST_CASE("Each computer says what it runs, and may be told to update", "[link]"
     std::vector<std::string> asked;
     QObject::connect(&laptop.link, &Link::update_asked,
                      [&](seventhslide::link::Peer*, const std::string& version) { asked.push_back(version); });
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     REQUIRE(laptop.link.peers().size() == 1);
     REQUIRE(church.link.peers().size() == 1);
@@ -3498,13 +3448,12 @@ TEST_CASE("A change file waits a while at most for its media, then is stored wit
     laptop.link.set_hold_for_media(hold);
     laptop.link.set_keep_alive(300, 120000);
     const auto video = big_video(2 * k_media_piece_bytes);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     // Its files are not sent for now (the church's thread for reading them
     // through, held): as a video coming over a slow line.
     auto held = std::make_unique<HeldThread>(church.link.shared().checks);
 
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     const auto stored = [&] { return !laptop.store.sequences(Numbered::Changes, "church").empty(); };
     REQUIRE(wait_until([&] { return laptop.link.media_coming(church.uid).contains("videos/cd34.mp4"); }));
     CHECK_FALSE(stored());
@@ -3539,7 +3488,7 @@ TEST_CASE("An edit made while a big file is still coming is asked for at once", 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto video = big_video(2 * k_media_piece_bytes);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     // The video is asked for, and none of it comes yet: as one coming over a
     // slow line, for as long as it takes.
     auto held = std::make_unique<HeldThread>(church.link.shared().checks);
@@ -3556,8 +3505,7 @@ TEST_CASE("An edit made while a big file is still coming is asked for at once", 
         qInstallMessageHandler(previous);
         QLoggingCategory::setFilterRules(QString());
     });
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return laptop.link.media_coming(church.uid).contains("videos/cd34.mp4"); }));
     const auto stored = [&] { return laptop.store.sequences(Numbered::Changes, "church"); };
 
@@ -3603,8 +3551,7 @@ TEST_CASE("A small file is waited for, and the edit naming it never seen without
                         && laptop.has_file("audio/ef56.mp3");
         }
     });
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     CHECK(stored);
     CHECK(all_there);
@@ -3616,11 +3563,10 @@ TEST_CASE("A connection that closes stores what it held, and later edits are tak
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto video = big_video(2 * k_media_piece_bytes);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     // Its files are not sent for now.
     auto held = std::make_unique<HeldThread>(church.link.shared().checks);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return laptop.link.media_coming(church.uid).contains("videos/cd34.mp4"); }));
     const auto stored = [&] { return laptop.store.sequences(Numbered::Changes, "church"); };
     CHECK(stored().empty());
@@ -3718,8 +3664,7 @@ TEST_CASE("A change file that cannot be written while its connection is paused i
             writing = std::make_unique<HeldWorker>(*laptop.link.files(uid), laptop.link);
         }
     });
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] {
         return writing && laptop.has_file("images/ab12.png") && laptop.has_file("videos/cd34.mp4")
                && laptop.has_file("audio/ef56.mp3") && laptop.link.shared().storing == 1;
@@ -3869,10 +3814,9 @@ TEST_CASE("What a file was stored without is still to come, until it is here or 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto video = big_video(2 * k_media_piece_bytes);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     auto held = std::make_unique<HeldThread>(church.link.shared().checks);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return laptop.link.media_coming(church.uid).contains("videos/cd34.mp4"); }));
     REQUIRE(laptop.link.peers().size() == 1);
     const auto stored = [&] { return laptop.store.sequences(Numbered::Changes, "church"); };
@@ -4094,8 +4038,7 @@ TEST_CASE("A connection that once replaced another gives way to a new one like a
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
 
     // A closer way: the new one stays at both ends, the old one goes.
@@ -4375,8 +4318,7 @@ TEST_CASE("A connection silent for long is closed; one that answers stays", "[li
         // Asked often, and given time enough to answer on a busy machine.
         church.link.set_keep_alive(150, 2000);
         laptop.link.set_keep_alive(150, 2000);
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(laptop, church, founded);
         REQUIRE(settle({&church, &laptop}));
         run_events_for(4000);  // longer than either waits, saying nothing
         INFO("church: " << why(church) << "; laptop: " << why(laptop));
@@ -4394,8 +4336,7 @@ TEST_CASE("A paused computer sends and fetches nothing until it goes on", "[link
 
     // Paused at the church: the laptop is let in, and gets nothing.
     church.link.set_paused(true);
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     REQUIRE(laptop.link.peers().size() == 1);
@@ -4445,7 +4386,7 @@ TEST_CASE("A computer paused mid-video leaves the rest to another that has it", 
     // Large enough that a pause as it starts is heard while most of it is
     // still to come.
     const auto video = big_video(48 * 1024 * 1024);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     pair_server(church, server, founded);
     REQUIRE(server.file("videos/cd34.mp4") == video);
 
@@ -4489,8 +4430,7 @@ TEST_CASE("A computer that had not got a media file says so once it has", "[link
     Computer office{"office", "Office"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    join_through(office, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(office, church, founded);
     REQUIRE(settle({&church, &office}));
     REQUIRE(office.file("audio/ef56.mp3") == "prelude");
 
@@ -4503,8 +4443,7 @@ TEST_CASE("A computer that had not got a media file says so once it has", "[link
     REQUIRE_FALSE(missing_media(church.engine).empty());
 
     // The laptop joins through the church, which says it has not got it.
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -4528,8 +4467,7 @@ TEST_CASE("A file asked only of a computer is not said to that one to be coming"
     Computer office{"office", "Office"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    join_through(office, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(office, church, founded);
     REQUIRE(settle({&church, &office}));
     REQUIRE(office.file("audio/ef56.mp3") == "prelude");
 
@@ -4544,8 +4482,7 @@ TEST_CASE("A file asked only of a computer is not said to that one to be coming"
     // each time the laptop says what it has; told what is coming every few
     // milliseconds, it would tell the laptop of the file while asking it.
     church.link.set_tell_coming_every(5);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     laptop.engine.join(church.uid);
     laptop.sync();
@@ -4574,7 +4511,7 @@ TEST_CASE("A part here that is not of the file is fetched again from the start, 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto video = big_video(2 * k_media_piece_bytes + 1024 * 1024);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     laptop.put_file("videos/cd34.mp4.part", std::string(k_media_piece_bytes, 'x'));
     SECTION("no hashes kept for it")
     {
@@ -4587,8 +4524,7 @@ TEST_CASE("A part here that is not of the file is fetched again from the start, 
                     .save("videos/cd34.mp4", static_cast<std::int64_t>(video.size()), *other + *other + *other));
     }
 
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                 church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     CHECK(laptop.file("videos/cd34.mp4") == video);
@@ -4603,7 +4539,7 @@ TEST_CASE("A damaged piece is blamed on the computer that sent it, and the rest 
     Computer server{"server", "Church server"};
     Computer laptop{"laptop", "Laptop"};
     const auto video = big_video(3 * k_media_piece_bytes);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     pair_server(church, server, founded);
     REQUIRE(server.file("videos/cd34.mp4") == video);
     // The church's copy goes bad in its second piece, after its hashes were
@@ -4617,8 +4553,7 @@ TEST_CASE("A damaged piece is blamed on the computer that sent it, and the rest 
     church.link.peers().front()->close("the server went home");
     REQUIRE(settle({&church, &server}));
 
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     REQUIRE(laptop.refused.size() == 1);
@@ -4717,14 +4652,12 @@ struct Arrivals {
     static seventhslide::db::MediaDigest digest_of(const std::string& path, const std::string& bytes,
                                                    const std::filesystem::path& scratch)
     {
-        std::filesystem::create_directories(scratch.parent_path());
-        std::ofstream(scratch, std::ios::binary) << bytes;
-        const auto hashes = seventhslide::sync::hash_media_file(scratch);
-        std::filesystem::remove(scratch);
-        return {path, static_cast<std::int64_t>(bytes.size()), seventhslide::sync::media_root(*hashes)};
+        return {path, static_cast<std::int64_t>(bytes.size()),
+                seventhslide::sync::media_root(hashes_of(bytes, scratch).toStdString())};
     }
     static QByteArray hashes_of(const std::string& bytes, const std::filesystem::path& scratch)
     {
+        std::filesystem::create_directories(scratch.parent_path());
         std::ofstream(scratch, std::ios::binary) << bytes;
         const auto hashes = seventhslide::sync::hash_media_file(scratch);
         std::filesystem::remove(scratch);
@@ -4742,16 +4675,6 @@ struct Arrivals {
                           last && from + n >= size);
             from += n;
         } while (from < size);
-    }
-    template <typename Until>
-    static bool wait(Until until)
-    {
-        QElapsedTimer timer;
-        timer.start();
-        while (!until() && timer.elapsed() < 20000) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-        }
-        return until();
     }
 };
 
@@ -4774,13 +4697,13 @@ TEST_CASE("Pieces that come are written off the thread, and no more is read whil
         CHECK_FALSE(in->free_to_begin("lib", digest.path));
         CHECK(a.progress.empty());
         held.release();
-        REQUIRE(Arrivals::wait([&] { return in->has_room() && a.progress.size() == 2; }));
+        REQUIRE(wait_until([&] { return in->has_room() && a.progress.size() == 2; }));
     }
     CHECK(a.room >= 1);
     CHECK(std::filesystem::file_size(a.lib().media / "videos/cd34.mp4.part")
           == static_cast<std::uintmax_t>(2 * k_media_piece_bytes));
     Arrivals::send(*in, digest.path, video, 2 * k_media_piece_bytes);
-    REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+    REQUIRE(wait_until([&] { return a.done == 1; }));
     CHECK(seventhslide::util::read_file(a.lib().media / digest.path) == video);
     CHECK(a.refused.empty());
     CHECK(a.failed.empty());
@@ -4801,12 +4724,12 @@ TEST_CASE("A part being put in place is begun on by no other connection, even on
     {
         HeldThread held(a.shared.checks);
         Arrivals::send(*first, digest.path, video);
-        REQUIRE(Arrivals::wait([&] { return a.progress.size() == 2; }));
+        REQUIRE(wait_until([&] { return a.progress.size() == 2; }));
         // Whole, waiting to go in place; its connection goes.
         first.reset();
         CHECK_FALSE(second->free_to_begin("lib", digest.path));
         held.release();
-        REQUIRE(Arrivals::wait([&] { return second->free_to_begin("lib", digest.path); }));
+        REQUIRE(wait_until([&] { return second->free_to_begin("lib", digest.path); }));
     }
     CHECK(a.part_free == 1);
     CHECK(seventhslide::util::read_file(a.lib().media / digest.path) == video);
@@ -4843,7 +4766,7 @@ TEST_CASE("A sender that stops short, or turns to another file within a piece, i
         CHECK_THAT(a.refused.front(), ContainsSubstring("out of turn"));
         // The first goes on.
         Arrivals::send(*in, digest.path, video, 1000);
-        REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+        REQUIRE(wait_until([&] { return a.done == 1; }));
         CHECK(seventhslide::util::read_file(a.lib().media / digest.path) == video);
     }
 }
@@ -4867,18 +4790,18 @@ TEST_CASE("A part gone on from is read through before it goes in place, and cut 
     REQUIRE(in->begin(a.lib(), digest) == 2 * k_media_piece_bytes);
     in->take_hashes("lib", digest.path, hashes);
     Arrivals::send(*in, digest.path, video, 2 * k_media_piece_bytes);
-    REQUIRE(Arrivals::wait([&] { return a.again.size() == 1; }));
+    REQUIRE(wait_until([&] { return a.again.size() == 1; }));
     CHECK(a.done == 0);
     CHECK(a.refused.empty());  // no one's fault
     CHECK_FALSE(std::filesystem::exists(a.lib().media / digest.path));
     CHECK(std::filesystem::file_size(part) == static_cast<std::uintmax_t>(k_media_piece_bytes));
 
     // Fetched on from the piece that was bad.
-    REQUIRE(Arrivals::wait([&] { return in->free_to_begin("lib", digest.path); }));
+    REQUIRE(wait_until([&] { return in->free_to_begin("lib", digest.path); }));
     REQUIRE(in->begin(a.lib(), digest) == k_media_piece_bytes);
     in->take_hashes("lib", digest.path, hashes);
     Arrivals::send(*in, digest.path, video, k_media_piece_bytes);
-    REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+    REQUIRE(wait_until([&] { return a.done == 1; }));
     CHECK(seventhslide::util::read_file(a.lib().media / digest.path) == video);
 }
 
@@ -4897,7 +4820,7 @@ TEST_CASE("A part written in this run is gone on from without being read through
         first->take_bytes("lib", digest.path, at,
                           QByteArray(video.data() + at, static_cast<qsizetype>(seventhslide::link::k_media_piece)), false);
     }
-    REQUIRE(Arrivals::wait([&] {
+    REQUIRE(wait_until([&] {
         std::error_code ec;
         return std::filesystem::file_size(part, ec) == static_cast<std::uintmax_t>(2 * k_media_piece_bytes)
                && first->free_to_begin("lib", digest.path);
@@ -4917,7 +4840,7 @@ TEST_CASE("A part written in this run is gone on from without being read through
         REQUIRE(second->begin(a.lib(), digest) == 2 * k_media_piece_bytes);
         second->take_hashes("lib", digest.path, hashes);
         Arrivals::send(*second, digest.path, video, 2 * k_media_piece_bytes);
-        REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+        REQUIRE(wait_until([&] { return a.done == 1; }));
         CHECK(a.again.empty());
         CHECK(a.shared.parts_written.empty());
     }
@@ -4933,13 +4856,13 @@ TEST_CASE("A part written in this run is gone on from without being read through
             Arrivals::send(*second, digest.path, video, 2 * k_media_piece_bytes);
             second.reset();  // replaced, with a piece on its way to the disk
         }
-        REQUIRE(Arrivals::wait([&] { return a.shared.parts_at_work.empty(); }));
+        REQUIRE(wait_until([&] { return a.shared.parts_at_work.empty(); }));
         marked();
         auto third = a.connection();
         const auto from = third->begin(a.lib(), digest);
         third->take_hashes("lib", digest.path, hashes);
         Arrivals::send(*third, digest.path, video, from);
-        REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+        REQUIRE(wait_until([&] { return a.done == 1; }));
         CHECK(a.again.empty());
     }
     SECTION("after a restart, when nothing is known of it")
@@ -4950,7 +4873,7 @@ TEST_CASE("A part written in this run is gone on from without being read through
         REQUIRE(second->begin(a.lib(), digest) == 2 * k_media_piece_bytes);
         second->take_hashes("lib", digest.path, hashes);
         Arrivals::send(*second, digest.path, video, 2 * k_media_piece_bytes);
-        REQUIRE(Arrivals::wait([&] { return a.again.size() == 1; }));
+        REQUIRE(wait_until([&] { return a.again.size() == 1; }));
         CHECK(a.done == 0);
     }
 }
@@ -4966,7 +4889,7 @@ TEST_CASE("A piece that cannot be written is this computer's trouble, not the se
     REQUIRE(in->begin(a.lib(), digest) == 0);
     in->take_hashes("lib", digest.path, Arrivals::hashes_of(bytes, a.root.path / "scratch"));
     Arrivals::send(*in, digest.path, bytes);
-    REQUIRE(Arrivals::wait([&] { return !a.failed.empty(); }));
+    REQUIRE(wait_until([&] { return !a.failed.empty(); }));
     CHECK_THAT(a.failed.front(), ContainsSubstring("could not be written"));
     CHECK(a.refused.empty());
     CHECK(a.done == 0);
@@ -5158,28 +5081,6 @@ using seventhslide::link::Peer;
 using seventhslide::link::k_large_at_once;
 using seventhslide::link::k_media_at_once;
 
-/// ``put_online``, with ``files`` (by media path, with their bytes) in the
-/// library besides.
-MemberLog::Founded put_online_with_files(Computer& church, const std::map<std::string, std::string>& files)
-{
-    seventhslide::test::fill_library(church.db);
-    church.put_file("images/ab12.png", "lilies");
-    church.put_file("videos/cd34.mp4", "welcome");
-    church.put_file("audio/ef56.mp3", "prelude");
-    for (const auto& [path, bytes] : files) {
-        church.put_file(path, bytes);
-        const auto slash = path.find('/');
-        const std::string table = path.substr(0, slash) == "videos" ? "video_files" : "image_files";
-        const auto name = path.substr(slash + 1);
-        church.db.exec("INSERT INTO " + table + " (filename, display_name) VALUES ('" + name + "', '" + name + "')");
-    }
-    church.share(seventhslide::db::library_uid(church.db));
-    auto founded = church.members().found(k_passphrase, k_quick);
-    church.engine.share_everything();
-    REQUIRE(church.sync().changes_sent > 0);
-    return founded;
-}
-
 /// ``count`` pictures, each its own.
 std::map<std::string, std::string> pictures(int count)
 {
@@ -5196,8 +5097,7 @@ std::map<std::string, std::string> pictures(int count)
 void join_and_lose(Computer& church, Computer& laptop, const MemberLog::Founded& founded,
                    const std::map<std::string, std::string>& lost)
 {
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}, seventhslide::test::scaled(60000)));
     laptop.engine.join(church.uid);
     REQUIRE(laptop.sync().files_applied > 0);
@@ -5265,7 +5165,7 @@ TEST_CASE("A connection asks for a few media files at a time, and two large ones
         files["images/a" + std::to_string(i) + ".png"] =
             big_video(static_cast<std::size_t>(seventhslide::link::k_large_media) + i);
     }
-    const auto founded = put_online_with_files(church, files);
+    const auto founded = put_online(church, files);
     join_and_lose(church, laptop, founded, files);
 
     {
@@ -5295,7 +5195,7 @@ TEST_CASE("A library is not all here while media missing here may still come fro
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto files = pictures(5);
-    const auto founded = put_online_with_files(church, files);
+    const auto founded = put_online(church, files);
     join_and_lose(church, laptop, founded, files);
 
     // Every part is being worked on, as by a connection gone: none can be asked
@@ -5328,13 +5228,12 @@ TEST_CASE("Media to a computer not on this network goes no faster than the uploa
     Computer laptop{"laptop", "Laptop"};
     Computer stage{"stage", "Stage display"};
     const auto video = big_video(3'000'000);
-    const auto founded = put_online_with(church, video);
+    const auto founded = put_online(church, {{"videos/cd34.mp4", video}});
     church.link.set_upload_cap(1'000'000);  // 8 Mbit/s
 
     QElapsedTimer timer;
     timer.start();
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    join_through(laptop, church.uid, code, church.key(), church.port());
+    join_library(laptop, church, founded);
     REQUIRE(wait_until([&] { return laptop.has_file("videos/cd34.mp4"); }, 30000));
     // Three megabytes at one a second, a moment's worth aside.
     CHECK(timer.elapsed() >= 2500);
@@ -5345,8 +5244,7 @@ TEST_CASE("Media to a computer not on this network goes no faster than the uploa
     church.link.set_upload_cap(100'000);
     church.link.shared().close_by = [&](const Peer& peer) { return peer.key() == stage.key(); };
     timer.restart();
-    const auto viewer = church.members().invite(Role::Viewer, k_expires, founded.admin);
-    join_through(stage, church.uid, viewer, church.key(), church.port());
+    join_library(stage, church, founded, Role::Viewer);
     REQUIRE(wait_until([&] { return stage.has_file("videos/cd34.mp4"); }, 60000));
     CHECK(timer.elapsed() < 10000);
     CHECK(stage.file("videos/cd34.mp4") == video);
@@ -5366,7 +5264,7 @@ TEST_CASE("A file is left to a connection to a computer on this network", "[link
     Computer server{"server", "Church server"};
     Computer laptop{"laptop", "Laptop"};
     const auto files = pictures(count);
-    const auto founded = put_online_with_files(church, files);
+    const auto founded = put_online(church, files);
     pair_server(church, server, founded);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     // The server's connection first: it is the first asked.
@@ -5420,7 +5318,7 @@ TEST_CASE("A video coming slowly goes on from a better computer that comes later
     const std::map<std::string, std::string> videos{
         {begun, big_video(5 * static_cast<std::size_t>(k_media_piece_bytes))},
         {not_begun, big_video(2 * static_cast<std::size_t>(k_media_piece_bytes) + 1)}};
-    const auto founded = put_online_with_files(church, videos);
+    const auto founded = put_online(church, videos);
     join_and_lose(church, laptop, founded, videos);
     seventhslide::test::TempDir scratch;
     laptop.link.shared().close_by = [&](const Peer& peer) { return close && peer.key() == church.key(); };
@@ -5512,7 +5410,7 @@ TEST_CASE("A file let go of within a piece is gone on from by another connection
     first->take_hashes("lib", digest.path, hashes);
     const auto sent = k_media_piece_bytes + k_media_piece_bytes / 2;
     Arrivals::send(*first, digest.path, video.substr(0, static_cast<std::size_t>(sent)), 0, false);
-    REQUIRE(Arrivals::wait([&] { return a.progress.size() == 1 && first->free_to_begin("lib", digest.path); }));
+    REQUIRE(wait_until([&] { return a.progress.size() == 1 && first->free_to_begin("lib", digest.path); }));
     first->forget("lib", digest.path);
     // What was on its way is let by.
     CHECK_FALSE(first->expects_bytes("lib", digest.path, sent));
@@ -5529,7 +5427,7 @@ TEST_CASE("A file let go of within a piece is gone on from by another connection
     REQUIRE(second->begin(a.lib(), digest) == k_media_piece_bytes);
     second->take_hashes("lib", digest.path, hashes);
     Arrivals::send(*second, digest.path, video, k_media_piece_bytes);
-    REQUIRE(Arrivals::wait([&] { return a.done == 1; }));
+    REQUIRE(wait_until([&] { return a.done == 1; }));
     CHECK(a.again.empty());
     CHECK(a.refused.empty());
 }
@@ -5711,8 +5609,7 @@ TEST_CASE("Of two snapshots holding as many change files, each computer fetches 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     // Written apart, each holding five files.
     for (auto* c : {&church, &laptop}) {
@@ -5933,7 +5830,7 @@ TEST_CASE("What the member list did not let in is asked for again once it may", 
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
     const auto fetch = [&](Computer& c, Role role) {
-        join_through(c, church.uid, church.members().invite(role, k_expires, founded.admin), church.key(), church.port());
+        join_library(c, church, founded, role);
         REQUIRE(settle({&church, &c}));
     };
     fetch(pew, Role::Editor);
@@ -6028,20 +5925,47 @@ TEST_CASE("What the member list did not let in is asked for again once it may", 
 
 namespace {
 
+/// ``laptop`` joins ``church``'s library over the one connection, and is in
+/// step with it.
+void join_in_step(Computer& church, Computer& laptop, const MemberLog::Founded& founded)
+{
+    join_library(laptop, church, founded);
+    REQUIRE(settle({&church, &laptop}));
+    laptop.engine.join(church.uid);
+    laptop.sync();
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(church.link.peers().size() == 1);
+}
+
 /// The church and a laptop that joined its library, in step.
 struct Joined {
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     MemberLog::Founded founded = put_online(church);
-    Joined()
+    Joined() { join_in_step(church, laptop, founded); }
+};
+
+/// ``Joined``, with a second library of the church's, the school, which the
+/// laptop has an invite to and has not offered yet.
+struct SecondLibrary : Joined {
+    seventhslide::test::TempDir second;
+    std::string school = std::string(32, 'e');
+    std::shared_ptr<FaultStore> at_church = std::make_shared<FaultStore>(second.path / "church" / "sync");
+    std::shared_ptr<FaultStore> at_laptop = std::make_shared<FaultStore>(second.path / "laptop" / "sync");
+    /// The laptop's join entry in it.
+    std::string entry;
+    SecondLibrary()
     {
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
-        REQUIRE(settle({&church, &laptop}));
-        laptop.engine.join(church.uid);
-        laptop.sync();
-        REQUIRE(settle({&church, &laptop}));
-        REQUIRE(church.link.peers().size() == 1);
+        const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
+        church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
+        const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
+        laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
+        MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
+        const auto read = seventhslide::sync::member_list(*at_laptop, school);
+        REQUIRE(read.now() != nullptr);
+        const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
+        REQUIRE(own.has_value());
+        entry = own->entry;
     }
 };
 
@@ -6082,42 +6006,27 @@ TEST_CASE("A connection waits while the member list cannot be read, and goes on 
 TEST_CASE("A library offered while its member list cannot be read is shared over the same connection once it can",
           "[link]")
 {
-    Joined j;
+    SecondLibrary j;
     auto& church = j.church;
     auto& laptop = j.laptop;
     auto* laptop_there = church.link.peers().front();
     auto* church_there = laptop.link.peers().front();
-    // A second library of the church's, which the laptop joins over the
-    // connection it has.
-    seventhslide::test::TempDir second;
-    const std::string school(32, 'e');
-    const auto at_church = std::make_shared<FaultStore>(second.path / "church" / "sync");
-    const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
-    church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
-    const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
-    const auto at_laptop = std::make_shared<FaultStore>(second.path / "laptop" / "sync");
-    laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
-    MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
-    const auto read = seventhslide::sync::member_list(*at_laptop, school);
-    REQUIRE(read.now() != nullptr);
-    const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
-    REQUIRE(own.has_value());
 
-    auto members = seventhslide::test::unlistable(at_church->plan(), "members/");
-    church.reread(school);
-    REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, own->entry}})
-            == church_there);
+    auto members = seventhslide::test::unlistable(j.at_church->plan(), "members/");
+    church.reread(j.school);
+    // The laptop joins the school over the connection it has.
+    REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{j.school, j.entry}}) == church_there);
     REQUIRE(settle({&church, &laptop}));
     // Not shared, and the connection not closed for it.
-    CHECK_FALSE(laptop_there->libraries().contains(school));
+    CHECK_FALSE(laptop_there->libraries().contains(j.school));
     CHECK(laptop_there->libraries().contains(church.uid));
-    CHECK(at_laptop->sequences(Numbered::Members, "church").empty());
+    CHECK(j.at_laptop->sequences(Numbered::Members, "church").empty());
 
     members.end();
     // Taken as it was offered, by no word from outside: the laptop has the
     // school's list.
-    REQUIRE(wait_until([&] { return !at_laptop->sequences(Numbered::Members, "church").empty(); }));
-    CHECK(laptop_there->libraries().contains(school));
+    REQUIRE(wait_until([&] { return !j.at_laptop->sequences(Numbered::Members, "church").empty(); }));
+    CHECK(laptop_there->libraries().contains(j.school));
     CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
     INFO(why(church) << " / " << why(laptop));
     CHECK(church.closed.empty());
@@ -6126,25 +6035,12 @@ TEST_CASE("A library offered while its member list cannot be read is shared over
 
 namespace {
 
-/// The church and the laptop of ``Joined``, sharing a second library of the
-/// church's, the school, over the same connection.
-struct TwoJoined : Joined {
-    seventhslide::test::TempDir second;
-    std::string school = std::string(32, 'e');
-    std::shared_ptr<FaultStore> at_church = std::make_shared<FaultStore>(second.path / "church" / "sync");
-    std::shared_ptr<FaultStore> at_laptop = std::make_shared<FaultStore>(second.path / "laptop" / "sync");
+/// ``SecondLibrary``, the laptop sharing the school too, over the same
+/// connection.
+struct TwoJoined : SecondLibrary {
     TwoJoined()
     {
-        const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
-        church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
-        const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
-        laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
-        MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
-        const auto read = seventhslide::sync::member_list(*at_laptop, school);
-        REQUIRE(read.now() != nullptr);
-        const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
-        REQUIRE(own.has_value());
-        REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, own->entry}})
+        REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, entry}})
                 == laptop.link.peers().front());
         REQUIRE(wait_until([&] { return at_church->sequences(Numbered::Members, "laptop").size() == 1; }));
         REQUIRE(settle({&church, &laptop}));
@@ -6363,8 +6259,7 @@ TEST_CASE("Update settings sent to a signage machine whose member list cannot be
     Computer church{"church", "Church PC"};
     Computer sign{"sign", "Lobby screen"};
     const auto founded = put_online(church);
-    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), church.key(),
-                 church.port());
+    join_library(sign, church, founded, Role::Signage);
     REQUIRE(settle({&church, &sign}));
     std::vector<UpdateSettings> taken;
     int checks = 0;
@@ -6428,19 +6323,6 @@ TEST_CASE("A member list entry that comes while the list here cannot be read wai
 }
 
 namespace {
-
-/// ``laptop`` joins ``church``'s library over the one connection, and is in
-/// step with it.
-void join_in_step(Computer& church, Computer& laptop, const MemberLog::Founded& founded)
-{
-    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
-                 church.port());
-    REQUIRE(settle({&church, &laptop}));
-    laptop.engine.join(church.uid);
-    laptop.sync();
-    REQUIRE(settle({&church, &laptop}));
-    REQUIRE(church.link.peers().size() == 1);
-}
 
 /// How many ``type`` messages ``raw`` got of ``machine``'s file ``n``.
 std::ptrdiff_t got_of(const RawPeer& raw, const std::string& type, const std::string& machine, std::int64_t n)
@@ -6960,8 +6842,7 @@ TEST_CASE("Every ask ends when what was asked cannot be read where it is", "[lin
         REQUIRE(wait_until([&] { return church.faults->done(StoreOp::ReadSnapshot) >= 1; }));
         const int holding = church.faults->add({.ops = {StoreOp::ReadPart}, .fault = Fault::Held});
         Computer laptop{"laptop", "Laptop"};
-        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
-                     church.key(), church.port());
+        join_library(laptop, church, founded);
         REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
         std::string sha256;
         for (const auto& call : church.faults->calls_made()) {

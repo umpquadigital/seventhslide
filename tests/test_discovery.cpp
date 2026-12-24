@@ -101,8 +101,7 @@ std::size_t ready_peers(const Computer& c)
 /// Join ``joiner`` to ``church``'s library through it, and apply it.
 void join(Computer& joiner, Computer& church, const MemberLog::Founded& founded, Role role = Role::Editor)
 {
-    const auto code = church.members().invite(role, k_expires, founded.admin);
-    join_through(joiner, church.uid, code, church.key(), church.port());
+    join_library(joiner, church, founded, role);
     REQUIRE(settle({&church, &joiner}));
     INFO("church closed: " << why(church) << "; joiner closed: " << why(joiner));
     REQUIRE(church.list().find(joiner.me.machine) != nullptr);
@@ -707,7 +706,7 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
 
     // The server being replaced: still on the list, at the address the new one
     // has now, and trying there gets the wrong key.
-    join_through(old, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(), church.port());
+    join_library(old, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &old}));
     old.members().set_addresses({far_address});
     old.changed(church.uid);
@@ -742,7 +741,7 @@ TEST_CASE("A computer of the library answering at an invited address is not the 
     Computer late{"late", "New server"};
     const auto founded = put_online(church);
     const auto address = "127.0.0.1:" + std::to_string(there_already.port());
-    join_through(there_already, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(), church.port());
+    join_library(there_already, church, founded, Role::Viewer);
     REQUIRE(settle({&church, &there_already}));
     REQUIRE(church.list().find("there") != nullptr);
     church.link.peers().front()->close(QStringLiteral("to be reached again"));
