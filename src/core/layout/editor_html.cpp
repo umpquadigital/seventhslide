@@ -11,20 +11,14 @@
 namespace seventhslide::layout {
 namespace {
 
-/// ``value`` as it can stand in a ``style="..."`` attribute, where a ``"``
-/// would end the attribute and a ``<`` start a tag. Qt's HTML reader turns
-/// the entities back into the characters.
-[[nodiscard]] std::string css_escape(std::string_view value)
+/// A family inside ``font-family:'...'``, which a ``'`` would end. Here and
+/// below, ``xml_escape`` keeps a value from ending its ``style="..."``
+/// attribute or starting a tag; Qt's HTML reader turns the entities back into
+/// the characters.
+[[nodiscard]] std::string css_escape_family(std::string family)
 {
-    return util::xml_escape(value, true);
-}
-
-/// A family inside ``font-family:'...'``, which a ``'`` would end.
-[[nodiscard]] std::string css_escape_family(std::string_view family)
-{
-    std::string out(family);
-    std::erase(out, '\'');
-    return css_escape(out);
+    std::erase(family, '\'');
+    return util::xml_escape(family, true);
 }
 
 [[nodiscard]] int run_px(int box_size, int size_pct, double scale)
@@ -41,8 +35,15 @@ std::string editor_html(const std::vector<model::RichLine>& lines, const EditorH
     const int fs = std::max(8, opts.font_size);
     const std::string color = opts.color.empty() ? std::string(canvas::k_default_font_color) : opts.color;
     const std::string family = opts.family.empty() ? std::string(canvas::k_default_font_family) : opts.family;
-    const auto css_family = [&](const std::string& name) {
-        return css_escape_family(opts.painted_family ? opts.painted_family(name) : name);
+    const auto face_css = [&](const model::TextStyle& style, int px) {
+        const auto& name = style.font_family.empty() ? family : style.font_family;
+        std::ostringstream css;
+        css << "font-family:'"
+            << css_escape_family(opts.painted_family ? opts.painted_family(name) : name) << "';"
+            << " font-size:" << px << "px;"
+            << (style.bold ? " font-weight:700;" : " font-weight:400;")
+            << (style.italic ? " font-style:italic;" : " font-style:normal;");
+        return css.str();
     };
     const double sc = opts.stage_scale > 0.0 && std::isfinite(opts.stage_scale)
                           ? opts.stage_scale
@@ -95,7 +96,7 @@ std::string editor_html(const std::vector<model::RichLine>& lines, const EditorH
         std::ostringstream block;
         block << "padding:0; line-height:" << line_lh << "px;";
         if (!format.align.empty()) {
-            block << " text-align:" << css_escape(format.align) << ";";
+            block << " text-align:" << util::xml_escape(format.align, true) << ";";
         }
         if (format.indent_pct > 0) {
             block << " text-indent:" << std::lround(pct_px(format.indent_pct)) << "px;";
@@ -106,15 +107,9 @@ std::string editor_html(const std::vector<model::RichLine>& lines, const EditorH
             block << " margin:0;";
         }
         if (model::plain_text(spans).empty()) {
-            const auto& sp0 = spans.front();
-            const std::string empty_face =
-                !sp0.style.font_family.empty() ? sp0.style.font_family : family;
-            html << "<div style=\"" << block.str() << " -qt-paragraph-type:empty;"
-                 << " font-family:'" << css_family(empty_face) << "';"
-                 << " font-size:" << run_px(fs, sp0.style.size_pct, sc) << "px;"
-                 << (sp0.style.bold ? " font-weight:700;" : " font-weight:400;")
-                 << (sp0.style.italic ? " font-style:italic;" : " font-style:normal;")
-                 << "\"><br/></div>";
+            const auto& style = spans.front().style;
+            html << "<div style=\"" << block.str() << " -qt-paragraph-type:empty; "
+                 << face_css(style, run_px(fs, style.size_pct, sc)) << "\"><br/></div>";
             continue;
         }
         html << "<div style=\"" << block.str() << "\">";
@@ -123,13 +118,9 @@ std::string editor_html(const std::vector<model::RichLine>& lines, const EditorH
             const auto& sp = spans[j];
             const int px = space_px[j] >= 0.0 ? 1 : run_px(fs, sp.style.size_pct, sc);
             const std::string col = sp.style.color.empty() ? color : sp.style.color;
-            const std::string face =
-                sp.style.font_family.empty() ? family : sp.style.font_family;
             std::ostringstream style;
-            style << "font-family:'" << css_family(face) << "';";
-            style << " font-size:" << px << "px; color:" << css_escape(col) << ";";
-            style << (sp.style.bold ? " font-weight:700;" : " font-weight:400;");
-            style << (sp.style.italic ? " font-style:italic;" : " font-style:normal;");
+            style << face_css(sp.style, px);
+            style << " color:" << util::xml_escape(col, true) << ";";
             style << (sp.style.underline ? " text-decoration:underline;"
                                          : " text-decoration:none;");
             if (space_px[j] >= 0.0) {

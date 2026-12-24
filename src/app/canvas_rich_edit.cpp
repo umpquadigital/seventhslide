@@ -29,20 +29,17 @@ namespace {
 
 /// A box's type as both editors hand it over (camelCase, the way QML names
 /// it): fontSize, fontColor, fontFamily, lineHeight, letterSpacing, lineGap.
-/// A key left out takes the canvas default.
+/// A key left out takes the canvas default; ``editor_html`` settles a value
+/// it cannot use.
 [[nodiscard]] layout::EditorHtmlOptions html_opts(const QVariantMap& box, qreal scale)
 {
     layout::EditorHtmlOptions opts;
-    opts.font_size =
-        std::max(8, box.value(QStringLiteral("fontSize"), canvas::k_default_font_size).toInt());
-    const QString color = box.value(QStringLiteral("fontColor")).toString();
-    opts.color = color.isEmpty() ? std::string(canvas::k_default_font_color) : color.toStdString();
-    const QString family = box.value(QStringLiteral("fontFamily")).toString();
-    opts.family = family.isEmpty() ? std::string(canvas::k_default_font_family) : family.toStdString();
-    opts.stage_scale = scale > 0 ? scale : 1.0;
-    const double lh =
+    opts.font_size = box.value(QStringLiteral("fontSize"), canvas::k_default_font_size).toInt();
+    opts.color = box.value(QStringLiteral("fontColor")).toString().toStdString();
+    opts.family = box.value(QStringLiteral("fontFamily")).toString().toStdString();
+    opts.stage_scale = scale;
+    opts.line_height =
         box.value(QStringLiteral("lineHeight"), canvas::k_default_line_height).toDouble();
-    opts.line_height = lh > 0 ? lh : canvas::k_default_line_height;
     opts.letter_spacing = box.value(QStringLiteral("letterSpacing"), 0).toDouble();
     opts.line_gap = box.value(QStringLiteral("lineGap"), 0).toInt();
     return opts;
