@@ -40,7 +40,6 @@ public:
     /// font.
     [[nodiscard]] FontMetrics font_metrics(const FontStyle& style) override;
 
-    [[nodiscard]] QtFontFaces& faces() noexcept { return faces_; }
     [[nodiscard]] const QtFontFaces& faces() const noexcept { return faces_; }
 
     /// Drop cached application-font ids and measured widths. A new

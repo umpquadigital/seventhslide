@@ -22,17 +22,6 @@
 namespace seventhslide::layout {
 namespace {
 
-[[nodiscard]] QFont::Weight clamp_weight(int weight) noexcept
-{
-    if (weight < static_cast<int>(QFont::Thin)) {
-        return QFont::Normal;
-    }
-    if (weight > static_cast<int>(QFont::Black)) {
-        return QFont::Black;
-    }
-    return static_cast<QFont::Weight>(weight);
-}
-
 /// True when the SFNT style name is a Regular/Normal token (possibly with an
 /// optical-size prefix like "08 Regular"). Pinning that name onto the
 /// typographic family ("Open Sans") would throw away SemiBold/Light files
@@ -40,9 +29,9 @@ namespace {
 [[nodiscard]] bool is_regular_style_name(std::string_view style_name)
 {
     auto s = util::to_lower(style_name);
-    s.erase(std::remove(s.begin(), s.end(), ' '), s.end());
-    return s.empty() || s == "regular" || s == "normal" || s == "book" || s == "roman"
-        || s.ends_with("regular") || s.ends_with("normal");
+    std::erase(s, ' ');
+    return s.empty() || s == "book" || s == "roman" || s.ends_with("regular")
+        || s.ends_with("normal");
 }
 
 [[nodiscard]] double probe_advance(const QFont& font)
@@ -155,7 +144,7 @@ QtFontFaces::FaceEntry QtFontFaces::load_face(const fonts::FontMatch& match)
             face.face_is_italic = raw.style() != QFont::StyleNormal;
         }
     }
-    if (face.weight <= 0) {
+    if (face.weight < static_cast<int>(QFont::Thin)) {
         face.weight = static_cast<int>(QFont::Normal);
     }
     face.have_file = true;
@@ -223,7 +212,7 @@ QtFontFaces::LoadedFile QtFontFaces::load_file(const fonts::FontMatch& match)
     return out;
 }
 
-void QtFontFaces::apply_file_face(QFont& font, const FaceEntry& face) 
+void QtFontFaces::apply_file_face(QFont& font, const FaceEntry& face)
 {
     const bool regular_name = is_regular_style_name(face.style_name);
     const bool weight_is_regular =
@@ -233,12 +222,10 @@ void QtFontFaces::apply_file_face(QFont& font, const FaceEntry& face)
     // this file. Do not pin a generic Regular when the file's OS/2 weight is
     // heavier - that combination maps "Open Sans SemiBold.ttf" onto Open Sans
     // Regular.
-    if (!face.style_name.empty() && (!regular_name || weight_is_regular)) {
-        font.setStyleName(QString::fromStdString(face.style_name));
-    } else {
-        font.setStyleName(QString());
-    }
-    font.setWeight(clamp_weight(face.weight));
+    const bool pin_style = !face.style_name.empty() && (!regular_name || weight_is_regular);
+    font.setStyleName(pin_style ? QString::fromStdString(face.style_name) : QString());
+    font.setWeight(
+        static_cast<QFont::Weight>(std::min(face.weight, static_cast<int>(QFont::Black))));
     font.setItalic(face.face_is_italic);
 }
 
@@ -282,7 +269,6 @@ ResolvedQtFont QtFontFaces::resolve_uncached(const FontStyle& style) const
     } else {
         // Only with no fonts at all: every one, and the stand-in, unusable.
         out.font = QFont(QString::fromStdString(style.family));
-        out.resolved = false;
     }
     out.font.setPixelSize(px);
     out.font.setStyleStrategy(QFont::PreferAntialias);
@@ -312,34 +298,28 @@ ResolvedQtFont QtFontFaces::resolve_uncached(const FontStyle& style) const
         return out;
     }
 
-    // Stay on the face asked for and thicken it in place. Asking Qt for a
-    // heavier one of the family's name would find the system's, if it has it.
-    if (!face.variable) {
-        out.synthetic_embolden_px = std::max(0.25, style.size_px * 0.03);
-        return out;
-    }
+    if (face.variable) {
+        // A heavier weight inside this file (variable wght axis). Qt can report
+        // success while still returning the Regular - compare advances before
+        // trusting it.
+        QFont matched = out.font;
+        matched.setStyleName(QString());
+        matched.setWeight(QFont::Bold);
+        matched.setItalic(style.italic);
+        matched.setStyleStrategy(static_cast<QFont::StyleStrategy>(
+            QFont::PreferAntialias | QFont::NoFontMerging));
 
-    // A heavier weight inside this file (variable wght axis). Qt can report
-    // success while still returning the Regular - compare advances before
-    // trusting it.
-    QFont matched = out.font;
-    matched.setStyleName(QString());
-    matched.setWeight(QFont::Bold);
-    matched.setItalic(style.italic);
-    matched.setStyleStrategy(static_cast<QFont::StyleStrategy>(
-        QFont::PreferAntialias | QFont::NoFontMerging));
-
-    const double pinned_w = probe_advance(out.font);
-    const double matched_w = probe_advance(matched);
-    if (pinned_w > 0.0 && matched_w > pinned_w * 1.025) {
-        out.font = face_without_engine_embolden(matched, matched_w);
-        if (tracking != 0.0) {
-            out.font.setLetterSpacing(QFont::AbsoluteSpacing, tracking);
+        const double pinned_w = probe_advance(out.font);
+        const double matched_w = probe_advance(matched);
+        if (pinned_w > 0.0 && matched_w > pinned_w * 1.025) {
+            out.font = face_without_engine_embolden(matched, matched_w);
+            return out;
         }
-        return out;
     }
 
-    // Qt will not synthesize; a shifted double-draw ghosts.
+    // This file has no heavier weight: thicken the face in place. Asking Qt for
+    // one of the family's name would find the system's, if it has it, and a
+    // shifted double-draw ghosts.
     out.synthetic_embolden_px = std::max(0.25, style.size_px * 0.03);
     return out;
 }
