@@ -20,7 +20,18 @@ inline QString first_display_key(const render::OutputWindowHost& host)
 {
     const auto displays = seventhslide::app::display_rows(host);
     REQUIRE_FALSE(displays.isEmpty());
-    return displays.front().toMap().value(QStringLiteral("key")).toString();
+    const QString key = displays.front().toMap().value(QStringLiteral("key")).toString();
+    REQUIRE_FALSE(key.isEmpty());
+    return key;
+}
+
+/// A new destination of ``type`` for ``output``, which must be taken: its id.
+[[nodiscard]] inline QString added_destination(render::OutputWindowHost& host, const QString& output,
+                                               const QString& type)
+{
+    const QString id = host.add_destination(output, type);
+    REQUIRE_FALSE(id.isEmpty());
+    return id;
 }
 
 /// Show ``output`` on the first display: add a display destination, point it
@@ -28,8 +39,7 @@ inline QString first_display_key(const render::OutputWindowHost& host)
 inline QString open_on_first_display(render::OutputWindowHost& host, const QString& output)
 {
     const QString id =
-        host.add_destination(output, render::destination_kind_name(render::DestinationKind::Display));
-    REQUIRE_FALSE(id.isEmpty());
+        added_destination(host, output, render::destination_kind_name(render::DestinationKind::Display));
     REQUIRE(host.set_destination_screen(id, first_display_key(host)));
     REQUIRE(host.set_destination_enabled(id, true));
     REQUIRE(host.is_open(output));
