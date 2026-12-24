@@ -220,19 +220,15 @@ void SideView::notify_lines_moved()
     lines_->notify_rows_changed();
 }
 
-// --- the web page ---
-
-void SideView::set_web_sources(WebSources* sources)
+void SideView::set_sources(WebSources& web, LiveSources& live)
 {
-    if (web_sources_ != nullptr) {
-        disconnect(web_sources_, nullptr, this, nullptr);
-    }
-    web_sources_ = sources;
-    if (web_sources_ != nullptr) {
-        connect(web_sources_, &WebSources::stateChanged, this, &SideView::webStateChanged);
-    }
-    emit webStateChanged();
+    web_sources_ = &web;
+    live_sources_ = &live;
+    connect(web_sources_, &WebSources::stateChanged, this, &SideView::webStateChanged);
+    connect(live_sources_, &LiveSources::stateChanged, this, &SideView::liveSourceStateChanged);
 }
+
+// --- the web page ---
 
 bool SideView::webMode() const
 {
@@ -338,19 +334,6 @@ bool SideView::reloadWeb()
 }
 
 // --- the live source ---
-
-void SideView::set_live_sources(LiveSources* sources)
-{
-    if (live_sources_ != nullptr) {
-        disconnect(live_sources_, nullptr, this, nullptr);
-    }
-    live_sources_ = sources;
-    if (live_sources_ != nullptr) {
-        connect(live_sources_, &LiveSources::stateChanged, this,
-                &SideView::liveSourceStateChanged);
-    }
-    emit liveSourceStateChanged();
-}
 
 bool SideView::liveSourceMode() const
 {
