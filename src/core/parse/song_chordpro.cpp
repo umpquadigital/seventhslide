@@ -11,6 +11,7 @@
 
 #include <seventhslide/model/author.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord_marks.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/song_sections.hpp>
@@ -170,24 +171,15 @@ struct Directive {
     return out;
 }
 
-/// ``line`` without its chords, as a title from the first line of words.
+/// ``line`` without its chords, as a title from the first line of words. A
+/// bracket that is no part of a chord mark is a word character.
 [[nodiscard]] std::string without_chords(std::string_view line)
 {
     std::string out;
-    bool in_chord = false;
-    for (const char ch : line) {
-        if (ch == '[') {
-            in_chord = true;
-        } else if (ch == ']') {
-            in_chord = false;
-        } else if (!in_chord) {
-            out.push_back(ch);
-        }
-    }
+    music::for_each_chord_mark(
+        line, [&](std::string_view words) { out += words; }, [](std::string_view) {});
     out = util::trim(out);
-    while (!out.empty() && std::string_view(".,;:!?").find(out.back()) != std::string_view::npos) {
-        out.pop_back();
-    }
+    out.erase(out.find_last_not_of(".,;:!?") + 1);
     return out;
 }
 
