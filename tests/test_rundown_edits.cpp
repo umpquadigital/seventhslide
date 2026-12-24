@@ -5,7 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "memory_rundown_rows.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
@@ -28,6 +28,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::new_stack;
 
 namespace {
 
@@ -200,8 +201,7 @@ TEST_CASE("Rundown edits leave other stacks alone", "[app][rundown][stacks]")
     LiveService s;
     auto& facade = s.facade;
 
-    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    const auto lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("bible"), lobby).isEmpty());
     const auto bible = facade.bible_repo()->import_bible(
         "KJV", "",

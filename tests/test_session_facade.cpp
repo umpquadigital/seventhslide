@@ -1802,8 +1802,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
         REQUIRE(facade.init_libraries(tmp.path));
         auto* stacks = facade.library_show().stacks();
         main = stacks->stacks().front().toMap().value(QStringLiteral("id")).toString();
-        REQUIRE(stacks->addStack(QStringLiteral("Lower thirds"), QStringLiteral("layers")).isEmpty());
-        lower = stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
+        lower = new_stack(facade, "Lower thirds", "layers");
         REQUIRE(lower != main);
         CHECK_FALSE(row_of(facade, main).value(QStringLiteral("preview")).toBool());
 
