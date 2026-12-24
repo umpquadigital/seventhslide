@@ -266,15 +266,12 @@ void apply_scene_blank(SceneFrame& frame, bool blank_backgrounds = false);
  * The single owner of bible text -> rows: the audience frame and the theme
  * editor's preview both go through here, so the box the editor shows is the box
  * the audience gets. ``citations`` is the slide's ``BibleSlide::citations``: the
- * markers rows budget for and style when verse numbers are shown. ``measurer``
- * may be null (no wrap - one row per newline).
+ * markers rows budget for and style, none where verse numbers are hidden.
+ * ``measurer`` may be null (no wrap - one row per newline).
  */
 [[nodiscard]] SceneTextContent build_bible_text_content(std::string_view slide_text,
                                                         const std::vector<std::string>& citations,
                                                         const theme::ResolvedTheme& theme,
                                                         layout::ITextMeasurer* measurer);
-
-/// The style ``theme`` paints a verse number in.
-[[nodiscard]] model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme);
 
 }  // namespace seventhslide::scene

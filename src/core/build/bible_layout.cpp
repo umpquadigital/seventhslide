@@ -1,12 +1,13 @@
 #include "seventhslide/build/bible_layout.hpp"
 
 #include "seventhslide/layout/box_font.hpp"
-#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -18,9 +19,20 @@ namespace {
     return std::to_string(chapter) + ':' + std::to_string(verse_num);
 }
 
-[[nodiscard]] layout::FontStyle bible_font_style(const theme::ResolvedTheme& theme)
+/// ``piece``, a verse's first, without the ``ref`` and space it starts with, or
+/// as it is when it starts otherwise. None when it is the number alone (a box
+/// too small for the number and a word cuts them apart); a verse without words
+/// is the number and its space, and gives "".
+[[nodiscard]] std::optional<std::string_view> without_ref(std::string_view piece,
+                                                          std::string_view ref)
 {
-    return layout::make_font_style(theme.bible);
+    if (piece == ref) {
+        return std::nullopt;
+    }
+    if (piece.starts_with(ref) && piece[ref.size()] == ' ') {
+        piece.remove_prefix(ref.size() + 1);
+    }
+    return piece;
 }
 
 /**
@@ -42,32 +54,26 @@ void for_each_word(std::string_view text, OnWord&& on_word)
     }
 }
 
-/// Width of ``ref`` painted as a citation span: its own size, family and weight
-/// plus the right margin.
-[[nodiscard]] double painted_citation_px(const layout::FontStyle& box_style,
-                                         const BibleCitationStyle& cite,
-                                         std::string_view ref,
-                                         layout::ITextMeasurer& measurer)
-{
-    const int base = std::max(1, static_cast<int>(std::lround(box_style.size_px)));
-    const double size_px = base * (bible_citation_size_pct(cite, base) / 100.0);
-
-    layout::FontStyle st = box_style;
-    st.size_px = size_px;
-    if (!cite.font_family.empty()) {
-        st.family = cite.font_family;
-    }
-    st.bold = st.bold || cite.bold;
-    st.italic = st.italic || cite.italic;
-    return measurer.measure_width(ref, st) + size_px * (std::max(0, cite.margin_right_pct) / 100.0);
-}
-
-/// A shown citation and the width it takes in a row: what it paints, or at most
-/// a whole row, so that wrapping never takes it for a word to cut.
+/// A shown citation and the width it takes in a row.
 struct CitationWidth {
     std::string ref;
     double width_px = 0.0;
 };
+
+/// ``ref`` in ``look`` over the box font ``box``: as wide as it paints, margin
+/// included, but at most a row (``max_width_px``), so that wrapping never takes
+/// it for a word to cut.
+[[nodiscard]] CitationWidth measured_citation(std::string_view ref,
+                                              const layout::FontStyle& box,
+                                              const model::TextStyle& look,
+                                              layout::ITextMeasurer& measurer,
+                                              double max_width_px)
+{
+    const auto font = layout::span_font_style(box, look);
+    return {std::string(ref), std::min(measurer.measure_width(ref, font)
+                                           + layout::span_margin_px(font, look),
+                                       max_width_px)};
+}
 
 /**
  * ``text`` at ``style`` as paint draws it: each citation at its own width, with
@@ -101,21 +107,54 @@ struct CitationWidth {
     return w;
 }
 
+/// Usable bible text box + font for one output.
+struct BibleBoxMetrics {
+    layout::FontStyle style;
+    int line_height_px = 1;
+    int avail_w = 1;
+    int avail_h = 1;
+    /// A row holding a shown citation: taller than ``line_height_px`` when the
+    /// citation is larger than the text, as paint opens the row up for it.
+    int citation_row_px = 1;
+};
+
+/// Usable box + the font paint will actually use (``inherit`` sentinels resolved).
+[[nodiscard]] BibleBoxMetrics bible_box_metrics(const theme::ResolvedTheme& theme,
+                                                layout::ITextMeasurer& measurer)
+{
+    BibleBoxMetrics m;
+    m.style = layout::make_font_style(theme.bible);
+    m.line_height_px = std::max(1, measurer.line_height_px(m.style));
+    m.citation_row_px = m.line_height_px;
+    if (theme.bible.show_verse_numbers) {
+        const int pct = bible_citation_look(theme).size_pct;
+        if (pct > 100) {
+            m.citation_row_px = std::max(
+                m.line_height_px,
+                static_cast<int>(layout::line_box_height_px(
+                    m.style.size_px * (pct / 100.0),
+                    layout::clamp_css_line_height(m.style.line_height))));
+        }
+    }
+    m.avail_w = std::max(1, theme.bible.width);
+    m.avail_h = std::max(1, theme.bible.height);
+    return m;
+}
+
 /**
  * Fills one output's slides with verse text, a piece at a time.
  *
  * Greedy wrapping never revisits a finished row, so the open slide keeps only
  * how many rows are finished and the text from its last row on. A fit check
- * wraps that tail plus the new text instead of the whole slide. Citation widths
- * are measured only once a slide grows past its first piece.
+ * wraps that tail plus the new text instead of the whole slide.
  */
 class SlidePacker {
 public:
     SlidePacker(const BibleBoxMetrics& metrics,
-                const BibleCitationStyle& cite,
+                const model::TextStyle& citation_look,
                 layout::ITextMeasurer& measurer)
         : metrics_(metrics)
-        , cite_(cite)
+        , citation_look_(citation_look)
         , measurer_(measurer)
     {
     }
@@ -132,14 +171,11 @@ public:
             added += ' ';
             added += piece;
         }
-        if (!citation.empty()) {
-            citations_.push_back(CitationWidth{.ref = std::string(citation)});
-        }
+        add_citation(citation);
         auto rows = wrap(tail_ + added);
         if (finished_px_ + rows_px(rows, rows.size()) > metrics_.avail_h) {
             if (!citation.empty()) {
                 citations_.pop_back();
-                measured_ = std::min(measured_, citations_.size());
             }
             return false;
         }
@@ -156,9 +192,7 @@ public:
         close();
         text_ = piece;
         tail_ = piece;
-        if (!citation.empty()) {
-            citations_.push_back(CitationWidth{.ref = std::string(citation)});
-        }
+        add_citation(citation);
         chunk_count_ = 1 + std::exchange(skipped_, 0);
     }
 
@@ -175,6 +209,15 @@ public:
     }
 
 private:
+    /// The open slide shows ``citation`` too; empty for none.
+    void add_citation(std::string_view citation)
+    {
+        if (!citation.empty()) {
+            citations_.push_back(measured_citation(citation, metrics_.style, citation_look_,
+                                                   measurer_, metrics_.avail_w));
+        }
+    }
+
     /// The height of the first ``count`` of ``rows``, each as paint opens it.
     [[nodiscard]] int rows_px(const std::vector<std::string>& rows, std::size_t count) const
     {
@@ -203,11 +246,6 @@ private:
 
     [[nodiscard]] std::vector<std::string> wrap(std::string_view text)
     {
-        for (; measured_ < citations_.size(); ++measured_) {
-            auto& c = citations_[measured_];
-            c.width_px = std::min(painted_citation_px(metrics_.style, cite_, c.ref, measurer_),
-                                  static_cast<double>(metrics_.avail_w));
-        }
         return layout::wrap_plain_text_to_width(
             text,
             [this](std::string_view row) {
@@ -234,21 +272,18 @@ private:
         text_.clear();
         tail_.clear();
         citations_.clear();
-        measured_ = 0;
         finished_px_ = 0;
         chunk_count_ = 0;
     }
 
     const BibleBoxMetrics& metrics_;
-    const BibleCitationStyle& cite_;
+    const model::TextStyle& citation_look_;
     layout::ITextMeasurer& measurer_;
     BibleOutputSlides out_;
     std::string text_;
     /// Text from the open slide's last finished row on (not yet wrapped).
     std::string tail_;
     std::vector<CitationWidth> citations_;
-    /// Leading ``citations_`` whose widths are measured.
-    std::size_t measured_ = 0;
     int finished_px_ = 0;
     std::size_t chunk_count_ = 0;
     std::size_t skipped_ = 0;
@@ -256,45 +291,26 @@ private:
 
 }  // namespace
 
-BibleBoxMetrics bible_box_metrics(const theme::ResolvedTheme& theme, layout::ITextMeasurer& measurer)
-{
-    BibleBoxMetrics m;
-    m.style = bible_font_style(theme);
-    m.line_height_px = std::max(1, measurer.line_height_px(m.style));
-    m.citation_row_px = m.line_height_px;
-    if (theme.bible.show_verse_numbers) {
-        const int pct = bible_citation_size_pct(bible_citation_style(theme), theme.bible.font_size);
-        if (pct > 100) {
-            m.citation_row_px = std::max(
-                m.line_height_px,
-                static_cast<int>(layout::line_box_height_px(
-                    m.style.size_px * (pct / 100.0),
-                    layout::clamp_css_line_height(m.style.line_height))));
-        }
-    }
-    m.avail_w = std::max(1, theme.bible.width);
-    m.avail_h = std::max(1, theme.bible.height);
-    return m;
-}
-
-BibleCitationStyle bible_citation_style(const theme::ResolvedTheme& theme)
+model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme)
 {
     const auto& bible = theme.bible;
-    BibleCitationStyle cite;
-    cite.shown = bible.show_verse_numbers;
-    cite.font_size_px = bible.verse_font_size;
-    cite.font_family = bible.verse_font_family;
-    cite.bold = bible.verse_font_bold;
-    cite.italic = bible.verse_font_italic;
-    cite.margin_right_pct = std::clamp(bible.verse_margin_right_pct, 0, model::k_max_gap_pct);
-    return cite;
-}
-
-int bible_citation_size_pct(const BibleCitationStyle& cite, int body_px)
-{
-    const int base = std::max(1, body_px);
-    const int requested_px = cite.font_size_px > 0 ? cite.font_size_px : std::max(1, base / 2);
-    return model::clamp_size_pct(static_cast<int>(std::lround(100.0 * requested_px / base)));
+    const int body_px = std::max(1, bible.font_size);
+    const int px = bible.verse_font_size > 0 ? bible.verse_font_size : std::max(1, body_px / 2);
+    model::TextStyle look;
+    look.bold = bible.verse_font_bold;
+    look.italic = bible.verse_font_italic;
+    look.font_family = bible.verse_font_family;
+    look.color = bible.verse_color;
+    look.size_pct = model::clamp_size_pct(static_cast<int>(std::lround(100.0 * px / body_px)));
+    look.margin_right_pct = std::clamp(bible.verse_margin_right_pct, 0, model::k_max_gap_pct);
+    look.margin_for_space = true;
+    if (bible.verse_valign == "middle") {
+        look.baseline_rise_pct = std::max(0, (100 - look.size_pct) / 2);
+    } else if (bible.verse_valign != "baseline") {
+        // "super" (default): CSS vertical-align:super.
+        look.baseline_rise_pct = model::k_super_rise_pct;
+    }
+    return look;
 }
 
 std::vector<BibleCitationMarker> find_bible_citation_markers(
@@ -317,19 +333,19 @@ std::vector<BibleCitationMarker> find_bible_citation_markers(
 
 layout::WidthMeasurer bible_text_measurer(
     const layout::FontStyle& box_style,
-    const BibleCitationStyle& cite,
+    const model::TextStyle& citation_look,
     const std::vector<std::string>& citations,
     layout::ITextMeasurer& measurer,
     double max_width_px)
 {
-    if (!cite.shown || citations.empty()) {
+    if (citations.empty()) {
         return layout::bind_measurer(measurer, box_style);
     }
     std::vector<CitationWidth> widths;
     widths.reserve(citations.size());
     for (const auto& ref : citations) {
-        widths.push_back({ref, std::min(painted_citation_px(box_style, cite, ref, measurer),
-                                        max_width_px)});
+        widths.push_back(
+            measured_citation(ref, box_style, citation_look, measurer, max_width_px));
     }
     return [&measurer, style = box_style, widths = std::move(widths)](std::string_view text) {
         return measure_with_citations(measurer, style, widths, text);
@@ -347,15 +363,9 @@ std::vector<std::string> chunk_bible_verse(
 
     // One space between words, however the source spaced them: rows are rebuilt
     // from words, and a cue's text has to read as they do.
-    std::string clean;
-    for (std::size_t from = 0; from <= verse_text.size();) {
-        const auto end = std::min(verse_text.find('\n', from), verse_text.size());
-        if (from > 0) {
-            clean.push_back('\n');
-        }
-        clean += util::collapse_ws(verse_text.substr(from, end - from));
-        from = end + 1;
-    }
+    const auto lines = util::split(verse_text, "\n");
+    const std::string clean =
+        util::join(lines | std::views::transform(util::collapse_ws), "\n");
 
     // Chunks are shared by every output (the player's line indices are global),
     // so they have to satisfy every bible box at once. Ranking the outputs and
@@ -370,9 +380,13 @@ std::vector<std::string> chunk_bible_verse(
             continue;
         }
         const auto metrics = bible_box_metrics(*theme, measurer);
-        const auto measure = bible_text_measurer(metrics.style, bible_citation_style(*theme),
-                                                 {ref}, measurer,
-                                                 static_cast<double>(metrics.avail_w));
+        std::vector<std::string> citations;
+        if (theme->bible.show_verse_numbers) {
+            citations.push_back(ref);
+        }
+        const auto measure =
+            bible_text_measurer(metrics.style, bible_citation_look(*theme), citations, measurer,
+                                static_cast<double>(metrics.avail_w));
         std::vector<std::string> refined;
         refined.reserve(chunks.size());
         for (const auto& chunk : chunks) {
@@ -419,8 +433,8 @@ BibleOutputSlides build_bible_slides_for_output(
     layout::ITextMeasurer& measurer)
 {
     const auto metrics = bible_box_metrics(theme, measurer);
-    const auto cite = bible_citation_style(theme);
-    SlidePacker packer(metrics, cite, measurer);
+    const auto citation_look = bible_citation_look(theme);
+    SlidePacker packer(metrics, citation_look, measurer);
 
     std::vector<std::string_view> pieces;
     for (const auto& vc : plan.verses) {
@@ -434,12 +448,11 @@ BibleOutputSlides build_bible_slides_for_output(
         // pass did (fused to ``"ch:vThe"``, the first row could not break and
         // would run past the box). Hidden citations are stripped before measuring.
         std::string_view citation;
-        if (cite.shown) {
+        if (theme.bible.show_verse_numbers) {
             citation = ref;
-        } else if (const std::string prefix = ref + ' '; pieces.front().starts_with(prefix)) {
-            pieces.front().remove_prefix(prefix.size());
-        } else if (pieces.front() == ref && pieces.size() > 1) {
-            // A box too small for the number and a word cut them apart.
+        } else if (const auto words = without_ref(pieces.front(), ref)) {
+            pieces.front() = *words;
+        } else if (pieces.size() > 1) {
             packer.skip_chunk();
             pieces.erase(pieces.begin());
         }
@@ -480,11 +493,12 @@ BibleOutputSlides bible_slides_following(const BibleChunkPlan& plan,
             std::string_view piece = vc.chunks[i];
             if (i == 0 && citations_shown) {
                 slide.citations.push_back(ref);
-            } else if (i == 0 && piece.starts_with(ref + ' ')) {
-                piece.remove_prefix(ref.size() + 1);
-            } else if (i == 0 && piece == ref && vc.chunks.size() > 1) {
-                // A box too small for the number and a word cut them apart.
-                continue;
+            } else if (i == 0) {
+                if (const auto words = without_ref(piece, ref)) {
+                    piece = *words;
+                } else if (vc.chunks.size() > 1) {
+                    continue;
+                }
             }
             if (!slide.text.empty()) {
                 slide.text += ' ';
@@ -502,19 +516,7 @@ std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
                                               int count,
                                               bool citations_shown)
 {
-    // Each chunk in ``plain_lines`` order, with its verse.
-    struct Chunk {
-        std::string_view text;
-        int verse_num = 0;
-        bool opens_verse = false;
-    };
-    std::vector<Chunk> chunks;
-    for (const auto& vc : plan.verses) {
-        for (std::size_t i = 0; i < vc.chunks.size(); ++i) {
-            chunks.push_back({vc.chunks[i], vc.verse_num, i == 0});
-        }
-    }
-    const std::size_t n = std::min(chunks.size(), line_to_slide.size());
+    const std::size_t n = std::min(plan.plain_lines.size(), line_to_slide.size());
     std::size_t from = 0;
     bool own = false;
     for (std::size_t i = 0; i < n; ++i) {
@@ -540,35 +542,32 @@ std::vector<std::string> bible_upcoming_lines(const BibleChunkPlan& plan,
     std::vector<std::string> out;
     std::string verse;
     const auto flush = [&out, &verse] {
-        for (std::size_t at = 0; at <= verse.size();) {
-            const auto end = std::min(verse.find('\n', at), verse.size());
-            if (end > at) {
-                out.push_back(verse.substr(at, end - at));
+        for (const auto line : util::split(verse, "\n")) {
+            if (!line.empty()) {
+                out.emplace_back(line);
             }
-            at = end + 1;
         }
         verse.clear();
     };
     std::size_t verses = 0;
     for (std::size_t i = from; i < to; ++i) {
-        const auto& chunk = chunks[i];
-        if (i == from || chunk.opens_verse) {
+        const auto& label = plan.line_labels[i];
+        const bool opens_verse = i == 0 || label != plan.line_labels[i - 1];
+        if (i == from || opens_verse) {
             if (verses == most) {
                 break;
             }
             flush();
             ++verses;
         }
-        std::string_view piece = chunk.text;
-        if (chunk.opens_verse && !citations_shown) {
+        std::string_view piece = plan.plain_lines[i];
+        if (opens_verse && !citations_shown) {
             // As the slide shows it: without its number.
-            const std::string ref = verse_ref(plan.chapter, chunk.verse_num);
-            if (piece == ref) {
+            const auto words = without_ref(piece, label);
+            if (!words) {
                 continue;
             }
-            if (piece.starts_with(ref + ' ')) {
-                piece.remove_prefix(ref.size() + 1);
-            }
+            piece = *words;
         }
         if (!verse.empty()) {
             verse += ' ';

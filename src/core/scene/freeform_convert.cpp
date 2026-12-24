@@ -1,5 +1,6 @@
 #include "seventhslide/scene/freeform_convert.hpp"
 
+#include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/freeform/background_copy.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/model/output_library.hpp"
@@ -594,7 +595,8 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
                     // How its verse numbers look, shown here or for when they are.
                     if (built.kind == build::BuildKind::Bible) {
                         obj->verse_ref_look = model::format_inline_markup(
-                            {model::TextSpan{.text = "0", .style = bible_citation_look(theme)}});
+                            {model::TextSpan{.text = "0",
+                                             .style = build::bible_citation_look(theme)}});
                     }
                     if (s < static_cast<int>(rt.layout.groups.size())) {
                         apply_show_upcoming_from_group(
