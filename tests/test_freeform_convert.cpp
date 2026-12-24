@@ -20,7 +20,6 @@
 #include "theme_test_helpers.hpp"
 
 #include <algorithm>
-#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,7 +34,12 @@ using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
 using seventhslide::freeform::ListRowKind;
 using seventhslide::freeform::make_document;
+using seventhslide::test::compiled_box;
 using seventhslide::test::editor_of;
+using seventhslide::test::linked_box;
+using seventhslide::test::linked_doc;
+using seventhslide::test::painted_lines;
+using seventhslide::test::plain_lines;
 using seventhslide::test::validate;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
@@ -114,43 +118,6 @@ auto says(std::string words)
 auto is_a(ObjectType type)
 {
     return [type](const seventhslide::freeform::Object& obj) { return obj.type == type; };
-}
-
-/// Picks a box that shows its slide's cues.
-bool is_linked(const seventhslide::freeform::Object& obj)
-{
-    return obj.cue_linked;
-}
-
-/// What the cue-linked box on ``deck``'s first slide paints.
-seventhslide::layout::OverlayBox painted_linked_box(const seventhslide::freeform::Document& doc,
-                                                    const seventhslide::freeform::Deck& deck,
-                                                    ApproxTextMeasurer& measurer)
-{
-    return seventhslide::freeform::compile_text_object(
-        doc, deck, 0, the_one(deck.slides[0], is_linked), std::map<std::string, std::string>{},
-        measurer);
-}
-
-/// Each line the cue-linked boxes of a deck paint, over all its slides.
-std::vector<std::string> painted_lines(const seventhslide::freeform::Document& doc,
-                                       std::size_t deck_index, ApproxTextMeasurer& measurer)
-{
-    std::vector<std::string> out;
-    const auto& deck = doc.decks[deck_index];
-    for (std::size_t s = 0; s < deck.slides.size(); ++s) {
-        for (const auto& obj : deck.slides[s].objects) {
-            if (obj.cue_linked) {
-                const auto box = seventhslide::freeform::compile_text_object(
-                    doc, deck, static_cast<int>(s), obj, std::map<std::string, std::string>{},
-                    measurer);
-                for (const auto& line : box.lines) {
-                    out.push_back(seventhslide::model::plain_text(line));
-                }
-            }
-        }
-    }
-    return out;
 }
 
 using RaisedRuns = std::vector<std::pair<std::string, int>>;
@@ -878,7 +845,7 @@ TEST_CASE("document_from_build keeps the body box's margins and frame", "[freefo
 
     const auto doc = saved_from(in, measurer);
     // The element's rectangle, not the words': the margins stay margins.
-    const auto& box = the_one(doc.decks[0].slides[0], is_linked);
+    const auto& box = linked_box(doc.decks[0].slides[0]);
     CHECK(box.x == x);
     CHECK(box.w == w);
     CHECK(box.paragraph.margins.left == 20);
@@ -1214,7 +1181,7 @@ TEST_CASE("Saved as Freeform, run-on verses stay one paragraph with their number
         CHECK(lines[0]
               == "3:16 " + in.bible.verses[0].text + " 3:17 " + in.bible.verses[1].text);
 
-        const auto box = painted_linked_box(doc, doc.decks[0], measurer);
+        const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
         int numbers = 0;
         for (const auto& run : box.lines[0]) {
             if (run.text.find(':') != std::string::npos) {
@@ -1240,7 +1207,7 @@ TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
     const auto in = passage_on({passage_output("main", {{"show_bible_verse_numbers", true},
                                                         {"bible_main_font_bold", true}})});
     const auto doc = saved_from(in, measurer);
-    const auto box = painted_linked_box(doc, doc.decks[0], measurer);
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
     // Rows that wrap, with no style of their own, are as bold as the first.
     REQUIRE_FALSE(box.lines.empty());
     REQUIRE(box.lines[0].size() >= 2);
@@ -1254,37 +1221,23 @@ TEST_CASE("Saved as Freeform, a bold passage with verse numbers stays bold",
 TEST_CASE("A verse number a deck hides, alone in its cue, leaves one space", "[freeform][bible]")
 {
     ApproxTextMeasurer measurer;
-    auto doc = make_document("Passage", {"out-main"});
-    doc.line_control = true;
-    using seventhslide::freeform::Cue;
-    doc.cues = {Cue{.id = "c1", .text = "Before."},
-                Cue{.id = "c2", .text = "", .chapter = 3, .verse = 17, .show_ref = true},
-                Cue{.id = "c3", .text = "After."}};
+    auto doc = linked_doc({"Before.", "", "After."}, {0, 0, 0});
+    doc.cues[1].chapter = 3;
+    doc.cues[1].verse = 17;
+    doc.cues[1].show_ref = true;
     auto& deck = doc.decks.front();
-    deck.line_to_slide = {0, 0, 0};
     deck.hide_verse_refs = true;
     deck.cue_flow = {{.id = "c2", .runs_on = true}, {.id = "c3", .runs_on = true}};
-    seventhslide::freeform::Object box;
-    box.id = "t1";
-    box.type = ObjectType::Text;
-    box.w = 1600;
-    box.h = 900;
-    box.cue_linked = true;
-    deck.slides[0].objects.push_back(box);
-    seventhslide::freeform::normalize(doc);
-    const auto& obj = doc.decks.front().slides[0].objects[0];
 
-    const auto hidden = seventhslide::freeform::compile_text_object(
-        doc, doc.decks.front(), 0, obj, std::map<std::string, std::string>{}, measurer);
+    const auto hidden = compiled_box(doc, deck, 0, measurer);
     REQUIRE(hidden.lines.size() == 1);
     CHECK(seventhslide::model::plain_text(hidden.lines[0]) == "Before. After.");
-    CHECK(seventhslide::freeform::linked_snapshot_markup(doc, doc.decks.front(), 0, obj)
+    CHECK(seventhslide::freeform::linked_snapshot_markup(doc, deck, 0, linked_box(deck.slides[0]))
           == "Before. After.");
 
     // Where it shows, the number is one word between them.
-    doc.decks.front().hide_verse_refs = false;
-    const auto shown = seventhslide::freeform::compile_text_object(
-        doc, doc.decks.front(), 0, obj, std::map<std::string, std::string>{}, measurer);
+    deck.hide_verse_refs = false;
+    const auto shown = compiled_box(doc, deck, 0, measurer);
     REQUIRE(shown.lines.size() == 1);
     CHECK(seventhslide::model::plain_text(shown.lines[0]) == "Before. 3:17 After.");
 }
@@ -1314,7 +1267,7 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
     CHECK(doc.cues[0].text.empty());
     CHECK(doc.cues[0].show_ref);
     CHECK(compile(doc, &measurer).lines == built.player.all_lines);
-    const auto box = painted_linked_box(doc, doc.decks[0], measurer);
+    const auto box = compiled_box(doc, doc.decks[0], 0, measurer);
     REQUIRE(box.lines.size() == 1);
     REQUIRE(box.lines[0].size() == 1);
     CHECK(box.lines[0][0].text == "3:16");
@@ -1329,7 +1282,7 @@ using seventhslide::freeform::Editor;
 [[nodiscard]] seventhslide::layout::OverlayBox box_of(const Editor& editor,
                                                       ApproxTextMeasurer& measurer)
 {
-    return painted_linked_box(editor.document(), *editor.current_deck(), measurer);
+    return compiled_box(editor.document(), *editor.current_deck(), 0, measurer);
 }
 
 /// Every run of the box's first line, as text / bold.
@@ -1358,7 +1311,7 @@ void style_words(Editor& editor, ApproxTextMeasurer& measurer, const std::string
                  const std::string& to)
 {
     const auto& deck = *editor.current_deck();
-    const auto& obj = the_one(deck.slides[0], is_linked);
+    const auto& obj = linked_box(deck.slides[0]);
     editor.select(obj.id);
     auto edit = seventhslide::freeform::linked_edit(editor.document(), deck, 0, obj, measurer);
     const auto at = edit.markup.find(from);
@@ -1513,12 +1466,9 @@ TEST_CASE("A converted passage with nothing picked out follows its box", "[freef
                                                             {"bible_main_font_bold", true}})},
                                    measurer);
     for (const auto& slide : doc.decks[0].slides) {
-        for (const auto& obj : slide.objects) {
-            if (obj.cue_linked) {
-                CHECK(obj.cue_overlays.empty());
-                CHECK_FALSE(obj.verse_ref_look.empty());
-            }
-        }
+        const auto& box = linked_box(slide);
+        CHECK(box.cue_overlays.empty());
+        CHECK_FALSE(box.verse_ref_look.empty());
     }
     CHECK(seventhslide::freeform::Document::from_json(doc.to_json()) == doc);
 }
@@ -1573,7 +1523,7 @@ void open_run_on(RunOnEdit& open, ApproxTextMeasurer& measurer, bool numbers)
                                    measurer),
                      "main");
     const auto& deck = *open.editor.current_deck();
-    const auto& obj = the_one(deck.slides[0], is_linked);
+    const auto& obj = linked_box(deck.slides[0]);
     open.editor.select(obj.id);
     open.edit = seventhslide::freeform::linked_edit(open.editor.document(), deck, 0, obj, measurer);
 }
@@ -1615,12 +1565,7 @@ TEST_CASE("A line break typed between verses that run on is kept", "[freeform][e
         markup.replace(markup.find("world. "), 7, typed);
         REQUIRE(open.editor.linked_edit_allowed(markup, 0));
         REQUIRE(open.editor.set_linked_edit(markup, open.edit.upcoming, {}));
-        const auto box = box_of(open.editor, measurer);
-        std::vector<std::string> lines;
-        for (const auto& line : box.lines) {
-            lines.push_back(seventhslide::model::plain_text(line));
-        }
-        CHECK(lines
+        CHECK(plain_lines(box_of(open.editor, measurer))
               == std::vector<std::string>{"For God so loved the world.",
                                           "For God sent not his Son."});
     }
@@ -1629,30 +1574,13 @@ TEST_CASE("A line break typed between verses that run on is kept", "[freeform][e
 TEST_CASE("Editing a box's follow cues keeps them on their own lines", "[freeform][edit]")
 {
     ApproxTextMeasurer measurer;
-    auto doc = make_document("Song", {"out-main"});
-    doc.line_control = true;
-    using seventhslide::freeform::Cue;
-    doc.cues = {Cue{.id = "c1", .text = "One"}, Cue{.id = "c2", .text = "two"},
-                Cue{.id = "c3", .text = "Three"}, Cue{.id = "c4", .text = "fo"},
-                Cue{.id = "c5", .text = "ur"}};
+    auto doc = linked_doc({"One", "two", "Three", "fo", "ur"}, {0, 0, 1, 1, 1});
     auto& deck = doc.decks.front();
-    deck.slides.resize(2);
-    deck.slides[0].id = "s1";
-    deck.slides[1].id = "s2";
-    deck.line_to_slide = {0, 0, 1, 1, 1};
     deck.cue_flow = {{.id = "c2", .runs_on = true},
                      {.id = "c3", .runs_on = true},
                      {.id = "c4", .runs_on = true},
                      {.id = "c5", .runs_on = true, .in_word = true}};
-    seventhslide::freeform::Object text;
-    text.id = "t1";
-    text.type = ObjectType::Text;
-    text.w = 1600;
-    text.h = 900;
-    text.cue_linked = true;
-    text.show_upcoming = true;
-    deck.slides[0].objects.push_back(text);
-    seventhslide::freeform::normalize(doc);
+    deck.slides[0].objects[0].show_upcoming = true;
 
     auto editor = editor_of(doc);
     editor.select("t1");
@@ -1674,22 +1602,9 @@ TEST_CASE("A row of chords alone inside a line does not stop its box being edite
 {
     // The space is owed by the words after the chords, not by the chords.
     ApproxTextMeasurer measurer;
-    auto doc = make_document("Song", {"out-main"});
-    doc.line_control = true;
-    using seventhslide::freeform::Cue;
-    doc.cues = {Cue{.id = "c1", .text = "foo"}, Cue{.id = "c2", .text = "[A]"},
-                Cue{.id = "c3", .text = "bar"}};
-    auto& deck = doc.decks.front();
-    deck.line_to_slide = {0, 0, 0};
-    deck.cue_flow = {{.id = "c2", .runs_on = true, .in_word = true}, {.id = "c3", .runs_on = true}};
-    seventhslide::freeform::Object text;
-    text.id = "t1";
-    text.type = ObjectType::Text;
-    text.w = 1600;
-    text.h = 900;
-    text.cue_linked = true;
-    deck.slides[0].objects.push_back(text);
-    seventhslide::freeform::normalize(doc);
+    auto doc = linked_doc({"foo", "[A]", "bar"}, {0, 0, 0});
+    doc.decks.front().cue_flow = {{.id = "c2", .runs_on = true, .in_word = true},
+                                  {.id = "c3", .runs_on = true}};
 
     auto editor = editor_of(doc);
     editor.select("t1");
