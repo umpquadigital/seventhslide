@@ -286,6 +286,10 @@ ColumnLayout {
                 id: programList
                 objectName: "programList"
                 model: page.shownPrograms
+                emptyTitle: page.searching ? qsTr("No matches") : qsTr("No programs yet")
+                emptyHint: page.searching ? qsTr("Nothing found for “%1”.").arg(page.search.trim())
+                         : page.editable ? qsTr("Use New to make one.")
+                         : qsTr("Programs made on the library's other computers are listed here.")
 
                 delegate: TableRow {
                     id: row
@@ -324,18 +328,6 @@ ColumnLayout {
                         Layout.preferredWidth: page.inUseW
                         checked: page.inUseIds.has(row.modelData.id)
                     }
-                }
-
-                EmptyListNote {
-                    visible: programList.count === 0
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 14
-                    title: page.searching ? qsTr("No matches") : qsTr("No programs yet")
-                    hint: page.searching ? qsTr("Nothing found for “%1”.").arg(page.search.trim())
-                        : page.editable ? qsTr("Use New to make one.")
-                        : qsTr("Programs made on the library's other computers are listed here.")
                 }
             }
         }
