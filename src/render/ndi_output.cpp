@@ -360,8 +360,10 @@ bool NdiSink::on_start(QSize size)
         name_utf8_.clear();
         return false;
     }
-    connections_ = 0;
-    status_timer_->start();
+    if (api_->send_get_no_connections != nullptr) {
+        connections_ = 0;
+        status_timer_->start();
+    }
     pictures_ = std::make_unique<VideoPath>(*api_, sender_);
     attach_audio();
     return true;
@@ -392,9 +394,6 @@ void NdiSink::deliver(const QImage& image, bool changed)
 
 void NdiSink::poll_status()
 {
-    if (api_->send_get_no_connections == nullptr) {
-        return;
-    }
     // Timeout 0: never block the GUI thread.
     const int connections = api_->send_get_no_connections(sender_, 0);
     if (std::exchange(connections_, connections) != connections) {
