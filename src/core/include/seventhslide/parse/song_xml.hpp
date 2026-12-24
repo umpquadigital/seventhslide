@@ -2,7 +2,7 @@
 
 // OpenLyrics song XML export. Reading a song file, OpenLyrics or any other
 // format, is song_import.hpp.
-// Seam: plain C++20 + pugixml (no Qt). Reuses ``model::normalize_imported_markup``.
+// Seam: plain C++20 + pugixml (no Qt).
 
 #include "seventhslide/model/content.hpp"
 
