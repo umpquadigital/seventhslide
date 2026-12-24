@@ -88,6 +88,20 @@ struct PreviewSession {
     return item;
 }
 
+/// Open a service of two songs and a picture, which the second song's Also
+/// play names.
+void open_also_play_service(Session& session)
+{
+    ServiceItem picture;
+    picture.item_id = 3;
+    picture.item_type = "image";
+    picture.data = {{"filename", "loop.jpg"}};
+    session.open_service(1, {},
+                         {song_item(1, "Be Thou My Vision"),
+                          song_item(2, "The Church's One Foundation", {{"also_play", {3}}}),
+                          picture});
+}
+
 [[nodiscard]] seventhslide::session::LiveMediaContent video(const char* file, bool autoplay = true)
 {
     return {ContentKind::Video, {{"filename", file}, {"autoplay", autoplay}}};
@@ -422,14 +436,7 @@ TEST_CASE("The service's selected row is what is live; its Also play set goes li
 {
     PreviewSession t;
     auto& session = t.session;
-    ServiceItem picture;
-    picture.item_id = 3;
-    picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}};
-    session.open_service(1, {},
-                         {song_item(1, "Be Thou My Vision"),
-                          song_item(2, "The Church's One Foundation", {{"also_play", {3}}}),
-                          picture});
+    open_also_play_service(session);
 
     // Cued: no row selected, and its companion waits.
     REQUIRE(session.select_service_item(1));
@@ -621,14 +628,7 @@ TEST_CASE("A take leaves a member of its Also play set that is already showing a
 {
     PreviewSession t;
     auto& session = t.session;
-    ServiceItem picture;
-    picture.item_id = 3;
-    picture.item_type = "image";
-    picture.data = {{"filename", "loop.jpg"}};
-    session.open_service(1, {},
-                         {song_item(1, "Be Thou My Vision"),
-                          song_item(2, "The Church's One Foundation", {{"also_play", {3}}}),
-                          picture});
+    open_also_play_service(session);
     REQUIRE(session.select_service_item(1));
     REQUIRE(session.transition(t.main_id));
     const auto& lobby = *session.runtime({t.lobby_id});

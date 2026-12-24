@@ -58,6 +58,18 @@ std::string sha256(const std::string& bytes)
         .toStdString();
 }
 
+/// Release ``tag``'s checksums: each package's digest is that of the tag and
+/// its name, run together.
+std::vector<std::pair<std::string, std::string>> digests(const std::string& tag,
+                                                         const std::vector<std::string>& packages)
+{
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& name : packages) {
+        out.emplace_back(name, sha256(tag + name));
+    }
+    return out;
+}
+
 QUrl folder_url(const fs::path& dir)
 {
     return QUrl::fromLocalFile(QString::fromStdString(dir.string()) + QStringLiteral("/"));
@@ -87,16 +99,11 @@ struct Fixture {
         sign("v1.4.0-beta.1", "1.4.0-beta.1");
     }
 
-    /// Release ``tag``'s checksums, signed for ``version``: each package's
-    /// digest that of its tag and name, run together.
+    /// Release ``tag``'s checksums, signed for ``version``.
     void sign(const std::string& tag, std::string_view version,
               const std::vector<std::string>& packages = k_packages)
     {
-        std::vector<std::pair<std::string, std::string>> digests;
-        for (const auto& name : packages) {
-            digests.emplace_back(name, sha256(tag + name));
-        }
-        release_key.publish_sums(tmp.path / "release" / tag, version, digests);
+        release_key.publish_sums(tmp.path / "release" / tag, version, digests(tag, packages));
     }
 
     /// ``checkNow`` and wait for its outcome.
@@ -493,11 +500,7 @@ TEST_CASE("A release whose checksums are not signed with the release key is not 
     Fixture f;
     // Signed, but by another key: as by whoever took over the repository.
     const seventhslide::test::TestReleaseKey other;
-    std::vector<std::pair<std::string, std::string>> digests;
-    for (const auto& name : k_packages) {
-        digests.emplace_back(name, sha256("v1.3.1" + name));
-    }
-    other.publish_sums(f.tmp.path / "release" / "v1.3.1", "1.3.1", digests);
+    other.publish_sums(f.tmp.path / "release" / "v1.3.1", "1.3.1", digests("v1.3.1", k_packages));
 
     const auto [ok, message] = f.check();
     CHECK_FALSE(ok);
