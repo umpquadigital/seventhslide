@@ -1,5 +1,6 @@
 #include "seventhslide/server/settings_edit.hpp"
 
+#include "seventhslide/link/local_control.hpp"
 #include "seventhslide/link/sync_node.hpp"
 #include "seventhslide/server/control.hpp"
 #include "seventhslide/server/data_folder.hpp"
@@ -18,11 +19,6 @@ namespace {
 
 using nlohmann::json;
 
-json failure(const std::string& why)
-{
-    return {{"ok", false}, {"error", why}};
-}
-
 json stopped_reply(const link::SyncSettings& settings)
 {
     return {{"ok", true},
@@ -38,15 +34,15 @@ json change_directly(const std::filesystem::path& data, const json& changes)
     prepare_data_folder(data);
     util::FileLock lock;
     if (!hold_data_folder(lock, data)) {
-        return failure("A SeventhSlide server has this data folder and is not answering, so its settings "
-                       "were left alone. Its log may say why.");
+        return link::failure("A SeventhSlide server has this data folder and is not answering, so its settings "
+                             "were left alone. Its log may say why.");
     }
     auto settings = link::SyncSettings::load(data);
     if (auto why = apply_settings_changes(settings, changes); !why.empty()) {
-        return failure(why);
+        return link::failure(why);
     }
     if (!settings.save(data)) {
-        return failure("This computer's settings could not be saved.");
+        return link::failure("This computer's settings could not be saved.");
     }
     return stopped_reply(settings);
 }
@@ -144,7 +140,7 @@ json ask_settings(const std::filesystem::path& data, const AskServer& ask, const
         try {
             return changes ? change_directly(data, *changes) : stopped_reply(link::SyncSettings::load(data));
         } catch (const std::runtime_error& ex) {
-            return failure(util::message_for_people(ex));
+            return link::failure(util::message_for_people(ex));
         }
     }
 }

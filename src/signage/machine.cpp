@@ -9,6 +9,7 @@
 #include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/editions_in.hpp"
 #include "seventhslide/link/library_sync.hpp"
+#include "seventhslide/link/local_control.hpp"
 #include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/link/sync_settings.hpp"
@@ -66,11 +67,6 @@ bool write_json_file(const fs::path& path, const json& j)
         return false;
     }
     return true;
-}
-
-[[nodiscard]] json failure(const std::string& why)
-{
-    return {{"ok", false}, {"error", why}};
 }
 
 /// An edition read, and where its files are laid out.
@@ -491,30 +487,30 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
     try {
         invite = sync::read_invite(util::trim(code));
     } catch (const std::exception& ex) {
-        done(failure(util::message_for_people(ex)));
+        done(link::failure(util::message_for_people(ex)));
         return;
     }
     const auto uid = invite.invite.library;
     if (!sync::is_library_uid(uid)) {
-        done(failure("This invite is not for a library."));
+        done(link::failure("This invite is not for a library."));
         return;
     }
     if (sync::holds_library(invite.invite.role)) {
-        done(failure("This invite is for a computer that edits or views the library: enter it in "
-                     "SeventhSlide's Settings on that computer. A signage machine needs an invite made "
-                     "with Invite a Signage Machine."));
+        done(link::failure("This invite is for a computer that edits or views the library: enter it in "
+                           "SeventhSlide's Settings on that computer. A signage machine needs an invite made "
+                           "with Invite a Signage Machine."));
         return;
     }
     if (sync::invite_expired(invite.invite)) {
-        done(failure("This invite has expired. Ask for a new one."));
+        done(link::failure("This invite has expired. Ask for a new one."));
         return;
     }
     // One library at a time.
     if (held_) {
-        done(failure(held_->uid == uid ? "This machine belongs to that library already."
-                                       : "This machine shows the library \"" + held_->name
-                                             + "\". Leave it first, on the machine's status screen, to show "
-                                               "another."));
+        done(link::failure(held_->uid == uid ? "This machine belongs to that library already."
+                                             : "This machine shows the library \"" + held_->name
+                                                   + "\". Leave it first, on the machine's status screen, to show "
+                                                     "another."));
         return;
     }
     const auto root = options_.data / library::k_libraries_dirname / uid;
@@ -523,7 +519,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
     // Under a machine id new to the library, as any computer joins.
     auto* lib = node_->hold_new(uid, root);
     if (lib == nullptr) {
-        done(failure("This machine's id in the library could not be written in " + machines_->file().string() + "."));
+        done(link::failure("This machine's id in the library could not be written in " + machines_->file().string() + "."));
         return;
     }
     lib->run(
@@ -559,7 +555,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
 json Machine::leave()
 {
     if (!held_) {
-        return failure("This machine belongs to no library.");
+        return link::failure("This machine belongs to no library.");
     }
     const auto uid = held_->uid;
     auto* lib = node_->library(uid);
@@ -892,7 +888,7 @@ void Machine::answer(const json& request, const std::function<void(json)>& reply
     if (command == "join") {
         const auto code = request.find("code");
         if (code == request.end() || !code->is_string()) {
-            reply(failure("Give the invite."));
+            reply(link::failure("Give the invite."));
             return;
         }
         join(code->get<std::string>(), reply);
@@ -908,7 +904,7 @@ void Machine::answer(const json& request, const std::function<void(json)>& reply
         emit quit_asked();
         return;
     }
-    reply(failure("That is not a request this signage machine knows."));
+    reply(link::failure("That is not a request this signage machine knows."));
 }
 
 void Machine::load_registry()
