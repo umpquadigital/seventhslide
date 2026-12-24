@@ -59,6 +59,9 @@ void SchedulePlayer::set_schedule(const QTimeZone& zone,
 
 void SchedulePlayer::set_ready(std::set<std::int64_t> ready)
 {
+    if (ready == ready_) {
+        return;
+    }
     ready_ = std::move(ready);
     if (playing_) {
         run_soon();
