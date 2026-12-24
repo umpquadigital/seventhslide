@@ -2,6 +2,7 @@
 
 #include "seventhslide/music/note.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 
@@ -16,29 +17,12 @@ constexpr std::array<int, k_letters> k_natural_fifths = {0, 2, 4, -1, 1, 3, 5};
 
 constexpr std::array<char, k_letters> k_letter_names = {'C', 'D', 'E', 'F', 'G', 'A', 'B'};
 
-/// The sign at the start of ``text``: +1 a sharp, -1 a flat, 0 neither;
-/// ``length`` is set to its bytes.
-[[nodiscard]] int read_accidental(std::string_view text, std::size_t& length) noexcept
-{
-    if (text.starts_with('#')) {
-        length = 1;
-        return 1;
-    }
-    if (text.starts_with('b')) {
-        length = 1;
-        return -1;
-    }
-    if (text.starts_with(k_sharp_sign)) {
-        length = k_sharp_sign.size();
-        return 1;
-    }
-    if (text.starts_with(k_flat_sign)) {
-        length = k_flat_sign.size();
-        return -1;
-    }
-    length = 0;
-    return 0;
-}
+/// A sharp (one step up) or a flat (one down), as it is written.
+struct Sign {
+    std::string_view text;
+    int step;
+};
+constexpr std::array<Sign, 4> k_signs = {{{"#", 1}, {"b", -1}, {k_sharp_sign, 1}, {k_flat_sign, -1}}};
 
 [[nodiscard]] std::size_t letter_index(Letter letter) noexcept
 {
@@ -78,14 +62,15 @@ std::optional<NoteRead> read_note(std::string_view text) noexcept
     read.note.letter = k_by_alphabet[static_cast<std::size_t>(text.front() - 'A')];
     read.length = 1;
     for (int count = 0; count < k_max_accidental; ++count) {
-        std::size_t length = 0;
-        const int sign = read_accidental(text.substr(read.length), length);
+        const auto rest = text.substr(read.length);
+        const auto sign = std::ranges::find_if(
+            k_signs, [rest](const Sign& s) { return rest.starts_with(s.text); });
         // A second sign must go the same way: "Bb#" is B flat and a "#".
-        if (sign == 0 || (read.note.accidental != 0 && (sign > 0) != (read.note.accidental > 0))) {
+        if (sign == k_signs.end() || sign->step * read.note.accidental < 0) {
             break;
         }
-        read.note.accidental += sign;
-        read.length += length;
+        read.note.accidental += sign->step;
+        read.length += sign->text.size();
     }
     return read;
 }

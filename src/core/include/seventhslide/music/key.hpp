@@ -16,9 +16,6 @@
 
 namespace seventhslide::music {
 
-/// The most sharps or flats a key's signature has: one on every letter.
-inline constexpr int k_max_signature = k_letters;
-
 struct Key {
     Note tonic;
     bool minor = false;
