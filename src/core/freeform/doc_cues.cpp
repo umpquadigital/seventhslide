@@ -61,30 +61,6 @@ struct CueTarget {
     return {.cue = cue};
 }
 
-/// Slide ``slide_index`` of the deck on ``output_id``, in a line-controlled
-/// document, its cue map sized to the cues; or why there is none to edit.
-struct DeckSlideTarget {
-    Deck* deck = nullptr;
-    EditResult error;
-};
-
-[[nodiscard]] DeckSlideTarget deck_slide_to_edit(Document& doc, std::string_view output_id,
-                                                 int slide_index)
-{
-    if (!doc.line_control) {
-        return {.error = EditResult::fail("line control is off")};
-    }
-    auto* deck = find_deck(doc, output_id);
-    if (!deck) {
-        return {.error = EditResult::fail("unknown deck")};
-    }
-    if (slide_index < 0 || slide_index >= deck->slide_count()) {
-        return {.error = EditResult::fail("slide index out of range")};
-    }
-    pad_map(*deck, static_cast<int>(doc.cues.size()));
-    return {.deck = deck};
-}
-
 }  // namespace
 
 EditResult insert_cue(Document& doc, int index, std::string text)
@@ -268,50 +244,21 @@ EditResult set_cue_ref_shown(Document& doc, int index, bool shown)
     return EditResult::success();
 }
 
-EditResult move_span_end(Document& doc, std::string_view output_id, int slide_index,
-                         int last_cue)
-{
-    const auto target = deck_slide_to_edit(doc, output_id, slide_index);
-    if (!target.deck) {
-        return target.error;
-    }
-    auto* deck = target.deck;
-    const int cues = static_cast<int>(doc.cues.size());
-    if (cues == 0) {
-        return EditResult::success();
-    }
-    if (last_cue < -1 || last_cue >= cues) {
-        return EditResult::fail("cue index out of range");
-    }
-    int start = 0;
-    while (start < cues && deck->line_to_slide[static_cast<std::size_t>(start)] < slide_index) {
-        ++start;
-    }
-    const int new_end = last_cue + 1; // exclusive
-    if (new_end < start) {
-        return EditResult::fail("span end is before span start");
-    }
-    for (int i = start; i < cues; ++i) {
-        int& v = deck->line_to_slide[static_cast<std::size_t>(i)];
-        if (i < new_end) {
-            v = slide_index;
-        } else if (v <= slide_index) {
-            v = std::min(slide_index + 1, std::max(0, deck->slide_count() - 1));
-        }
-    }
-    make_non_decreasing(deck->line_to_slide, deck->slide_count());
-    return EditResult::success();
-}
-
 EditResult place_slide_thumb(Document& doc, std::string_view output_id, int slide_index,
                              int last_cue)
 {
-    const auto target = deck_slide_to_edit(doc, output_id, slide_index);
-    if (!target.deck) {
-        return target.error;
+    if (!doc.line_control) {
+        return EditResult::fail("line control is off");
     }
-    auto* deck = target.deck;
+    auto* deck = find_deck(doc, output_id);
+    if (!deck) {
+        return EditResult::fail("unknown deck");
+    }
+    if (slide_index < 0 || slide_index >= deck->slide_count()) {
+        return EditResult::fail("slide index out of range");
+    }
     const int cues = static_cast<int>(doc.cues.size());
+    pad_map(*deck, cues);
     if (cues == 0) {
         return EditResult::success();
     }
@@ -321,39 +268,22 @@ EditResult place_slide_thumb(Document& doc, std::string_view output_id, int slid
     if (last_cue < slide_index) {
         return EditResult::fail("would leave a slide without lines");
     }
-    auto previous = deck->line_to_slide;
-    std::vector<int> before(static_cast<std::size_t>(std::max(0, deck->slide_count())), 0);
-    for (int v : previous) {
-        if (v >= 0 && v < deck->slide_count()) {
-            ++before[static_cast<std::size_t>(v)];
-        }
+    auto& map = deck->line_to_slide;
+    auto previous = map;
+    const auto slide_of = [&map](int cue) -> int& { return map[static_cast<std::size_t>(cue)]; };
+    // Dropped above its own lines, the slide takes the line there from an
+    // earlier slide, and the slide before it the line before, and so on. The
+    // first slide ends it at the latest: no line is on an earlier one.
+    for (int s = slide_index, c = last_cue; slide_of(c) < s; --s, --c) {
+        slide_of(c) = s;
     }
-    int start = 0;
-    while (start < cues && deck->line_to_slide[static_cast<std::size_t>(start)] < slide_index) {
-        ++start;
+    const int next = std::min(slide_index + 1, deck->slide_count() - 1);
+    for (int c = 0; c < cues; ++c) {
+        slide_of(c) = c <= last_cue ? std::min(slide_of(c), slide_index) : std::max(slide_of(c), next);
     }
-    if (last_cue < start && slide_index > 0) {
-        const auto shrunk = place_slide_thumb(doc, output_id, slide_index - 1, last_cue - 1);
-        if (!shrunk) {
-            return shrunk;
-        }
-    }
-    const auto moved = move_span_end(doc, output_id, slide_index, last_cue);
-    if (!moved) {
-        deck->line_to_slide = std::move(previous);
-        return moved;
-    }
-    std::vector<int> after(static_cast<std::size_t>(std::max(0, deck->slide_count())), 0);
-    for (int v : deck->line_to_slide) {
-        if (v >= 0 && v < deck->slide_count()) {
-            ++after[static_cast<std::size_t>(v)];
-        }
-    }
-    for (int s = 0; s < deck->slide_count(); ++s) {
-        if (before[static_cast<std::size_t>(s)] > 0 && after[static_cast<std::size_t>(s)] == 0) {
-            deck->line_to_slide = std::move(previous);
-            return EditResult::fail("would leave a slide without lines");
-        }
+    if (!std::ranges::all_of(previous, [&](int s) { return std::ranges::binary_search(map, s); })) {
+        map = std::move(previous);
+        return EditResult::fail("would leave a slide without lines");
     }
     return EditResult::success();
 }

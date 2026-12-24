@@ -34,7 +34,7 @@ using seventhslide::freeform::make_document;
 using seventhslide::freeform::make_clock_object;
 using seventhslide::freeform::make_indicator_object;
 using seventhslide::freeform::make_text_object;
-using seventhslide::freeform::move_span_end;
+using seventhslide::freeform::place_slide_thumb;
 using seventhslide::freeform::rename_cue;
 using seventhslide::freeform::set_cue_verse;
 using seventhslide::freeform::set_line_control;
@@ -998,7 +998,7 @@ TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][
     REQUIRE(insert_cue(doc, 2, "Helper"));
     REQUIRE(insert_cue(doc, 3, "Prevailing"));
     REQUIRE(insert_cue(doc, 4, "Ancient foe"));
-    REQUIRE(move_span_end(doc, "out-main", 0, 3));
+    REQUIRE(place_slide_thumb(doc, "out-main", 0, 3));
     auto obj = make_text_object(doc, {1920, 1080});
     obj.text = "Fortress\nBulwark\nHelper\nPrevailing";
     obj.cue_linked = true;
@@ -1021,7 +1021,7 @@ TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][
     REQUIRE(seventhslide::model::plain_text(painted->lines[4]) == "Ancient foe");
     REQUIRE(painted->lines[4].front().style.color == "#888888");
 
-    REQUIRE(move_span_end(doc, "out-main", 0, 4));
+    doc.decks[0].line_to_slide = {0, 0, 0, 0, 0};
     const auto after = compile(doc, &measurer);
     REQUIRE(after.decks[0].line_to_slide == std::vector<int>{0, 0, 0, 0, 0});
     const auto& grown = after.decks[0].slides[0].objects[0].text;
