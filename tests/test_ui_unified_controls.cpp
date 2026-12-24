@@ -108,27 +108,17 @@ Window {
 
 }  // namespace
 
-TEST_CASE("The redesign's shared controls load together", "[ui][unified]")
+TEST_CASE("The shared controls load together, a field as high as a button and at its row's right edge",
+          "[ui][unified]")
 {
     QmlScene scene;
     QQuickWindow* window = show(scene, k_all_qml);
     CHECK(visible_text_under(window->contentItem(), QStringLiteral("Grace Church")) != nullptr);
-}
 
-TEST_CASE("Fields and the buttons beside them share one height", "[ui][unified]")
-{
-    QmlScene scene;
-    QQuickWindow* window = show(scene, k_all_qml);
-    CHECK(item(window, "nameField")->height() == 26);
-    CHECK(item(window, "boldOn")->height() == 26);
-}
-
-TEST_CASE("A form row puts its control at the row's right edge", "[ui][unified]")
-{
-    QmlScene scene;
-    QQuickWindow* window = show(scene, k_all_qml);
     QQuickItem* row = item(window, "nameRow");
     QQuickItem* field = item(window, "nameField");
+    CHECK(field->height() == 26);
+    CHECK(item(window, "boldOn")->height() == 26);
     const QPointF right = field->mapToItem(row, QPointF(field->width(), 0));
     CHECK(right.x() == row->width());
 }
