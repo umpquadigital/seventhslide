@@ -10,10 +10,13 @@
 //
 // Plain C++20 (no Qt).
 
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace seventhslide::util {
@@ -129,15 +132,7 @@ namespace seventhslide::util {
 
 [[nodiscard]] constexpr bool iequals(std::string_view a, std::string_view b) noexcept
 {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        if (to_lower(a[i]) != to_lower(b[i])) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::equal(a, b, [](char x, char y) { return to_lower(x) == to_lower(y); });
 }
 
 /// ``s``'s digits only, in order: "CCLI Song # 22025" is "22025".
@@ -155,9 +150,6 @@ namespace seventhslide::util {
 /// Case-insensitive substring test; an empty needle matches.
 [[nodiscard]] constexpr bool contains_ci(std::string_view hay, std::string_view needle) noexcept
 {
-    if (needle.size() > hay.size()) {
-        return false;
-    }
     for (std::size_t i = 0; i + needle.size() <= hay.size(); ++i) {
         if (iequals(hay.substr(i, needle.size()), needle)) {
             return true;
@@ -282,43 +274,22 @@ template <class Range>
 [[nodiscard]] inline std::optional<int> parse_leading_int(std::string_view s) noexcept
 {
     s = trim_view(s);
-    bool negative = false;
-    if (!s.empty() && (s.front() == '+' || s.front() == '-')) {
-        negative = s.front() == '-';
+    if (s.starts_with('+')) {  // which from_chars does not take
         s.remove_prefix(1);
-    }
-    long long value = 0;
-    bool any = false;
-    for (const char c : s) {
-        if (c < '0' || c > '9') {
-            break;
-        }
-        any = true;
-        value = value * 10 + (c - '0');
-        if (value > 2147483648LL) {
+        if (s.starts_with('-')) {
             return std::nullopt;
         }
     }
-    if (!any) {
-        return std::nullopt;
-    }
-    value = negative ? -value : value;
-    if (value > 2147483647LL || value < -2147483648LL) {
-        return std::nullopt;
-    }
-    return static_cast<int>(value);
+    int value = 0;
+    const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), value);
+    return ec == std::errc{} ? std::optional(value) : std::nullopt;
 }
 
 /// Code points in valid UTF-8 (bytes that are not continuation bytes).
 [[nodiscard]] constexpr std::size_t utf8_length(std::string_view s) noexcept
 {
-    std::size_t n = 0;
-    for (const char c : s) {
-        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80) {
-            ++n;
-        }
-    }
-    return n;
+    return static_cast<std::size_t>(std::ranges::count_if(
+        s, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
 }
 
 /// Bytes in the UTF-8 sequence that starts with ``lead``; 1 for a byte that
