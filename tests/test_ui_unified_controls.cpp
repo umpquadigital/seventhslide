@@ -17,14 +17,13 @@
 #include <QUrl>
 #include <QVariant>
 
-#include <string>
-
 namespace {
 
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::item;
 using seventhslide::test::QmlScene;
+using seventhslide::test::type_text;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_items_of;
 
@@ -648,8 +647,7 @@ Window {
     auto* filterField = window->property("filterField").value<QQuickItem*>();
     REQUIRE(filterField != nullptr);
     click(window, centre_of(filterField) - QPoint(60, 0));
-    for (const char c : std::string("grace"))
-        QTest::keyClick(window, c);
+    type_text(window, QStringLiteral("grace"));
     CHECK(window->property("query").toString() == QStringLiteral("grace"));
 
     // The owner clears its search (a reset): both fields show it.

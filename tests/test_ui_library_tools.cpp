@@ -2553,9 +2553,7 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     // An address typed there sends the cued page, and only it.
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
-    for (const QChar c : QStringLiteral("example.org")) {
-        QTest::keyClick(w, c.toLatin1());
-    }
+    seventhslide::test::type_text(w, QStringLiteral("example.org"));
     QTest::keyClick(w, Qt::Key_Return);
     REQUIRE(cued_page->navigations_.size() == 1);
     CHECK(cued_page->navigations_.back() == QUrl(QStringLiteral("https://example.org")));
