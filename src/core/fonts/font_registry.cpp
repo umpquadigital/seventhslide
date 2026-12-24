@@ -10,11 +10,10 @@ namespace seventhslide::fonts {
 
 std::pair<bool, bool> classify_subfamily(std::string_view sub)
 {
-    const auto s = util::to_lower(sub);
-    const bool is_bold = util::contains_ci(s, "bold") || util::contains_ci(s, "black")
-        || util::contains_ci(s, "heavy");
+    const bool is_bold = util::contains_ci(sub, "bold") || util::contains_ci(sub, "black")
+        || util::contains_ci(sub, "heavy");
     const bool is_italic =
-        util::contains_ci(s, "italic") || util::contains_ci(s, "oblique");
+        util::contains_ci(sub, "italic") || util::contains_ci(sub, "oblique");
     return {is_bold, is_italic};
 }
 
@@ -33,7 +32,7 @@ const FontFaceEntry* index_match(const FontIndex& index,
         const auto [is_bold, is_italic] = classify_subfamily(face.subfamily);
         int score = (is_bold == want_bold ? 2 : 0) + (is_italic == want_italic ? 2 : 0);
         auto s = util::to_lower(face.subfamily);
-        s.erase(std::remove(s.begin(), s.end(), ' '), s.end());
+        std::erase(s, ' ');
         bool canonical = false;
         if (!want_bold && !want_italic) {
             canonical = s == "regular" || s == "book" || s == "roman" || s == "normal"
@@ -78,18 +77,15 @@ void FontRegistry::set_library_fonts(FontIndex fonts)
 
 void FontRegistry::files_arrived()
 {
-    std::set<std::filesystem::path> absent;
+    std::set<std::filesystem::path> here;
     {
         const std::lock_guard lock(mu_);
-        absent = absent_;
+        here = absent_;
     }
-    std::set<std::filesystem::path> here;
-    for (const auto& path : absent) {
+    std::erase_if(here, [](const std::filesystem::path& path) {
         std::error_code ec;
-        if (std::filesystem::exists(path, ec)) {
-            here.insert(path);
-        }
-    }
+        return !std::filesystem::exists(path, ec);
+    });
     const std::lock_guard lock(mu_);
     for (const auto& path : here) {
         absent_.erase(path);
