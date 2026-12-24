@@ -1232,6 +1232,19 @@ TEST_CASE("document_from_build emits live Indicator objects not baked V1 text", 
     REQUIRE(indicator_slides >= 1);
 }
 
+TEST_CASE("document_from_build numbers each title's cue", "[freeform][convert][title]")
+{
+    ApproxTextMeasurer measurer;
+    auto in = song_input();
+    in.song.lyrics = "---[Verse:1]---\nHello\n";
+    in.song.verse_order = "t1 v1 t1";
+    const auto built = build_slides(in, measurer);
+    const auto doc = document_from_build(built, in.outputs, measurer, {});
+    REQUIRE(doc.cues.size() == 3);
+    CHECK(seventhslide::freeform::cue_label_code(doc.cues[0]) == "t1");
+    CHECK(seventhslide::freeform::cue_label_code(doc.cues[2]) == "t2");
+}
+
 TEST_CASE("document_from_build keeps a theme text's verse tokens live", "[freeform][convert]")
 {
     ApproxTextMeasurer measurer;

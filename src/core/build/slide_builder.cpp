@@ -128,11 +128,13 @@ struct ThemeOrderSegment {
 [[nodiscard]] std::vector<ThemeOrderSegment> song_theme_segments(const SlideBuildInput& input)
 {
     std::vector<ThemeOrderSegment> out;
-    if (theme::verse_order_has_theme_chips(input.song.verse_order)) {
+    // Before the order is split, so the titles' numbers run on past a chip.
+    auto order = parse::number_titles(input.song.verse_order);
+    if (theme::verse_order_has_theme_chips(order)) {
         // A chip with nothing after it plays nothing, but the next one can
         // still take its picks: runs() settles them before any is skipped.
         const auto stored = theme::SongThemeMap::from_json(input.song.theme_map);
-        for (auto& run : stored.runs(input.song.verse_order)) {
+        for (auto& run : stored.runs(order)) {
             if (run.segment.verse_order.empty()) {
                 continue;
             }
@@ -148,7 +150,7 @@ struct ThemeOrderSegment {
     // Themes are chosen only by chips in the play order: with none, the song
     // inherits everything.
     ThemeOrderSegment w;
-    w.verse_order = input.song.verse_order;
+    w.verse_order = std::move(order);
     w.selection = input.selection;
     w.selection.content_themes = {};
     out.push_back(std::move(w));
@@ -162,12 +164,14 @@ struct ThemeOrderSegment {
  * empty when it has one but its ``show_title_slides`` is off - a per-output
  * answer: the song's title cue is still there (every output walks one line
  * cursor), that output just paints its ordinary song design on it. A theme
- * with no element model paints the stock Titles design. ``next`` is the code of
- * the section after the title, for the section tokens; empty for none.
+ * with no element model paints the stock Titles design. ``title`` is the title's
+ * code and ``next`` that of the section after it, for the section tokens; empty
+ * for none.
  */
 [[nodiscard]] layout::OverlayScene title_overlay_for(const WorkingOutput& working,
                                                      const model::Song& song,
                                                      std::string_view ccli_licence,
+                                                     std::string_view title,
                                                      std::string_view next)
 {
     const auto& theme = working.theme;
@@ -183,7 +187,7 @@ struct ThemeOrderSegment {
         return {};
     }
     auto vars = layout::song_template_vars(song, ccli_licence);
-    vars.merge(parse::section_token_values("t1", next));
+    vars.merge(parse::section_token_values(title, next));
     return layout::build_title_overlay_scene(boxes, vars);
 }
 
@@ -444,29 +448,20 @@ void build_song(SlideBuildResult& result,
                 }
                 return std::string();
             };
-            const auto first_title = std::ranges::find_if(
-                part.verse_codes, [](const auto& code) { return parse::is_title_code(code); });
-            // A title the order leaves out plays before all of it.
-            const auto next = section_after(
-                first_title == part.verse_codes.end()
-                    ? -1
-                    : static_cast<int>(first_title - part.verse_codes.begin()));
-            const auto overlay =
-                title_overlay_for(working, input.song, input.ccli_licence_number, next);
-            const bool has_overlay = !overlay.empty();
-            build::apply_title_slide_layout(part, working.theme, title_mode, has_overlay);
-            auto part_overlays = layout::assign_overlay_to_title_slides(part.groups, overlay);
-            // A title can play more than once, with a different section next.
+            // One each: a title can name its number and the section after it.
+            std::vector<layout::OverlayScene> part_overlays(part.groups.size());
             for (std::size_t g = 0; g < part.groups.size(); ++g) {
                 if (!part.groups[g].is_title) {
                     continue;
                 }
-                const auto after = section_after(title_section(part, part.groups[g]));
-                if (after != next) {
-                    part_overlays[g] = title_overlay_for(working, input.song,
-                                                         input.ccli_licence_number, after);
-                }
+                const int title = title_section(part, part.groups[g]);
+                const auto code = title >= 0 ? part.verse_codes[static_cast<std::size_t>(title)]
+                                             : std::string();
+                part_overlays[g] = title_overlay_for(working, input.song, input.ccli_licence_number,
+                                                     code, section_after(title));
             }
+            const bool has_overlay = !std::ranges::all_of(part_overlays, &layout::OverlayScene::empty);
+            build::apply_title_slide_layout(part, working.theme, title_mode, has_overlay);
             const int segment = static_cast<int>(a.segment_themes.size());
             a.first_slide.push_back(static_cast<int>(a.layout.groups.size()));
             first_row[s] = a.layout.row_lines.size();

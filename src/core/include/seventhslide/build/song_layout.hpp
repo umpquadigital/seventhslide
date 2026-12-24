@@ -90,8 +90,8 @@ struct SongChords {
  * parts' rows. Each line is read and tokenised once for each way the outputs
  * show its chords.
  *
- * Applies ``balance_wrapped_lines`` when enabled. Virtual ``t1`` from
- * ``suppress_titles`` is included.
+ * Applies ``balance_wrapped_lines`` when enabled. Virtual titles from
+ * ``suppress_titles`` are included.
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
  *
  * Every chord in ``lyrics`` is moved as ``chords`` says before any line is

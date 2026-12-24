@@ -1249,7 +1249,7 @@ TEST_CASE("A theme indicator numbers every slide its design paints once", "[scen
     CHECK(numbers(false) == Numbers{"1/3", "2/3", "3/3"});
 }
 
-TEST_CASE("Each title slide names the section after it", "[scene][indicator]")
+TEST_CASE("Each title slide names itself and the section after it", "[scene][indicator][title]")
 {
     ApproxTextMeasurer measurer;
     SlideBuildInput in;
@@ -1257,7 +1257,6 @@ TEST_CASE("Each title slide names the section after it", "[scene][indicator]")
     in.selection.kind = ContentKind::Song;
     in.song.title = "A Mighty Fortress";
     in.song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo\n";
-    in.song.verse_order = "t1 v1 t1 c1";
     auto oc = make_song_oc();
     auto title = th::title_text_element();
     title.object.text = "{current-verse}, then {next-verse}";
@@ -1268,16 +1267,29 @@ TEST_CASE("Each title slide names the section after it", "[scene][indicator]")
     oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
     oc.song_themes = {entry};
     in.outputs.push_back(oc);
-    const auto built = build_slides(in, measurer);
-    std::vector<std::string> titles;
-    for (int s = 0; s < built.outputs.at(0).slide_count(); ++s) {
-        const auto frame =
-            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, s, {}});
-        for (const auto& box : frame.overlay.boxes) {
-            titles.push_back(seventhslide::model::plain_text(box.lines.at(0)));
+    using Texts = std::vector<std::string>;
+    const auto titles = [&](const char* order) {
+        in.song.verse_order = order;
+        const auto built = build_slides(in, measurer);
+        Texts out;
+        for (int s = 0; s < built.outputs.at(0).slide_count(); ++s) {
+            const auto frame =
+                build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, s, {}});
+            for (const auto& box : frame.overlay.boxes) {
+                out.push_back(seventhslide::model::plain_text(box.lines.at(0)));
+            }
         }
-    }
-    CHECK(titles == std::vector<std::string>{"Title, then Verse 1", "Title, then Chorus 1"});
+        return out;
+    };
+    CHECK(titles("t1 v1 t1 c1") == Texts{"Title 1, then Verse 1", "Title 2, then Chorus 1"});
+    // The same section after both, and a theme change between them.
+    CHECK(titles("t1 v1 t1 v1") == Texts{"Title 1, then Verse 1", "Title 2, then Verse 1"});
+    CHECK(titles("t1 v1 TH1 t1 c1") == Texts{"Title 1, then Verse 1", "Title 2, then Chorus 1"});
+
+    in.song.verse_order = "t1 v1 TH1 t1 c1";
+    const auto built = build_slides(in, measurer);
+    CHECK(built.player.all_line_labels == Texts{"t1", "v1", "t2", "c1"});
+    CHECK(built.outputs.at(0).verse_codes == Texts{"t1", "v1", "t2", "c1"});
 }
 
 TEST_CASE("A theme's text and indicators name the slide's verse and the next", "[scene][indicator]")

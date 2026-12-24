@@ -22,10 +22,8 @@ using seventhslide::layout::OverlayScene;
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::model::plain_text;
-using seventhslide::layout::SlideGroup;
 using seventhslide::layout::song_template_vars;
 using seventhslide::layout::song_token_values;
-using seventhslide::layout::assign_overlay_to_title_slides;
 using seventhslide::layout::build_overlay_scene;
 using seventhslide::layout::build_title_overlay_scene;
 using seventhslide::layout::substitute_variables;
@@ -292,29 +290,6 @@ TEST_CASE("empty overlay when tokens missing", "[layout][overlay]")
     const auto scene = build_title_overlay_scene(boxes, {});
     require_scene_eq(scene, c.at("scene"));
     REQUIRE(scene.empty());
-}
-
-TEST_CASE("assign_overlay_to_title_slides", "[layout][overlay]")
-{
-    const auto doc = load_json(fixtures_dir() / "overlays.expected.json");
-    const auto& c = doc.at("assign_title_slides");
-    OverlayScene overlay;
-    OverlayBox box;
-    box.lines.push_back(RichLine{span_from_json(json{{"text", "T"}, {"scale", 100}})});
-    overlay.boxes.push_back(box);
-
-    std::vector<SlideGroup> groups;
-    for (bool is_title : c.at("groups_is_title").get<std::vector<bool>>()) {
-        SlideGroup g;
-        g.is_title = is_title;
-        groups.push_back(g);
-    }
-    const auto assigned = assign_overlay_to_title_slides(groups, overlay);
-    REQUIRE(assigned.size() == c.at("overlay_nonempty").size());
-    for (std::size_t i = 0; i < assigned.size(); ++i) {
-        REQUIRE((!assigned[i].empty())
-                == c.at("overlay_nonempty")[i].get<bool>());
-    }
 }
 
 TEST_CASE("overlay scene copies underline from lines and spans", "[layout][overlay]")

@@ -34,9 +34,10 @@ TEST_CASE("section_label: a Bible verse, a title and a code with no type", "[par
     CHECK(section_label("3:16", SectionLabel::Code) == "3:16");
     CHECK(section_label("3:16", SectionLabel::Name) == "Verse 16");
     CHECK(section_label("3:16", SectionLabel::Number) == "16");
-    // A song has one title, so its number is left out.
-    CHECK(section_label("t1", SectionLabel::Name) == "Title");
-    CHECK(section_label("t1", SectionLabel::Number).empty());
+    CHECK(section_label("t1", SectionLabel::Name) == "Title 1");
+    CHECK(section_label("t2", SectionLabel::Name) == "Title 2");
+    CHECK(section_label("t2", SectionLabel::Number) == "2");
+    CHECK(section_label("t2", SectionLabel::Code) == "T2");
     CHECK(section_label("misc", SectionLabel::Code) == "MISC");
     CHECK(section_label("misc", SectionLabel::Name).empty());
     CHECK(section_label("", SectionLabel::Name).empty());

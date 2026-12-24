@@ -1,6 +1,6 @@
 #pragma once
 
-// Title slides: upcoming-line reuse on a song's ``t1`` slides.
+// Title slides: upcoming-line reuse on a song's title slides.
 // Overlay content is built in layout/overlays.hpp; this only assigns slots.
 // Plain C++20 (no Qt).
 
@@ -13,7 +13,7 @@
 namespace seventhslide::build {
 
 /**
- * Whether the song has a title slide: a ``t1`` token in its verse order.
+ * Whether the song has a title slide: a title token (``t1``) in its verse order.
  *
  * The song alone decides this. Every output walks one line cursor, so the
  * slide is on all of them or on none. Each output's theme then decides what it
@@ -47,7 +47,7 @@ void apply_title_upcoming(LayoutResult& result);
 /**
  * Apply title-slide layout policy for one output after ``compute_song_layout``
  * (with ``suppress_titles == title_mode_active``): ``apply_title_upcoming``
- * on the ``t1`` slides when this output shows upcoming lines on them.
+ * on the title slides when this output shows upcoming lines on them.
  */
 void apply_title_slide_layout(
     LayoutResult& result,

@@ -793,7 +793,7 @@ void emit_lyric(const SongStep& step,
             prev_verse = step.v_idx;
             grouper.flush_buffer();
             LayoutLine title;
-            title.label = "t1";
+            title.label = blocks.verse_codes[static_cast<std::size_t>(step.v_idx)];
             title.verse_index = step.v_idx;
             title.base_height_px = lay.base.line_height;
             title.active_height_px = lay.base.line_height;

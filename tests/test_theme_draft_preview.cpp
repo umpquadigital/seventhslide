@@ -887,6 +887,6 @@ TEST_CASE("The designer previews the verse tokens with its sample", "[theme][dra
                                            {ElementContext::Titles, indicator}});
     CHECK(element_text(draft_frame(style, "song"), "te_verse") == "Verse 1, Chorus 1");
     CHECK(element_text(draft_frame(style, "bible"), "te_verse") == "Verse 6, Verse 8");
-    CHECK(element_text(draft_frame(style, "titles"), "te_verse") == "Title, Verse 1");
+    CHECK(element_text(draft_frame(style, "titles"), "te_verse") == "Title 1, Verse 1");
     CHECK(element_text(draft_frame(style, "titles"), "te_indicator") == "V1");
 }

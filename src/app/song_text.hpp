@@ -107,9 +107,10 @@ public:
 
     /// The editor's arrangements of theme map ``themeMap`` (as a song's
     /// ``themeMap`` comes from C++): ``{arrangements: [{id, name, order,
-    /// chips}], active}``, a name left empty read as defaultArrangementName
-    /// and the chips as ``chipMaps`` reads them. A map with no arrangements
-    /// is one, ``a1``, playing ``order``.
+    /// chips}], active}``, a name left empty read as defaultArrangementName,
+    /// the titles in an order numbered (parse::number_titles) and the chips as
+    /// ``chipMaps`` reads them. A map with no arrangements is one, ``a1``,
+    /// playing ``order``.
     Q_INVOKABLE [[nodiscard]] static QVariantMap unpackThemeMap(const QVariantMap& themeMap,
                                                                 const QString& order);
     /// Theme chip maps (``{TH1: {outputId: ...}}``) under their chips' ids

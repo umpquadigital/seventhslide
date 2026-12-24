@@ -169,6 +169,29 @@ TEST_CASE("SongPlayOrder adds a theme change with a map of its own", "[app][play
     CHECK_FALSE(play.showingThemes());
 }
 
+TEST_CASE("SongPlayOrder numbers titles by their place", "[app][play-order][title]")
+{
+    SongPlayOrder play;
+    play.load(QStringLiteral("t1 v1 t1"), {});
+    CHECK(play.chips() == order("T1 V1 T2"));
+    play.append(QStringLiteral("T1"));
+    CHECK(play.chips() == order("T1 V1 T2 T3"));
+
+    // The pick stays on its chip as the titles are numbered again.
+    play.move(3, 0);
+    CHECK(play.chips() == order("T1 T2 V1 T3"));
+    CHECK(play.picked() == 0);
+    play.move(0, 2);  // past its neighbour, which reads the same
+    CHECK(play.chips() == order("T1 T2 V1 T3"));
+    CHECK(play.picked() == 1);
+    play.insert(QStringLiteral("T1"), 0);
+    CHECK(play.chips() == order("T1 T2 T3 V1 T4"));
+    CHECK(play.picked() == 2);
+    play.remove(0);
+    CHECK(play.chips() == order("T1 T2 V1 T3"));
+    CHECK(play.picked() == 1);
+}
+
 TEST_CASE("SongPlayOrder shows an arrangement from its first chip", "[app][play-order]")
 {
     SongPlayOrder play;

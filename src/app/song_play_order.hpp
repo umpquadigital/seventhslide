@@ -21,7 +21,8 @@ class SongPlayOrder : public QObject {
     Q_OBJECT
     QML_ELEMENT
 
-    /// The chips in play order, as typed (``V1``, ``T1``, ``TH1``).
+    /// The chips in play order, as typed (``V1``, ``T1``, ``TH1``), but titles
+    /// are numbered by their place (parse::number_titles).
     Q_PROPERTY(QStringList chips READ chips WRITE setChips NOTIFY chipsChanged)
     /// The chip picked, or -1.
     Q_PROPERTY(int picked READ picked WRITE setPicked NOTIFY pickedChanged)

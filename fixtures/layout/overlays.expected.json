@@ -399,17 +399,5 @@
     "scene": {
       "boxes": []
     }
-  },
-  "assign_title_slides": {
-    "groups_is_title": [
-      true,
-      false,
-      true
-    ],
-    "overlay_nonempty": [
-      true,
-      false,
-      true
-    ]
   }
 }

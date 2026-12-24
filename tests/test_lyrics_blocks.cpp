@@ -228,6 +228,12 @@ TEST_CASE("parse_verses suppress_titles virtual and baked", "[parse][lyrics]")
     const auto suppressed = parse_verses(lyrics, "t1 v1", true);
     REQUIRE(suppressed.verse_codes == std::vector<std::string>{"t1", "v1"});
     REQUIRE(suppressed.verses == std::vector<std::string>{"", "A"});
+
+    // Each title keeps its order token's number.
+    CHECK(parse_verses(lyrics, "t1 v1 t2", true).verse_codes
+          == std::vector<std::string>{"t1", "v1", "t2"});
+    CHECK(parse_verses("Para one", "t1 v1 T2", true).verse_codes
+          == std::vector<std::string>{"t1", "", "t2"});
 }
 
 TEST_CASE("parse_verses plain blank-line split", "[parse][lyrics]")
@@ -467,6 +473,20 @@ TEST_CASE("A typed verse order splits into upper-cased codes", "[parse][lyrics][
     CHECK(parse::verse_order_tokens("  v1\tc1\nv2  ") == std::vector<std::string>{"V1", "C1", "V2"});
     CHECK(parse::verse_order_tokens("th1 T1 v1a") == std::vector<std::string>{"TH1", "T1", "V1A"});
     CHECK(parse::verse_order_tokens("").empty());
+}
+
+TEST_CASE("number_titles numbers titles by their place", "[parse][lyrics][title]")
+{
+    using seventhslide::parse::number_titles;
+    CHECK(number_titles("t1 v1 t1 c1 t1") == "t1 v1 t2 c1 t3");
+    // Whatever their numbers were, in the case they were typed in.
+    CHECK(number_titles(" T7  V1\tT2 ") == "T1 V1 T2");
+    // A theme change is no title, nor does it start the numbers again.
+    CHECK(number_titles("TH1 T1 V1 TH2 T1") == "TH1 T1 V1 TH2 T2");
+    // The parts of one title share its number.
+    CHECK(number_titles("t1a t1b v1 t1a t1") == "t1a t1b v1 t2a t3");
+    CHECK(number_titles("v1 c1") == "v1 c1");
+    CHECK(number_titles("").empty());
 }
 
 TEST_CASE("is_verse_header knows a header as parse_verses does", "[parse][lyrics]")
