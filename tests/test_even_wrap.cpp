@@ -187,22 +187,13 @@ TEST_CASE("even_slide_lines matches the golden fixture", "[layout][even]")
     }
 }
 
-TEST_CASE("balance_strength_from_percent and strength scale", "[layout][even]")
+TEST_CASE("balance_strength_from_percent gives a share from 0 to 1", "[layout][even]")
 {
     REQUIRE(balance_strength_from_percent(100) == Catch::Approx(1.0));
     REQUIRE(balance_strength_from_percent(0) == Catch::Approx(0.0));
     REQUIRE(balance_strength_from_percent(50) == Catch::Approx(0.5));
     REQUIRE(balance_strength_from_percent(150) == Catch::Approx(1.0));
     REQUIRE(balance_strength_from_percent(-10) == Catch::Approx(0.0));
-
-    const auto doc = load_json(fixtures_dir("layout") / "even_wrap.expected.json");
-    for (const auto& c : doc.at("strength_scale")) {
-        const double box_w = c.at("box_w").get<double>();
-        const double target = c.at("target").get<double>();
-        const double strength = c.at("strength").get<double>();
-        REQUIRE(box_w - strength * (box_w - target)
-                == Catch::Approx(c.at("scaled").get<double>()).margin(1e-12));
-    }
 }
 
 TEST_CASE("apply_even_wrap_if_enabled respects gates", "[layout][even]")

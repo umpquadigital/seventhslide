@@ -169,6 +169,26 @@
       ]
     },
     {
+      "name": "single_strength_quarter",
+      "input": [
+        {
+          "plain": "one two three four five",
+          "lh": 10,
+          "extra": 0,
+          "ev": true
+        }
+      ],
+      "indices": [
+        0
+      ],
+      "box_w": 20,
+      "cap": 100,
+      "strength": 0.25,
+      "output": [
+        "one two three four<br/>five"
+      ]
+    },
+    {
       "name": "single_strength_zero",
       "input": [
         {
@@ -361,31 +381,5 @@
       "alpha beta gamma<br/>delta epsilon",
       "zzzzz yyyyy xxxxx<br/>wwwww vvvvv uuuuu"
     ]
-  },
-  "strength_scale": [
-    {
-      "strength": 0.0,
-      "box_w": 100.0,
-      "target": 60.0,
-      "scaled": 100.0
-    },
-    {
-      "strength": 0.25,
-      "box_w": 100.0,
-      "target": 60.0,
-      "scaled": 90.0
-    },
-    {
-      "strength": 0.5,
-      "box_w": 100.0,
-      "target": 60.0,
-      "scaled": 80.0
-    },
-    {
-      "strength": 1.0,
-      "box_w": 100.0,
-      "target": 60.0,
-      "scaled": 60.0
-    }
-  ]
+  }
 }
