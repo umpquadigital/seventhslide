@@ -35,8 +35,6 @@ struct YtdlpInfo {
     /// The picture heights a video comes in, highest first; empty for a
     /// playlist (each item has its own) and for sound alone.
     std::vector<int> heights;
-
-    [[nodiscard]] bool operator==(const YtdlpInfo&) const = default;
 };
 
 /// yt-dlp's arguments to describe ``url`` as JSON on stdout, without
@@ -67,8 +65,6 @@ struct DownloadChoice {
     std::string container{k_ytdlp_containers.front()};
     /// Sound alone, of ``k_ytdlp_audio_formats``; anything else is the first.
     std::string audio_format{k_ytdlp_audio_formats.front()};
-
-    [[nodiscard]] bool operator==(const DownloadChoice&) const = default;
 };
 
 /// What a download line marks: a progress line, and a finished file.

@@ -69,8 +69,6 @@ struct ReleaseFile {
     /// Its download link, under the repository's releases.
     std::string url;
     std::int64_t size = 0;
-
-    [[nodiscard]] bool operator==(const ReleaseFile&) const = default;
 };
 
 /// One published release.
@@ -89,8 +87,6 @@ struct Release {
 
     /// The file called ``name``, or nullptr.
     [[nodiscard]] const ReleaseFile* file(std::string_view name) const;
-
-    [[nodiscard]] bool operator==(const Release&) const = default;
 };
 
 /// Whether ``url`` is a page or a file of ``repo``'s releases:
