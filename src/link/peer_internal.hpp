@@ -202,6 +202,14 @@ void Peer::contained(Work&& work)
     }
 }
 
+template <class Work>
+void Peer::while_open(Work&& work)
+{
+    if (!closed_ && !failing_) {
+        contained(std::forward<Work>(work));
+    }
+}
+
 /// A change file waiting for the media it declares.
 struct Peer::Pending {
     std::string machine;

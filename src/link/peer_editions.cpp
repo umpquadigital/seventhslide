@@ -358,10 +358,7 @@ void Peer::let_go_edition(const std::string& uid)
 
 void Peer::drop_edition(const std::string& library)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] { let_go_edition(library); });
+    while_open([&] { let_go_edition(library); });
 }
 
 void Peer::edition_failed(const std::string& uid, const QString& why)

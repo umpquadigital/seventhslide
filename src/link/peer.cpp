@@ -225,10 +225,7 @@ bool Peer::busy() const
 
 void Peer::library_changed(const std::string& uid)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
         const auto* lib = library(uid);
         const bool shared = ready_ && lib != nullptr && (allowed_.contains(uid) || undecided_.contains(uid));
         const auto read = shared ? members(*lib) : sync::MemberList();

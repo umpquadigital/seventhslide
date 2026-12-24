@@ -151,11 +151,11 @@ std::vector<MediaOnWay> Peer::media_on_way() const
 
 void Peer::ask_media(const std::string& uid, const std::vector<db::MediaDigest>& files)
 {
-    const auto* lib = library(uid);
-    if (closed_ || failing_ || lib == nullptr) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
+        const auto* lib = library(uid);
+        if (lib == nullptr) {
+            return;
+        }
         auto& st = state_[uid];
         json media = json::array();
         for (const auto& file : files) {
@@ -177,10 +177,7 @@ void Peer::ask_media(const std::string& uid, const std::vector<db::MediaDigest>&
 
 void Peer::let_go_of_media(const std::string& uid, const std::string& path)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
         const auto name = item("media", path);
         media_in_.forget(uid, path);
         state_[uid].requested.erase(name);
@@ -208,10 +205,7 @@ void Peer::tell_coming(const std::string& library, const std::set<std::string>& 
 
 void Peer::media_arrived(const std::string& uid, const std::string& path)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
         if (const auto* lib = library(uid); ready_ && allowed_.contains(uid) && lib != nullptr && !list_only(*lib)) {
             send({{"type", "have_media"}, {"library", uid}, {"path", path}});
         }

@@ -483,10 +483,7 @@ bool Peer::list_only(const SyncedLibrary& lib) const
 
 void Peer::library_added(const std::string& uid)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
         const auto* lib = library(uid);
         if (!ready_ || closed_ || lib == nullptr) {
             return;
@@ -1005,10 +1002,7 @@ void Peer::forget_introduced(const crypto::PublicKey& key)
 
 void Peer::share_address_changed()
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([this] {
+    while_open([this] {
         for (const auto& uid : allowed_) {
             ask_introductions(uid);
         }
