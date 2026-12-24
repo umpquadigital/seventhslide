@@ -9,21 +9,27 @@
 namespace seventhslide::parse {
 namespace {
 
-/// Split on ``---[Label]---\n`` capturing labels.
-/// Returns empty when no headers found (caller treats as plain).
-[[nodiscard]] std::vector<std::string> split_verse_headers(std::string_view lyrics)
+/// One ``---[Label]---`` header and what follows it up to the next, both as
+/// written. Views into the lyrics.
+struct Section {
+    std::string_view label;
+    std::string_view body;
+};
+
+/// The sections of ``lyrics``, in order; none when it has no header (callers
+/// treat it as plain). What comes before the first header is in none.
+[[nodiscard]] std::vector<Section> split_verse_headers(std::string_view lyrics)
 {
     static constexpr std::string_view k_open = "---[";
     static constexpr std::string_view k_close = "]---\n";
 
-    std::vector<std::string> parts;
+    std::vector<Section> out;
     std::size_t pos = 0;
     std::size_t search = 0;
     // The first ']' at or after the last label searched from. Labels only
     // start further on, so each byte is searched for a ']' once.
     std::size_t bracket = 0;
     bool bracket_known = false;
-    bool found = false;
     while (search < lyrics.size()) {
         const auto open = lyrics.find(k_open, search);
         if (open == std::string_view::npos) {
@@ -43,24 +49,17 @@ namespace {
             search = open + 1;
             continue;
         }
-        const auto close = bracket;
-        const auto label = lyrics.substr(label_start, close - label_start);
-        if (!found) {
-            parts.emplace_back(lyrics.substr(0, open));
-            found = true;
-        } else {
-            // Body since previous header end.
-            parts.emplace_back(lyrics.substr(pos, open - pos));
+        if (!out.empty()) {
+            out.back().body = lyrics.substr(pos, open - pos);
         }
-        parts.emplace_back(label);
-        pos = close + k_close.size();
+        out.push_back({.label = lyrics.substr(label_start, bracket - label_start), .body = {}});
+        pos = bracket + k_close.size();
         search = pos;
     }
-    if (!found) {
-        return {};
+    if (!out.empty()) {
+        out.back().body = lyrics.substr(pos);
     }
-    parts.emplace_back(lyrics.substr(pos));
-    return parts;
+    return out;
 }
 
 [[nodiscard]] LyricsBlocks verses_from_plain(std::string_view lyrics_text,
@@ -179,17 +178,16 @@ void join_section(std::string& body, std::string_view next)
     body.append(next);
 }
 
-/// The sections of ``raw_parts`` (from split_verse_headers) as verses: lettered
-/// sections of one verse that follow each other become one block, their bodies
-/// split by forced breaks. Titles are never joined, and with ``skip_titles``
-/// they are dropped first.
-[[nodiscard]] std::vector<Block> verse_blocks(const std::vector<std::string>& raw_parts,
+/// ``sections`` as verses: lettered sections of one verse that follow each
+/// other become one block, their bodies split by forced breaks. Titles are
+/// never joined, and with ``skip_titles`` they are dropped first.
+[[nodiscard]] std::vector<Block> verse_blocks(const std::vector<Section>& sections,
                                               bool skip_titles)
 {
     std::vector<Block> blocks;
-    for (std::size_t i = 1; i + 1 < raw_parts.size(); i += 2) {
-        const auto label = util::trim(raw_parts[i]);
-        auto content = util::trim(raw_parts[i + 1]);
+    for (const auto& section : sections) {
+        const auto label = util::trim_view(section.label);
+        auto content = util::trim(section.body);
         auto code = label_to_code(label);
         if (skip_titles && is_title_code(code)) {
             continue;
@@ -208,11 +206,11 @@ void join_section(std::string& body, std::string_view next)
     return blocks;
 }
 
-[[nodiscard]] LyricsBlocks verses_from_blocks(const std::vector<std::string>& raw_parts,
+[[nodiscard]] LyricsBlocks verses_from_blocks(const std::vector<Section>& sections,
                                               std::string_view verse_order,
                                               bool suppress_titles)
 {
-    const std::vector<Block> blocks = verse_blocks(raw_parts, suppress_titles);
+    const std::vector<Block> blocks = verse_blocks(sections, suppress_titles);
 
     LyricsBlocks out;
     for (const auto& token : normalize_order_tokens(verse_order)) {
@@ -448,18 +446,18 @@ LyricsBlocks parse_verses(std::string_view lyrics,
                           std::string_view verse_order,
                           bool suppress_titles)
 {
-    auto raw_parts = split_verse_headers(lyrics);
-    if (raw_parts.empty()) {
+    const auto sections = split_verse_headers(lyrics);
+    if (sections.empty()) {
         return verses_from_plain(lyrics, verse_order, suppress_titles);
     }
-    return verses_from_blocks(raw_parts, verse_order, suppress_titles);
+    return verses_from_blocks(sections, verse_order, suppress_titles);
 }
 
 std::vector<LabelledVerse> labelled_verses(std::string_view lyrics)
 {
     std::vector<LabelledVerse> out;
-    const auto raw_parts = split_verse_headers(lyrics);
-    if (raw_parts.empty()) {
+    const auto sections = split_verse_headers(lyrics);
+    if (sections.empty()) {
         // Blank-line blocks; any run of blank lines is one break.
         for (const auto part : util::split(lyrics, "\n\n")) {
             if (auto chunk = util::trim(part); !chunk.empty()) {
@@ -469,7 +467,7 @@ std::vector<LabelledVerse> labelled_verses(std::string_view lyrics)
         }
         return out;
     }
-    for (auto& b : verse_blocks(raw_parts, false)) {
+    for (auto& b : verse_blocks(sections, false)) {
         out.push_back(LabelledVerse{std::move(b.label), std::move(b.content)});
     }
     return out;
@@ -505,13 +503,13 @@ std::optional<std::string> validate_verse_order(std::string_view verse_order,
         return std::nullopt;
     }
     std::vector<std::string> keys;
-    auto parts = split_verse_headers(lyrics);
-    if (parts.empty()) {
+    const auto sections = split_verse_headers(lyrics);
+    if (sections.empty()) {
         // Plain / OpenSong lyrics have no ---[Label]--- headers to check against.
         return std::nullopt;
     }
-    for (std::size_t i = 1; i + 1 < parts.size(); i += 2) {
-        keys.push_back(label_to_code(util::trim(parts[i])));
+    for (const auto& section : sections) {
+        keys.push_back(label_to_code(util::trim_view(section.label)));
     }
     std::vector<std::string> missing;
     for (auto token_sv : util::split_ws(verse_order)) {
@@ -540,13 +538,7 @@ std::optional<std::string> validate_verse_order(std::string_view verse_order,
 
 std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyrics)
 {
-    auto raw_parts = split_verse_headers(lyrics);
-    if (raw_parts.empty()) {
-        return std::nullopt;
-    }
-    for (std::size_t i = 1; i + 1 < raw_parts.size(); i += 2) {
-        const auto& label = raw_parts[i];
-        std::string_view body = raw_parts[i + 1];
+    for (auto [label, body] : split_verse_headers(lyrics)) {
         // rstrip newlines then split
         while (!body.empty()
                && (body.back() == '\n' || body.back() == '\r')) {
@@ -557,7 +549,7 @@ std::optional<std::string> validate_no_blank_lines_in_verse(std::string_view lyr
         for (const auto line : util::split(body, "\n")) {
             if (!util::trim_view(line).empty()) {
                 if (found_blank_after_content) {
-                    return "\"" + label
+                    return "\"" + std::string(label)
                         + "\" contains a blank line in the middle of the verse. "
                           "Blank lines are only allowed between verses, not within "
                           "them.";
