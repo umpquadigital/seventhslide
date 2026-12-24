@@ -2,13 +2,13 @@
 // and a fake bridge. Everything above the socket is covered by
 // test_remote_protocol; this proves the wiring.
 
+#include "fake_remote_bridge.hpp"
 #include "file_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/remote/remote_server.hpp>
 
@@ -46,92 +46,7 @@ using namespace seventhslide::remote;
 
 namespace {
 
-class FakeBridge final : public IRemoteBridge {
-public:
-    std::vector<std::string> invoked;
-
-    /// Two stacks, "console" and "lobby". A view starts on the console's;
-    /// tab.select moves it, and the program section says which one a client
-    /// sees.
-    void settle(View& view) const override
-    {
-        if (view.stack != "lobby") {
-            view.stack = "console";
-        }
-    }
-    [[nodiscard]] nlohmann::json section(Section s, const View& view) const override
-    {
-        nlohmann::json body{{"name", std::string(section_name(s))}, {"tick", tick}};
-        if (s == Section::Program) {
-            body["stack"] = view.stack;
-            body["exact"] = view.exact;
-        }
-        return body;
-    }
-    [[nodiscard]] CommandResult invoke(seventhslide::remote::Command command,
-                                       const nlohmann::json& args,
-                                       View& view) override
-    {
-        invoked.emplace_back(seventhslide::remote::protocol::command_spec(command).name);
-        last_args = args;
-        last_view = view;
-        if (throws) {
-            throw std::runtime_error("database is locked");
-        }
-        if (refuses) {
-            return CommandResult::fail("Nothing is live on that stack.");
-        }
-        if (command == seventhslide::remote::Command::TabSelect) {
-            view.stack = args.at("stack").get<std::string>();
-            return CommandResult::good();
-        }
-        if (command == seventhslide::remote::Command::BibleResolve) {
-            return CommandResult::good(nlohmann::json{{"found", true}});
-        }
-        ++tick;
-        return CommandResult::good();
-    }
-    [[nodiscard]] std::optional<nlohmann::json> library_page(const LibraryQuery& q) const override
-    {
-        if (throws) {
-            throw std::runtime_error("database is locked");
-        }
-        if (q.kind == "no-such-list") {
-            return std::nullopt;
-        }
-        return nlohmann::json{{"total", 1},
-                              {"offset", q.offset},
-                              {"rows", nlohmann::json::array({{{"kind", q.kind},
-                                                               {"query", q.query},
-                                                               {"folder", q.folder},
-                                                               {"bible", q.bible},
-                                                               {"book", q.book},
-                                                               {"chapter", q.chapter},
-                                                               {"tag", q.tag},
-                                                               {"limit", q.limit}}})}};
-    }
-    [[nodiscard]] std::string glyph_sprite() const override
-    {
-        return R"(<svg><defs><symbol id="ic-song"></symbol></defs></svg>)";
-    }
-    [[nodiscard]] PendingThumb thumb(const ThumbRequest& r) const override
-    {
-        ++thumb_renders;
-        return thumbs ? thumbs(r) : PendingThumb{};
-    }
-
-    int tick = 0;
-    std::function<PendingThumb(const ThumbRequest&)> thumbs;
-    mutable int thumb_renders = 0;
-    /// The library and every command fail, as with a database locked.
-    bool throws = false;
-    /// Every command is answered no.
-    bool refuses = false;
-    /// What the last command was sent with, and the view it ran for.
-    nlohmann::json last_args;
-    View last_view;
-};
-
+using seventhslide::test::FakeBridge;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
 
