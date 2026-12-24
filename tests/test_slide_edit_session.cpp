@@ -55,6 +55,17 @@ QColor build_preview_centre(SlideEditSession* edit)
     return picture.pixelColor(picture.width() / 2, picture.height() / 2);
 }
 
+/// Make a theme of ``kind`` on Main and open it in the slide editor: its id.
+QString open_new_theme(SessionFacade& facade, const QString& kind,
+                       const QString& name = QStringLiteral("Base"))
+{
+    const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), kind, name);
+    const QString id = created.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), kind, id));
+    return id;
+}
+
 /// Open a new Freeform item in ``edit`` whose slide's background is the
 /// library picture ``name`` (in its images folder).
 void open_with_background(SessionFacade& facade, SlideEditSession* edit, const std::string& name)
@@ -149,11 +160,8 @@ SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
 {
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), kind, QStringLiteral("Base"));
-    const QString id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(id.isEmpty());
+    const QString id = open_new_theme(facade, kind);
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), kind, id));
     edits(edit);
     REQUIRE(edit->save().isEmpty());
     const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Main");
@@ -350,13 +358,8 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto created =
-        facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
-    const QString theme_id = created.value(QStringLiteral("id")).toString();
-    REQUIRE_FALSE(theme_id.isEmpty());
+    const QString theme_id = open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
-
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme_id));
     CHECK(edit->property("mode").toString() == QStringLiteral("text"));
     CHECK(edit->property("name").toString() == QStringLiteral("Base"));
     CHECK(edit->property("context").toString() == QStringLiteral("song"));
@@ -407,10 +410,8 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     }
     SECTION("a Bible theme opens on its passage and keeps only Bible settings")
     {
-        const auto bible = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bible"),
-                                                   QStringLiteral("Scripture"));
-        const auto bible_id = bible.value(QStringLiteral("id")).toString();
-        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bible"), bible_id));
+        const QString bible_id =
+            open_new_theme(facade, QStringLiteral("bible"), QStringLiteral("Scripture"));
         CHECK(edit->property("context").toString() == QStringLiteral("bible"));
         CHECK(edit->property("contexts").toStringList() == QStringList{QStringLiteral("bible")});
         CHECK(edit->theme()->property("kind").toString() == QStringLiteral("bible"));
@@ -428,10 +429,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     }
     SECTION("a media theme opens on the picture area")
     {
-        const auto media = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("media"),
-                                                   QStringLiteral("Screens"));
-        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("media"),
-                                media.value(QStringLiteral("id")).toString()));
+        open_new_theme(facade, QStringLiteral("media"), QStringLiteral("Screens"));
         CHECK(edit->property("context").toString() == QStringLiteral("image"));
         CHECK(edit->property("contexts").toStringList()
               == QStringList{QStringLiteral("image"), QStringLiteral("video"), QStringLiteral("web"),
@@ -439,9 +437,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     }
     SECTION("a background theme has one context and no elements")
     {
-        const auto bg = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dark"));
-        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
-                                bg.value(QStringLiteral("id")).toString()));
+        open_new_theme(facade, QStringLiteral("bg"), QStringLiteral("Dark"));
         CHECK(edit->property("mode").toString() == QStringLiteral("bg"));
         CHECK(edit->property("contexts").toStringList() == QStringList{QStringLiteral("bg")});
         CHECK(edit->objects()->canvasObjects().isEmpty());
@@ -499,11 +495,8 @@ TEST_CASE("A theme's text box keeps the words it is given, however they read",
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto created =
-        facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+    open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
-                            created.value(QStringLiteral("id")).toString()));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     const QString id = edit->objects()->selection().value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
@@ -532,10 +525,7 @@ TEST_CASE("Typing and a transition reach the open canvas and leave the selection
     }
     SECTION("a text theme")
     {
-        const auto created = facade.library_show().themes()->create(
-            QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
-        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
-                                created.value(QStringLiteral("id")).toString()));
+        open_new_theme(facade, QStringLiteral("song"));
     }
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
     const auto box = objects->selection().value(QStringLiteral("id")).toString();
@@ -561,11 +551,8 @@ TEST_CASE("A background theme has no canvas to type into", "[app][slide-edit][th
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
+    open_new_theme(facade, QStringLiteral("bg"), QStringLiteral("Dark"));
     auto* edit = facade.slideEdit();
-    const auto bg = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
-                                                          QStringLiteral("Dark"));
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
-                            bg.value(QStringLiteral("id")).toString()));
 
     CHECK(edit->objects()->setText(QStringLiteral("o1"), QStringLiteral("Hi"), false, false, false)
           == seventhslide::app::refusal::nothing_open());
@@ -595,11 +582,8 @@ TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto created =
-        facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+    open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
-                            created.value(QStringLiteral("id")).toString()));
     CHECK_FALSE(edit->canUndo());
 
     const QString lyrics = select_lyrics(edit);
@@ -659,11 +643,8 @@ TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][them
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto bg =
-        facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dark"));
+    open_new_theme(facade, QStringLiteral("bg"), QStringLiteral("Dark"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
-                            bg.value(QStringLiteral("id")).toString()));
     CHECK_FALSE(edit->canUndo());
     const QString colour = setting(edit, "background_color");
     REQUIRE(colour != QStringLiteral("#d3d3d3"));
@@ -695,11 +676,8 @@ TEST_CASE("A theme's edits undo in the order they were made across its contexts"
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto created =
-        facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+    open_new_theme(facade, QStringLiteral("song"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
-                            created.value(QStringLiteral("id")).toString()));
     const QString colour = setting(edit, "background_color");
     REQUIRE(colour != QStringLiteral("#123456"));
 
