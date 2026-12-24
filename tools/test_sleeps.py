@@ -42,15 +42,13 @@ long.
 
     python3 tools/test_sleeps.py           # exit 1 and list each file off its budget
     python3 tools/test_sleeps.py --list    # each fixed wait, and how long
-    python3 tools/test_sleeps.py --totals  # each file's waits, as ALLOWED would give them
 """
 from __future__ import annotations
 
-import ast
 import re
 import sys
 
-from _check import ROOT, blank, closing
+from _check import ROOT, arguments, blank, closing, report
 
 # What the waits are made of: its waits are its callers'.
 HELPERS = "test_wait.hpp"
@@ -221,30 +219,10 @@ PREDICATE_WAITS = re.compile(r"\b(wait_until|qWaitFor|settle_while)\s*\(")
 NEVER = {"wait_until": "false", "qWaitFor": "false", "settle_while": "true"}
 CLOCK = re.compile(r"^return\s+\w+\.elapsed\(\)\s*>=?\s*(.+?)\s*;?$")
 LAMBDA = re.compile(r"^\[[^\]]*\]\s*(?:\(\s*\))?\s*(?:mutable\s*)?\{(.*)\}$", re.S)
-NOT_FUNCTIONS = {"if", "while", "for", "switch", "catch", "return", "sizeof",
-                 "SECTION", "DYNAMIC_SECTION", "GIVEN", "WHEN", "THEN", "AND_GIVEN", "AND_WHEN",
-                 "AND_THEN"}
+NOT_FUNCTIONS = {"if", "while", "for", "switch", "catch", "SECTION"}
 # What a test case's body is in: a wait there is the test's own.
 TEST_CASES = {"TEST_CASE", "TEST_CASE_METHOD", "TEMPLATE_TEST_CASE", "TEMPLATE_TEST_CASE_METHOD",
               "TEMPLATE_PRODUCT_TEST_CASE", "TEMPLATE_LIST_TEST_CASE", "SCENARIO", "BENCHMARK"}
-
-
-def arguments(text: str, open_paren: int) -> list[str]:
-    """The arguments of the call whose ``(`` is at ``open_paren``."""
-    end = closing(text, open_paren)
-    args, depth, start = [], 0, open_paren + 1
-    for k in range(open_paren + 1, end):
-        if text[k] in "([{":
-            depth += 1
-        elif text[k] in ")]}":
-            depth -= 1
-        elif text[k] == "," and depth == 0:
-            args.append(text[start:k].strip())
-            start = k + 1
-    last = text[start:end].strip()
-    if last or args:
-        args.append(last)
-    return args
 
 
 class Constants:
@@ -293,43 +271,14 @@ def evaluate(expr: str, value) -> int | None:
     expr = re.sub(r"\b(\d+)\s*ms\b", r"\1", expr)
     expr = re.sub(r"\b(\d+)\s*s\b", r"(\1 * 1000)", expr)
     expr = re.sub(r"\b(\d+)[uUlL]+\b", r"\1", expr)
+    expr = re.sub(r"\b(?!(?:min|max)\b)[A-Za-z_]\w*", lambda m: str(value(m.group())), expr).strip()
+    if not re.fullmatch(r"(?:min|max|[\d\s()+*/,-])+", expr):
+        return None  # a name not known, or no arithmetic
     try:
-        tree = ast.parse(expr.strip(), mode="eval")
-    except SyntaxError:
+        ms = eval(expr.replace("/", "//"), {"__builtins__": {}, "min": min, "max": max})
+    except (SyntaxError, TypeError, ZeroDivisionError):
         return None
-
-    def walk(node) -> int | None:
-        if isinstance(node, ast.Expression):
-            return walk(node.body)
-        if isinstance(node, ast.Constant) and isinstance(node.value, int):
-            return node.value
-        if isinstance(node, ast.Name):
-            return value(node.id)
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-            v = walk(node.operand)
-            return None if v is None else -v
-        if isinstance(node, ast.BinOp):
-            a, b = walk(node.left), walk(node.right)
-            if a is None or b is None:
-                return None
-            if isinstance(node.op, ast.Add):
-                return a + b
-            if isinstance(node.op, ast.Sub):
-                return a - b
-            if isinstance(node.op, ast.Mult):
-                return a * b
-            if isinstance(node.op, (ast.Div, ast.FloorDiv)) and b:
-                return a // b
-            return None
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                and node.func.id in ("min", "max") and node.args and not node.keywords):
-            args = [walk(a) for a in node.args]
-            if any(a is None for a in args):
-                return None
-            return min(args) if node.func.id == "min" else max(args)
-        return None
-
-    return walk(tree)
+    return ms if isinstance(ms, int) else None
 
 
 def length(expr: str, value=lambda name: None) -> int | str | None:
@@ -569,26 +518,22 @@ def totals(found: list[tuple[int, int | None]]) -> tuple[int, int]:
 
 def main() -> int:
     files = {path.name: path.read_text(encoding="utf-8") for path in sorted((ROOT / "tests").glob("*.[ch]pp"))}
-    failed = False
-    for name, found in sorted(fixed_waits(files).items()):
-        ms, unknown = totals(found)
-        if "--list" in sys.argv:
-            for line, wait in found:
+    found = sorted(fixed_waits(files).items())
+    if "--list" in sys.argv:
+        for name, each in found:
+            for line, wait in each:
                 print(f"tests/{name}:{line}: {'?' if wait is None else wait} ms")
-            continue
-        if "--totals" in sys.argv:
-            if ms or unknown:
-                print(f'    "{name}": ({ms}, {unknown}, ""),')
-            continue
+        return 0
+    problems = []
+    for name, each in found:
+        ms, unknown = totals(each)
         allowed_ms, allowed_unknown, _ = ALLOWED.get(name, (0, 0, ""))
         if (ms, unknown) != (allowed_ms, allowed_unknown):
-            failed = True
-            print(f"tests/{name}: {ms} ms of fixed waits and {unknown} not known; "
-                  f"ALLOWED gives {allowed_ms} ms and {allowed_unknown}")
-    for name in sorted(set(ALLOWED) - set(files)):
-        failed = True
-        print(f"tests/{name} is allowed fixed waits, and is not there")
-    return 1 if failed else 0
+            problems.append(f"tests/{name}: {ms} ms of fixed waits and {unknown} not known; "
+                            f"ALLOWED gives {allowed_ms} ms and {allowed_unknown}")
+    problems += [f"tests/{name} is allowed fixed waits, and is not there"
+                 for name in sorted(set(ALLOWED) - set(files))]
+    return report("test sleeps", problems)
 
 
 if __name__ == "__main__":

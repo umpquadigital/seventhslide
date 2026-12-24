@@ -21,9 +21,13 @@ class Length(unittest.TestCase):
         self.assertEqual(length("50"), 50)
         self.assertEqual(length("1'500"), 1500)
         self.assertEqual(length("2 * 100 + 5"), 205)
+        self.assertEqual(length("(700 - 100) / 7"), 85)
+        self.assertIsNone(length("100 / 0"))
+        self.assertIsNone(length("7 % 2"))
 
     def test_chrono(self):
         self.assertEqual(length("std::chrono::milliseconds(30)"), 30)
+        self.assertEqual(length("std::chrono::milliseconds(\n    40)"), 40)
         self.assertEqual(length("std::chrono::seconds{2}"), 2000)
         self.assertEqual(length("std::chrono::microseconds(5000)"), 5)
         self.assertEqual(length("std::chrono::microseconds(50)"), 1)
