@@ -16,7 +16,6 @@ Row {
     height: parent ? parent.height : implicitHeight
 
     RibbonGroup {
-        first: true
         row1: [
             RibbonButton {
                 objectName: "ribbonLineControl"

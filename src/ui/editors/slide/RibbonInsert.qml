@@ -42,7 +42,6 @@ Row {
     }
 
     RibbonGroup {
-        first: true
         row1: [
             RibbonButton {
                 objectName: "ribbonInsertText"

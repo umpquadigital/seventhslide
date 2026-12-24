@@ -26,7 +26,6 @@ Row {
 
     // ---- a Freeform slide
     RibbonGroup {
-        first: true
         visible: tab.dialog.isFreeform
         row1: [
             RibbonButton {
@@ -105,7 +104,6 @@ Row {
     }
     // ---- a text theme: a song's title slides, in the song's contexts
     RibbonGroup {
-        first: true
         visible: tab.dialog.songContext
         row1: [
             RibbonButton {
@@ -130,7 +128,6 @@ Row {
 
     // ---- a background theme
     RibbonGroup {
-        first: true
         visible: tab.dialog.mode === "bg"
         row1: [
             RibbonDropdown {

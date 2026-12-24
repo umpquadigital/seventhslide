@@ -45,7 +45,6 @@ Row {
     // ---- a Freeform slide: how it comes in (the first slide's is the
     // item's entrance), for this slide or every slide
     RibbonGroup {
-        first: true
         visible: tab.dialog.isFreeform
         tall: [
             RibbonGallery {
@@ -115,7 +114,6 @@ Row {
     }
     RibbonGroup {
         visible: tab.dialog.isTextTheme
-        first: true
         // A title slide is a song slide: it changes as the Song's.
         enabled: tab.dialog.themeContext !== "titles"
         tall: [

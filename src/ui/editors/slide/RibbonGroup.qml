@@ -12,29 +12,30 @@ Item {
     property alias row2: bottom.data
     /// A control as tall as both rows (a gallery), before them.
     property alias tall: tallSlot.data
-    /// The first group has no hairline.
-    property bool first: false
+    /// The first group shown on its tab, which has no hairline.
+    property bool first: group.Positioner.isFirstItem
+    /// The hairline's width.
+    readonly property int rule: group.first ? 0 : 1
 
     implicitWidth: tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
-                   + column.implicitWidth + 2 * Style.ribbonGroupPad + (group.first ? 0 : 1)
+                   + column.implicitWidth + 2 * Style.ribbonGroupPad + group.rule
     implicitHeight: column.implicitHeight
     height: parent ? parent.height : implicitHeight
 
     Rectangle {
-        visible: !group.first
-        width: 1
+        width: group.rule
         height: parent.height
         color: Style.border
     }
     Row {
         id: tallSlot
-        x: (group.first ? 0 : 1) + Style.ribbonGroupPad
+        x: group.rule + Style.ribbonGroupPad
         spacing: 6
         height: Style.ribbonTallH
     }
     ColumnLayout {
         id: column
-        x: (group.first ? 0 : 1) + Style.ribbonGroupPad + tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
+        x: group.rule + Style.ribbonGroupPad + tallSlot.implicitWidth + (tallSlot.children.length > 0 ? 8 : 0)
         height: parent.height
         spacing: Style.ribbonRowGap
         Row {
