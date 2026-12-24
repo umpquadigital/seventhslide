@@ -7,8 +7,6 @@
 #include <seventhslide/version.hpp>
 
 #include <QString>
-#include <QStringList>
-#include <QVariantList>
 
 #include <algorithm>
 #include <set>
@@ -16,32 +14,6 @@
 
 namespace seventhslide::app {
 namespace {
-
-[[nodiscard]] QVariantList devices(const std::vector<model::MachineHardware::Device>& list)
-{
-    QVariantList out;
-    for (const auto& d : list) {
-        out.push_back(QVariantMap{{QStringLiteral("id"), q(d.id)}, {QStringLiteral("label"), q(d.label)}});
-    }
-    return out;
-}
-
-[[nodiscard]] QVariantMap hardware_map(const model::MachineHardware& h)
-{
-    QVariantList displays;
-    for (const auto& d : h.displays) {
-        displays.push_back(QVariantMap{{QStringLiteral("key"), q(d.key)}, {QStringLiteral("label"), q(d.label)}});
-    }
-    QStringList ndi;
-    for (const auto& name : h.ndi) {
-        ndi << q(name);
-    }
-    return {{QStringLiteral("displays"), displays},
-            {QStringLiteral("sound"), devices(h.sound)},
-            {QStringLiteral("capture"), devices(h.capture)},
-            {QStringLiteral("decklink"), devices(h.decklink)},
-            {QStringLiteral("ndi"), ndi}};
-}
 
 [[nodiscard]] QVariant hours_map(const std::optional<update::UpdateHours>& hours)
 {
@@ -113,7 +85,7 @@ public:
         add_hardware();
         add_updates();
         add_sent();
-        add_playing();
+        add_delivered();
         row_.shown = std::move(shown_);
         return std::move(row_);
     }
@@ -141,7 +113,6 @@ private:
         put("found", heard_ != nullptr && heard_->connected);
         put("heardThrough", heard_ != nullptr ? q(heard_->through) : QString());
         put("heardAt", heard_ != nullptr ? q(heard_->at) : QString());
-        put("onList", member_ != nullptr);
         put("reportedAt", recorded_ != nullptr ? q(recorded_->reported_at) : QString());
         put("otherProtocol", heard_ != nullptr && heard_->other_protocol);
     }
@@ -155,14 +126,6 @@ private:
         } else if (recorded_ != nullptr) {
             row_.hardware = recorded_->hardware;
         }
-        put("hardware", hardware_map(row_.hardware));
-        QStringList cannot;
-        if (said()) {
-            for (const auto& c : json::strings_or_empty(heard_->status, "cannot")) {
-                cannot << q(c);
-            }
-        }
-        put("cannot", cannot);
     }
 
     void add_updates()
@@ -194,11 +157,8 @@ private:
             const auto* from = s_.members ? s_.members->find(send.sender) : nullptr;
             row_.sent = send;
             row_.program = of != nullptr ? of->id : 0;
-            sent = QVariantMap{{QStringLiteral("send"), q(send.uid)},
-                               {QStringLiteral("stop"), send.stop()},
+            sent = QVariantMap{{QStringLiteral("stop"), send.stop()},
                                {QStringLiteral("programId"), static_cast<qint64>(row_.program)},
-                               {QStringLiteral("program"), q(send.program)},
-                               {QStringLiteral("edition"), q(send.edition)},
                                {QStringLiteral("name"), of != nullptr ? q(of->name) : QString()},
                                {QStringLiteral("fromName"),
                                 q(from != nullptr && !from->name.empty() ? from->name : send.sender)},
@@ -215,37 +175,22 @@ private:
         put("upToDate", up_to_date);
     }
 
-    /// What it plays, as it said.
-    void add_playing()
+    /// Whether it plays what was sent, or is getting it, as it said.
+    void add_delivered()
     {
-        QVariant playing;
-        QVariant fetching;
+        bool fetching = false;
         bool delivered = false;
         if (heard_ != nullptr) {
             const auto& status = heard_->status;
             if (const auto* said = json::find(status, "playing"); said != nullptr && said->is_object()) {
-                const auto uid = json::str_or(*said, "program");
-                const auto* of = program(uid);
-                const auto send = json::str_or(*said, "send");
-                const auto edition = json::str_or(*said, "edition");
-                playing = QVariantMap{{QStringLiteral("programId"), of != nullptr ? qint64{of->id} : qint64{0}},
-                                      {QStringLiteral("program"), q(uid)},
-                                      {QStringLiteral("edition"), q(edition)},
-                                      {QStringLiteral("name"), q(json::str_or(*said, "name"))},
-                                      {QStringLiteral("fromName"), q(json::str_or(*said, "from_name"))},
-                                      {QStringLiteral("receivedAt"), q(json::str_or(*said, "received_at"))},
-                                      {QStringLiteral("send"), q(send)}};
                 delivered = row_.sent && !row_.sent->stop()
-                            && (send == row_.sent->uid || edition == row_.sent->edition);
+                            && (json::str_or(*said, "send") == row_.sent->uid
+                                || json::str_or(*said, "edition") == row_.sent->edition);
             } else {
                 delivered = row_.sent && row_.sent->stop();
             }
-            if (const auto f = json::object_or_empty(status, "fetching"); f.contains("parts")) {
-                fetching = QVariantMap{{QStringLiteral("parts"), json::int_or(f, "parts", 0)},
-                                       {QStringLiteral("files"), json::int_or(f, "files", 0)}};
-            }
+            fetching = json::object_or_empty(status, "fetching").contains("parts");
         }
-        put("playing", playing);
         put("fetching", fetching);
         put("delivered", delivered);
         put("problem", heard_ != nullptr ? q(json::str_or(heard_->status, "problem")) : QString());
