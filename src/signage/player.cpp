@@ -267,9 +267,8 @@ std::string Player::play(const signage::EditionContent& content, const fs::path&
     (void)engine.restore_destinations();
 
     auto& schedule = show_->schedule;
-    connect(&engine.advance(), &app::AdvanceTimer::stepped, &schedule,
-            [&schedule](const std::vector<session::StackAdvance>& steps) { schedule.stepped(steps); });
-    const auto playing = [&schedule] { schedule.playing_changed(); };
+    connect(&engine.advance(), &app::AdvanceTimer::stepped, &schedule, &app::SchedulePlayer::stepped);
+    const auto playing = &app::SchedulePlayer::playing_changed;
     connect(&engine.playback(), &app::PlaybackController::programMediaEnded, &schedule, playing);
     connect(&engine.web_sources(), &app::WebSources::stateChanged, &schedule, playing);
     connect(&engine.live_sources(), &app::LiveSources::stateChanged, &schedule, playing);
