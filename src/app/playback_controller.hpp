@@ -271,9 +271,9 @@ private:
     /// Give each video that has just started Leaving its length: the change
     /// its stack makes to what it shows now. A cut stops it.
     void settle_leaving_videos();
-    /// How long ``deck``, taken onto stack ``stack_id``'s Program, comes up
-    /// over on each output: the stack's change there for a video, the
-    /// output's fade in for audio, as either would come in sent there.
+    /// How long ``deck``, sent or taken onto stack ``stack_id``'s Program,
+    /// comes up over on each output: the stack's change there for a video, the
+    /// output's fade in for audio.
     [[nodiscard]] session::ByOutput<int> take_in_ms(const MediaDeck& deck,
                                                     std::string_view stack_id) const;
     /// Move ``deck``'s sound to ``target`` on every output, each over its own
@@ -297,11 +297,14 @@ private:
     /// The Preview runtime holding ``media_instance``; null when none does.
     [[nodiscard]] const session::StackRuntime* cued_runtime(std::uint64_t media_instance) const;
     /// Load what ``st`` plays into its deck where it stands, and play or
-    /// pause it, as a content video or an audio item, on the strip its state
-    /// says. A Live one comes in as its stack's change or theme says; a Cued
-    /// one is at full level at once.
-    void sync_video(MediaDeck& deck, const session::StackRuntime& st);
-    void sync_audio(MediaDeck& deck, const session::StackRuntime& st);
+    /// pause it, on the strip its state says. A Live one comes in as its
+    /// stack's change or fades say (``take_in_ms``); a Cued one is at full
+    /// level at once.
+    void sync_deck(MediaDeck& deck, const session::StackRuntime& st);
+    /// Audio ``deck`` comes in on its stack: what was just let go there goes
+    /// out over ``deck``'s overlap on each output (at once where it has none).
+    /// Returns that overlap, or none when nothing was let go.
+    session::ByOutput<int> overlap_leaving(const MediaDeck& deck);
     /// Move what is Leaving on, and stop what has played out.
     void tick_leaving();
     /// The transport's Play (``play``) or Pause on audio item

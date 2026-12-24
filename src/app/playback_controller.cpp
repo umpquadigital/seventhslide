@@ -239,7 +239,7 @@ PlaybackController::Decks::iterator PlaybackController::end_deck(Decks::iterator
         return release(it);
     }
     // Out over each output's fade out, unless the next item on the stack says
-    // overlap there (sync_audio, once it knows). An output that cuts holds
+    // overlap there (overlap_leaving, once it knows). An output that cuts holds
     // until then.
     deck.state = MediaDeck::State::Leaving;
     deck.fresh = true;
@@ -470,12 +470,10 @@ void PlaybackController::sync_backends()
         }
         deck.state = MediaDeck::State::Live;
         held_content_.forget(scene::content_video_key(instance));
-        if (deck.video) {
-            sync_video(deck, *st);
-        } else {
+        if (!deck.video) {
             deck.fades = session_.audio_fades_on(st->id);
-            sync_audio(deck, *st);
         }
+        sync_deck(deck, *st);
     }
     // What is cued, loaded where it stands, paused unless played there.
     for (const auto& [instance, st] : cued) {
@@ -486,11 +484,7 @@ void PlaybackController::sync_backends()
         if (deck.state == MediaDeck::State::Made) {
             deck.state = MediaDeck::State::Cued;
         }
-        if (deck.video) {
-            sync_video(deck, *st);
-        } else {
-            sync_audio(deck, *st);
-        }
+        sync_deck(deck, *st);
     }
     publish_content_frames();
     // Nothing came after what an audio item left: it goes over each output's
@@ -573,11 +567,7 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
         // Back where it was taken off (or where the Preview moved it since).
         deck.player().seek(st.playback().position_sec);
     }
-    if (deck.video) {
-        sync_video(deck, st);
-    } else {
-        sync_audio(deck, st);
-    }
+    sync_deck(deck, st);
     // Paused (or playing, as the Preview says) on the cue strip: heard there
     // as it is.
     mixer_.set_source_level(deck.sound.get(), 1.0f);
@@ -593,79 +583,100 @@ const session::StackRuntime* PlaybackController::cued_runtime(std::uint64_t medi
     return nullptr;
 }
 
-void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime& st)
+void PlaybackController::sync_deck(MediaDeck& deck, const session::StackRuntime& st)
 {
     const bool cued = deck.state == MediaDeck::State::Cued;
     deck.stack_id = st.id;
     // Its sound on the strip of the stack playing it, or its cue strip.
     deck.place(mixer_, cued ? audio::cue_strip_id(st.id) : st.id);
+    // An audio item's sound itself, not ``deck.player()``: its transport's
+    // Play and Pause fade.
+    media::IMediaPlayer& player =
+        deck.video ? static_cast<media::IMediaPlayer&>(*deck.av) : *deck.sound;
+    const char* const kind = deck.video ? "video" : "audio";
+    const auto forget_pictures = [&] {
+        const auto key = scene::content_video_key(st.media_instance());
+        content_frames_.erase(key);
+        cued_frames_.erase(key);
+    };
     const auto& playback = st.playback();
-    const auto path = resources_.resolve_media_path(model::k_audio_subdir, playback.filename);
+    const auto path = resources_.resolve_media_path(
+        deck.video ? model::k_videos_subdir : model::k_audio_subdir, playback.filename);
     if (path.empty()) {
-        qWarning("SeventhSlide: audio file not found in the media folder: %s",
+        qWarning("SeventhSlide: %s file not found in the media folder: %s", kind,
                  playback.filename.c_str());
-        if (deck.sound->has_media()) {
-            deck.sound->unload();
-        }
+        player.unload();
         deck.loaded_path.clear();
+        forget_pictures();
         return;
     }
     const std::string load_path = path.string();
-    if (cued && (!deck.sound->has_media() || deck.loaded_path != load_path)) {
-        // Heard only on Listen, as it is.
-        if (!deck.sound->load(load_path, playback.loop, playback.position_sec)) {
-            qWarning("SeventhSlide: failed to load audio: %s", load_path.c_str());
-            deck.loaded_path.clear();
-            return;
+    const auto load = [&](double from_sec) {
+        if (player.load(load_path, playback.loop, from_sec)) {
+            deck.loaded_path = load_path;
+            return true;
         }
-        deck.loaded_path = load_path;
-        mixer_.set_source_level(deck.sound.get(), 1.0f);
-    } else if (!deck.sound->has_media() || deck.loaded_path != load_path) {
-        // How each output's fades bring this item in: over what was just
-        // let go on this stack, it overlaps it there, or cuts it where the
-        // overlap is none.
-        const auto overlap = each_ms(deck.fades, &model::AudioFades::overlap_ms);
-        bool overlapping = false;
-        for (auto& [instance, going] : decks_) {
-            if (going.video || going.state != MediaDeck::State::Leaving || !going.fresh
-                || going.stack_id != st.id) {
-                continue;
-            }
-            going.fresh = false;
-            going.until_ms = leaving_clock_.elapsed() + fade_sound(going, 0.0f, overlap);
-            overlapping = true;
-        }
+        qWarning("SeventhSlide: failed to load %s: %s", kind, load_path.c_str());
+        deck.loaded_path.clear();
+        return false;
+    };
+    if (!player.has_media() || deck.loaded_path != load_path) {
+        forget_pictures();
+        // Before the load: what it comes in over starts to go now.
+        const auto overlap =
+            deck.video || cued ? session::ByOutput<int>{} : overlap_leaving(deck);
         // Where the item stands: the start, or where it was.
-        if (!deck.sound->load(load_path, playback.loop, playback.position_sec)) {
-            qWarning("SeventhSlide: failed to load audio: %s", load_path.c_str());
-            deck.loaded_path.clear();
+        if (!load(playback.position_sec)) {
             return;
         }
-        deck.loaded_path = load_path;
-        // Up over each output's fade in, or its overlap where it overlaps
-        // the one going and that is longer.
-        auto in_ms = each_ms(deck.fades, &model::AudioFades::fade_in_ms);
-        if (overlapping) {
+        qInfo("SeventhSlide: loaded %s %s", kind, load_path.c_str());
+        if (cued) {
+            // Heard only on Listen, as it is.
+            mixer_.set_source_level(deck.sound.get(), 1.0f);
+        } else {
+            // Up over its change or fade in on each output, or its overlap
+            // there where that is longer.
+            auto in_ms = take_in_ms(deck, st.id);
             for (auto& [output_id, ms] : in_ms) {
                 ms = std::max(ms, ms_on(overlap, output_id));
             }
+            fade_sound(deck, 1.0f, in_ms, true);
         }
-        fade_sound(deck, 1.0f, in_ms, true);
-    } else if (deck.sound->loop() != playback.loop) {
+    } else if (player.loop() != playback.loop) {
         // Whether it loops changed: the same file, from where it stands.
-        if (!deck.sound->load(load_path, playback.loop, deck.sound->position_sec())) {
-            qWarning("SeventhSlide: failed to load audio: %s", load_path.c_str());
-            deck.loaded_path.clear();
+        if (!load(player.position_sec())) {
             return;
         }
     }
     if (playback.is_playing) {
-        deck.sound->play();
+        player.play();
     } else if (deck.pause_at_ms == 0) {
         // One fading out to a Pause pauses when its fade is over
         // (finish_pauses).
-        deck.sound->pause();
+        player.pause();
     }
+    if (deck.video) {
+        // Playing, or still waiting on the picture it holds (loads are
+        // asynchronous): the tick asks for its first, and stops itself once
+        // every video is settled.
+        start_tick();
+    }
+}
+
+session::ByOutput<int> PlaybackController::overlap_leaving(const MediaDeck& deck)
+{
+    const auto overlap = each_ms(deck.fades, &model::AudioFades::overlap_ms);
+    bool overlapping = false;
+    for (auto& [instance, going] : decks_) {
+        if (going.video || going.state != MediaDeck::State::Leaving || !going.fresh
+            || going.stack_id != deck.stack_id) {
+            continue;
+        }
+        going.fresh = false;
+        going.until_ms = leaving_clock_.elapsed() + fade_sound(going, 0.0f, overlap);
+        overlapping = true;
+    }
+    return overlapping ? overlap : session::ByOutput<int>{};
 }
 
 bool PlaybackController::any_audio_playing() const
@@ -709,62 +720,6 @@ void PlaybackController::follow_seek()
     // A seek can change what plays (mpv may play on from its end), and the
     // tick stops itself again when nothing needs it.
     announce_clock();
-    start_tick();
-}
-
-void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime& st)
-{
-    const bool cued = deck.state == MediaDeck::State::Cued;
-    deck.stack_id = st.id;
-    // Its sound on the strip of the stack showing it, or its cue strip.
-    deck.place(mixer_, cued ? audio::cue_strip_id(st.id) : st.id);
-    const auto& v = st.playback();
-    const std::filesystem::path path = resources_.resolve_media_path(model::k_videos_subdir, v.filename);
-    if (path.empty()) {
-        qWarning("SeventhSlide: video file not found in the media folder: %s", v.filename.c_str());
-        if (deck.picture->has_media() || deck.sound->has_media()) {
-            deck.av->unload();
-        }
-        deck.loaded_path.clear();
-        content_frames_.erase(scene::content_video_key(st.media_instance()));
-        cued_frames_.erase(scene::content_video_key(st.media_instance()));
-        return;
-    }
-    const std::string load_path = path.string();
-    if (!deck.picture->has_media() || deck.loaded_path != load_path) {
-        content_frames_.erase(scene::content_video_key(st.media_instance()));
-        cued_frames_.erase(scene::content_video_key(st.media_instance()));
-        // Where the item stands: the start, or where it was.
-        if (!deck.av->load(load_path, v.loop, v.position_sec)) {
-            qWarning("SeventhSlide: mpv failed to load video: %s", load_path.c_str());
-            deck.loaded_path.clear();
-            return;
-        }
-        deck.loaded_path = load_path;
-        qInfo("SeventhSlide: loaded video %s", load_path.c_str());
-        // Its sound comes in with its picture on each output, over its
-        // entrance there; a cued one's is heard on Listen, as it is.
-        if (cued) {
-            mixer_.set_source_level(deck.sound.get(), 1.0f);
-        } else {
-            fade_sound(deck, 1.0f, session_.content_change_ms_by_output(st.id), true);
-        }
-    } else if (deck.av->loop() != v.loop) {
-        // Whether it loops changed: the same file, from where it stands.
-        if (!deck.av->load(load_path, v.loop, deck.av->position_sec())) {
-            qWarning("SeventhSlide: mpv failed to load video: %s", load_path.c_str());
-            deck.loaded_path.clear();
-            return;
-        }
-    }
-    if (v.is_playing) {
-        deck.av->play();
-    } else {
-        deck.av->pause();
-    }
-    // Playing, or still waiting on the picture it holds (loads are
-    // asynchronous): the tick asks for its first, and stops itself once every
-    // video is settled.
     start_tick();
 }
 
