@@ -205,7 +205,7 @@ ALLOWED = {
                                         "draw"),
     "test_video_player.cpp": (460, 0, "a beat between a playing video's timed calls, a settle, and the "
                                      "moment a failing or a destroyed player is left alone"),
-    "test_video_with_sound.cpp": (6099, 0, "a second of play after each settling, over which the "
+    "test_video_with_sound.cpp": (2099, 0, "a second of play after each settling, over which the "
                                            "picture must stay in step with its sound, and the "
                                            "ticks of a sound waiting for its picture"),
     "test_webengine.cpp": (3060, 0, "what Chromium must not draw over the page, and a page read on "
