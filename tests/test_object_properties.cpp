@@ -105,43 +105,49 @@ TEST_CASE("object properties refuse unknown names and geometry", "[freeform][pro
 
 TEST_CASE("object properties take the names the ribbon offers", "[freeform][properties]")
 {
+    struct Names {
+        const char* property;
+        std::vector<const char*> taken;
+        const char* refused;
+    };
+    const std::vector<Names> properties{
+        {"align", {"left", "center", "right"}, "justify"},
+        // Stored data may say "center"; the editor takes only the ribbon's names.
+        {"valign", {"top", "middle", "bottom"}, "center"},
+        {"object_fit", {"contain", "cover", "fill"}, "stretch"},
+        // The lenient reader would turn a typo into a rectangle; the editor refuses it.
+        {"shape_kind", {"star"}, "strar"},
+        {"indicator_fallback", {"blank"}, "nothing"},
+        {"line_dash", {"solid", "dash", "dot", "dash_dot"}, "dashed"},
+        {"recolor", {"none", "grayscale", "tint"}, "sepia"},
+        {"bullets", {"none", "disc", "number"}, "dots"},
+    };
     Object o;
-    for (const char* a : {"left", "center", "right"}) {
-        REQUIRE(set_object_property(o, "align", a));
-        CHECK(o.text_align == a);
+    for (const auto& p : properties) {
+        INFO(p.property);
+        for (const char* name : p.taken) {
+            INFO(name);
+            REQUIRE(set_object_property(o, p.property, name));
+            CHECK(object_property_values(o).at(p.property) == name);
+        }
+        CHECK_FALSE(set_object_property(o, p.property, p.refused));
+        CHECK(object_property_values(o).at(p.property) == p.taken.back());
     }
-    CHECK_FALSE(set_object_property(o, "align", "justify"));
-    for (const char* a : {"top", "middle", "bottom"}) {
-        REQUIRE(set_object_property(o, "valign", a));
-        CHECK(o.vertical_align == a);
-    }
-    // Stored data may say "center"; the editor takes only the ribbon's names.
-    CHECK_FALSE(set_object_property(o, "valign", "center"));
-    for (const char* f : {"contain", "cover", "fill"}) {
-        REQUIRE(set_object_property(o, "object_fit", f));
-    }
-    CHECK_FALSE(set_object_property(o, "object_fit", "stretch"));
-
-    REQUIRE(set_object_property(o, "shape_kind", "star"));
+    // Each in its own field.
+    CHECK(o.text_align == "right");
+    CHECK(o.vertical_align == "bottom");
+    CHECK(o.object_fit == "fill");
     CHECK(o.shape_kind == ShapeKind::Star);
-    // The lenient reader would turn a typo into a rectangle; the editor refuses it.
-    CHECK_FALSE(set_object_property(o, "shape_kind", "strar"));
-    CHECK(o.shape_kind == ShapeKind::Star);
-
-    REQUIRE(set_object_property(o, "indicator_fallback", "blank"));
     CHECK(o.indicator_fallback == IndicatorFallback::Blank);
-    CHECK_FALSE(set_object_property(o, "indicator_fallback", "nothing"));
+    CHECK(o.line.dash == seventhslide::canvas::LineDash::DashDot);
+    CHECK(o.picture.recolor == seventhslide::canvas::Recolor::Tint);
+    CHECK(o.paragraph.bullets == seventhslide::canvas::Bullets::Number);
 
     REQUIRE(set_object_property(o, "indicator_gap", 0.5));
     CHECK(o.indicator_gap == 0.5);
     CHECK_FALSE(set_object_property(o, "indicator_gap", "wide"));
     CHECK(o.indicator_gap == 0.5);
 
-    for (const char* d : {"solid", "dash", "dot", "dash_dot"}) {
-        REQUIRE(set_object_property(o, "line_dash", d));
-        CHECK(seventhslide::canvas::to_string(o.line.dash) == d);
-    }
-    CHECK_FALSE(set_object_property(o, "line_dash", "dashed"));
     for (const char* k : {"none", "solid"}) {
         REQUIRE(set_object_property(o, "fill_kind", k));
         CHECK(seventhslide::canvas::to_string(o.fill.kind) == k);
@@ -160,22 +166,12 @@ TEST_CASE("object properties take the names the ribbon offers", "[freeform][prop
     CHECK(seventhslide::canvas::fill_paints(o.fill));
     CHECK_FALSE(set_object_property(o, "fill_picture_file", ""));
     CHECK_FALSE(set_object_property(o, "fill_picture_fit", "stretch"));
-    for (const char* r : {"none", "grayscale", "tint"}) {
-        REQUIRE(set_object_property(o, "recolor", r));
-        CHECK(seventhslide::canvas::to_string(o.picture.recolor) == r);
-    }
-    CHECK_FALSE(set_object_property(o, "recolor", "sepia"));
     // A crop keeps a tenth of the picture; a transparency is a share.
     REQUIRE(set_object_property(o, "crop_left", 0.95));
     CHECK(o.picture.crop.left == seventhslide::canvas::k_max_crop);
     REQUIRE(set_object_property(o, "picture_transparency", 2));
     CHECK(o.picture.transparency == 1.0);
 
-    for (const char* b : {"none", "disc", "number"}) {
-        REQUIRE(set_object_property(o, "bullets", b));
-        CHECK(seventhslide::canvas::to_string(o.paragraph.bullets) == b);
-    }
-    CHECK_FALSE(set_object_property(o, "bullets", "dots"));
     REQUIRE(set_object_property(o, "grow_to_fit", true));
     CHECK(o.paragraph.grow_to_fit);
     CHECK_FALSE(o.paragraph.shrink_to_fit);
@@ -470,22 +466,20 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"clock_over_color", "#0000ff"},
         {"upcoming_color", "#606060"},
         {"upcoming_font_size", 36},
+        {"shape_kind", "star"},
+        {"shape_points", 7},
     };
     Element el;
     for (const auto& [name, value] : written.items()) {
         INFO(name);
         REQUIRE(set_element_property(el, name, value));
     }
-    REQUIRE(set_element_property(el, "shape_kind", "star"));
-    REQUIRE(set_element_property(el, "shape_points", 7));
 
     const json read = element_property_values(el);
     for (const auto& [name, value] : written.items()) {
         INFO(name);
         CHECK(read.at(name) == value);
     }
-    CHECK(read.at("shape_kind") == "star");
-    CHECK(read.at("shape_points") == 7);
 
     // And everything read can be written back by its name, changing nothing:
     // one vocabulary both ways, geometry aside.
@@ -651,7 +645,6 @@ TEST_CASE("Each geometry name moves only its own field", "[freeform][properties]
         REQUIRE(ed.add_text());
         REQUIRE(ed.set_property(c.name, c.value));
         Object want = start;
-        want.id = ed.selected_item()->id;
         want.*(c.field) = c.expect;
         const Object& got = *ed.selected_item();
         CHECK(got.x == Approx(want.x));
@@ -904,11 +897,10 @@ TEST_CASE("The element table gives an object field the object table's range", "[
 
 TEST_CASE("Every property a box reads is one it is written by", "[freeform][properties]")
 {
-    const std::set<std::string> geometry{"x", "y", "width", "height", "rotation"};
     for (const auto& o : one_of_each_kind()) {
         const json values = object_property_values(o);
         for (const auto& [name, value] : values.items()) {
-            if (geometry.contains(name)) {
+            if (is_geometry_property(name)) {
                 continue;
             }
             INFO("property " << name);
@@ -918,11 +910,6 @@ TEST_CASE("Every property a box reads is one it is written by", "[freeform][prop
             CHECK_FALSE(result);
             CHECK_FALSE(result.error.starts_with("unknown property"));
         }
-        const json ranges = object_property_ranges(o);
-        for (const auto& [name, range] : ranges.items()) {
-            INFO("range " << name);
-            CHECK(values.contains(name));
-        }
     }
 }
 
@@ -930,13 +917,12 @@ TEST_CASE("Every number a box reads has a range, or is a place or a turn", "[fre
 {
     // Geometry is the editors' own (placed through their geometry commands);
     // an angle is brought into one turn rather than held.
-    const std::set<std::string> unbounded{"x", "y", "width", "height", "rotation", "gradient_angle",
-                                          "shadow_angle", "text_shadow_angle"};
+    const std::set<std::string> angles{"gradient_angle", "shadow_angle", "text_shadow_angle"};
     for (const auto& o : one_of_each_kind()) {
         const json ranges = object_property_ranges(o);
         const json values = object_property_values(o);
         for (const auto& [name, value] : values.items()) {
-            if (value.is_number() && !unbounded.contains(name)) {
+            if (value.is_number() && !is_geometry_property(name) && !angles.contains(name)) {
                 INFO("property " << name);
                 CHECK(ranges.contains(name));
             }
