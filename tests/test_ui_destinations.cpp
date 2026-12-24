@@ -36,6 +36,7 @@
 
 using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
+using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::is_qml_type;
@@ -67,16 +68,6 @@ QQuickItem* into_view(QQuickItem* item)
         QTest::qWait(20);
     }
     return item;
-}
-
-/// ``object.method(args...)``, as QML calls it.
-template <class... Args>
-QVariant call(QObject* object, const char* method, const Args&... args)
-{
-    QVariant out;
-    REQUIRE(QMetaObject::invokeMethod(object, method, Q_RETURN_ARG(QVariant, out),
-                                      Q_ARG(QVariant, QVariant(args))...));
-    return out;
 }
 
 /// The output editor on its Destinations tab, with the destinations state
