@@ -240,6 +240,30 @@ struct RawPeer {
     }
 };
 
+/// Run everything, ``raw`` reading what comes, until ``done``, for up to
+/// ``ms``: whether it came to be.
+template <class Done>
+bool run_until(RawPeer& raw, Done&& done, int ms = seventhslide::test::scaled(20000))
+{
+    return wait_until(
+        [&] {
+            raw.read();
+            return done();
+        },
+        ms);
+}
+
+/// ``raw`` is let in to ``church``'s library by a new invite for ``role``,
+/// which is returned; its join entry is not sent.
+std::string admit(RawPeer& raw, Computer& church, const MemberLog::Founded& founded, Role role = Role::Editor)
+{
+    REQUIRE(raw.connect_to(church.port()));
+    auto code = church.members().invite(role, k_expires, founded.admin);
+    raw.hello(church.uid, code);
+    REQUIRE(raw.run_until("have"));
+    return code;
+}
+
 /// A video of ``size`` bytes, no two megabytes alike.
 std::string big_video(std::size_t size)
 {
@@ -932,10 +956,7 @@ namespace {
 /// does: it says it has its join entry, and sends it when asked.
 void join_raw(RawPeer& raw, Computer& church, const MemberLog::Founded& founded, Role role = Role::Editor)
 {
-    REQUIRE(raw.connect_to(church.port()));
-    const auto code = church.members().invite(role, k_expires, founded.admin);
-    raw.hello(church.uid, code);
-    REQUIRE(raw.run_until("have"));
+    const auto code = admit(raw, church, founded, role);
     raw.send({{"type", "have"}, {"library", church.uid}, {"members", {{raw.me.machine, 1}}}});
     REQUIRE(raw.run_until("want"));
     raw.send({{"type", "member"},
@@ -976,13 +997,9 @@ TEST_CASE("A have that is not one closes its connection, whatever is asked of it
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer pew("pew");
-    REQUIRE(pew.connect_to(church.port()));
-    pew.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(pew.run_until("have"));
+    admit(pew, church, founded);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
 
     // A change file is asked of it, then it says it has something that is no
     // list, then sends that file.
@@ -1014,10 +1031,7 @@ TEST_CASE("A computer says hello once: another closes the connection", "[link][h
     int ready = 0;
     QObject::connect(&church.link, &Link::peer_ready, [&](seventhslide::link::Peer*) { ++ready; });
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    raw.hello(church.uid, code);
-    REQUIRE(raw.run_until("have"));
+    const auto code = admit(raw, church, founded);
     for (int i = 0; i < 3; ++i) {
         raw.hello(church.uid, code, "Raw " + std::to_string(i));
     }
@@ -1061,10 +1075,7 @@ void listed_only(RawPeer& raw, Computer& church)
     CHECK(raw.first("change") == nullptr);
     CHECK(raw.connected());
     raw.send({{"type", "have"}, {"library", church.uid}, {"members", heads}});
-    CHECK(seventhslide::test::wait_until([&] {
-        raw.read();
-        return !raw.connected();
-    }));
+    CHECK(raw.run_until_closed(seventhslide::test::scaled(20000)));
     CHECK(raw.first("change") == nullptr);
     CHECK(raw.first("admin_key") == nullptr);
     REQUIRE_FALSE(church.closed.empty());
@@ -1097,10 +1108,7 @@ TEST_CASE("An invite withdrawn while its computer joins by it takes back the lib
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    raw.hello(church.uid, code);
-    REQUIRE(raw.run_until("have"));
+    const auto code = admit(raw, church, founded);
 
     raw.got.clear();
     church.members().withdraw_invite(seventhslide::sync::read_invite(code).invite.id, founded.admin);
@@ -1117,9 +1125,7 @@ TEST_CASE("A computer let in by an invite is taken back once the password change
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
 
     raw.got.clear();
     const auto changed = church.members().replace_admin("cedars of lebanon", founded.admin, k_quick);
@@ -1137,10 +1143,7 @@ TEST_CASE("A computer that pastes a new invite while connected is let in by that
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    const auto first = church.members().invite(Role::Editor, k_expires, founded.admin);
-    raw.hello(church.uid, first);
-    REQUIRE(raw.run_until("have"));
+    const auto first = admit(raw, church, founded);
     // A second invite, pasted under a new machine id: offered again with it.
     const auto second = church.members().invite(Role::Editor, k_expires, founded.admin);
     raw.send({{"type", "offer"}, {"library", church.uid}, {"join", raw.join_entry(church.uid, second, "raw-2")}});
@@ -1171,10 +1174,7 @@ TEST_CASE("A computer taken back is sent no entry written since, and is closed a
     church.changed();
     raw.got.clear();
     ask(raw, church.uid, 1, {{"church", removal + 1}});
-    CHECK(seventhslide::test::wait_until([&] {
-        raw.read();
-        return !raw.connected();
-    }));
+    CHECK(raw.run_until_closed(seventhslide::test::scaled(20000)));
     CHECK(raw.first("member") == nullptr);
     CHECK(raw.first("change") == nullptr);
     REQUIRE_FALSE(church.closed.empty());
@@ -1193,9 +1193,7 @@ TEST_CASE("Member list entries, log entries and admin keys are taken only when a
     const auto admin_keys = church.store.admin_keys();
     REQUIRE(admin_keys.size() == 1);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded, Role::Viewer);
 
     // An entry of its own and an admin key that are none, and an entry the
     // church has, a thousand times each, unasked.
@@ -1224,9 +1222,7 @@ TEST_CASE("Said missing, what was not asked for lets nothing go", "[link][harden
     int let_go = 0;
     QObject::connect(&church.link, &Link::not_there, [&](const std::string&) { ++let_go; });
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     for (int n = 1; n <= 100; ++n) {
         raw.send({{"type", "missing"}, {"library", church.uid}, {"kind", "change"}, {"machine", "church"}, {"sequence", n}});
         raw.send({{"type", "missing"}, {"library", church.uid}, {"kind", "member"}, {"machine", "x"}, {"sequence", n}});
@@ -1301,9 +1297,7 @@ TEST_CASE("Of a computer whose files are said missing and none come, no more is 
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     // As many member list entries of a computer as any could number.
     const auto ghost = made_up_machine(7);
     raw.send({{"type", "have"}, {"library", church.uid}, {"members", {{ghost, seventhslide::sync::k_max_counter - 1}}}});
@@ -1355,28 +1349,18 @@ TEST_CASE("What waited for another entry is asked for again once that came by an
         });
     };
     RawPeer a("a");
-    REQUIRE(a.connect_to(church.port()));
-    a.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(a.run_until("have"));
+    admit(a, church, founded);
     RawPeer b("b");
-    REQUIRE(b.connect_to(church.port()));
-    b.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(b.run_until("have"));
+    admit(b, church, founded);
 
     // The first has the name and not the join: the name waits.
     a.send({{"type", "have"}, {"library", church.uid}, {"members", {{"pew", 2}}}});
-    REQUIRE(seventhslide::test::wait_until([&] {
-        a.read();
-        return asked_for(a, 2);
-    }));
+    REQUIRE(run_until(a, [&] { return asked_for(a, 2); }));
     a.send({{"type", "missing"}, {"library", church.uid}, {"kind", "member"}, {"machine", "pew"}, {"sequence", 1}});
     entry(a, 2, name);
     // The join comes through the other.
     b.send({{"type", "have"}, {"library", church.uid}, {"members", {{"pew", 1}}}});
-    REQUIRE(seventhslide::test::wait_until([&] {
-        b.read();
-        return asked_for(b, 1);
-    }));
+    REQUIRE(run_until(b, [&] { return asked_for(b, 1); }));
     entry(b, 1, join);
     REQUIRE(seventhslide::test::wait_until([&] { return church.list().find("pew") != nullptr; }));
     CHECK(church.store.sequences(Numbered::Members, "pew") == std::vector<std::int64_t>{1});
@@ -1384,10 +1368,7 @@ TEST_CASE("What waited for another entry is asked for again once that came by an
     // The first says again what it has: the name is asked for again, and taken.
     a.got.clear();
     a.send({{"type", "have"}, {"library", church.uid}, {"members", {{"pew", 2}}}});
-    REQUIRE(seventhslide::test::wait_until([&] {
-        a.read();
-        return asked_for(a, 2);
-    }));
+    REQUIRE(run_until(a, [&] { return asked_for(a, 2); }));
     entry(a, 2, name);
     REQUIRE(seventhslide::test::wait_until(
         [&] { return church.store.sequences(Numbered::Members, "pew") == std::vector<std::int64_t>{1, 2}; }));
@@ -1399,9 +1380,7 @@ TEST_CASE("Change files another computer let go of are not asked of it", "[link]
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     // It holds the church's from 901 on: more than one want's worth were let go.
     raw.send({{"type", "have"},
               {"library", church.uid},
@@ -1457,9 +1436,7 @@ TEST_CASE("A computer that reads nothing and asks for much is read no more until
     const auto logged = church.store.sequences(Numbered::Log, "church");
     REQUIRE_FALSE(logged.empty());
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded, Role::Viewer);
     auto* peer = church_side(church, raw);
     REQUIRE(peer != nullptr);
 
@@ -1485,12 +1462,8 @@ TEST_CASE("A computer that reads nothing and asks for much is read no more until
     entries.release();
     raw.send({{"type", "want"}, {"library", church.uid}, {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
     raw.socket.setReadBufferSize(0);
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            raw.read();
-            return raw.first("member") != nullptr && peer->queued() == 0;
-        },
-        seventhslide::test::scaled(30000)));
+    REQUIRE(run_until(
+        raw, [&] { return raw.first("member") != nullptr && peer->queued() == 0; }, seventhslide::test::scaled(30000)));
     const auto answered = std::ranges::count_if(raw.got, [](const nlohmann::json& m) { return m.value("type", "") == "log"; });
     CHECK(answered == static_cast<std::ptrdiff_t>(wants) * 200);
     CHECK(raw.connected());
@@ -1536,9 +1509,7 @@ TEST_CASE("A computer that keeps sending what is refused is closed", "[link][har
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     // Admin keys by the ten thousand, two hundred a time, each sent when
     // asked for and none one.
     unsigned said = 0;
@@ -1553,9 +1524,9 @@ TEST_CASE("A computer that keeps sending what is refused is closed", "[link][har
     };
     say_more();
     std::size_t answered = 0;
-    REQUIRE(seventhslide::test::wait_until(
+    REQUIRE(run_until(
+        raw,
         [&] {
-            raw.read();
             for (; answered < raw.got.size(); ++answered) {
                 const auto& m = raw.got[answered];
                 if (m.value("type", "") != "want" || m.value("admin_keys", nlohmann::json::array()).empty()) {
@@ -1769,9 +1740,7 @@ TEST_CASE("A signage machine is not sent the library, even when it asks, nor ask
     const auto fingerprint = founded.admin.public_key().fingerprint();
 
     RawPeer raw("sign");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded, Role::Signage);
     // What the church says it has: its list alone.
     const auto* have = raw.first("have");
     CHECK_FALSE(have->at("members").empty());
@@ -2102,9 +2071,7 @@ TEST_CASE("A file too large to pass between computers is not sent, and is said o
     const auto n = church.store.sequences(Numbered::Changes, "church").back() + 1;
     church.store.write(Numbered::Changes, "church", n, std::string(static_cast<std::size_t>(k_largest_store_file) + 1, ' '));
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
 
     const LoggedWarnings logged;
     // Asked for again, as at every sync.
@@ -2161,18 +2128,6 @@ void send_part(RawPeer& raw, const std::string& uid, const std::string& sha256, 
     for (std::int64_t offset = 0; offset < size; offset += seventhslide::link::k_max_bytes_frame) {
         send_piece(raw, uid, sha256, text, offset);
     }
-}
-
-/// Run everything, ``raw`` reading what comes, until ``done``, for 20
-/// seconds at most (``scaled``): whether it came to be.
-bool run_until(RawPeer& raw, const std::function<bool()>& done)
-{
-    return seventhslide::test::wait_until(
-        [&] {
-            raw.read();
-            return done();
-        },
-        seventhslide::test::scaled(20000));
 }
 
 /// The parts every ``want`` ``raw`` got asked for, in turn.
@@ -2280,12 +2235,7 @@ struct SnapshotToPass {
     /// part it names: the parts asked for.
     std::vector<std::string> parts_asked(RawPeer& raw, std::size_t at_least = 1)
     {
-        REQUIRE(seventhslide::test::wait_until(
-            [&] {
-                raw.read();
-                return parts_wanted(raw).size() >= at_least;
-            },
-            seventhslide::test::scaled(20000)));
+        REQUIRE(run_until(raw, [&] { return parts_wanted(raw).size() >= at_least; }));
         return parts_wanted(raw);
     }
     /// Send each part ``raw`` is asked for, not ``sent`` already, from the
@@ -2337,13 +2287,10 @@ struct SnapshotToPass {
         raw.send({{"type", "want"},
                   {"library", church.uid},
                   {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
-        REQUIRE(seventhslide::test::wait_until(
-            [&] {
-                raw.read();
-                return std::ranges::any_of(raw.got | std::views::drop(before),
-                                           [](const nlohmann::json& m) { return m.value("type", "") == "member"; });
-            },
-            seventhslide::test::scaled(20000)));
+        REQUIRE(run_until(raw, [&] {
+            return std::ranges::any_of(raw.got | std::views::drop(before),
+                                       [](const nlohmann::json& m) { return m.value("type", "") == "member"; });
+        }));
         return static_cast<int>(std::ranges::count_if(raw.got, [](const nlohmann::json& m) {
             return m.value("type", "") == "want" && m.contains("snapshots") && !m.at("snapshots").empty();
         }));
@@ -2553,16 +2500,9 @@ TEST_CASE("A snapshot's parts are asked for at once, not behind the media asked 
                                [video] { return std::vector<seventhslide::db::MediaDigest>{video}; }, {}, {}});
     RawPeer raw("office");
     s.offer(raw);
-    REQUIRE(seventhslide::test::wait_until([&] {
-        raw.read();
-        return !media_wanted(raw).empty();
-    }));
+    REQUIRE(run_until(raw, [&] { return !media_wanted(raw).empty(); }));
     const auto parts = std::min(s.parts.size(), seventhslide::link::k_parts_at_once);
-    REQUIRE(seventhslide::test::wait_until([&] {
-        raw.read();
-        return parts_wanted(raw).size() >= parts;
-    }));
-    CHECK(parts_wanted(raw).size() == parts);
+    CHECK(s.parts_asked(raw, parts).size() == parts);
 }
 
 TEST_CASE("Only the newest snapshot another computer has is fetched, one at a time", "[link]")
@@ -2833,9 +2773,7 @@ TEST_CASE("A part damaged where it is sent from is set aside there, and said mis
         std::ofstream(church.root.path / "sync" / "snapshot_parts" / (sha256 + ".json"), std::ios::binary) << text;
     }
     RawPeer raw("office");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     raw.got.clear();
     raw.send({{"type", "want"}, {"library", church.uid}, {"parts", nlohmann::json::array({sha256})}});
     REQUIRE(raw.run_until("missing", seventhslide::test::scaled(5000)));
@@ -2856,11 +2794,7 @@ TEST_CASE("A part sent again while it is checked and written is written once", "
     s.laptop.link.add_library({s.church.uid, s.laptop.me.machine, counting, s.laptop.media, s.laptop.pieces, {}, {}, {}});
     RawPeer raw("office");
     s.offer(raw);
-    REQUIRE(seventhslide::test::wait_until([&] {
-        raw.read();
-        return parts_wanted(raw).size() >= 2;
-    }));
-    const auto asked = parts_wanted(raw);
+    const auto asked = s.parts_asked(raw, 2);
     for (int i = 0; i < 5; ++i) {
         send_part(raw, s.church.uid, asked[0], s.church.store.read_part(asked[0]));
     }
@@ -3037,9 +2971,7 @@ TEST_CASE("A computer takes no more in pieces at once than one file may be", "[l
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     // A snapshot newer than any the church has, and a change file of its own
     // past its last: it asks for both.
     const auto next = church.store.sequences(Numbered::Changes, "church").back() + 1;
@@ -3156,12 +3088,7 @@ TEST_CASE("A computer that speaks another protocol is refused, saying which to u
         raw.send({{"type", "update_now"}, {"version", "9.0.0"}});
         REQUIRE(seventhslide::test::wait_until([&] { return !church.closed.empty(); }, 5000));
         // What it sent before the close may still be on its way.
-        REQUIRE(seventhslide::test::wait_until(
-            [&] {
-                raw.read();
-                return raw.first("hello") != nullptr;
-            },
-            5000));
+        REQUIRE(raw.run_until("hello"));
         CHECK(raw.first("have") == nullptr);
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("a newer SeventhSlide (9.0.0)"));
         CHECK(heard == std::vector<std::string>{"9.0.0"});
@@ -3358,10 +3285,7 @@ TEST_CASE("A computer whose invite is withdrawn is served nothing more once the 
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    raw.hello(church.uid, code);
-    REQUIRE(raw.run_until("have"));
+    const auto code = admit(raw, church, founded);
 
     raw.got.clear();
     // Withdrawn and read again, as the library's thread does before it tells.
@@ -3773,11 +3697,7 @@ TEST_CASE("A snapshot's part being written as its connection closes is waited fo
     const auto second_parts = seventhslide::test::read_index(s.church.store, second).parts;
     RawPeer office("office");
     s.offer(office);
-    REQUIRE(wait_until([&] {
-        office.read();
-        return !parts_wanted(office).empty();
-    }));
-    const auto asked = parts_wanted(office);
+    const auto asked = s.parts_asked(office);
     const auto both = std::ranges::find_if(asked, [&](const std::string& sha256) {
         return std::ranges::find(second_parts, sha256, &seventhslide::sync::SnapshotPartRef::sha256)
                != second_parts.end();
@@ -3786,10 +3706,7 @@ TEST_CASE("A snapshot's part being written as its connection closes is waited fo
     RawPeer pew("pew");
     s.offer(pew, second, second_index);
     // It waits for its parts, the one both hold among them.
-    REQUIRE(wait_until([&] {
-        pew.read();
-        return !parts_wanted(pew).empty();
-    }));
+    s.parts_asked(pew);
     REQUIRE(s.laptop.link.peers().size() == 2);
     const QPointer peer = s.laptop.link.peers().front();
 
@@ -4305,9 +4222,7 @@ TEST_CASE("A connection silent for long is closed; one that answers stays", "[li
     {
         church.link.set_keep_alive(100, 800);
         RawPeer raw("raw");
-        REQUIRE(raw.connect_to(church.port()));
-        raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        REQUIRE(raw.run_until("have"));
+        admit(raw, church, founded);
         REQUIRE(raw.run_until_closed());  // reading, saying nothing
         CHECK(raw.first("ping") != nullptr);
         REQUIRE_FALSE(church.closed.empty());
@@ -5328,10 +5243,7 @@ TEST_CASE("A video coming slowly goes on from a better computer that comes later
     slow.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
     REQUIRE(slow.run_until("have"));
     slow.send({{"type", "have"}, {"library", church.uid}});
-    REQUIRE(wait_until([&] {
-        slow.read();
-        return media_wanted(slow).size() == videos.size();
-    }));
+    REQUIRE(run_until(slow, [&] { return media_wanted(slow).size() == videos.size(); }));
     for (const auto& [path, bytes] : videos) {
         slow.send({{"type", "pieces"}, {"library", church.uid}, {"path", path}});
         slow.send_bytes(Arrivals::hashes_of(bytes, scratch.path / "scratch"));
@@ -5367,8 +5279,7 @@ TEST_CASE("A video coming slowly goes on from a better computer that comes later
     // Each is shown as coming until it is here, whoever sends it.
     bool shown = true;
     const auto comes = [&](const std::string& wanted) {
-        return wait_until([&] {
-            slow.read();
+        return run_until(slow, [&] {
             const auto coming = laptop.link.media_coming(church.uid);
             for (const auto& [path, bytes] : videos) {
                 shown = shown && (coming.contains(path) || laptop.has_file(path));
@@ -6210,10 +6121,7 @@ TEST_CASE("A new invite offered while the member list cannot be read lets its co
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    const auto first = church.members().invite(Role::Editor, k_expires, founded.admin);
-    raw.hello(church.uid, first);
-    REQUIRE(raw.run_until("have"));
+    const auto first = admit(raw, church, founded);
     const auto second = church.members().invite(Role::Editor, k_expires, founded.admin);
     {
         const auto members = seventhslide::test::unlistable(*church.faults, "members/");
@@ -6506,10 +6414,7 @@ TEST_CASE("What was asked before a library is offered again is not sent after it
               {"library", church.uid},
               {"members", nlohmann::json::array({nlohmann::json::array({"church", 1}),
                                                  nlohmann::json::array({"church", last})})}});
-    REQUIRE(wait_until([&] {
-        raw.read();
-        return got_of(raw, "member", "church", last) == 1;
-    }));
+    REQUIRE(run_until(raw, [&] { return got_of(raw, "member", "church", last) == 1; }));
     CHECK(got_of(raw, "member", "church", 1) == 1);
     CHECK(raw.connected());
 }
@@ -6556,9 +6461,7 @@ TEST_CASE("What a computer is asked for and never sends is let go of, and it is 
     clock.use_for(church.link);
     church.link.set_keep_alive(300, 120000);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     // More of one computer's entries than are asked for at once, and one of
     // another's, not asked for yet.
     const auto many = made_up_machine(1);
@@ -6607,9 +6510,7 @@ TEST_CASE("A computer that goes on saying what it has, and answers nothing, is l
     clock.use_for(church.link);
     church.link.set_keep_alive(300, 120000);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     const auto ghost = made_up_machine(4);
     const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{ghost, 3}}}};
     raw.send(have);
@@ -6639,9 +6540,7 @@ TEST_CASE("What a computer sends that is not to be had stays refused, however lo
     clock.use_for(church.link);
     church.link.set_keep_alive(300, 120000);
     RawPeer raw("raw");
-    REQUIRE(raw.connect_to(church.port()));
-    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    REQUIRE(raw.run_until("have"));
+    admit(raw, church, founded);
     const auto ghost = made_up_machine(5);
     const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{ghost, 1}}}};
     raw.send(have);
