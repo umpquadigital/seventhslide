@@ -4,13 +4,12 @@ import "../js/MultiSelect.js" as MultiSelect
 
 // A library list row under the pointer: a press selects by the tab's
 // ``selection`` rules, a drag past the tab's threshold carries the selection
-// away, a drag that began as a marquee widens it, and a double-click is
-// ``activated``. Where a drag goes is the tab's: by default to the service
-// column or a stack's tab (``dragStarted``: the tab begins it with what it
-// carries; Shift held at a tab's drop sends it live), and a media tab's own
-// moves in its folders (MediaBrowserEntryArea). The press state is the
-// tab's (``pressX``, ``libDragging``), so one drag runs at a time. A press
-// gives the tab the keys.
+// away, and a double-click is ``activated``. Where a drag goes is the tab's:
+// by default to the service column or a stack's tab (``dragStarted``: the tab
+// begins it with what it carries; Shift held at a tab's drop sends it live),
+// and a media tab's own moves in its folders (MediaBrowserEntryArea). The
+// press state is the tab's (``pressX``, ``libDragging``), so one drag runs at
+// a time. A press gives the tab the keys.
 MouseArea {
     id: press
     required property LibraryTab libraryTab
@@ -48,10 +47,6 @@ MouseArea {
     onPositionChanged: function (mouse) {
         if (!press.pressed)
             return
-        if (press.selection.marqueeActive) {
-            press.selection.updateMarquee(press, mouse.x, mouse.y)
-            return
-        }
         const tab = press.libraryTab
         if (tab.libDragging) {
             tab.rowDragMoved(press, mouse.x, mouse.y)
@@ -68,20 +63,13 @@ MouseArea {
         tab.rowDragMoved(press, mouse.x, mouse.y)
     }
     onReleased: function (mouse) {
-        if (press.selection.marqueeActive) {
-            press.selection.updateMarquee(press, mouse.x, mouse.y)
-            press.selection.endMarquee()
-        } else {
-            if (!press.libraryTab.libDragging)
-                press.selection.release()
-            press.libraryTab.rowReleased(press, mouse.x, mouse.y,
-                                         !!(mouse.modifiers & Qt.ShiftModifier))
-        }
+        if (!press.libraryTab.libDragging)
+            press.selection.release()
+        press.libraryTab.rowReleased(press, mouse.x, mouse.y,
+                                     !!(mouse.modifiers & Qt.ShiftModifier))
         press.libraryTab.libDragging = false
     }
     onCanceled: {
-        if (press.selection.marqueeActive)
-            press.selection.endMarquee()
         press.libraryTab.rowCanceled()
         press.libraryTab.libDragging = false
         press.selection.keepOnRelease()
