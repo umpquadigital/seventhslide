@@ -276,7 +276,12 @@ EditResult Editor::delete_slide()
         return EditResult::fail("at least one slide is required");
     }
     const int index = slide_index_;
-    return commit([&](Document& doc) { return freeform::delete_slide(doc, index, slide_deck_arg()); });
+    const auto r =
+        commit([&](Document& doc) { return freeform::delete_slide(doc, index, slide_deck_arg()); });
+    if (r) {
+        select_slide(index);
+    }
+    return r;
 }
 
 EditResult Editor::reorder_slides(int from, int to)

@@ -21,7 +21,7 @@ Row {
                 objectName: "ribbonNewSlide"
                 icon: "newSlide"
                 label: qsTr("New slide")
-                onClicked: tab.dialog.report(tab.dialog.edit.slides.insert())
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.insert()) }
             }
         ]
         row2: [
@@ -29,14 +29,14 @@ Row {
                 objectName: "ribbonDuplicateSlide"
                 icon: "copy"
                 label: qsTr("Duplicate")
-                onClicked: tab.dialog.report(tab.dialog.edit.slides.duplicate())
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.duplicate()) }
             },
             RibbonButton {
                 objectName: "ribbonDeleteSlide"
                 icon: "trash"
                 hint: qsTr("Delete slide")
                 enabled: tab.dialog.edit.slides.count > 1
-                onClicked: tab.dialog.report(tab.dialog.edit.slides.remove())
+                onClicked: { tab.dialog.closeEdits(); tab.dialog.report(tab.dialog.edit.slides.remove()) }
             }
         ]
     }
