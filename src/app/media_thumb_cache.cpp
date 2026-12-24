@@ -79,42 +79,17 @@ constexpr int k_thumb_jpeg_quality = 82;
     if (full.isNull()) {
         return full;
     }
-    const QSize target = fit_longest_edge(full.size(), max_edge);
-    if (full.size() == target) {
-        return full;
-    }
-    return full.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return full.scaled(fit_longest_edge(full.size(), max_edge), Qt::IgnoreAspectRatio,
+                       Qt::SmoothTransformation);
 }
 
-} // namespace
-
-int media_thumb_tier_for_request(int requested_w, int requested_h)
+/// The smallest of ``tiers`` (smallest first) that covers ``edge``, else the
+/// largest.
+[[nodiscard]] int tier_for(int edge, std::span<const int> tiers)
 {
-    const int edge = std::max(1, std::max(requested_w, requested_h));
-    if (edge <= k_media_thumb_tier_sm) {
-        return k_media_thumb_tier_sm;
-    }
-    if (edge <= k_media_thumb_tier_md) {
-        return k_media_thumb_tier_md;
-    }
-    return k_media_thumb_tier_lg;
+    const auto it = std::ranges::lower_bound(tiers, edge);
+    return it != tiers.end() ? *it : tiers.back();
 }
-
-int image_thumb_tier_for_request(int requested_w, int requested_h)
-{
-    const int edge = std::max(requested_w, requested_h);
-    if (edge <= k_media_thumb_tier_lg) {
-        return media_thumb_tier_for_request(requested_w, requested_h);
-    }
-    for (const int tier : k_image_large_tiers) {
-        if (edge <= tier) {
-            return tier;
-        }
-    }
-    return k_image_large_tiers.back();
-}
-
-namespace {
 
 /// ``requested`` with its missing sides filled in, no longer than ``max_edge``.
 QSize clamp_request_to(const QSize& requested, int max_edge)
@@ -128,17 +103,24 @@ QSize clamp_request_to(const QSize& requested, int max_edge)
         w = h * 16 / 9;
     }
     if (h <= 0) {
-        h = w * 9 / 16;
+        h = std::max(1, w * 9 / 16);
     }
-    if (w > max_edge || h > max_edge) {
-        const qreal s = qMin(qreal(max_edge) / w, qreal(max_edge) / h);
-        w = qMax(1, int(w * s));
-        h = qMax(1, int(h * s));
-    }
-    return QSize(w, h);
+    return fit_longest_edge(QSize(w, h), max_edge);
 }
 
-}  // namespace
+} // namespace
+
+int media_thumb_tier_for_request(int requested_w, int requested_h)
+{
+    return tier_for(std::max(requested_w, requested_h), k_media_thumb_tiers);
+}
+
+int image_thumb_tier_for_request(int requested_w, int requested_h)
+{
+    const int edge = std::max(requested_w, requested_h);
+    return edge <= k_media_thumb_tier_lg ? tier_for(edge, k_media_thumb_tiers)
+                                         : tier_for(edge, k_image_large_tiers);
+}
 
 QSize clamp_thumb_request(const QSize& requested)
 {
@@ -159,11 +141,8 @@ bool write_thumb_jpeg(const QImage& image,
     if (ec) {
         return false;
     }
-    const bool shrink = std::max(image.width(), image.height()) > max_edge;
-    const QImage out = shrink ? image.scaled(fit_longest_edge(image.size(), max_edge),
-                                             Qt::IgnoreAspectRatio,
-                                             Qt::SmoothTransformation)
-                              : image;
+    const QImage out = image.scaled(fit_longest_edge(image.size(), max_edge),
+                                    Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     // Encoded in memory and renamed into place: the warming pool, the image
     // providers and the remote can all write the same thumb, and a reader
     // must never load a half-written one (its mtime would make it look fresh).
