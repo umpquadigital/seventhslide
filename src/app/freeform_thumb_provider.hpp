@@ -21,7 +21,7 @@ public:
     using RequestFn = std::function<QImage(qint64 freeform_id, const QSize& requested,
                                            const QString& key, const QString& themes)>;
 
-    explicit FreeformThumbProvider(RequestFn request, int max_cached = 160);
+    explicit FreeformThumbProvider(RequestFn request);
 
 private:
     /// The item's tile at the size asked for (clamped), from the cache or
@@ -29,7 +29,7 @@ private:
     [[nodiscard]] QImage draw(const ImageRequest& request);
 
     RequestFn request_;
-    ImageLruCache cache_;
+    ImageLruCache cache_{160};
 };
 
 } // namespace seventhslide::app

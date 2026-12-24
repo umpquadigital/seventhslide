@@ -26,7 +26,7 @@ try {
     }
     request.path = QUrl::fromPercentEncoding(request.path.toUtf8());
 
-    QImage img = draw_ ? draw_(request) : QImage();
+    QImage img = draw_(request);
     if (img.isNull() && placeholder_) {
         img = QImage(placeholder_->size(requestedSize), QImage::Format_ARGB32_Premultiplied);
         img.fill(QColor::fromRgb(placeholder_->colour));
