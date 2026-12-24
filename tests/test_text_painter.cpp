@@ -166,14 +166,14 @@ void paint_overlay_scene(QPainter& painter,
     return sum / 255.0;
 }
 
-/// ``content`` painted as slides are, at ``scale``.
+/// ``content`` painted at ``scale``, as slides are unless ``hints`` say otherwise.
 [[nodiscard]] QImage paint_scaled(const SceneTextContent& content, const seventhslide::layout::QtFontFaces& faces,
-                                  double scale, QSize size)
+                                  double scale, QSize size,
+                                  QPainter::RenderHints hints = QPainter::TextAntialiasing | QPainter::Antialiasing)
 {
     return paint_onto_black(
         [&](QPainter& p) {
-            p.setRenderHint(QPainter::TextAntialiasing, true);
-            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHints(hints);
             p.scale(scale, scale);
             paint_text_content(p, content, {.faces = &faces});
         },
@@ -629,12 +629,8 @@ TEST_CASE("a themed text element and clock paint together", "[render]")
     clock_obj.object = clk;
     frame.objects.push_back(std::move(clock_obj));
 
-    QImage img(400, 300, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_scene_objects(painter, frame,
-                        {.now = QDateTime(QDate(2026, 7, 30), QTime(14, 5, 9))});
-    painter.end();
+    const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
 
     REQUIRE(any_ink_in(img, 10, 220, 390, 290));
     REQUIRE(any_ink_in(img, 10, 10, 120, 50));
@@ -660,14 +656,10 @@ TEST_CASE("paint_scene_objects draws clock objects from QDateTime", "[render]")
     so.object = clk;
     frame.objects.push_back(std::move(so));
 
-    QImage img(400, 300, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
     // Every clock is an object: it paints with the z-ordered stack, at its own
     // slot, whether it came from a Freeform deck or a text theme.
-    paint_scene_objects(painter, frame,
-                        {.now = QDateTime(QDate(2026, 7, 30), QTime(14, 5, 9))});
-    painter.end();
+    const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
+    const QImage img = paint_onto_black([&](QPainter& p) { paint_scene_objects(p, frame, {.now = when}); }, {400, 300});
 
     REQUIRE(any_ink_in(img, 10, 10, 120, 50));
     REQUIRE_FALSE(any_ink_in(img, 200, 200, 390, 290));
@@ -863,13 +855,7 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
         line.runs = RichLine{TextSpan{"I", st}};
         text.lines.push_back(std::move(line));
 
-        QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        paint_text_content(p, text, {.faces = &faces});
-        p.end();
-        return img;
+        return paint_scaled(text, faces, 1.0, {400, 200}, QPainter::TextAntialiasing);
     };
 
     const std::string family = "Liberation Sans";
@@ -931,26 +917,11 @@ TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][b
     };
     text.lines.push_back(std::move(line));
 
-    QImage bold_img(1800, 200, QImage::Format_ARGB32_Premultiplied);
-    bold_img.fill(Qt::black);
-    {
-        QPainter p(&bold_img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        paint_text_content(p, text, {.faces = &faces});
-    }
-
     SceneTextContent plain = text;
     plain.lines[0].runs = RichLine{TextSpan{"Early morning song", {}}};
-    QImage plain_img(1800, 200, QImage::Format_ARGB32_Premultiplied);
-    plain_img.fill(Qt::black);
-    {
-        QPainter p(&plain_img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        paint_text_content(p, plain, {.faces = &faces});
-    }
 
-    const int bold_ink = count_ink(bold_img);
-    const int plain_ink = count_ink(plain_img);
+    const int bold_ink = count_ink(paint_scaled(text, faces, 1.0, {1800, 200}, QPainter::TextAntialiasing));
+    const int plain_ink = count_ink(paint_scaled(plain, faces, 1.0, {1800, 200}, QPainter::TextAntialiasing));
     INFO("bold_ink=" << bold_ink << " plain_ink=" << plain_ink);
     REQUIRE(bold_ink > plain_ink);
 }
@@ -976,23 +947,12 @@ TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
         box,
         "1:27 He it is, who coming after me is preferred before me, whose sandal strap I am not worthy to loose.");
 
-    auto paint_at = [&](double scale, int img_w, int img_h) {
-        QImage img(img_w, img_h, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        p.scale(scale, scale);
-        paint_text_content(p, content, {.faces = &faces});
-        p.end();
-        return img;
-    };
-
-    const QImage full = paint_at(1.0, 1800, 120);
+    const QImage full = paint_scaled(content, faces, 1.0, {1800, 120}, QPainter::TextAntialiasing);
     const int full_right = rightmost_ink_x(full);
     REQUIRE(full_right > 400);
 
     const double preview_scale = 320.0 / 1920.0;
-    const QImage preview = paint_at(preview_scale, 320, 40);
+    const QImage preview = paint_scaled(content, faces, preview_scale, {320, 40}, QPainter::TextAntialiasing);
     const int preview_right = rightmost_ink_x(preview);
     REQUIRE(preview_right > 0);
 
@@ -1036,14 +996,7 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
     };
 
     auto ink_at_scale = [&](bool bold, double scale) {
-        QImage img(400, 200, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        p.scale(scale, scale);
-        paint_text_content(p, make_content(bold), {.faces = &faces});
-        p.end();
-        return count_ink(img);
+        return count_ink(paint_scaled(make_content(bold), faces, scale, {400, 200}, QPainter::TextAntialiasing));
     };
 
     const int full_plain = ink_at_scale(false, 1.0);
@@ -1186,21 +1139,11 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
         return text;
     };
 
-    auto ink_at = [&](bool underline, double scale) {
-        QImage img(320, 60, QImage::Format_ARGB32_Premultiplied);
-        img.fill(Qt::black);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.scale(scale, scale);
-        paint_text_content(p, content(underline), {.faces = &faces});
-        p.end();
-        return count_ink(img);
-    };
-
     const double preview_scale = 320.0 / 1920.0;
-    REQUIRE(ink_at(false, preview_scale) > 0);
-    REQUIRE(ink_at(true, preview_scale) > ink_at(false, preview_scale));
+    const int plain_ink = count_ink(paint_scaled(content(false), faces, preview_scale, {320, 60}));
+    const int underlined_ink = count_ink(paint_scaled(content(true), faces, preview_scale, {320, 60}));
+    REQUIRE(plain_ink > 0);
+    REQUIRE(underlined_ink > plain_ink);
 }
 
 namespace {
