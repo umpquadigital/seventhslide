@@ -64,31 +64,6 @@ namespace {
 
 } // namespace
 
-CanvasInteract::CanvasInteract(QObject* parent)
-    : QObject(parent)
-{
-}
-
-void CanvasInteract::setCanvasWidth(int w)
-{
-    const int next = w > 0 ? w : geom::k_reference_canvas.width;
-    if (canvas_w_ == next) {
-        return;
-    }
-    canvas_w_ = next;
-    emit canvasChanged();
-}
-
-void CanvasInteract::setCanvasHeight(int h)
-{
-    const int next = h > 0 ? h : geom::k_reference_canvas.height;
-    if (canvas_h_ == next) {
-        return;
-    }
-    canvas_h_ = next;
-    emit canvasChanged();
-}
-
 QString CanvasInteract::hitHandle(qreal stageX, qreal stageY, const QVariantMap& rect,
                                   qreal scale) const
 {
