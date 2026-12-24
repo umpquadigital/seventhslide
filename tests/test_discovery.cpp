@@ -23,7 +23,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cstdio>
 #include <fstream>
 
 #include <map>
@@ -256,18 +255,6 @@ TEST_CASE("An announcement from beyond this place's networks is not heard", "[di
     CHECK(seventhslide::link::is_local_address(QHostAddress::LocalHost));
     CHECK_FALSE(seventhslide::link::is_local_address(QHostAddress(QStringLiteral("8.8.8.8"))));
 }
-
-namespace {
-
-/// The ``n``th of many keys' fingerprints, none of them a real computer's.
-std::string made_up_fingerprint(unsigned n)
-{
-    char hex[65];
-    std::snprintf(hex, sizeof hex, "%064x", n);
-    return hex;
-}
-
-}  // namespace
 
 TEST_CASE("Keys announced by the thousand are kept track of few at a time", "[discovery]")
 {
@@ -808,9 +795,7 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
 TEST_CASE("Connected some other way, a computer heard on the network moves there, both ends alike",
           "[discovery]")
 {
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.0.2"))) {
-        SKIP("Needs the loopback address 127.0.0.2 (on macOS: sudo ifconfig lo0 alias 127.0.0.2 up)");
-    }
+    need_loopback("127.0.0.2");
     // 127.0.0.2 plays the address through a router; only 127.0.0.1 is "local".
     const QHostAddress near_by(QHostAddress::LocalHost);
     const QHostAddress router(QStringLiteral("127.0.0.2"));
@@ -1035,9 +1020,7 @@ TEST_CASE("Addresses further off wait for the network at the start, and give way
 
 TEST_CASE("An attempt that gives way leaves one coming from the other end to get here", "[discovery]")
 {
-    if (!seventhslide::test::link_fixture::loopback_has(QStringLiteral("127.0.0.2"))) {
-        SKIP("Needs the loopback address 127.0.0.2 (on macOS: sudo ifconfig lo0 alias 127.0.0.2 up)");
-    }
+    need_loopback("127.0.0.2");
     // Takes the connection and says nothing, so the attempt stays on its way.
     QTcpServer silent;
     REQUIRE(silent.listen(QHostAddress(QStringLiteral("127.0.0.2"))));

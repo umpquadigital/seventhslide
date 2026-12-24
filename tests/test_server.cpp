@@ -402,10 +402,7 @@ TEST_CASE("The commands' socket is its user's alone, and a second server takes i
     // A request nested deeper than any is none.
     const std::string deep = std::string(200000, '[') + std::string(200000, ']');
     const std::string text = R"({"command":"status","more":)" + deep + "}";
-    const auto n = static_cast<std::uint32_t>(text.size() + 1);
-    const char head[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16), static_cast<char>(n >> 8),
-                         static_cast<char>(n), 0};
-    const auto reply = ask(QByteArray(head, sizeof head) + QByteArray::fromStdString(text));
+    const auto reply = ask(frame_head(static_cast<std::int64_t>(text.size())) + QByteArray::fromStdString(text));
     CHECK(reply.value("ok", true) == false);
     CHECK(ask(status).contains("libraries"));
 }
