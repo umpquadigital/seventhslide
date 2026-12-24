@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <fstream>
 #include <system_error>
+#include <utility>
 
 namespace seventhslide::util {
 
@@ -147,11 +148,6 @@ struct Directory {
     return dir;
 }
 
-struct Parsed {
-    ZipEntry entry;
-    std::uint64_t local = 0;
-};
-
 }  // namespace
 
 std::optional<ZipReader> ZipReader::open(const fs::path& path, std::string& error)
@@ -192,8 +188,13 @@ std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64
         return damaged();
     }
     const std::string_view c(*central);
-    std::vector<Parsed> parsed;
-    parsed.reserve(static_cast<std::size_t>(dir->count));
+    ZipReader reader;
+    reader.path_ = path;
+    reader.base_ = offset;
+    reader.entries_.reserve(static_cast<std::size_t>(dir->count));
+    // Where each entry's header starts and its bytes end.
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> places;
+    places.reserve(static_cast<std::size_t>(dir->count));
     std::size_t at = 0;
     for (std::uint64_t i = 0; i < dir->count; ++i) {
         if (at + k_central_size > c.size() || le32(c, at) != k_central_header_sig) {
@@ -261,16 +262,15 @@ std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64
         if (compressed != plain) {
             return damaged();
         }
-        Parsed p;
-        p.entry.name = std::string(c.substr(at + k_central_size, name_len));
-        p.entry.size = plain;
-        p.entry.crc = le32(c, at + 16);
-        p.local = local;
+        ZipEntry entry;
+        entry.name = std::string(c.substr(at + k_central_size, name_len));
+        entry.size = plain;
+        entry.crc = le32(c, at + 16);
         // The local header must agree with the directory.
-        if (p.local > dir->offset || dir->offset - p.local < k_local_size) {
+        if (local > dir->offset || dir->offset - local < k_local_size) {
             return damaged();
         }
-        const auto head = read_at(in, offset + p.local, k_local_size);
+        const auto head = read_at(in, offset + local, k_local_size);
         if (!head || le32(*head, 0) != k_local_header_sig || le16(*head, 8) != method) {
             return damaged();
         }
@@ -279,50 +279,38 @@ std::optional<ZipReader> ZipReader::open_range(const fs::path& path, std::uint64
         const std::size_t local_extra = le16(*head, 28);
         if ((local_flags & k_flag_descriptor) == 0) {
             const std::uint32_t local_size = le32(*head, 22);
-            if (le32(*head, 14) != p.entry.crc
-                || (local_size != k_ones32 && local_size != p.entry.size)) {
+            if (le32(*head, 14) != entry.crc
+                || (local_size != k_ones32 && local_size != entry.size)) {
                 return damaged();
             }
         }
-        const auto name = read_at(in, offset + p.local + k_local_size, local_name);
-        if (!name || *name != p.entry.name) {
+        const auto name = read_at(in, offset + local + k_local_size, local_name);
+        if (!name || *name != entry.name) {
             return damaged();
         }
-        p.entry.data_offset = p.local + k_local_size + local_name + local_extra;
-        if (p.entry.data_offset > dir->offset || p.entry.size > dir->offset - p.entry.data_offset) {
+        entry.data_offset = local + k_local_size + local_name + local_extra;
+        if (entry.data_offset > dir->offset || entry.size > dir->offset - entry.data_offset) {
             return damaged();
         }
-        parsed.push_back(std::move(p));
+        places.emplace_back(local, entry.data_offset + entry.size);
+        reader.entries_.push_back(std::move(entry));
         at += record;
     }
     if (at != c.size()) {
         return damaged();  // more in the directory than it lists
     }
 
-    // No two entries share bytes.
-    std::vector<const Parsed*> by_place;
-    by_place.reserve(parsed.size());
-    for (const auto& p : parsed) {
-        by_place.push_back(&p);
-    }
-    std::sort(by_place.begin(), by_place.end(),
-              [](const Parsed* a, const Parsed* b) { return a->local < b->local; });
-    for (std::size_t i = 1; i < by_place.size(); ++i) {
-        const auto& prev = by_place[i - 1]->entry;
-        if (by_place[i]->local < prev.data_offset + prev.size) {
+    // No two entries share bytes, nor a name.
+    std::ranges::sort(places);
+    for (std::size_t i = 1; i < places.size(); ++i) {
+        if (places[i].first < places[i - 1].second) {
             return damaged();
         }
     }
-
-    ZipReader reader;
-    reader.path_ = path;
-    reader.base_ = offset;
-    reader.entries_.reserve(parsed.size());
-    for (auto& p : parsed) {
-        if (!reader.by_name_.try_emplace(p.entry.name, reader.entries_.size()).second) {
+    for (std::size_t i = 0; i < reader.entries_.size(); ++i) {
+        if (!reader.by_name_.try_emplace(reader.entries_[i].name, i).second) {
             return damaged();
         }
-        reader.entries_.push_back(std::move(p.entry));
     }
     return reader;
 }
