@@ -50,7 +50,6 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_library.hpp>
-#include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <algorithm>
@@ -149,37 +148,6 @@ void delete_confirmed(QObject* panel)
     QObject* confirm = open_card(panel);
     call(confirm, "submit");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
-}
-
-/// The main stack's ``side``, when it holds something.
-const seventhslide::session::StackRuntime* main_stack(SessionFacade& facade,
-                                                       seventhslide::session::StackSide side)
-{
-    const std::string stack_id(seventhslide::model::k_default_stack_id);
-    const auto* runtime = facade.library_show().session().runtime({stack_id, side});
-    return runtime != nullptr && runtime->occupied() ? runtime : nullptr;
-}
-
-/// What the main stack shows on ``side``, by its title, or nothing.
-QString shown_on_main(SessionFacade& facade, seventhslide::session::StackSide side)
-{
-    const auto* runtime = main_stack(facade, side);
-    return runtime == nullptr ? QString() : facade.library_show().live()->title_of_stack(*runtime);
-}
-
-/// What the main stack has been sent, cued or live: its Preview when it cues
-/// there.
-const seventhslide::session::StackRuntime* sent_runtime(SessionFacade& facade)
-{
-    const auto* cued = main_stack(facade, seventhslide::session::StackSide::Preview);
-    return cued != nullptr ? cued : main_stack(facade, seventhslide::session::StackSide::Program);
-}
-
-/// The title of what the main stack has been sent, or nothing.
-QString sent_to_main(SessionFacade& facade)
-{
-    const auto* runtime = sent_runtime(facade);
-    return runtime == nullptr ? QString() : facade.library_show().live()->title_of_stack(*runtime);
 }
 
 /// How many notes that a list is empty show under ``root``, once ``ui`` has
@@ -338,15 +306,12 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     // live.
     click(w, centre_of(row_of(list, 1)));
     QTest::keyClick(w, Qt::Key_Return);
-    REQUIRE(wait_until([&] { return sent_to_main(facade) == QStringLiteral("Bravo"); }, 5000));
+    REQUIRE(wait_until(
+        [&] { return facade.library_show().live()->current_title() == QStringLiteral("Bravo"); }, 5000));
     click(w, centre_of(row_of(list, 2)));
     QTest::keyClick(w, Qt::Key_Return, Qt::ShiftModifier);
     REQUIRE(wait_until(
-        [&] {
-            return shown_on_main(facade, seventhslide::session::StackSide::Program)
-                   == QStringLiteral("Charlie");
-        },
-        5000));
+        [&] { return facade.library_show().live()->current_title() == QStringLiteral("Charlie"); }, 5000));
 
     // Delete asks first, and nothing goes until it is answered.
     QTest::keyClick(w, Qt::Key_Delete);
@@ -384,13 +349,13 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     click(w, centre_of(row_of(list, 0)));
     auto* songs_tab = qobject_cast<QQuickItem*>(active_tab(panel));
     REQUIRE(songs_tab != nullptr);
-    const QString sent = sent_to_main(facade);
+    const QString sent = facade.library_show().live()->current_title();
     REQUIRE(sent != QStringLiteral("Alpha"));
     REQUIRE(panel->setProperty("tabIndex", 4));
     REQUIRE(songs_tab->hasActiveFocus());
     QTest::keyClick(w, Qt::Key_Return);
     QCoreApplication::processEvents();
-    CHECK(sent_to_main(facade) == sent);
+    CHECK(facade.library_show().live()->current_title() == sent);
 
     // A tab left from the strip keeps no keys: the next one has them.
     REQUIRE(panel->setProperty("tabIndex", 0));
@@ -418,8 +383,8 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     REQUIRE(browser->property("selectedFilename").toString() == QStringLiteral("a.png"));
     QTest::keyClick(w, Qt::Key_Return);
     const auto image_sent = [&] {
-        const auto* runtime = sent_runtime(facade);
-        return runtime != nullptr && runtime->content_kind() == seventhslide::model::ContentKind::Image;
+        const auto& program = facade.library_show().session().focused_stack().program;
+        return program.occupied() && program.content_kind() == seventhslide::model::ContentKind::Image;
     };
     REQUIRE(wait_until(image_sent, 5000));
     QTest::keyClick(w, Qt::Key_Insert);
@@ -444,7 +409,8 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
 
     click(w, centre_of(row_of(list, 2)));
     QTest::keyClick(w, Qt::Key_Return);
-    REQUIRE(wait_until([&] { return sent_to_main(facade) == QStringLiteral("Charlie"); }, 5000));
+    REQUIRE(wait_until(
+        [&] { return facade.library_show().live()->current_title() == QStringLiteral("Charlie"); }, 5000));
 
     QTest::keyClick(w, Qt::Key_Delete);
     CHECK(rundown_titles(facade).size() == before);
