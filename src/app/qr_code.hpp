@@ -22,10 +22,6 @@ inline constexpr int k_quiet_zone = 4;
 /// or text too long for any QR version.
 [[nodiscard]] QString svg(const QString& text);
 
-/// The width of ``svg(text)`` in modules, quiet zone included; 0 when there is
-/// no code. A view draws it at a whole number of pixels per module.
-[[nodiscard]] int extent(const QString& text);
-
 }  // namespace qr_code
 
 /// ``QrCode`` in QML.
@@ -39,7 +35,8 @@ public:
 
     /// ``text`` as a QR code image URL; empty when there is nothing to encode.
     Q_INVOKABLE [[nodiscard]] QString url(const QString& text) const;
-    /// Its width in modules, quiet zone included; 0 for no code.
+    /// Its width in modules, quiet zone included; 0 for no code. A view draws
+    /// it at a whole number of pixels per module.
     Q_INVOKABLE [[nodiscard]] int extent(const QString& text) const;
 };
 

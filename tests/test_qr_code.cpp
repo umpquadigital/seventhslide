@@ -58,7 +58,7 @@ TEST_CASE("A QR code's SVG paints exactly the encoder's modules", "[app][qr]")
 
     // The symbol sits in a white square with the quiet zone all round.
     const int extent = size + 2 * q;
-    CHECK(qr_code::extent(url) == extent);
+    CHECK(QrCode{}.extent(url) == extent);
     CHECK(svg.contains(QStringLiteral("viewBox=\"0 0 %1 %1\"").arg(extent)));
     CHECK(svg.contains(QStringLiteral("<rect width=\"%1\" height=\"%1\" fill=\"#ffffff\"/>")
                            .arg(extent)));
