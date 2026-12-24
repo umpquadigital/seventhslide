@@ -217,6 +217,17 @@ TEST_CASE("A sheet raises a chord's extension and keeps its root and bass", "[so
     CHECK(sheet_chord_parts("Cmin7") == SheetChordParts{"Cmin", "7", ""});
     CHECK(sheet_chord_parts("Am(maj7)") == SheetChordParts{"Am", "(maj7)", ""});
     CHECK(sheet_chord_parts("Bm7b5") == SheetChordParts{"Bm", "7b5", ""});
+    // A double sharp or flat belongs to its note, in the root and in the bass.
+    CHECK(sheet_chord_parts("Cbb7") == SheetChordParts{"Cbb", "7", ""});
+    CHECK(sheet_chord_parts("A♭♭7") == SheetChordParts{"A♭♭", "7", ""});
+    CHECK(sheet_chord_parts("F##m7") == SheetChordParts{"F##m", "7", ""});
+    CHECK(sheet_chord_parts("C/Bbb") == SheetChordParts{"C", "", "/Bbb"});
+    CHECK(sheet_chord_parts("Cm/Bbb") == SheetChordParts{"Cm", "", "/Bbb"});
+    // One that alters the fifth does not.
+    CHECK(sheet_chord_parts("Abb5") == SheetChordParts{"Ab", "b5", ""});
+    CHECK(sheet_chord_parts("F♯(♯5)/A♯") == SheetChordParts{"F♯", "(♯5)", "/A♯"});
+    CHECK(sheet_chord_parts(" Cmaj7 ") == SheetChordParts{"C", "maj7", ""});
+    CHECK(sheet_chord_parts("(Ab)") == SheetChordParts{"(Ab)", "", ""});
     CHECK(sheet_chord_parts("x2") == SheetChordParts{"x2", "", ""});
     CHECK(sheet_chord_parts("Break") == SheetChordParts{"Break", "", ""});
 }
