@@ -30,7 +30,7 @@ void Runner::set_schedule(std::vector<EntryTiming> timings,
         }
         const auto was = timings_.find(*state.playing);
         const auto now = next.find(*state.playing);
-        const auto row = row_of(*state.playing);
+        const auto row = session_.service_row_of(*state.playing);
         if (was == timings_.end() || now == next.end() || row < 0
             || was->second.speed_ms == now->second.speed_ms) {
             continue;
@@ -63,17 +63,6 @@ const EntryTiming* Runner::timing(std::int64_t id) const
 {
     const auto it = timings_.find(id);
     return it == timings_.end() ? nullptr : &it->second;
-}
-
-int Runner::row_of(std::int64_t id) const
-{
-    const auto& rows = session_.service_items();
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        if (rows[i].item_id == id) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
 }
 
 std::vector<PlanEntry> Runner::plan_entries() const
@@ -111,7 +100,7 @@ bool Runner::turn_over(const std::string& stack_id,
                        Instant now,
                        const Probe& probe)
 {
-    const auto row = row_of(id);
+    const auto row = session_.service_row_of(id);
     if (row < 0) {
         // Gone from the schedule: the plan takes it off.
         return false;
@@ -139,7 +128,7 @@ bool Runner::turn_over(const std::string& stack_id,
 
 void Runner::land(const std::string& stack_id, std::int64_t id)
 {
-    const auto row = row_of(id);
+    const auto row = session_.service_row_of(id);
     (void)session_.select_service_item(row, false, session::Land::Live);
     const auto& type = session_.service_items()[static_cast<std::size_t>(row)].item_type;
     advance_before_.try_emplace(stack_id, session_.auto_advance(stack_id));

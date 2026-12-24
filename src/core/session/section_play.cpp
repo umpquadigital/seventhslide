@@ -32,7 +32,7 @@ SectionPlay::SectionPlay(Session& session, IStepTimer& timer)
 bool SectionPlay::start(std::int64_t divider_id)
 {
     stop(divider_id);
-    const int divider_row = row_of(divider_id);
+    const int divider_row = session_.service_row_of(divider_id);
     if (divider_row < 0
         || session_.service_items()[static_cast<std::size_t>(divider_row)].item_type
                != model::k_item_type_divider) {
@@ -85,7 +85,7 @@ bool SectionPlay::check()
     const auto& items = session_.service_items();
     for (std::size_t i = 0; i < runs_.size();) {
         auto& run = runs_[i];
-        const int row = row_of(run.item_id);
+        const int row = session_.service_row_of(run.item_id);
         const int divider_row = row < 0 ? -1 : divider_over(row);
         const bool held = divider_row >= 0
                        && items[static_cast<std::size_t>(divider_row)].item_id == run.divider_id
@@ -119,7 +119,7 @@ bool SectionPlay::land(Run& run, int row, int divider_row)
     if (!slot || session_.service_item_index_on(slot->stack_id) != row) {
         return false;
     }
-    if (row <= row_of(run.item_id)) {
+    if (row <= session_.service_row_of(run.item_id)) {
         run.companions.clear();  // round again
     }
     std::ranges::copy(session_.also_play_set(*item.item_id), std::back_inserter(run.companions));
@@ -182,13 +182,6 @@ bool SectionPlay::paced(const Run& run) const
 bool SectionPlay::done(const Run& run) const
 {
     return run.to_end ? session_.program_media_ended(run.stack_id) : ran_out_.contains(run.stack_id);
-}
-
-int SectionPlay::row_of(std::int64_t item_id) const
-{
-    const auto& items = session_.service_items();
-    const auto it = std::ranges::find(items, std::optional<std::int64_t>(item_id), &model::ServiceItem::item_id);
-    return it == items.end() ? -1 : static_cast<int>(it - items.begin());
 }
 
 int SectionPlay::divider_over(int row) const

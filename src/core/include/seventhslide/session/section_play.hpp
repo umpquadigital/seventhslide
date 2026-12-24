@@ -93,8 +93,6 @@ private:
     [[nodiscard]] bool paced(const Run& run) const;
     /// ``run``'s item is done.
     [[nodiscard]] bool done(const Run& run) const;
-    /// The row of item ``item_id``; -1 for none.
-    [[nodiscard]] int row_of(std::int64_t item_id) const;
     /// The row of the divider over ``row``; -1 for none.
     [[nodiscard]] int divider_over(int row) const;
     /// The rows under the divider at ``divider_row``, in order.

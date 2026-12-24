@@ -122,8 +122,6 @@ public:
 private:
     /// The timing of entry ``id``; null when it has none.
     [[nodiscard]] const EntryTiming* timing(std::int64_t id) const;
-    /// Entry ``id``'s row in the rundown; -1 when it has none.
-    [[nodiscard]] int row_of(std::int64_t id) const;
     /// How stack ``stack_id`` steps while entry ``id`` of ``item_type``
     /// plays at ``speed_ms``.
     [[nodiscard]] static session::AutoAdvanceState pacing(std::string_view item_type,

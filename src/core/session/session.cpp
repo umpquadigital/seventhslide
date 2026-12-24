@@ -138,6 +138,12 @@ const model::ServiceItem* Session::find_service_item(std::int64_t item_id) const
     return nullptr;
 }
 
+int Session::service_row_of(std::int64_t item_id) const noexcept
+{
+    const auto* item = find_service_item(item_id);
+    return item != nullptr ? static_cast<int>(item - service_items_.data()) : -1;
+}
+
 std::string Session::planned_stack_of(const model::ServiceItem& item) const
 {
     return resolve_planned_stack(item.item_type, model::service_item_stack_id(item));
@@ -572,9 +578,8 @@ void Session::replace_service_items(std::vector<model::ServiceItem> items)
         if (!item_id) {
             continue;
         }
-        const auto* item = find_service_item(*item_id);
-        if (item != nullptr) {
-            service_rows_.emplace(stack_id, static_cast<int>(item - service_items_.data()));
+        if (const int row = service_row_of(*item_id); row >= 0) {
+            service_rows_.emplace(stack_id, row);
         }
     }
     if (!service_rows_.contains(service_stack_id_)) {
