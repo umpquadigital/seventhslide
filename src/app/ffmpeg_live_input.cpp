@@ -32,6 +32,7 @@ extern "C" {
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -510,9 +511,8 @@ struct FfmpegLiveInput::State {
     std::mutex wait_mu_;
     std::condition_variable wake_;
     std::mutex call_mu_;
-    /// Set as run() returns; ``done_wake_`` tells stopping.
-    bool done_ = false;
-    std::condition_variable done_wake_;
+    /// Set once run() has returned: stopping waits for it.
+    std::promise<void> done_;
 };
 
 FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource& sound)
@@ -521,11 +521,7 @@ FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSo
     register_devices();
     thread_ = std::thread([state = state_] {
         state->run();
-        {
-            std::lock_guard lock(state->wait_mu_);
-            state->done_ = true;
-        }
-        state->done_wake_.notify_all();
+        state->done_.set_value();
     });
 }
 
@@ -539,18 +535,9 @@ FfmpegLiveInput::~FfmpegLiveInput()
         state_->stop_ = true;
     }
     state_->wake_.notify_all();
-    if (!thread_.joinable()) {
-        return;
-    }
-    bool done = false;
-    {
-        std::unique_lock lock(state_->wait_mu_);
-        const int wait_ms =
-            state_->spec_.device.empty() ? k_stop_wait_ms : k_device_stop_wait_ms;
-        done = state_->done_wake_.wait_for(lock, std::chrono::milliseconds(wait_ms),
-                                           [this] { return state_->done_; });
-    }
-    if (done) {
+    const std::chrono::milliseconds most(state_->spec_.device.empty() ? k_stop_wait_ms
+                                                                      : k_device_stop_wait_ms);
+    if (state_->done_.get_future().wait_for(most) == std::future_status::ready) {
         thread_.join();
     } else {
         // Blocked inside FFmpeg (a device that sends nothing). It holds the
