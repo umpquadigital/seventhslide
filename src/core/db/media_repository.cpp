@@ -259,9 +259,8 @@ void visit_refs(Database& db, MediaKind kind, Visit&& visit)
                       {item_type_of(kind)}, "read media refs");
         while (q.next()) {
             const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
-            const auto it = data.find("filename");
-            if (it != data.end() && it->is_string()) {
-                visit(it->get_ref<const std::string&>());
+            if (const auto* name = json::find(data, "filename"); name != nullptr && name->is_string()) {
+                visit(name->get_ref<const std::string&>());
             }
         }
     }
