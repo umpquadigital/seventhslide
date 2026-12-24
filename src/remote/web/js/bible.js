@@ -7,20 +7,20 @@ import { makeRow, renderLibrary, syncLibToolbar } from './library.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 // The Bible and chapter shown, the reference typed, the Bibles there are,
-// the chapter's verses and the one chosen (0 none), the book names
-// suggested, whether the reference resolved, and if it did not, the
-// server's reason.
+// the chapter's verses and the one chosen (0 none), the reference they
+// answer (null none), the book names suggested, and if a reference found
+// nothing, the server's reason.
 const bible = {
   current: { id: '', name: '', book: '', chapter: 0 },
   search: '',
   list: [],
   verses: [],
   selected: 0,
+  resolvedFor: null,
   // Each {name, reference}: the reference picking it makes of suggestedFor.
   suggestions: [],
   suggestedFor: '',
   suggestIndex: 0,
-  resolved: false,
   reason: '',
 };
 
@@ -78,11 +78,16 @@ function paintBibleSelection() {
 }
 
 let bibleSearchGen = 0;
+// The lookup waiting for typing to pause.
+let bibleSearchTimer = null;
 
+/* Look up the reference as it reads now, in place of any lookup waiting or
+   on its way. */
 export async function liveBibleSearch() {
   const gen = ++bibleSearchGen;
+  clearTimeout(bibleSearchTimer);
   closeBibleSuggest();
-  bible.resolved = false;
+  bible.resolvedFor = null;
   bible.reason = '';
   bible.verses = [];
   bible.selected = 0;
@@ -100,7 +105,7 @@ export async function liveBibleSearch() {
   if (gen !== bibleSearchGen) return;
   const data = ack.data || {};
   if (data.found) {
-    bible.resolved = true;
+    bible.resolvedFor = reference;
     bible.current.book = data.book;
     bible.current.chapter = data.chapter;
     bible.verses = data.verses || [];
@@ -110,8 +115,13 @@ export async function liveBibleSearch() {
     renderLibrary();
     return;
   }
-  await refreshBibleSuggestions();
+  const books = await bibleBooksFor(reference);
   if (gen !== bibleSearchGen) return;
+  bible.suggestions = books;
+  bible.suggestedFor = reference;
+  bible.suggestIndex = 0;
+  // Typed on since: the lookup waiting for the pause shows its own.
+  if (bible.search === reference) renderBibleSuggest();
   // Books to choose from answer a reference still being typed; without
   // them, say why it found nothing (or why it was not looked up).
   if (!bible.suggestions.length) bible.reason = data.message || ack.error || '';
@@ -122,19 +132,6 @@ export async function liveBibleSearch() {
 async function bibleBooksFor(reference) {
   const ack = await send('bible.suggestBooks', { bible: bible.current.id, reference });
   return (ack.data && ack.data.books) || [];
-}
-
-async function refreshBibleSuggestions() {
-  if (!bible.search.trim() || !bible.current.id) {
-    bible.suggestions = [];
-    closeBibleSuggest();
-    return;
-  }
-  const reference = bible.search;
-  bible.suggestions = await bibleBooksFor(reference);
-  bible.suggestedFor = reference;
-  bible.suggestIndex = 0;
-  renderBibleSuggest();
 }
 
 function renderBibleSuggest() {
@@ -165,14 +162,14 @@ function renderBibleSuggest() {
 
 async function acceptBibleSuggestion(book) {
   let picked = book;
+  let askedFor = bible.suggestedFor;
   // Typed on since the books came: the book goes into the reference as it
   // reads now, asked again until nothing more is typed while asking. A
   // book it no longer offers is typed in full already, and the reference
   // stays as it is.
-  while (picked && bible.suggestedFor !== bible.search) {
-    const reference = bible.search;
-    const books = await bibleBooksFor(reference);
-    bible.suggestedFor = reference;
+  while (picked && askedFor !== bible.search) {
+    askedFor = bible.search;
+    const books = await bibleBooksFor(askedFor);
     picked = books.find((b) => b.name === book.name);
   }
   const input = $('bibleQuickRef');
@@ -214,17 +211,29 @@ export function closeBibleMenu() {
 
 function pickBible(id, name) {
   bible.current = { id, name, book: '', chapter: 0 };
+  bible.suggestions = [];
   syncLibToolbar();
   liveBibleSearch();
 }
 
+/* Enter: play the reference as it reads now, or put the highlighted book in
+   it. What was found or suggested for an earlier one is no answer to it. */
 async function quickBibleSearch() {
-  if (bible.suggestions.length) {
-    acceptBibleSuggestion(bible.suggestions[bible.suggestIndex]);
+  const reference = bible.search;
+  const book = bible.suggestions[bible.suggestIndex];
+  if (book && bible.suggestedFor === reference) {
+    acceptBibleSuggestion(book);
     return;
   }
-  if (!bible.resolved) await liveBibleSearch();
-  if (!bible.resolved || !bible.verses.length) return;
+  if (bible.resolvedFor !== reference) await liveBibleSearch();
+  if (bible.resolvedFor !== reference) {
+    // Typed on since the books came: the one highlighted, if still offered.
+    const offered = book && bible.suggestedFor === reference
+      && bible.suggestions.find((b) => b.name === book.name);
+    if (offered) acceptBibleSuggestion(offered);
+    return;
+  }
+  if (!bible.verses.length) return;
   const start = bible.verses[0].verse;
   const end = bible.verses[bible.verses.length - 1].verse;
   send('bible.play', {
@@ -234,12 +243,11 @@ async function quickBibleSearch() {
 }
 
 export function wireBible() {
-  let bibleSearchTimer = null;
   $('bibleQuickRef').addEventListener('input', (e) => {
     bible.search = e.target.value;
     $('bibleSearchClear').hidden = !bible.search;
     clearTimeout(bibleSearchTimer);
-    bibleSearchTimer = setTimeout(() => liveBibleSearch(), TYPING_PAUSE_MS);
+    bibleSearchTimer = setTimeout(liveBibleSearch, TYPING_PAUSE_MS);
   });
   $('bibleQuickRef').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' && bible.suggestions.length) {

@@ -55,6 +55,7 @@ export class RemotePage {
     this.bibleSelect = page.locator('#bibleSelectBtn');
     this.bibleMenu = page.locator('#bibleMenu');
     this.bibleReference = page.locator('#bibleQuickRef');
+    this.bibleReferenceClear = page.locator('#bibleSearchClear');
     this.bibleSuggestions = page.locator('#bibleSuggest .menu-item');
     this.verses = this.libraryList.locator('.verse-item');
     this.libraryEmpty = this.libraryList.locator('.empty');
@@ -179,6 +180,35 @@ export class RemotePage {
     return this.sent.filter((c) => c.name === name);
   }
 
+  /** Holds back the answers to the page's commands named ``name``, as a slow
+   *  network does, until ``letGo()`` hands them over, in order, and holds no
+   *  more; ``held()`` is how many wait. */
+  async holdAnswers(name) {
+    const hold = await this.page.evaluateHandle((wanted) => {
+      const answers = { holding: true, waiting: [] };
+      const { send } = WebSocket.prototype;
+      WebSocket.prototype.send = function sendAndHold(data) {
+        const { id, name: sent } = JSON.parse(data);
+        if (sent === wanted) {
+          const hear = this.onmessage;
+          this.onmessage = (event) => {
+            if (answers.holding && JSON.parse(event.data).id === id) answers.waiting.push(() => hear(event));
+            else hear(event);
+          };
+        }
+        send.call(this, data);
+      };
+      return answers;
+    }, name);
+    return {
+      held: () => hold.evaluate(({ waiting }) => waiting.length),
+      letGo: () => hold.evaluate((answers) => {
+        answers.holding = false;
+        answers.waiting.forEach((hear) => hear());
+      }),
+    };
+  }
+
   /** How many of the page's sockets are open. One closes, for the browser,
    *  once the server has closed its end too. */
   openSockets() {
@@ -222,6 +252,16 @@ export class RemotePage {
     if (behind !== onMore) await (behind ? this.moreTabs : this.firstTabs).click();
     await this.libraryTab(label).click();
     await expect(this.libraryTab(label)).toHaveClass(/\bactive\b/);
+  }
+
+  /** Type ``reference`` in the Bibles tab and press Enter in the same moment,
+   *  before the page can have looked it up. */
+  async enterReference(reference) {
+    await this.bibleReference.evaluate((field, text) => {
+      field.value = text;
+      field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    }, reference);
   }
 
   /** The library row titled exactly ``title``. */
