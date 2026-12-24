@@ -27,9 +27,7 @@ public:
     using MediaDirFn = std::function<std::filesystem::path()>;
 
     /// A thumb that cannot be made is a null image: a tile shows its glyph.
-    explicit MediaThumbProvider(ResolveFn resolve,
-                                MediaDirFn media_dir = {},
-                                int max_cached = 160);
+    MediaThumbProvider(ResolveFn resolve, MediaDirFn media_dir);
 
 private:
     /// The thumb ``request`` names (``images/<name>``, ``videos/<name>``), at
@@ -40,7 +38,7 @@ private:
 
     ResolveFn resolve_;
     MediaDirFn media_dir_;
-    ImageLruCache cache_;
+    ImageLruCache cache_{160};
 };
 
 } // namespace seventhslide::app

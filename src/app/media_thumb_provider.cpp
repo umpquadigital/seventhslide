@@ -32,13 +32,10 @@ QSize fit_inside(const QSize& orig, const QSize& box)
 
 } // namespace
 
-MediaThumbProvider::MediaThumbProvider(ResolveFn resolve,
-                                       MediaDirFn media_dir,
-                                       int max_cached)
+MediaThumbProvider::MediaThumbProvider(ResolveFn resolve, MediaDirFn media_dir)
     : FunctionImageProvider([this](const ImageRequest& r) { return draw(r); })
     , resolve_(std::move(resolve))
     , media_dir_(std::move(media_dir))
-    , cache_(max_cached)
 {
 }
 
@@ -100,9 +97,6 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
         return hit;
     }
 
-    if (!resolve_) {
-        return {};
-    }
     const auto source = resolve_(subdir, filename);
     if (source.empty()) {
         return {};
@@ -114,8 +108,8 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
         // A video is only ever shown from its disk thumb, which the warming
         // pool made before the row was given this URL (MediaController). This
         // remakes it only if the video has changed since.
-        const auto media_dir = media_dir_ ? media_dir_() : std::filesystem::path();
-        if (media_dir.empty() || !ensure_video_thumbs(media_dir, source, fn)) {
+        const auto media_dir = media_dir_();
+        if (!ensure_video_thumbs(media_dir, source, fn)) {
             return {};
         }
         const int tier = media_thumb_tier_for_request(box.width(), box.height());
@@ -128,19 +122,16 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
     }
 
     // Prefer persistent disk thumbs (import-time / prior lazy write).
-    if (is_image && media_dir_) {
+    if (is_image) {
         const auto media_dir = media_dir_();
-        if (!media_dir.empty()) {
-            const int tier = image_thumb_tier_for_request(box.width(), box.height());
-            if (ensure_media_thumb(media_dir, source, fn, tier)) {
-                const auto thumb = media_thumb_path(media_dir, fn, tier);
-                QImage img = load_scaled(thumb, box);
-                if (!img.isNull()) {
-                    if (keep) {
-                        cache_.put(cache_key, img);
-                    }
-                    return img;
+        const int tier = image_thumb_tier_for_request(box.width(), box.height());
+        if (ensure_media_thumb(media_dir, source, fn, tier)) {
+            QImage img = load_scaled(media_thumb_path(media_dir, fn, tier), box);
+            if (!img.isNull()) {
+                if (keep) {
+                    cache_.put(cache_key, img);
                 }
+                return img;
             }
         }
     }
