@@ -4,11 +4,11 @@
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
-#include <array>
 #include <string>
 #include <utility>
 
@@ -19,23 +19,20 @@ constexpr int k_store_version = 1;
 constexpr std::string_view k_what = "The file that keeps this computer's API tokens";
 constexpr std::string_view k_secret_prefix = "ss_";
 constexpr std::size_t k_id_bytes = 8;
-/// Every scope a token may hold, in the order a token lists them.
-constexpr std::array<std::string_view, 5> k_scopes{k_scope_read, k_scope_control, k_scope_rundown,
-                                                       k_scope_library, k_scope_setup};
 
 /// ``read`` and those of ``given`` a token may hold, each once, in
 /// ``k_scopes``' order; none when one of ``given`` is not a scope.
 [[nodiscard]] std::optional<std::vector<std::string>> scopes_from(const std::vector<std::string>& given)
 {
     for (const std::string& scope : given) {
-        if (std::ranges::find(k_scopes, scope) == k_scopes.end()) {
+        if (!util::find_value(k_scopes, scope)) {
             return std::nullopt;
         }
     }
     std::vector<std::string> out;
-    for (const std::string_view scope : k_scopes) {
-        if (scope == k_scope_read || std::ranges::find(given, scope) != given.end()) {
-            out.emplace_back(scope);
+    for (const auto& [scope, name] : k_scopes) {
+        if (scope == Scope::Read || std::ranges::find(given, name) != given.end()) {
+            out.emplace_back(name);
         }
     }
     return out;
@@ -44,7 +41,7 @@ constexpr std::array<std::string_view, 5> k_scopes{k_scope_read, k_scope_control
 }  // namespace
 
 ApiTokenStore::ApiTokenStore(const std::filesystem::path& data_dir)
-    : file_(data_dir / std::string{k_api_tokens_filename})
+    : file_(data_dir / "api_tokens.json")
 {
 }
 
@@ -108,13 +105,13 @@ bool ApiTokenStore::keep(std::vector<Entry> entries)
     }
     nlohmann::json tokens = nlohmann::json::array();
     for (const Entry& e : entries) {
-        nlohmann::json row{{"id", e.token.id},
-                           {"name", e.token.name},
-                           {"scopes", e.token.scopes},
+        nlohmann::json row{{"id", e.id},
+                           {"name", e.name},
+                           {"scopes", e.scopes},
                            {"digest", e.digest},
-                           {"made", e.token.made}};
-        if (!e.token.last_used.empty()) {
-            row["last_used"] = e.token.last_used;
+                           {"made", e.made}};
+        if (!e.last_used.empty()) {
+            row["last_used"] = e.last_used;
         }
         tokens.push_back(std::move(row));
     }
@@ -135,12 +132,7 @@ const std::string& ApiTokenStore::newer_refusal() const
 std::vector<ApiToken> ApiTokenStore::list() const
 {
     ensure_read();
-    std::vector<ApiToken> out;
-    out.reserve(entries_.size());
-    for (const Entry& e : entries_) {
-        out.push_back(e.token);
-    }
-    return out;
+    return std::vector<ApiToken>(entries_.begin(), entries_.end());
 }
 
 std::string ApiTokenStore::name_problem(std::string_view name) const
@@ -156,7 +148,7 @@ std::string ApiTokenStore::name_problem(std::string_view name) const
     if (!util::is_printable(trimmed, k_longest_token_name)) {
         return "A token's name cannot hold control characters, or characters that are not seen.";
     }
-    if (std::ranges::any_of(entries_, [&](const Entry& e) { return util::iequals(e.token.name, trimmed); })) {
+    if (std::ranges::any_of(entries_, [&](const Entry& e) { return util::iequals(e.name, trimmed); })) {
         return "Another token has that name.";
     }
     return {};
@@ -189,7 +181,7 @@ bool ApiTokenStore::revoke(std::string_view id)
 {
     ensure_read();
     auto next = entries_;
-    if (std::erase_if(next, [id](const Entry& e) { return e.token.id == id; }) == 0) {
+    if (std::erase_if(next, [id](const Entry& e) { return e.id == id; }) == 0) {
         return false;
     }
     return keep(std::move(next));
@@ -198,24 +190,23 @@ bool ApiTokenStore::revoke(std::string_view id)
 std::optional<ApiToken> ApiTokenStore::find(std::string_view secret) const
 {
     ensure_read();
-    const std::string digest = crypto::sha256_hex(secret);
-    const auto it = std::ranges::find(entries_, digest, &Entry::digest);
-    return it != entries_.end() ? std::optional(it->token) : std::nullopt;
+    const Entry* entry = util::find_by(entries_, crypto::sha256_hex(secret), &Entry::digest);
+    return entry != nullptr ? std::optional<ApiToken>(*entry) : std::nullopt;
 }
 
 std::optional<ApiToken> ApiTokenStore::find_id(std::string_view id) const
 {
     ensure_read();
-    const auto it = std::ranges::find_if(entries_, [id](const Entry& e) { return e.token.id == id; });
-    return it != entries_.end() ? std::optional(it->token) : std::nullopt;
+    const Entry* entry = util::find_by(entries_, id, &Entry::id);
+    return entry != nullptr ? std::optional<ApiToken>(*entry) : std::nullopt;
 }
 
 void ApiTokenStore::note_used(std::string_view id, std::string now)
 {
     ensure_read();
-    const auto it = std::ranges::find_if(entries_, [id](const Entry& e) { return e.token.id == id; });
-    if (it != entries_.end() && it->token.last_used != now) {
-        it->token.last_used = std::move(now);
+    Entry* entry = util::find_by(entries_, id, &Entry::id);
+    if (entry != nullptr && entry->last_used != now) {
+        entry->last_used = std::move(now);
         used_changed_ = true;
     }
 }

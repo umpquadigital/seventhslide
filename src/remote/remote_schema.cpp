@@ -366,7 +366,7 @@ nlohmann::json schema()
     nlohmann::json commands = nlohmann::json::array();
     for (const CommandSpec& command : command_table()) {
         commands.push_back({{"name", command.name},
-                            {"scope", scope_name(command.scope)},
+                            {"scope", util::name_of(library::k_scopes, command.scope)},
                             {"description", command.description},
                             {"args", args_json(command.args)}});
     }
