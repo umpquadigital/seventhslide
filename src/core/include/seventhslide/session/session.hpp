@@ -405,6 +405,8 @@ public:
     {
         return service_items_;
     }
+    /// The row of item ``item_id`` in the open service; -1 for none.
+    [[nodiscard]] int service_row_of(std::int64_t item_id) const noexcept;
     [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept { return service_id_; }
     /// Changes whenever the open rundown's items change: another service, or
     /// none, opened; its items read again and found different
