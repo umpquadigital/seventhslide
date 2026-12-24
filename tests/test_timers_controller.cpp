@@ -2,7 +2,7 @@
 // they run outlives it, and they follow the service open.
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "timers_controller.hpp"
@@ -31,6 +31,8 @@ using seventhslide::model::Timer;
 using seventhslide::model::TimerKind;
 using seventhslide::session::TimerReading;
 using seventhslide::session::TimerState;
+using seventhslide::test::LibrariesFacade;
+using seventhslide::test::MemoryFacade;
 
 namespace {
 
@@ -88,12 +90,10 @@ private:
 
 TEST_CASE("A running timer runs on after the application is closed and opened", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     std::string uid;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         uid = add_timer(facade, {.name = "Sermon", .length_s = 1800}).uid;
         QSignalSpy changed(facade.timers(), &TimersController::timersChanged);
         QSignalSpy ran(facade.timers(), &TimersController::runChanged);
@@ -110,8 +110,7 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
     runs.at(uid).at_ms -= 10 * k_minute;
     REQUIRE(store.save("default", runs));
 
-    SessionFacade again;
-    REQUIRE(again.init_libraries(tmp.path));
+    LibrariesFacade again(tmp.path);
     const auto reading = read(again, uid);
     REQUIRE(reading);
     CHECK(reading->state == TimerState::Running);
@@ -141,9 +140,7 @@ TEST_CASE("A running timer runs on after the application is closed and opened", 
 TEST_CASE("The service's start follows the service open and its date", "[app][timers]")
 {
     constexpr auto start = seventhslide::model::k_service_start_timer;
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     CHECK_FALSE(read(facade, start));
 
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
@@ -161,9 +158,7 @@ TEST_CASE("The service's start follows the service open and its date", "[app][ti
 
 TEST_CASE("A service's timers run on while another is open, and go when it is deleted", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto first = facade.library()->createService(QStringLiteral("First"));
     const auto uid = add_timer(facade, {.service_id = first, .name = "Sermon"}).uid;
     REQUIRE(facade.timers()->start(uid));
@@ -175,9 +170,7 @@ TEST_CASE("A service's timers run on while another is open, and go when it is de
 
 TEST_CASE("What is said of the timers is said once, and only when it changed", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto uid = add_timer(facade, {.service_id = service, .name = "Sermon"}).uid;
     QSignalSpy changed(facade.timers(), &TimersController::timersChanged);
@@ -194,9 +187,7 @@ TEST_CASE("What is said of the timers is said once, and only when it changed", "
 
 TEST_CASE("Timers another computer edited go on as they are set now", "[app][timers][sync]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto kept = add_timer(facade, {.name = "Doors"}).uid;
     const auto gone = add_timer(facade, {.service_id = service, .name = "Sermon"}).uid;
@@ -225,12 +216,10 @@ TEST_CASE("Timers another computer edited go on as they are set now", "[app][tim
 
 TEST_CASE("A timer made to count another way has no run left after a restart", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     std::string uid;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         auto timer = add_timer(facade, {.name = "Sermon"});
         uid = timer.uid;
         REQUIRE(facade.timers()->start(uid));
@@ -242,18 +231,15 @@ TEST_CASE("A timer made to count another way has no run left after a restart", "
             CHECK(read(facade, uid)->state == TimerState::Idle);
         }
     }
-    SessionFacade again;
-    REQUIRE(again.init_libraries(tmp.path));
+    LibrariesFacade again(tmp.path);
     REQUIRE(read(again, uid));
     CHECK(read(again, uid)->state == TimerState::Idle);
 }
 
 TEST_CASE("Timers that could not be read lose nothing kept, and are read again", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     const auto uid = add_timer(facade, {.name = "Sermon"}).uid;
     REQUIRE(facade.timers()->start(uid));
     facade.timers()->finish_saving();
@@ -276,10 +262,8 @@ TEST_CASE("Timers that could not be read lose nothing kept, and are read again",
 
 TEST_CASE("A second copy on the data folder leaves the first's timers as they run", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade first;
-    REQUIRE(first.init_libraries(tmp.path));
+    LibrariesFacade first(tmp.path);
     const auto uid = add_timer(first, {.name = "Sermon"}).uid;
     REQUIRE(first.timers()->start(uid));
     first.timers()->finish_saving();
@@ -298,9 +282,7 @@ TEST_CASE("A second copy on the data folder leaves the first's timers as they ru
 
 TEST_CASE("A running timer does not jump when the computer's clock is set", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& timers = *facade.timers();
     TestClocks clocks(timers);
     const auto shown = [&] { return timers.globalList()->rows().front().time.toStdString(); };
@@ -339,9 +321,7 @@ void play_clock(SessionFacade& facade, const seventhslide::canvas::ClockTimer& t
     clock.clock_mode = seventhslide::canvas::ClockMode::Timer;
     clock.clock_timer = timer;
     doc.decks[0].slides[0].objects.push_back(clock);
-    seventhslide::model::FreeformItem item;
-    item.name = "Clock";
-    item.document = doc.to_json();
+    seventhslide::model::FreeformItem item{.name = "Clock", .document = doc.to_json()};
     const auto id = facade.freeform_repo()->create_item(item);
     facade.refresh_library();
     REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(id)));
@@ -387,9 +367,7 @@ private:
 
 TEST_CASE("A clock on an output follows the open service's timer of its name", "[app][timers][clock]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto first = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto one = add_timer(facade, {.service_id = first, .name = "Sermon", .length_s = 1800}).uid;
     const auto second = facade.library()->createService(QStringLiteral("Vespers"));
@@ -432,9 +410,7 @@ TEST_CASE("A clock on an output follows the open service's timer of its name", "
 
 TEST_CASE("A clock on an output counts to the service open", "[app][timers][clock]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const Output output(facade);
     // Made with today's date and time on it; taken off, it has none.
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
@@ -454,9 +430,7 @@ TEST_CASE("A clock on an output counts to the service open", "[app][timers][cloc
 
 TEST_CASE("The Timers panel lists the open service's timers and the library's apart", "[app][timers][panel]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& timers = *facade.timers();
     auto& own = *timers.serviceList();
     auto& global = *timers.globalList();
@@ -533,9 +507,7 @@ TEST_CASE("The Timers panel opens on the tab it was left on", "[app][timers][pan
 
 TEST_CASE("The library's own timers are added, edited, moved and deleted at once", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& timers = *facade.timers();
     using Names = std::vector<std::string>;
     const auto names = [&] {
@@ -587,9 +559,7 @@ TEST_CASE("The library's own timers are added, edited, moved and deleted at once
 
 TEST_CASE("The panel's times run while they are on screen", "[app][timers][panel]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& timers = *facade.timers();
     const auto uid = add_timer(facade, {.name = "Up", .kind = TimerKind::Elapsed}).uid;
     REQUIRE(timers.start(uid));
@@ -601,9 +571,7 @@ TEST_CASE("The panel's times run while they are on screen", "[app][timers][panel
 
 TEST_CASE("Service Settings keeps the service's timers with its other changes, or none", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& timers = *facade.timers();
     const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
     const auto welcome = QString::fromStdString(add_timer(facade, {.service_id = service, .name = "Welcome"}).uid);
@@ -643,9 +611,7 @@ TEST_CASE("Service Settings keeps the service's timers with its other changes, o
 
 TEST_CASE("Renaming or deleting a timer says which clocks lose it", "[app][timers]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     CHECK(facade.timers()->clocksNote(QStringLiteral("Sermon"), true).isEmpty());
     play_clock(facade, {.follows = seventhslide::canvas::ClockFollows::Service, .name = "Sermon"});
     const auto note = facade.timers()->clocksNote(QStringLiteral("Sermon"), true);

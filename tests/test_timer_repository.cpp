@@ -3,33 +3,24 @@
 
 #include <seventhslide/canvas/object.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/timer_names.hpp>
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
 
-using seventhslide::db::Database;
 using seventhslide::db::TimerRepository;
 using seventhslide::model::Timer;
 using seventhslide::model::TimerKind;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database new_library()
-{
-    seventhslide::test::ensure_qt_application();
-    auto db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 std::vector<std::string> names(TimerRepository& repo)
 {
@@ -46,7 +37,7 @@ using Names = std::vector<std::string>;
 
 TEST_CASE("A timer is read back as it was made and edited", "[db][timers]")
 {
-    auto db = new_library();
+    auto db = memory_library();
     TimerRepository repo(db);
     Timer timer{.name = "  Sermon ",
                 .kind = TimerKind::Elapsed,
@@ -71,7 +62,7 @@ TEST_CASE("A timer is read back as it was made and edited", "[db][timers]")
 
 TEST_CASE("Timers list the library's own first, each service's in its order", "[db][timers]")
 {
-    auto db = new_library();
+    auto db = memory_library();
     seventhslide::db::ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     TimerRepository repo(db);
@@ -94,7 +85,7 @@ TEST_CASE("Timers list the library's own first, each service's in its order", "[
 
 TEST_CASE("A timer another computer wrote is held in range", "[db][timers]")
 {
-    auto db = new_library();
+    auto db = memory_library();
     db.exec("INSERT INTO timers (name, kind, length_s, limit_s, time_of_day_s) "
             "VALUES ('x', 'sundial', -5, -6, 999999)");
     const auto timers = TimerRepository(db).list_all();
@@ -107,7 +98,7 @@ TEST_CASE("A timer another computer wrote is held in range", "[db][timers]")
 
 TEST_CASE("A service's timers are kept as they were edited together", "[db][timers]")
 {
-    auto db = new_library();
+    auto db = memory_library();
     const auto service = seventhslide::db::ServiceRepository(db).create_service("Sabbath");
     TimerRepository repo(db);
     std::vector<Timer> made;
@@ -153,7 +144,7 @@ TEST_CASE("Two names are one timer's whatever their case and spaces", "[db][time
 TEST_CASE("What has a clock that looks for a timer is found by the timer's name", "[db][timers]")
 {
     namespace cv = seventhslide::canvas;
-    auto db = new_library();
+    auto db = memory_library();
     seventhslide::db::FreeformRepository slides(db);
     const auto slide = [&](const std::string& name, cv::ClockMode mode, const cv::ClockTimer& timer) {
         auto doc = seventhslide::freeform::make_document(name, {"out-main"});
@@ -162,9 +153,7 @@ TEST_CASE("What has a clock that looks for a timer is found by the timer's name"
         clock.clock_mode = mode;
         clock.clock_timer = timer;
         doc.decks[0].slides[0].objects.push_back(clock);
-        seventhslide::model::FreeformItem item;
-        item.name = name;
-        item.document = doc.to_json();
+        seventhslide::model::FreeformItem item{.name = name, .document = doc.to_json()};
         (void)slides.create_item(item);
         return doc.to_json();
     };
