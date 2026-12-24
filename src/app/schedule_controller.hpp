@@ -96,12 +96,11 @@ public:
     /// The schedule of the program of uid ``program``, played by ``show``,
     /// whose parts outlive it.
     ScheduleController(Show show, std::string program, Sources sources, QObject* parent = nullptr);
-    ~ScheduleController() override;
 
     [[nodiscard]] ThemeController* themes() const noexcept { return &show_.themes; }
     [[nodiscard]] QVariantMap entries() const { return entries_; }
     [[nodiscard]] bool running() const noexcept { return player_.playing(); }
-    [[nodiscard]] QString timeZone() const;
+    [[nodiscard]] QString timeZone() const { return zone_name_; }
 
     /// Open the schedule as the show's rundown.
     void open();
@@ -170,9 +169,6 @@ private:
     void follow();
     /// Why the schedule's times cannot be read here; empty when they can.
     [[nodiscard]] QString zone_refusal() const;
-    /// Why ``starts_at`` and ``ends_at`` cannot be an entry's times; empty
-    /// when they can.
-    [[nodiscard]] QString times_refusal(const std::string& starts_at, const std::string& ends_at) const;
     /// Whether every file and font ``entry`` needs is here.
     [[nodiscard]] bool ready(const model::SignageEntry& entry) const;
     /// The entries kept that are ready.
@@ -189,7 +185,6 @@ private:
     QTimeZone zone_;
     SchedulePlayer player_;
     std::vector<model::SignageEntry> kept_;
-    std::set<std::int64_t> ready_;
     bool follow_queued_ = false;
     QVariantMap entries_;
     /// The time zone ``entriesChanged`` last told of.

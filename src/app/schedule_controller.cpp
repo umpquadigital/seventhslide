@@ -21,7 +21,6 @@
 #include <seventhslide/signage/needs.hpp>
 #include <seventhslide/signage/schedule.hpp>
 
-
 #include <algorithm>
 #include <exception>
 #include <filesystem>
@@ -106,13 +105,6 @@ ScheduleController::ScheduleController(Show show,
     connect(&player_, &SchedulePlayer::ran, this, &ScheduleController::refresh_entries);
 }
 
-ScheduleController::~ScheduleController() = default;
-
-QString ScheduleController::timeZone() const
-{
-    return zone_name_;
-}
-
 QString ScheduleController::zone_refusal() const
 {
     return zone_.isValid() ? QString()
@@ -183,15 +175,7 @@ std::set<std::int64_t> ScheduleController::ready_entries() const
 
 void ScheduleController::files_changed()
 {
-    auto now = ready_entries();
-    if (now == ready_) {
-        return;
-    }
-    ready_ = std::move(now);
-    player_.set_ready(ready_);
-    if (!running()) {
-        refresh_entries();
-    }
+    player_.set_ready(ready_entries());
 }
 
 void ScheduleController::edited()
@@ -223,14 +207,13 @@ try {
         emit errorOccurred(why);
     }
     kept_ = list_entries();
-    ready_ = ready_entries();
     std::set<std::string, std::less<>> looping;
     for (const auto& stack : show_.engine.session().stack_defs()) {
         if (model::stack_loops(*settings, stack.id)) {
             looping.insert(stack.id);
         }
     }
-    player_.set_schedule(zone_, kept_, std::move(looping), ready_);
+    player_.set_schedule(zone_, kept_, std::move(looping), ready_entries());
     if (!running()) {
         refresh_entries();
     }
@@ -335,7 +318,7 @@ try {
     }
     const auto starts = starts_at.trimmed().toStdString();
     const auto ends = ends_at.trimmed().toStdString();
-    if (const auto why = times_refusal(starts, ends); !why.isEmpty()) {
+    if (const auto why = timesRefusal(starts_at, ends_at); !why.isEmpty()) {
         return why;
     }
     db::SignageRepository repo(*db);
@@ -371,19 +354,15 @@ QString ScheduleController::speedRefusal(const QString& item_type, qint64 speed_
 
 QString ScheduleController::timesRefusal(const QString& starts_at, const QString& ends_at) const
 {
-    return times_refusal(starts_at.trimmed().toStdString(), ends_at.trimmed().toStdString());
-}
-
-QString ScheduleController::times_refusal(const std::string& starts_at,
-                                          const std::string& ends_at) const
-{
-    if (const auto why = signage::times_refusal(starts_at, ends_at); !why.empty()) {
+    const auto starts = starts_at.trimmed().toStdString();
+    const auto ends = ends_at.trimmed().toStdString();
+    if (const auto why = signage::times_refusal(starts, ends); !why.empty()) {
         return QString::fromStdString(why);
     }
     // Both in the hour the clocks skip, they are one instant there.
-    const auto starts = instant_in(zone_, starts_at);
-    const auto ends = instant_in(zone_, ends_at);
-    if (zone_.isValid() && starts && ends && *ends <= *starts) {
+    const auto from = instant_in(zone_, starts);
+    const auto to = instant_in(zone_, ends);
+    if (zone_.isValid() && from && to && *to <= *from) {
         return tr("The clocks skip the hour these times are in: the end must be after it.");
     }
     return {};
