@@ -18,7 +18,7 @@ DropdownField {
           ? SongText.verseDisplayName(versePicker.dialog.verses[versePicker.dialog.selectedVerse].label)
           : qsTr("No verse")
     open: verseMenu.visible
-    onClicked: verseMenu.visible ? verseMenu.close() : verseMenu.openAt()
+    onClicked: verseMenu.toggle()
 
     // The type list and the number in one menu. A number another verse of
     // the type has swaps with it; one past another type's moves to the

@@ -80,6 +80,7 @@ Item {
     // The verse tokens, each with what it reads on a song's first verse.
     AppMenu {
         id: verseMenu
+        anchorItem: verseButton
         Repeater {
             model: root.tokensOnly || !root.edit ? [] : root.edit.fields.verseTokens()
             delegate: MenuItemRow {
@@ -139,11 +140,7 @@ Item {
                 label: qsTr("Verse")
                 menuOpen: verseMenu.visible
                 enabled: root.typing
-                onClicked: {
-                    verseMenu.anchorItem = verseButton
-                    verseMenu.opener = verseButton
-                    verseMenu.openAt()
-                }
+                onClicked: verseMenu.toggle()
             }
             Item { Layout.fillWidth: true }
             AppButton {
@@ -316,7 +313,6 @@ Item {
                             onMenuClicked: {
                                 insertMenu.forName = fieldRow.name
                                 insertMenu.anchorItem = insertButton
-                                insertMenu.opener = insertButton
                                 insertMenu.openAt()
                             }
                         }

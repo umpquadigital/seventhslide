@@ -48,7 +48,7 @@ ScrollPage {
                 // is said here.
                 detail: panel.dialog.canvasInfo.preset ? "" : panel.dialog.canvasInfo.aspect
                 open: canvasMenu.visible
-                onClicked: canvasMenu.visible ? canvasMenu.close() : canvasMenu.openAt()
+                onClicked: canvasMenu.toggle()
 
                 AppMenu {
                     id: canvasMenu
