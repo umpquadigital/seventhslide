@@ -53,6 +53,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::test::centre_of;
@@ -170,6 +171,49 @@ QString sent_to_main(SessionFacade& facade)
 
 /// The MediaBrowser whose ``is_kind`` flag (isImage, isAudio, isFreeform...) is set.
 using seventhslide::test::browser_of;
+
+/// The id of a web page saved for ``url``.
+qint64 save_page(SessionFacade& facade, const QString& url)
+{
+    const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url}});
+    REQUIRE(saved.contains(QStringLiteral("id")));
+    return saved.value(QStringLiteral("id")).toLongLong();
+}
+
+std::vector<seventhslide::model::LiveSource> two_cameras()
+{
+    return {{"ndi", "STAGE (Camera 1)"}, {"ndi", "STAGE (Camera 2)"}};
+}
+
+/// The window on the Library's Live tab, which finds what ``finder`` gives.
+struct LiveTab {
+    seventhslide::test::FakeLiveReceivers receivers;
+    OperatorUi ui;
+    QObject* panel = nullptr;
+    QObject* tab = nullptr;
+    QQuickItem* list = nullptr;
+
+    LiveTab(SessionFacade& facade, seventhslide::app::LiveLibraryController::Finder finder)
+        : ui(with_sources(facade, std::move(finder)), QStringLiteral("live"))
+    {
+        laid_out(ui.window());
+        panel = ui.find_component("LibraryPanel");
+        tab = panel->property("activeTab").value<QObject*>();
+        REQUIRE(tab != nullptr);
+        list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
+        REQUIRE(list != nullptr);
+    }
+
+private:
+    /// ``facade``, set up before the window is made: that looks for sources at once.
+    SessionFacade& with_sources(SessionFacade& facade,
+                                seventhslide::app::LiveLibraryController::Finder finder)
+    {
+        facade.liveLibrary()->set_finder(std::move(finder));
+        facade.set_live_receiver_factory(receivers.factory());
+        return facade;
+    }
+};
 
 }  // namespace
 
@@ -1036,17 +1080,7 @@ TEST_CASE("Deleting an image still on its way says it goes everywhere", "[ui][li
     const auto asked = [&] {
         call(panel, "toolDelete");
         QObject* confirm = nullptr;
-        const auto found_open = [&] {
-            for (QObject* o : panel->findChildren<QObject*>()) {
-                if (QByteArray(o->metaObject()->className()).startsWith("AppDialog_QMLTYPE_")
-                    && o->property("open").toBool()) {
-                    confirm = o;
-                }
-            }
-            return confirm != nullptr;
-        };
-        REQUIRE(wait_until(found_open, 5000));
-        REQUIRE(confirm != nullptr);
+        REQUIRE(wait_until([&] { return (confirm = open_card(panel)) != nullptr; }, 5000));
         const auto text = confirm->property("blurb").toString();
         call(confirm, "close");
         REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -2319,13 +2353,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     (void)build(facade, dir.path);
     seventhslide::test::FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
-    const auto save = [&facade](const QString& url) {
-        const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url}});
-        REQUIRE(saved.contains(QStringLiteral("id")));
-        return saved.value(QStringLiteral("id")).toLongLong();
-    };
-    const auto countdown = save(QStringLiteral("example.com/countdown"));
-    const auto welcome = save(QStringLiteral("example.com/welcome"));
+    const auto countdown = save_page(facade, QStringLiteral("example.com/countdown"));
+    const auto welcome = save_page(facade, QStringLiteral("example.com/welcome"));
 
     OperatorUi ui(facade);
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
@@ -2502,13 +2531,8 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     (void)build(facade, dir.path);
     seventhslide::test::FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
-    const auto save = [&facade](const QString& url) {
-        const auto saved = facade.webLibrary()->savePage(-1, {{QStringLiteral("url"), url}});
-        REQUIRE(saved.contains(QStringLiteral("id")));
-        return saved.value(QStringLiteral("id")).toLongLong();
-    };
-    const auto live_id = save(QStringLiteral("example.com/live"));
-    const auto cued_id = save(QStringLiteral("example.com/cued"));
+    const auto live_id = save_page(facade, QStringLiteral("example.com/live"));
+    const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"));
     const auto stack = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(stack, true).isEmpty());
 
@@ -2568,20 +2592,8 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    facade.liveLibrary()->set_finder([] {
-        return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)"},
-                                                            {"ndi", "STAGE (Camera 2)"}};
-    });
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
-
-    OperatorUi ui(facade, QStringLiteral("live"));
-    laid_out(ui.window());
-    QObject* panel = ui.find_component("LibraryPanel");
-    QObject* tab = panel->property("activeTab").value<QObject*>();
-    REQUIRE(tab != nullptr);
-    auto* list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
-    REQUIRE(list != nullptr);
+    LiveTab live(facade, two_cameras);
+    auto& [receivers, ui, panel, tab, list] = live;
     REQUIRE(wait_until([&] { return list->property("count").toInt() == 2; }, 5000));
 
     auto* w = ui.window();
@@ -2627,23 +2639,11 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    facade.liveLibrary()->set_finder([] {
-        return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)"},
-                                                            {"ndi", "STAGE (Camera 2)"}};
-    });
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
-
-    OperatorUi ui(facade, QStringLiteral("live"));
-    laid_out(ui.window());
-    QObject* panel = ui.find_component("LibraryPanel");
-    QObject* tab = panel->property("activeTab").value<QObject*>();
-    REQUIRE(tab != nullptr);
+    LiveTab live(facade, two_cameras);
+    auto& [receivers, ui, panel, tab, list] = live;
     CHECK(tab->property("title").toString() == QStringLiteral("Live"));
     // Showing, it looks for sources.
     CHECK(facade.liveLibrary()->searching());
-    auto* list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
-    REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 2);
 
     // The search narrows the list.
@@ -2770,20 +2770,9 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    auto found = std::make_shared<std::vector<seventhslide::model::LiveSource>>(
-        std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)"},
-                                                     {"ndi", "STAGE (Camera 2)"}});
-    facade.liveLibrary()->set_finder([found] { return *found; });
-    seventhslide::test::FakeLiveReceivers receivers;
-    facade.set_live_receiver_factory(receivers.factory());
-
-    OperatorUi ui(facade, QStringLiteral("live"));
-    laid_out(ui.window());
-    QObject* panel = ui.find_component("LibraryPanel");
-    QObject* tab = panel->property("activeTab").value<QObject*>();
-    REQUIRE(tab != nullptr);
-    auto* list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
-    REQUIRE(list != nullptr);
+    auto found = std::make_shared<std::vector<seventhslide::model::LiveSource>>(two_cameras());
+    LiveTab live(facade, [found] { return *found; });
+    auto& [receivers, ui, panel, tab, list] = live;
     REQUIRE(list->property("count").toInt() == 2);
     auto* w = ui.window();
     click(w, centre_of(row_of(list, 0)));
