@@ -93,6 +93,7 @@ public:
     [[nodiscard]] QString commit_freeform_document(std::int64_t id,
                                                    const freeform::Document& doc) override;
     [[nodiscard]] std::string freeform_media_owner(std::int64_t id) override;
+    [[nodiscard]] std::optional<std::int64_t> freeform_item_id(std::string_view uid) override;
     void freeform_document_closed(std::int64_t id) override;
 
     /// Library item ``id`` as live content, tagged with its id. nullopt when

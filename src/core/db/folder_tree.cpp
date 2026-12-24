@@ -3,6 +3,7 @@
 #include "seventhslide/db/list_order.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/record_uids.hpp"
 
 #include <algorithm>
 
@@ -84,6 +85,16 @@ std::optional<model::Folder> FolderTree::get(std::int64_t id) const
         return std::nullopt;
     }
     return std::move(found.front());
+}
+
+std::optional<std::string> FolderTree::uid_of(std::int64_t id) const
+{
+    return RecordUids(db_).uid_of(table_, id);
+}
+
+std::optional<std::int64_t> FolderTree::id_of(std::string_view uid) const
+{
+    return RecordUids(db_).id_of(table_, uid);
 }
 
 std::vector<model::Folder> FolderTree::list() const

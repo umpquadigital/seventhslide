@@ -14,6 +14,7 @@
 #include "slide_edit_session.hpp"
 #include "web_library_controller.hpp"
 
+#include "returned_records.hpp"
 #include "rundown_adds.hpp"
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
@@ -47,6 +48,10 @@ using seventhslide::db::MediaKind;
 using seventhslide::db::SignageRepository;
 using seventhslide::model::SignageEntry;
 using seventhslide::session::Land;
+using seventhslide::test::after_sync;
+using seventhslide::test::bring_back;
+using seventhslide::test::k_returned_by;
+using seventhslide::test::take_records;
 
 namespace {
 
@@ -596,6 +601,49 @@ TEST_CASE("The Freeform editor edits an entry's copy on the program's outputs, a
     CHECK(edit->openFreeform(t.lib.freeform));
     CHECK(edit->themes() == t.facade.library_show().themes());
     edit->cancel();
+}
+
+TEST_CASE("The program open, and an entry open in the Freeform editor, are found again when they come back",
+          "[app][signage][schedule][sync]")
+{
+    ProgramOpen t;
+    auto& db = *t.facade.open_library().database();
+    const auto& show = t.show();
+    REQUIRE(add_freeform(t.rundown(), t.lib.freeform));
+    auto* edit = t.facade.slideEdit();
+    const auto entry = t.entries().front().id;
+    REQUIRE(edit->openEntry(t.schedule(), entry));
+    REQUIRE(edit->setName(QStringLiteral("Lobby welcome")).isEmpty());
+    SECTION("the entry")
+    {
+        bring_back(db, take_records(db, {{"signage_entries", entry}}));
+        after_sync(t.facade, {"signage_entries"});
+    }
+    SECTION("the program, and all it has")
+    {
+        const auto output = db.query_int("SELECT id FROM signage_outputs", -1);
+        bring_back(db, take_records(db, {{"signage_programs", t.program_id},
+                                         {"signage_outputs", output},
+                                         {"signage_entries", entry}}));
+        after_sync(t.facade, {"signage_programs", "signage_outputs", "signage_entries"});
+        t.program_id += k_returned_by;
+    }
+    // The same show, with the editor's work in it.
+    REQUIRE(t.facade.other_show() == &show);
+    CHECK(t.facade.openProgramName() == QStringLiteral("Lobby"));
+    REQUIRE(edit->save().isEmpty());
+    REQUIRE(t.entries().size() == 1);
+    CHECK(t.entries().front().id == entry + k_returned_by);
+    CHECK(seventhslide::json::str_or(t.entries().front().data, "name") == "Lobby welcome");
+    // What is added and set goes to the program.
+    REQUIRE(add_image(t.rundown(), QStringLiteral("ocean.png")));
+    CHECK(t.entries().size() == 2);
+    REQUIRE_FALSE(t.show()
+                      .outputSettings()
+                      ->updateOutputSettings(QStringLiteral("Main"), {{QStringLiteral("canvasWidth"), 1280},
+                                                                      {QStringLiteral("canvasHeight"), 720}})
+                      .contains(QStringLiteral("error")));
+    CHECK(t.repo().load_outputs(t.program_id).front().canvas_width == 1280);
 }
 
 TEST_CASE("Entries changed on another computer reach the open program's schedule",

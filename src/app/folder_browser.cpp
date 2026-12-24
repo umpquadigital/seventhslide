@@ -11,14 +11,14 @@ void FolderBrowser::attach(db::FolderTree tree)
 {
     // emplace: a FolderTree holds a reference, so it cannot be assigned.
     tree_.emplace(std::move(tree));
-    folder_.reset();
+    show(std::nullopt);
     search_.clear();
 }
 
 void FolderBrowser::detach()
 {
     tree_.reset();
-    folder_.reset();
+    show(std::nullopt);
     search_.clear();
 }
 
@@ -33,8 +33,14 @@ bool FolderBrowser::enter(qint64 folder_id)
     if (folder && !contains(*folder)) {
         return false;
     }
-    folder_ = folder;
+    show(folder);
     return true;
+}
+
+void FolderBrowser::show(std::optional<std::int64_t> folder)
+{
+    folder_uid_ = tree_ && folder ? tree_->uid_of(*folder).value_or(std::string()) : std::string();
+    folder_ = folder;
 }
 
 bool FolderBrowser::up()
@@ -42,7 +48,7 @@ bool FolderBrowser::up()
     if (!folder_) {
         return false;
     }
-    folder_ = optional_id(parent_id());
+    show(optional_id(parent_id()));
     return true;
 }
 
@@ -55,13 +61,13 @@ bool FolderBrowser::set_search(const QString& text)
     return true;
 }
 
-bool FolderBrowser::drop_missing()
+bool FolderBrowser::follow_folder()
 {
-    if (folder_ && !contains(*folder_)) {
-        folder_.reset();
-        return true;
+    if (!folder_ || contains(*folder_)) {
+        return false;
     }
-    return false;
+    show(tree_ ? tree_->id_of(folder_uid_) : std::nullopt);
+    return true;
 }
 
 qint64 FolderBrowser::parent_id() const

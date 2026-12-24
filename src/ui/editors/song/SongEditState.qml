@@ -83,12 +83,12 @@ QtObject {
 
     property bool open: false
     property bool libraryMode: false
-    property var itemId: -1
-    /// The show whose rundown holds ``itemId``, as it was when the item
+    /// The uid of the song or rundown row open, whose id a sync may change; empty for a new song.
+    property string openUid: ""
+    /// The show whose rundown holds the row open, as it was when it was
     /// opened: the save goes back there whatever is shown since. Null once
     /// that show closes.
     property ShowConsole itemShow: null
-    property var songId: -1
     /// Why the last edit or Save was refused, shown in the footer until an
     /// edit changes what Save would write.
     readonly property EditorError error: EditorError {
@@ -210,8 +210,7 @@ QtObject {
             return
         state.libraryMode = false
         state.itemShow = state.show
-        state.itemId = data.itemId
-        state.songId = -1
+        state.openUid = data.uid
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadThemeMap(data)
         state.loadDetails({})
@@ -231,8 +230,7 @@ QtObject {
             return
         state.libraryMode = true
         state.itemShow = null
-        state.itemId = -1
-        state.songId = data.songId
+        state.openUid = data.uid
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadDetails(data)
         state.loadThemeMap(data)
@@ -245,8 +243,7 @@ QtObject {
             return
         state.libraryMode = true
         state.itemShow = null
-        state.itemId = -1
-        state.songId = -1
+        state.openUid = ""
         state.loadFields("", "", "")
         state.loadDetails({})
         state.loadThemeMap({})
@@ -1029,9 +1026,11 @@ QtObject {
             state.syncGuidedToRaw()
         if (state.libraryMode) {
             const meta = state.detailMeta()
-            if (state.songId >= 0) {
-                const err = state.session.library.updateSong(
-                            state.songId, state.titleText, state.rawLyrics, state.rawOrder, meta)
+            if (state.openUid.length) {
+                const library = state.session.library
+                const err = library.updateSong(
+                            library.songIdFor(state.openUid),
+                            state.titleText, state.rawLyrics, state.rawOrder, meta)
                 if (err.length) {
                     state.error.report(err)
                     return false
@@ -1050,8 +1049,9 @@ QtObject {
             state.error.report(qsTr("The rundown this song came from has closed."))
             return false
         }
-        const err = state.itemShow.rundown.updateSongItem(
-                    state.itemId, state.titleText, state.rawLyrics, state.rawOrder,
+        const rundown = state.itemShow.rundown
+        const err = rundown.updateSongItem(
+                    rundown.itemIdFor(state.openUid), state.titleText, state.rawLyrics, state.rawOrder,
                     state.packedThemeMap(), state.playFields())
         if (err.length) {
             state.error.report(err)

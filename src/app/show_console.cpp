@@ -263,7 +263,7 @@ void ShowConsole::leave_view()
     }
 }
 
-ScheduleController& ShowConsole::open_schedule(std::int64_t program_id,
+ScheduleController& ShowConsole::open_schedule(std::string program,
                                                ScheduleController::Sources sources)
 {
     auto& engine = engine_;
@@ -275,7 +275,7 @@ ScheduleController& ShowConsole::open_schedule(std::int64_t program_id,
             *themes(),
             [&engine](std::string_view stack_id) { return engine.program_in_trouble(stack_id); },
         },
-        program_id, std::move(sources));
+        std::move(program), std::move(sources));
     auto* schedule = schedule_.get();
     // What it plays is live: the show follows it, and the stacks' own
     // auto-advance it sets.

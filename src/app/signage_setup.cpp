@@ -81,16 +81,20 @@ void take_changes(const Strips& mine, const Strips& read, Strips& into)
 
 }  // namespace
 
-SignageSetup::SignageSetup(OpenLibrary& library, std::int64_t program_id, std::string uid)
+SignageSetup::SignageSetup(OpenLibrary& library, std::string uid)
     : library_(library)
-    , program_id_(program_id)
     , uid_(std::move(uid))
 {
 }
 
+std::int64_t SignageSetup::program_id() const
+{
+    return db::SignageRepository(database_of(library_)).program_id(uid_);
+}
+
 model::SignageProgram SignageSetup::settings() const
 {
-    auto program = db::SignageRepository(database_of(library_)).program_settings(program_id_);
+    auto program = db::SignageRepository(database_of(library_)).program_settings(program_id());
     if (!program) {
         throw std::runtime_error("The library has no such signage program");
     }
@@ -99,7 +103,7 @@ model::SignageProgram SignageSetup::settings() const
 
 std::vector<model::OutputConfig> SignageSetup::load_outputs()
 {
-    auto outputs = db::SignageRepository(database_of(library_)).load_outputs(program_id_);
+    auto outputs = db::SignageRepository(database_of(library_)).load_outputs(program_id());
     // Written with the next save, as anything else changed in them is.
     (void)model::trim_outputs(outputs);
     for (auto& oc : outputs) {
@@ -115,7 +119,7 @@ std::string SignageSetup::new_output_id() const
 
 void SignageSetup::save_outputs(const std::vector<model::OutputConfig>& outputs)
 {
-    db::SignageRepository(database_of(library_)).save_outputs(program_id_, outputs);
+    db::SignageRepository(database_of(library_)).save_outputs(program_id(), outputs);
 }
 
 int SignageSetup::save_outputs_fitted(const std::vector<model::OutputConfig>& outputs,
@@ -128,7 +132,7 @@ int SignageSetup::save_outputs_fitted(const std::vector<model::OutputConfig>& ou
     // outputs: a failure part-way leaves the program as it was.
     int entries = 0;
     db::Transaction tx(db);
-    for (const auto& entry : repo.list_entries(program_id_)) {
+    for (const auto& entry : repo.list_entries(program_id())) {
         if (entry.item_type != model::k_item_type_freeform) {
             continue;
         }
@@ -145,7 +149,7 @@ int SignageSetup::save_outputs_fitted(const std::vector<model::OutputConfig>& ou
         repo.replace_entry_data(entry.id, data);
         ++entries;
     }
-    repo.save_outputs(program_id_, outputs);
+    repo.save_outputs(program_id(), outputs);
     tx.commit();
     return entries;
 }
@@ -164,10 +168,10 @@ void SignageSetup::save_stacks(const ShowStacks& stacks)
     const auto now = settings();
     db::Transaction tx(db);
     if (stacks.defs != now.stacks || stacks.type_defaults != now.stack_type_defaults) {
-        repo.set_stacks(program_id_, stacks.defs, stacks.type_defaults);
+        repo.set_stacks(program_id(), stacks.defs, stacks.type_defaults);
     }
     if (stacks.loops != now.stack_loops) {
-        repo.set_stack_loops(program_id_, stacks.loops);
+        repo.set_stack_loops(program_id(), stacks.loops);
     }
     tx.commit();
 }
@@ -216,7 +220,7 @@ std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
         take_changes(mine.outputs, levels_read_.outputs, next.outputs);
         next = levels_of(next);
         if (next != now) {
-            db::SignageRepository(database_of(library_)).set_mix(program_id_, next);
+            db::SignageRepository(database_of(library_)).set_mix(program_id(), next);
         }
         levels_read_ = next;
     } catch (const std::exception& ex) {

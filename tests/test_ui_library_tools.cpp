@@ -2074,7 +2074,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(wait_until(
         [&] {
             return dialog->property("open").toBool()
-                   && dialog->property("pageId").toLongLong() == id;
+                   && dialog->property("pageUid").toString() == stored.value(QStringLiteral("uid")).toString();
         },
         5000));
     CHECK(dialog->property("url").toString() == QStringLiteral("https://example.com/countdown"));

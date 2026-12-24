@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,17 @@ public:
     {
         const auto it = find(item_id);
         return it == rows_.end() ? std::nullopt : std::optional(*it);
+    }
+    /// Its id, which no sync changes here.
+    [[nodiscard]] std::string uid_of(std::int64_t item_id) override
+    {
+        return find(item_id) == rows_.end() ? std::string() : std::to_string(item_id);
+    }
+    [[nodiscard]] std::optional<std::int64_t> id_of(std::string_view uid) override
+    {
+        const auto it = std::ranges::find_if(
+            rows_, [&](const model::ServiceItem& row) { return std::to_string(row.item_id.value_or(0)) == uid; });
+        return it == rows_.end() ? std::nullopt : it->item_id;
     }
     [[nodiscard]] app::AddedRows add(const std::vector<app::RundownRow>& rows,
                                      std::optional<int> at_index) override

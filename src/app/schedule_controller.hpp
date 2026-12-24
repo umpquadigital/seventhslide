@@ -99,9 +99,9 @@ public:
         std::function<bool(const std::string& family)> font_here;
     };
 
-    /// The schedule of program ``program_id``, played by ``show``, whose
-    /// parts outlive it.
-    ScheduleController(Show show, std::int64_t program_id, Sources sources, QObject* parent = nullptr);
+    /// The schedule of the program of uid ``program``, played by ``show``,
+    /// whose parts outlive it.
+    ScheduleController(Show show, std::string program, Sources sources, QObject* parent = nullptr);
     ~ScheduleController() override;
 
     [[nodiscard]] ThemeController* themes() const noexcept { return &show_.themes; }
@@ -160,6 +160,7 @@ public:
                                                    const freeform::Document& doc) override;
     /// The entry's uid.
     [[nodiscard]] std::string freeform_media_owner(std::int64_t id) override;
+    [[nodiscard]] std::optional<std::int64_t> freeform_item_id(std::string_view uid) override;
     void freeform_document_closed(std::int64_t id) override;
 
 signals:
@@ -192,7 +193,8 @@ private:
     void refresh_entries();
 
     Show show_;
-    std::int64_t program_id_;
+    /// The program's uid: a sync may change its id.
+    std::string program_uid_;
     Sources sources_;
     /// The program's time zone, as kept and as this computer reads it.
     QString zone_name_;

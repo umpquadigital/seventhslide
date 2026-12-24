@@ -12,8 +12,9 @@ AppDialog {
 
     required property SessionFacade session
 
-    /// The page edited; -1 for a new one.
-    property var pageId: -1
+    /// The page edited, by its uid: a sync may change its id while this is
+    /// open. Empty for a new one.
+    property string pageUid: ""
     property string name: ""
     property string url: ""
     property int pageWidth: 1920
@@ -43,7 +44,7 @@ AppDialog {
     signal saved(var result)
 
     function openNew() {
-        root.pageId = -1
+        root.pageUid = ""
         root.name = ""
         root.url = ""
         root.pageWidth = 1920
@@ -57,7 +58,7 @@ AppDialog {
     function openFor(page) {
         if (!page || page.id === undefined)
             return
-        root.pageId = page.id
+        root.pageUid = page.uid
         root.name = page.name
         root.url = page.url
         root.pageWidth = page.width
@@ -65,6 +66,11 @@ AppDialog {
         root.zoom = Math.round(page.zoom * 100)
         root.customSize = !root.sizes.some(s => s.w === page.width && s.h === page.height)
         root.open = true
+    }
+
+    /// The page to save over; -1 for a new one.
+    function savedPageId() {
+        return root.pageUid.length ? root.session.webLibrary.pageIdFor(root.pageUid) : -1
     }
 
     function sizeOptions() {
@@ -82,12 +88,12 @@ AppDialog {
         return out.sort((a, b) => a.value - b.value)
     }
 
-    title: root.pageId >= 0 ? qsTr("Edit web page") : qsTr("New web page")
+    title: root.pageUid.length ? qsTr("Edit web page") : qsTr("New web page")
     blurb: qsTr("A web page to show on the outputs. It is drawn at the size below, and fitted to wherever it shows.")
     cardWidth: Style.modalWideW
-    acceptLabel: root.pageId >= 0 ? qsTr("Save") : qsTr("Add")
+    acceptLabel: root.pageUid.length ? qsTr("Save") : qsTr("Add")
     acceptEnabled: root.savedUrl.length > 0 && root.sizeOk
-    onAccepted: root.saved(root.session.webLibrary.savePage(root.pageId, {
+    onAccepted: root.saved(root.session.webLibrary.savePage(root.savedPageId(), {
         name: root.name,
         url: root.url,
         width: root.pageWidth,

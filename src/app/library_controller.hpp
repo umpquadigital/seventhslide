@@ -77,6 +77,9 @@ public:
     /// Mark service ``service_id`` (none: no service) in the list as the one
     /// open.
     void set_open_service(std::optional<std::int64_t> service_id);
+    /// The service open, by the id it has now; none when none is, or it is
+    /// gone.
+    [[nodiscard]] std::optional<std::int64_t> open_service_now() const;
 
     /// Re-read every song.
     void refresh_songs();
@@ -115,12 +118,15 @@ public:
     /// Delete a service and its items. Empty = ok.
     Q_INVOKABLE QString deleteService(qint64 service_id);
 
-    /// Service ``service_id``'s details, for Service Settings: ``{name, date,
-    /// time, timeLabel, tags, audioFades}`` (``date`` ``yyyy-MM-dd`` and
+    /// Service ``service_id``'s details, for Service Settings: ``{uid, name,
+    /// date, time, timeLabel, tags, audioFades}`` (``date`` ``yyyy-MM-dd`` and
     /// ``time`` ``HH:mm``, both "" for no date; ``timeLabel`` as the locale
     /// writes it; ``audioFades`` by output id, only the fields each sets).
     /// Empty when it is gone.
     Q_INVOKABLE QVariantMap serviceDetails(qint64 service_id);
+    /// The id now of the service of uid ``uid``; 0, which no service has,
+    /// when it is gone.
+    Q_INVOKABLE qint64 serviceIdFor(const QString& uid);
     /// ``tags`` with ``tag`` added, as a save stores them
     /// (model::normalize_service_tags): tidied, a repeat in any case left
     /// out, no more than a service may have.
@@ -136,8 +142,12 @@ public:
 
     /// Library song fields for the editor; empty map if missing.
     /// Includes authors, songbooks, copyright, ccli, key, transpose, capo,
-    /// playSpelling, meter, showCopyright, themeMap, topics and comments.
+    /// playSpelling, meter, showCopyright, themeMap, topics and comments, and
+    /// the song's uid.
     Q_INVOKABLE QVariantMap getSong(qint64 song_id);
+    /// The id now of the song of uid ``uid``; 0, which no song has, when it
+    /// is gone.
+    Q_INVOKABLE qint64 songIdFor(const QString& uid);
 
     /// Create library song. Optional ``meta``: authors (list), songbooks
     /// (``[{name, entry, tune}]``), copyright, ccliSongNumber, key, transpose
@@ -248,6 +258,8 @@ private:
     /// The service marked open in the list: the one open in the library
     /// show (``set_open_service``).
     std::optional<std::int64_t> open_service_id_;
+    /// Its uid; empty when none is open.
+    std::string open_service_uid_;
 
     /// What the shipped-Bible calls above pass to; not owned.
     BibleLibraryController* bibles_ = nullptr;

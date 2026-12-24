@@ -63,12 +63,12 @@ TEST_CASE("FolderBrowser falls back to the root when its folder goes", "[app][fo
     FolderBrowser browser;
     browser.attach(repo.folders());
     REQUIRE(browser.enter(inner));
-    browser.drop_missing();
+    browser.follow_folder();
     REQUIRE(browser.folder() == inner);
 
     // Deleting an ancestor takes the folder shown with it.
     (void)repo.delete_folder_tree(outer);
-    browser.drop_missing();
+    browser.follow_folder();
     REQUIRE_FALSE(browser.folder());
 }
 
