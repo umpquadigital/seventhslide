@@ -632,6 +632,12 @@ Rectangle {
         }
     }
 
+    /// A service's or a program's settings closed: the Services window, when
+    /// they were opened from it, is worked again.
+    function settingsClosed() {
+        if (pickerLoader.item)
+            (pickerLoader.item as ServicePickerDialog).settingsClosed()
+    }
     function programSettings(): ProgramSettingsDialog {
         return programSettingsLoader.load() as ProgramSettingsDialog
     }
@@ -641,10 +647,7 @@ Rectangle {
         objectName: "ProgramSettingsDialog"
         sourceComponent: ProgramSettingsDialog {
             session: root.session
-            onClosed: {
-                if (pickerLoader.item)
-                    (pickerLoader.item as ServicePickerDialog).settingsClosed()
-            }
+            onOpenChanged: if (!open) root.settingsClosed()
         }
     }
 
@@ -670,10 +673,7 @@ Rectangle {
         objectName: "ServiceSettingsDialog"
         sourceComponent: ServiceSettingsDialog {
             session: root.session
-            onClosed: {
-                if (pickerLoader.item)
-                    (pickerLoader.item as ServicePickerDialog).settingsClosed()
-            }
+            onOpenChanged: if (!open) root.settingsClosed()
         }
     }
 

@@ -39,8 +39,8 @@ ModalWindow {
 
     readonly property bool searching: services.search.trim().length > 0
     readonly property bool filtering: services.filterTags.length > 0
-    /// Bumped each time the window opens and Service Settings closes: the
-    /// thumbnails are read again, as of now.
+    /// Bumped each time the window opens and Service or Program Settings
+    /// closes: the thumbnails are read again, as of now.
     property int showing: 0
     /// The table's thumbnail, in the first output's shape, and its Date and
     /// Time columns.
@@ -68,8 +68,8 @@ ModalWindow {
         }
     }
 
-    /// Back from Service Settings, the keys are this window's again, and
-    /// the thumbnails show what it changed.
+    /// Back from Service or Program Settings, the keys are this window's
+    /// again, and the thumbnails show what it changed.
     function settingsClosed() {
         root.showing += 1
         if (root.open)
@@ -106,7 +106,6 @@ ModalWindow {
     function close() {
         tagMenu.close()
         root.open = false
-        root.errorText = ""
     }
 
     function toggleTagMenu() {
@@ -137,16 +136,10 @@ ModalWindow {
         onCanceled: root.cancel()
         onAccepted: root.openSelected()
 
-        LazyLoader {
+        LazyPage {
             id: signageLoader
             objectName: "SignageProgramsPage"
-            anchors.fill: parent
-            readonly property bool shown: root.open && root.page === "signage"
-            visible: root.page === "signage"
-            onShownChanged: {
-                if (signageLoader.shown)
-                    signageLoader.load()
-            }
+            shown: root.open && root.page === "signage"
             sourceComponent: SignageProgramsPage {
                 session: root.session
                 thumbW: root.thumbW
@@ -283,22 +276,54 @@ ModalWindow {
                                    : root.filtering ? qsTr("No service has every tag picked.")
                                                     : qsTr("Use New to make one.")
 
-                        // One row per service, keyed by the model: a change to
-                        // a service updates its row in place.
-                        delegate: ServiceTableRow {
+                        // One row per service, keyed by the model (its words
+                        // are ServiceBrowser's roles): a change to a service
+                        // updates its row in place. The one open is live.
+                        delegate: TableRow {
                             id: serviceRow
-                            thumbW: root.thumbW
-                            thumbH: root.thumbH
-                            thumbUrl: root.session
-                                      ? root.session.serviceThumbs.thumbUrl(serviceRow.serviceId,
-                                                                            root.showing)
-                                      : ""
-                            itemCount: root.itemCountOf(serviceRow.serviceId, root.showing)
-                            dateW: root.dateW
-                            timeW: root.timeW
+                            required property var serviceId
+                            required property string name
+                            required property string dateLabel
+                            required property string timeLabel
+                            required property bool isOpen
+
+                            implicitHeight: root.thumbH + 8
+                            live: serviceRow.isOpen
                             selected: services.selectedId === serviceRow.serviceId
                             onClicked: services.select(serviceRow.serviceId)
                             onDoubleClicked: services.openService(serviceRow.serviceId)
+
+                            // Its first slide, or a glyph for no slide to show.
+                            TableThumbCell {
+                                url: root.session
+                                     ? root.session.serviceThumbs.thumbUrl(serviceRow.serviceId,
+                                                                           root.showing)
+                                     : ""
+                                thumbW: root.thumbW
+                                thumbH: root.thumbH
+                                imageName: "serviceThumb"
+                            }
+                            TableGroove {}
+                            TableNameCell {
+                                text: serviceRow.name
+                                itemCount: root.itemCountOf(serviceRow.serviceId, root.showing)
+                                selected: serviceRow.selected
+                                live: serviceRow.live
+                            }
+                            TableGroove {}
+                            // A service with no date says so, quietly.
+                            TableTextCell {
+                                Layout.preferredWidth: root.dateW
+                                text: serviceRow.dateLabel || qsTr("No date")
+                                ink: !serviceRow.dateLabel.length ? Style.textCaption
+                                     : serviceRow.live ? Style.text : Style.textSoft
+                            }
+                            TableGroove {}
+                            TableTextCell {
+                                Layout.preferredWidth: root.timeW
+                                text: serviceRow.timeLabel
+                                ink: serviceRow.live ? Style.text : Style.textSoft
+                            }
                         }
                     }
                 }

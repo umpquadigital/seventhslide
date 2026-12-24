@@ -54,9 +54,6 @@ ModalWindow {
             || root.schedule.timesRefusal(root.starts.at || "", root.ends.at || "")
     }
 
-    /// The window closed, saved or not.
-    signal closed()
-
     // Another show shown: its entry is not this one's to set.
     onShowChanged: root.close()
 
@@ -160,15 +157,6 @@ ModalWindow {
         root.errorText = ""
         root.open = true
         root.forceActiveFocus()
-    }
-
-    function close() {
-        const was = root.open
-        root.open = false
-        root.errorText = ""
-        root.entryId = -1
-        if (was)
-            root.closed()
     }
 
     function hasChanges() {
