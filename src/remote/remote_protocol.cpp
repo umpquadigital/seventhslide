@@ -94,6 +94,9 @@ std::vector<CommandSpec> build_table()
                                    "played, in seconds: 1 to 3600."};
     const ArgSpec section_loop{"loop", A::Bool, false,
                                "Its section starts again after its last item."};
+    const ArgSpec section_play_next{"playNext", A::Bool, false,
+                                    "After its section's last item, the next section plays. "
+                                    "Ignored while `loop` is on."};
     const ArgSpec song{"song", A::String, true, "The song's id."};
     const ArgSpec song_title{"title", A::String, false, "Its title."};
     const ArgSpec lyrics{"lyrics", A::String, false,
@@ -384,10 +387,10 @@ std::vector<CommandSpec> build_table()
         {C::RundownAddLiveSource, "rundown.addLiveSource", {source, index}, Scope::Rundown,
          "Add a live source.", k_rundown},
         {C::RundownAddDivider, "rundown.addDivider",
-         {divider_title, section_interval, section_loop, index}, Scope::Rundown, "Add a divider.",
-         k_rundown},
+         {divider_title, section_interval, section_loop, section_play_next, index}, Scope::Rundown,
+         "Add a divider.", k_rundown},
         {C::RundownSetDivider, "rundown.setDivider",
-         {divider, divider_title, section_interval, section_loop}, Scope::Rundown,
+         {divider, divider_title, section_interval, section_loop, section_play_next}, Scope::Rundown,
          "Change a divider. What is left out stays as it is.", k_rundown},
         {C::RundownGetSong, "rundown.getSong", {item}, Scope::Read,
          "Return a song item's own copy of its song.", {}},

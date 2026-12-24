@@ -317,6 +317,77 @@ TEST_CASE("A section of one item with Loop shows it again", "[session][section]"
     CHECK(show.advancing(show.main));
 }
 
+TEST_CASE("With Play next section the next section plays after the last item", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.play_next = true}), song(2, 1),
+               divider(3),
+               divider(4, {.advance_ms = 3 * static_cast<int>(k_second)}), picture(5), picture(6),
+               divider(7), song(8, 1)});
+    REQUIRE(show.start(1));
+    show.drive(8 * k_second);
+    // The empty section is skipped, and the next one keeps its own time.
+    CHECK(show.play.playing() == std::vector<std::int64_t>{4});
+    CHECK(show.on(show.lobby) == 5);
+    CHECK(show.on(show.main) == 2);
+    CHECK_FALSE(show.advancing(show.main));
+    show.drive(11 * k_second);
+    CHECK(show.on(show.lobby) == 6);
+    // Section 4 does not play the next one.
+    show.drive(60 * k_second);
+    CHECK(show.play.playing().empty());
+    CHECK(show.on(show.main) == 2);
+}
+
+TEST_CASE("Play next section goes on through a whole service", "[session][section]")
+{
+    Show show;
+    const Section next{.play_next = true};
+    show.open({divider(1, next), song(2, 1), divider(3, next), picture(4), divider(5), song(6, 1)});
+    REQUIRE(show.start(1));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 4);
+    show.drive(16 * k_second);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{5});
+    CHECK(show.on(show.main) == 6);
+}
+
+TEST_CASE("A section set to loop does not go on to the next", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.loop = true, .play_next = true}), song(2, 1), divider(3), picture(4)});
+    REQUIRE(show.start(1));
+    show.drive(60 * k_second);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{1});
+    CHECK(show.on(show.lobby) == std::nullopt);
+}
+
+TEST_CASE("Play next section stops where no section follows", "[session][section]")
+{
+    Show show;
+    show.open({divider(1), song(2, 1), divider(3, {.play_next = true}), picture(4)});
+    REQUIRE(show.start(3));
+    show.drive(60 * k_second);
+    CHECK(show.play.playing().empty());
+    CHECK(show.on(show.lobby) == 4);
+    CHECK(show.on(show.main) == std::nullopt);
+}
+
+TEST_CASE("A next section that plays already plays on", "[session][section]")
+{
+    Show show;
+    show.open({divider(1, {.play_next = true}), song(2, 2),
+               divider(3, {.loop = true}), picture(4), picture(5)});
+    REQUIRE(show.start(3));
+    show.drive(8 * k_second);
+    REQUIRE(show.start(1));
+    show.drive(24 * k_second);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{3});
+    // At its own place, not from its first item.
+    show.drive(31 * k_second);
+    CHECK(show.on(show.lobby) == 5);
+}
+
 TEST_CASE("Rows that went live with an item are not played again after it", "[session][section]")
 {
     Show show;
@@ -341,6 +412,35 @@ TEST_CASE("A row that went live with an earlier item is passed over", "[session]
     show.drive(8 * k_second);
     CHECK(show.on(show.lobby) == 3);
     show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 5);
+}
+
+TEST_CASE("A section starts again from its first item, whatever went live with it", "[session][section]")
+{
+    Show show;
+    auto first = song(2, 1);
+    seventhslide::model::set_service_item_also_play(first, {3});
+    show.open({divider(1, {.loop = true}), first, picture(3), picture(4)});
+    REQUIRE(show.start(1));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 4);
+    show.drive(16 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(24 * k_second);
+    CHECK(show.on(show.lobby) == 4);
+}
+
+TEST_CASE("The next section plays whole, whatever went live in the one before", "[session][section]")
+{
+    Show show;
+    auto first = song(2, 1);
+    seventhslide::model::set_service_item_also_play(first, {5});
+    show.open({divider(1, {.play_next = true}), first, picture(3), divider(4), picture(5)});
+    REQUIRE(show.start(1));
+    show.drive(8 * k_second);
+    CHECK(show.on(show.lobby) == 3);
+    show.drive(16 * k_second);
+    CHECK(show.play.playing() == std::vector<std::int64_t>{4});
     CHECK(show.on(show.lobby) == 5);
 }
 
@@ -377,8 +477,10 @@ TEST_CASE("A divider keeps how its section plays, within its limits", "[model][s
     // The defaults are not written.
     CHECK_FALSE(row.data.contains("advance_ms"));
     CHECK_FALSE(row.data.contains("loop"));
-    seventhslide::model::set_section(row.data, {.advance_ms = 1, .loop = true});
-    CHECK(section_of(row) == Section{.advance_ms = seventhslide::model::k_section_advance_min_ms, .loop = true});
+    CHECK_FALSE(row.data.contains("play_next"));
+    seventhslide::model::set_section(row.data, {.advance_ms = 1, .loop = true, .play_next = true});
+    CHECK(section_of(row) == Section{.advance_ms = seventhslide::model::k_section_advance_min_ms,
+                                     .loop = true, .play_next = true});
     row.data["advance_ms"] = 99999999;
     CHECK(section_of(row).advance_ms == seventhslide::model::k_section_advance_max_ms);
     // Only a divider keeps one.

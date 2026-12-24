@@ -64,7 +64,7 @@ QVariantList item_list(WireIds& ids, const nlohmann::json& args)
 }
 
 /// How a divider's section plays, as the console's divider dialog gives it:
-/// what was sent of ``intervalSec`` and ``loop``.
+/// what was sent of ``intervalSec``, ``loop`` and ``playNext``.
 QVariantMap section_args(const nlohmann::json& args)
 {
     QVariantMap out;
@@ -75,6 +75,9 @@ QVariantMap section_args(const nlohmann::json& args)
     }
     if (sent(args, "loop")) {
         out.insert(QStringLiteral("loop"), qb(args, "loop"));
+    }
+    if (sent(args, "playNext")) {
+        out.insert(QStringLiteral("playNext"), qb(args, "playNext"));
     }
     return out;
 }

@@ -2,8 +2,9 @@
 
 // A service's section: the rows under a divider, up to the next one. The
 // divider keeps how the section plays when it is played as a whole: each row
-// after the one before, each slide shown for ``advance_ms``, and round again
-// with ``loop``.
+// after the one before, each slide shown for ``advance_ms``. At its end it
+// starts again if ``loop`` is set; otherwise the next section plays if
+// ``play_next`` is set; otherwise it stops.
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
@@ -22,6 +23,7 @@ inline constexpr int k_section_advance_max_ms = 3600000;
 struct Section {
     int advance_ms = k_section_advance_ms;
     bool loop = false;
+    bool play_next = false;
 
     [[nodiscard]] bool operator==(const Section&) const = default;
 };

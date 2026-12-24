@@ -213,6 +213,8 @@ std::vector<SectionSpec> build_sections()
                        {"intervalSec", F::Int, false,
                         "How long each slide stays when it is, in seconds."},
                        {"loop", F::Bool, false, "It then starts again after its last item."},
+                       {"playNext", F::Bool, false,
+                        "After its last item, the next section plays, unless `loop` is on."},
                    }},
               }},
          }},

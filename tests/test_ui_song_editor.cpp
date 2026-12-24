@@ -36,6 +36,7 @@
 
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -943,6 +944,36 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     REQUIRE(QMetaObject::invokeMethod(state, "beginRenameArrangement"));
     CHECK(shown() == Shown{QStringLiteral("Rename arrangement"), QStringLiteral("Rename")});
     REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    ui.check_no_warnings();
+}
+
+TEST_CASE("The divider dialog keeps what its section does at its end", "[ui][section]")
+{
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(rundown->addDivider(QStringLiteral("Welcome")));
+    const auto id = QVariant::fromValue<qint64>(*facade.library_show().session().service_items().front().item_id);
+
+    OperatorUi ui(facade);
+    REQUIRE(ui.find_component("ServicePanel") != nullptr);
+    QObject* dialog = ui.built_component("DividerDialog");
+    REQUIRE(dialog != nullptr);
+    QObject* choice = dialog->findChild<QObject*>(QStringLiteral("dividerEnding"));
+    REQUIRE(choice != nullptr);
+    for (const auto& [ending, loop, next] : {std::tuple{2, false, true}, {1, true, false}, {0, false, false}}) {
+        INFO(ending);
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openToEdit", Q_ARG(QVariant, id)));
+        REQUIRE(QMetaObject::invokeMethod(choice, "chosen", Q_ARG(int, ending)));
+        REQUIRE(QMetaObject::invokeMethod(dialog, "submit"));
+        const auto kept = rundown->divider(id.toLongLong());
+        CHECK(kept.value(QStringLiteral("loop")).toBool() == loop);
+        CHECK(kept.value(QStringLiteral("playNext")).toBool() == next);
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openToEdit", Q_ARG(QVariant, id)));
+        CHECK(choice->property("current").toInt() == ending);
+        REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    }
     ui.check_no_warnings();
 }
 

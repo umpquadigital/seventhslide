@@ -11,12 +11,14 @@
 // at its end plays to it (Session::program_media_ended); one that loops, or
 // whose item waits to be played, shows for the time like a picture. A video
 // starts even where videos sent live wait for Play (Land::Section): the
-// section's Play started it. After the last
-// item the section starts again with Loop, and otherwise stops, its last
-// item still showing. Going on leaves what an earlier item put on another
-// stack as it is: music plays on until it ends, is cleared or is replaced.
-// Rows that went live with an item (its Also play set) are passed over
-// until the section starts again.
+// section's Play started it.
+//
+// After the last item the section starts again (``loop``), the next section
+// that has anything to play does (``play_next``), or it stops, its last item
+// still showing. A next section that plays already is left to play on. What
+// an earlier item put on another stack stays: music plays on until it ends,
+// is cleared or is replaced. Rows that went live with an item (its Also play
+// set) are passed over until the section starts again.
 //
 // Sections play side by side (pictures on one stack, music on another). A
 // section stops when its item is no longer what its stack shows (the
@@ -38,6 +40,7 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -68,6 +71,7 @@ public:
 
 private:
     struct Run {
+        /// The divider of the section it plays.
         std::int64_t divider_id = 0;
         /// The item it plays, and the stack that shows it.
         std::int64_t item_id = 0;
@@ -81,12 +85,14 @@ private:
         std::vector<std::int64_t> companions;
     };
 
-    /// Land ``row`` for ``run``, paced by the section under ``divider_row``.
+    /// Land ``row`` for ``run``, in the section under ``divider_row``.
     /// False when it does not land on a stack that keeps it as its row.
     bool land(Run& run, int row, int divider_row);
-    /// Land the first row of ``rows`` that lands, for ``run``.
-    bool land_first(Run& run, const std::vector<int>& rows, int divider_row);
-    /// ``run``'s item is done: play its next item. False when there is none.
+    /// Land the first row of ``rows`` that lands, for ``run``, passing over
+    /// those that went live with an earlier item.
+    bool land_first(Run& run, std::span<const int> rows, int divider_row);
+    /// ``run``'s item is done: play its section's next item, or the next
+    /// section's first. False when there is none.
     bool go_on(Run& run, int row, int divider_row);
     /// ``run`` stops: the pacing it set on its stack goes off, unless
     /// another section now holds that stack.

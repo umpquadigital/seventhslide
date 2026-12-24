@@ -54,7 +54,7 @@ std::string divider_label(const QString& title)
     return label.empty() ? std::string("Section") : label;
 }
 
-/// The section QML gives (``advanceMs``, ``loop``), each value
+/// The section QML gives (``advanceMs``, ``loop``, ``playNext``), each value
 /// it leaves out as ``base`` has it.
 model::Section section_from(const QVariantMap& section, model::Section base = {})
 {
@@ -63,6 +63,9 @@ model::Section section_from(const QVariantMap& section, model::Section base = {}
     }
     if (section.contains(QStringLiteral("loop"))) {
         base.loop = section.value(QStringLiteral("loop")).toBool();
+    }
+    if (section.contains(QStringLiteral("playNext"))) {
+        base.play_next = section.value(QStringLiteral("playNext")).toBool();
     }
     return base;
 }
@@ -445,7 +448,8 @@ QVariantMap RundownController::divider(qint64 item_id) const
 {
     const auto section = [](const model::Section& s) {
         return QVariantMap{{QStringLiteral("advanceMs"), s.advance_ms},
-                           {QStringLiteral("loop"), s.loop}};
+                           {QStringLiteral("loop"), s.loop},
+                           {QStringLiteral("playNext"), s.play_next}};
     };
     for (const auto& item : session_.service_items()) {
         if (item.item_id == item_id && item.item_type == model::k_item_type_divider) {
