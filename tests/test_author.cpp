@@ -113,6 +113,5 @@ TEST_CASE("join_author_names skips blanks", "[model][author]")
 {
     const std::vector<Author> authors{"Ada", "", "Bo"};
     REQUIRE(join_author_names(authors) == "Ada, Bo");
-    REQUIRE(join_author_names(authors, " • ") == "Ada • Bo");
     REQUIRE(join_author_names({}).empty());
 }

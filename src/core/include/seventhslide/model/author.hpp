@@ -86,7 +86,6 @@ struct Author {
 [[nodiscard]] nlohmann::json authors_to_json(const std::vector<Author>& authors);
 
 /// Names joined for display ("Ada, Charles"). Blank names are skipped.
-[[nodiscard]] std::string join_author_names(const std::vector<Author>& authors,
-                                            std::string_view separator = ", ");
+[[nodiscard]] std::string join_author_names(const std::vector<Author>& authors);
 
 }  // namespace seventhslide::model
