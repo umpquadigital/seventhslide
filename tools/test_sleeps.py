@@ -57,6 +57,11 @@ SETTLE_MS = 250
 # How many helpers deep a wait is charged to their calls.
 MAX_DEPTH = 8
 
+# The reasons that more than one file has.
+UI_SETTLES = ("settles after clicks, keys and drags, its own and the click and drag helpers' "
+              "(ui_test_helpers.hpp), and a window let draw")
+LINK_SETTLES = "the settles of its computers' links (settle, settle_all: 250 ms each)"
+
 # Each file's fixed waits: their ms, how many are not known, and why they are
 # fixed.
 ALLOWED = {
@@ -92,7 +97,7 @@ ALLOWED = {
     "test_ffmpeg_live_input.cpp": (1300, 1, "a rate in pictures a second, an input held open while "
                                             "it blocks, and a device list slow to come"),
     "test_freeform_files_app.cpp": (10, 0, "a poll of the staged files"),
-    "test_lan.cpp": (1250, 0, "the settles of its computers' links (settle, settle_all: 250 ms each)"),
+    "test_lan.cpp": (1250, 0, LINK_SETTLES),
     "test_library_store.cpp": (750, 0, "the settles of its computers' links (settle: 250 ms each)"),
     "test_library_sync.cpp": (5700, 0, "the join's wait while files keep coming, and a pause that "
                                        "must hold"),
@@ -117,13 +122,11 @@ ALLOWED = {
                                          "one not drawn before its time"),
     "test_server.cpp": (11850, 0, "a starting server polled, and a pause that must not come, and the "
                                   "settles of its computers' links (settle, settle_all: 250 ms each)"),
-    "test_server_config.cpp": (1250, 0, "the settles of its computers' links (settle, settle_all: "
-                                        "250 ms each)"),
+    "test_server_config.cpp": (1250, 0, LINK_SETTLES),
     "test_session_facade.cpp": (300, 0, "time passing before a take, so its new interval is told "
                                         "from the one it replaced"),
     "test_session_remote_bridge.cpp": (20, 0, "a search kept for a millisecond, let lapse"),
-    "test_shared_log.cpp": (1500, 0, "the settles of its computers' links (settle, settle_all: 250 "
-                                     "ms each)"),
+    "test_shared_log.cpp": (1500, 0, LINK_SETTLES),
     "test_shipped_bibles.cpp": (650, 0, "a copy of the shipped Bibles that must not be taken, and a "
                                         "second copy that must not begin"),
     "test_signage_auto_send.cpp": (22250, 0, "settles of the automatic sender over which nothing "
@@ -138,18 +141,14 @@ ALLOWED = {
                                        "(settle_all, 250 ms each)"),
     "test_signage_updates.cpp": (1500, 0, "updates over which nothing must be sent, asked for or "
                                           "installed"),
-    "test_slide_editor_ui.cpp": (940, 0, "settles after clicks, keys and drags, its own and the "
-                                         "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                         "window let draw"),
+    "test_slide_editor_ui.cpp": (940, 0, UI_SETTLES),
     "test_sync_app.cpp": (37450, 0, "the holds and pauses the sync waits out, an edit nothing says "
                                     "was seen, what is refused without a word, a Sync Now that must "
                                     "not end yet, the window let draw, and the hidden screenshots, "
                                     "and the settles of its computers' links (settle, settle_all: "
                                     "250 ms each)"),
     "test_theme_assets.cpp": (20, 0, "a fourth finish that must not come"),
-    "test_theme_gallery_view.cpp": (480, 0, "settles after clicks, keys and drags, its own and the "
-                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                            "window let draw"),
+    "test_theme_gallery_view.cpp": (480, 0, UI_SETTLES),
     "test_throttle.cpp": (1250, 0, "a call that must not come, and a rate over a second"),
     "test_tool_jobs.cpp": (50, 0, "a report that must not be delivered"),
     "test_two_shows.cpp": (60, 0, "a closed show's mixer, which nothing must read"),
@@ -162,46 +161,25 @@ ALLOWED = {
     "test_ui_dock.cpp": (1150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), a window let draw, and the "
                                   "time a submenu waits before it closes"),
-    "test_ui_far_drags.cpp": (1230, 0, "settles after clicks, keys and drags, its own and the click "
-                                       "and drag helpers' (ui_test_helpers.hpp), and a window let "
-                                       "draw"),
+    "test_ui_far_drags.cpp": (1230, 0, UI_SETTLES),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
     "test_ui_keyboard.cpp": (140, 0, "the click helper's settles"),
-    "test_ui_library_tools.cpp": (1080, 0, "settles after clicks, keys and drags, its own and the "
-                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                          "window let draw"),
+    "test_ui_library_tools.cpp": (1080, 0, UI_SETTLES),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
                                         "(ui_test_helpers.hpp)"),
-    "test_ui_loads.cpp": (2450, 0, "settles after clicks, keys and drags, its own and the click and "
-                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_mixer.cpp": (470, 0, "settles after clicks, keys and drags, its own and the click and "
-                                  "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_output_general.cpp": (110, 0, "settles after clicks, keys and drags, its own and the "
-                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                           "window let draw"),
-    "test_ui_programs.cpp": (1610, 0, "settles after clicks, keys and drags, its own and the click "
-                                      "and drag helpers' (ui_test_helpers.hpp), and a window let "
-                                      "draw"),
-    "test_ui_selection.cpp": (1160, 0, "settles after clicks, keys and drags, its own and the click "
-                                       "and drag helpers' (ui_test_helpers.hpp), and a window let "
-                                       "draw"),
-    "test_ui_shows.cpp": (150, 0, "settles after clicks, keys and drags, its own and the click and "
-                                  "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_song_editor.cpp": (1630, 0, "settles after clicks, keys and drags, its own and the "
-                                         "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                         "window let draw"),
-    "test_ui_stack_drop.cpp": (650, 0, "settles after clicks, keys and drags, its own and the click "
-                                       "and drag helpers' (ui_test_helpers.hpp), and a window let "
-                                       "draw"),
+    "test_ui_loads.cpp": (2450, 0, UI_SETTLES),
+    "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
+    "test_ui_output_general.cpp": (110, 0, UI_SETTLES),
+    "test_ui_programs.cpp": (1610, 0, UI_SETTLES),
+    "test_ui_selection.cpp": (1160, 0, UI_SETTLES),
+    "test_ui_shows.cpp": (150, 0, UI_SETTLES),
+    "test_ui_song_editor.cpp": (1630, 0, UI_SETTLES),
+    "test_ui_stack_drop.cpp": (650, 0, UI_SETTLES),
     "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
                                    "ui_test_helpers.hpp)"),
-    "test_ui_unified_controls.cpp": (170, 0, "settles after clicks, keys and drags, its own and the "
-                                             "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                             "window let draw"),
-    "test_ui_view_reads.cpp": (1160, 0, "settles after clicks, keys and drags, its own and the click "
-                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
-                                        "draw"),
+    "test_ui_unified_controls.cpp": (170, 0, UI_SETTLES),
+    "test_ui_view_reads.cpp": (1160, 0, UI_SETTLES),
     "test_video_player.cpp": (460, 0, "a beat between a playing video's timed calls, a settle, and the "
                                      "moment a failing or a destroyed player is left alone"),
     "test_video_with_sound.cpp": (2099, 0, "a second of play after each settling, over which the "
