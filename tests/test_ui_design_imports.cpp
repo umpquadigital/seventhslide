@@ -95,17 +95,6 @@ SlideEditor open_slide_editor(OperatorUi& ui)
     return out;
 }
 
-/// The RibbonHome row in the editor: the Arrange menus act through it.
-QObject* ribbon_home(QObject* window)
-{
-    for (QObject* o : window->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("RibbonHome_QMLTYPE_")) {
-            return o;
-        }
-    }
-    return nullptr;
-}
-
 /// Whether ``url`` names a file of Freeform item ``id``'s own that is on the
 /// disk (freeform/own_media.hpp): an item's pictures are never the library's.
 [[nodiscard]] bool is_own_file_of(SessionFacade& facade, qint64 id, const QString& url)
@@ -699,7 +688,8 @@ TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
     auto* objects = facade.slideEdit()->objects();
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(objects->setLocked(true).isEmpty());
-    QObject* home = ribbon_home(editor.window);
+    // The Arrange menus act through it.
+    QObject* home = qml_object(editor.window, "RibbonHome");
     REQUIRE(home != nullptr);
 
     REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("align")),
@@ -851,7 +841,8 @@ TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arr
     REQUIRE(edit->openFreeform(freeform));
     OperatorUi ui(facade);
     const auto editor = open_slide_editor(ui);
-    QObject* home = ribbon_home(editor.window);
+    // The Arrange menus act through it.
+    QObject* home = qml_object(editor.window, "RibbonHome");
     REQUIRE(home != nullptr);
     auto* objects = edit->objects();
     REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());

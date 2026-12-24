@@ -865,13 +865,7 @@ TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][son
     CHECK(dialog->property("open").toBool());
 
     // An open menu takes Escape too.
-    QObject* menu = nullptr;
-    for (QObject* o : dialog->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("AppMenu_QMLTYPE_")) {
-            menu = o;
-            break;
-        }
-    }
+    QObject* menu = qml_object(dialog, "AppMenu");
     REQUIRE(menu != nullptr);
     REQUIRE(QMetaObject::invokeMethod(menu, "openAt"));
     QTest::qWait(30);

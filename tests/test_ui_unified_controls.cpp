@@ -608,11 +608,7 @@ Window {
     CHECK(tip() != nullptr);
 
     // A press puts it away, and it is not made again while the pointer stays.
-    QObject* hint = nullptr;
-    for (QObject* o : button->findChildren<QObject*>()) {
-        if (QByteArray(o->metaObject()->className()).startsWith("HintTip_QMLTYPE_"))
-            hint = o;
-    }
+    QObject* hint = seventhslide::test::qml_object(button, "HintTip");
     REQUIRE(hint != nullptr);
     QTest::mousePress(window, Qt::LeftButton, {}, centre_of(button));
     CHECK_FALSE(hint->property("active").toBool());

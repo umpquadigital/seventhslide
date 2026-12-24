@@ -467,60 +467,24 @@ QObject* component(OperatorUi& ui, const char* name)
 /// dialog's view-model, or a view's own prompt.
 QObject* state_of(OperatorUi& ui, const char* dialog, const char* state)
 {
-    const QString prefix = QString::fromLatin1(state) + QStringLiteral("_QMLTYPE_");
-    for (QObject* o : component(ui, dialog)->findChildren<QObject*>()) {
-        if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix)) {
-            return o;
-        }
-    }
+    QObject* found = seventhslide::test::qml_object(component(ui, dialog), state);
     INFO("state " << state);
-    FAIL("no such state");
-    return nullptr;
+    REQUIRE(found != nullptr);
+    return found;
 }
 
-/// Whether ``o`` is an instance of the QML component ``name``, or of one
-/// built on it (a SidebarColor is a RibbonSwatch).
-bool is_component(const QObject* o, const QString& prefix)
-{
-    for (const QMetaObject* m = o->metaObject(); m != nullptr; m = m->superClass()) {
-        if (QString::fromLatin1(m->className()).startsWith(prefix)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/// The first instance of the QML component ``name`` (or of one built on it)
-/// under ``root`` that is on screen and enabled.
+/// The first instance of the QML component ``name`` (or of one built on it: a
+/// SidebarColor is a RibbonSwatch) under ``root`` that is on screen and
+/// enabled.
 QObject* shown_component(QObject* root, const char* name)
 {
-    const QString prefix = QString::fromLatin1(name) + QStringLiteral("_QMLTYPE_");
     for (QQuickItem* item : root->findChildren<QQuickItem*>()) {
-        if (is_component(item, prefix) && item->isVisible() && item->isEnabled()) {
+        if (seventhslide::test::is_qml_type(item, name) && item->isVisible() && item->isEnabled()) {
             return item;
         }
     }
     INFO("component " << name);
     FAIL("no visible, enabled instance");
-    return nullptr;
-}
-
-/// The first visible instance of the QML component ``name`` drawn under
-/// ``root``, walking the visual tree: a view's delegates are not its QObject
-/// children.
-QQuickItem* drawn_component(QQuickItem* root, const QString& prefix)
-{
-    for (QQuickItem* item : root->childItems()) {
-        if (!item->isVisible()) {
-            continue;
-        }
-        if (QString::fromLatin1(item->metaObject()->className()).startsWith(prefix)) {
-            return item;
-        }
-        if (QQuickItem* found = drawn_component(item, prefix)) {
-            return found;
-        }
-    }
     return nullptr;
 }
 
@@ -544,12 +508,14 @@ bool images_loading(QQuickItem* root)
     return false;
 }
 
+/// The first visible instance of the QML component ``name`` drawn under
+/// ``root``, walking the visual tree: a view's delegates are not its QObject
+/// children.
 QQuickItem* drawn_component(QObject* root, const char* name)
 {
     auto* item = qobject_cast<QQuickItem*>(root);
     REQUIRE(item != nullptr);
-    QQuickItem* found =
-        drawn_component(item, QString::fromLatin1(name) + QStringLiteral("_QMLTYPE_"));
+    QQuickItem* found = seventhslide::test::visible_qml_items_of(item, name).value(0);
     INFO("component " << name);
     REQUIRE(found != nullptr);
     return found;
@@ -3772,7 +3738,7 @@ std::vector<Scene> dialog_scenes()
                          Q_ARG(QVariant, QString::fromStdString(out.name)),
                          Q_ARG(QVariant, QVariant(slot))));
                      Shooter::settle(*ui.window());
-                     QQuickItem* gallery = drawn_component(static_cast<QObject*>(ui.window()->contentItem()), "ThemeGalleryView");
+                     QQuickItem* gallery = drawn_component(ui.window()->contentItem(), "ThemeGalleryView");
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
                      call(gallery, "toggleFilterMenu");
                  }});
@@ -3788,13 +3754,7 @@ std::vector<Scene> dialog_scenes()
                      Shooter::settle(*ui.window());
                      // A swatch's picker stays hidden; only its dialog shows.
                      QObject* swatch = shown_component(component(ui, "SlideEditorWindow"), "RibbonSwatch");
-                     for (QObject* o : swatch->findChildren<QObject*>()) {
-                         if (QString::fromLatin1(o->metaObject()->className())
-                                 .startsWith(QStringLiteral("ColorPicker_QMLTYPE_"))) {
-                             call(o, "openDialog");
-                             break;
-                         }
-                     }
+                     call(seventhslide::test::qml_object(swatch, "ColorPicker"), "openDialog");
                  }});
     s.push_back({"song_import_dialog", [](F&, OperatorUi& ui, const L&) {
                      const auto row = [](int at, const char* title, const char* format,
