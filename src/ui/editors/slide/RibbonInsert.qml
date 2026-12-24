@@ -35,7 +35,6 @@ Row {
                        draw("polyline", "pen", qsTr("Freeform")))
         return cells
     }
-    height: parent ? parent.height : implicitHeight
 
     function kindOffered(id) {
         return !tab.dialog.isTextTheme || tab.kinds.some(k => k.id === id)
