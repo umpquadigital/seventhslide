@@ -210,13 +210,8 @@ struct NdiSink::VideoPath {
             const util::FrameRatio rate = frame_rate.load();
             frame.frame_rate_N = rate.num;
             frame.frame_rate_D = rate.den;
-            frame.picture_aspect_ratio = 0.0F;  // 0 => square pixels, from xres/yres
-            frame.frame_format_type = ndi::k_format_progressive;
-            frame.timecode = ndi::k_timecode_synthesize;
             frame.p_data = const_cast<std::uint8_t*>(buf.constBits());
             frame.line_stride_in_bytes = static_cast<std::int32_t>(buf.bytesPerLine());
-            frame.p_metadata = nullptr;
-            frame.timestamp = 0;
             api.send_send_video_async_v2(sender, &frame);
         }
     }
@@ -351,7 +346,6 @@ bool NdiSink::on_start(QSize size)
 
     ndi::send_create_t create;
     create.p_ndi_name = name_utf8_.constData();
-    create.p_groups = nullptr;
     // The sink's own timer paces the pictures; NDI's clock would pace
     // them a second time, by blocking each send.
     create.clock_video = false;
