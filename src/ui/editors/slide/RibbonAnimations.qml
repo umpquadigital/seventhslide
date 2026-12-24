@@ -65,7 +65,6 @@ Row {
         ]
     }
     RibbonGroup {
-        grow: true
         height: parent.height
         enabled: tab.dialog.hasSel
         row1: [
