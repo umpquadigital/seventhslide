@@ -616,22 +616,10 @@ QtObject {
         return !!device && !!device.supportsInternalKeying && !device.supportsExternalKeying
     }
 
+    /// The display or camera ``dest`` shows on, or what to say with none.
     function destScreenLabel(dest) {
-        if (dest && dest.type === "vcam")
-            return state.destCameraLabel(dest)
-        if (dest && dest.screenLabel && dest.screenLabel.length)
-            return dest.screenLabel
-        if (dest && dest.screenKey && dest.screenKey.length)
-            return dest.screenKey
-        return qsTr("Choose a display")
-    }
-
-    function destCameraLabel(dest) {
-        if (dest && dest.screenLabel && dest.screenLabel.length)
-            return dest.screenLabel
-        if (dest && dest.screenKey && dest.screenKey.length)
-            return dest.screenKey
-        return qsTr("No device found")
+        return dest?.screenLabel || dest?.targetKey
+               || (dest?.type === "vcam" ? qsTr("No device found") : qsTr("Choose a display"))
     }
 
     function destConflictText(dest) {
