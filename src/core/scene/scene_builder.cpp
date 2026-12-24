@@ -665,32 +665,6 @@ void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& r
     std::ranges::stable_sort(frame.objects, {}, &SceneObject::z);
 }
 
-/// The themed span a shown citation paints as (size / color / font / rise / gap).
-[[nodiscard]] model::TextStyle bible_citation_span_style(const theme::ResolvedTheme& theme,
-                                                         const build::BibleCitationStyle& cite,
-                                                         int body_font_size)
-{
-    model::TextStyle vs;
-    vs.bold = cite.bold;
-    vs.italic = cite.italic;
-    vs.font_family = cite.font_family;
-    vs.color = theme.bible.verse_color;
-    vs.margin_right_pct = cite.margin_right_pct;
-    vs.margin_for_space = true;
-    vs.size_pct = build::bible_citation_size_pct(cite, body_font_size);
-
-    const auto& valign = theme.bible.verse_valign;
-    if (valign == "middle") {
-        vs.baseline_rise_pct = std::max(0, (100 - vs.size_pct) / 2);
-    } else if (valign == "baseline") {
-        vs.baseline_rise_pct = 0;
-    } else {
-        // "super" (default): CSS vertical-align:super.
-        vs.baseline_rise_pct = model::k_super_rise_pct;
-    }
-    return vs;
-}
-
 /**
  * Rebuild ``runs`` with every marker as its own ``cite`` span.
  *
@@ -739,22 +713,16 @@ void append_resolved_indicators(SceneFrame& frame, const build::OutputRuntime& r
     return out;
 }
 
-/// Restyle every shown ``citations`` marker on every row as a citation span.
+/// Set the markers of ``citations`` on every row in ``look``.
 void apply_bible_citation_spans(SceneTextContent& content,
-                                const theme::ResolvedTheme& theme,
-                                const build::BibleCitationStyle& cite,
+                                const model::TextStyle& look,
                                 const std::vector<std::string>& citations)
 {
-    if (!cite.shown || citations.empty()) {
-        return;
-    }
-    const model::TextStyle span_style =
-        bible_citation_span_style(theme, cite, content.box.font_size);
     for (auto& line : content.lines) {
         const std::string plain = model::plain_text(line.runs);
         const auto markers = build::find_bible_citation_markers(plain, citations);
         if (!markers.empty()) {
-            line.runs = restyle_citation_markers(line.runs, plain, markers, span_style);
+            line.runs = restyle_citation_markers(line.runs, plain, markers, look);
         }
     }
 }
@@ -991,12 +959,6 @@ std::vector<SceneObject> build_theme_element_objects(
     return out;
 }
 
-model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme)
-{
-    return bible_citation_span_style(theme, build::bible_citation_style(theme),
-                                     painted_box(theme.bible).font_size);
-}
-
 SceneTextContent build_bible_text_content(std::string_view slide_text,
                                           const std::vector<std::string>& citations,
                                           const theme::ResolvedTheme& theme,
@@ -1005,9 +967,10 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
     SceneTextContent content;
     content.box = painted_box(theme.bible);
     content.z = theme.bible.z;
-    const auto cite = build::bible_citation_style(theme);
+    const auto citation_look = build::bible_citation_look(theme);
     const layout::WidthMeasurer measure = measurer != nullptr
-        ? build::bible_text_measurer(layout::make_font_style(content.box, {}), cite, citations, *measurer,
+        ? build::bible_text_measurer(layout::make_font_style(content.box, {}), citation_look,
+                                     citations, *measurer,
                                      static_cast<double>(text_avail_w(content.box)))
         : layout::WidthMeasurer{};
 
@@ -1025,7 +988,7 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
         }
     }
 
-    apply_bible_citation_spans(content, theme, cite, citations);
+    apply_bible_citation_spans(content, citation_look, citations);
     return content;
 }
 

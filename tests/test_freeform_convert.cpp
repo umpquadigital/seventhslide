@@ -1545,7 +1545,7 @@ TEST_CASE("A theme's gap past what text can hold is held to it everywhere",
                                                       {"bible_verse_color", "#ffcc00"},
                                                       {"bible_verse_margin_right_pct", asked}})});
         const auto built = build_slides(in, measurer);
-        CHECK(seventhslide::build::bible_citation_style(built.outputs[0].theme).margin_right_pct
+        CHECK(seventhslide::build::bible_citation_look(built.outputs[0].theme).margin_right_pct
               == seventhslide::model::k_max_gap_pct);
         const auto doc = document_from_build(built, in.outputs, measurer, {});
         auto editor = editor_of(doc, "main");

@@ -6,6 +6,7 @@
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/content.hpp"
+#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 
 #include <cstddef>
@@ -50,37 +51,9 @@ struct BibleOutputSlides {
     std::vector<int> line_to_slide;
 };
 
-/// Usable bible text box + font for one output.
-struct BibleBoxMetrics {
-    layout::FontStyle style;
-    int line_height_px = 1;
-    int avail_w = 1;
-    int avail_h = 1;
-    /// A row holding a shown citation: taller than ``line_height_px`` when the
-    /// citation is larger than the text, as paint opens the row up for it.
-    int citation_row_px = 1;
-};
-
-/// Usable box + the font paint will actually use (``inherit`` sentinels resolved).
-[[nodiscard]] BibleBoxMetrics bible_box_metrics(
-    const theme::ResolvedTheme& theme, layout::ITextMeasurer& measurer);
-
-/// Theme fields that decide how paint draws a ``ch:v`` citation.
-struct BibleCitationStyle {
-    bool shown = false;
-    /// Absolute px from the theme; ``0`` -> half the body size.
-    int font_size_px = 0;
-    /// Empty -> the bible text box family.
-    std::string font_family;
-    bool bold = false;
-    bool italic = false;
-    int margin_right_pct = 40;
-};
-
-[[nodiscard]] BibleCitationStyle bible_citation_style(const theme::ResolvedTheme& theme);
-
-/// Citation font size as a percent of ``body_px`` (the citation span's ``size_pct``).
-[[nodiscard]] int bible_citation_size_pct(const BibleCitationStyle& cite, int body_px);
+/// How ``theme`` paints a verse number (``ch:v``) in its Bible text: its size,
+/// font, color, rise, and the gap that stands for the space after it.
+[[nodiscard]] model::TextStyle bible_citation_look(const theme::ResolvedTheme& theme);
 
 /// One citation marker found in bible body text.
 struct BibleCitationMarker {
@@ -113,14 +86,14 @@ struct BibleCitationMarker {
  * Width measurer for bible body text carrying citation markers.
  *
  * Measures what paint draws: the text at ``box_style``, every marker of
- * ``citations`` in it as its citation span, with no space after it. The fit pass
+ * ``citations`` in it in ``citation_look``, with no space after it. The fit pass
  * and the scene builder both wrap through this, so they break rows at the same
  * words. A citation counts as no more than ``max_width_px``, so that wrapping
  * never cuts it. Only ``measurer`` must outlive the result.
  */
 [[nodiscard]] layout::WidthMeasurer bible_text_measurer(
     const layout::FontStyle& box_style,
-    const BibleCitationStyle& cite,
+    const model::TextStyle& citation_look,
     const std::vector<std::string>& citations,
     layout::ITextMeasurer& measurer,
     double max_width_px = std::numeric_limits<double>::infinity());
@@ -129,7 +102,7 @@ struct BibleCitationMarker {
  * Split one verse into chunks that fit *every* bible output's box.
  *
  * Chunks are shared across outputs (player line indices are global), so each
- * output's box constrains the split in turn. Empty ``bible_outputs`` -> single
+ * output's box constrains the split in turn. Empty ``bible_themes`` -> single
  * prefixed chunk.
  */
 [[nodiscard]] std::vector<std::string> chunk_bible_verse(

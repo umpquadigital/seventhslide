@@ -16,7 +16,6 @@
 
 using nlohmann::json;
 using seventhslide::build::BibleChunkPlan;
-using seventhslide::build::BibleCitationStyle;
 using seventhslide::build::BibleOutputSlides;
 using seventhslide::build::BibleVerseChunks;
 using seventhslide::build::BibleVerseInput;
@@ -219,6 +218,17 @@ TEST_CASE("run-on bible verses join a slide only when the whole verse fits", "[l
     }
 }
 
+TEST_CASE("A verse without words shows nothing where its number is hidden", "[layout][bible]")
+{
+    LenTextMeasurer measurer;
+    const ResolvedTheme oc = theme_from_geom(json{{"w", 20}, {"h", 12}, {"size", 10}});
+    const auto plan = plan_of(3, {{16, {"3:16 aa"}}, {17, {"3:17 "}}, {18, {"3:18 bb"}}});
+    const std::vector<std::string> shown{"aa", "", "bb"};
+    CHECK(slide_texts(build_bible_slides_for_output(oc, plan, measurer)) == shown);
+    CHECK(slide_texts(seventhslide::build::bible_slides_following(plan, {0, 1, 2}, 3, false))
+          == shown);
+}
+
 TEST_CASE("run-on bible verses fill the tail of a split verse", "[layout][bible][fluid]")
 {
     LenTextMeasurer measurer;
@@ -270,14 +280,12 @@ TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible
     LenTextMeasurer measurer;
     FontStyle box;
     box.size_px = 10;
-    BibleCitationStyle cite;
-    cite.shown = true;
-    cite.font_size_px = 10;
-    cite.margin_right_pct = 100;
+    seventhslide::model::TextStyle look;
+    look.margin_right_pct = 100;
 
     // Painted citation: 3 ("1:2") + 10 margin = 13. The marker it replaces is
     // "1:2 " (4) mid-row, or "1:2" (3) at a row's end.
-    const auto measure = bible_text_measurer(box, cite, {"1:1", "1:2"}, measurer);
+    const auto measure = bible_text_measurer(box, look, {"1:1", "1:2"}, measurer);
     REQUIRE(measure("x y") == 3.0);
     REQUIRE(measure("x 1:2 y") == 7.0 + 9.0);
     REQUIRE(measure("x 1:2") == 5.0 + 10.0);
@@ -285,14 +293,14 @@ TEST_CASE("bible text measurer budgets every citation in a row", "[layout][bible
     REQUIRE(measure("x 1:3 y") == 7.0);
 
     // No more than it paints: a number smaller than its marker leaves room.
-    cite.font_size_px = 5;
-    cite.margin_right_pct = 0;
-    const auto small = bible_text_measurer(box, cite, {"1:2"}, measurer);
+    look.size_pct = 50;
+    look.margin_right_pct = 0;
+    const auto small = bible_text_measurer(box, look, {"1:2"}, measurer);
     REQUIRE(small("x 1:2 y") < measure("x 1:2 y"));
     REQUIRE(small("x 1:2 y") < 7.0);
 
-    cite.shown = false;
-    const auto hidden = bible_text_measurer(box, cite, {"1:2"}, measurer);
+    // Numbers that do not show are text like any other.
+    const auto hidden = bible_text_measurer(box, look, {}, measurer);
     REQUIRE(hidden("x 1:2 y") == 7.0);
 }
 

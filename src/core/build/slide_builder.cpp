@@ -602,7 +602,7 @@ void build_bible(SlideBuildResult& result,
                 const auto& lead = runtimes[static_cast<std::size_t>(leads[i])];
                 slides = build::bible_slides_following(
                     plan, lead.line_to_slide, lead.slide_count(),
-                    build::bible_citation_style(working.theme).shown);
+                    working.theme.bible.show_verse_numbers);
                 rt.led_slides.assign(slides.slides.size(), true);
             } else {
                 slides = build::build_bible_slides_for_output(working.theme, plan, measurer);
