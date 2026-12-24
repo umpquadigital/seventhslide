@@ -24,25 +24,25 @@ class MixerController;
  * QML: ``AudioMeterItem { mixer: show.mixer; kind: "stack"; channelId: id }``
  *
  * Reads the strip's meter from the engine on the mixer's meter tick (never
- * through model roles), and repaints only when the reading moved. It counts
- * as a meter showing (MixerController::add_meter_view) while it is visible,
- * so the tick stops when the panel is hidden. The colours are the Style's,
- * handed in.
+ * through model roles), and repaints when the reading moved, or when its
+ * strip, its dimming or a color changed. It counts as a meter showing
+ * (MixerController::add_meter_view) while it is visible, so the tick stops
+ * when the panel is hidden. The colors are the Style's, handed in.
  */
 class AudioMeterItem : public QQuickPaintedItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(seventhslide::app::MixerController* mixer READ mixer WRITE setMixer NOTIFY mixerChanged)
     /// "stack" or "output".
-    Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY kindChanged)
-    Q_PROPERTY(QString channelId READ channelId WRITE setChannelId NOTIFY channelIdChanged)
+    Q_PROPERTY(QString kind MEMBER kind_ NOTIFY meterChanged)
+    Q_PROPERTY(QString channelId MEMBER channel_id_ NOTIFY meterChanged)
     /// A muted strip: its bars in mutedColor.
-    Q_PROPERTY(bool dimmed READ dimmed WRITE setDimmed NOTIFY dimmedChanged)
-    Q_PROPERTY(QColor trackColor MEMBER track_color_ NOTIFY colorsChanged)
-    Q_PROPERTY(QColor lowColor MEMBER low_color_ NOTIFY colorsChanged)
-    Q_PROPERTY(QColor midColor MEMBER mid_color_ NOTIFY colorsChanged)
-    Q_PROPERTY(QColor highColor MEMBER high_color_ NOTIFY colorsChanged)
-    Q_PROPERTY(QColor mutedColor MEMBER muted_color_ NOTIFY colorsChanged)
+    Q_PROPERTY(bool dimmed MEMBER dimmed_ NOTIFY meterChanged)
+    Q_PROPERTY(QColor trackColor MEMBER track_color_ NOTIFY meterChanged)
+    Q_PROPERTY(QColor lowColor MEMBER low_color_ NOTIFY meterChanged)
+    Q_PROPERTY(QColor midColor MEMBER mid_color_ NOTIFY meterChanged)
+    Q_PROPERTY(QColor highColor MEMBER high_color_ NOTIFY meterChanged)
+    Q_PROPERTY(QColor mutedColor MEMBER muted_color_ NOTIFY meterChanged)
 
 public:
     /// Where yellow and red start (OBS's defaults).
@@ -54,12 +54,6 @@ public:
 
     [[nodiscard]] MixerController* mixer() const { return mixer_; }
     void setMixer(MixerController* mixer);
-    [[nodiscard]] QString kind() const { return kind_; }
-    void setKind(const QString& kind);
-    [[nodiscard]] QString channelId() const { return channel_id_; }
-    void setChannelId(const QString& id);
-    [[nodiscard]] bool dimmed() const { return dimmed_; }
-    void setDimmed(bool dimmed);
 
     void paint(QPainter* painter) override;
 
@@ -68,10 +62,8 @@ public:
 
 signals:
     void mixerChanged();
-    void kindChanged();
-    void channelIdChanged();
-    void dimmedChanged();
-    void colorsChanged();
+    /// Which strip it reads, or how it is drawn.
+    void meterChanged();
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData& value) override;

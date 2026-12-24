@@ -388,7 +388,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     // Muted, the meter still reads, drawn grey.
     REQUIRE(mixer.setMuted(QStringLiteral("stack"), QStringLiteral("main"), true).isEmpty());
     QTest::qWait(50);
-    CHECK(meter->dimmed());
+    CHECK(meter->property("dimmed").toBool());
     CHECK(meter->reading().level_db[0] > -40.0f);
 
     // Hidden by Layout, no meter shows and the meters stop reading.

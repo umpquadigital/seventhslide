@@ -10,19 +10,15 @@
 #include <cmath>
 
 namespace seventhslide::app {
-namespace {
-
-bool same(const audio::MeterReading& a, const audio::MeterReading& b)
-{
-    return a.level_db == b.level_db && a.peak_hold_db == b.peak_hold_db;
-}
-
-} // namespace
 
 AudioMeterItem::AudioMeterItem(QQuickItem* parent)
     : QQuickPaintedItem(parent)
 {
     setAntialiasing(false);
+    connect(this, &AudioMeterItem::meterChanged, this, [this] {
+        read();
+        update();
+    });
 }
 
 AudioMeterItem::~AudioMeterItem()
@@ -41,36 +37,6 @@ void AudioMeterItem::setMixer(MixerController* mixer)
     emit mixerChanged();
     follow();
     read();
-}
-
-void AudioMeterItem::setKind(const QString& kind)
-{
-    if (kind_ == kind) {
-        return;
-    }
-    kind_ = kind;
-    emit kindChanged();
-    read();
-}
-
-void AudioMeterItem::setChannelId(const QString& id)
-{
-    if (channel_id_ == id) {
-        return;
-    }
-    channel_id_ = id;
-    emit channelIdChanged();
-    read();
-}
-
-void AudioMeterItem::setDimmed(bool dimmed)
-{
-    if (dimmed_ == dimmed) {
-        return;
-    }
-    dimmed_ = dimmed;
-    emit dimmedChanged();
-    update();
 }
 
 void AudioMeterItem::itemChange(ItemChange change, const ItemChangeData& value)
@@ -104,7 +70,7 @@ void AudioMeterItem::read()
                                                                            : audio::StripKind::Stack,
                                           channel_id_.toStdString())
                           : audio::MeterReading{};
-    if (same(next, reading_)) {
+    if (next == reading_) {
         return;
     }
     reading_ = next;
