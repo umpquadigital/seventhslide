@@ -825,7 +825,7 @@ json object_property_values(const Object& obj)
 {
     const canvas::BoxType type = painted_type(obj);
     const geom::ShapeAdjust adjust = geom::clamp_adjust(obj.shape_kind, obj.shape_adjust);
-    // Halves round up, as the ribbon's own Math.round did.
+    // Halves round up.
     const auto px = [](double v) { return static_cast<int>(std::floor(v + 0.5)); };
     json out = {
         {"x", px(obj.x)},

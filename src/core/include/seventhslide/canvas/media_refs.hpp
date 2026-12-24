@@ -1,8 +1,8 @@
 #pragma once
 
 // Every library file a stored canvas object names: one table, read by the
-// Freeform document's walkers and the database's, so a new part that holds a
-// file is registered here and nowhere else.
+// Freeform document's walker and the database's. A new part that holds a file
+// goes in this table and in freeform/media_refs.hpp's visit_media.
 // Seam: plain C++20 + nlohmann/json.
 
 #include "seventhslide/json/read.hpp"
