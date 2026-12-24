@@ -10,9 +10,7 @@
 
 #include "link_test_helpers.hpp"
 #include "test_temp_dir.hpp"
-
-#include <QCoreApplication>
-#include <QElapsedTimer>
+#include "test_wait.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -36,18 +34,18 @@ struct ServerHost {
     seventhslide::test::TempDir dir;
     std::unique_ptr<Server> server;
     /// Announcing on this computer's loopback only, to a port of the test's.
-    bool discovery = false;
+    bool discovery;
     std::string name = "Church server";
     /// How soon a library apart that could not be taken is tried again.
     qint64 apart_retry_ms = 60LL * 1000;
     /// How soon a library that could not be read is tried again.
     int hold_again_ms = 60 * 1000;
     /// How long automatic sending waits: one that edits sends soon.
-    seventhslide::link::AutoSender::Waits auto_send{.settle_ms = 500, .stand_in_ms = 500};
+    seventhslide::link::AutoSender::Waits auto_send;
 
-    ServerHost() { start(); }
-    explicit ServerHost(bool announcing) : discovery(announcing) { start(); }
-    ServerHost(bool announcing, seventhslide::link::AutoSender::Waits waits) : discovery(announcing), auto_send(waits)
+    explicit ServerHost(bool announcing = false,
+                        seventhslide::link::AutoSender::Waits waits = {.settle_ms = 500, .stand_in_ms = 500})
+        : discovery(announcing), auto_send(waits)
     {
         start();
     }
@@ -114,12 +112,7 @@ struct ServerHost {
     {
         std::optional<json> reply;
         server->join(code, [&](json r) { reply = std::move(r); });
-        QElapsedTimer timer;
-        timer.start();
-        while (!reply && timer.elapsed() < 20000) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        }
-        REQUIRE(reply.has_value());
+        REQUIRE(seventhslide::test::wait_until([&] { return reply.has_value(); }));
         return *reply;
     }
     /// Admin work, waited for.
@@ -127,12 +120,7 @@ struct ServerHost {
     {
         std::optional<json> reply;
         server->admin(uid, std::move(request), [&](json r) { reply = std::move(r); });
-        QElapsedTimer timer;
-        timer.start();
-        while (!reply && timer.elapsed() < 20000) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        }
-        REQUIRE(reply.has_value());
+        REQUIRE(seventhslide::test::wait_until([&] { return reply.has_value(); }));
         return *reply;
     }
 };
@@ -171,6 +159,19 @@ inline void keep_at(Computer& church, ServerHost& host, const seventhslide::cryp
     church.members().set_key_holder(host.machine(church.uid), true, admin);
     church.changed();
 }
+
+/// The church and a server that keeps its library, in step.
+struct KeptAtServer {
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    MemberLog::Founded founded{put_online(church)};
+
+    KeptAtServer()
+    {
+        keep_at(church, host, founded.admin);
+        REQUIRE(settle_all({&church}, host));
+    }
+};
 
 /// ``joiner`` joins through the server on ``code``.
 inline void join_via(Computer& joiner, const std::string& uid, const std::string& code, ServerHost& host)

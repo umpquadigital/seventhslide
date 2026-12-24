@@ -464,13 +464,12 @@ TEST_CASE("With no server, settings are the file's, and libraries say to start i
 
 TEST_CASE("A library's work, from the forms, reaches the computers", "[server][config]")
 {
-    Computer church{"church", "Church PC"};
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto& founded = kept.founded;
     Computer laptop{"laptop", "Laptop"};
     Computer stage{"stage", "Stage display"};
-    ServerHost host;
-    const auto founded = put_online(church);
-    keep_at(church, host, founded.admin);
-    REQUIRE(settle_all({&church}, host));
     const auto& uid = church.uid;
     const ConfigModel model(host.data());
     const auto look = [&] { return off_thread([&] { return model.snapshot(); }); };
