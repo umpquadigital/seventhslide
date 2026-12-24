@@ -66,9 +66,7 @@ struct Sha256::State {
 
 Sha256::Sha256() : state_(std::make_unique<State>())
 {
-    if (!state_->ctx) {
-        openssl::fail("SHA-256 failed");
-    }
+    openssl::check(state_->ctx != nullptr, "SHA-256 failed");
     openssl::check(EVP_DigestInit_ex(state_->ctx.get(), EVP_sha256(), nullptr), "SHA-256 failed");
 }
 
