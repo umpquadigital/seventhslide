@@ -1244,15 +1244,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
     const auto song_id = facade.song_repo()->insert(lib);
 
     // The profile in use plays the song its own way: that is what is copied.
-    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
-    qint64 evening = -1;
-    for (const auto& row : facade.profiles()->styleProfiles()) {
-        const auto m = row.toMap();
-        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
-            evening = m.value(QStringLiteral("id")).toLongLong();
-        }
-    }
-    REQUIRE(evening >= 0);
+    const auto evening = new_profile(facade, QStringLiteral("Evening"));
     REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
     facade.song_repo()->set_verse_orders({{song_id, "TH1 C1 V1 C1"}});
     facade.song_repo()->set_theme_maps({{song_id, chips("evening-text")}});
