@@ -187,8 +187,9 @@ find_package(Qt6 6.8 QUIET COMPONENTS GuiPrivate)
 # Qt WebEngine draws the Browser tab's pages on the outputs. It is large and
 # optional: without it, pages are kept and go into services but show nothing.
 option(SEVENTHSLIDE_WEBENGINE "Draw web pages with Qt WebEngine where it is installed" ON)
-# A build that is for Qt WebEngine (CI's job that tests it, the macOS app)
-# stops here without it, rather than building and testing nothing of it.
+# A build that is for Qt WebEngine (CI's job that tests it, the macOS app, the
+# Linux packages) stops here without it, rather than building and testing
+# nothing of it.
 option(SEVENTHSLIDE_REQUIRE_WEBENGINE "Fail to configure without Qt WebEngine" OFF)
 set(SEVENTHSLIDE_HAS_WEBENGINE OFF)
 if(SEVENTHSLIDE_WEBENGINE)
