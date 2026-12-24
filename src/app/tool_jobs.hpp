@@ -30,8 +30,6 @@
 #include <string_view>
 #include <vector>
 
-class QTimer;
-
 namespace seventhslide::app {
 
 /// What one job runs, and how its output reads.
@@ -55,13 +53,9 @@ enum class ToolJobState { Queued, Running, Done, Failed, Cancelled };
 
 struct ToolJob {
     qint64 id = 0;
-    std::string tool;
     ToolJobState state = ToolJobState::Queued;
     /// 0 to 1; 1 once Done.
     double progress = 0.0;
-    /// The program's exit code once it has exited; -1 before, or if it never
-    /// ran or crashed.
-    int exit_code = -1;
     /// Why it Failed: the last lines it printed on stderr, or why it could
     /// not start. Empty otherwise.
     std::string error;
@@ -119,7 +113,6 @@ private:
         ToolJobSpec spec;
         Finished on_finished;
         std::unique_ptr<QProcess> process;
-        QTimer* kill_timer = nullptr;
         bool cancel_asked = false;
         /// Output not yet ended by a line break, per channel.
         std::string stdout_partial;
@@ -138,7 +131,6 @@ private:
     /// Mark ``entry`` ``state`` and hand it over from the event loop.
     void report(Entry& entry, ToolJobState state, std::string error = {});
     [[nodiscard]] Entry* find(qint64 id);
-    [[nodiscard]] std::string error_tail(const Entry& entry) const;
 
     std::vector<std::unique_ptr<Entry>> entries_;
     qint64 next_id_ = 1;
