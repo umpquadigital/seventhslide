@@ -22,10 +22,6 @@ jobs:
     # for it.
     runs-on: macos-26
     timeout-minutes: 120
-    env:
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
