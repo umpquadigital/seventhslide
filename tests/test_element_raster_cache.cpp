@@ -7,7 +7,6 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
-#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -159,9 +158,7 @@ struct Fixture {
         QtApp() { seventhslide::test::ensure_qt_application(); }
     } app;
     const seventhslide::test::TempDir root;
-    struct ShippedFonts : seventhslide::fonts::FontRegistry {
-        ShippedFonts() { seventhslide::test::use_shipped_fonts(*this); }
-    } fonts;
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer{fonts};
     seventhslide::render::BackgroundImageCache images;
     SceneResources res;

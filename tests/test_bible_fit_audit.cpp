@@ -16,7 +16,6 @@
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
-#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
@@ -368,8 +367,7 @@ TEST_CASE("Passages paint inside their box with real fonts in every look",
           "[.audit][bible][fit]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_passages(looks(), measurer, false);
 }
@@ -385,8 +383,7 @@ TEST_CASE("A passage saved as Freeform paints as it did, with real fonts in ever
           "[.audit][bible][freeform][convert]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     audit_passages(looks(), measurer, true);
 }

@@ -891,8 +891,7 @@ TEST_CASE("an indicator object draws active verse codes", "[render]")
 TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     auto paint_glyph = [&](const std::string& family, bool bold) {
@@ -958,8 +957,7 @@ TEST_CASE("inline bold is heavier than regular without ghosting", "[render][bold
 TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][bold]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     SceneTextContent text;
@@ -1010,8 +1008,7 @@ TEST_CASE("mixed-weight runs paint heavier than plain at Main size", "[render][b
 TEST_CASE("preview-scale glyphs keep design-size advance", "[render][preview]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     SceneTextBoxStyle box;
@@ -1133,8 +1130,7 @@ TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][pr
     // only on the cached-glyph path - preview sizes - and our own faux-bold
     // thicken used to be dropped as too thin to draw at preview scale.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     // Families with a real bold file, and one whose bold has to be faked.
@@ -1163,8 +1159,7 @@ TEST_CASE("bold weight does not change with rendered size", "[render][bold]")
     // outlines. Painted the way slides paint, so what is checked is what the
     // audience sees.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     auto density = [&](const std::string& family, int px) {
@@ -1195,8 +1190,7 @@ TEST_CASE("preview weight matches the downscaled output for plain text", "[rende
     // came out over twice the ink the audience screen shows, so plain copyright
     // text read as bold in the preview.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     // A family nobody has among them: it is drawn in the stand-in.
@@ -1225,8 +1219,7 @@ TEST_CASE("preview-scale text keeps its underline", "[render][preview]")
     // Preview text is painted as glyph outlines, and outlines carry no
     // decorations - the underline has to be drawn beside them.
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtFontFaces faces(fonts);
 
     auto content = [](bool underline) {
@@ -1294,8 +1287,7 @@ namespace {
 TEST_CASE("a measured frame paints exactly as paint would measure it", "[render][metrics]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
 
@@ -1342,8 +1334,7 @@ TEST_CASE("a measured frame paints exactly as paint would measure it", "[render]
 TEST_CASE("paint draws text where the frame's metrics put it", "[render][metrics]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
 
@@ -1456,8 +1447,7 @@ TEST_CASE("A line's type paints over the box's", "[render][lines]")
     CHECK(blue > 20);
     CHECK(white == 0);
     // The other line is set smaller: its row is shorter than the active one.
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto a = seventhslide::scene::measure_text_line(content.lines[0], content.box, {}, measurer);
     const auto o = seventhslide::scene::measure_text_line(content.lines[1], content.box, {}, measurer);
@@ -1504,8 +1494,7 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
 {
     using seventhslide::canvas::TextCase;
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const auto* faces = &measurer.faces();
 

@@ -535,8 +535,7 @@ TEST_CASE("Grow to fit takes the largest size that fits and cuts no word",
 TEST_CASE("Type grown to fit keeps its descenders in the box", "[layout][overlay][paragraph][fit]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     for (const char* family : {"Oswald", "Open Sans", "Liberation Sans"}) {
@@ -570,8 +569,7 @@ TEST_CASE("Growing to fit leaves room below the last row for its own type alone"
           "[layout][overlay][paragraph][fit]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     OverlayBox box = box_of({"<size=300>A</size>", "Glory"}, 3000);
@@ -886,8 +884,7 @@ TEST_CASE("A chord word wider than a box is cut to fit it", "[scene][metrics][ch
 TEST_CASE("A title box wraps as its case shows its words", "[layout][overlay][case]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     const std::string line = "a mighty fortress is our god";

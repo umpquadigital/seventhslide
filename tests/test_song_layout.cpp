@@ -7,7 +7,6 @@
 
 #include <seventhslide/build/slide_builder.hpp>
 #include <seventhslide/build/song_layout.hpp>
-#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/layout/slide_grouper.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -201,8 +200,7 @@ TEST_CASE("compute_song_layout works with ApproxTextMeasurer", "[layout][grouper
 TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regression]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     const auto theme = resolved_from_flat({
@@ -256,8 +254,7 @@ TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regre
 TEST_CASE("A song wraps as its box's case shows it", "[layout][wrap][case]")
 {
     seventhslide::test::ensure_qt_application();
-    seventhslide::fonts::FontRegistry fonts;
-    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
 
     const std::string line = "A mighty fortress is our God, a bulwark never failing";
