@@ -216,8 +216,7 @@ TEST_CASE("A body box's margins keep its words inside the element", "[scene][par
     CHECK(song.margins.left == 20);
     CHECK(song.margins.bottom == 40);
     CHECK(song.fill.color == "#80000000");
-    seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}};
-    const auto frame = build_scene_frame(req);
+    const auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
     REQUIRE(frame.text);
     CHECK(frame.text->box.x == 120);
     CHECK(frame.text->box.margins.right == 30);
@@ -280,10 +279,8 @@ TEST_CASE("build_scene_frame fills the copyright notice's tokens", "[scene][copy
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "999");
     extras.song_copyright = meta.show_copyright;
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras,
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras});
     REQUIRE(element_text(frame, "te_copyright") == "Wayne Hooper / © 1962 / 7201044");
 }
 
@@ -306,10 +303,8 @@ TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "999");
     extras.song_copyright = meta.show_copyright;
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras,
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras});
 
     // The notice is gone because the element declares itself part of it.
     REQUIRE(element_text(frame, "te_copyright").empty());
@@ -343,10 +338,8 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
         seventhslide::scene::SceneExtras extras;
         extras.copyright_vars = copyright_token_values(in.song, "");
         extras.song_copyright = show_copyright;
-        seventhslide::scene::SceneFrameRequest req{
-            built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras,
-        };
-        const auto frame = build_scene_frame(req);
+        const auto frame =
+            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras});
         std::string out;
         for (const auto& box : frame.overlay.boxes) {
             for (const auto& line : box.lines) {
@@ -415,11 +408,8 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
     };
 
     const auto title_frame = [&](const seventhslide::build::SlideBuildResult& built) {
-        seventhslide::scene::SceneFrameRequest req{
-            built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras,
-        };
-        req.measurer = &measurer;
-        return build_scene_frame(req);
+        return build_scene_frame(
+            {built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras, &measurer});
     };
 
     SECTION("on: the Titles design paints and the body stays out of the way")
@@ -492,10 +482,9 @@ TEST_CASE("a slide rule counts the slides its own design paints", "[scene][eleme
     extras.song_copyright = true;
 
     const auto text_on = [&](int slide) {
-        seventhslide::scene::SceneFrameRequest req{
-            built.outputs[0], SceneMode::Song, 1920, 1080, slide, extras,
-        };
-        return element_text(build_scene_frame(req), "te_copyright");
+        const auto frame =
+            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, slide, extras});
+        return element_text(frame, "te_copyright");
     };
 
     // The title slide is painted by the Titles design, so the Song design's
@@ -527,10 +516,8 @@ TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]"
 
     seventhslide::scene::SceneExtras extras;
     extras.bible_ref_vars = seventhslide::scene::bible_ref_token_values(passage);
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Bible, 1920, 1080, 0, extras,
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, extras});
     REQUIRE(element_text(frame, "te_bible_ref") == "John 3:16 (KJV)");
 }
 
@@ -593,10 +580,9 @@ TEST_CASE("build_scene_frame separates title slides from song body", "[scene][cl
         REQUIRE_FALSE(built.outputs[0].layout.groups[1].is_title);
 
         const auto at = [&](int slide) {
-            seventhslide::scene::SceneFrameRequest req{
-                built.outputs[0], SceneMode::Song, 1920, 1080, slide, {},
-            };
-            return clock_object(build_scene_frame(req)) != nullptr;
+            const auto frame =
+                build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, slide, {}});
+            return clock_object(frame) != nullptr;
         };
         return std::pair<bool, bool>{at(0), at(1)};
     };
@@ -617,15 +603,7 @@ TEST_CASE("build_scene_frame song lines roles and blank", "[scene]")
     REQUIRE(built.outputs.size() == 1);
     REQUIRE(built.outputs[0].layout.groups.size() >= 2);
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        SceneMode::Song,
-        1920,
-        1080,
-        0,
-        {},
-    };
-    auto frame = build_scene_frame(req);
+    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
     require_paintable(frame);
     REQUIRE(frame.mode == SceneMode::Song);
     REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Color);
@@ -720,15 +698,7 @@ TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
     const auto built = build_slides(in, measurer);
     REQUIRE_FALSE(built.outputs[0].slide_texts.empty());
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        SceneMode::Bible,
-        1920,
-        1080,
-        0,
-        {},
-    };
-    auto frame = build_scene_frame(req);
+    auto frame = build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->box.x == 50);
     REQUIRE(frame.text->box.color == "#abcdef");
@@ -744,15 +714,7 @@ TEST_CASE("build_scene_frame bible text and title bg override", "[scene]")
         seventhslide::layout::BackgroundFill{.type = seventhslide::layout::BackgroundType::Color,
                                              .color = "#ff0000"},
     };
-    seventhslide::scene::SceneFrameRequest tr{
-        rt,
-        SceneMode::Bible,
-        1920,
-        1080,
-        0,
-        {},
-    };
-    auto tf = build_scene_frame(tr);
+    auto tf = build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}});
     REQUIRE(tf.background.color == "#ff0000");
 }
 
@@ -767,16 +729,8 @@ TEST_CASE("bible verse numbers become themed superscript spans", "[scene][bible]
     in.bible.verses = {{16, "For God so loved the world."}};
 
     const auto built = build_slides(in, measurer);
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        SceneMode::Bible,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-    };
-    auto frame = build_scene_frame(req);
+    auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE_FALSE(frame.text->lines.empty());
     const auto& runs = frame.text->lines.front().runs;
@@ -808,10 +762,8 @@ TEST_CASE("run-on bible verses style every citation on the slide", "[scene][bibl
     REQUIRE(built.outputs[0].slide_texts.size() == 1);
     REQUIRE(built.outputs[0].slide_citations[0] == std::vector<std::string>{"1:1", "1:2", "1:3"});
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}, &measurer,
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
 
     std::vector<std::string> cited;
@@ -848,15 +800,8 @@ TEST_CASE("build_scene_frame image/video force black background", "[scene]")
         .index = 0,
         .count = 1,
     };
-    seventhslide::scene::SceneFrameRequest image_req{
-        built.outputs[0],
-        SceneMode::Image,
-        1920,
-        1080,
-        0,
-        extras,
-    };
-    auto image_frame = build_scene_frame(image_req);
+    auto image_frame =
+        build_scene_frame({built.outputs[0], SceneMode::Image, 1920, 1080, 0, extras});
     REQUIRE(image_frame.background.type == seventhslide::layout::BackgroundType::Color);
     REQUIRE(image_frame.background.color == "#000000");
     REQUIRE(image_frame.background.image.empty());
@@ -865,15 +810,8 @@ TEST_CASE("build_scene_frame image/video force black background", "[scene]")
 
     extras.image = std::nullopt;
     extras.video = seventhslide::scene::SceneVideoMedia{.url = "/static/videos/clip.mp4"};
-    seventhslide::scene::SceneFrameRequest video_req{
-        built.outputs[0],
-        SceneMode::Video,
-        1920,
-        1080,
-        0,
-        extras,
-    };
-    auto video_frame = build_scene_frame(video_req);
+    auto video_frame =
+        build_scene_frame({built.outputs[0], SceneMode::Video, 1920, 1080, 0, extras});
     REQUIRE(video_frame.background.type == seventhslide::layout::BackgroundType::Color);
     REQUIRE(video_frame.background.color == "#000000");
     REQUIRE(video_frame.background.image.empty());
@@ -934,15 +872,7 @@ TEST_CASE("build_scene_frame video background theme", "[scene]")
     in.song.title = "Hi";
 
     const auto built = build_slides(in, measurer);
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        SceneMode::Song,
-        1920,
-        1080,
-        0,
-        {},
-    };
-    auto frame = build_scene_frame(req);
+    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
     REQUIRE(frame.background.type == seventhslide::layout::BackgroundType::Video);
     REQUIRE(frame.background.video == "/static/theme_backgrounds/loop.mp4");
     REQUIRE(frame.background.image.empty());
@@ -979,16 +909,8 @@ TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene
     }
     REQUIRE(baked);
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0],
-        SceneMode::Song,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-    };
-    auto frame = build_scene_frame(req);
+    auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     // One logical lyric -> multiple SceneTextLine visual rows.
     REQUIRE(frame.text->lines.size() > 1);
@@ -1013,16 +935,7 @@ TEST_CASE("build_scene_frame wraps long bible slide text", "[scene][wrap]")
     rt.slide_texts = {
         "For God so loved the world that he gave his only Son"};
 
-    seventhslide::scene::SceneFrameRequest req{
-        rt,
-        SceneMode::Bible,
-        1920,
-        1080,
-        0,
-        {},
-        &measurer,
-    };
-    auto frame = build_scene_frame(req);
+    auto frame = build_scene_frame({rt, SceneMode::Bible, 1920, 1080, 0, {}, &measurer});
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() > 1);
 }
@@ -1074,10 +987,7 @@ TEST_CASE("A theme indicator sets its labels its gap apart", "[scene][indicator]
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Song, 1920, 1080, 0, {},
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
     const seventhslide::layout::OverlayBox* box = nullptr;
     for (const auto& so : frame.objects) {
         if (so.id == "te_indicator" && so.text) {
@@ -1297,8 +1207,7 @@ TEST_CASE("A theme indicator shows a verse played twice running twice", "[scene]
         return -1;
     };
     const auto indicator_on = [&](int slide) {
-        seventhslide::scene::SceneFrameRequest req{rt, SceneMode::Song, 1920, 1080, slide, {}};
-        const auto frame = build_scene_frame(req);
+        const auto frame = build_scene_frame({rt, SceneMode::Song, 1920, 1080, slide, {}});
         for (const auto& so : frame.objects) {
             if (so.id == "te_indicator" && so.text && !so.text->lines.empty()) {
                 return so.text->lines[0];
@@ -1367,11 +1276,9 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
         REQUIRE(built.outputs.size() == 1);
         const auto& rt = built.outputs[0];
         REQUIRE(line < static_cast<int>(rt.line_to_slide.size()));
-        seventhslide::scene::SceneFrameRequest req{
-            rt, SceneMode::Freeform, 1920, 1080,
-            rt.line_to_slide[static_cast<std::size_t>(line)], {}, &measurer, line,
-        };
-        const auto frame = build_scene_frame(req);
+        const auto frame = build_scene_frame(
+            {rt, SceneMode::Freeform, 1920, 1080,
+             rt.line_to_slide[static_cast<std::size_t>(line)], {}, &measurer, line});
         for (const auto& so : frame.objects) {
             if (so.id == "indicator" && so.text && !so.text->lines.empty()) {
                 return so.text->lines[0];
@@ -1424,10 +1331,8 @@ TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_
         "");
     extras.song_copyright = true;
 
-    seventhslide::scene::SceneFrameRequest req{
-        built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras,
-    };
-    const auto frame = build_scene_frame(req);
+    const auto frame =
+        build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, extras});
     require_paintable(frame);
     REQUIRE_FALSE(frame.text.has_value());
     REQUIRE(frame.background.color == "#010203");
@@ -1448,8 +1353,7 @@ TEST_CASE("Follow-lines sets the active line and the other lines in their own ty
 
     const auto built = build_slides(in, measurer);
     REQUIRE(built.outputs.size() == 1);
-    seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}};
-    auto frame = build_scene_frame(req);
+    auto frame = build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
     require_paintable(frame);
     REQUIRE(frame.text.has_value());
     REQUIRE(frame.text->lines.size() >= 2);
@@ -1712,10 +1616,8 @@ TEST_CASE("An upcoming lines box shows the lines after the slide", "[scene][upco
         return build_slides(in, measurer);
     };
     const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
-        seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Song, 1920, 1080,
-                                                   slide, {}};
-        req.measurer = &measurer;
-        return build_scene_frame(req);
+        return build_scene_frame(
+            {built.outputs[0], SceneMode::Song, 1920, 1080, slide, {}, &measurer});
     };
     const auto object = [](const seventhslide::scene::SceneFrame& frame, std::string_view id)
         -> const seventhslide::scene::SceneObject* {
@@ -1802,10 +1704,8 @@ TEST_CASE("An upcoming lines box in a Bible design shows the verses after the sl
         return build_slides(in, measurer);
     };
     const auto frame_at = [&](const seventhslide::build::SlideBuildResult& built, int slide) {
-        seventhslide::scene::SceneFrameRequest req{built.outputs[0], SceneMode::Bible, 1920, 1080,
-                                                   slide, {}};
-        req.measurer = &measurer;
-        return build_scene_frame(req);
+        return build_scene_frame(
+            {built.outputs[0], SceneMode::Bible, 1920, 1080, slide, {}, &measurer});
     };
 
     const auto built = build_with(false);
