@@ -1,18 +1,24 @@
 #pragma once
 
-// Scene frames tests paint: text in a sans family any machine has, and a
-// Push of a big word.
+// What tests paint: a sans family any machine has, a Push of a big word and a
+// full slide in a shipped font.
+
+#include "scene_object_helpers.hpp"
 
 #include <seventhslide/layout/background_fill.hpp>
+#include <seventhslide/layout/overlay_layout.hpp>
+#include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
+#include <seventhslide/scene/text_metrics.hpp>
 
 #include <QFontDatabase>
 #include <QLatin1StringView>
 #include <QSize>
 #include <QStringList>
 
+#include <initializer_list>
 #include <string>
 #include <utility>
 
@@ -63,6 +69,68 @@ namespace seventhslide::test {
     text.lines.push_back(std::move(line));
     frame.text = std::move(text);
     return scene::share_frame(frame);
+}
+
+/// A full slide the way a live service shows one: a scaled background picture,
+/// 84 px ``lyrics`` (inline markup), a 96 px title, a rotated outlined star, a
+/// photo and a clock, in Liberation Sans (``ShippedFonts`` has it). Every
+/// element is static between slide changes.
+[[nodiscard]] inline scene::SceneFrame full_slide(
+    layout::ITextMeasurer& measurer,
+    std::initializer_list<const char*> lyrics = {"A mighty fortress is our God,",
+                                                 "a bulwark never failing;",
+                                                 "our helper he amid the flood",
+                                                 "of mortal ills prevailing."})
+{
+    scene::SceneFrame frame;
+    frame.mode = scene::SceneMode::Song;
+    frame.background.type = layout::BackgroundType::Image;
+    frame.background.image = "/static/images/bg.png";
+
+    scene::SceneTextContent text;
+    text.box = {100, 160, 1720, 760, "Liberation Sans", 84};
+    for (const char* words : lyrics) {
+        scene::SceneTextLine line;
+        line.runs = model::parse_inline_markup(words);
+        text.lines.push_back(line);
+    }
+    scene::measure_text_content(text, measurer);
+    frame.text = text;
+
+    layout::OverlayBox title;
+    title.x = 160;
+    title.y = 20;
+    title.w = 1600;
+    title.h = 130;
+    title.font_family = "Liberation Sans";
+    title.font_size = 96;
+    title.lines.push_back(model::parse_inline_markup("<b>A Mighty Fortress</b>"));
+    title.layout = layout::lay_out_overlay(title, measurer);
+    frame.overlay.boxes.push_back(title);
+
+    scene::SceneObject star;
+    star.z = 1;
+    star.object = placed(canvas::ObjectType::Shape, 1560, 760, 300, 300);
+    star.object->shape_kind = geom::ShapeKind::Star;
+    star.object->rotation = 12;
+    star.object->fill.color = "#c81e3c";
+    star.object->line.color = "#ffffff";
+    star.object->line.width = 8;
+    frame.objects.push_back(star);
+
+    scene::SceneObject photo;
+    photo.z = 2;
+    photo.object = placed(canvas::ObjectType::Image, 60, 760, 450, 300);
+    photo.object->filename = "photo.png";
+    frame.objects.push_back(photo);
+
+    scene::SceneObject clock;
+    clock.z = 3;
+    clock.object = placed(canvas::ObjectType::Clock, 1600, 960, 300, 100);
+    clock.object->font_family = "Liberation Sans";
+    clock.object->font_size = 72;
+    frame.objects.push_back(clock);
+    return frame;
 }
 
 }  // namespace seventhslide::test

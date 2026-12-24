@@ -17,6 +17,7 @@
 #include "scene_object_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "theme_test_helpers.hpp"
 #include "scene_frame_helpers.hpp"
 #include "test_qml.hpp"
@@ -79,8 +80,6 @@
 #include <QUrl>
 #include <QVariant>
 #include <QString>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <atomic>
@@ -103,14 +102,10 @@ using seventhslide::app::finish_preview;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 using seventhslide::session::Session;
+using seventhslide::test::ms_since;
 using seventhslide::test::test_pattern;
 
 namespace {
-
-double ms_since(std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
 
 template <typename Fn>
 double ms_per_call(int iterations, Fn&& fn)
@@ -131,6 +126,14 @@ void report(const char* what, double ms)
 void report_us(const char* what, double ms)
 {
     std::printf("  %-44s %9.3f us\n", what, ms * 1000.0);
+}
+
+/// ``pres`` composited over black at ``size``, into ``target``.
+void composite_into(QImage& target, const seventhslide::render::ScenePresentation& pres, QSize size,
+                    const seventhslide::render::SceneResources& res)
+{
+    seventhslide::render::render_scene_presentation_into(target, pres, size.width(), size.height(),
+                                                         QColor(Qt::black), res);
 }
 
 /// An output with a seeded theme library padded to ``themes`` text themes.
@@ -256,26 +259,26 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     auto plain = over_video;
     plain.background_video_frame = nullptr;
     report("render lyrics frame over bg video (1080p)", ms_per_call(20, [&] {
-               const QImage out = seventhslide::render::render_scene_frame_image(
-                   *lyrics, 1920, 1080, QColor(Qt::black), over_video);
-               REQUIRE(!out.isNull());
+               REQUIRE(!seventhslide::render::render_scene_frame_image(
+                            *lyrics, 1920, 1080, QColor(Qt::black), over_video)
+                            .isNull());
            }));
     auto still = *lyrics;
     still.background.type = seventhslide::layout::BackgroundType::Color;
     still.background.color = "#102040";
     report("render lyrics frame over color bg (1080p)", ms_per_call(20, [&] {
-               const QImage out = seventhslide::render::render_scene_frame_image(
-                   still, 1920, 1080, QColor(Qt::black), plain);
-               REQUIRE(!out.isNull());
+               REQUIRE(!seventhslide::render::render_scene_frame_image(
+                            still, 1920, 1080, QColor(Qt::black), plain)
+                            .isNull());
            }));
     auto motion_only = *lyrics;
     motion_only.text.reset();
     motion_only.overlay = {};
     motion_only.objects.clear();
     report("render bg video only (1080p)", ms_per_call(20, [&] {
-               const QImage out = seventhslide::render::render_scene_frame_image(
-                   motion_only, 1920, 1080, QColor(Qt::black), over_video);
-               REQUIRE(!out.isNull());
+               REQUIRE(!seventhslide::render::render_scene_frame_image(
+                            motion_only, 1920, 1080, QColor(Qt::black), over_video)
+                            .isNull());
            }));
 
     // The same frame mid cross-fade: what an offscreen sink renders for each of
@@ -287,13 +290,10 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
         seventhslide::render::ScenePresentation::still(still);
     fading.outgoing = &previous;
     fading.content_progress = 0.5;
-    seventhslide::render::SceneResources fade_resources;
-    fade_resources.cache = &images;
-    fade_resources.faces = &measurer.faces();
     report("render lyrics frame mid cross-fade, no scratch (1080p)", ms_per_call(20, [&] {
-               const QImage out = seventhslide::render::render_scene_presentation_image(
-                   fading, 1920, 1080, QColor(Qt::black), fade_resources);
-               REQUIRE(!out.isNull());
+               REQUIRE(!seventhslide::render::render_scene_presentation_image(
+                            fading, 1920, 1080, QColor(Qt::black), plain)
+                            .isNull());
            }));
 
     // What a destination actually runs: the text and overlay are painted once
@@ -302,9 +302,9 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     seventhslide::render::SceneFadeLayers fade_layers;
     fading.fade_layers = &fade_layers;
     report("render lyrics frame mid cross-fade, cached (1080p)", ms_per_call(20, [&] {
-               const QImage out = seventhslide::render::render_scene_presentation_image(
-                   fading, 1920, 1080, QColor(Qt::black), fade_resources);
-               REQUIRE(!out.isNull());
+               REQUIRE(!seventhslide::render::render_scene_presentation_image(
+                            fading, 1920, 1080, QColor(Qt::black), plain)
+                            .isNull());
            }));
 }
 
@@ -344,8 +344,6 @@ TEST_CASE("bench: text paint", "[.bench]")
         false, false, false));
     title.lines.push_back(seventhslide::layout::styled_line(
         seventhslide::model::parse_inline_markup("Martin Luther, 1529"), false, true, false));
-    seventhslide::layout::OverlayScene overlay;
-    overlay.boxes.push_back(title);
 
     seventhslide::canvas::Object clock = seventhslide::test::scene_clock();
     clock.x = 1500;
@@ -365,9 +363,7 @@ TEST_CASE("bench: text paint", "[.bench]")
            }));
     report("title overlay: paint_overlay_box", ms_per_call(200, [&] {
                QPainter p(&target);
-               for (const auto& box : overlay.boxes) {
-                   seventhslide::render::paint_overlay_box(p, box, {.faces = faces});
-               }
+               seventhslide::render::paint_overlay_box(p, title, {.faces = faces});
            }));
     report("clock: paint_clock_object", ms_per_call(200, [&] {
                QPainter p(&target);
@@ -380,90 +376,6 @@ TEST_CASE("bench: text paint", "[.bench]")
                seventhslide::render::paint_text_content(p, *frame->text, {.faces = faces});
            }));
 }
-
-namespace {
-
-/// A full slide the way a live service shows one: a scaled background picture,
-/// 84 px lyrics, a 96 px title, a rotated outlined star, a photo object and a
-/// clock. Every element is static between slide changes.
-seventhslide::scene::SceneFrame rich_frame(seventhslide::layout::ITextMeasurer& measurer)
-{
-    namespace sc = seventhslide::scene;
-    sc::SceneFrame frame;
-    frame.output_name = "Main";
-    frame.mode = sc::SceneMode::Song;
-    frame.background.type = seventhslide::layout::BackgroundType::Image;
-    frame.background.image = "/static/images/bg.png";
-
-    sc::SceneTextContent text;
-    text.box.x = 100;
-    text.box.y = 160;
-    text.box.width = 1720;
-    text.box.height = 760;
-    text.box.font_family = "Liberation Sans";
-    text.box.font_size = 84;
-    for (const char* line : {"A mighty fortress is our God,", "a bulwark never failing;",
-                             "our helper he amid the flood", "of mortal ills prevailing."}) {
-        sc::SceneTextLine l;
-        l.runs = seventhslide::model::parse_inline_markup(line);
-        text.lines.push_back(l);
-    }
-    sc::measure_text_content(text, measurer);
-    frame.text = text;
-
-    seventhslide::layout::OverlayBox title;
-    title.x = 160;
-    title.y = 20;
-    title.w = 1600;
-    title.h = 130;
-    title.font_family = "Liberation Sans";
-    title.font_size = 96;
-    title.text_align = "center";
-    title.lines.push_back(seventhslide::model::parse_inline_markup("<b>A Mighty Fortress</b>"));
-    title.layout = seventhslide::layout::lay_out_overlay(title, measurer);
-    frame.overlay.boxes.push_back(title);
-
-    sc::SceneObject star;
-    star.z = 1;
-    star.object.emplace();
-    star.object->type = seventhslide::canvas::ObjectType::Shape;
-    star.object->shape_kind = seventhslide::geom::ShapeKind::Star;
-    star.object->x = 1560;
-    star.object->y = 760;
-    star.object->w = 300;
-    star.object->h = 300;
-    star.object->rotation = 12;
-    star.object->fill.color = "#c81e3c";
-    star.object->line.color = "#ffffff";
-    star.object->line.width = 8;
-    frame.objects.push_back(star);
-
-    sc::SceneObject photo;
-    photo.z = 2;
-    photo.object.emplace();
-    photo.object->type = seventhslide::canvas::ObjectType::Image;
-    photo.object->filename = "photo.png";
-    photo.object->x = 60;
-    photo.object->y = 760;
-    photo.object->w = 450;
-    photo.object->h = 300;
-    frame.objects.push_back(photo);
-
-    sc::SceneObject clock;
-    clock.z = 3;
-    clock.object.emplace();
-    clock.object->type = seventhslide::canvas::ObjectType::Clock;
-    clock.object->x = 1600;
-    clock.object->y = 960;
-    clock.object->w = 300;
-    clock.object->h = 100;
-    clock.object->font_family = "Liberation Sans";
-    clock.object->font_size = 72;
-    frame.objects.push_back(clock);
-    return frame;
-}
-
-}  // namespace
 
 TEST_CASE("bench: effects paint", "[.bench]")
 {
@@ -512,9 +424,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     const auto draw_once = [&] {
         seventhslide::render::ElementRasterCache fresh;
         res.rasters = &fresh;
-        seventhslide::render::render_scene_presentation_into(
-            target, seventhslide::render::ScenePresentation::still(frame), 1920, 1080,
-            QColor(Qt::black), res);
+        composite_into(target, seventhslide::render::ScenePresentation::still(frame), QSize(1920, 1080), res);
     };
     std::printf("\neffects paint (1080p, a panel and two lines of words)\n");
     report("no effects, drawn once", ms_per_call(10, draw_once));
@@ -532,9 +442,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     seventhslide::render::ElementRasterCache warm;
     res.rasters = &warm;
     const auto copy = [&] {
-        seventhslide::render::render_scene_presentation_into(
-            target, seventhslide::render::ScenePresentation::still(frame), 1920, 1080,
-            QColor(Qt::black), res);
+        composite_into(target, seventhslide::render::ScenePresentation::still(frame), QSize(1920, 1080), res);
     };
     copy();
     report("the same, retained (per composite)", ms_per_call(40, copy));
@@ -556,7 +464,7 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     seventhslide::render::BackgroundImageCache images;
     images.set_static_root(root.path);
 
-    const auto frame = rich_frame(measurer);
+    const auto frame = seventhslide::test::full_slide(measurer);
     auto video = frame;
     video.background.type = seventhslide::layout::BackgroundType::Video;
     video.background.video = "/static/videos/motion.mp4";
@@ -572,18 +480,15 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
 
     std::printf("\nrich frame composite (1080p)\n");
     report("picture background, every element live", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, still, 1920, 1080,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, still, QSize(1920, 1080), res);
            }));
     res.background_video_frame = &motion;
     report("video background, every element live", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, over_video, 1920, 1080,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, over_video, QSize(1920, 1080), res);
            }));
     res.background_video_frame = nullptr;
     report("picture background at 1366x768 (a window)", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, still, 1366, 768,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, still, QSize(1366, 768), res);
            }));
 
     // The same composites with retained rasters, as every live destination
@@ -591,18 +496,15 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     seventhslide::render::ElementRasterCache rasters;
     res.rasters = &rasters;
     report("picture background, retained", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, still, 1920, 1080,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, still, QSize(1920, 1080), res);
            }));
     res.background_video_frame = &motion;
     report("video background, retained", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, over_video, 1920, 1080,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, over_video, QSize(1920, 1080), res);
            }));
     res.background_video_frame = nullptr;
     report("picture background at 1366x768, retained", ms_per_call(40, [&] {
-               seventhslide::render::render_scene_presentation_into(target, still, 1366, 768,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, still, QSize(1366, 768), res);
            }));
     std::printf("  retained rasters: %zu, %.1f MB (1080p + 1366x768 shapes)\n", rasters.size(),
                 static_cast<double>(rasters.bytes()) / (1024.0 * 1024.0));
@@ -610,8 +512,7 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     report("first composite of a new slide (draws all)", ms_per_call(10, [&] {
                seventhslide::render::ElementRasterCache fresh;
                res.rasters = &fresh;
-               seventhslide::render::render_scene_presentation_into(target, still, 1920, 1080,
-                                                                    QColor(Qt::black), res);
+               composite_into(target, still, QSize(1920, 1080), res);
            }));
     res.rasters = nullptr;
 }
@@ -632,7 +533,7 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     REQUIRE(test_pattern(1280, 720).save(QString::fromStdString((root.path / "images" / "bg.png").string())));
     REQUIRE(test_pattern(1600, 1067).save(QString::fromStdString((root.path / "images" / "photo.png").string())));
 
-    auto video = rich_frame(measurer);
+    auto video = seventhslide::test::full_slide(measurer);
     video.background.type = seventhslide::layout::BackgroundType::Video;
     video.background.video = "/static/videos/motion.mp4";
     // Two video frames taken in turn, so every frame is a new picture.
@@ -1463,15 +1364,9 @@ TEST_CASE("bench: freeform geometry edits", "[.bench]")
                            .isEmpty());
            }));
     report("drag release (begin + setGeometries + end)", ms_per_call(100, [&] {
-               QVariantMap g;
-               g.insert(QStringLiteral("id"), id);
-               g.insert(QStringLiteral("x"), 100.0 + (++n % 9));
-               g.insert(QStringLiteral("y"), 120.0);
-               g.insert(QStringLiteral("w"), 600.0);
-               g.insert(QStringLiteral("h"), 200.0);
-               g.insert(QStringLiteral("rotation"), 0.0);
                edit->beginGesture();
-               REQUIRE(edit->setGeometries({g}).isEmpty());
+               REQUIRE(edit->setGeometries(seventhslide::test::geometry(id, 100 + (++n % 9), 120, 600, 200))
+                           .isEmpty());
                edit->endGesture();
            }));
     report("align left (for scale)", ms_per_call(100, [&] {
@@ -1840,12 +1735,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
         return res;
     };
 
-    std::vector<QImage> pictures;
-    for (int i = 0; i < 8; ++i) {
-        QImage picture(1280, 720, QImage::Format_ARGB32_Premultiplied);
-        picture.fill(QColor::fromHsv(i * 40, 160, 200));
-        pictures.push_back(picture);
-    }
+    const auto pictures = seventhslide::test::colored_pictures(QSize(1280, 720));
     std::printf("\neffects per frame, a 1280x720 video object\n");
     for (const QSize size : sizes) {
         for (const auto& [name, effects] : looks) {
@@ -1876,9 +1766,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
             std::size_t next = 0;
             const auto draw = [&] {
                 sources[key].image = pictures[++next % pictures.size()];
-                seventhslide::render::render_scene_presentation_into(
-                    target, seventhslide::render::ScenePresentation::still(frame), size.width(),
-                    size.height(), QColor(Qt::black), res);
+                composite_into(target, seventhslide::render::ScenePresentation::still(frame), size, res);
             };
             draw();
             char label[64];
@@ -1949,9 +1837,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
             seventhslide::render::SceneFadeLayers scratch;
             QImage target;
             for (int i = 0; i < 3; ++i) {
-                seventhslide::render::render_scene_presentation_into(
-                    target, seventhslide::render::ScenePresentation::still(from), size.width(),
-                    size.height(), QColor(Qt::black), res);
+                composite_into(target, seventhslide::render::ScenePresentation::still(from), size, res);
             }
             int step = 0;
             const double ms = ms_per_call(30, [&] {
@@ -1962,8 +1848,7 @@ TEST_CASE("bench: effects per frame", "[.bench]")
                 pres.content_progress = ++step / 31.0;
                 pres.elapsed_ms = 500.0 * pres.content_progress;
                 pres.fade_layers = &scratch;
-                seventhslide::render::render_scene_presentation_into(
-                    target, pres, size.width(), size.height(), QColor(Qt::black), res);
+                composite_into(target, pres, size, res);
             });
             char label[64];
             std::snprintf(label, sizeof label, "%dx%d, %s", size.width(), size.height(), name);
@@ -1979,17 +1864,11 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
 {
     // The cost of a moving picture without a real video: a 1080p background video
     // behind lyrics on two outputs, each with its card, a new picture every
-    // frame. Composited on the window's thread and waited for (as every
-    // destination did before the presenter had a worker), then asked of the
-    // workers (as windows and cards do now).
+    // frame. Composited on the window's thread and waited for, then asked of
+    // the workers, as windows and cards do.
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir root;
-    std::vector<QImage> frames;
-    for (int i = 0; i < 8; ++i) {
-        QImage frame(1920, 1080, QImage::Format_RGB32);
-        frame.fill(QColor::fromHsv(i * 40, 160, 200));
-        frames.push_back(frame);
-    }
+    const auto frames = seventhslide::test::colored_pictures(QSize(1920, 1080), QImage::Format_RGB32);
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     Session session(measurer);
@@ -2243,7 +2122,7 @@ seventhslide::scene::SceneFrame transition_slide(seventhslide::layout::ITextMeas
 {
     namespace sc = seventhslide::scene;
     using seventhslide::model::TransitionType;
-    sc::SceneFrame frame = rich_frame(measurer);
+    sc::SceneFrame frame = seventhslide::test::full_slide(measurer);
     const std::string n = std::to_string(tag);
     frame.objects.clear();
     frame.text->lines.front().runs =
@@ -2260,7 +2139,7 @@ seventhslide::scene::SceneFrame transition_slide(seventhslide::layout::ITextMeas
         frame.image->area = {true, 160, 180, 1600, 720};
     }
     if (objects) {
-        auto base = rich_frame(measurer).objects;
+        auto base = seventhslide::test::full_slide(measurer).objects;
         for (auto& obj : base) {
             obj.id = obj.object->type == seventhslide::canvas::ObjectType::Shape ? "star"
                      : obj.object->type == seventhslide::canvas::ObjectType::Image ? "photo"
@@ -2394,14 +2273,13 @@ TEST_CASE("bench: transition frames", "[.bench]")
         bool picture;
         bool objects;
         bool background;
-        int width = 1920;
-        int height = 1080;
+        QSize size{1920, 1080};
     };
     // A window at 1366x768 leaves the canvas on part pixels.
     const Scenario scenarios[] = {{"picture", true, false, false},
                                   {"objects", false, true, false},
                                   {"background", false, false, true},
-                                  {"background 1366", false, false, true, 1366, 768}};
+                                  {"background 1366", false, false, true, QSize(1366, 768)}};
     const std::pair<TransitionType, const char*> types[] = {
         {TransitionType::Fade, "fade"},   {TransitionType::FadeThroughBlack, "through black"},
         {TransitionType::Push, "push"},   {TransitionType::Cover, "cover"},
@@ -2431,8 +2309,7 @@ TEST_CASE("bench: transition frames", "[.bench]")
             // The outgoing slide as it stood: its rasters warm.
             const auto still = seventhslide::render::ScenePresentation::still(from);
             for (int i = 0; i < 3; ++i) {
-                seventhslide::render::render_scene_presentation_into(target, still, scenario.width, scenario.height,
-                                                                     QColor(Qt::black), res);
+                composite_into(target, still, scenario.size, res);
             }
             const auto warm = rasters.size();
             const auto misses_before = rasters.misses();
@@ -2453,15 +2330,13 @@ TEST_CASE("bench: transition frames", "[.bench]")
                     pres.background_type = type;
                 }
                 ++frame;
-                seventhslide::render::render_scene_presentation_into(target, pres, scenario.width, scenario.height,
-                                                                     QColor(Qt::black), res);
+                composite_into(target, pres, scenario.size, res);
             });
             const auto misses = rasters.misses() - misses_before;
             const double mb = static_cast<double>(rasters.bytes()) / (1024.0 * 1024.0);
             // A cut back: how many of the outgoing slide's rasters are still there.
             const auto before_back = rasters.misses();
-            seventhslide::render::render_scene_presentation_into(target, still, scenario.width, scenario.height,
-                                                                 QColor(Qt::black), res);
+            composite_into(target, still, scenario.size, res);
             const auto redrawn = rasters.misses() - before_back;
             char label[64];
             std::snprintf(label, sizeof label, "%s, %s", scenario.name, type_name);

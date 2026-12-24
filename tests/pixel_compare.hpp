@@ -1,13 +1,15 @@
 #pragma once
 
-// Image comparisons for render tests, tolerant of anti-aliasing, and a picture
-// to compare.
+// Image comparisons for render tests, tolerant of anti-aliasing, and pictures
+// to paint and compare.
 
 #include <QColor>
 #include <QImage>
 #include <QRect>
+#include <QSize>
 
 #include <cmath>
+#include <vector>
 
 namespace seventhslide::test {
 
@@ -21,6 +23,19 @@ namespace seventhslide::test {
         }
     }
     return img;
+}
+
+/// Eight pictures of ``size``, each filled with a color of its own.
+[[nodiscard]] inline std::vector<QImage> colored_pictures(
+    QSize size, QImage::Format format = QImage::Format_ARGB32_Premultiplied)
+{
+    std::vector<QImage> pictures;
+    for (int i = 0; i < 8; ++i) {
+        QImage picture(size, format);
+        picture.fill(QColor::fromHsv(i * 40, 160, 200));
+        pictures.push_back(picture);
+    }
+    return pictures;
 }
 
 /// The colour in the middle of ``image``.
