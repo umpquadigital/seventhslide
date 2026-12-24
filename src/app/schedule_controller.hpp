@@ -64,10 +64,8 @@ class ScheduleController : public QObject, public IFreeformDocumentStore {
     QML_UNCREATABLE("A program's show has its schedule: show.schedule")
 
     /// What the schedule says of each entry, by its row's item id (as a
-    /// string): ``{pace, speedMs, startsAt, endsAt, speedText, timesText,
-    /// neverReached, stackGone, problem}``. ``pace`` is ``steps``, ``hold``
-    /// or ``media`` (``signage::Pace``); ``problem`` is empty, or why the
-    /// entry did not play, or stopped.
+    /// string): ``{speedText, timesText, neverReached, stackGone, problem}``.
+    /// ``problem`` is empty, or why the entry did not play, or stopped.
     Q_PROPERTY(QVariantMap entries READ entries NOTIFY entriesChanged)
     /// Run schedule is on.
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -118,6 +116,7 @@ public:
 
     /// Entry ``entry_id``'s settings: ``{itemType, pace, stackId, speedMs,
     /// startsAt, endsAt, title}``, its times as stored; empty for none.
+    /// ``pace`` is ``steps``, ``hold`` or ``media`` (``signage::Pace``).
     Q_INVOKABLE [[nodiscard]] QVariantMap entry(qint64 entry_id) const;
     /// The date it is now in the program's time zone, ``yyyy-MM-dd``.
     Q_INVOKABLE [[nodiscard]] QString today() const;
