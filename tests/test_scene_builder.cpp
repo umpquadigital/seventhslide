@@ -1016,7 +1016,8 @@ TEST_CASE("A title design shows its indicator beside its text", "[scene][indicat
     in.song.title = "A title";
 
     const auto built = build_slides(in, measurer);
-    const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}});
+    const auto frame = build_scene_frame({built.outputs.at(0), SceneMode::Song, 1920, 1080, 0,
+                                          song_extras(in.song)});
     REQUIRE_FALSE(frame.overlay.empty());
     CHECK(element_text(frame, "te_indicator") == "T1 V1");
 }
@@ -1182,7 +1183,8 @@ TEST_CASE("A stage message on a title slide is not title text", "[scene][message
         in.outputs = {oc};
         const auto built = build_slides(in, measurer);
         const auto frame = frame_with_message(
-            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, {}, &measurer}, message);
+            {built.outputs.at(0), SceneMode::Song, 1920, 1080, 0, song_extras(in.song), &measurer},
+            message);
         return Shown{box_texts(frame), frame.text && !frame.text->lines.empty()};
     };
     // The song's opening lines show there, with a message up or without.
@@ -1657,7 +1659,8 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
     CHECK(theme.video.z == 11);
     CHECK(theme.web.z == 12);
     CHECK(theme.live.z == 13);
-    const auto titles = seventhslide::theme::title_boxes(theme.elements, {});
+    const auto titles = seventhslide::theme::title_boxes(
+        seventhslide::theme::visible_elements(theme.elements.titles, 0, 1, {}));
     REQUIRE(titles.size() == 1);
     CHECK(titles.front().z == 14);
 
@@ -1681,7 +1684,8 @@ TEST_CASE("Each slot of a theme carries its element's place in the stack onto th
         const auto built = build_slides(in, measurer);
         REQUIRE(built.outputs[0].layout.groups[0].is_title);
         const auto title_slide =
-            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}});
+            build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0,
+                               song_extras(in.song)});
         const auto it = std::ranges::find_if(title_slide.overlay.boxes, [](const auto& box) {
             return seventhslide::model::plain_text_lines(box.lines).find("Hope")
                    != std::string::npos;
@@ -1801,7 +1805,7 @@ TEST_CASE("An app that does not know a box's binding paints nothing for it", "[s
     const auto el = stored.get<seventhslide::theme::Element>();
     CHECK(el.binding == seventhslide::theme::ElementBinding::Static);
     CHECK(el.object.text.empty());
-    CHECK(seventhslide::scene::build_theme_element_objects({el}, 0, 1, {}).empty());
+    CHECK(seventhslide::scene::build_theme_element_objects({el}, {}).empty());
 }
 
 TEST_CASE("An upcoming lines box in a Bible design shows the verses after the slide",

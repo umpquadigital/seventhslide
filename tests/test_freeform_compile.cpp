@@ -199,10 +199,6 @@ TEST_CASE("build_slides Freeform maps compile onto runtimes", "[freeform][compil
     REQUIRE(seventhslide::model::plain_text(built.outputs[0].compiled_slides[2].objects[0].text->lines[0])
             == "Main only — slot 3");
     REQUIRE(seventhslide::model::plain_text(built.outputs[1].compiled_slides[2].objects[0].text->lines[0]) == "LT slot 3");
-    // Freeform text lives on the object stack, never on the theme overlay -
-    // that split is what used to force every text box under every shape.
-    REQUIRE(built.outputs[0].slide_overlays[0].empty());
-    REQUIRE(built.outputs[2].slide_overlays[0].empty());
     REQUIRE(built.outputs[2].compiled_slides.empty());
 }
 

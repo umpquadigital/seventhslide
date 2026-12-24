@@ -9,7 +9,6 @@
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/layout/background_fill.hpp"
-#include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
@@ -65,12 +64,10 @@ struct SlideBuildInput {
     theme::ThemeSelection selection;
     /// Base output configs (theme libraries + category_defaults). Not mutated.
     std::vector<model::OutputConfig> outputs;
-    /// Lyrics and play order to lay out; the title labels virtual title lines
-    /// and every field fills the title-overlay tokens. Its ``theme_map`` is
-    /// where the theme chips in the play order find their picks.
+    /// Lyrics and play order to lay out; the title labels virtual title lines.
+    /// Its ``theme_map`` is where the theme chips in the play order find their
+    /// picks.
     model::Song song;
-    /// The church's CCLI licence, for the title overlays' ``{ccli-license}``.
-    std::string ccli_licence_number;
     BibleBuildInput bible;
     FreeformBuildInput freeform;
 };
@@ -108,7 +105,6 @@ struct OutputRuntime {
     /// for every slide (see ``theme_for_slide``).
     std::vector<theme::ResolvedTheme> segment_themes;
     std::vector<int> slide_style_index;
-    std::vector<layout::OverlayScene> slide_overlays;
     /// A Freeform slide's own background, by slide. A missing or empty entry
     /// paints the theme's background.
     std::vector<std::optional<layout::BackgroundFill>> slide_bg_overrides;

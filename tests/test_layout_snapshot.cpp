@@ -332,7 +332,6 @@ constexpr SongCase k_songs[] = {
 json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
 {
     auto in = song_input(c.lyrics, c.order, outs);
-    in.ccli_licence_number = "1234567";
     in.song.title = c.title;
     in.song.key = "G";
     in.song.transpose = 2;
@@ -353,8 +352,7 @@ json song_case(const SongCase& c, const std::vector<OutputConfig>& outs)
                                {"out-stage", {{"song", {{"theme", "t-big"}}}}}}}}}}})}};
 
     seventhslide::scene::SceneExtras extras;
-    extras.values =
-        seventhslide::layout::song_template_vars(in.song, in.ccli_licence_number);
+    extras.values = seventhslide::layout::song_template_vars(in.song, "1234567");
     return build_json(in, extras);
 }
 

@@ -5,6 +5,7 @@
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/devsupport/scene_dump.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using nlohmann::json;
@@ -54,6 +56,24 @@ json titled_style()
     auto box = seventhslide::test::title_text_element();
     box.object.font_size = 64;
     return seventhslide::test::style_with_titles(json::object(), {box});
+}
+
+/// The lines of title text ``rt`` shows on ``slide`` as ``song`` plays.
+std::vector<std::string> title_text(const seventhslide::build::OutputRuntime& rt,
+                                    const seventhslide::model::Song& song,
+                                    int slide = 0)
+{
+    seventhslide::scene::SceneExtras extras;
+    extras.values = seventhslide::layout::song_template_vars(song);
+    const auto frame =
+        build_scene_frame({rt, SceneMode::Song, 1920, 1080, slide, std::move(extras)});
+    std::vector<std::string> out;
+    for (const auto& box : frame.overlay.boxes) {
+        for (const auto& line : box.lines) {
+            out.push_back(seventhslide::model::plain_text(line));
+        }
+    }
+    return out;
 }
 
 /// A one-slide Freeform item per deck, each holding a ``{title}`` = "Hello" box.
@@ -148,7 +168,7 @@ TEST_CASE("SlideBuilder song path matches the song fixtures", "[session][oracle]
         REQUIRE(rt.slide_count() == oracle.at("outputs").at(0).at("slide_count").get<int>());
         const auto serialized = serialize_output_layout(
             rt.layout,
-            overlay_nonempty_flags(rt),
+            overlay_nonempty_flags(rt, seventhslide::layout::song_template_vars(in.song)),
             bg_override_present_flags(rt),
             built.player.total_lines);
 
@@ -275,15 +295,11 @@ TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
     REQUIRE(built.outputs.size() == 1);
     REQUIRE(built.outputs[0].layout.groups.size() >= 1);
     REQUIRE(built.outputs[0].layout.groups[0].is_title);
-    REQUIRE(built.outputs[0].slide_overlays.size()
-            == built.outputs[0].layout.groups.size());
-    REQUIRE_FALSE(built.outputs[0].slide_overlays[0].empty());
-    REQUIRE(built.outputs[0].slide_overlays[0].boxes.size() == 1);
-    REQUIRE(seventhslide::model::plain_text(built.outputs[0].slide_overlays[0].boxes[0].lines[0])
-            == "A Mighty Fortress");
+    REQUIRE(title_text(built.outputs[0], in.song) == std::vector<std::string>{"A Mighty Fortress"});
     // Non-title slides stay without the title overlay.
-    for (std::size_t i = 1; i < built.outputs[0].slide_overlays.size(); ++i) {
-        REQUIRE(built.outputs[0].slide_overlays[i].empty());
+    REQUIRE(built.outputs[0].slide_count() > 1);
+    for (int i = 1; i < built.outputs[0].slide_count(); ++i) {
+        REQUIRE(title_text(built.outputs[0], in.song, i).empty());
     }
 }
 
@@ -304,7 +320,7 @@ TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[s
     REQUIRE(title.is_title);
     REQUIRE(title.active_count == 0);
     REQUIRE(title.indices.size() >= 2);
-    REQUIRE(built.outputs[0].slide_overlays[0].empty());
+    REQUIRE(title_text(built.outputs[0], in.song).empty());
 
     const auto frame =
         build_scene_frame({built.outputs[0], SceneMode::Song, 1920, 1080, 0, {}, &measurer});
@@ -329,8 +345,8 @@ TEST_CASE("a theme with its title design switched off paints no title overlay", 
     REQUIRE(off.outputs.size() == 1);
     // The cue is the song's, so it stays; the design simply does not paint.
     REQUIRE(off.outputs[0].layout.groups[0].is_title);
-    for (const auto& overlay : off.outputs[0].slide_overlays) {
-        REQUIRE(overlay.empty());
+    for (int i = 0; i < off.outputs[0].slide_count(); ++i) {
+        REQUIRE(title_text(off.outputs[0], in.song, i).empty());
     }
 
     // The switch is not a delete: the same theme, switched back on, still has
@@ -340,8 +356,7 @@ TEST_CASE("a theme with its title design switched off paints no title overlay", 
     in.outputs = {oc};
     const auto on = build_slides(in, measurer);
     REQUIRE(on.outputs[0].layout.groups[0].is_title);
-    REQUIRE_FALSE(on.outputs[0].slide_overlays[0].empty());
-    REQUIRE(seventhslide::model::plain_text(on.outputs[0].slide_overlays[0].boxes[0].lines[0]) == "A Mighty Fortress");
+    REQUIRE(title_text(on.outputs[0], in.song) == std::vector<std::string>{"A Mighty Fortress"});
 }
 
 TEST_CASE("switching a title design off is one output's business", "[session][title]")
@@ -368,8 +383,8 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
         REQUIRE_FALSE(rt.layout.groups.empty());
         REQUIRE(rt.layout.groups[0].is_title);
     }
-    REQUIRE_FALSE(built.outputs[0].slide_overlays[0].empty());
-    REQUIRE(built.outputs[1].slide_overlays[0].empty());
+    REQUIRE_FALSE(title_text(built.outputs[0], in.song).empty());
+    REQUIRE(title_text(built.outputs[1], in.song).empty());
     REQUIRE(built.outputs[0].line_to_slide == built.outputs[1].line_to_slide);
 }
 
@@ -387,9 +402,6 @@ TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
     REQUIRE(built.player.all_line_labels == std::vector<std::string>{"1"});
     REQUIRE(built.outputs.size() == 1);
     REQUIRE(built.outputs[0].slide_count() == 1);
-    // Freeform art is the compiled object stack; slide_overlays stays for
-    // song / bible title overlays only.
-    REQUIRE(built.outputs[0].slide_overlays[0].empty());
     REQUIRE(seventhslide::model::plain_text(built.outputs[0].compiled_slides[0].objects[0].text->lines[0]) == "Hello");
 }
 
@@ -678,8 +690,9 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
     auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1", {oc});
     in.song.title = "Hope";
     const auto built = build_slides(in, measurer);
-    const auto frame =
-        build_scene_frame({built.outputs.front(), SceneMode::Song, 1920, 1080, 0, {}, &measurer});
+    const auto frame = build_scene_frame(
+        {built.outputs.front(), SceneMode::Song, 1920, 1080, 0,
+         {.values = seventhslide::layout::song_template_vars(in.song)}, &measurer});
     REQUIRE(frame.overlay.boxes.size() == 1);
     const auto& box = frame.overlay.boxes.front();
     CHECK(box.paragraph == title.object.paragraph);

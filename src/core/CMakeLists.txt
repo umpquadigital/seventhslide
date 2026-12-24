@@ -167,6 +167,7 @@ add_library(seventhslide_core STATIC
     freeform/tokens.cpp
 
     theme/body_fields.cpp
+    theme/conditions.cpp
     theme/element_editor.cpp
     theme/element_properties.cpp
     theme/resolved_theme.cpp

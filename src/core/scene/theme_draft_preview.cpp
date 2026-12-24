@@ -276,10 +276,10 @@ nlohmann::json text_over_background_style(nlohmann::json text_style,
 
 namespace {
 
-/// Token values the designer stage substitutes into themed text elements -
-/// the same fixture song / passage the sample body comes from, so the copyright
-/// and reference boxes preview with real-looking content. The section tokens
-/// are ``context``'s: a title slide's, a passage's or a song's.
+/// Token values a card fills themed text elements with, and tests their
+/// conditions on: the same fixture song / passage the sample body comes from,
+/// so the copyright and reference boxes preview with real-looking content. The
+/// section tokens are ``context``'s: a title slide's, a passage's or a song's.
 [[nodiscard]] std::map<std::string, std::string> sample_token_pool(theme::ElementContext context)
 {
     model::Song song;
@@ -388,14 +388,13 @@ namespace {
     // the moment you click into it. A gallery thumbnail is not being edited, so
     // it keeps the sample fill and previews the finished result.
     //
-    // The designer also previews every conditioned element as shown - the
-    // theme is being designed, not played, and there is no song to ask.
+    // Every element shows on the stage, whatever slides and values it is for,
+    // to be edited. A card has those that show for its sample. The body is on
+    // both.
     const auto append_elements = [&]() {
         if (!elements_ctx) {
             return;
         }
-        theme::ElementConditions conditions;
-        conditions.song_copyright = true;
         // A picture not chosen yet shows where it is on the stage, the one
         // place it can be picked; a card shows what will paint, which is none.
         const auto picture_stand_in =
@@ -420,21 +419,21 @@ namespace {
                                                const freeform::IndicatorLook& look) {
             return indicator_items(sections, k_sample_section, look, 0, 2);
         };
+        const auto& all = resolved.elements.at(*elements_ctx);
+        const auto sample = designer_stage ? std::map<std::string, std::string>{}
+                                           : sample_token_pool(*elements_ctx);
         auto objects = build_theme_element_objects(
-            resolved.elements.at(*elements_ctx), 0, 1,
-            designer_stage ? std::map<std::string, std::string>{}
-                           : sample_token_pool(*elements_ctx),
-            indicators, false, suppress_id, conditions,
-            picture_stand_in, upcoming);
+            designer_stage ? all : theme::visible_elements(all, 0, 1, sample), sample, indicators,
+            false, suppress_id, picture_stand_in, upcoming);
         frame.objects.insert(frame.objects.end(), std::make_move_iterator(objects.begin()),
                              std::make_move_iterator(objects.end()));
     };
 
     switch (context) {
     case DraftContext::Titles:
-        // Playback routes title boxes through the overlay because layout
-        // consults them; here there is no layout, so they paint as objects like
-        // everything else and the designer can select them the same way.
+        // Playback routes title boxes through the overlay, in place of the
+        // song's opening lines; here they paint as objects like everything
+        // else, so the designer can select them the same way.
         frame.mode = SceneMode::Empty;
         break;
     case DraftContext::Background:

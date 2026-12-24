@@ -1,9 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/devsupport/flat_style.hpp>
+#include <seventhslide/layout/overlays.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/theme/body_fields.hpp>
 #include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
+#include <seventhslide/theme/show_values.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -21,9 +24,8 @@ using seventhslide::theme::Element;
 using seventhslide::theme::ElementBinding;
 using seventhslide::theme::ElementContext;
 using seventhslide::theme::ElementSet;
-using seventhslide::theme::ElementConditions;
 using seventhslide::theme::ElementVisibility;
-using seventhslide::theme::ShowWhen;
+using seventhslide::theme::ShowConditions;
 using seventhslide::theme::SlideRule;
 using seventhslide::theme::resolve_styles;
 using seventhslide::theme::default_elements;
@@ -33,7 +35,10 @@ using seventhslide::theme::fit_elements_to_canvas;
 using seventhslide::theme::has_elements;
 using seventhslide::theme::make_element;
 using seventhslide::theme::rule_covers_slide;
+using seventhslide::theme::value_pool;
 using seventhslide::theme::visible_elements;
+using seventhslide::theme::when_song_shows_copyright;
+using seventhslide::layout::song_template_vars;
 
 namespace {
 
@@ -72,7 +77,7 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(notice->object.type == ObjectType::Text);
     REQUIRE(notice->binding == ElementBinding::Static);
     REQUIRE(notice->object.text == std::string(seventhslide::theme::k_default_copyright_template));
-    REQUIRE(notice->show_when == ShowWhen::SongCopyrightOn);
+    REQUIRE(notice->conditions == when_song_shows_copyright());
     REQUIRE(notice->object.z > lyrics->object.z);
     REQUIRE(notice == &set.song[1]);
 
@@ -99,7 +104,7 @@ TEST_CASE("default_elements is the stock design, written out", "[theme][elements
     REQUIRE(set.titles.size() == 1);
     REQUIRE(set.titles[0].object.id == "te_title_copyright");
     REQUIRE(set.titles[0].visibility.rule == SlideRule::All);
-    REQUIRE(set.titles[0].show_when == ShowWhen::SongCopyrightOn);
+    REQUIRE(set.titles[0].conditions == when_song_shows_copyright());
 
     REQUIRE(ElementSet::from_json(set.to_json()) == set);
 }
@@ -236,12 +241,12 @@ TEST_CASE("visible_elements applies the slide rule and z order", "[theme][elemen
     nlohmann::json style = nlohmann::json::object();
     style["elements"] = set.to_json();
 
-    const auto on_first = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 4);
+    const auto on_first = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 4, {});
     REQUIRE(on_first.size() == 3);
     REQUIRE(on_first.front().object.id == "te11");  // z 5 paints first
     REQUIRE(on_first.back().object.id == "te13");   // z 90 paints last
 
-    const auto later = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 2, 4);
+    const auto later = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 2, 4, {});
     REQUIRE(later.size() == 2);
 }
 
@@ -304,12 +309,14 @@ TEST_CASE("the copyright notice paints only when the song opts in", "[theme][ele
     REQUIRE(notice != nullptr);
     REQUIRE(body != nullptr);
     REQUIRE(body->binding == ElementBinding::Lyrics);
-    REQUIRE(notice->show_when == ShowWhen::SongCopyrightOn);
-    REQUIRE(body->show_when == ShowWhen::Always);
+    REQUIRE(notice->conditions == when_song_shows_copyright());
+    REQUIRE(body->conditions == ShowConditions{});
 
-    ElementConditions off;
-    ElementConditions on;
-    on.song_copyright = true;
+    seventhslide::model::Song opted_out;
+    seventhslide::model::Song opted_in;
+    opted_in.show_copyright = true;
+    const auto off = value_pool(song_template_vars(opted_out));
+    const auto on = value_pool(song_template_vars(opted_in));
 
     const auto hidden = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, off);
     const auto shown = visible_elements(ElementSet::from_json(element_model(style)).at(ElementContext::Song), 0, 1, on);
@@ -320,30 +327,14 @@ TEST_CASE("the copyright notice paints only when the song opts in", "[theme][ele
     REQUIRE(find_id(shown, "te_lyrics") != nullptr);
 }
 
-TEST_CASE("a caller that forgets the conditions hides the notice rather than showing it", "[theme][elements][show_when]")
+TEST_CASE("a caller that has no values hides the notice rather than showing it", "[theme][elements][show_when]")
 {
     nlohmann::json style = nlohmann::json::object();
     fit_elements_to_canvas(style, {1920, 1080});
-    // Default-constructed conditions grant nothing: printing a copyright for a
-    // song that opted out is the worse of the two failures.
+    // Printing a copyright for a song that opted out is the worse of the two
+    // failures.
     const auto song = ElementSet::from_json(element_model(style)).at(ElementContext::Song);
-    REQUIRE(find_id(visible_elements(song, 0, 1), "te_copyright") == nullptr);
-}
-
-TEST_CASE("show_when round-trips through the element blob", "[theme][elements][show_when]")
-{
-    Element marked = make_element(ObjectType::Text, ElementBinding::Static, "te9", {1920, 1080});
-    marked.show_when = ShowWhen::SongCopyrightOn;
-    const nlohmann::json j = marked;
-    REQUIRE(j.at("show_when") == "song_copyright");
-    REQUIRE(j.get<Element>().show_when == ShowWhen::SongCopyrightOn);
-
-    // ``Always`` is the default and stays out of the blob.
-    const Element plain =
-        make_element(ObjectType::Text, ElementBinding::Static, "te10", {1920, 1080});
-    const nlohmann::json pj = plain;
-    REQUIRE_FALSE(pj.contains("show_when"));
-    REQUIRE(pj.get<Element>().show_when == ShowWhen::Always);
+    REQUIRE(find_id(visible_elements(song, 0, 1, {}), "te_copyright") == nullptr);
 }
 
 TEST_CASE("Ignoring a blank is kept with the element, and only when on", "[theme][elements][blank]")
@@ -592,8 +583,6 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
                 [](const std::string& s) { return th::element_binding_from_string(s); });
     check_names(every(SlideRule::ExceptLast), [](SlideRule e) { return th::to_string(e); },
                 [](const std::string& s) { return th::slide_rule_from_string(s); });
-    check_names(every(ShowWhen::SongCopyrightOn), [](ShowWhen e) { return th::to_string(e); },
-                [](const std::string& s) { return th::show_when_from_string(s); });
     check_names(every(th::ChordShapes::Capo), [](th::ChordShapes e) { return th::to_string(e); },
                 [](const std::string& s) { return th::chord_shapes_from_string(s); });
     check_names(every(th::UpcomingShows::NextLines), [](th::UpcomingShows e) { return th::to_string(e); },
@@ -604,7 +593,6 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     CHECK(th::element_context_from_string("nope") == ElementContext::Song);
     CHECK(th::element_binding_from_string("nope") == ElementBinding::Static);
     CHECK(th::slide_rule_from_string("nope") == SlideRule::All);
-    CHECK(th::show_when_from_string("nope") == ShowWhen::Always);
     CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);
     CHECK(th::upcoming_shows_from_string("nope") == th::UpcomingShows::NextSlide);
     CHECK_FALSE(th::parse_theme_kind("nope").has_value());

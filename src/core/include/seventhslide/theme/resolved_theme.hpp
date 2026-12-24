@@ -157,6 +157,8 @@ struct ResolvedTheme {
     /// Fitted to the output canvas. Scene objects that are not body boxes
     /// (copyright, clocks, indicators) are painted from here.
     ElementSet elements;
+    /// The content has a text theme of its own here, not the stock design.
+    bool text_theme = false;
 };
 
 /**

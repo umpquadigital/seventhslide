@@ -602,7 +602,6 @@ build::SlideBuildInput StackRuntime::make_build_input(const StackBuildContext& c
     switch (in.kind) {
     case build::BuildKind::Song:
         in.song = song_;
-        in.ccli_licence_number = ctx.ccli_licence_number;
         break;
     case build::BuildKind::Bible:
         in.bible.chapter = bible_.chapter;

@@ -1,5 +1,7 @@
 #include "seventhslide/devsupport/scene_dump.hpp"
 
+#include "seventhslide/scene/scene_builder.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -65,12 +67,19 @@ nlohmann::json serialize_output_layout(
     };
 }
 
-std::vector<bool> overlay_nonempty_flags(const build::OutputRuntime& rt)
+std::vector<bool> overlay_nonempty_flags(const build::OutputRuntime& rt,
+                                         const std::map<std::string, std::string>& values)
 {
     const int n = std::max(rt.slide_count(), 1);
     std::vector<bool> flags(static_cast<std::size_t>(n), false);
-    for (std::size_t i = 0; i < rt.slide_overlays.size() && static_cast<int>(i) < n; ++i) {
-        flags[i] = !rt.slide_overlays[i].empty();
+    for (int i = 0; i < n; ++i) {
+        const auto frame = scene::build_scene_frame({
+            .runtime = rt,
+            .mode = scene::SceneMode::Song,
+            .slide_index = i,
+            .extras = {.values = values},
+        });
+        flags[static_cast<std::size_t>(i)] = !frame.overlay.empty();
     }
     return flags;
 }

@@ -1,7 +1,6 @@
 #pragma once
 
 // Title slides: upcoming-line reuse on a song's title slides.
-// Overlay content is built in layout/overlays.hpp; this only assigns slots.
 // Plain C++20 (no Qt).
 
 #include "seventhslide/build/song_layout.hpp"
@@ -15,19 +14,18 @@ namespace seventhslide::build {
  *
  * The song alone decides this. Every output walks one line cursor, so the
  * slide is on all of them or on none. Each output's theme then decides what it
- * paints there: its ``show_title_slides`` switches its Titles design on or off
- * (``title_overlay_for`` in slide_builder.cpp), and an output with no title design
- * shows the song's opening lines instead (``should_show_title_upcoming``).
+ * paints there: its ``show_title_slides`` switches its Titles design on or off,
+ * and one that shows no title text there may show the song's opening lines
+ * instead (``should_show_title_upcoming``).
  */
 [[nodiscard]] bool title_slide_mode_active(std::string_view verse_order) noexcept;
 
 /**
- * Show opening lyric lines dimmed on the title slide when this output has no
- * overlay of its own (follow-lines + ``title_slide_show_lines``).
+ * Whether title slides hold the song's opening lines, dimmed (follow-lines +
+ * ``title_slide_show_lines``). The frame leaves them out where it has title
+ * text to show (``scene::build_scene_frame``).
  */
-[[nodiscard]] bool should_show_title_upcoming(
-    const theme::ResolvedTheme& theme,
-    bool this_output_has_overlay) noexcept;
+[[nodiscard]] bool should_show_title_upcoming(const theme::ResolvedTheme& theme) noexcept;
 
 /**
  * Show the next lyric window on the title slide ``group_index``: its lines,
@@ -50,7 +48,6 @@ void apply_title_upcoming(LayoutResult& result);
 void apply_title_slide_layout(
     LayoutResult& result,
     const theme::ResolvedTheme& theme,
-    bool title_mode_active,
-    bool this_output_has_overlay);
+    bool title_mode_active);
 
 }  // namespace seventhslide::build

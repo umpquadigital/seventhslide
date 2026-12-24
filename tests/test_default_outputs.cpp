@@ -70,6 +70,8 @@ TEST_CASE("A default output's themes hold only what the app reads, in fonts it s
                             CAPTURE(key);
                             CHECK(read.at(context)[i].contains(key));
                         }
+                        CHECK(read.at(context)[i].value("conditions", nlohmann::json())
+                              == list[i].value("conditions", nlohmann::json()));
                     }
                 }
             }

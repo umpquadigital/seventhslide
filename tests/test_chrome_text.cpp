@@ -42,12 +42,9 @@ namespace {
             el.object.text = std::string(text);
         }
     }
-    seventhslide::theme::ElementConditions conditions;
-    conditions.song_copyright = extras.values.contains("shows-copyright")
-                                && !extras.values.at("shows-copyright").empty();
+    const auto values = seventhslide::theme::value_pool(extras.values);
     const auto objects = seventhslide::scene::build_theme_element_objects(
-        elements, 0, 1, seventhslide::theme::value_pool(extras.values), {}, false, {},
-        conditions);
+        seventhslide::theme::visible_elements(elements, 0, 1, values), values);
     for (const auto& so : objects) {
         if (so.id == element_id && so.text) {
             return seventhslide::model::plain_text_lines(so.text->lines);
@@ -290,6 +287,23 @@ TEST_CASE("The next section on a slide shown whole is after all it shows", "[sce
     CHECK(section_on_slide(play, 0) == SectionCursor{.current = 0, .next = 2});
     CHECK(section_on_slide(play, 1) == SectionCursor{.current = 2, .next = -1});
     CHECK(section_on_slide(play, 9) == SectionCursor{});
+
+    // Verse 1's first line, chords an output does not show, is kept with the
+    // title slide before it.
+    const std::vector<std::string> titled{"t1", "v1", "v2"};
+    const std::vector<int> titled_sections{0, 1, 1, 2};
+    const std::vector<int> titled_map{0, 0, 1, 2};
+    CHECK(section_on_slide({.codes = titled,
+                            .line_section = titled_sections,
+                            .line_to_slide = titled_map},
+                           0)
+          == SectionCursor{.current = 0, .next = 1});
+    // Or one before it.
+    const std::vector<std::string> opened{"i1", "t1", "v1"};
+    const std::vector<int> opened_map{0, 0, 1};
+    CHECK(section_on_slide(
+              {.codes = opened, .line_section = sections, .line_to_slide = opened_map}, 0)
+          == SectionCursor{.current = 1, .next = 2});
 }
 
 TEST_CASE("indicator_line keeps one label-styled space at the default gap", "[scene][indicator]")

@@ -4,6 +4,7 @@
 #include "seventhslide/model/theme_keys.hpp"
 #include "seventhslide/model/timer.hpp"
 #include "seventhslide/parse/bible.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/section_labels.hpp"
 #include "seventhslide/util/find.hpp"
 
@@ -136,15 +137,23 @@ SectionCursor section_at_line(const IndicatorSections& play, int line, int slide
 
 SectionCursor section_on_slide(const IndicatorSections& play, int slide_index)
 {
+    int last = -1;
+    for (std::size_t i = 0; i < play.line_to_slide.size(); ++i) {
+        if (play.line_to_slide[i] != slide_index) {
+            continue;
+        }
+        const int section = section_of_line(play.line_section, static_cast<int>(i));
+        // A line this output does not show, such as one of chords, is kept with
+        // a slide beside it. A title slide shows its title and none of those.
+        if (has_label(play.codes, section)
+            && parse::is_title_code(play.codes[static_cast<std::size_t>(section)])) {
+            return {.current = section, .next = parse::next_labelled_section(play.codes, section)};
+        }
+        last = std::max(last, section);
+    }
     SectionCursor out;
     out.current =
         section_of_line(play.line_section, first_line_on_slide(play.line_to_slide, slide_index));
-    int last = -1;
-    for (std::size_t i = 0; i < play.line_to_slide.size(); ++i) {
-        if (play.line_to_slide[i] == slide_index) {
-            last = std::max(last, section_of_line(play.line_section, static_cast<int>(i)));
-        }
-    }
     if (last >= 0) {
         out.next = parse::next_labelled_section(play.codes, last);
     }

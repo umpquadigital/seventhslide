@@ -206,7 +206,7 @@ namespace seventhslide::link {
 /// The protocol both ends speak: a hello that says another is refused, but its
 /// opening (``hello`` with ``app``, then perhaps ``update_now``) is read first
 /// and never changes.
-inline constexpr int k_protocol_version = 13;
+inline constexpr int k_protocol_version = 14;
 /// The longest SeventhSlide version a hello or ``update_now`` may say.
 inline constexpr std::size_t k_longest_version = 64;
 /// A signage machine's status (``signage_status``), as it sealed it with its
