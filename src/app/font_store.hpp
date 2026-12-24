@@ -88,6 +88,9 @@ public:
     /// Where a face of the library's is.
     [[nodiscard]] std::filesystem::path file_of(const db::LibraryFont& face) const;
 
+    /// ``faces``, their files in ``folder``, for the FontRegistry.
+    [[nodiscard]] static fonts::FontIndex index_of(const std::vector<db::LibraryFont>& faces,
+                                                   const std::filesystem::path& folder);
     /// What SeventhSlide ships, for the FontRegistry. Asks nothing of the font
     /// files, each style being in its file's name, so none is unpacked.
     [[nodiscard]] static fonts::FontIndex shipped_index();

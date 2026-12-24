@@ -9,8 +9,10 @@
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/pairing.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/signage/send.hpp>
@@ -21,6 +23,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using seventhslide::crypto::SigningKey;
 using seventhslide::signage::Send;
@@ -144,6 +147,33 @@ TEST_CASE("The library keeps the newest Send to each machine, with its edition, 
     // A machine forgotten takes its Sends with it.
     repo.forget_machine(k_machine);
     CHECK_FALSE(repo.newest_send(k_machine).has_value());
+}
+
+TEST_CASE("An edition carries what draws each font of its content, and its file", "[signage][send]")
+{
+    using seventhslide::db::LibraryFont;
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "22222222222222222222222222222222";
+    const LibraryFont face{.filename = "sans-bold.ttf", .family = "Lobby Sans", .bold = true, .variable = true};
+    const LibraryFont slanted{.filename = "sans-italic.ttf", .family = "Lobby Sans", .italic = true};
+    content.fonts = {face, slanted};
+    const auto made = [&content] {
+        return seventhslide::signage::make_edition(content, k_library, k_machine, [](const std::string&) {
+            return std::optional<seventhslide::db::MediaDigest>();
+        });
+    };
+    const auto edition = made();
+    CHECK(edition.missing == std::vector<std::string>{"fonts/sans-bold.ttf", "fonts/sans-italic.ttf"});
+    const auto read = seventhslide::signage::read_edition(
+        edition.index, [&edition](const std::string& sha256) { return edition.parts.at(sha256); });
+    CHECK(read.fonts == content.fonts);
+
+    // What the library also keeps of a face makes no other edition.
+    content.fonts.front().display_name = "Lobby Sans Bold";
+    content.fonts.front().style = "Bold";
+    content.fonts.front().added_at = 1'700'000'000'000;
+    CHECK(made().hash == edition.hash);
 }
 
 TEST_CASE("A pairing code is six digits from both keys and both nonces, a commitment holds its nonce, and a code "
