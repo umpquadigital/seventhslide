@@ -390,15 +390,10 @@ QVariantMap FreeformImportController::summary() const
         std::uint64_t loose_bytes = 0;
         int without_files = 0;
         for (const auto& row : r.rows) {
-            if (!row.stack_id.empty() && said.insert("stack:" + row.stack_id).second) {
-                const bool by_id = std::ranges::any_of(defs, [&](const auto& d) { return d.id == row.stack_id; });
-                const bool by_name = std::ranges::any_of(defs, [&](const auto& d) {
-                    return !row.stack_name.empty() && util::iequals(d.name, row.stack_name);
-                });
-                if (!by_id && !by_name) {
-                    notes.push_back(tr("The stack “%1” is not in this library: its rows play on their own stack.")
-                                        .arg(q(row.stack_name.empty() ? row.stack_id : row.stack_name)));
-                }
+            if (!row.stack_id.empty() && said.insert("stack:" + row.stack_id).second
+                && stack_here(defs, row) == nullptr) {
+                notes.push_back(tr("The stack “%1” is not in this library: its rows play on their own stack.")
+                                    .arg(q(row.stack_name.empty() ? row.stack_id : row.stack_name)));
             }
             if (row.kind == model::ContentKind::Live) {
                 const auto source = model::live_source_from_item_data(row.data);
@@ -543,6 +538,16 @@ try {
                                                    : plan->notes.join(QStringLiteral("\n")));
     }
 
+    // ``need``, or a note that ``shown`` is a file the library does not take.
+    const auto take = [&plan](Need need, const std::string& shown) {
+        if (!db::is_media_filename(need.kind, need.entry)) {
+            plan->notes.push_back(tr("“%1” is not a kind of file the library takes, so it is left out.").arg(q(shown)));
+        } else if (need.size > db::max_import_bytes(need.kind)) {
+            plan->notes.push_back(tr("“%1” is larger than the library takes, so it is left out.").arg(q(shown)));
+        } else {
+            plan->needs.push_back(std::move(need));
+        }
+    };
     // The files the items still name, and the service's own.
     for (const auto& f : m.media) {
         if (!named.contains(f.entry)) {
@@ -552,13 +557,7 @@ try {
         const std::string title = !f.title.empty() ? f.title
                                   : kind == db::MediaKind::Video ? std::string("Imported video")
                                                                  : std::string("Imported picture");
-        if (!db::is_media_filename(kind, f.entry)) {
-            plan->notes.push_back(tr("“%1” is not a kind of file the library takes, so it is left out.").arg(q(title)));
-        } else if (f.size > db::max_import_bytes(kind)) {
-            plan->notes.push_back(tr("“%1” is larger than the library takes, so it is left out.").arg(q(title)));
-        } else {
-            plan->needs.push_back({f.entry, false, kind, title, f.size});
-        }
+        take({f.entry, false, kind, title, f.size}, title);
     }
     if (plan->add_service && read_->rundown && read_->package) {
         std::set<std::string> loose;
@@ -571,15 +570,7 @@ try {
             if (e == nullptr || !loose.insert(row.file).second) {
                 continue;
             }
-            const auto leaf = fs::path(row.file).filename().string();
-            if (!db::is_media_filename(*kind, leaf)) {
-                plan->notes.push_back(
-                    tr("“%1” is not a kind of file the library takes, so it is left out.").arg(q(leaf)));
-            } else if (e->size > db::max_import_bytes(*kind)) {
-                plan->notes.push_back(tr("“%1” is larger than the library takes, so it is left out.").arg(q(leaf)));
-            } else {
-                plan->needs.push_back({row.file, true, *kind, loose_title(row.file), e->size});
-            }
+            take({row.file, true, *kind, loose_title(row.file), e->size}, fs::path(row.file).filename().string());
         }
     }
 

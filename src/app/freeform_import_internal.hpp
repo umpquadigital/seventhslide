@@ -9,9 +9,12 @@
 #include "utf8_text.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
+#include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/model/content_kind.hpp>
+#include <seventhslide/model/stack.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -19,6 +22,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +56,23 @@ namespace seventhslide::app {
     default:
         return std::nullopt;
     }
+}
+
+/// The library's stack that rundown row ``row`` names, by id, else by name;
+/// null when it names none here.
+[[nodiscard]] inline const model::StackDef* stack_here(const std::vector<model::StackDef>& stacks,
+                                                       const exchange::RundownRow& row)
+{
+    if (row.stack_id.empty()) {
+        return nullptr;
+    }
+    if (const auto* by_id = model::find_stack(stacks, row.stack_id)) {
+        return by_id;
+    }
+    const auto named = std::ranges::find_if(stacks, [&row](const model::StackDef& d) {
+        return !row.stack_name.empty() && util::iequals(d.name, row.stack_name);
+    });
+    return named != stacks.end() ? &*named : nullptr;
 }
 
 inline void remove_quietly(const std::filesystem::path& path)

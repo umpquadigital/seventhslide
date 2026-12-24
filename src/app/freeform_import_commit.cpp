@@ -514,24 +514,6 @@ private:
         }
     }
 
-    [[nodiscard]] std::string stack_here(const exchange::RundownRow& row) const
-    {
-        if (row.stack_id.empty()) {
-            return {};
-        }
-        for (const auto& d : stacks_) {
-            if (d.id == row.stack_id) {
-                return d.id;
-            }
-        }
-        for (const auto& d : stacks_) {
-            if (!row.stack_name.empty() && util::iequals(d.name, row.stack_name)) {
-                return d.id;
-            }
-        }
-        return {};
-    }
-
     [[nodiscard]] std::string library_name(const std::string& file) const
     {
         const auto it = name_of_.find(file);
@@ -585,8 +567,8 @@ private:
         case model::ContentKind::Empty:
             return std::nullopt;
         }
-        if (const auto stack = stack_here(row); !stack.empty()) {
-            data["stack_id"] = stack;
+        if (const auto* stack = stack_here(stacks_, row)) {
+            data["stack_id"] = stack->id;
         }
         return std::pair{std::move(type), std::move(data)};
     }
