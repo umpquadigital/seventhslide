@@ -123,7 +123,7 @@
     {
       "name": "windows-msvc",
       "displayName": "Windows (MSVC)",
-      "description": "Run from a Visual Studio x64 developer prompt. Without pkg-config, set SEVENTHSLIDE_MPV_ROOT and SEVENTHSLIDE_FFMPEG_ROOT (or CMAKE_PREFIX_PATH) in CMakeUserPresets.json; with vcpkg, set CMAKE_TOOLCHAIN_FILE there.",
+      "description": "Run from a Visual Studio x64 developer prompt. Without pkg-config, add mpv's and FFmpeg's folders to CMAKE_PREFIX_PATH in CMakeUserPresets.json; with vcpkg, set CMAKE_TOOLCHAIN_FILE there.",
       "inherits": "base",
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
       "architecture": {"value": "x64", "strategy": "external"},

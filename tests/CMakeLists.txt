@@ -35,13 +35,11 @@ include(Catch)
 # and to run each (0xc0000135 otherwise). Add others here.
 if(WIN32)
     set(_ss_dll_dirs "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}")
-    foreach(_ss_root IN ITEMS "${SEVENTHSLIDE_FFMPEG_ROOT}" "${SEVENTHSLIDE_MPV_ROOT}"
-                              "${OPENSSL_ROOT_DIR}")
-        if(_ss_root)
-            list(APPEND _ss_dll_dirs "${_ss_root}/bin")
-        endif()
-    endforeach()
-    foreach(_ss_lib IN ITEMS SEVENTHSLIDE_avcodec_LIBRARY SEVENTHSLIDE_mpv_LIBRARY)
+    if(OPENSSL_ROOT_DIR)
+        list(APPEND _ss_dll_dirs "${OPENSSL_ROOT_DIR}/bin")
+    endif()
+    foreach(_ss_lib IN ITEMS SEVENTHSLIDE_avcodec_LIBRARY SEVENTHSLIDE_mpv_LIBRARY
+                             SEVENTHSLIDE_MPV_DEF SEVENTHSLIDE_mpv_GNU_LIBRARY)
         if(${_ss_lib})
             get_filename_component(_ss_lib_dir "${${_ss_lib}}" DIRECTORY)
             list(APPEND _ss_dll_dirs "${_ss_lib_dir}" "${_ss_lib_dir}/../bin")

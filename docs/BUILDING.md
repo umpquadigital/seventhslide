@@ -139,9 +139,8 @@ a clean shell.
 | `SEVENTHSLIDE_NDI_VERIFY_ABI`     | `OFF`   | Build the NDI ABI check (see [NDI](#ndi)) |
 | `SEVENTHSLIDE_UPDATE_CHECK`       | `ON`    | Check GitHub for new releases. Turn off for distribution packages |
 
-If pkg-config isn't available (usually on Windows), point CMake at libmpv and
-FFmpeg with `CMAKE_PREFIX_PATH`, `SEVENTHSLIDE_MPV_ROOT` or
-`SEVENTHSLIDE_FFMPEG_ROOT`.
+If pkg-config isn't available (usually on Windows), add the folders of libmpv
+and FFmpeg to `CMAKE_PREFIX_PATH`.
 
 ### Presets
 
