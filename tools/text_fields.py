@@ -11,8 +11,6 @@ src/ui's QML outside src/ui/controls. ALLOWED lists the few
 fields, each by its file and its ``id``, that have a part of their own that
 no control has; a second field in one of those files fails, and an entry
 that matches nothing fails too. Comments are not read.
-
-    python3 tools/text_fields.py    # exit 1 and list each one found
 """
 import re
 import sys

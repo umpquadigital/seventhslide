@@ -37,8 +37,6 @@ from that are easy to write and look like the rest. This fails on any:
   These hold any word ("Stopped"); a literal with none (``"%1: %2"``) is a
   composition, not a refusal. What is inside a string (a QML snippet in a
   raw string) is not code and is not checked.
-
-    python3 tools/entry_errors.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

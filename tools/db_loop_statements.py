@@ -15,8 +15,6 @@ names those, by file and by what the call says it does (its last argument),
 and says why. The check sees only calls written in the loop: a function a loop
 calls that prepares its own statement is for the tests'
 ``statements_prepared`` counts to hold.
-
-    python3 tools/db_loop_statements.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

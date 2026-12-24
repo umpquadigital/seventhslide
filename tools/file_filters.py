@@ -10,8 +10,6 @@ src/ui's QML and JavaScript, unless ALLOWED names it for that file: the few
 formats (a ZIP export, a font, a song) that no list in C++ keeps for a
 chooser. An extension of an entry that matches nothing fails too. Comments
 are not read.
-
-    python3 tools/file_filters.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

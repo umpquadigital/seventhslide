@@ -30,8 +30,6 @@ and are not read (nor does lupdate read them: CMakeLists.txt). CI also brings
 the .ts file up to date with the code (the seventhslide_lupdate target) and
 fails on any change, which a string moved to another file or class makes.
 Comments are not read.
-
-    python3 tools/plural_forms.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

@@ -10,8 +10,6 @@ checked in, and a pattern that only a copy of it would write. This fails on
 every match, unless ALLOWED names the file for that rule, and on an ALLOWED
 entry that matches nothing. Comments are not read, nor what is inside a string
 of the C++; the views' strings and regular expressions are.
-
-    python3 tools/owned_rules.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

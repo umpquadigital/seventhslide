@@ -10,8 +10,6 @@ controller is a dependency ALLOWED below has to name. This lists every
 than its own class's, and fails on any not in ALLOWED. It knows a controller
 by that name alone: a class that is one, named otherwise, is not seen.
 
-    python3 tools/controller_deps.py    # exit 1 and list each one not allowed
-
 SessionFacade, the composition root, and main.cpp make them all, and a
 show's ShowEngine and ShowConsole make its own, so they are not checked.
 """

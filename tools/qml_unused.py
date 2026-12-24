@@ -20,8 +20,6 @@ the rest does. This fails on each of these that no other source names:
 The users are the .qml, .js, .cpp, .hpp and .mm files under src and tests,
 comments and forward declarations (``class Name;``) left out; a file does
 not use itself, nor a class its own .hpp and .cpp. CMakeLists.txt is not a user; a test is.
-
-    python3 tools/qml_unused.py    # exit 1 and list each one nothing uses
 """
 
 # The `str | None` annotations on macOS's own Python 3.9 too.

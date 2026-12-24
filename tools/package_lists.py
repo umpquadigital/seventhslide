@@ -9,8 +9,6 @@ so they cannot share a file of this repository; each copy is held to the
 others here instead. This fails when a list names a package another copy of
 it lacks, apart from what LISTS lets a copy add: what a job needs beyond
 building (git for its checkout, the packaging tools).
-
-    python3 tools/package_lists.py    # exit 1 and list each difference
 """
 from __future__ import annotations
 

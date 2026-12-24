@@ -24,8 +24,6 @@ web remote sends commands by their names on the wire (remote_protocol.hpp),
 never through the meta-object. Comments and strings are not read. A name is
 known by its spelling alone: a property ``count`` is used wherever any
 ``x.count`` is.
-
-    python3 tools/qml_api_unused.py    # exit 1 and list each one nothing uses
 """
 from __future__ import annotations
 

@@ -6,8 +6,6 @@ src/server/command_line.cpp has the word for each in its table
 section, must show each as ``seventhslide --server WORD``. This fails on any it
 leaves out, and on a ``seventhslide --server WORD`` anywhere in the doc that
 names no command.
-
-    python3 tools/server_commands.py    # exit 1 and list each one missing or unknown
 """
 import re
 import sys

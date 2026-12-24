@@ -16,8 +16,6 @@ on itself. This fails on any other ``uses:`` in .github/workflows or a
 ``permissions:`` is missing or says anything else. (A job's ``container:`` is
 not checked: the release builds in each distribution's own image of the
 release it packages for.)
-
-    python3 tools/actions_pinned.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

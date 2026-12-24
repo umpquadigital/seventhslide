@@ -10,8 +10,6 @@ types built on AppButton are found from each file's root object and each
 inline ``component X: Y``. ALLOWED lists the few buttons, each by its file and
 its ``id``, whose glyph is all there is to say; an entry that matches nothing
 fails too. Comments are not read.
-
-    python3 tools/button_hints.py    # exit 1 and list each one found
 """
 import re
 import sys

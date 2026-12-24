@@ -6,8 +6,6 @@ points at then. So each ``FetchContent_Declare`` names a file and its SHA-256
 (``URL https://...`` with ``URL_HASH SHA256=<64 hex>``), and no git
 repository, which CMake would fetch instead: a commit is fetched as its
 archive. This fails on any other.
-
-    python3 tools/fetch_pinned.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 

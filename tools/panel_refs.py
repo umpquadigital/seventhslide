@@ -14,8 +14,6 @@ checked against that type and the QML types it is built on.
 
 A file has what the QML type at its root declares, so either property may be
 declared there, where ``dialog`` may also be ``readonly``.
-
-    python3 tools/panel_refs.py    # exit 1 when a panel uses one that does not exist
 """
 import pathlib
 import re

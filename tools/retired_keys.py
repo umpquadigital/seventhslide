@@ -5,8 +5,6 @@ SeventhSlide reads only what this build writes: no reader keeps a fallback for
 a name no build writes any more (docs/CODING.md). A test or fixture that writes
 one tests nothing, and is how a reader for it comes back. This fails on
 any of RETIRED, as a quoted string, in src/, tests/ or fixtures/.
-
-    python3 tools/retired_keys.py    # exit 1 and list each one found
 """
 import re
 import sys

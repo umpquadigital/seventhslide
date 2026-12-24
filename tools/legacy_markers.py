@@ -8,8 +8,6 @@ comment justifying code by an earlier build, an older install, a pre-release
 or what has always been, is how such a path comes back. This fails on any of
 MARKERS in src/, unless ALLOWED says why it is right there, and on an allowance
 that matches nothing.
-
-    python3 tools/legacy_markers.py    # exit 1 and list each one found
 """
 import re
 import sys
