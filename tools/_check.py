@@ -7,11 +7,15 @@ Each check imports it as ``_check``; ``python3 tools/X.py`` puts tools/ on
 from __future__ import annotations
 
 import pathlib
+import re
 from collections.abc import Iterable, Iterator
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The suffixes of C++ files.
 CPP = {".cpp", ".hpp", ".h", ".mm"}
+# A QML file's root object: its type, at its line's start (a child's is
+# indented), up to its ``{``.
+ROOT_OBJECT = re.compile(r"^([A-Z]\w*)\s*\{", re.M)
 
 
 def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
@@ -130,6 +134,15 @@ def own_text(code: str, brace: int, kept: str | None = None) -> str:
             depth -= 1
         own.append(text[i] if depth == 1 else " ")
     return "".join(own)
+
+
+def built_on(bases: Iterable[tuple[str, str]], found: set[str]) -> set[str]:
+    """``found`` and every type built on one of them, through others or not:
+    ``bases`` holds pairs of a type and the type it is built on."""
+    bases = list(bases)
+    while more := {name for name, base in bases if base in found} - found:
+        found = found | more
+    return found
 
 
 def unused(script: str, entries: Iterable[str]) -> list[str]:

@@ -168,6 +168,23 @@ class OwnText(unittest.TestCase):
         self.assertEqual(own_text(blank(kept), 2, kept), '{ x: "}"; B          } ')
 
 
+class BuiltOn(unittest.TestCase):
+    def test_through_other_types(self):
+        bases = [("Card", "Dialog"), ("Dialog", "Item"), ("Prompt", "Card"), ("Row", "Item")]
+        self.assertEqual(_check.built_on(bases, {"Dialog"}), {"Dialog", "Card", "Prompt"})
+
+    def test_a_name_with_two_bases_and_a_ring(self):
+        bases = [("Tab", "Item"), ("Tab", "Button"), ("A", "B"), ("B", "A")]
+        self.assertEqual(_check.built_on(bases, {"Button"}), {"Button", "Tab"})
+
+
+class RootObject(unittest.TestCase):
+    def test_a_child_is_no_root(self):
+        root = _check.ROOT_OBJECT
+        self.assertEqual(root.search("import QtQuick\n\nItem {\n    Row {}\n}\n").group(1), "Item")
+        self.assertIsNone(root.search("T.Control {\n    Row {}\n}\n"))
+
+
 class Report(unittest.TestCase):
     def printed(self, label: str, problems: list) -> tuple:
         out = io.StringIO()

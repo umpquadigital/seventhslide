@@ -16,7 +16,7 @@ fails too. Comments are not read.
 import re
 import sys
 
-from _check import blank, own_text, problem_at, report, source_files, unused
+from _check import ROOT_OBJECT, blank, built_on, own_text, problem_at, report, source_files, unused
 
 BASE = "AppButton"
 # (file, the button's id): why its glyph says it all.
@@ -26,7 +26,6 @@ ALLOWED = {
 }
 COMPONENT = re.compile(r"\bcomponent\s+(\w+)\s*:\s*([\w.]+)\s*\{")
 OBJECT = re.compile(r"(?<![\w.])([A-Z]\w*)\s*\{")
-ROOT = re.compile(r"^\s*([A-Z]\w*)\s*\{", re.M)
 SETS = re.compile(r"(?<![\w.])(icon|iconSource|label|hint)\s*:")
 ID = re.compile(r"\bid\s*:\s*(\w+)")
 
@@ -34,33 +33,22 @@ ID = re.compile(r"\bid\s*:\s*(\w+)")
 def main() -> int:
     texts = dict(source_files(["src/ui"], {".qml"}))
     files = {rel: blank(text) for rel, text in texts.items()}
-    # A file's type is its file name; it is a button when its root object is.
-    roots = {}
+    # Each type, named as its file or an inline component, and the type it is built on.
+    bases, root_at = [], {}
     for rel, code in files.items():
-        m = ROOT.search(code)
+        m = ROOT_OBJECT.search(code)
         if m:
-            roots[rel] = (rel.rsplit("/", 1)[-1][:-4], m.group(1), m.start(1))
-    buttons = {BASE}
-    grew = True
-    while grew:
-        grew = False
-        for name, base, _ in roots.values():
-            if base in buttons and name not in buttons:
-                buttons.add(name)
-                grew = True
-        for code in files.values():
-            for m in COMPONENT.finditer(code):
-                if m.group(2).split(".")[-1] in buttons and m.group(1) not in buttons:
-                    buttons.add(m.group(1))
-                    grew = True
+            bases.append((rel.rsplit("/", 1)[-1][:-4], m.group(1)))
+            root_at[rel] = m.start(1)
+        bases += [(c.group(1), c.group(2).split(".")[-1]) for c in COMPONENT.finditer(code)]
+    buttons = built_on(bases, {BASE})
 
     problems = []
     used = set()
     for rel, code in files.items():
-        root_at = roots[rel][2] if rel in roots else -1
         definitions = {m.start(2) for m in COMPONENT.finditer(code)}
         for m in OBJECT.finditer(code):
-            if m.group(1) not in buttons or m.start(1) == root_at:
+            if m.group(1) not in buttons or m.start(1) == root_at.get(rel):
                 continue
             # ``component X: AppButton {`` defines a type; its uses are checked.
             if m.start(1) in definitions:
