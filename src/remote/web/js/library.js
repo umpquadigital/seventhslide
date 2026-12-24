@@ -10,10 +10,7 @@ import {
 import { state } from './state.js';
 import { api, send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
-import {
-  closeBibleMenu, closeBibleSuggest, ensureBibles, liveBibleSearch, renderBibleVerses,
-  syncBibleToolbar,
-} from './bible.js';
+import { ensureBibles, liveBibleSearch, renderBibleVerses, syncBibleToolbar } from './bible.js';
 
 /* Each tab, as the console's LibraryTab: its ``kind`` (the server's list, and
    what this browser tab keeps of it), what it is called, what its
@@ -100,8 +97,6 @@ function showTab(kind) {
   lib.folder = '';
   lib.crumbs = [];
   keepSessionValue('ss_lib_tab', kind);
-  closeBibleMenu();
-  closeBibleSuggest();
   renderLibTabs();
   loadLibrary(true);
 }
@@ -188,37 +183,33 @@ function listParams(offset, limit) {
 
 /* Read the list again from its start (``reset``), or its next page. */
 async function loadLibrary(reset) {
-  const gen = reset ? ++reading.gen : reading.gen;
   if (reset) {
+    reading.gen += 1;
     lib.rows = [];
     lib.total = 0;
     lib.sel = '';
-    reading.busy = false;
-    reading.failed = false;
-  }
-  syncLibToolbar();
-  syncLiveTimer();
-
-  if (lib.kind === 'bibles') {
-    try {
-      await ensureBibles(reset);
-      if (gen !== reading.gen) return;
-      syncLibToolbar();
-      if (reset) await liveBibleSearch();
-      else renderLibrary();
-    } catch (err) {
-      if (gen === reading.gen) failedToRead(err);
-    }
+  } else if (reading.busy || lib.rows.length >= lib.total) {
     return;
   }
-
-  if (!reset && (reading.busy || lib.rows.length >= lib.total)) return;
+  const { gen } = reading;
   reading.busy = true;
   reading.failed = false;
-  if (!reset) syncMore();
-  const params = listParams(lib.rows.length, PAGE_ROWS);
+  if (reset) {
+    syncLibToolbar();
+    syncLiveTimer();
+  } else {
+    syncMore();
+  }
 
   try {
+    if (lib.kind === 'bibles') {
+      await ensureBibles();
+      if (gen !== reading.gen) return;
+      syncLibToolbar();
+      await liveBibleSearch();
+      return;
+    }
+    const params = listParams(lib.rows.length, PAGE_ROWS);
     const body = await api(`/api/v1/library/${lib.kind}?${params.toString()}`);
     if (gen !== reading.gen) return;
     const rows = body.rows || [];
@@ -234,18 +225,14 @@ async function loadLibrary(reset) {
   } catch (err) {
     if (gen !== reading.gen) return;
     reading.busy = false;
+    if (err.message === 'unauthorized') return;
     if (reset) {
-      failedToRead(err);
-    } else if (!(err && err.message === 'unauthorized')) {
+      toast('Could not load library', 'error');
+    } else {
       reading.failed = true;
       syncMore();
     }
   }
-}
-
-function failedToRead(err) {
-  if (err && err.message === 'unauthorized') return;
-  toast('Could not load library', 'error');
 }
 
 /* The Live tab: its list read again while it shows and the page is seen, in
@@ -303,25 +290,21 @@ export function renderLibrary({ top = false } = {}) {
 
   if (lib.kind === 'bibles') {
     renderBibleVerses(list);
-    body.replaceChildren(list);
-    list.scrollTop = scroll;
-    if (focused) list.focus();
-    return;
+  } else {
+    // A search that finds nothing leaves the list empty, with no note.
+    const searching = (lib.queries[lib.kind] || '').trim().length > 0;
+    if (lib.folder && !searching) list.appendChild(parentRow());
+    if (!lib.rows.length && !searching) list.appendChild(emptyNote(emptyText()));
+    list.append(...lib.rows.map(entryRow));
+    // The end of what has been read: in view (or nearly), the next page.
+    const end = el('div', 'lib-more');
+    end.id = 'libMore';
+    list.appendChild(end);
   }
-
-  // A search that finds nothing leaves the list empty, with no note.
-  const searching = (lib.queries[lib.kind] || '').trim().length > 0;
-  if (lib.folder && !searching) list.appendChild(parentRow());
-  if (!lib.rows.length && !searching) list.appendChild(emptyNote(emptyText()));
-  list.append(...lib.rows.map(entryRow));
-
-  // The end of what has been read: in view (or nearly), the next page.
-  const end = el('div', 'lib-more');
-  end.id = 'libMore';
-  list.appendChild(end);
   body.replaceChildren(list);
   list.scrollTop = scroll;
   if (focused) list.focus();
+  if (lib.kind === 'bibles') return;
   reading.watcher = new IntersectionObserver((entries) => {
     if (entries.some((e) => e.isIntersecting) && !reading.failed) loadLibrary(false);
   }, { root: list, rootMargin: READ_AHEAD });
@@ -330,12 +313,7 @@ export function renderLibrary({ top = false } = {}) {
 
 /* A page read: its rows go on the end of the list. */
 function appendRows(rows) {
-  const end = $('libMore');
-  if (!end) {
-    renderLibrary();
-    return;
-  }
-  end.before(...rows.map(entryRow));
+  $('libMore').before(...rows.map(entryRow));
   syncMore();
 }
 
@@ -343,7 +321,6 @@ function appendRows(rows) {
    page is coming, and offering to try again when one did not come. */
 function syncMore() {
   const end = $('libMore');
-  if (!end || !reading.watcher) return;
   const more = lib.rows.length < lib.total;
   end.hidden = !more;
   end.textContent = '';
@@ -368,16 +345,13 @@ function syncMore() {
 
 /* A row: chosen with a tap, played (or opened) with a tap on it chosen or a
    double tap, as every list here. ``thumb`` leads it; ``sub``, when given,
-   is a second line under ``title`` (``subCls`` its own class). It is the
-   library's chosen row unless ``isChosen`` and ``choose`` say otherwise. */
-export function makeRow({
-  cls = '', thumb, title, sub, subCls, key, activate,
-  isChosen = () => lib.sel === key,
-  choose = () => {
+   is a second line under ``title`` (``subCls`` its own class). */
+export function makeRow({ cls = '', thumb, title, sub, subCls, key, activate }) {
+  const isChosen = () => lib.sel === key;
+  const choose = () => {
     lib.sel = key;
     paintSelection();
-  },
-}) {
+  };
   const row = el('div', `list-item ${cls}` + (sub ? ' lib-tall' : '') + (isChosen() ? ' marquee-selected' : ''));
   row.dataset.key = key;
   row.setAttribute('role', 'option');
@@ -519,9 +493,12 @@ function liveRow(row) {
 }
 
 function paintSelection() {
-  const list = $('libList');
-  if (!list) return;
-  paintSelected(list.querySelectorAll('.list-item[data-key]'), (row) => row.dataset.key === lib.sel);
+  paintSelected($('libList').querySelectorAll('.list-item'), (row) => row.dataset.key === lib.sel);
+}
+
+/* No row is chosen; the caller draws the list again. */
+export function clearChosen() {
+  lib.sel = '';
 }
 
 function enterFolder(folderId, name) {
