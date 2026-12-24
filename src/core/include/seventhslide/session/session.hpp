@@ -502,8 +502,6 @@ private:
     /// ``oc``'s frame from its layers, with stack and output blank / freeze applied.
     [[nodiscard]] scene::SceneFrame present(const model::OutputConfig& oc,
                                             std::vector<Layer> layers) const;
-    [[nodiscard]] bool output_is_blank(const model::OutputConfig& oc) const;
-    [[nodiscard]] bool output_is_frozen(const model::OutputConfig& oc) const;
     /// Whether every output on that ``exempt`` leaves to the global toggle
     /// has ``flag`` set; false when there is none.
     [[nodiscard]] bool global_on(bool model::OutputConfig::*exempt,

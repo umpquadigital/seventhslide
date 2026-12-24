@@ -892,28 +892,16 @@ const model::OutputConfig* Session::find_output(std::string_view output_id) cons
     return model::find_output_by_id(outputs_, output_id);
 }
 
-bool Session::output_is_blank(const model::OutputConfig& oc) const
-{
-    const auto it = output_toggles_.find(oc.id);
-    return it != output_toggles_.end() && it->second.blank;
-}
-
-bool Session::output_is_frozen(const model::OutputConfig& oc) const
-{
-    const auto it = output_toggles_.find(oc.id);
-    return it != output_toggles_.end() && it->second.frozen;
-}
-
 bool Session::output_is_blank(std::string_view output_id) const
 {
-    const auto* oc = find_output(output_id);
-    return oc != nullptr && output_is_blank(*oc);
+    const auto it = output_toggles_.find(output_id);
+    return it != output_toggles_.end() && it->second.blank;
 }
 
 bool Session::output_is_frozen(std::string_view output_id) const
 {
-    const auto* oc = find_output(output_id);
-    return oc != nullptr && output_is_frozen(*oc);
+    const auto it = output_toggles_.find(output_id);
+    return it != output_toggles_.end() && it->second.frozen;
 }
 
 const model::OutputConfig* Session::primary_output() const noexcept
@@ -967,7 +955,7 @@ bool Session::global_freeze() const
 void Session::set_global_blank(bool on)
 {
     for (const auto& oc : outputs_on()) {
-        if (!oc.exempt_from_global_blank && output_is_blank(oc) != on) {
+        if (!oc.exempt_from_global_blank && output_is_blank(oc.id) != on) {
             settle_for_blank(oc.id);
         }
     }
@@ -1099,18 +1087,18 @@ void Session::sync_output_holds()
     // An output switched off shows nothing, so holds nothing.
     std::erase_if(output_holds_, [this](const auto& hold) {
         const auto* oc = find_output(hold.first);
-        return oc == nullptr || !output_is_on(oc->id) || !output_is_frozen(*oc);
+        return oc == nullptr || !output_is_on(oc->id) || !output_is_frozen(oc->id);
     });
     const auto& on = outputs_on();
     const bool any_new = std::any_of(on.begin(), on.end(), [this](const auto& oc) {
-        return output_is_frozen(oc) && !output_holds_.contains(oc.id);
+        return output_is_frozen(oc.id) && !output_holds_.contains(oc.id);
     });
     if (!any_new) {
         return;
     }
     auto frames = stack_frames(build_context(), {});
     for (const auto& oc : on) {
-        if (output_is_frozen(oc) && !output_holds_.contains(oc.id)) {
+        if (output_is_frozen(oc.id) && !output_holds_.contains(oc.id)) {
             output_holds_.emplace(oc.id, live_layers(oc, frames));
         }
     }
@@ -1200,8 +1188,8 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
         return !model::output_enables_type(oc.disabled_content_types,
                                            scene::to_string(layer.frame.mode));
     });
-    const bool frozen = output_is_frozen(oc);
-    const bool blank = output_is_blank(oc);
+    const bool frozen = output_is_frozen(oc.id);
+    const bool blank = output_is_blank(oc.id);
     const bool blank_backgrounds = blank_backgrounds_ || oc.blank_backgrounds;
     for (std::size_t i = layers.size(); i-- > 0;) {
         auto& layer = layers[i];
@@ -1269,7 +1257,7 @@ std::vector<scene::SceneFrame> Session::compose_frames(std::string_view only_out
             continue;
         }
         const auto hold = output_holds_.find(oc.id);
-        out.push_back(present(oc, hold != output_holds_.end() && output_is_frozen(oc)
+        out.push_back(present(oc, hold != output_holds_.end() && output_is_frozen(oc.id)
                                       ? hold->second
                                       : live_layers(oc, frames)));
     }
