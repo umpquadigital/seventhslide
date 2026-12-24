@@ -19,11 +19,11 @@ not this check's, and .clang-tidy's checks are errors of their own.
 
     python3 tools/clang_tidy.py [-p build] [-j N] [file ...]
 
-clang-tidy is CLANG_TIDY, or clang-tidy-20 or clang-tidy on PATH; CI's is
-20. Files named are checked alone, otherwise every source is. The build
-folder and the files are paths from the current directory. A clang-tidy
-can take most of a gigabyte, so four files are checked at once unless -j
-says otherwise: run every source with more where memory allows.
+clang-tidy is clang-tidy-20 or clang-tidy on PATH; CI's is 20. Files named
+are checked alone, otherwise every source is. The build folder and the files
+are paths from the current directory. A clang-tidy can take most of a
+gigabyte, so four files are checked at once unless -j says otherwise: run
+every source with more where memory allows.
 """
 from __future__ import annotations
 
@@ -47,8 +47,6 @@ FINDING = re.compile(r"^(?P<path>[^\s:][^:]*):(?P<line>\d+):(?P<col>\d+): "
 
 
 def clang_tidy() -> str | None:
-    if os.environ.get("CLANG_TIDY"):
-        return os.environ["CLANG_TIDY"]
     return shutil.which("clang-tidy-20") or shutil.which("clang-tidy")
 
 
@@ -104,7 +102,7 @@ def main() -> int:
 
     exe = clang_tidy()
     if exe is None:
-        print("clang-tidy not found: install clang-tidy-20, or set CLANG_TIDY", file=sys.stderr)
+        print("clang-tidy not found: install clang-tidy-20", file=sys.stderr)
         return 2
     build = pathlib.Path(args.build).resolve()
     files = [pathlib.Path(f).resolve() for f in args.files] or sources(build)

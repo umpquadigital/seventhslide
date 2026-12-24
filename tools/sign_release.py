@@ -65,16 +65,9 @@ class Failure(Exception):
     """A step that did not work: what to tell the owner."""
 
 
-def trusted_comment(version: str) -> str:
-    """What the app expects the signature of ``version``'s checksums to say."""
-    return f"SeventhSlide {version}"
-
-
-def run(command: list[str], data: bytes | None = None, pass_fds: tuple[int, ...] = (),
-        env: dict[str, str] | None = None) -> bytes:
+def run(command: list[str], pass_fds: tuple[int, ...] = ()) -> bytes:
     try:
-        result = subprocess.run(command, input=data, capture_output=True, pass_fds=pass_fds,
-                                env=env, check=False)
+        result = subprocess.run(command, capture_output=True, pass_fds=pass_fds, check=False)
     except FileNotFoundError as error:
         raise Failure(f"{command[0]} is not installed") from error
     if result.returncode != 0:
@@ -182,7 +175,7 @@ def sign_file(key: ReleaseKey, version: str, path: pathlib.Path, gpg_key: str | 
     if not VERSION_ONLY.match(version):
         raise Failure(f"{version!r} is not a version: 1.3.0 or 1.3.0-beta.2")
     data = path.read_bytes()
-    comment = trusted_comment(version)
+    comment = f"SeventhSlide {version}"  # the words the app expects
     text = minisign_signature(key, data, comment)
     check_minisign_signature(key, data, text, comment)
     made = [path.with_name(path.name + ".sig")]

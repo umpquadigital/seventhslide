@@ -7,14 +7,12 @@ inputs:
       'true' to add Qt WebEngine: the Qt modules it is made of, the system
       libraries its pages run on and a display to draw them on. It is large,
       so only the job that tests it asks.
-    required: false
     default: 'false'
   qt-cache:
     description: >-
       'false' to download Qt rather than restore it from the Actions cache,
       which any run on the default branch can write. The release, which
       ships this Qt, asks.
-    required: false
     default: 'true'
 
 runs:

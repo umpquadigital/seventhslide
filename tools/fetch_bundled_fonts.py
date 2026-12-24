@@ -114,7 +114,7 @@ def faces_of(family):
 
 
 def check(path, family, style):
-    """Refuse a file that is not the face asked for; its version otherwise."""
+    """Refuse a file that is not the face asked for."""
     font = TTFont(path)
     name = font["name"]
     found = (name.getDebugName(1), name.getDebugName(2))
@@ -122,18 +122,16 @@ def check(path, family, style):
         raise SystemExit(f"{family} {style}: the file says it is {found}")
     if "fvar" in font:
         raise SystemExit(f"{family} {style}: a variable font, not a static one")
-    return (name.getDebugName(5) or "").split(";")[0].strip()
 
 
 def fetch(family, scratch):
-    """Fetch ``family`` into ``scratch`` and on into OUT; its version."""
+    """Fetch ``family`` into ``scratch`` and on into OUT."""
     folder = scratch / family
     folder.mkdir()
-    version = ""
     for style, url in faces_of(family).items():
         path = folder / f"{family.replace(' ', '')}-{style.replace(' ', '')}.ttf"
         path.write_bytes(get(url))
-        version = check(path, family, style)
+        check(path, family, style)
     slug = WEIGHTS.get(family, (family,))[0].lower().replace(" ", "")
     licence = get(LICENCE.format(slug=slug))
     if b"SIL OPEN FONT LICENSE" not in licence.upper():
@@ -143,7 +141,6 @@ def fetch(family, scratch):
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(folder, target)
-    return version
 
 
 def version_of(family):
@@ -170,7 +167,8 @@ def main():
         for family in args.families or every:
             if family in KEPT or ((OUT / family).exists() and not args.refresh):
                 continue
-            print(f"{family}: {fetch(family, Path(scratch))}", flush=True)
+            fetch(family, Path(scratch))
+            print(f"{family}: {version_of(family)}", flush=True)
             time.sleep(0.2)
 
     lines = ["Fetched from Google Fonts by tools/fetch_bundled_fonts.py, as served,",
