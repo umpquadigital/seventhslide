@@ -418,30 +418,14 @@ struct Stack {
     }
 };
 
-/// What ``build_scene_frames`` asks ``scene::build_scene_frame`` for ``rt``:
-/// its output's canvas from ``outputs`` (fallback: the reference canvas) and
-/// the place ``player`` is at on it.
+/// What a stack asks ``scene::build_scene_frame`` for ``rt``: its output's
+/// canvas from ``outputs`` (fallback: the reference canvas) and the place
+/// ``player`` is at on it.
 [[nodiscard]] scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
                                                      const std::vector<model::OutputConfig>& outputs,
                                                      const PlayerController& player,
                                                      const scene::SceneExtras& extras,
                                                      scene::SceneMode mode,
                                                      layout::ITextMeasurer* measurer);
-
-/**
- * The content frame of every output in ``built`` (or only the output with id
- * ``only_output_id``, when given) at the player's current slide. Blank and
- * freeze are applied by Session over these.
- * Canvas comes from matching ``outputs`` by id (fallback: the reference canvas).
- * ``mode_override`` replaces Empty when media is live.
- */
-[[nodiscard]] std::vector<scene::SceneFrame> build_scene_frames(
-    const build::SlideBuildResult& built,
-    const std::vector<model::OutputConfig>& outputs,
-    const PlayerController& player,
-    const scene::SceneExtras& extras = {},
-    std::optional<scene::SceneMode> mode_override = std::nullopt,
-    layout::ITextMeasurer* measurer = nullptr,
-    std::string_view only_output_id = {});
 
 } // namespace seventhslide::session

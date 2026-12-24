@@ -880,27 +880,4 @@ std::vector<scene::SceneObjectVideo> StackRuntime::object_videos() const
     return out;
 }
 
-std::vector<scene::SceneFrame> build_scene_frames(
-    const build::SlideBuildResult& built,
-    const std::vector<model::OutputConfig>& outputs,
-    const PlayerController& player,
-    const scene::SceneExtras& extras,
-    std::optional<scene::SceneMode> mode_override,
-    layout::ITextMeasurer* measurer,
-    std::string_view only_output_id)
-{
-    const scene::SceneMode mode = mode_override.value_or(scene::scene_mode_from_build_kind(built.kind));
-    std::vector<scene::SceneFrame> frames;
-    frames.reserve(built.outputs.size());
-
-    for (const auto& rt : built.outputs) {
-        if (!only_output_id.empty() && rt.output_id != only_output_id) {
-            continue;
-        }
-        frames.push_back(
-            scene::build_scene_frame(frame_request(rt, outputs, player, extras, mode, measurer)));
-    }
-    return frames;
-}
-
 } // namespace seventhslide::session
