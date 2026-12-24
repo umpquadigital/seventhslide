@@ -114,8 +114,9 @@ struct PeerShared {
     /// (``Reach``): a connection that computer makes offers them in its hello,
     /// as one this computer makes does. Empty for none.
     std::function<std::vector<Joining>(const crypto::PublicKey&)> joining_with;
-    /// This computer has paused syncing: nothing but the shared log moves over
-    /// any connection (``Link::set_paused``).
+    /// This computer has paused syncing: nothing but the shared log and
+    /// a signage machine's editions moves over any connection
+    /// (``Link::set_paused``).
     bool paused = false;
     /// What goes out of media to computers not on this network, over every
     /// connection: held to the upload speed cap (``Link::set_upload_cap``).
