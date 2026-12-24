@@ -652,11 +652,7 @@ TEST_CASE("Session fills the licence on a song's title slide", "[session][copyri
         REQUIRE_FALSE(frames.empty());
         std::string out;
         for (const auto& box : frames[0].overlay.boxes) {
-            for (const auto& line : box.lines) {
-                for (const auto& span : line) {
-                    out += span.text;
-                }
-            }
+            out += seventhslide::model::plain_text_lines(box.lines);
         }
         return out;
     };
@@ -741,6 +737,7 @@ TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
     auto frames = session.scene_frames();
     REQUIRE(frames.size() == 3);
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Freeform);
+    REQUIRE_FALSE(frames[0].objects.empty());
     REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "Sunday Worship");
     REQUIRE(frames[1].objects.empty());
     REQUIRE(frames[2].objects.empty());
@@ -1969,8 +1966,7 @@ private:
         seventhslide::theme::set_context_transition(style, seventhslide::theme::ElementContext::Song,
                                             {.type = seventhslide::model::TransitionType::Fade,
                                              .duration_ms = 700});
-        oc.song_themes = {ThemeEntry{"t1", "T", style}};
-        oc.category_defaults = {{"song", {{"theme", "t1"}}}};
+        seventhslide::test::use_song_theme(oc, std::move(style));
         outputs.push_back(std::move(oc));
     }
     return outputs;

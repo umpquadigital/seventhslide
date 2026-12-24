@@ -484,15 +484,11 @@ TEST_CASE("A drag splits the designer draft around the elements it moves",
     CHECK_FALSE(body_layers->over.text.has_value());
 
     // An object goes by its id, and the body stays where it is.
-    const auto has = [](const seventhslide::scene::SceneFrame& layer, std::string_view id) {
-        return std::any_of(layer.objects.begin(), layer.objects.end(),
-                           [id](const auto& so) { return so.id == id; });
-    };
     const auto indicator = split_draft_layers(frame, elements, {"te_indicator"});
     REQUIRE(indicator.has_value());
-    CHECK(has(indicator->lifted, "te_indicator"));
-    CHECK_FALSE(has(indicator->under, "te_indicator"));
-    CHECK_FALSE(has(indicator->over, "te_indicator"));
+    CHECK(th::object(indicator->lifted, "te_indicator") != nullptr);
+    CHECK(th::object(indicator->under, "te_indicator") == nullptr);
+    CHECK(th::object(indicator->over, "te_indicator") == nullptr);
     CHECK_FALSE(indicator->lifted.text.has_value());
 
     // Nothing to lift: there is no layer to move.
