@@ -76,11 +76,6 @@ std::optional<MinisignKey> MinisignKey::from_key(PublicKey key, std::string_view
     return MinisignKey(std::move(key), std::string(id));
 }
 
-std::string MinisignKey::base64() const
-{
-    return to_base64(std::string(k_key_algorithm) + id_ + key_.bytes());
-}
-
 std::optional<std::string> MinisignKey::verify(std::string_view message,
                                                std::string_view signature_file) const
 {

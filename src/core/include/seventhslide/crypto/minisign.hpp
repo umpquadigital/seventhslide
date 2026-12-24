@@ -34,11 +34,6 @@ public:
     /// ``key`` named by ``id``; nullopt for an id that is not 8 bytes.
     [[nodiscard]] static std::optional<MinisignKey> from_key(PublicKey key, std::string_view id);
 
-    [[nodiscard]] const PublicKey& key() const noexcept { return key_; }
-    [[nodiscard]] const std::string& id() const noexcept { return id_; }
-    /// The line ``from_base64`` reads.
-    [[nodiscard]] std::string base64() const;
-
     /// The trusted comment of ``signature_file`` (the text of a minisign
     /// signature file) when it is this key's prehashed signature of
     /// ``message`` and its trusted comment is signed too; nullopt for
