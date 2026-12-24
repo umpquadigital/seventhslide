@@ -125,6 +125,34 @@ TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
     REQUIRE(*children[1].id == f1);
 }
 
+namespace {
+
+/// The rows of ``browser`` as "kind:name", in order.
+[[nodiscard]] QStringList rows_of(const MediaBrowserModel* browser)
+{
+    QStringList out;
+    for (int row = 0; row < browser->rowCount(); ++row) {
+        const auto idx = browser->index(row);
+        out.push_back(browser->data(idx, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
+                      + browser->data(idx, MediaBrowserModel::NameRole).toString());
+    }
+    return out;
+}
+
+/// The thumbnail ``filename``'s row shows; empty while it has none.
+[[nodiscard]] QString thumb_of(const MediaBrowserModel* browser, const QString& filename)
+{
+    for (int row = 0; row < browser->rowCount(); ++row) {
+        const auto idx = browser->index(row);
+        if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
+            return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
+        }
+    }
+    return {};
+}
+
+}  // namespace
+
 TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-browser]")
 {
     MemoryFacade facade;
@@ -141,22 +169,10 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
 
     // Root: loose file + Pack folder (nested.png not at root).
     REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
-    int folders = 0;
-    int files = 0;
-    int parents = 0;
-    for (int i = 0; i < images->rowCount(); ++i) {
-        const auto idx = images->index(i, 0);
-        const auto kind = images->data(idx, MediaBrowserModel::KindRole).toString();
-        if (kind == QLatin1String("folder"))
-            ++folders;
-        else if (kind == QLatin1String("file"))
-            ++files;
-        else if (kind == QLatin1String("parent"))
-            ++parents;
-    }
-    REQUIRE(parents == 0);
-    REQUIRE(folders == 1);
-    REQUIRE(files == 1);
+    const auto at_root = rows_of(images);
+    REQUIRE(at_root.filter(QStringLiteral("parent:")).isEmpty());
+    REQUIRE(at_root.filter(QStringLiteral("folder:")).size() == 1);
+    REQUIRE(at_root.filter(QStringLiteral("file:")).size() == 1);
 
     facade.media()->library(MediaKindQml::Image)->setFolder(static_cast<qint64>(root_id));
     REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == static_cast<qint64>(root_id));
@@ -244,7 +260,6 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
     facade.set_media_root(root);
 
     using seventhslide::db::MediaKind;
-    using seventhslide::app::MediaBrowserModel;
     // Registered under the names they have.
     for (const auto* name : {"a.mp4", "b.mp4", "loose.mp4"}) {
         facade.media_repo()->upsert_file(MediaKind::Video, name, name);
@@ -258,24 +273,10 @@ TEST_CASE("A video folder is browsed, and added to the service", "[app][media-br
 
     auto* videos = facade.media()->browser(MediaKind::Video);
     facade.media()->library(MediaKindQml::Video)->setFolder(static_cast<qint64>(folder_id));
-    int files = 0;
-    for (int i = 0; i < videos->rowCount(); ++i) {
-        if (videos->data(videos->index(i, 0), MediaBrowserModel::KindRole).toString()
-            == QLatin1String("file")) {
-            ++files;
-        }
-    }
-    REQUIRE(files == 2);
+    REQUIRE(rows_of(videos).filter(QStringLiteral("file:")).size() == 2);
 
     facade.media()->library(MediaKindQml::Video)->setFolder(-1);
-    int loose = 0;
-    for (int i = 0; i < videos->rowCount(); ++i) {
-        if (videos->data(videos->index(i, 0), MediaBrowserModel::KindRole).toString()
-            == QLatin1String("file")) {
-            ++loose;
-        }
-    }
-    REQUIRE(loose == 1);
+    REQUIRE(rows_of(videos).filter(QStringLiteral("file:")).size() == 1);
 
     const auto renamed = facade.media()->renameMediaFile(MediaKindQml::Video,
                                                 QStringLiteral("a.mp4"),
@@ -330,17 +331,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
                                  hymns)
                 .isEmpty());
 
-    /// The browser's rows as "kind:name", in order.
-    const auto rows = [&] {
-        QStringList out;
-        auto* m = media.browser(MediaKind::Audio);
-        for (int i = 0; i < m->rowCount(); ++i) {
-            const auto ix = m->index(i, 0);
-            out.push_back(m->data(ix, MediaBrowserModel::KindRole).toString() + QLatin1Char(':')
-                          + m->data(ix, MediaBrowserModel::NameRole).toString());
-        }
-        return out;
-    };
+    const auto rows = [&] { return rows_of(media.browser(MediaKind::Audio)); };
     /// The ids of the file rows, in order.
     const auto file_ids = [&] { return media.browser(MediaKind::Audio)->entryIds(QStringLiteral("file")); };
 
@@ -542,7 +533,6 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
     MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
-    using seventhslide::app::MediaBrowserModel;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "alpha.png", "Alpha");
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "beta.png", "Beta Shot");
     const auto folder_id = facade.media_repo()->folders(MediaKind::Image).create("Pack");
@@ -552,15 +542,7 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
     auto kinds = [&](QString needle = {}) {
         if (!needle.isNull())
             facade.media()->library(MediaKindQml::Image)->setSearch(needle);
-        QStringList out;
-        auto* images = facade.media()->browser(MediaKind::Image);
-        for (int i = 0; i < images->rowCount(); ++i) {
-            const auto idx = images->index(i, 0);
-            out.push_back(images->data(idx, MediaBrowserModel::KindRole).toString()
-                          + QLatin1Char(':')
-                          + images->data(idx, MediaBrowserModel::NameRole).toString());
-        }
-        return out;
+        return rows_of(facade.media()->browser(MediaKind::Image));
     };
 
     REQUIRE(kinds(QStringLiteral(""))
@@ -631,25 +613,16 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
     facade.refresh_library();
 
     auto* browser = facade.media()->browser(MediaKind::Video);
-    const auto thumb_of = [browser](const QString& filename) {
-        for (int row = 0; row < browser->rowCount(); ++row) {
-            const auto idx = browser->index(row);
-            if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
-                return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
-            }
-        }
-        return QString();
-    };
 
     // Made in the background; the listing picks it up when it is there.
-    REQUIRE(QTest::qWaitFor([&] { return !thumb_of(QStringLiteral("real.mp4")).isEmpty(); },
+    REQUIRE(QTest::qWaitFor([&] { return !thumb_of(browser, QStringLiteral("real.mp4")).isEmpty(); },
                             30000));
-    CHECK(thumb_of(QStringLiteral("real.mp4")).startsWith(QStringLiteral("image://mediathumb/videos/")));
+    CHECK(thumb_of(browser, QStringLiteral("real.mp4")).startsWith(QStringLiteral("image://mediathumb/videos/")));
     CHECK(facade.media()->mediaThumbUrl(MediaKindQml::Video, QStringLiteral("real.mp4"))
-          == thumb_of(QStringLiteral("real.mp4")));
+          == thumb_of(browser, QStringLiteral("real.mp4")));
     // A file with no picture never gets one, so its row shows the glyph and
     // nothing asks the provider for a frame that is not there.
-    CHECK(thumb_of(QStringLiteral("junk.mp4")).isEmpty());
+    CHECK(thumb_of(browser, QStringLiteral("junk.mp4")).isEmpty());
 
     // Deleting the video takes its thumbs with it.
     const auto thumb = seventhslide::app::video_thumb_path(
@@ -676,23 +649,14 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
     facade.refresh_library();
 
     auto* browser = facade.media()->browser(MediaKind::Image);
-    const auto thumb_of = [browser](const QString& filename) {
-        for (int row = 0; row < browser->rowCount(); ++row) {
-            const auto idx = browser->index(row);
-            if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
-                return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
-            }
-        }
-        return QString();
-    };
     const auto here = QStringLiteral("here.png");
     const auto later = QStringLiteral("later.png");
 
     // Listed before its file is looked at: the picture follows the look.
-    CHECK(thumb_of(here).isEmpty());
-    REQUIRE(seventhslide::test::wait_until([&] { return !thumb_of(here).isEmpty(); }));
-    CHECK(thumb_of(here).startsWith(QStringLiteral("image://mediathumb/images/")));
-    CHECK(thumb_of(later).isEmpty());
+    CHECK(thumb_of(browser, here).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return !thumb_of(browser, here).isEmpty(); }));
+    CHECK(thumb_of(browser, here).startsWith(QStringLiteral("image://mediathumb/images/")));
+    CHECK(thumb_of(browser, later).isEmpty());
 
     // One file put there and the other taken away outside SeventhSlide: the
     // registry read again, each row keeps what it showed until they are
@@ -705,10 +669,10 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
         return !std::filesystem::exists(images / "here.png");
     }));
     facade.media()->refresh(MediaKind::Image);
-    CHECK_FALSE(thumb_of(here).isEmpty());
-    CHECK(thumb_of(later).isEmpty());
+    CHECK_FALSE(thumb_of(browser, here).isEmpty());
+    CHECK(thumb_of(browser, later).isEmpty());
     REQUIRE(seventhslide::test::wait_until(
-        [&] { return thumb_of(here).isEmpty() && !thumb_of(later).isEmpty(); }));
+        [&] { return thumb_of(browser, here).isEmpty() && !thumb_of(browser, later).isEmpty(); }));
 }
 
 TEST_CASE("Media that arrives after its rows shows in them without reopening",
@@ -722,15 +686,6 @@ TEST_CASE("Media that arrives after its rows shows in them without reopening",
     facade.media_repo()->upsert_file(MediaKind::Video, "late.mp4", "Late");
     facade.media_repo()->upsert_file(MediaKind::Image, "late.png", "Late");
     facade.refresh_library();
-    const auto thumb_of = [](MediaBrowserModel* browser, const QString& filename) {
-        for (int row = 0; row < browser->rowCount(); ++row) {
-            const auto idx = browser->index(row);
-            if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
-                return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
-            }
-        }
-        return QString();
-    };
     auto* videos = facade.media()->browser(MediaKind::Video);
     auto* images = facade.media()->browser(MediaKind::Image);
     // The warmer has looked for the video and found nothing.
