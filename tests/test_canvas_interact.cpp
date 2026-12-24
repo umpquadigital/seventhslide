@@ -30,6 +30,7 @@ using seventhslide::model::RichLine;
 using seventhslide::model::SpanAttrs;
 using seventhslide::model::TextSpan;
 using seventhslide::model::TextStyle;
+using seventhslide::model::apply_attrs_to_all;
 using seventhslide::model::apply_attrs_to_selection;
 using seventhslide::model::format_editor_object;
 using seventhslide::model::parse_editor_lines;
@@ -467,6 +468,27 @@ TEST_CASE("apply_attrs_to_selection crosses a newline", "[model][rich_text][canv
     REQUIRE(out[1][0].style.italic);
     REQUIRE(out[1][0].text == "C");
     REQUIRE_FALSE(out[1][1].style.italic);
+
+    // A line with no words between them is left as it is, and no lines at all
+    // are one empty one.
+    const std::vector<RichLine> apart{{TextSpan{"AB", {}}}, {}, {TextSpan{"CD", {}}}};
+    const TextStyle italic{.italic = true};
+    REQUIRE(apply_attrs_to_selection(apart, 0, 6, attrs)
+            == std::vector<RichLine>{{TextSpan{"AB", italic}}, {}, {TextSpan{"CD", italic}}});
+    REQUIRE(apply_attrs_to_selection({}, 0, 1, attrs) == std::vector<RichLine>{{TextSpan{}}});
+}
+
+TEST_CASE("apply_attrs_to_all styles every line, one with no words too", "[model][rich_text][canvas]")
+{
+    const TextStyle bold{.bold = true};
+    const TextStyle both{.bold = true, .italic = true};
+    const TextStyle italic{.italic = true};
+    const SpanAttrs attrs{.italic = true};
+    REQUIRE(apply_attrs_to_all({{TextSpan{"A", bold}, TextSpan{"B", {}}}, {}, {TextSpan{"", bold}}}, attrs)
+            == std::vector<RichLine>{{TextSpan{"A", both}, TextSpan{"B", italic}},
+                                     {TextSpan{"", italic}},
+                                     {TextSpan{"", both}}});
+    REQUIRE(apply_attrs_to_all({}, attrs) == std::vector<RichLine>{{TextSpan{"", italic}}});
 }
 
 TEST_CASE("parse_editor_lines applies box flags only when markup is plain", "[model][rich_text][canvas]")
@@ -476,6 +498,13 @@ TEST_CASE("parse_editor_lines applies box flags only when markup is plain", "[mo
     const auto marked = parse_editor_lines("<i>Hi</i>", true, false, false);
     REQUIRE(marked[0][0].style.italic);
     REQUIRE_FALSE(marked[0][0].style.bold);
+
+    // An empty line goes with the others.
+    const TextStyle bold{.bold = true};
+    REQUIRE(parse_editor_lines("a\n", true, false, false)
+            == std::vector<RichLine>{{TextSpan{"a", bold}}, {TextSpan{"", bold}}});
+    REQUIRE(parse_editor_lines("<b>a</b>\n", true, true, true)
+            == std::vector<RichLine>{{TextSpan{"a", bold}}, {TextSpan{}}});
 }
 
 TEST_CASE("format_editor_object keeps uniform flags off the markup", "[model][rich_text][canvas]")
@@ -531,6 +560,19 @@ TEST_CASE("style_at_offset reads the run under the caret", "[model][rich_text][c
     const std::vector<RichLine> lines{{TextSpan{"Hi", {}}, TextSpan{" there", red}}};
     REQUIRE(style_at_offset(lines, 0).color.empty());
     REQUIRE(style_at_offset(lines, 3).color == "#ff0000");
+
+    // "ab", an empty line, "c": the run of the character after the caret, at
+    // a line's end the line's last run, past the text the last of all.
+    const TextStyle blue{.color = "#0000ff"};
+    const TextStyle green{.color = "#00ff00"};
+    const std::vector<RichLine> three{{TextSpan{"a", red}, TextSpan{"b", blue}}, {}, {TextSpan{"c", green}}};
+    const std::vector<TextStyle> expected{red, blue, blue, {}, green, green, green};
+    for (std::size_t at = 0; at < expected.size(); ++at) {
+        CAPTURE(at);
+        CHECK(style_at_offset(three, at) == expected[at]);
+    }
+    CHECK(style_at_offset(three, std::string::npos) == green);
+    CHECK(style_at_offset({}, 0) == TextStyle{});
 }
 
 TEST_CASE("editor_html keeps blank lines as Qt empty paragraphs", "[layout][editor_html]")
