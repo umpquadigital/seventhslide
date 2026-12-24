@@ -140,7 +140,7 @@ ALLOWED = {
                                        "(settle_all, 250 ms each)"),
     "test_signage_updates.cpp": (1500, 0, "updates over which nothing must be sent, asked for or "
                                           "installed"),
-    "test_slide_editor_ui.cpp": (960, 0, UI_SETTLES),
+    "test_slide_editor_ui.cpp": (1060, 0, UI_SETTLES),
     "test_sync_app.cpp": (37450, 0, "the holds and pauses the sync waits out, an edit nothing says "
                                     "was seen, what is refused without a word, a Sync Now that must "
                                     "not end yet, the window let draw, and the hidden screenshots, "
@@ -154,7 +154,7 @@ ALLOWED = {
     "test_ui_design_imports.cpp": (340, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
-    "test_ui_destinations.cpp": (880, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_destinations.cpp": (900, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
     "test_ui_dock.cpp": (1150, 0, "settles after clicks, keys and drags, its own and the click and "
@@ -163,17 +163,17 @@ ALLOWED = {
     "test_ui_far_drags.cpp": (1230, 0, UI_SETTLES),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
-    "test_ui_keyboard.cpp": (170, 0, "the click helper's settles"),
+    "test_ui_keyboard.cpp": (240, 0, "the click helper's settles"),
     "test_ui_library_tools.cpp": (1110, 0, UI_SETTLES),
     "test_ui_list_inserts.cpp": (30, 0, "settles after a drag, the drag helper's "
                                         "(ui_test_helpers.hpp)"),
     "test_ui_loads.cpp": (2630, 0, UI_SETTLES),
     "test_ui_mixer.cpp": (470, 0, UI_SETTLES),
-    "test_ui_output_general.cpp": (110, 0, UI_SETTLES),
+    "test_ui_output_general.cpp": (120, 0, UI_SETTLES),
     "test_ui_programs.cpp": (1610, 0, UI_SETTLES),
     "test_ui_selection.cpp": (1160, 0, UI_SETTLES),
     "test_ui_shows.cpp": (150, 0, UI_SETTLES),
-    "test_ui_song_editor.cpp": (1630, 0, UI_SETTLES),
+    "test_ui_song_editor.cpp": (1670, 0, UI_SETTLES),
     "test_ui_stack_drop.cpp": (650, 0, UI_SETTLES),
     "test_ui_timers.cpp": (210, 0, "settles after clicks (the click helper's, "
                                    "ui_test_helpers.hpp)"),

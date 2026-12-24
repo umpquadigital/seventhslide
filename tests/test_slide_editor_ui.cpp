@@ -1511,6 +1511,73 @@ TEST_CASE("The Fields window types a token at the caret and makes a field of a s
     CHECK(w.edit()->fields()->names() == QStringList{QStringLiteral("field-1"), QStringLiteral("speaker")});
 }
 
+TEST_CASE("The Fields window's menus are worked while a box is typed into", "[ui][slide-editor][fields]")
+{
+    EditorWindow w;
+    auto* quick = w.exposed();
+    quick->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(quick));
+    w.open_freeform("Card");
+    w.add_text(QStringLiteral("Welcome"));
+    for (const char* name : {"date", "speaker"}) {
+        REQUIRE(w.edit()->fields()->add(QString::fromLatin1(name)).isEmpty());
+    }
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    QTest::qWait(50);  // the stage's edit loads the words and takes the caret
+    auto* words = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
+    REQUIRE(words != nullptr);
+    REQUIRE(words->setProperty("cursorPosition", 7));
+    REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+    seventhslide::test::laid_out(quick);
+    const auto draft = [&] { return w.state->property("textEditDraft").toString(); };
+    const auto menu_row = [&](const char* label) {
+        auto* row = seventhslide::test::visible_text_under(quick->contentItem(), QString::fromLatin1(label));
+        INFO("menu row " << label);
+        REQUIRE(row != nullptr);
+        return row;
+    };
+
+    // Verse: a token picked goes in at the caret, and the box has the keys again.
+    words->forceActiveFocus();
+    auto* verse = qobject_cast<QQuickItem*>(w.control("fieldsVerse"));
+    REQUIRE(verse != nullptr);
+    const auto verse_open = [&] { return verse->property("menuOpen").toBool(); };
+    seventhslide::test::click(quick, seventhslide::test::centre_of(verse));
+    CHECK(verse_open());
+    seventhslide::test::click(quick, seventhslide::test::centre_of(
+                                         menu_row("next-verse, hiding the line on the last verse")));
+    CHECK_FALSE(verse_open());
+    CHECK(words->hasActiveFocus());
+    CHECK(draft() == QStringLiteral("Welcome{-next-verse}"));
+    seventhslide::test::works_its_menu(quick, verse, verse_open);
+
+    // One Insert menu for all the rows: a row's own arrow closes it, another's
+    // moves it there (one above it: the menu covers those below).
+    auto* list = qobject_cast<QQuickItem*>(w.control("fieldsList"));
+    REQUIRE(list != nullptr);
+    const auto plus = [&](int row) {
+        return seventhslide::test::row_of(list, row)->findChild<QQuickItem*>(QStringLiteral("fieldInsert"));
+    };
+    const auto press_arrow = [&](int row) {
+        seventhslide::test::click(quick, seventhslide::test::point_in(plus(row), [](QSizeF size) {
+                                      return QPointF(size.width() - 4, size.height() / 2);
+                                  }));
+    };
+    const auto open_on = [&](int row) { return plus(row)->property("menuOpen").toBool(); };
+    press_arrow(1);
+    CHECK(open_on(1));
+    press_arrow(1);
+    CHECK_FALSE(open_on(1));
+    press_arrow(1);
+    press_arrow(0);
+    CHECK_FALSE(open_on(1));
+    CHECK(open_on(0));
+    seventhslide::test::click(quick, seventhslide::test::centre_of(
+                                         menu_row("Insert, hiding the line when empty")));
+    CHECK_FALSE(open_on(0));
+    CHECK(draft() == QStringLiteral("Welcome{-next-verse}{-date}"));
+}
+
 TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui][slide-editor][fields]")
 {
     EditorWindow w;
