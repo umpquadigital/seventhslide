@@ -24,13 +24,16 @@ extern "C" {
 #include "capture_devices_mac.hpp"
 #endif
 
+#include <QScopeGuard>
 #include <QtGlobal>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -142,17 +145,12 @@ public:
         return true;
     }
 
-    void let_go(const std::string& url, const std::atomic<bool>& stop)
+    /// ``stop``'s reader has closed the device it held.
+    void let_go(const std::atomic<bool>& stop)
     {
         {
             const std::lock_guard lock(mu_);
-            const auto [first, last] = holders_.equal_range(url);
-            for (auto it = first; it != last; ++it) {
-                if (it->second == &stop) {
-                    holders_.erase(it);
-                    break;
-                }
-            }
+            std::erase_if(holders_, [&stop](const auto& held) { return held.second == &stop; });
         }
         wake_.notify_all();
     }
@@ -168,34 +166,6 @@ private:
     std::condition_variable wake_;
     /// Each holder by its reader's stop flag: set, it is closing.
     std::multimap<std::string, const std::atomic<bool>*> holders_;
-};
-
-/// ``url`` held for the reader stopped by ``stop`` while this lives.
-class DeviceHold {
-public:
-    DeviceHold() = default;
-    DeviceHold(const DeviceHold&) = delete;
-    DeviceHold& operator=(const DeviceHold&) = delete;
-    ~DeviceHold()
-    {
-        if (stop_ != nullptr) {
-            DeviceHolds::instance().let_go(url_, *stop_);
-        }
-    }
-
-    bool hold(std::string url, const std::atomic<bool>& stop, int most_ms)
-    {
-        if (!DeviceHolds::instance().hold(url, stop, most_ms)) {
-            return false;
-        }
-        url_ = std::move(url);
-        stop_ = &stop;
-        return true;
-    }
-
-private:
-    std::string url_;
-    const std::atomic<bool>* stop_ = nullptr;
 };
 
 /// A picture of ``w`` by ``h`` to draw the next frame into: a spare that no
@@ -259,14 +229,9 @@ bool arrives_in_real_time(std::string_view url)
     if (colon == std::string_view::npos) {
         return false;
     }
-    const std::string scheme = util::to_lower(url.substr(0, colon));
-    for (const char* live : {"srt", "rtmp", "rtmps", "rtmpt", "rtmpe", "rtsp", "rtsps", "udp",
-                             "rtp", "tcp"}) {
-        if (scheme == live) {
-            return true;
-        }
-    }
-    return false;
+    constexpr std::array<std::string_view, 10> live{"srt",  "rtmp",  "rtmps", "rtmpt", "rtmpe",
+                                                    "rtsp", "rtsps", "udp",   "rtp",   "tcp"};
+    return std::ranges::find(live, util::to_lower(url.substr(0, colon))) != live.end();
 }
 
 StampPacer::Clock::time_point StampPacer::due(double stamp) const noexcept
@@ -497,10 +462,10 @@ std::vector<CaptureDevice> capture_devices_recent()
 }
 
 struct FfmpegLiveInput::State {
-    State(Spec spec, FrameReady on_frame, audio::StreamSource* sound)
+    State(Spec spec, FrameReady on_frame, audio::StreamSource& sound)
         : spec_(std::move(spec))
         , on_frame_(std::move(on_frame))
-        , sink_(sound != nullptr ? sound : &own_sound_)
+        , sink_(sound)
     {
     }
 
@@ -532,8 +497,7 @@ struct FfmpegLiveInput::State {
 
     Spec spec_;
     FrameReady on_frame_;
-    audio::StreamSource own_sound_;
-    audio::StreamSource* sink_ = &own_sound_;
+    audio::StreamSource& sink_;
     mutable std::mutex mu_;
     QImage frame_;
     Stats stats_;
@@ -543,22 +507,17 @@ struct FfmpegLiveInput::State {
     std::mutex wait_mu_;
     std::condition_variable wake_;
     std::mutex call_mu_;
-    /// Set as run() returns; ``done_wake_`` tells stopping.
-    bool done_ = false;
-    std::condition_variable done_wake_;
+    /// Set once run() has returned: stopping waits for it.
+    std::promise<void> done_;
 };
 
-FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource* sound)
+FfmpegLiveInput::FfmpegLiveInput(Spec spec, FrameReady on_frame, audio::StreamSource& sound)
     : state_(std::make_shared<State>(std::move(spec), std::move(on_frame), sound))
 {
     register_devices();
     thread_ = std::thread([state = state_] {
         state->run();
-        {
-            std::lock_guard lock(state->wait_mu_);
-            state->done_ = true;
-        }
-        state->done_wake_.notify_all();
+        state->done_.set_value();
     });
 }
 
@@ -572,18 +531,9 @@ FfmpegLiveInput::~FfmpegLiveInput()
         state_->stop_ = true;
     }
     state_->wake_.notify_all();
-    if (!thread_.joinable()) {
-        return;
-    }
-    bool done = false;
-    {
-        std::unique_lock lock(state_->wait_mu_);
-        const int wait_ms =
-            state_->spec_.device.empty() ? k_stop_wait_ms : k_device_stop_wait_ms;
-        done = state_->done_wake_.wait_for(lock, std::chrono::milliseconds(wait_ms),
-                                           [this] { return state_->done_; });
-    }
-    if (done) {
+    const std::chrono::milliseconds most(state_->spec_.device.empty() ? k_stop_wait_ms
+                                                                      : k_device_stop_wait_ms);
+    if (state_->done_.get_future().wait_for(most) == std::future_status::ready) {
         thread_.join();
     } else {
         // Blocked inside FFmpeg (a device that sends nothing). It holds the
@@ -591,11 +541,6 @@ FfmpegLiveInput::~FfmpegLiveInput()
         // if the device ever answers.
         thread_.detach();
     }
-}
-
-audio::StreamSource& FfmpegLiveInput::sound() noexcept
-{
-    return *state_->sink_;
 }
 
 QImage FfmpegLiveInput::frame() const
@@ -682,10 +627,11 @@ void FfmpegLiveInput::State::read_once()
     }
     // Held while read: a reader let go of that still has it open is waited
     // for, rather than the device found busy.
-    DeviceHold hold;
-    if (!hold.hold(device->url, stop_, k_retry_ms)) {
+    DeviceHolds& holds = DeviceHolds::instance();
+    if (!holds.hold(device->url, stop_, k_retry_ms)) {
         return;
     }
+    const auto let_go = qScopeGuard([&] { holds.let_go(stop_); });
     read_from(device->url, device->options);
 }
 
@@ -760,7 +706,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     std::vector<float> samples;
     std::vector<float> stereo;
     bool mono = false;
-    if (!unless_stopped([this] { sink_->reset(); })) {
+    if (!unless_stopped([this] { sink_.reset(); })) {
         return;
     }
 
@@ -774,6 +720,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     bool waited_before = false;
 
     while (!stop_) {
+        av_packet_unref(packet.get());  // the last one read
         const auto asked = StampPacer::Clock::now();
         const int read = av_read_frame(input.get(), packet.get());
         const bool waited =
@@ -788,7 +735,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         if (packet->stream_index != video_index
             && (!sound || packet->stream_index != audio_index)) {
             waited_before = waited;
-            av_packet_unref(packet.get());
             continue;
         }
         waited_before = waited && packet->pts == AV_NOPTS_VALUE;
@@ -797,7 +743,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
             const double stamp = static_cast<double>(packet->pts) * av_q2d(stream->time_base);
             const auto ahead = pacer.wait(stamp, StampPacer::Clock::now(), waited);
             if (ahead.count() > 0 && !wait(static_cast<int>(ahead.count()))) {
-                av_packet_unref(packet.get());
                 return;
             }
         }
@@ -837,7 +782,6 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         spares.push_back(std::move(replaced));
                     }
                     if (on_frame_ && !unless_stopped(on_frame_)) {
-                        av_packet_unref(packet.get());
                         return;
                     }
                 }
@@ -892,11 +836,10 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                         }
                         heard = stereo.data();
                     }
-                    (void)unless_stopped([&] { sink_->push(heard, frames, audio::k_sample_rate); });
+                    (void)unless_stopped([&] { sink_.push(heard, frames, audio::k_sample_rate); });
                 }
             }
         }
-        av_packet_unref(packet.get());
     }
 }
 

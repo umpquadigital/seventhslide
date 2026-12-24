@@ -58,10 +58,11 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
     std::atomic<int> told{0};
     // A test picture at 30 frames a second, and a 1 kHz tone at FFmpeg's
     // default level (an eighth of full scale).
+    audio::StreamSource sound;
     FfmpegLiveInput input({"lavfi",
                            "testsrc2=size=320x180:rate=30 [out0]; sine=frequency=1000:sample_rate=48000 [out1]",
                            {}},
-                          [&] { ++told; });
+                          [&] { ++told; }, sound);
     REQUIRE(wait_until([&] { return !input.frame().isNull(); }, 10000));
     CHECK(input.frame().size() == QSize(320, 180));
     CHECK(input.stats().frame_rate == Catch::Approx(30.0));
@@ -80,7 +81,7 @@ TEST_CASE("A live input's picture and sound arrive, paced to real time", "[live]
     float loudest = 0.0f;
     REQUIRE(wait_until(
         [&] {
-            input.sound().read(block.data(), audio::k_block_frames);
+            sound.read(block.data(), audio::k_block_frames);
             loudest = 0.0f;
             for (const float v : block) {
                 loudest = std::max(loudest, std::abs(v));
@@ -97,7 +98,8 @@ TEST_CASE("A live input that cannot be read says why, and stops at once", "[live
     QElapsedTimer t;
     t.start();
     {
-        FfmpegLiveInput input({"lavfi", "no_such_filter", {}}, {});
+        seventhslide::audio::StreamSource sound;
+        FfmpegLiveInput input({"lavfi", "no_such_filter", {}}, {}, sound);
         REQUIRE(wait_until([&] { return !input.problem().empty(); }, 5000));
         CHECK(input.frame().isNull());
         CHECK(input.problem().find("Cannot open it") != std::string::npos);
@@ -120,7 +122,8 @@ TEST_CASE("An input stuck inside FFmpeg is let go, and stopping it does not hang
     QElapsedTimer t;
     t.start();
     {
-        FfmpegLiveInput input({"", pipe.string(), {}}, {});
+        seventhslide::audio::StreamSource sound;
+        FfmpegLiveInput input({"", pipe.string(), {}}, {}, sound);
         QThread::msleep(300);
     }
     CHECK(t.elapsed() < 300 + FfmpegLiveInput::k_stop_wait_ms + 1000);
@@ -145,16 +148,15 @@ TEST_CASE("Capture devices are listed, none here or some", "[live][ffmpeg]")
     CHECK(std::string(seventhslide::app::capture_input_format()).size() > 0);
 }
 
-TEST_CASE("A live input's sound can go to a sound that outlives it", "[live][ffmpeg]")
+TEST_CASE("A live input's sound is still there once the input has gone", "[live][ffmpeg]")
 {
     seventhslide::test::ensure_qt_application();
-    // As a receiver's is, which a stack's strip holds across inputs.
+    // As a receiver's is, which a stack's strip holds.
     seventhslide::audio::StreamSource lasting;
     {
         FfmpegLiveInput input({"lavfi", "sine=frequency=1000:sample_rate=48000 [out1]; "
                                         "testsrc2=size=160x90:rate=30 [out0]", {}},
-                              {}, &lasting);
-        CHECK(&input.sound() == &lasting);
+                              {}, lasting);
         REQUIRE(wait_until([&] { return lasting.buffer().fill() > 0; }, 5000));
     }
     CHECK(lasting.buffer().fill() > 0);
@@ -342,7 +344,7 @@ TEST_CASE("A live input whose sound changes rate and channels keeps its pitch an
     {
         // Read through to its end (in two seconds, paced by its stamps),
         // and let go before it opens the file again.
-        FfmpegLiveInput input({"", path.string(), {}}, {}, &heard);
+        FfmpegLiveInput input({"", path.string(), {}}, {}, heard);
         REQUIRE(wait_until(
             [&] { return input.problem().find("stopped sending") != std::string::npos; }));
     }
@@ -467,7 +469,8 @@ TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]"
     spec.format = "lavfi";
     spec.device = "Test camera";
     spec.lister = FakeDevices::lister(fake);
-    FfmpegLiveInput input(std::move(spec), {});
+    seventhslide::audio::StreamSource sound;
+    FfmpegLiveInput input(std::move(spec), {}, sound);
     REQUIRE(wait_until([&] { return input.device_missing(); }, 5000));
     CHECK(input.frame().isNull());
     CHECK(input.stats().size.isEmpty());
@@ -492,7 +495,8 @@ TEST_CASE("Stopping an input still looking for its device does not wait for the 
         spec.format = "lavfi";
         spec.device = "Test camera";
         spec.lister = FakeDevices::lister(fake);
-        FfmpegLiveInput input(std::move(spec), {});
+        seventhslide::audio::StreamSource sound;
+        FfmpegLiveInput input(std::move(spec), {}, sound);
         REQUIRE(wait_until([&] {
             const std::lock_guard lock(fake->mu);
             return fake->asked_on != nullptr;

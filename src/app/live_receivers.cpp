@@ -171,7 +171,7 @@ public:
         spec.device = source.name;
         spec.lister = std::move(devices);
         spec.real_time = true;
-        input_ = std::make_unique<FfmpegLiveInput>(std::move(spec), [this] { post(); }, &sound_);
+        input_ = std::make_unique<FfmpegLiveInput>(std::move(spec), [this] { post(); }, sound_);
         recheck();
     }
 
@@ -267,7 +267,7 @@ public:
             FfmpegLiveInput::Spec{.url = source.url,
                                   .options = std::move(options),
                                   .real_time = arrives_in_real_time(source.url)},
-            [this] { post(); }, &sound_);
+            [this] { post(); }, sound_);
         recheck();
     }
 

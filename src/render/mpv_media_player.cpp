@@ -32,7 +32,8 @@
 #include <variant>
 #include <vector>
 
-// MPV_EVENT_START_FILE / END_FILE carry the playlist entry they are about.
+// The answer to loadfile and MPV_EVENT_END_FILE name the playlist entry they
+// are about.
 static_assert(MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(1, 108),
               "libmpv client API 1.108 or later is needed");
 
@@ -117,19 +118,35 @@ struct Request {
     std::vector<std::string> command;
 };
 
-[[nodiscard]] std::optional<int64_t> entry_of(const mpv_node& result)
+/// A load or seek asked for, which mpv has not started playing from yet.
+struct Restart {
+    /// The request that began it: the seek, or the load.
+    std::uint64_t request = 0;
+    /// mpv has answered it: the next PLAYBACK_RESTART is its own, not one left
+    /// over from before.
+    bool begun = false;
+    /// When it was asked for; once the core is taken up, if that was later.
+    std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
+    /// What mpv said of these once it had begun, applied when it restarts:
+    /// where it really landed, which a paused seek says only once.
+    std::optional<double> time_pos;
+    std::optional<bool> eof;
+};
+
+/// The playlist entry a command's answer names; -1 when it names none.
+[[nodiscard]] int64_t entry_of(const mpv_node* result)
 {
-    if (result.format != MPV_FORMAT_NODE_MAP || result.u.list == nullptr) {
-        return std::nullopt;
+    if (result == nullptr || result->format != MPV_FORMAT_NODE_MAP || result->u.list == nullptr) {
+        return -1;
     }
-    const mpv_node_list& map = *result.u.list;
+    const mpv_node_list& map = *result->u.list;
     for (int i = 0; i < map.num; ++i) {
         if (std::strcmp(map.keys[i], "playlist_entry_id") == 0
             && map.values[i].format == MPV_FORMAT_INT64) {
             return map.values[i].u.int64;
         }
     }
-    return std::nullopt;
+    return -1;
 }
 
 /// Renders mpv's frames on a thread of its own. Every call on the render
@@ -460,7 +477,6 @@ struct MpvMediaPlayer::Impl {
     bool loop = false;
     /// Written under ``mu``; atomic because has_media() reads it without the lock.
     std::atomic<bool> has{false};
-    std::string path;
     mutable std::mutex mu;
     State state;
     std::shared_ptr<Wakeup> wakeup = std::make_shared<Wakeup>();
@@ -470,20 +486,8 @@ struct MpvMediaPlayer::Impl {
     std::optional<Request> sent;
     std::uint64_t next_request = k_first_request;
 
-    /// A load or seek was asked for and mpv has not started playing from
-    /// there yet: the clock does not run, and the asked-for place stands.
-    bool restarting = false;
-    /// The request that began it (the seek, or the load); once mpv has
-    /// answered it, the next PLAYBACK_RESTART is its own, not one left over
-    /// from before.
-    std::uint64_t restart_request = 0;
-    bool restart_begun = false;
-    /// When it began; once the core is taken up, if that was later.
-    std::chrono::steady_clock::time_point restart_sent;
-    /// What mpv said of these once it had begun, applied when it restarts:
-    /// where it really landed, which a paused seek says only once.
-    std::optional<double> landed_time_pos;
-    std::optional<bool> landed_eof;
+    /// While it lasts the clock does not run, and the asked-for place stands.
+    std::optional<Restart> restart;
     /// Started (a play, or a restart) and the picture has not moved yet. mpv
     /// says it is no longer idle up to 0.2 s before its first frame moves
     /// (measured), and the sound must wait for the picture itself.
@@ -493,7 +497,6 @@ struct MpvMediaPlayer::Impl {
     /// this player's.
     std::uint64_t load_request = 0;
     int64_t entry = -1;
-    bool awaiting_start = false;
     /// The last load set mpv's ``start`` to a place in the file, and has not
     /// started there yet. ``start`` holds for every file mpv opens, and a
     /// looping file comes round to it, so it goes back to none once this one
@@ -513,28 +516,13 @@ struct MpvMediaPlayer::Impl {
 
     [[nodiscard]] mpv_handle* handle() const { return core ? core->mpv : nullptr; }
 
-    void expect_restart(std::uint64_t request)
-    {
-        restarting = true;
-        restart_request = request;
-        restart_begun = false;
-        restart_sent = std::chrono::steady_clock::now();
-        landed_time_pos.reset();
-        landed_eof.reset();
-    }
-
     void restarted()
     {
-        restarting = false;
-        restart_request = 0;
-        if (landed_time_pos) {
-            state.time_pos = *landed_time_pos;
+        if (restart) {
+            state.time_pos = restart->time_pos.value_or(state.time_pos);
+            state.eof = restart->eof.value_or(state.eof);
+            restart.reset();
         }
-        if (landed_eof) {
-            state.eof = *landed_eof;
-        }
-        landed_time_pos.reset();
-        landed_eof.reset();
         await_motion();
     }
 
@@ -611,20 +599,16 @@ struct MpvMediaPlayer::Impl {
     /// mpv answered request ``id``: ``error`` below 0 if it failed.
     void answered(std::uint64_t id, int error, const mpv_node* result)
     {
-        if (id == restart_request && restarting) {
+        if (restart && id == restart->request) {
             if (error < 0) {
                 restarted();  // no seek or load happens: nothing to wait for
             } else {
-                restart_begun = true;
+                restart->begun = true;
             }
         }
         if (id == load_request) {
             load_answered = true;
-            // loadfile names the playlist entry it made; failing that, the
-            // next file mpv starts is this one.
-            const auto made = result != nullptr ? entry_of(*result) : std::nullopt;
-            entry = made.value_or(-1);
-            awaiting_start = !made && error >= 0;
+            entry = entry_of(result);
             if (error < 0) {
                 has = false;
             }
@@ -643,13 +627,13 @@ struct MpvMediaPlayer::Impl {
         case k_params_w: state.params_w = int64(); break;
         case k_params_h: state.params_h = int64(); break;
         case k_time_pos:
-            if (!restarting) {
+            if (!restart) {
                 state.time_pos = real();
                 if (awaiting_motion && state.time_pos != motion_from) {
                     awaiting_motion = false;
                 }
-            } else if (restart_begun) {
-                landed_time_pos = real();
+            } else if (restart->begun) {
+                restart->time_pos = real();
             }
             break;
         case k_duration: state.duration = real(); break;
@@ -662,10 +646,10 @@ struct MpvMediaPlayer::Impl {
             }
             break;
         case k_eof:
-            if (!restarting) {
+            if (!restart) {
                 state.eof = flag();
-            } else if (restart_begun) {
-                landed_eof = flag();
+            } else if (restart->begun) {
+                restart->eof = flag();
             }
             break;
         case k_core_idle: state.idle = flag(); break;
@@ -706,7 +690,7 @@ struct MpvMediaPlayer::Impl {
             start_set = position_sec > 0.0;
             start->value = start_set ? seconds_text(position_sec) : "none";
         } else {
-            expect_restart(set("time-pos", position_sec));
+            restart = Restart{.request = set("time-pos", position_sec)};
         }
         state.time_pos = position_sec;
         state.eof = false;
@@ -779,9 +763,9 @@ struct MpvMediaPlayer::Impl {
         }
         core = std::move(made);
         mpv_set_wakeup_callback(core->mpv, &Impl::on_wakeup, wakeup.get());
-        if (restarting) {
+        if (restart) {
             // Making the core was not mpv's to answer for.
-            restart_sent = std::chrono::steady_clock::now();
+            restart->since = std::chrono::steady_clock::now();
         }
         send_next();
     }
@@ -832,19 +816,13 @@ struct MpvMediaPlayer::Impl {
                     send_next();
                 }
                 break;
-            case MPV_EVENT_START_FILE:
-                if (awaiting_start) {
-                    entry = static_cast<const mpv_event_start_file*>(ev->data)->playlist_entry_id;
-                    awaiting_start = false;
-                }
-                break;
             case MPV_EVENT_PLAYBACK_RESTART:
                 if (start_set && load_answered) {
                     // The file has started where it was asked to.
                     start_set = false;
                     (void)set("start", "none");
                 }
-                if (restarting && restart_begun) {
+                if (restart && restart->begun) {
                     restarted();
                 }
                 break;
@@ -861,7 +839,7 @@ struct MpvMediaPlayer::Impl {
                 break;
             }
         }
-        if (restarting && std::chrono::steady_clock::now() - restart_sent > k_restart_limit) {
+        if (restart && std::chrono::steady_clock::now() - restart->since > k_restart_limit) {
             restarted();
         }
     }
@@ -948,15 +926,10 @@ struct MpvMediaPlayer::Impl {
     void forget_file()
     {
         state = State{};
-        restarting = false;
-        restart_request = 0;
-        restart_begun = false;
-        landed_time_pos.reset();
-        landed_eof.reset();
+        restart.reset();
         awaiting_motion = false;
         load_request = 0;
         entry = -1;
-        awaiting_start = false;
     }
 
     void clear_media()
@@ -967,7 +940,6 @@ struct MpvMediaPlayer::Impl {
             (void)run({"stop"});
         }
         has = false;
-        path.clear();
         if (core) {
             core->frames->clear();
         }
@@ -1029,7 +1001,6 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     impl_->pump_events();
     impl_->begin_core();
     impl_->loop = loop;
-    impl_->path = path_str;
     if (impl_->core) {
         impl_->core->frames->clear();
     }
@@ -1054,8 +1025,8 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
     impl_->start_set = start_sec > 0.0;
     impl_->load_answered = false;
     (void)impl_->set("start", impl_->start_set ? seconds_text(start_sec) : "none");
-    impl_->load_request = impl_->run({"loadfile", impl_->path, "replace"});
-    impl_->expect_restart(impl_->load_request);
+    impl_->load_request = impl_->run({"loadfile", path_str, "replace"});
+    impl_->restart = Restart{.request = impl_->load_request};
     impl_->has = true;
     return true;
 }
@@ -1184,7 +1155,7 @@ bool MpvMediaPlayer::clock_running() const
     }
     impl_->pump_events();
     const auto& s = impl_->state;
-    return !s.paused && !s.idle && !impl_->restarting && !impl_->awaiting_motion;
+    return !s.paused && !s.idle && !impl_->restart && !impl_->awaiting_motion;
 }
 
 void MpvMediaPlayer::set_speed(double speed)
