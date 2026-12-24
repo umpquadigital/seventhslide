@@ -1229,6 +1229,7 @@ constexpr QmlField k_app_setting_fields[] = {
     {"ccliLicenceNumber", model::k_setting_ccli_licence},
     {"themePriority", model::k_setting_theme_priority},
     {"blankBackgrounds", model::k_setting_blank_backgrounds},
+    {"autoplayVideos", model::k_setting_autoplay_videos},
 };
 
 /// This computer's settings the dialog edits, by QML name.
@@ -1357,6 +1358,9 @@ void SessionFacade::apply_app_settings_live(bool rebuild)
             show->after_mutation(true);
         }
     }
+    // The library show's alone: a signage program's videos start by
+    // themselves, as nobody stands by to press Play.
+    library_console_->session().set_autoplay_videos(open_library_.settings().autoplay_videos);
 }
 
 void SessionFacade::refresh_library()

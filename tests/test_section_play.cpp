@@ -262,6 +262,34 @@ TEST_CASE("A video that waits to be played shows for the section's time", "[sess
     CHECK(show.on(show.lobby) == 3);
 }
 
+TEST_CASE("A section's videos start though videos sent live wait for Play", "[session][section]")
+{
+    Show show;
+    show.session.set_autoplay_videos(false);
+    auto first = picture(2);
+    seventhslide::model::set_service_item_also_play(first, {3});
+    show.open({divider(1), first, media(3, "video"), media(4, "video"), media(5, "video", {{"autoplay", false}})});
+    const auto playing = [&] {
+        return show.session.find_stack(show.main)->program.playback().is_playing;
+    };
+
+    // The one that plays with an item, then an item of its own.
+    REQUIRE(show.start(1));
+    CHECK(show.on(show.main) == 3);
+    CHECK(playing());
+    show.drive(8 * k_second);
+    CHECK(show.on(show.main) == 4);
+    CHECK(playing());
+
+    // One whose own item waits for Play waits here too.
+    auto& clip = show.players.video_of(show.session.find_stack(show.main)->program);
+    REQUIRE(clip.load("file4", false));
+    clip.end();
+    show.drive(show.now);
+    CHECK(show.on(show.main) == 5);
+    CHECK_FALSE(playing());
+}
+
 TEST_CASE("With Loop a section starts again after its last item", "[session][section]")
 {
     Show show;

@@ -3,6 +3,7 @@
 // play on a stack for a speed and a time, and played by Run schedule as a
 // signage machine would, while the library's live content plays on.
 
+#include "fixture_files.hpp"
 #include "session_facade_fixture.hpp"
 
 #include "bible_library_controller.hpp"
@@ -440,6 +441,20 @@ TEST_CASE("Run schedule plays the program as a machine would, and the library pl
     CHECK(session.occupied_stacks().empty());
     CHECK(t.said(entries[2].id).value(QStringLiteral("problem")).toString().isEmpty());
     CHECK(library.live()->current_title() == library_title);
+}
+
+TEST_CASE("A schedule's videos start though the library's wait for Play", "[app][signage][schedule][mpv]")
+{
+    ProgramOpen t;
+    seventhslide::test::copy_video("solid_3366cc_64x36_20s.mp4", t.facade.media_root() / "videos" / "lobby.mp4");
+    REQUIRE(t.facade.updateAppSettings({{QStringLiteral("autoplayVideos"), false}}).isEmpty());
+    REQUIRE(add_video(t.rundown(), QStringLiteral("lobby.mp4")));
+    ProgramOpen::settle();
+
+    REQUIRE(t.schedule()->setRunning(true).isEmpty());
+    const auto& program = t.show().session().find_stack(t.main_stack())->program;
+    REQUIRE(program.video_mode_active());
+    CHECK(QTest::qWaitFor([&] { return program.media_position_sec() > 0.1; }, 10000));
 }
 
 TEST_CASE("A schedule's entries follow the files they name as they go and come back", "[app][signage][schedule]")

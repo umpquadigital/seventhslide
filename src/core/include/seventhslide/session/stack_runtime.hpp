@@ -234,9 +234,9 @@ public:
     [[nodiscard]] bool jump_to_step(int line_index, int step);
 
     /// Whether its video or audio is meant to be playing, told to no player:
-    /// the session's call as content lands in a Preview or changes side. The
-    /// app's next sync plays or holds the player to match. Nothing without
-    /// video or audio.
+    /// the session's call as content arrives or changes side. The app's next
+    /// sync plays or holds the player to match. Nothing without video or
+    /// audio.
     void set_media_playing(bool playing);
 
     // --- Transport for the side's video or audio. False when there is none. ---

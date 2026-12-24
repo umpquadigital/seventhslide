@@ -115,7 +115,7 @@ bool SectionPlay::land(Run& run, int row, int divider_row)
     if (!item.item_id) {
         return false;
     }
-    const auto slot = session_.select_service_item(row, false, Land::Live);
+    const auto slot = session_.select_service_item(row, false, Land::Section);
     if (!slot || session_.service_item_index_on(slot->stack_id) != row) {
         return false;
     }
