@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """tools/api_docs.py: the parts of docs/API.md made from the schema.
 
     python3 -m unittest discover -s tests/tools -p "test_*.py"
@@ -94,7 +93,3 @@ class Remade(unittest.TestCase):
         made, problems = remade("nothing\n", SCHEMA)
         self.assertEqual(made, "nothing\n")
         self.assertEqual(len(problems), 3)
-
-
-if __name__ == "__main__":
-    unittest.main()

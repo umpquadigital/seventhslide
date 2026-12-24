@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """tools/test_sleeps.py: how long a fixed wait is, and the file it counts in.
 
     python3 -m unittest discover -s tests/tools -p "test_*.py"
@@ -231,7 +230,3 @@ class FixedWaits(unittest.TestCase):
             "}\n"
         )
         self.assertEqual(self.waits(**{"test_a.cpp": text})["test_a.cpp"], (0, 0))
-
-
-if __name__ == "__main__":
-    unittest.main()
