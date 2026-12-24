@@ -14,6 +14,7 @@
 #include <seventhslide/stream/stream_settings.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -33,24 +34,30 @@ using namespace std::chrono_literals;
 
 namespace {
 
-/// Stream settings for a test, on a free port: H.264 where this computer
-/// encodes it, else whatever it does. Skips the test where it cannot stream.
-[[nodiscard]] StreamSettings streamable(SrtMode mode)
+/// Settings for a stream of ``codec`` that waits on a free port. Skips the test
+/// where FFmpeg cannot send SRT.
+[[nodiscard]] StreamSettings on_free_port(VideoCodec codec)
 {
     if (!srt_supported()) {
         SKIP("this FFmpeg cannot send SRT");
     }
-    StreamSettings s;
-    s.mode = mode;
-    s.port = seventhslide::test::free_udp_port();
+    const StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = codec};
     REQUIRE(s.port > 0);
+    return s;
+}
+
+/// Stream settings for a test, on a free port: H.264 where this computer
+/// encodes it, else whatever it does. Skips the test where it cannot stream.
+[[nodiscard]] StreamSettings streamable(SrtMode mode)
+{
+    auto s = on_free_port(VideoCodec::H264);
+    s.mode = mode;
     s.host = mode == SrtMode::Caller ? "127.0.0.1" : "";
-    if (!usable_encoders(VideoCodec::H264).empty()) {
-        s.codec = VideoCodec::H264;
-    } else if (!usable_encoders(VideoCodec::H265).empty()) {
+    if (usable_encoders(VideoCodec::H264).empty()) {
+        if (usable_encoders(VideoCodec::H265).empty()) {
+            SKIP("no H.264/H.265 encoder opens here");
+        }
         s.codec = VideoCodec::H265;
-    } else {
-        SKIP("no H.264/H.265 encoder opens here");
     }
     return s;
 }
@@ -93,7 +100,8 @@ private:
     bool released_ = false;
 };
 
-/// What a receiver reads for at most: what it waits for comes in a second.
+/// The most a test waits for what comes in a second: what a receiver reads, a
+/// probe's end.
 std::chrono::milliseconds long_enough()
 {
     return std::chrono::milliseconds(seventhslide::test::scaled(10000));
@@ -233,7 +241,7 @@ TEST_CASE("Encoders are offered hardware first, and each that opens is remembere
         const auto usable = usable_encoders(codec);
         CHECK(usable == usable_encoders(codec));
         for (const auto& e : usable) {
-            CHECK(e.codec == codec);
+            CHECK(std::ranges::find(candidates, e.name) != candidates.end());
             CHECK(e.hardware == (e.name.rfind("lib", 0) != 0));
         }
     }
@@ -288,16 +296,13 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
     // columns to 896: the stream must say how much to crop. AMD's VAAPI
     // H.265 says nothing at 360 (1080p shows a green band) and too little
     // at 854.
-    if (!srt_supported()) {
-        SKIP("this FFmpeg cannot send SRT");
-    }
     int streamed = 0;
     for (const auto codec : {VideoCodec::H265, VideoCodec::H264}) {
         if (usable_encoders(codec).empty()) {
             continue;
         }
         for (const auto& [w, h] : {std::pair{854, 480}, std::pair{640, 360}}) {
-            StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = codec};
+            const auto s = on_free_port(codec);
             SrtStreamer streamer;
             std::string error;
             REQUIRE(streamer.start(s, w, h, error));
@@ -338,10 +343,8 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     const auto settings = streamable(SrtMode::Caller);
     // Given up on, and tried again, sooner than a stream is: a handshake on
     // loopback takes far less than a second.
-    SrtStreamer::Options quick;
-    quick.connect_timeout_ms = 1000;
-    quick.retry_after_ms = 200;
-    SrtStreamer streamer(quick);
+    SrtStreamer streamer(
+        SrtStreamer::Options{.retry_after_ms = 200, .connect_timeout_ms = 1000});
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     // Nobody there yet: it says so, and keeps trying.
@@ -402,9 +405,7 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
 {
     const auto settings = streamable(SrtMode::Listener);
     // Waiting again soon after the first receiver goes.
-    SrtStreamer::Options quick;
-    quick.retry_after_ms = 200;
-    SrtStreamer streamer(quick);
+    SrtStreamer streamer(SrtStreamer::Options{.retry_after_ms = 200});
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
@@ -476,9 +477,7 @@ TEST_CASE("A stream refuses settings it cannot send", "[stream]")
 
 TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
 {
-    if (!srt_supported()) {
-        SKIP("this FFmpeg cannot send SRT");
-    }
+    const auto s = on_free_port(VideoCodec::H264);
     // Every candidate refused, as on a computer where none opens: the first
     // stream to ask tries them all.
     const auto caller = std::this_thread::get_id();
@@ -495,7 +494,6 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
         ~PutBack() { set_encoder_trial_for_tests({}); }
     } put_back;
 
-    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
@@ -511,12 +509,9 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
 
 TEST_CASE("A stream stopped while its encoders are being tried stops at once", "[stream]")
 {
-    if (!srt_supported()) {
-        SKIP("this FFmpeg cannot send SRT");
-    }
+    const auto s = on_free_port(VideoCodec::H264);
     HeldEncoderTrial held;
 
-    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
@@ -534,15 +529,12 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
 // probe that a stopped stream left running holds it until the probe ends.
 TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream]")
 {
-    if (!srt_supported()) {
-        SKIP("this FFmpeg cannot send SRT");
-    }
-    const std::chrono::milliseconds limit(seventhslide::test::scaled(10000));
+    const auto s = on_free_port(VideoCodec::H264);
+    const auto limit = long_enough();
     // Any probe still queued or running ends first.
     REQUIRE(SrtStreamer::finish_encoder_probes(limit));
     HeldEncoderTrial held;
 
-    StreamSettings s{.port = seventhslide::test::free_udp_port(), .codec = VideoCodec::H264};
     SrtStreamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));

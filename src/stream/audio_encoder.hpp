@@ -5,17 +5,13 @@
 // on a packet per 1024 frames. Private to the stream module.
 // Seam: FFmpeg.
 
+#include <seventhslide/audio/ffmpeg.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
-
-extern "C" {
-struct AVCodecContext;
-struct AVFrame;
-struct AVPacket;
-}
 
 namespace seventhslide::stream {
 
@@ -28,23 +24,18 @@ public:
     /// What a stream's sound is sent at: plenty for programme sound.
     static constexpr int k_bitrate_kbps = 160;
 
-    AudioEncoder() = default;
-    ~AudioEncoder();
-    AudioEncoder(const AudioEncoder&) = delete;
-    AudioEncoder& operator=(const AudioEncoder&) = delete;
-
+    /// Once, before ``add``. One that did not open is of no more use.
     bool open(std::string& error);
-    void close();
-    [[nodiscard]] const AVCodecContext* context() const noexcept { return ctx_; }
+    [[nodiscard]] const AVCodecContext* context() const noexcept { return ctx_.get(); }
 
     /// ``count`` interleaved stereo frames, the next after the last given.
     /// False when encoding failed or ``out`` said stop.
     bool add(const float* frames, std::size_t count, const PacketSink& out);
 
 private:
-    AVCodecContext* ctx_ = nullptr;
-    AVFrame* frame_ = nullptr;
-    AVPacket* packet_ = nullptr;
+    audio::CodecPtr ctx_;
+    audio::FramePtr frame_;
+    audio::PacketPtr packet_;
     /// Interleaved frames waiting to make up a whole encoder frame.
     std::vector<float> pending_;
     std::int64_t next_pts_ = 0;

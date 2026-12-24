@@ -153,9 +153,7 @@ TEST_CASE("A song sheet in play order prints a section each time it is sung", "[
 
 TEST_CASE("A song sheet without chords prints the words alone", "[song_sheet]")
 {
-    SongSheetOptions options;
-    options.chords = false;
-    const auto sheet = song_sheet(hymn(), options);
+    const auto sheet = song_sheet(hymn(), {.chords = false});
     CHECK_FALSE(sheet.has_chords);
     CHECK(sheet.key_line.empty());
     CHECK(chords_of(sheet, 0).empty());

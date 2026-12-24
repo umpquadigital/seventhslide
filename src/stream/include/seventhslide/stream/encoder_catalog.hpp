@@ -19,7 +19,6 @@ namespace seventhslide::stream {
 struct EncoderInfo {
     /// FFmpeg's name for it: "hevc_vaapi", "libx264", ...
     std::string name;
-    VideoCodec codec = VideoCodec::H265;
     /// On a GPU or a media engine rather than the processor.
     bool hardware = false;
 
