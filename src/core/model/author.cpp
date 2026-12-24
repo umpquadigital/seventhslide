@@ -117,7 +117,7 @@ nlohmann::json authors_to_json(const std::vector<Author>& authors)
     return arr;
 }
 
-std::string join_author_names(const std::vector<Author>& authors, std::string_view separator)
+std::string join_author_names(const std::vector<Author>& authors)
 {
     std::string out;
     for (const auto& author : authors) {
@@ -125,7 +125,7 @@ std::string join_author_names(const std::vector<Author>& authors, std::string_vi
             continue;
         }
         if (!out.empty()) {
-            out.append(separator);
+            out.append(", ");
         }
         out.append(author.name);
     }
