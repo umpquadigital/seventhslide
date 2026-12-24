@@ -14,7 +14,6 @@ FetchContent_Declare(
     URL      https://github.com/zeux/pugixml/releases/download/v1.14/pugixml-1.14.tar.gz
     URL_HASH SHA256=2f10e276870c64b1db6809050a75e11a897a8d7456c4be5c6b2e35a11168a015
 )
-set(PUGIXML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(pugixml)
 
 # seventhslide_core - UI-agnostic domain library.
