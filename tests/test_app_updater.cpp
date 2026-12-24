@@ -291,8 +291,7 @@ TEST_CASE("This build's file is downloaded and kept once it matches its digest",
     CHECK(message == QStringLiteral("SeventhSlide 1.3.1 is downloaded and ready to install."));
     REQUIRE(f.updater.downloaded());
     CHECK(f.updater.progress() == 1.0);
-    CHECK(f.updater.downloaded_path() == f.tmp.path / "updates" / k_deb);
-    CHECK(read_file(f.updater.downloaded_path()) == "v1.3.1" + k_deb);
+    CHECK(read_file(f.tmp.path / "updates" / k_deb) == "v1.3.1" + k_deb);
     CHECK_FALSE(fs::exists(f.tmp.path / "updates" / (k_deb + ".part")));
 
     // A release on another channel is another download.
@@ -463,7 +462,7 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
     REQUIRE(f.download().first);
     // Changed where it waits.
     {
-        std::ofstream{f.updater.downloaded_path(), std::ios::binary} << "something else";
+        std::ofstream{f.tmp.path / "updates" / k_deb, std::ios::binary} << "something else";
     }
     f.updater.install();
     CHECK(f.updater.failed());
