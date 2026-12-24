@@ -24,6 +24,7 @@
 
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/sync/sync_store.hpp>
+#include <seventhslide/util/enum_names.hpp>
 
 #include <chrono>
 #include <condition_variable>
@@ -35,7 +36,6 @@
 #include <atomic>
 #include <mutex>
 #include <optional>
-#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -74,15 +74,44 @@ enum class StoreOp {
     WriteAdminKey,
 };
 
-/// Every op, in turn.
-inline constexpr std::array<StoreOp, 21> k_store_ops{
-    StoreOp::Machines,     StoreOp::Sequences,     StoreOp::Read,           StoreOp::Write,
-    StoreOp::SetAside,     StoreOp::DropChangesThrough, StoreOp::DroppedThrough, StoreOp::Snapshots,
-    StoreOp::ReadSnapshot, StoreOp::WriteSnapshot, StoreOp::RemoveSnapshot, StoreOp::SetAsideSnapshot,
-    StoreOp::Parts,        StoreOp::KeepPart,      StoreOp::ReadPart,       StoreOp::WritePart,
-    StoreOp::RemovePart,   StoreOp::SetAsidePart,  StoreOp::AdminKeys,      StoreOp::ReadAdminKey,
-    StoreOp::WriteAdminKey,
+/// Whether ``table`` has a row for each enumerator up to ``last``, in turn.
+template <class Table, class E>
+[[nodiscard]] consteval bool in_order(const Table& table, E last)
+{
+    std::size_t i = 0;
+    for (const auto& row : table) {
+        if (static_cast<std::size_t>(row.value) != i++) {
+            return false;
+        }
+    }
+    return i == static_cast<std::size_t>(last) + 1;
+}
+
+/// Every op, in turn, and its name.
+inline constexpr util::Named<StoreOp> k_store_ops[] = {
+    {StoreOp::Machines, "Machines"},
+    {StoreOp::Sequences, "Sequences"},
+    {StoreOp::Read, "Read"},
+    {StoreOp::Write, "Write"},
+    {StoreOp::SetAside, "SetAside"},
+    {StoreOp::DropChangesThrough, "DropChangesThrough"},
+    {StoreOp::DroppedThrough, "DroppedThrough"},
+    {StoreOp::Snapshots, "Snapshots"},
+    {StoreOp::ReadSnapshot, "ReadSnapshot"},
+    {StoreOp::WriteSnapshot, "WriteSnapshot"},
+    {StoreOp::RemoveSnapshot, "RemoveSnapshot"},
+    {StoreOp::SetAsideSnapshot, "SetAsideSnapshot"},
+    {StoreOp::Parts, "Parts"},
+    {StoreOp::KeepPart, "KeepPart"},
+    {StoreOp::ReadPart, "ReadPart"},
+    {StoreOp::WritePart, "WritePart"},
+    {StoreOp::RemovePart, "RemovePart"},
+    {StoreOp::SetAsidePart, "SetAsidePart"},
+    {StoreOp::AdminKeys, "AdminKeys"},
+    {StoreOp::ReadAdminKey, "ReadAdminKey"},
+    {StoreOp::WriteAdminKey, "WriteAdminKey"},
 };
+static_assert(in_order(k_store_ops, StoreOp::WriteAdminKey));
 
 /// How the folder names its file ``number`` (``0000000003.json``).
 [[nodiscard]] std::string numbered_file_name(std::int64_t number);
@@ -137,8 +166,8 @@ enum class Damage { Changed, Cut };
 /// try to.
 [[nodiscard]] std::string denied();
 
-[[nodiscard]] const char* op_name(StoreOp op);
-[[nodiscard]] const char* fault_name(Fault fault);
+[[nodiscard]] std::string op_name(StoreOp op);
+[[nodiscard]] std::string fault_name(Fault fault);
 [[nodiscard]] const char* role_name(StoreRole role);
 
 /// Which calls a rule fails, and how. A call matches when its op is one of

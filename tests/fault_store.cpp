@@ -270,76 +270,25 @@ bool under_path(std::string_view path, std::string_view under)
     return under.empty() || path == under || (under.ends_with('/') && path.starts_with(under));
 }
 
-const char* op_name(StoreOp op)
+std::string op_name(StoreOp op)
 {
-    switch (op) {
-    case StoreOp::Machines:
-        return "Machines";
-    case StoreOp::Sequences:
-        return "Sequences";
-    case StoreOp::Read:
-        return "Read";
-    case StoreOp::Write:
-        return "Write";
-    case StoreOp::SetAside:
-        return "SetAside";
-    case StoreOp::DropChangesThrough:
-        return "DropChangesThrough";
-    case StoreOp::DroppedThrough:
-        return "DroppedThrough";
-    case StoreOp::Snapshots:
-        return "Snapshots";
-    case StoreOp::ReadSnapshot:
-        return "ReadSnapshot";
-    case StoreOp::WriteSnapshot:
-        return "WriteSnapshot";
-    case StoreOp::RemoveSnapshot:
-        return "RemoveSnapshot";
-    case StoreOp::SetAsideSnapshot:
-        return "SetAsideSnapshot";
-    case StoreOp::Parts:
-        return "Parts";
-    case StoreOp::KeepPart:
-        return "KeepPart";
-    case StoreOp::ReadPart:
-        return "ReadPart";
-    case StoreOp::WritePart:
-        return "WritePart";
-    case StoreOp::RemovePart:
-        return "RemovePart";
-    case StoreOp::SetAsidePart:
-        return "SetAsidePart";
-    case StoreOp::AdminKeys:
-        return "AdminKeys";
-    case StoreOp::ReadAdminKey:
-        return "ReadAdminKey";
-    case StoreOp::WriteAdminKey:
-        return "WriteAdminKey";
-    }
-    return "?";
+    return std::string(util::name_of(k_store_ops, op));
 }
 
-const char* fault_name(Fault fault)
+std::string fault_name(Fault fault)
 {
-    switch (fault) {
-    case Fault::Unreadable:
-        return "Unreadable";
-    case Fault::WriteFails:
-        return "WriteFails";
-    case Fault::LandedThenFails:
-        return "LandedThenFails";
-    case Fault::Vanished:
-        return "Vanished";
-    case Fault::Damaged:
-        return "Damaged";
-    case Fault::MisRead:
-        return "MisRead";
-    case Fault::Slow:
-        return "Slow";
-    case Fault::Held:
-        return "Held";
-    }
-    return "?";
+    static constexpr util::Named<Fault> k_names[] = {
+        {Fault::Unreadable, "Unreadable"},
+        {Fault::WriteFails, "WriteFails"},
+        {Fault::LandedThenFails, "LandedThenFails"},
+        {Fault::Vanished, "Vanished"},
+        {Fault::Damaged, "Damaged"},
+        {Fault::MisRead, "MisRead"},
+        {Fault::Slow, "Slow"},
+        {Fault::Held, "Held"},
+    };
+    static_assert(in_order(k_names, Fault::Held));
+    return std::string(util::name_of(k_names, fault));
 }
 
 const char* role_name(StoreRole role)
@@ -371,7 +320,7 @@ int FaultPlan::add(FaultRule rule)
 {
     if (rule.fault) {
         if (rule.ops.empty()) {
-            for (const auto op : k_store_ops) {
+            for (const auto& [op, name] : k_store_ops) {
                 if (folder_can(*rule.fault, op)) {
                     rule.ops.push_back(op);
                 }
@@ -379,7 +328,7 @@ int FaultPlan::add(FaultRule rule)
         }
         for (const auto op : rule.ops) {
             if (!folder_can(*rule.fault, op)) {
-                throw std::invalid_argument(std::string("A sync folder does not fail ") + op_name(op) + " as "
+                throw std::invalid_argument("A sync folder does not fail " + op_name(op) + " as "
                                             + fault_name(*rule.fault));
             }
         }

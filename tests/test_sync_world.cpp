@@ -136,7 +136,7 @@ std::string said(const std::vector<Finding>& findings)
 {
     std::string out;
     for (const auto& f : findings) {
-        out += std::string(cause_name(f.cause)) + " (" + f.node + " " + f.what + ": " + f.detail + ")"
+        out += cause_name(f.cause) + " (" + f.node + " " + f.what + ": " + f.detail + ")"
                + (f.explained ? " explained" : "") + "\n";
     }
     return out.empty() ? "nothing" : out;
