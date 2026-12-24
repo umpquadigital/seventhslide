@@ -60,10 +60,6 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
                                           std::string_view tile_fonts,
                                           const QImage& image);
 
-[[nodiscard]] QImage load_freeform_thumb(const std::filesystem::path& media_dir,
-                                         std::int64_t freeform_id,
-                                         int max_edge);
-
 /// Disk thumb for ``freeform_id`` scaled down to fit ``size`` (null if not on disk).
 /// Touches only the file system, so it is safe on an image-provider thread.
 [[nodiscard]] QImage load_freeform_thumb_fitted(const std::filesystem::path& media_dir,

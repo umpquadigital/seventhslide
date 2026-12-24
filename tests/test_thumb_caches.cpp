@@ -529,7 +529,7 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
          {k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg}) {
         INFO("tier " << tier);
         REQUIRE(fs::is_regular_file(freeform_thumb_path(root, 7, tier)));
-        const QImage loaded = load_freeform_thumb(root, 7, tier);
+        const QImage loaded(QString::fromStdString(freeform_thumb_path(root, 7, tier).string()));
         REQUIRE_FALSE(loaded.isNull());
         REQUIRE(std::max(loaded.width(), loaded.height()) <= tier);
     }
@@ -538,6 +538,9 @@ TEST_CASE("freeform thumbs are stamped by preview key and theme revision", "[app
     // otherwise the gallery would ask for a file that is not there.
     fs::remove(freeform_thumb_path(root, 7, k_media_thumb_tier_md));
     REQUIRE_FALSE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
+    // Each size is read from the tier that covers it.
+    CHECK(load_freeform_thumb_fitted(root, 7, QSize(320, 180)).isNull());
+    CHECK(load_freeform_thumb_fitted(root, 7, QSize(160, 90)).size() == QSize(160, 90));
 
     REQUIRE(store_tile(root, 7, "key-a", "t1", tile, rendered));
     REQUIRE(freeform_thumb_fresh(root, 7, "key-a", "t1", fonts));
@@ -603,7 +606,7 @@ TEST_CASE("A tile painted from what the disk held is stored only while it still 
         REQUIRE(store_tile(root, 7, "key-b", "t1", tile, new_pic));  // the save
         CHECK_FALSE(write_freeform_thumbs_unless_changed(root, 7, seen, "key-a", "t1", tile, old_pic));
         CHECK(freeform_thumb_fresh(root, 7, "key-b", "t1", fonts));
-        const QImage kept = load_freeform_thumb(root, 7, k_media_thumb_tier_lg);
+        const QImage kept = load_freeform_thumb_fitted(root, 7, QSize(512, 288));
         REQUIRE_FALSE(kept.isNull());
         CHECK(QColor(kept.pixel(kept.width() / 2, kept.height() / 2)).blue() > 150);
     }
@@ -711,12 +714,12 @@ TEST_CASE("A thumb's fonts are the families its documents name and the default",
     CHECK(thumb_font_families({&lines}).contains("lobster two"));
 }
 
-TEST_CASE("load_freeform_thumb answers null for a miss", "[app][thumbs]")
+TEST_CASE("load_freeform_thumb_fitted answers null for a miss", "[app][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
-    REQUIRE(load_freeform_thumb(tmp.path / "media", 1234, 320).isNull());
-    REQUIRE(load_freeform_thumb({}, 1234, 320).isNull());
+    REQUIRE(load_freeform_thumb_fitted(tmp.path / "media", 1234, QSize(320, 180)).isNull());
+    REQUIRE(load_freeform_thumb_fitted({}, 1234, QSize(320, 180)).isNull());
 }
 
 TEST_CASE("The Freeform thumb provider hands on the URL's stamp key and themes",
