@@ -37,7 +37,6 @@
 #include "signage_entry_rows.hpp"
 
 #include <seventhslide/model/signage_program.hpp>
-#include <seventhslide/signage/runner.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>

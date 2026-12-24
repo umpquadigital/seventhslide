@@ -10,8 +10,6 @@
 #include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/schedule.hpp>
 
-#include <QObject>
-
 #include <algorithm>
 #include <utility>
 

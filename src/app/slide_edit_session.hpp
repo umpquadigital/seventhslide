@@ -38,7 +38,6 @@
 #include <nlohmann/json.hpp>
 
 #include <QtQml/qqmlregistration.h>
-#include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QString>

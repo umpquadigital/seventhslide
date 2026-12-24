@@ -18,7 +18,6 @@
 #include <QString>
 #include <QTimer>
 #include <QStringList>
-#include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 

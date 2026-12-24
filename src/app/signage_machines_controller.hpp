@@ -62,7 +62,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>

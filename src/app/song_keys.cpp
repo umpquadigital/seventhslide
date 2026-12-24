@@ -10,9 +10,6 @@
 
 #include <QVariantList>
 
-#include <optional>
-#include <string>
-
 namespace seventhslide::app {
 namespace {
 

@@ -1,7 +1,6 @@
 #include "service_browser.hpp"
 
 #include "list_model_replace.hpp"
-#include "qml_ids.hpp"
 
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/util/strings.hpp>
