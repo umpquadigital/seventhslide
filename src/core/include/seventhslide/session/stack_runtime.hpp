@@ -305,6 +305,7 @@ private:
     LiveFreeformContent freeform_;
     LiveMediaContent media_;
     ImagePlaylist image_playlist_;
+    /// Holds a file only while the content is video or audio.
     MediaPlayback playback_;
     media::IMediaPlayer* media_player_ = nullptr;
     /// What this runtime's web page is drawn by (``scene::web_tab_key``, its
