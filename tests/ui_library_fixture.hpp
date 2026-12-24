@@ -10,6 +10,7 @@
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -84,10 +85,7 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
     }
     for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
         lib.items.push_back(
-            facade.library_show().rundown()->items()
-                ->data(facade.library_show().rundown()->items()->index(r, 0),
-                       seventhslide::app::ServiceItemModel::ItemIdRole)
-                .toLongLong());
+            rundown_row(facade, r, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong());
     }
     REQUIRE(lib.items.size() == 4);
     return lib;

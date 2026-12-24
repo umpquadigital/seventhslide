@@ -82,6 +82,7 @@ using seventhslide::test::list_view_of;
 using seventhslide::test::need_qml_object;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::rundown_row;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_qml_items_of;
@@ -2895,8 +2896,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     REQUIRE(QMetaObject::invokeMethod(panel, "applyStackToMenuIds", Q_ARG(QVariant, QStringLiteral("main"))));
     CHECK(reloads.size() == 1);
     for (int r = 0; r < 3; ++r) {
-        CHECK(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(r), seventhslide::app::ServiceItemModel::StackIdRole)
-                  .toString() == QStringLiteral("main"));
+        CHECK(rundown_row(facade, r, seventhslide::app::ServiceItemModel::StackIdRole).toString() == QStringLiteral("main"));
     }
 
     reloads.clear();

@@ -73,6 +73,7 @@
 #include <vector>
 
 using seventhslide::app::MediaBrowserModel;
+using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ShowConsole;
 using seventhslide::model::OutputConfig;
@@ -88,6 +89,7 @@ namespace seventhslide::test::facade {
 using seventhslide::test::element_text;
 using seventhslide::test::insert_song;
 using seventhslide::test::new_stack;
+using seventhslide::test::rundown_row;
 
 inline OutputConfig make_main()
 {
