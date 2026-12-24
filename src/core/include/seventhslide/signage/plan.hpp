@@ -36,7 +36,6 @@
 #include <set>
 #include <span>
 #include <string>
-#include <string_view>
 
 namespace seventhslide::signage {
 
@@ -54,8 +53,6 @@ struct PlanEntry {
     std::optional<Instant> ends;
     /// Until it ends and Forever: once it plays, it never yields its stack.
     bool holds_forever = false;
-
-    [[nodiscard]] bool operator==(const PlanEntry&) const = default;
 };
 
 /// ``entry`` is due at ``now``.
