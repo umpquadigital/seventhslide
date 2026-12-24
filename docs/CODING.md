@@ -36,7 +36,7 @@ but must not use QML or Qt Quick. Only `crypto` uses OpenSSL.
 
 Core's modules are layered. A module may include its own headers and those of
 lower tiers; modules in the same tier don't include each other.
-`tools/core_layers.py` enforces this, so update the list there as well as here.
+`tools/core_layers.py` reads the list below and enforces this.
 
 1. `util`
 2. `json`, `geom`, `platform`, `media`, `crypto`, `music`

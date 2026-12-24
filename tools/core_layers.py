@@ -18,24 +18,13 @@ from __future__ import annotations
 import re
 import sys
 
-from _check import blank, report, source_files
+from _check import ROOT, blank, report, source_files
 
-# Lowest first. Keep in step with docs/CODING.md.
-TIERS = [
-    ["util"],
-    ["json", "geom", "platform", "media", "crypto", "music"],
-    ["fonts", "library", "update"],
-    ["model"],
-    ["parse"],
-    ["canvas"],
-    ["layout"],
-    ["freeform"],
-    ["theme", "db"],
-    ["build", "sync", "exchange"],
-    ["scene"],
-    ["session"],
-    ["signage"],
-]
+# Lowest first: the doc's numbered list. A line with more on it than names in
+# backticks is not read.
+TIERS = [re.findall(r"`(\w+)`", line)
+         for line in (ROOT / "docs/CODING.md").read_text(encoding="utf-8").split("\n")
+         if re.fullmatch(r"\d+\. `\w+`(?:, `\w+`)*", line)]
 
 CORE = "src/core/"
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]seventhslide/(\w+)/')
