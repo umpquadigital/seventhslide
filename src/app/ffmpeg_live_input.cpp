@@ -28,6 +28,7 @@ extern "C" {
 #include <QtGlobal>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -228,14 +229,9 @@ bool arrives_in_real_time(std::string_view url)
     if (colon == std::string_view::npos) {
         return false;
     }
-    const std::string scheme = util::to_lower(url.substr(0, colon));
-    for (const char* live : {"srt", "rtmp", "rtmps", "rtmpt", "rtmpe", "rtsp", "rtsps", "udp",
-                             "rtp", "tcp"}) {
-        if (scheme == live) {
-            return true;
-        }
-    }
-    return false;
+    constexpr std::array<std::string_view, 10> live{"srt",  "rtmp",  "rtmps", "rtmpt", "rtmpe",
+                                                    "rtsp", "rtsps", "udp",   "rtp",   "tcp"};
+    return std::ranges::find(live, util::to_lower(url.substr(0, colon))) != live.end();
 }
 
 StampPacer::Clock::time_point StampPacer::due(double stamp) const noexcept
