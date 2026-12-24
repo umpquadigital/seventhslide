@@ -7,8 +7,7 @@
 //
 // Geometry (x, y, width, height, rotation) is not in the property table: the
 // editors place objects through their geometry commands, which know about
-// locks and units. The geometry names, and the field each writes, are here
-// (is_geometry_property, with_geometry_property).
+// locks and units. The geometry names are here (is_geometry_property).
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
@@ -19,8 +18,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cmath>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -68,10 +65,8 @@ inline constexpr int k_max_font_size = geom::k_max_canvas.height;
 /// shape's kind narrows one (a double arrow's head).
 [[nodiscard]] nlohmann::json object_property_ranges(const Object& obj);
 
-// The geometry names, and the field each writes, are the object's
-// (canvas/object.hpp); these are their names here.
+// The geometry names are the object's (canvas/object.hpp).
 using canvas::is_geometry_property;
 using canvas::normalized_rotation;
-using canvas::with_geometry_property;
 
 }  // namespace seventhslide::freeform

@@ -271,11 +271,6 @@ std::vector<layout::ChordMark> cue_display_chords(const Deck& deck, const Cue& c
     return marks;
 }
 
-std::string with_cue_chords(const Deck& deck, std::string_view markup, const Cue& cue)
-{
-    return layout::put_chord_marks(markup, cue_display_chords(deck, cue));
-}
-
 std::string cue_text_with_chords(const Deck& deck, const Cue& cue,
                                  std::vector<layout::ChordMark> display_chords)
 {
@@ -324,8 +319,7 @@ std::string linked_snapshot_markup(const Document& doc, const Deck& deck, int sl
         const auto& span = *found;
         std::string out;
         bool spaced = false;  // a space before a cue the text has no line for is still owed
-        const int n = static_cast<int>(doc.cues.size());
-        for (int c = std::max(0, span.first_cue); c <= span.last_cue && c < n; ++c) {
+        for (int c = span.first_cue; c <= span.last_cue; ++c) {
             const auto& cue = doc.cues[static_cast<std::size_t>(c)];
             const std::string markup = effective_cue_markup(deck, obj, cue);
             const bool runs_on = continues_line(deck, cue, spaced);
@@ -356,7 +350,7 @@ namespace {
 [[nodiscard]] bool space_owed_after(const Document& doc, const Deck& deck, int c, int last)
 {
     bool owed = false;
-    for (int k = c + 1; k <= last && k < static_cast<int>(doc.cues.size()); ++k) {
+    for (int k = c + 1; k <= last; ++k) {
         const auto& cue = doc.cues[static_cast<std::size_t>(k)];
         if (!continues_line(deck, cue, owed)) {
             return false;
@@ -393,8 +387,7 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
         }
     };
     std::size_t i = 0;
-    const int n = static_cast<int>(doc.cues.size());
-    for (int c = std::max(0, span.first_cue); c <= span.last_cue && c < n; ++c) {
+    for (int c = span.first_cue; c <= span.last_cue; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         const std::string display = cue_display_markup(deck, cue);
         const std::string need = strip_newlines(markup_plain_joined(display));
@@ -489,7 +482,7 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     std::string follow;
     bool spaced = false;
     bool on_line = false;
-    for (int c = std::max(0, span->first_cue); c < n && c <= span->last_cue + upcoming; ++c) {
+    for (int c = span->first_cue; c < n && c <= span->last_cue + upcoming; ++c) {
         const auto& cue = doc.cues[static_cast<std::size_t>(c)];
         std::string plain = strip_newlines(markup_plain_joined(cue_display_markup(deck, cue)));
         if (c == span->first_cue || c == span->last_cue + 1

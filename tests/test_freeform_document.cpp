@@ -1849,7 +1849,7 @@ TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
         map.resize(static_cast<std::size_t>(cues), std::max(0, slides - 1));
         std::vector<CueSpan> out;
         for (int s = 0; s < slides; ++s) {
-            CueSpan span{s, cues, -1};
+            CueSpan span{cues, -1};
             for (int c = 0; c < cues; ++c) {
                 if (doc.line_control ? map[static_cast<std::size_t>(c)] == s : c == s) {
                     span.first_cue = std::min(span.first_cue, c);
@@ -1876,8 +1876,7 @@ TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
         return out;
     };
     const auto same_span = [](const CueSpan& x, const CueSpan& y) {
-        return x.slide_index == y.slide_index && x.first_cue == y.first_cue
-               && x.last_cue == y.last_cue;
+        return x.first_cue == y.first_cue && x.last_cue == y.last_cue;
     };
     const auto same_rows = [](const std::vector<ListRow>& a, const std::vector<ListRow>& b) {
         return std::ranges::equal(a, b, [](const ListRow& x, const ListRow& y) {

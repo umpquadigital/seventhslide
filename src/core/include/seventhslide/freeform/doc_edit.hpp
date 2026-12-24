@@ -117,7 +117,6 @@ void normalize(Document& doc);
 [[nodiscard]] std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck);
 
 struct CueSpan {
-    int slide_index = 0;
     int first_cue = 0;
     int last_cue = -1; // inclusive; empty span when last < first
 };
@@ -143,11 +142,6 @@ inline constexpr int k_cue_ref_size_pct = 60;
 
 /// ``cue``'s chords, placed in ``cue_display_markup``'s plain text.
 [[nodiscard]] std::vector<layout::ChordMark> cue_display_chords(const Deck& deck, const Cue& cue);
-
-/// ``markup`` (the cue's display, an overlay of it, or that in the upcoming
-/// style) with ``cue``'s chords put back in.
-[[nodiscard]] std::string with_cue_chords(const Deck& deck, std::string_view markup,
-                                          const Cue& cue);
 
 /// ``cue``'s text with ``display_chords`` (placed as ``cue_display_chords``
 /// places them) as its chords instead of the ones it has.

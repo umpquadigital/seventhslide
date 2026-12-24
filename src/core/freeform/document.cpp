@@ -8,7 +8,6 @@
 #include "seventhslide/util/enum_names.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <utility>
