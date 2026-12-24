@@ -1,5 +1,7 @@
 name: Compiler cache
-description: Compiles cached between runs (ccache), by the job that uses this.
+description: >-
+  Compiles cached between runs (ccache), by the job that uses this. Use it
+  before the job configures: CMake reads its compiler launchers then.
 
 runs:
   using: composite
@@ -13,3 +15,12 @@ runs:
         max-size: 1G
         evict-old-files: job
         save: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Compile through it
+      shell: bash
+      run: |
+        {
+          echo CMAKE_C_COMPILER_LAUNCHER=ccache
+          echo CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          echo CMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+        } >> "$GITHUB_ENV"
