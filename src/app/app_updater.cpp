@@ -382,7 +382,6 @@ void AppUpdater::fail_check(const QString& message)
 {
     check_.reset();
     report(false, message);
-    emit checked(false, message);
 }
 
 QUrl AppUpdater::release_file(const update::Release& release, std::string_view name) const
@@ -458,17 +457,13 @@ void AppUpdater::finish_check()
     // the one offered, it was not signed.
     const update::Release* newest = update::release_to_offer(done.listed, channel_value(), running_);
     if (newest != nullptr && (!offer_ || offer_->version != newest->version)) {
-        const QString message = tr("SeventhSlide %1 is on GitHub, but it is not signed with "
-                                   "SeventhSlide’s release key, so it is not offered.")
-                                    .arg(q(newest->version.text()));
-        report(false, message);
-        emit checked(false, message);
+        report(false, tr("SeventhSlide %1 is on GitHub, but it is not signed with "
+                         "SeventhSlide’s release key, so it is not offered.")
+                          .arg(q(newest->version.text())));
         return;
     }
-    const QString message = offer_ ? tr("SeventhSlide %1 is available.").arg(latestVersion())
-                                   : tr("SeventhSlide is up to date.");
-    report(true, message);
-    emit checked(true, message);
+    report(true, offer_ ? tr("SeventhSlide %1 is available.").arg(latestVersion())
+                        : tr("SeventhSlide is up to date."));
 }
 
 // ---- The download -----------------------------------------------------------
@@ -564,16 +559,13 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
         }
         progress_ = 0.0;
         report(false, message);
-        emit downloadFinished(false, message);
         return;
     }
     progress_ = 1.0;
     downloaded_path_ = download_dir() / target.file.name;
     downloaded_ = target;
-    const QString message = tr("SeventhSlide %1 is downloaded and ready to install.")
-                                .arg(q(target.version.text()));
-    report(true, message);
-    emit downloadFinished(true, message);
+    report(true, tr("SeventhSlide %1 is downloaded and ready to install.")
+                     .arg(q(target.version.text())));
 }
 
 // ---- The install ------------------------------------------------------------

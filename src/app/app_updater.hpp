@@ -147,11 +147,11 @@ public:
     void start(std::chrono::milliseconds first = std::chrono::minutes(1),
                std::chrono::milliseconds every = std::chrono::hours(1));
 
-    /// Check GitHub now; nothing while ``busy``. ``checked`` reports once,
-    /// from the event loop.
+    /// Check GitHub now; nothing while ``busy``. Once it is over, ``failed``
+    /// and ``status`` say what it came to.
     Q_INVOKABLE void checkNow();
-    /// Download the newer release's file; nothing while ``busy``.
-    /// ``downloadFinished`` reports once.
+    /// Download the newer release's file; nothing while ``busy``. Once it is
+    /// over, ``failed`` and ``status`` say what it came to.
     Q_INVOKABLE void download();
     /// Stop the download in progress, and keep nothing of it.
     Q_INVOKABLE void cancelDownload();
@@ -213,8 +213,6 @@ public:
 signals:
     void changed();
     void stateChanged();
-    void checked(bool ok, const QString& message);
-    void downloadFinished(bool ok, const QString& message);
     /// The window closes as it does when the user closes it: the installer
     /// replaces the app only once it has quit, or the new version opens
     /// once it has (``restart``).
