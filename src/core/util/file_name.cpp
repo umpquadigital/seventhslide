@@ -2,6 +2,7 @@
 
 #include "seventhslide/util/strings.hpp"
 
+#include <algorithm>
 #include <array>
 
 namespace seventhslide::util {
@@ -25,15 +26,8 @@ namespace {
 
 [[nodiscard]] std::string trim_name_ends(std::string_view s)
 {
-    std::size_t begin = 0;
-    std::size_t end = s.size();
-    while (begin < end && (s[begin] == ' ' || s[begin] == '.')) {
-        ++begin;
-    }
-    while (end > begin && (s[end - 1] == ' ' || s[end - 1] == '.')) {
-        --end;
-    }
-    return std::string(s.substr(begin, end - begin));
+    s.remove_prefix(std::min(s.find_first_not_of(" ."), s.size()));
+    return std::string(s.substr(0, s.find_last_not_of(" .") + 1));
 }
 
 [[nodiscard]] std::string portable_or_empty(std::string_view title)

@@ -29,7 +29,14 @@ OutputConfig add_output(std::vector<OutputConfig>& outs, std::string_view name)
 TEST_CASE("output_library sanitizes and uniquifies names", "[model]")
 {
     REQUIRE(sanitize_output_name("  Main/Out:1  ") == "MainOut1");
+    REQUIRE(sanitize_output_name(". .Main. .") == "Main");
+    REQUIRE(sanitize_output_name("a/b\\c:d*e?f\"g<h>i|j") == "abcdefghij");
+    for (char control = 0; control < 0x20; ++control) {
+        CAPTURE(static_cast<int>(control));
+        REQUIRE(sanitize_output_name(std::string("a") + control + "b") == "ab");
+    }
     REQUIRE(sanitize_output_name("...") == "Output");
+    REQUIRE(sanitize_output_name(" . / . ") == "Output");
     REQUIRE(sanitize_output_name("") == "Output");
 
     std::vector<OutputConfig> outs;

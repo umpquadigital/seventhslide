@@ -14,47 +14,21 @@
 namespace seventhslide::model {
 namespace {
 
-bool unsafe_name_char(unsigned char c)
-{
-    if (c < 0x20) {
-        return true;
-    }
-    switch (c) {
-    case '/':
-    case '\\':
-    case ':':
-    case '*':
-    case '?':
-    case '"':
-    case '<':
-    case '>':
-    case '|':
-        return true;
-    default:
-        return false;
-    }
-}
-
 /// Drop the spaces and dots at the end of ``name``.
 void trim_end_space_dot(std::string& name)
 {
-    while (!name.empty() && (name.back() == ' ' || name.back() == '.')) {
-        name.pop_back();
-    }
+    name.erase(name.find_last_not_of(" .") + 1);
 }
 
 } // namespace
 
 std::string sanitize_output_name(std::string_view raw)
 {
-    std::string name;
-    name.reserve(raw.size());
-    for (char c : raw) {
-        if (unsafe_name_char(static_cast<unsigned char>(c))) {
-            continue;
-        }
-        name.push_back(c);
-    }
+    std::string name(raw);
+    std::erase_if(name, [](char c) {
+        return static_cast<unsigned char>(c) < 0x20
+               || std::string_view("/\\:*?\"<>|").find(c) != std::string_view::npos;
+    });
     // Collapse ".."
     for (;;) {
         const auto pos = name.find("..");
@@ -63,9 +37,7 @@ std::string sanitize_output_name(std::string_view raw)
         }
         name.erase(pos, 2);
     }
-    while (!name.empty() && (name.front() == ' ' || name.front() == '.')) {
-        name.erase(name.begin());
-    }
+    name.erase(0, name.find_first_not_of(" ."));
     trim_end_space_dot(name);
     if (name.size() > 64) {
         name.resize(util::utf8_prefix(name, 64).size());
