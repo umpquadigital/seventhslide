@@ -243,9 +243,7 @@ SongBuilder::Result SongBuilder::finish()
             out.lyrics += "\n" + line;
         }
     }
-    for (const auto& code : order_) {
-        out.verse_order += (out.verse_order.empty() ? "" : " ") + code;
-    }
+    out.verse_order = util::join(order_, " ");
     return out;
 }
 

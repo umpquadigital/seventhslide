@@ -226,18 +226,10 @@ void keep_inline(pugi::xml_node node)
 /// The verse order as OpenLyrics names verses, without theme chips.
 [[nodiscard]] std::string verse_order_names(std::string_view order)
 {
-    std::string out;
-    for (const auto token : util::split_ws(order)) {
-        const auto code = util::to_lower(token);
-        if (is_theme_code(code)) {
-            continue;
-        }
-        if (!out.empty()) {
-            out.push_back(' ');
-        }
-        out += code;
-    }
-    return out;
+    const auto lower = util::to_lower(order);
+    auto codes = util::split_ws(lower);
+    std::erase_if(codes, is_theme_code);
+    return util::join(codes, " ");
 }
 
 void append_text_child(pugi::xml_node parent, const char* name, const std::string& text)

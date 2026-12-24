@@ -71,13 +71,11 @@ constexpr std::uintmax_t k_max_song_file_bytes = 64 * 1024 * 1024;
 /// sections ``v1a``...).
 [[nodiscard]] std::string order_without(std::string_view order, std::string_view code)
 {
-    std::string out;
-    for (const auto token : util::split_ws(order)) {
-        if (base_verse_code(util::to_lower(token)) != code) {
-            out += (out.empty() ? "" : " ") + std::string(token);
-        }
-    }
-    return out;
+    auto tokens = util::split_ws(order);
+    std::erase_if(tokens, [&](std::string_view token) {
+        return base_verse_code(util::to_lower(token)) == code;
+    });
+    return util::join(tokens, " ");
 }
 
 /// The section of ``lines`` whose words start at ``first`` goes when it

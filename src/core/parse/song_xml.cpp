@@ -486,23 +486,14 @@ void append_labeled_block(std::vector<std::string>& parts,
                                         const std::vector<std::string>& instruments,
                                         bool& removed)
 {
-    std::string out;
-    for (const auto token : util::split_ws(order)) {
+    auto tokens = util::split_ws(order);
+    removed = std::erase_if(tokens, [&](std::string_view token) {
         const auto code = util::to_lower(token);
-        const bool instrument =
-            std::any_of(instruments.begin(), instruments.end(), [&](const std::string& name) {
-                return code == name || base_verse_code(code) == name;
-            });
-        if (instrument) {
-            removed = true;
-            continue;
-        }
-        if (!out.empty()) {
-            out.push_back(' ');
-        }
-        out += token;
-    }
-    return out;
+        return std::any_of(instruments.begin(), instruments.end(), [&](const std::string& name) {
+            return code == name || base_verse_code(code) == name;
+        });
+    }) > 0;
+    return util::join(tokens, " ");
 }
 
 /// What a song's properties hold that the library has no field for, as
@@ -591,11 +582,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     }
     song.lyrics = util::join(lyrics_parts, "\n\n");
     if (!left_out.empty()) {
-        std::string list;
-        for (const auto& language : left_out) {
-            list += (list.empty() ? "" : ", ") + util::to_upper(language);
-        }
-        warnings.push_back("Dropped languages: " + list);
+        warnings.push_back("Dropped languages: " + util::to_upper(util::join(left_out, ", ")));
     }
 
     // Instrumental parts (0.9) have no words, so no slide: an order naming
@@ -608,8 +595,8 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         }
     }
     bool removed_instruments = false;
-    song.verse_order = order_without(util::collapse_ws(find_text_local(s, "verseOrder")),
-                                     instruments, removed_instruments);
+    song.verse_order =
+        order_without(find_text_local(s, "verseOrder"), instruments, removed_instruments);
     if (removed_instruments) {
         warnings.push_back("Dropped instrumentals from order");
     }
@@ -688,11 +675,7 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         }
     }
     if (!also_known_as.empty()) {
-        std::string list;
-        for (const auto& title : also_known_as) {
-            list += (list.empty() ? "" : "; ") + title;
-        }
-        comments.push_back("Also known as: " + list);
+        comments.push_back("Also known as: " + util::join(also_known_as, "; "));
     }
     note_extra_properties(s, comments);
     comments.insert(comments.end(), lyric_notes.begin(), lyric_notes.end());
