@@ -353,6 +353,35 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
     return obj;
 }
 
+/// The picture ``image`` as the frame paints it: in its area, by its fit.
+[[nodiscard]] freeform::Object picture_from_scene(freeform::Document& doc,
+                                                  const SceneImageMedia& image,
+                                                  std::string filename, geom::CanvasSize canvas)
+{
+    auto obj = freeform::make_image_object(doc, std::move(filename), canvas);
+    const auto area = image.area.on_canvas(canvas.width, canvas.height);
+    obj.x = area.x;
+    obj.y = area.y;
+    obj.w = area.width;
+    obj.h = area.height;
+    obj.object_fit = image.fit;
+    return obj;
+}
+
+/// The black a picture's area has round the picture, over what is under it.
+[[nodiscard]] freeform::Object plate_under(freeform::Document& doc, const freeform::Object& picture)
+{
+    freeform::Object obj;
+    obj.id = freeform::alloc_id(doc, 'o');
+    obj.type = freeform::ObjectType::Shape;
+    obj.fill.color = "#000000";
+    obj.x = picture.x;
+    obj.y = picture.y;
+    obj.w = picture.w;
+    obj.h = picture.h;
+    return obj;
+}
+
 /// Own only the group's active lines (plus a title slide's own line). Follow /
 /// upcoming leftovers are paint-only.
 ///
@@ -701,6 +730,80 @@ freeform::Document document_from_build(const build::SlideBuildResult& built,
         }
     }
 
+    return doc;
+}
+
+freeform::Document document_from_pictures(const build::SlideBuildResult& built,
+                                          const std::vector<model::OutputConfig>& outputs,
+                                          layout::ITextMeasurer& measurer,
+                                          std::string name,
+                                          const std::vector<std::string>& pictures)
+{
+    freeform::Document doc;
+    doc.name = name.empty() ? "Untitled" : std::move(name);
+    for (const auto& rt : built.outputs) {
+        freeform::Deck deck;
+        deck.output_id = rt.output_id;
+        const auto* oc = model::find_output_by_id(outputs, rt.output_id);
+        deck.canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
+        // Every picture has the frame an image has here, only its file its own.
+        SceneFrameRequest req{
+            .runtime = rt,
+            .mode = SceneMode::Image,
+            .canvas_width = deck.canvas.width,
+            .canvas_height = deck.canvas.height,
+            .slide_index = 0,
+            .measurer = &measurer,
+        };
+        req.extras.image = SceneImageMedia{};
+        const auto frame = build_scene_frame(req);
+        freeform::Slide design;
+        design.background.kind = freeform::SlideBackgroundKind::Color;
+        design.background.color = frame.background.color;
+        if (frame.background_transition.plays()) {
+            design.background_transition = frame.background_transition;
+        }
+        // Set even when it is a cut: a slide with none takes as long as the
+        // longest of its objects' own.
+        design.transition = frame.content_transition;
+        std::vector<freeform::Object> media;
+        std::size_t media_at = 0;
+        for (const auto& step : paint_order(frame)) {
+            if (step.part == PaintPart::Media) {
+                media_at = design.objects.size();
+                auto shown = picture_from_scene(doc, *frame.image, {}, deck.canvas);
+                if (media_at > 0) {
+                    media.push_back(plate_under(doc, shown));
+                }
+                media.push_back(std::move(shown));
+            } else if (step.part == PaintPart::Object) {
+                // No indicators: an image has no lines for one to show.
+                if (auto obj = object_from_scene(doc, frame.objects[step.index], {})) {
+                    design.objects.push_back(std::move(*obj));
+                }
+            }
+        }
+        for (const auto& picture : pictures) {
+            // The theme's elements keep their ids from slide to slide, so
+            // they stay as they are while the picture changes.
+            auto slide = design;
+            slide.id = freeform::alloc_id(doc, 's');
+            for (auto& obj : media) {
+                obj.id = freeform::alloc_id(doc, 'o');
+            }
+            if (!media.empty()) {
+                media.back().filename = picture;
+            }
+            slide.objects.insert(slide.objects.begin() + static_cast<std::ptrdiff_t>(media_at),
+                                 media.begin(), media.end());
+            for (std::size_t i = 0; i < slide.objects.size(); ++i) {
+                slide.objects[i].z = static_cast<int>(i);
+            }
+            deck.slides.push_back(std::move(slide));
+        }
+        doc.decks.push_back(std::move(deck));
+    }
+    freeform::normalize(doc);
     return doc;
 }
 

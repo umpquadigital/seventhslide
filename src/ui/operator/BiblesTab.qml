@@ -100,7 +100,7 @@ LibraryTab {
         tab.menusCloseRequested()
     }
 
-    function convertSelected() {
+    function convertChosen(id) {
         if (!tab.canConvert)
             return
         const runs = tab.verseRuns()

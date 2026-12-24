@@ -29,6 +29,7 @@ using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::deck_list_rows;
 using seventhslide::freeform::deck_spans;
 using seventhslide::scene::document_from_build;
+using seventhslide::scene::document_from_pictures;
 using seventhslide::freeform::ListRowKind;
 using seventhslide::freeform::make_document;
 using seventhslide::test::validate;
@@ -2086,4 +2087,90 @@ TEST_CASE("A row of chords alone inside a line does not stop its box being edite
     CHECK_FALSE(editor.linked_edit_allowed("foobar", 0));
     REQUIRE(editor.set_linked_edit(edit.markup, edit.upcoming, {}));
     CHECK(editor.selected_item()->cue_overlays.empty());
+}
+
+TEST_CASE("Pictures saved as Freeform are a slide each, as each plays by itself",
+          "[freeform][convert][pictures]")
+{
+    using seventhslide::freeform::SlideBackgroundKind;
+    using seventhslide::theme::ElementBinding;
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.selection.kind = ContentKind::Image;
+    in.outputs = {make_oc("out-main", "Main", 1920, 1080), make_oc("out-side", "Side", 1280, 720)};
+    // The Main output's pictures: a band behind the area and one over it, the
+    // area inset and filled, and a fade.
+    auto design = th::design_of(in.outputs[0]);
+    for (auto& el : design.image) {
+        if (el.binding == ElementBinding::ImageArea) {
+            el.object.x = 100;
+            el.object.y = 50;
+            el.object.w = 1600;
+            el.object.h = 900;
+            el.object.z = 20;
+            el.object.object_fit = "cover";
+        }
+    }
+    th::add_element(design.image, band("te_back", 10, "#ff0000"));
+    auto front = band("te_front", 30, "#0000ff");
+    front.object.transition = {TransitionType::Fade, 1000};
+    th::add_element(design.image, front);
+    th::use_design(in.outputs[0], design);
+    th::set_look(in.outputs[0], {{"transitions", th::every_transition({TransitionType::Fade, 275})}});
+    th::set_look(in.outputs[1], {{"transitions", th::every_transition({TransitionType::Push, 400})}});
+
+    const auto built = build_slides(in, measurer);
+    const auto doc = document_from_pictures(built, in.outputs, measurer, "Easter", {"a.png", "b.png"});
+    CHECK(doc.name == "Easter");
+    // A slide list, no cues.
+    CHECK_FALSE(doc.line_control);
+    CHECK(doc.cues.empty());
+    REQUIRE(doc.decks.size() == 2);
+    const auto is_picture = [](const auto& obj) { return obj.type == ObjectType::Image; };
+    for (const auto& deck : doc.decks) {
+        REQUIRE(deck.slides.size() == 2);
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto& slide = deck.slides[i];
+            CHECK(slide.background.kind == SlideBackgroundKind::Color);
+            CHECK(slide.background.color == "#000000");
+            const auto picture = std::ranges::find_if(slide.objects, is_picture);
+            REQUIRE(picture != slide.objects.end());
+            CHECK(picture->filename == (i == 0 ? "a.png" : "b.png"));
+        }
+    }
+
+    const auto& main = doc.decks[0].slides[0];
+    const auto& picture = *std::ranges::find_if(main.objects, is_picture);
+    CHECK(picture.x == 100);
+    CHECK(picture.y == 50);
+    CHECK(picture.w == 1600);
+    CHECK(picture.h == 900);
+    CHECK(picture.object_fit == "cover");
+    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#ff0000"); }) < picture.z);
+    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#0000ff"); }) > picture.z);
+    // What is behind the area does not show round the picture.
+    CHECK(z_of(main, [](const auto& obj) { return has_fill(obj, "#000000"); }) == picture.z - 1);
+    // The slide changes as an image does, whatever its elements' own fades
+    // take. An element is one object on both slides, so it stays as it is
+    // while the pictures change.
+    REQUIRE(main.transition.has_value());
+    CHECK(main.transition->type == TransitionType::Fade);
+    CHECK(main.transition->duration_ms == 275);
+    CHECK_FALSE(picture.transition.plays());
+    const auto& next = doc.decks[0].slides[1];
+    REQUIRE(next.objects.size() == main.objects.size());
+    for (std::size_t i = 0; i < main.objects.size(); ++i) {
+        INFO(i);
+        const bool element = has_fill(main.objects[i], "#ff0000") || has_fill(main.objects[i], "#0000ff");
+        CHECK((main.objects[i].id == next.objects[i].id) == element);
+    }
+
+    // With no theme elements the picture has the canvas to itself.
+    const auto& side = doc.decks[1].slides[1];
+    REQUIRE(side.objects.size() == 1);
+    CHECK(side.objects[0].w == 1280);
+    CHECK(side.objects[0].h == 720);
+    REQUIRE(side.transition.has_value());
+    CHECK(side.transition->type == TransitionType::Push);
+    CHECK(validate(doc).empty());
 }

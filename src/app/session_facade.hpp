@@ -394,6 +394,11 @@ public:
     /// Snapshot the current browse-selection passage as a Freeform item.
     Q_INVOKABLE QVariantMap saveBibleAsFreeform(int verse_start, int verse_end,
                                                const QString& name);
+    /// The images directly in ``folder_ids``, then ``filenames``, as one
+    /// Freeform item: a slide for each, as it plays.
+    Q_INVOKABLE QVariantMap saveImagesAsFreeform(const QStringList& filenames,
+                                                 const QVariantList& folder_ids,
+                                                 const QString& name);
     [[nodiscard]] SlideEditSession* slideEdit() noexcept { return slide_edit_.get(); }
     [[nodiscard]] ProgramsController* programs() noexcept { return programs_.get(); }
     [[nodiscard]] SignageMachinesController* signageMachines() noexcept { return signage_machines_.get(); }

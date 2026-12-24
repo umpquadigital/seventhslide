@@ -20,6 +20,7 @@ Item {
 
     signal requestSaveAsFreeform(int songId, string name)
     signal requestSaveBibleAsFreeform(int verseStart, int verseEnd, string name)
+    signal requestSaveImagesAsFreeform(var files, var folders, string name)
 
     // The keys when no list has them. The tab with the keys answers the list
     // keys itself (LibraryTab); the add key goes on to the window (Main.qml),
@@ -265,32 +266,16 @@ Item {
                         visible: root.activeTab.offersExport
                         icon: "export"
                         enabled: root.sessionReady && root.activeTab.canExport
-                        onClicked: {
-                            const choices = root.activeTab.exportChoices
-                            if (choices.length === 1)
-                                root.activeTab.exportChosen(choices[0].id)
-                            else
-                                exportMenu.toggle()
-                        }
+                        onClicked: exportMenu.choose()
 
                         // The tab's ways to export what is selected (songs
                         // as XML or as images).
-                        AppMenu {
+                        ChoiceMenu {
                             id: exportMenu
                             objectName: "exportMenu"
                             anchorItem: exportButton
-                            Repeater {
-                                model: root.activeTab.exportChoices
-                                delegate: MenuItemRow {
-                                    required property var modelData
-                                    icon: modelData.icon || ""
-                                    label: modelData.label
-                                    onTriggered: {
-                                        exportMenu.close()
-                                        root.activeTab.exportChosen(modelData.id)
-                                    }
-                                }
-                            }
+                            choices: root.activeTab.exportChoices
+                            onChosen: id => root.activeTab.exportChosen(id)
                         }
                     }
                     LibToolBtn {
@@ -301,12 +286,23 @@ Item {
                         onClicked: root.activeTab.editSelected()
                     }
                     LibToolBtn {
+                        id: convertButton
                         objectName: "convertButton"
                         hint: root.activeTab.convertHint
                         visible: root.activeTab.offersConvert
                         icon: "hammer"
                         enabled: root.canConvert
-                        onClicked: root.activeTab.convertSelected()
+                        onClicked: convertMenu.choose()
+
+                        // The tab's ways to convert what is selected (images
+                        // to another format, or as a Freeform item).
+                        ChoiceMenu {
+                            id: convertMenu
+                            objectName: "convertMenu"
+                            anchorItem: convertButton
+                            choices: root.activeTab.convertChoices
+                            onChosen: id => root.activeTab.convertChosen(id)
+                        }
                     }
                     LibToolBtn {
                         hint: qsTr("Duplicate")
@@ -523,6 +519,9 @@ Item {
                 serviceHost: root.serviceHost
                 kind: MediaKind.Image
                 onInteracted: root.clearFieldFocus()
+                onSaveAsFreeformRequested: function (files, folders, name) {
+                    root.requestSaveImagesAsFreeform(files, folders, name)
+                }
             }
 
             MediaBrowser {
@@ -555,6 +554,36 @@ Item {
                 serviceHost: root.serviceHost
                 tabId: "live"
                 onInteracted: root.clearFieldFocus()
+            }
+        }
+    }
+
+    // A toolbar button's menu of a tab's ways to do one thing, as
+    // ``[{id, label, icon}]``.
+    component ChoiceMenu: AppMenu {
+        id: choiceMenu
+        property var choices: []
+        signal chosen(string id)
+
+        /// Its button was pressed: run the only choice at once, or open or
+        /// close the menu of them.
+        function choose() {
+            if (choiceMenu.choices.length === 1)
+                choiceMenu.chosen(choiceMenu.choices[0].id)
+            else
+                choiceMenu.toggle()
+        }
+
+        Repeater {
+            model: choiceMenu.choices
+            delegate: MenuItemRow {
+                required property var modelData
+                icon: modelData.icon || ""
+                label: modelData.label
+                onTriggered: {
+                    choiceMenu.close()
+                    choiceMenu.chosen(modelData.id)
+                }
             }
         }
     }

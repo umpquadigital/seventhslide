@@ -62,6 +62,10 @@ FocusScope {
     readonly property bool offersExport: tab.exportChoices.length > 0
     property bool offersEdit: false
     property bool offersConvert: false
+    /// Ways to convert what is selected, as ``[{id, label, icon}]``;
+    /// ``convertChosen(id)`` runs the one picked. The convert button runs the
+    /// only one at once, and opens a menu of them otherwise.
+    property var convertChoices: [{ id: "freeform", label: qsTr("Save as Freeform…"), icon: "freeform" }]
     property bool offersDuplicate: false
     property bool offersDelete: false
     property bool offersViewToggle: false
@@ -109,7 +113,7 @@ FocusScope {
     function newFolder() {}
     function exportChosen(id) {}
     function editSelected() {}
-    function convertSelected() {}
+    function convertChosen(id) {}
     function duplicateSelected() {}
     function toggleView() {}
     /// What the delete confirm asks.
