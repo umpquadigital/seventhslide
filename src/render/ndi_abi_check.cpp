@@ -82,13 +82,6 @@ static_assert(offsetof(ss::audio_frame_v3_t, timestamp)
               == offsetof(NDIlib_audio_frame_v3_t, timestamp));
 
 // ---------------------------------------------------------------------------
-// NDIlib_tally_t
-// ---------------------------------------------------------------------------
-static_assert(sizeof(ss::tally_t) == sizeof(NDIlib_tally_t));
-static_assert(offsetof(ss::tally_t, on_program) == offsetof(NDIlib_tally_t, on_program));
-static_assert(offsetof(ss::tally_t, on_preview) == offsetof(NDIlib_tally_t, on_preview));
-
-// ---------------------------------------------------------------------------
 // Enum / constant values
 // ---------------------------------------------------------------------------
 static_assert(ss::k_fourcc_bgra == static_cast<std::int32_t>(NDIlib_FourCC_video_type_BGRA));
@@ -138,10 +131,6 @@ template <>
 struct normalize<const NDIlib_audio_frame_v3_t*> {
     using type = const ss::audio_frame_v3_t*;
 };
-template <>
-struct normalize<NDIlib_tally_t*> {
-    using type = ss::tally_t*;
-};
 
 template <typename T>
 struct normalized_fn;
@@ -175,8 +164,6 @@ static_assert(std::is_same_v<decltype(ss::Api::send_send_video_async_v2),
                              normalized_fn_t<decltype(&NDIlib_send_send_video_async_v2)>>);
 static_assert(std::is_same_v<decltype(ss::Api::send_get_no_connections),
                              normalized_fn_t<decltype(&NDIlib_send_get_no_connections)>>);
-static_assert(std::is_same_v<decltype(ss::Api::send_get_tally),
-                             normalized_fn_t<decltype(&NDIlib_send_get_tally)>>);
 static_assert(std::is_same_v<decltype(ss::Api::send_send_audio_v3),
                              normalized_fn_t<decltype(&NDIlib_send_send_audio_v3)>>);
 

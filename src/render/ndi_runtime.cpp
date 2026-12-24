@@ -292,10 +292,9 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
     load(api->send_destroy, "NDIlib_send_destroy");
     load(api->send_send_video_async_v2, "NDIlib_send_send_video_async_v2");
 
-    // Optional: present since NDI 3, but nullptr-checked at the call sites so a
+    // Optional: present since NDI 3, but checked where it is called, so a
     // stripped build still streams video.
     load(api->send_get_no_connections, "NDIlib_send_get_no_connections");
-    load(api->send_get_tally, "NDIlib_send_get_tally");
 
     // Optional: without it the destination streams pictures only.
     load(api->send_send_audio_v3, "NDIlib_send_send_audio_v3");
