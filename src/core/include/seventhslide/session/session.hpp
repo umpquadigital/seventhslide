@@ -520,7 +520,6 @@ private:
     /// Keep one output on, and ``outputs_on_`` in step with ``outputs_``.
     void sync_outputs_on();
     [[nodiscard]] StackBuildContext build_context() const;
-    void ensure_default_stack();
     /// Where content sent to ``stack`` goes, by ``land``.
     [[nodiscard]] static StackSide landing_side(const Stack& stack, Land land) noexcept;
     /// Send library content of ``item_type`` to ``stack_id`` when given, else
