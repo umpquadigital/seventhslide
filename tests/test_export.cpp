@@ -36,7 +36,6 @@
 namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
-using seventhslide::app::SessionFacade;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
 using seventhslide::test::read_file;
@@ -318,10 +317,8 @@ TEST_CASE("first_still_frame gives the first of still_frames on one output",
 
 TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto song = two_verse_song();
     const auto id = facade.song_repo()->insert(song);
 
@@ -347,10 +344,8 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
 
 TEST_CASE("Export a service as images: a folder per output, media left out", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto hall = facade.library_show().session().outputs().front();
     hall.id = "out-hall";
     hall.name = "Hall: West";
@@ -403,10 +398,8 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
 TEST_CASE("Export of one output that shows another's slide breaks draws its slides",
           "[export][app][slide_breaks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     // The hall shows a line a slide; the main screen shows its slides.
     auto outputs = facade.library_show().session().outputs();
     auto hall = outputs.front();
@@ -434,10 +427,8 @@ TEST_CASE("Export of one output that shows another's slide breaks draws its slid
 
 TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& exporter = *facade.exporter();
 
     const auto no_service = wait_for_export(exporter, exporter.exportServiceImages(
@@ -461,10 +452,8 @@ TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")
 
 TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto song = two_verse_song();
     song.title = "Is It: Well?";
     song.copyright = "Public Domain";
@@ -495,7 +484,6 @@ TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[ex
 
 TEST_CASE("Export never writes over a file whose name differs only in case", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     // Only a folder that holds names in any case can show it: macOS and
     // Windows, as they come.
@@ -506,8 +494,7 @@ TEST_CASE("Export never writes over a file whose name differs only in case", "[e
     if (!folds_case) {
         SKIP("this folder tells names apart by case");
     }
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto song = two_verse_song();
     song.title = "\xC3\x89lan";  // "Élan", in UTF-8
     const auto id = facade.song_repo()->insert(song);
@@ -524,11 +511,9 @@ TEST_CASE("Export never writes over a file whose name differs only in case", "[e
 
 TEST_CASE("Export media files under their titles, a folder as a folder", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir library;
     const seventhslide::test::TempDir out;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     fs::create_directories(library.path / "videos");
     std::ofstream(library.path / "videos" / "a1b2.mp4") << "intro bytes";
     std::ofstream(library.path / "videos" / "c3d4.mp4") << "nested bytes";
@@ -566,11 +551,9 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
 
 TEST_CASE("Export of media folders that hold each other takes each once", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir library;
     const seventhslide::test::TempDir out;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     fs::create_directories(library.path / "videos");
     std::ofstream(library.path / "videos" / "c3d4.mp4") << "clip bytes";
     std::ofstream(library.path / "videos" / "e5f6.mp4") << "deep bytes";
@@ -602,10 +585,8 @@ TEST_CASE("Export of media folders that hold each other takes each once", "[expo
 
 TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[export][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto first = two_verse_song();
     const auto first_id = facade.song_repo()->insert(first);
     auto second = two_verse_song();

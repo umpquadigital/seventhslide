@@ -33,6 +33,7 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 namespace audio = seventhslide::audio;
 
@@ -249,9 +250,7 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
 
 TEST_CASE("The Audio Mixer's entry points say what they refuse", "[app][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& mixer = *facade.library_show().mixer();
 
     REQUIRE_FALSE(mixer.setGainDb(QStringLiteral("bus"), QStringLiteral("main"), -6.0).isEmpty());
@@ -369,13 +368,11 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
 TEST_CASE("Listen's choices are the sound devices last found, the one picked kept while it is gone",
           "[app][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     // What the watch finds, changed by the test as a device is unplugged.
     std::mutex mu;
     std::vector<audio::DeviceInfo> plugged{{.id = "usb-headset", .name = "USB Headset"},
                                            {.id = "hdmi-1", .name = ""}};
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     // No watch yet: the system's default device, and Off.
     CHECK(listen_rows(facade)

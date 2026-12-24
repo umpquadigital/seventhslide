@@ -4,11 +4,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "refusals.hpp"
 #include "folder_library.hpp"
 #include "media_library.hpp"
-#include "test_qt_app.hpp"
 
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
@@ -31,6 +30,7 @@ using seventhslide::app::MediaBrowserModel;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::MemoryFacade;
 namespace refusal = seventhslide::app::refusal;
 
 namespace {
@@ -94,9 +94,7 @@ QStringList listed(FolderLibrary& library)
 
 TEST_CASE("Every library tab files its rows in folders by the same calls", "[app][folders]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     for (auto& tab : tabs(facade)) {
         INFO("tab: " << tab.name);

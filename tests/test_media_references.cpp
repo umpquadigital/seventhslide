@@ -1,9 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "db_test_helpers.hpp"
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "rundown_adds.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/freeform/media_refs.hpp>
@@ -26,13 +25,13 @@ using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
-using seventhslide::app::SessionFacade;
 using seventhslide::db::FreeformRepository;
 using seventhslide::db::Database;
 using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
 using seventhslide::test::memory_library;
+using seventhslide::test::MemoryFacade;
 
 namespace {
 
@@ -328,9 +327,7 @@ TEST_CASE("Playback references answer per kind for a whole folder in one pass",
 
 TEST_CASE("Deleting images keeps files that a service or Freeform still shows", "[app][media][refs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
     const auto& root = fresh_media_root(tmp);
     facade.set_media_root(root);
@@ -413,9 +410,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
 TEST_CASE("Deleting a video folder hides a video a service plays until nothing does",
           "[app][media][refs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
     const auto& root = fresh_media_root(tmp);
     facade.set_media_root(root);
@@ -470,9 +465,7 @@ TEST_CASE("Deleting a video folder hides a video a service plays until nothing d
 TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a service",
           "[app][media][refs][signage]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
     const auto& root = fresh_media_root(tmp);
     facade.set_media_root(root);

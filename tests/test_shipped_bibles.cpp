@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "fixture_files.hpp"
 #include "bible_library_controller.hpp"
 #include "shipped_bibles.hpp"
@@ -43,6 +43,7 @@ using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -444,10 +445,8 @@ TEST_CASE("The app quitting while the shipped Bibles wait to go in lets the libr
 
 TEST_CASE("A library held only in memory takes none of the shipped Bibles", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const ShippedFixtures shipped;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     BibleRepository bibles(*facade.open_library().database());
     auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());

@@ -414,9 +414,7 @@ TEST_CASE("An output repaints as its live source is lost, its picture the same",
 TEST_CASE("A live source shown clear stays clear on its output through a cut away",
           "[app][live][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     FakeLiveReceivers receivers;
@@ -471,9 +469,7 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
 TEST_CASE("A live source whose signal is lost holds its last picture, or shows clear by its theme",
           "[app][live][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("CAM"),
@@ -529,9 +525,7 @@ TEST_CASE("A live source whose signal is lost holds its last picture, or shows c
 
 TEST_CASE("Each output's theme says what a lost live source shows there", "[app][live][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream"));
@@ -566,9 +560,7 @@ TEST_CASE("Each output's theme says what a lost live source shows there", "[app]
 TEST_CASE("A live source shown clear lets the stack beneath it show on the outputs",
           "[app][live][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Upper")).isEmpty());
@@ -608,9 +600,7 @@ TEST_CASE("A live source shown clear lets the stack beneath it show on the outpu
 
 TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     std::vector<LiveSource> on_network = two_cameras();
     live->set_finder([&] { return on_network; });
@@ -640,9 +630,7 @@ TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")
 
 TEST_CASE("The Live tab takes a still of each source each time it shows", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     auto* live = facade.liveLibrary();
@@ -735,9 +723,7 @@ TEST_CASE("The Live tab takes a still of each source each time it shows", "[app]
 
 TEST_CASE("A source lost while it is live is looked at again once it is off", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     auto* live = facade.liveLibrary();
@@ -777,8 +763,7 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
     FakeLiveReceivers second_receivers;
     // The second's source gives no picture until the test draws one.
     second_receivers.on = false;
-    SessionFacade first;
-    REQUIRE(first.open_memory_database());
+    MemoryFacade first;
     first.set_live_receiver_factory(first_receivers.factory());
     auto second = std::make_unique<SessionFacade>();
     REQUIRE(second->open_memory_database());
@@ -832,9 +817,7 @@ TEST_CASE("A source's thumbnail is its session's, and follows only the one it ho
 
 TEST_CASE("A capture device's preview stream lets go of it before it goes live", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     receivers.on = false;
     facade.set_live_receiver_factory(receivers.factory());
@@ -868,9 +851,7 @@ TEST_CASE("A capture device's preview stream lets go of it before it goes live",
 
 TEST_CASE("A capture device's quality is its preview stream's", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     auto* live = facade.liveLibrary();
@@ -887,9 +868,7 @@ TEST_CASE("A capture device's quality is its preview stream's", "[app][live]")
 
 TEST_CASE("The Live tab looks for sources off the GUI thread", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     std::atomic<bool> on_gui{true};
     live->set_finder(
@@ -913,9 +892,7 @@ TEST_CASE("The Live tab looks for sources off the GUI thread", "[app][live]")
 
 TEST_CASE("A search for sources that fails is said, and the next one looks again", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     QSignalSpy errors(live, &seventhslide::app::LiveLibraryController::errorOccurred);
     std::atomic<int> searches{0};
@@ -938,9 +915,7 @@ TEST_CASE("A search for sources that fails is said, and the next one looks again
 
 TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     // A thread's first search finds its mark unset: each new thread counts.
     std::atomic<int> threads{0};
@@ -967,9 +942,7 @@ TEST_CASE("The Live tab looks again on the thread it looked on", "[app][live]")
 
 TEST_CASE("A live source plays, received once, and shows where its frame does", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     receivers.on = false;
     facade.set_live_receiver_factory(receivers.factory());
@@ -1017,9 +990,7 @@ TEST_CASE("A live source plays, received once, and shows where its frame does", 
 
 TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Live svc")) > 0);
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
@@ -1041,9 +1012,7 @@ TEST_CASE("A live source goes into a service and plays from it", "[app][live]")
 
 TEST_CASE("A live source's sound plays on the strip of the stack showing it", "[app][live][audio]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("ndi"), QStringLiteral("CAM")));
     const auto stack = facade.library_show().session().focused_stack().id();
 
@@ -1079,9 +1048,7 @@ TEST_CASE("A live source's sound plays on the strip of the stack showing it", "[
 TEST_CASE("A source cued in Preview is on no output; the take puts the same receiver live",
           "[app][live][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     const auto main = facade.library_show().stacks()->focusedStackId();
@@ -1128,9 +1095,7 @@ TEST_CASE("A source cued in Preview is on no output; the take puts the same rece
 TEST_CASE("A source live on one stack and cued on another is received once, heard live",
           "[app][live][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     const auto lobby = new_stack(facade, "Lobby", "info");
@@ -1175,8 +1140,7 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     green.background.color = "#00ff00";
     sink.present(seventhslide::scene::share_frame(green));
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     // Found through the Live tab, as the operator would.
     facade.liveLibrary()->setSearching(true);
     QString name;
@@ -1214,9 +1178,7 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
 TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waited for",
           "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     live->set_finder([] {
         return std::vector<LiveSource>{{"device", "A Webcam"}, {"ndi", "Z (Camera)"}};
@@ -1243,9 +1205,7 @@ TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waite
 
 TEST_CASE("A DeckLink input is listed last, and without Desktop Video says so", "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     live->set_finder([] {
         return std::vector<LiveSource>{{"decklink", "Card"}, {"device", "Cam"}, {"ndi", "N (1)"}};
@@ -1311,9 +1271,7 @@ TEST_CASE("A stream's address is one of the kinds a stream has", "[live]")
 TEST_CASE("Streams are added by hand, kept with the library, edited and forgotten",
           "[app][live]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Streams")) > 0);
     FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
@@ -1393,8 +1351,7 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
                           QStringLiteral("udp://127.0.0.1:23999?pkt_size=1316")});
     REQUIRE(sender.waitForStarted(5000));
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* live = facade.liveLibrary();
     REQUIRE(live->saveStream({}, QStringLiteral("Here"), QStringLiteral("udp://127.0.0.1:23999"))
                 .contains(QStringLiteral("key")));

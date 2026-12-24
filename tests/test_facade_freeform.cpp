@@ -27,9 +27,7 @@ using seventhslide::app::finish_preview;
 
 TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     auto doc = seventhslide::freeform::make_document("Hello Ann", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
@@ -66,9 +64,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
 {
     // Refused rather than misread (freeform::document_refusal). Opening or
     // playing it must say so, not silently do nothing.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto document = seventhslide::freeform::make_document("Newer", {facade.library_show().session().primary_output()->id})
                         .to_json();
     document["schema_version"] = seventhslide::freeform::k_schema_version + 1;
@@ -106,9 +102,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
 
 TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
     REQUIRE(created >= 0);
@@ -184,9 +178,7 @@ TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
     // The browsers only offer to delete the folders they list, but a folder
     // can still go with an ancestor (any caller may name one). The browser
     // must not keep showing, or reporting, a folder that is gone.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     auto* freeform = facade.freeformLibrary();
     const auto outer = freeform->createFolder(QStringLiteral("Outer"));
@@ -214,9 +206,7 @@ TEST_CASE("A browser inside a deleted folder goes back to the root and says so",
 
 TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto root_item = facade.freeformLibrary()->createFreeform(QStringLiteral("Root Card"));
     REQUIRE(root_item >= 0);
@@ -289,9 +279,7 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
 
 TEST_CASE("SessionFacade Freeform editor save writes document", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -319,9 +307,7 @@ TEST_CASE("SessionFacade Freeform editor save writes document", "[app][freeform]
 
 TEST_CASE("Saving a different Freeform leaves the live one on air", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto live_id = add_library_freeform(facade, "On Air", 1);
     const auto edited_id = add_library_freeform(facade, "Draft", 1);
 
@@ -337,9 +323,7 @@ TEST_CASE("Saving a different Freeform leaves the live one on air", "[app][freef
 
 TEST_CASE("Saving the live Freeform updates it in place and keeps the slide", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = add_library_freeform(facade, "Welcome", 3);
 
     REQUIRE(facade.library_show().live()->playFreeform(id));
@@ -358,9 +342,7 @@ TEST_CASE("Saving the live Freeform updates it in place and keeps the slide", "[
 
 TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = add_library_freeform(facade, "Announcements", 1);
 
     const auto service_id = facade.service_repo()->create_service("Sunday");
@@ -379,9 +361,7 @@ TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app
 
 TEST_CASE("Freeform editor clipboard is reachable from the editor's shortcuts", "[app][freeform][clipboard]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Clip"));
     REQUIRE(facade.slideEdit()->openFreeform(id));
     auto* edit = facade.slideEdit()->objects();
@@ -659,9 +639,7 @@ TEST_CASE("Freeform editor's background fields show only the kind the slide uses
 
 TEST_CASE("SessionFacade slideEdit.dirty gates Save", "[app][freeform][dirty]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Untitled"));
     auto* edit = facade.slideEdit();
 
@@ -695,9 +673,7 @@ TEST_CASE("SessionFacade slideEdit.dirty gates Save", "[app][freeform][dirty]")
 
 TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Thumbs"));
     auto* edit = facade.slideEdit();
     auto* slides = edit->slides();
@@ -832,9 +808,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
 
 TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const seventhslide::test::TempDir tmp;
     facade.set_media_root(tmp.path);
@@ -872,9 +846,7 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
 TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
           "[app][freeform][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
     facade.set_media_root(tmp.path);
 
@@ -904,9 +876,7 @@ TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
 TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it has",
           "[app][freeform][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp;
     facade.set_media_root(tmp.path);
 
@@ -1044,9 +1014,7 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
 
 TEST_CASE("SessionFacade Freeform cue verse type and number", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Verses"));
     REQUIRE(facade.slideEdit()->openFreeform(id));
     auto* cues = facade.slideEdit()->cues();
@@ -1063,9 +1031,7 @@ TEST_CASE("SessionFacade Freeform cue verse type and number", "[app][freeform]")
 
 TEST_CASE("SessionFacade Freeform delete cue is gated on orphans", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Cues"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -1087,9 +1053,7 @@ TEST_CASE("SessionFacade Freeform delete cue is gated on orphans", "[app][freefo
 
 TEST_CASE("SessionFacade Freeform cue starts a section of its own", "[app][freeform][sections]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Repeat"));
     auto* edit = facade.slideEdit();
     REQUIRE(edit->openFreeform(id));
@@ -1115,9 +1079,7 @@ TEST_CASE("SessionFacade Freeform cue starts a section of its own", "[app][freef
 
 TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Verses"));
     REQUIRE(facade.slideEdit()->openFreeform(id));
     auto* cues = facade.slideEdit()->cues();
@@ -1144,9 +1106,7 @@ TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app]
 
 TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
                      / "line_control_fortress.json");
@@ -1169,9 +1129,7 @@ TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]
 
 TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     std::ifstream in(std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "freeform"
                      / "line_control_fortress.json");
@@ -1210,9 +1168,7 @@ TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
 
 TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
@@ -1356,9 +1312,7 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
 // document is editing, and lays the song out for every output, on or off.
 TEST_CASE("An output switched off still gets its deck in a song saved as Freeform", "[app][freeform][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto song = demo_song();
     const auto song_id = facade.song_repo()->insert(song);
 
@@ -1393,9 +1347,7 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
 
 TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     facade.library_show().live()->play_song(demo_song());
     const auto live_title = facade.library_show().live()->current_title();
@@ -1426,9 +1378,7 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
 
 TEST_CASE("A stored Freeform that cannot be read is refused, not overwritten", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const nlohmann::json foreign = {{"slides", {"one", "two"}}};
     seventhslide::model::FreeformItem item;
@@ -1445,9 +1395,7 @@ TEST_CASE("A stored Freeform that cannot be read is refused, not overwritten", "
 TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its lines",
           "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
     doc.line_control = true;
     doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
@@ -1479,9 +1427,7 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
 TEST_CASE("Slides picked in the slide editor copy and paste onto another output",
           "[app][freeform][paste]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     OutputConfig stage = make_main();
     stage.id = "out-stage";
     stage.name = "Stage";
@@ -1529,9 +1475,7 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
 {
     using seventhslide::app::SlideEditSession;
     using seventhslide::app::SlideObjectsSession;
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
     REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Said"))));
@@ -1599,9 +1543,7 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
 
 TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app][freeform]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     // A damaged document: slide 1 holds one id twice, slide 2 that id once.
     auto doc = seventhslide::freeform::make_document(

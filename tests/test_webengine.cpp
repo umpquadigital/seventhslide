@@ -109,8 +109,7 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
         std::ofstream out(file);
         out << "<body style='margin:0;background:#0000ff'></body>";
     }
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_web_renderer_factory(seventhslide::app::webengine_renderer_factory());
     const auto saved = facade.webLibrary()->savePage(
         -1, {{QStringLiteral("url"), QString::fromStdString(file.string())},

@@ -4,7 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "folder_library.hpp"
 #include "media_library.hpp"
 #include "search_text_qml.hpp"
@@ -33,10 +33,10 @@
 
 using seventhslide::app::FolderLibrary;
 using seventhslide::app::MediaBrowserModel;
-using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::db::name_collator_for;
 using seventhslide::db::SearchQuery;
+using seventhslide::test::MemoryFacade;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 namespace {
@@ -135,9 +135,7 @@ TEST_CASE("Names sort case aside and numbers by value, on a computer with no lan
 
 TEST_CASE("Every library tab and the remote search by the one rule", "[search][app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     for (qsizetype i = 0; i < k_titles.size(); ++i) {
         const QString& title = k_titles.at(i);

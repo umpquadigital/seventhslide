@@ -123,9 +123,7 @@ template <class Wanted>
 // what a control shows is what playback paints.
 TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     SECTION("a stored indicator that leaves its type empty")
     {
@@ -241,9 +239,7 @@ TEST_CASE("The editor shows each value as it paints", "[app][editor][defaults]")
 // rebuild the object list, the stage or the slide models.
 TEST_CASE("Selecting in either editor signals only the selection", "[app][editor][signals]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
@@ -282,9 +278,7 @@ TEST_CASE("Selecting in either editor signals only the selection", "[app][editor
 
 TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[app][theme][editor][undo]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
 
     // A theme opens with its stock elements, so each section below counts
@@ -366,9 +360,7 @@ TEST_CASE("SessionFacade theme designer undoes and redoes element commands", "[a
 
 TEST_CASE("A theme edit or a font reload builds the Freeform tiles once and counts once", "[app][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto tid = facade.library_show().themes()
                          ->list(QStringLiteral("Main"), QStringLiteral("song"))
                          .value(0)
@@ -395,9 +387,7 @@ TEST_CASE("A theme edit or a font reload builds the Freeform tiles once and coun
 
 TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto texts = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     const auto bgs = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("bg"));
@@ -482,9 +472,7 @@ TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
 // the same rules the stored picks are read by.
 TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* themes = facade.library_show().themes();
 
     const auto names = [](const QVariantList& groups) {
@@ -531,9 +519,7 @@ TEST_CASE("ThemeController offers each scope's theme choices", "[app][theme_map]
 
 TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Cached"));
@@ -586,9 +572,7 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
 
 TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[app][theme]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* themes = facade.library_show().themes();
     const auto created =
         themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Named"));
@@ -624,9 +608,7 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
 // play it, its Previous and Above settled, painted as the output shows it.
 TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* themes = facade.library_show().themes();
     const QString main = QStringLiteral("Main");
     const QString main_id = QString::fromStdString(facade.library_show().session().outputs().front().id);
@@ -718,9 +700,7 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
 
 TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto bg_created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Magenta"));
@@ -803,9 +783,7 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
     // The clock is a text-theme element. Freeform's editor uses this bg thumb as
     // its canvas backdrop, so a clock baked in here ghosts underneath the
     // document's own (live, ticking) Clock object.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto bg_created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Flat"));
@@ -896,9 +874,7 @@ TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
 
 TEST_CASE("SessionFacade theme draft paints the Bible sample", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     QVariantMap draft_style;
     draft_style.insert(QStringLiteral("show_bible_text"), true);
@@ -918,9 +894,7 @@ TEST_CASE("SessionFacade theme draft paints the Bible sample", "[app]")
 TEST_CASE("The designer's draft paints the lyrics at their place among the shapes",
           "[app][theme][paint_order]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto draft_with_box = [&](int box_z) {
         auto set = seventhslide::devsupport::elements_from_flat_style(
@@ -969,9 +943,7 @@ TEST_CASE("The designer's draft paints the lyrics at their place among the shape
 TEST_CASE("The designer's draft paints a media area's stand-in at its place among the shapes",
           "[app][theme][paint_order]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     // The image area over the left half; a red box straddling its edge.
     const auto spot_with_box = [&](int box_z) {
@@ -1091,9 +1063,7 @@ TEST_CASE("apply_text_edit_line_height uses CSS pixel line boxes", "[app][text]"
 
 TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Elements"));
@@ -1199,9 +1169,7 @@ TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]
 TEST_CASE("Changing an output's canvas carries its themes and Freeform decks over once",
           "[app][theme][freeform][canvas]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString main = QStringLiteral("Main");
     const QString text = QStringLiteral("song");
     const auto& output = facade.library_show().session().outputs().at(0);
@@ -1331,9 +1299,7 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
 TEST_CASE("An output change that cannot be saved leaves the output, its themes and its decks as they were",
           "[app][theme][freeform][canvas]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString main = QStringLiteral("Main");
     const std::string output_id = facade.library_show().session().outputs().at(0).id;
     auto doc = seventhslide::freeform::make_document("Deck", {output_id});
@@ -1383,9 +1349,7 @@ TEST_CASE("An output change that cannot be saved leaves the output, its themes a
 // library of hundreds.
 TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][freeform][canvas]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString main = QStringLiteral("Main");
     const std::string output_id = facade.library_show().session().outputs().at(0).id;
 
@@ -1479,9 +1443,7 @@ TEST_CASE("Resizing an output with hundreds of Freeform items is quick", "[app][
 
 TEST_CASE("Theme designer selection signals only while a theme is open", "[app][theme][editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* te = facade.slideEdit();
     auto* objects = te->objects();
@@ -1526,9 +1488,7 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
 TEST_CASE("Both canvas editors refuse an arrange choice outside its enum the same way",
           "[app][theme][freeform][editor]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     // What QML could pass as a bare number.
     const auto align = static_cast<CanvasAlignQml::Align>(99);
@@ -1556,9 +1516,7 @@ TEST_CASE("Both canvas editors refuse an arrange choice outside its enum the sam
 TEST_CASE("A text theme's elements copy and paste through the same canvas commands",
           "[app][theme][clipboard]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     auto* objects = edit->objects();
@@ -1587,9 +1545,7 @@ TEST_CASE("A text theme's elements copy and paste through the same canvas comman
 TEST_CASE("Whether a theme is open and saved is the slide editor's to say", "[app][theme]")
 {
     // The canvas once said too, and missed a theme's tags and settings.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
@@ -1610,9 +1566,7 @@ TEST_CASE("The box being typed into stays out of the draft through the edits mad
     // QML draws the box being typed into over the stage. An edit made while
     // typing (a size, bold) paints the draft again, which must still leave it
     // out, or its words show twice.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     open_text_theme(facade);
@@ -1645,9 +1599,7 @@ TEST_CASE("The box being typed into stays out of the draft through the edits mad
 TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothing",
           "[app][theme][paint_order]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     auto* edit = facade.slideEdit();
     open_text_theme(facade);

@@ -28,6 +28,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 
 namespace {
@@ -94,9 +95,7 @@ struct LiveService {
 
 TEST_CASE("Adding to a service with nothing live sends nothing live", "[app][rundown]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto song = add_library_song(facade, "Alpha");
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 

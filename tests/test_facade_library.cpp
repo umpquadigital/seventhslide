@@ -91,9 +91,7 @@ namespace refusal = seventhslide::app::refusal;
 
 TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto id_a = insert_song(facade, "Alpha", "[V1]\nOne\nTwo");
     const auto id_b = insert_song(facade, "Beta", "[V1]\nThree\nFour");
@@ -147,9 +145,7 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
 
 TEST_CASE("A song added at a place goes in there", "[app][dnd]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Order")) > 0);
 
     const auto id_a = insert_song(facade, "First", "[V1]\nA");
@@ -180,9 +176,7 @@ TEST_CASE("A song added at a place goes in there", "[app][dnd]")
 
 TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divider]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sections")) > 0);
 
     const auto id_a = insert_song(facade, "Alpha", "[V1]\nOne");
@@ -264,9 +258,7 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
 
 TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Lib svc")) > 0);
 
     using seventhslide::db::MediaKind;
@@ -310,9 +302,7 @@ TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
 
 TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::model::BibleVerse;
     std::vector<BibleVerse> verses{
@@ -387,9 +377,7 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
 
 TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[app][bible]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.bibles();
     const auto amp = facade.bible_repo()->import_bible("Amplified", "", {});
     const auto kjv = facade.bible_repo()->import_bible("King James", "", {});
@@ -512,9 +500,7 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
 
 TEST_CASE("The rundown opens a service and names the one open", "[app][library][rundown]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& library = *facade.library();
     auto& rundown = *facade.library_show().rundown();
     QSignalSpy live(&rundown, &seventhslide::app::RundownController::liveChanged);
@@ -556,9 +542,7 @@ TEST_CASE("The rundown opens a service and names the one open", "[app][library][
 
 TEST_CASE("Song credits round-trip through the song editor", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const QVariantMap meta{
         {QStringLiteral("authors"),
@@ -627,9 +611,7 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
 
 TEST_CASE("SessionFacade library song CRUD", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.library()->createSong(
         QStringLiteral("Brand New"),
@@ -694,9 +676,7 @@ std::string song_uid(SessionFacade& facade, qint64 id)
 
 TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][library][sync]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& db = *facade.open_library().database();
     auto* library = facade.library();
     auto* songs = library->songs();
@@ -755,9 +735,7 @@ TEST_CASE("A song saved here, or changed by sync, is read again alone", "[app][l
 
 TEST_CASE("Sync reads again only the lists that show what it changed", "[app][library][sync]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto& db = *facade.open_library().database();
     auto* media = facade.media();
     REQUIRE_FALSE(facade.library()
@@ -850,9 +828,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
 
 TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     // Exactly the shape SongEditDialog hands back: {name, roles: [{type,lang}]}.
     const auto role = [](const QString& type, const QString& lang = {}) {
@@ -928,9 +904,7 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
 
 TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto song_id = insert_song(facade, "Library Title", "[V1]\nOriginal line\nSecond line");
 
@@ -976,9 +950,7 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
 
 TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     Song lib;
     lib.title = "Moved";
@@ -1030,9 +1002,7 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
 
 TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto song_id = insert_song(facade, "T", "[V1]\nOne");
     REQUIRE(facade.library()->createService(QStringLiteral("Bad")) > 0);
@@ -1052,9 +1022,7 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
 
 TEST_CASE("A song without a verse order is not saved", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     const auto lyrics = QStringLiteral("---[Verse:1]---\nOne\n");
     const auto refused = QStringLiteral("Give the song a verse order.");
@@ -1088,9 +1056,7 @@ TEST_CASE("A song without a verse order is not saved", "[app]")
 
 TEST_CASE("A song stored without a verse order has the one it is written in", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto song_id = insert_song(facade, "T", "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nSing\n", "");
     CHECK(facade.song_repo()->get(song_id)->verse_order == "v1 c1");
     CHECK(facade.library()->getSong(song_id).value(QStringLiteral("verseOrder")).toString()
@@ -1112,9 +1078,7 @@ TEST_CASE("A song stored without a verse order has the one it is written in", "[
 
 TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     QVariantMap main;
     main.insert(QStringLiteral("theme"), QStringLiteral("tid-1"));
@@ -1177,9 +1141,7 @@ TEST_CASE("SessionFacade library song themeMap round-trip", "[app][theme_map]")
 
 TEST_CASE("SessionFacade library song theme pack round-trip", "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     QVariantMap chip;
     chip.insert(QStringLiteral("theme"), QStringLiteral("tid-pack"));
@@ -1226,9 +1188,7 @@ TEST_CASE("SessionFacade library song theme pack round-trip", "[app][theme_map]"
 TEST_CASE("SessionFacade keeps a theme change's Above through library and service saves",
           "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const QString above = seventhslide::app::SongText::inheritAboveId();
     QVariantMap main;
@@ -1273,9 +1233,7 @@ TEST_CASE("SessionFacade keeps a theme change's Above through library and servic
 TEST_CASE("A song added to a service keeps the play order and theme chips it has as it is added",
           "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto main_id = facade.library_show().session().outputs().front().id;
     const auto chips = [&](const char* theme) {
         return song_theme_json_with_chip({{main_id, {{"song", {{"theme", theme}}}}}});
@@ -1328,9 +1286,7 @@ TEST_CASE("A song added to a service keeps the play order and theme chips it has
 
 TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     Song lib;
     lib.title = "Library Theme";
@@ -1409,9 +1365,7 @@ TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
 
 TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_settings][theme_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
@@ -1458,9 +1412,7 @@ TEST_CASE("SessionFacade round-trips the title-slide switch", "[app][title]")
     // style and saves through updateTheme. It is a text-theme key, so it has to
     // survive the style filter that drops geometry and background keys - if it
     // ever falls out of that set the chip silently stops sticking.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const auto created = facade.library_show().themes()->create(
         QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Titles"));
@@ -1496,9 +1448,7 @@ TEST_CASE("SessionFacade round-trips the title-slide switch", "[app][title]")
 
 TEST_CASE("importSongs takes every song format and says what it could not", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
     const auto unreadable = tmp_dir.path / "Sunday.pro";
     {
@@ -1523,9 +1473,7 @@ TEST_CASE("importSongs takes every song format and says what it could not", "[ap
 
 TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
     const auto unreadable = tmp_dir.path / "Sunday.pro";
     {
@@ -1727,9 +1675,7 @@ TEST_CASE("SessionFacade renaming a video retitles it and leaves its file alone"
 {
     // A rename used to rename the file and rewrite every row that played it.
     // The file's name never changes now, so nothing that plays it can break.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
@@ -1764,9 +1710,7 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
 {
     // Files are stored under opaque names; what the operator reads, in the
     // rundown and on the live controls, is the title the library gives them.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const seventhslide::test::TempDir tmp_dir;
     facade.set_media_root(tmp_dir.path);
     std::filesystem::create_directories(tmp_dir.path / "videos");
@@ -1795,9 +1739,7 @@ TEST_CASE("SessionFacade rejects an also-play list without touching the rundown"
 {
     // A set is checked before anything is written: one refused leaves the
     // rows, and the live rundown, as they were.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
     const auto id_a = insert_song(facade, "First", "v1\nOne", "");
@@ -1825,9 +1767,7 @@ TEST_CASE("SessionFacade rejects an also-play list without touching the rundown"
 
 TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "[app][services][alsoplay]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("text")).isEmpty());
@@ -1881,9 +1821,7 @@ TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "
 
 TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     auto* list = library->services();
     const auto row_of = [list](qint64 id) {
@@ -1933,9 +1871,7 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
 
 TEST_CASE("A change to a service is kept whole or not at all", "[app][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     const auto sid = library->createService(QStringLiteral("Sunday"));
     REQUIRE(sid > 0);
@@ -1982,9 +1918,7 @@ TEST_CASE("A change to a service is kept whole or not at all", "[app][services]"
 // now read tolerantly, and the entry point is guarded besides.
 TEST_CASE("SessionFacade survives service items with malformed stored data", "[app][bug11]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto sid = facade.service_repo()->create_service("Sunday");
     using namespace seventhslide::model;
     const std::vector<std::pair<std::string_view, nlohmann::json>> items{
@@ -2017,8 +1951,7 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
     SessionFacade closed;
     CHECK(closed.library()->deleteSongs({1}) == refusal::no_library());
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     CHECK(library->deleteSongs({-1}) == refusal::song_gone());
     CHECK(facade.bibles()->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
@@ -2055,9 +1988,7 @@ QStringList song_titles(SessionFacade& facade)
 
 TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     const auto lyrics = QStringLiteral("[V1]\nOne");
     const auto order = QStringLiteral("v1");
@@ -2097,8 +2028,7 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     SessionFacade closed;
     CHECK(closed.library()->deleteSongs({QVariant::fromValue<qint64>(1)}) == refusal::no_library());
 
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     std::vector<qint64> ids;
     for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
         ids.push_back(insert_song(facade, title, "[V1]\nLine"));
@@ -2131,9 +2061,7 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
 TEST_CASE("Freeform items and web pages are deleted with folders in one step",
           "[app][freeform][web]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto id = [](qint64 v) { return QVariant::fromValue(v); };
 
     auto* freeform = facade.freeformLibrary();

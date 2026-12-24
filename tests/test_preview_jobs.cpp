@@ -72,9 +72,7 @@ std::int64_t text_tile(SessionFacade& facade, int w, int h, std::string text)
 
 TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.library_show().live()->play_song(demo_song());
     const QSize size(320, 180);
 
@@ -168,9 +166,7 @@ TEST_CASE("A live library image paints off the GUI thread as it does on it", "[a
 // back into the cache under the old key.
 TEST_CASE("A theme preview painted after its cache was cleared is not kept", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const QString url = text_theme_url(facade, QStringLiteral("Main"));
     const QSize size(160, 90);
 
@@ -291,10 +287,8 @@ namespace {
 // picture without anything being laid out or painted.
 TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_media_root(tmp.path);
     const QString url = text_theme_url(facade, QStringLiteral("Main"));
     const QSize size(200, 113);
@@ -351,13 +345,11 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
 
 TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     // At a size it is kept at, and at one it is kept larger than.
     for (const QSize size : {QSize(320, 180), QSize(200, 113)}) {
         CAPTURE(size.width());
         seventhslide::test::TempDir tmp;
-        SessionFacade facade;
-        REQUIRE(facade.open_memory_database());
+        MemoryFacade facade;
         facade.set_media_root(tmp.path);
         auto& themes = *facade.library_show().themes();
         const QString url = text_theme_url(facade, QStringLiteral("Main"));
@@ -382,10 +374,8 @@ TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[a
 // has gone stale: the shared cache knows a picture only by its URL.
 TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_media_root(tmp.path);
     const auto folder = tmp.path / "theme_backgrounds";
     std::filesystem::create_directories(folder);
@@ -453,9 +443,7 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
 
 TEST_CASE("A theme thumb's clock shows a set time", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto job = facade.library_show().themes()->prepare_preview(
         text_theme_url(facade, QStringLiteral("Main")), QSize(160, 90));
     REQUIRE(job.lay_out);
@@ -467,9 +455,7 @@ TEST_CASE("A theme thumb's clock shows a set time", "[app][previews]")
 TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn from changes",
           "[app][previews][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* library = facade.library();
     auto* rundown = facade.library_show().rundown();
     auto* thumbs = facade.serviceThumbs();

@@ -44,9 +44,7 @@ namespace {
 TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
           "[app][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* stacks = facade.library_show().stacks();
     const auto main = main_id(facade);
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
@@ -161,9 +159,7 @@ TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
 TEST_CASE("The service list marks the row cued in the focused stack's Preview",
           "[app][preview][service]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     using seventhslide::db::MediaKind;
     for (const char* file : {"a.png", "b.png", "c.png"}) {
@@ -210,9 +206,7 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
 TEST_CASE("A take says the focused stack's sides are traded before it lists them again",
           "[app][preview][scroll]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     auto* stacks = facade.library_show().stacks();
     const auto main = main_id(facade);
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());

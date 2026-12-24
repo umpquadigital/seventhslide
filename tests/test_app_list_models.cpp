@@ -48,6 +48,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 
 namespace {
@@ -138,9 +139,7 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
 
 TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_main()});
     Song song;
     song.id = 1;
@@ -350,9 +349,7 @@ TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities
 
 TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     using seventhslide::db::MediaKind;
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "one.png", "One");
@@ -534,9 +531,7 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
 {
     // Second step of the fallback: no per-item pin, so the icon comes from
     // whichever stack this content type is routed to.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const QString lobby = new_stack(facade, "Lobby", "info");
     REQUIRE(lobby != QStringLiteral("main"));
@@ -618,9 +613,7 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
 
 TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app][service_items]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     const QString lobby = new_stack(facade, "Lobby", "info");
 
@@ -730,9 +723,7 @@ TEST_CASE("ServiceItemModel: folderImages is empty for non-folder rows", "[app][
 
 TEST_CASE("Service list snapshots carry every role by its QML name", "[app][services]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto sid = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(sid >= 0);
     REQUIRE(facade.library()->updateService(sid, {{QStringLiteral("tags"), QStringList{QStringLiteral("Advent")}}}).isEmpty());

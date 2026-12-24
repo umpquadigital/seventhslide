@@ -59,6 +59,7 @@
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 
 using seventhslide::app::SessionFacade;
@@ -269,9 +270,7 @@ TEST_CASE("Bridge: an image row names its file, not its title", "[app][remote][b
 {
     // An imported image is stored under a name of its own and shown under
     // its title: the remote asks for its thumbnail by the file.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
     seventhslide::model::ServiceItem image;
     image.item_id = 1;
@@ -294,9 +293,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
 {
     // The fields are the remote's list, not the model's roles: a role added
     // for QML must not reach the phone, and none may silently go missing.
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
     Song song = demo_song();
     const auto song_id = facade.song_repo()->insert(song);
@@ -513,9 +510,7 @@ TEST_CASE("Bridge: stack icons ship one URL per strip state", "[app][remote][bri
 
 TEST_CASE("Bridge: the remote and the console keep their own stack tabs", "[app][remote][bridge][stacks]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const auto stacks = facade.library_show().stacks()->stacks();
     const auto main = stacks.front().toMap().value(QStringLiteral("id")).toString();
@@ -686,9 +681,7 @@ TEST_CASE("Bridge: end of the rundown is a silent no-op", "[app][remote][bridge]
 
 TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
 
     Song a;
@@ -749,9 +742,7 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
 
 TEST_CASE("Bridge: a library page is the window of the whole list", "[app][remote][bridge]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
     for (const char* title : {"Abide", "Be Still", "Come Thou", "Doxology", "Every Praise"}) {
         Song song;
@@ -785,9 +776,7 @@ TEST_CASE("Bridge: a library page is the window of the whole list", "[app][remot
 
 TEST_CASE("Bridge: library_page lists only the Bibles switched on", "[app][remote][bridge]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
     const auto kjv = facade.bible_repo()->import_bible("King James", "", {});
     const auto web = facade.bible_repo()->import_bible("World English", "", {});
@@ -843,9 +832,7 @@ std::vector<std::string> service_names(const nlohmann::json& page)
 TEST_CASE("Bridge: service_list lists tags and services, and narrows to a tag",
           "[app][remote][bridge]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
 
     auto* library = facade.library();
@@ -877,9 +864,7 @@ TEST_CASE("Bridge: service_list lists tags and services, and narrows to a tag",
 TEST_CASE("Bridge: service_list search finds services by name or tag, anywhere",
           "[app][remote][bridge]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
 
     auto* library = facade.library();
@@ -920,9 +905,7 @@ TEST_CASE("Bridge: an unknown thumb kind is not found", "[app][remote][bridge]")
 
 TEST_CASE("Bridge: two remotes keep their own stack tabs", "[app][remote][bridge][stacks]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
     const auto lobby = new_stack(facade, "Lobby", "info");
     const auto main = facade.library_show().session().focused_stack_id();
@@ -1012,9 +995,7 @@ TEST_CASE("Bridge: the lines section names the deck its rows are and its build",
 
 TEST_CASE("Bridge: a slide thumb is of the stack it names", "[app][remote][bridge][stacks]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
     const auto lobby = new_stack(facade, "Lobby", "info");
     const auto main = facade.library_show().session().focused_stack_id();
@@ -1408,9 +1389,7 @@ TEST_CASE("Bridge: library_page lists audio, and web pages with their folders",
 TEST_CASE("Bridge: reading the Live tab looks for sources for a while",
           "[app][remote][bridge][live]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     Remote bridge{facade};
     auto* live = facade.liveLibrary();
     live->set_finder([] {
@@ -1449,9 +1428,7 @@ TEST_CASE("Bridge: reading the Live tab looks for sources for a while",
 TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab",
           "[app][remote][bridge][live]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     facade.set_outputs({make_output("Main")});
     seventhslide::test::FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
@@ -1500,9 +1477,7 @@ TEST_CASE("Bridge: audio, a web page and a live source play on the remote's tab"
 TEST_CASE("Bridge: a live source's still and a web page's are thumbnails",
           "[app][remote][bridge][live]")
 {
-    seventhslide::test::QtBootstrap qt;
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     seventhslide::test::FakeLiveReceivers receivers;
     facade.set_live_receiver_factory(receivers.factory());
     auto* live = facade.liveLibrary();
