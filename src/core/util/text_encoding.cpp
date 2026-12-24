@@ -2,8 +2,6 @@
 
 #include "seventhslide/util/strings.hpp"
 
-#include <cstdint>
-
 namespace seventhslide::util {
 namespace {
 
@@ -60,22 +58,11 @@ std::size_t utf8_char(std::string_view bytes, char32_t& cp) noexcept
         cp = b;
         return 1;
     }
-    std::size_t len = 0;
-    if ((b & 0xE0) == 0xC0) {
-        len = 2;
-        cp = b & 0x1F;
-    } else if ((b & 0xF0) == 0xE0) {
-        len = 3;
-        cp = b & 0x0F;
-    } else if ((b & 0xF8) == 0xF0) {
-        len = 4;
-        cp = b & 0x07;
-    } else {
+    const std::size_t len = utf8_sequence_length(b);
+    if (len == 1 || len > bytes.size()) {
         return 0;
     }
-    if (len > bytes.size()) {
-        return 0;
-    }
+    cp = b & (0x7Fu >> len);
     for (std::size_t k = 1; k < len; ++k) {
         const auto c = static_cast<unsigned char>(bytes[k]);
         if ((c & 0xC0) != 0x80) {
@@ -144,18 +131,9 @@ std::string printable(std::string_view text, std::size_t most)
     return out;
 }
 
-bool is_printable(std::string_view text, std::size_t most) noexcept
+bool is_printable(std::string_view text, std::size_t most)
 {
-    std::size_t kept = 0;
-    char32_t cp = 0;
-    for (std::size_t i = 0; i < text.size(); ++kept) {
-        const auto len = utf8_char(text.substr(i), cp);
-        if (len == 0 || !shown(cp) || kept == most) {
-            return false;
-        }
-        i += len;
-    }
-    return true;
+    return printable(text, most) == text;
 }
 
 std::string decode_text(std::string_view bytes)

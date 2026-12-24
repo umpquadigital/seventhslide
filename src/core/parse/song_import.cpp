@@ -9,7 +9,6 @@
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
-#include <seventhslide/parse/song_xml.hpp>
 #include <seventhslide/util/read_file.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
@@ -17,6 +16,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iterator>
 #include <string>
 #include <system_error>

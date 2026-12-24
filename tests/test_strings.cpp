@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace util = seventhslide::util;
@@ -202,6 +203,30 @@ TEST_CASE("xml_escape escapes markup, and quotes only for attributes", "[util][s
     REQUIRE(util::xml_escape("Café", true) == "Café");
 }
 
+TEST_CASE("util::utf8_char reads one well-formed character of any length", "[util][strings]")
+{
+    const auto read = [](std::string_view bytes) {
+        char32_t cp = 0;
+        const auto length = util::utf8_char(bytes, cp);
+        return std::pair{length, length > 0 ? cp : U'\0'};
+    };
+    const auto none = std::pair{std::size_t{0}, U'\0'};
+    CHECK(read("a!") == std::pair{std::size_t{1}, U'a'});
+    CHECK(read("\xC3\xA9!") == std::pair{std::size_t{2}, char32_t{0xE9}});
+    CHECK(read("\xE2\x99\xAD!") == std::pair{std::size_t{3}, char32_t{0x266D}});
+    CHECK(read("\xF4\x8F\xBF\xBF!") == std::pair{std::size_t{4}, char32_t{0x10FFFF}});
+
+    CHECK(read("") == none);
+    for (const auto* bytes : {"\x80", "\xF8\x88\x80\x80\x80", "\xFF",  // no first byte
+                              "\xC3", "\xE2\x82", "\xF0\x9F\x98",     // cut short
+                              "\xC3(", "\xE2\x82(", "\xF0\x9F\x98(",
+                              "\xC1\xBF", "\xE0\x9F\xBF", "\xF0\x8F\xBF\xBF",  // overlong
+                              "\xED\xA0\x80", "\xF4\x90\x80\x80"}) {  // a surrogate, past the last
+        CAPTURE(bytes);
+        CHECK(read(bytes) == none);
+    }
+}
+
 TEST_CASE("util::printable keeps what is seen, as many characters as asked", "[util][strings]")
 {
     using seventhslide::util::printable;
@@ -221,11 +246,23 @@ TEST_CASE("util::printable keeps what is seen, as many characters as asked", "[u
     const std::string heart = "\xe2\x9d\xa4\xef\xb8\x8f";
     const std::string family = "\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7";
     CHECK(printable(heart + " Church " + family, 64) == heart + " Church " + family);
-    CHECK(seventhslide::util::is_printable(heart + " Church " + family, 64));
-    CHECK_FALSE(seventhslide::util::is_printable("Church\xe2\x80\x8bPC", 64));
     // Characters, not bytes; what is not UTF-8 goes.
     CHECK(printable("\xc3\xa9\xc3\xa9\xc3\xa9", 2) == "\xc3\xa9\xc3\xa9");
     CHECK(printable("a\xff\xc3" "b", 64) == "ab");
+}
+
+TEST_CASE("util::is_printable takes a text printable would not change", "[util][strings]")
+{
+    using seventhslide::util::is_printable;
+    CHECK(is_printable("", 0));
+    CHECK(is_printable("\xe2\x9d\xa4\xef\xb8\x8f Church", 64));
+    // As many characters as asked, not bytes.
+    CHECK(is_printable("\xc3\xa9\xc3\xa9", 2));
+    CHECK_FALSE(is_printable("\xc3\xa9\xc3\xa9\xc3\xa9", 2));
+    // Hidden, a control character, not UTF-8.
+    CHECK_FALSE(is_printable("Church\xe2\x80\x8bPC", 64));
+    CHECK_FALSE(is_printable("Pew\n", 64));
+    CHECK_FALSE(is_printable("a\xff", 64));
 }
 
 TEST_CASE("util::random_hex_id gives 16 lower-case hex digits a word, none alike across threads",

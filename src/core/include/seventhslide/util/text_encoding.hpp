@@ -36,6 +36,6 @@ namespace seventhslide::util {
 
 /// Whether ``text`` is as ``printable`` leaves it: UTF-8 of at most ``most``
 /// characters, each one that is seen where it stands.
-[[nodiscard]] bool is_printable(std::string_view text, std::size_t most) noexcept;
+[[nodiscard]] bool is_printable(std::string_view text, std::size_t most);
 
 }  // namespace seventhslide::util
