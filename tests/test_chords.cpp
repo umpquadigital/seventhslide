@@ -15,8 +15,6 @@
 #include <nlohmann/json.hpp>
 
 #include <array>
-#include <filesystem>
-#include <fstream>
 #include <optional>
 #include <random>
 #include <string>
@@ -32,11 +30,7 @@ using seventhslide::layout::strip_chords;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("chords");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 void require_line_matches(const ChordLine& line, const nlohmann::json& items)
@@ -82,7 +76,7 @@ TEST_CASE("has_chords / strip_chords", "[layout][chords]")
 
 TEST_CASE("parse_chord_line matches the golden fixture", "[layout][chords]")
 {
-    const auto doc = load_json(fixtures_dir() / "chord_lines.expected.json");
+    const auto doc = load_json(fixtures_dir("chords") / "chord_lines.expected.json");
     REQUIRE(doc.is_array());
     for (const auto& case_j : doc) {
         INFO("input=" << case_j.at("input").get<std::string>());

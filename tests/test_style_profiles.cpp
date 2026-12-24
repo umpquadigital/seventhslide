@@ -8,10 +8,10 @@
 #include <seventhslide/model/app_settings.hpp>
 
 #include "db_test_helpers.hpp"
+#include "fixture_files.hpp"
 
 #include <nlohmann/json.hpp>
 
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -29,20 +29,11 @@ using seventhslide::db::normalize_profile_data;
 using seventhslide::db::snapshot_live;
 using seventhslide::db::theme_map_deltas;
 using seventhslide::db::verse_order_deltas;
+using seventhslide::test::fixtures_dir;
+using seventhslide::test::load_json;
 using seventhslide::test::memory_library;
 
 namespace {
-
-nlohmann::json load_fixture()
-{
-    const std::string path =
-        std::string(SEVENTHSLIDE_FIXTURES_DIR) + "/theme/style_profiles.expected.json";
-    std::ifstream in(path);
-    REQUIRE(in.good());
-    nlohmann::json j;
-    in >> j;
-    return j;
-}
 
 OutputConfig make_oc(std::string id, std::string name, nlohmann::json defaults)
 {
@@ -65,7 +56,7 @@ nlohmann::json oracle_subset(nlohmann::json blob)
 
 TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 {
-    const auto doc = load_fixture();
+    const auto doc = load_json(fixtures_dir("theme") / "style_profiles.expected.json");
     REQUIRE(doc.at("schema") == "seventhslide.style_profiles.v1");
 
     const auto& before = doc.at("apply").at("before");

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "fixture_files.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -8,7 +9,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -21,19 +21,10 @@ using seventhslide::session::PlayerController;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
+using seventhslide::test::fixtures_dir;
+using seventhslide::test::load_json;
 
 namespace {
-
-json load_fixture()
-{
-    const std::string path =
-        std::string(SEVENTHSLIDE_FIXTURES_DIR) + "/session/player_controller.expected.json";
-    std::ifstream in(path);
-    REQUIRE(in.good());
-    json j;
-    in >> j;
-    return j;
-}
 
 PlayerController controller_from_maps(const json& maps, int total_lines)
 {
@@ -75,7 +66,7 @@ void require_frame(const PlayerController& p, const json& fr)
 
 TEST_CASE("PlayerController nav matches the golden fixture", "[session]")
 {
-    const auto doc = load_fixture();
+    const auto doc = load_json(fixtures_dir("session") / "player_controller.expected.json");
     REQUIRE(doc.at("schema") == "seventhslide.player_controller.v1");
 
     for (const auto& c : doc.at("nav_cases")) {

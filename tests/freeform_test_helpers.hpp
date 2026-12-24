@@ -2,6 +2,8 @@
 
 // Freeform document checks and builders that only the tests need.
 
+#include "fixture_files.hpp"
+
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 
@@ -12,6 +14,14 @@
 #include <vector>
 
 namespace seventhslide::test {
+
+/// The document ``file`` under fixtures/freeform holds, normalized.
+[[nodiscard]] inline freeform::Document load_doc(const char* file)
+{
+    auto doc = freeform::Document::from_json(load_json(fixtures_dir("freeform") / file));
+    freeform::normalize(doc);
+    return doc;
+}
 
 /// What breaks playback in ``doc``, one message per problem; empty when it
 /// plays. Simple mode needs the same slide count on every output; line control

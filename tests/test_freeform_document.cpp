@@ -1,8 +1,6 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "fixture_files.hpp"
-
 #include "freeform_test_helpers.hpp"
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -15,8 +13,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <string>
 #include <utility>
@@ -28,6 +24,7 @@ using seventhslide::freeform::ListRowKind;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::test::add_object;
+using seventhslide::test::load_doc;
 using seventhslide::freeform::can_disable_line_control;
 using seventhslide::freeform::can_delete_cue;
 using seventhslide::freeform::collect_field_names;
@@ -60,24 +57,6 @@ using seventhslide::freeform::sanitize_field_name;
 using seventhslide::freeform::set_cue_verse;
 using seventhslide::freeform::set_line_control;
 using seventhslide::test::validate;
-
-namespace {
-
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("freeform");
-}
-
-using seventhslide::test::load_json;
-
-Document load_doc(const char* file)
-{
-    auto doc = Document::from_json(load_json(fixtures_dir() / file));
-    normalize(doc);
-    return doc;
-}
-
-} // namespace
 
 TEST_CASE("field names: lowercase, no spaces, max 28", "[freeform][tokens]")
 {

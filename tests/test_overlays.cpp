@@ -9,8 +9,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <map>
 #include <string>
@@ -31,11 +29,7 @@ using seventhslide::layout::token_key;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("layout");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 TextSpan span_from_json(const json& src)
@@ -119,7 +113,7 @@ void require_scene_eq(const OverlayScene& scene, const json& expected)
 
 TEST_CASE("token_key matches the golden fixture", "[layout][overlay]")
 {
-    const auto doc = load_json(fixtures_dir() / "overlays.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     for (const auto& c : doc.at("token_key")) {
         REQUIRE(token_key(c.at("in").get<std::string>())
                 == c.at("out").get<std::string>());
@@ -128,7 +122,7 @@ TEST_CASE("token_key matches the golden fixture", "[layout][overlay]")
 
 TEST_CASE("substitute_variables matches the golden fixture", "[layout][overlay]")
 {
-    const auto doc = load_json(fixtures_dir() / "overlays.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     for (const auto& c : doc.at("substitute")) {
         INFO(c.at("text").get<std::string>());
         std::map<std::string, std::string> song_vars;
@@ -265,7 +259,7 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
 
 TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][overlay]")
 {
-    const auto doc = load_json(fixtures_dir() / "overlays.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     const auto& c = doc.at("title_scene");
     std::vector<OverlayBox> boxes;
     for (const auto& b : c.at("boxes")) {
@@ -281,7 +275,7 @@ TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][over
 
 TEST_CASE("empty overlay when tokens missing", "[layout][overlay]")
 {
-    const auto doc = load_json(fixtures_dir() / "overlays.expected.json");
+    const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     const auto& c = doc.at("empty_scene");
     std::vector<OverlayBox> boxes;
     for (const auto& b : c.at("boxes")) {

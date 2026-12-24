@@ -27,11 +27,7 @@ using seventhslide::parse::SongXmlError;
 
 namespace {
 
-std::filesystem::path fixtures_dir()
-{
-    return seventhslide::test::fixtures_dir("songs");
-}
-
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 
 /// The songs the OpenLyrics reader finds in ``xml``.
@@ -70,7 +66,7 @@ nlohmann::json song_to_cmp(const Song& s)
 
 void require_matches_golden(const std::string& stem)
 {
-    const auto dir = fixtures_dir();
+    const auto dir = fixtures_dir("songs");
     const auto xml = dir / (stem + ".xml");
     const auto golden = dir / (stem + ".expected.json");
     REQUIRE(std::filesystem::exists(xml));
@@ -97,7 +93,7 @@ TEST_CASE("The OpenLyrics reader matches the golden files", "[parse][song_xml]")
 
 TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse][song_xml]")
 {
-    const auto xml = fixtures_dir() / "openlyrics_chords_markup.xml";
+    const auto xml = fixtures_dir("songs") / "openlyrics_chords_markup.xml";
     REQUIRE(std::filesystem::exists(xml));
     const auto songs = songs_in_file(xml);
     REQUIRE(songs.size() == 1);
@@ -175,7 +171,7 @@ TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_x
 
 TEST_CASE("The OpenLyrics reader: rejects DOCTYPE", "[parse][song_xml]")
 {
-    const auto xml = fixtures_dir() / "doctype_rejected.xml";
+    const auto xml = fixtures_dir("songs") / "doctype_rejected.xml";
     REQUIRE(std::filesystem::exists(xml));
     REQUIRE_THROWS_MATCHES(songs_in_file(xml), SongXmlError,
                            MessageMatches(ContainsSubstring("DOCTYPE")));

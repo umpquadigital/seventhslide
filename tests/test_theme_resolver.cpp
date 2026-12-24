@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "fixture_files.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/model/output_config.hpp>
@@ -8,7 +9,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -16,20 +16,11 @@ using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
 using seventhslide::model::ContentKind;
 using seventhslide::theme::ThemeSelection;
+using seventhslide::test::fixtures_dir;
 using seventhslide::test::flat_style;
+using seventhslide::test::load_json;
 
 namespace {
-
-nlohmann::json load_fixture()
-{
-    const std::string path =
-        std::string(SEVENTHSLIDE_FIXTURES_DIR) + "/theme/theme_resolver.expected.json";
-    std::ifstream in(path);
-    REQUIRE(in.good());
-    nlohmann::json j;
-    in >> j;
-    return j;
-}
 
 OutputConfig make_fixture_output(const nlohmann::json& doc)
 {
@@ -93,7 +84,7 @@ ThemeSelection selection_from_json(const nlohmann::json& s)
 
 TEST_CASE("ThemeResolver matches the golden fixture", "[theme]")
 {
-    const auto doc = load_fixture();
+    const auto doc = load_json(fixtures_dir("theme") / "theme_resolver.expected.json");
     REQUIRE(doc.at("schema") == "seventhslide.theme_resolver.v2");
     const auto oc = make_fixture_output(doc);
 
