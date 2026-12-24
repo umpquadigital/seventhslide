@@ -96,6 +96,10 @@ TEST_CASE("A song sheet lists each section once, as the verses list has them", "
     const auto owned_sheet = song_sheet(owned, {});
     CHECK(owned_sheet.footer == std::vector<std::string>{"2011 Some Music"});
     CHECK_FALSE(owned_sheet.footer_numbered);
+
+    // A writer without a name leaves no gap in the credits.
+    owned.authors = {" ", "Reginald Heber ", "", "John Bacchus Dykes"};
+    CHECK(song_sheet(owned, {}).credits == "Reginald Heber | John Bacchus Dykes");
 }
 
 TEST_CASE("A song sheet heads a section as it was written", "[song_sheet]")
@@ -118,6 +122,15 @@ TEST_CASE("A song sheet heads a section as it was written", "[song_sheet]")
     const auto arranged = song_sheet(song, options);
     CHECK(headings_of(arranged) == std::vector<std::string>{"CHORUS", "VERSE", "CHORUS"});
     CHECK(words_of(arranged, 0) == std::vector<std::string>{"One", "Three"});
+    // Its codes may be in capitals, and name one part of a section.
+    song.verse_order = "T1a V1a C1";
+    CHECK(seventhslide::build::sheet_play_order(song) == "v1a c1");
+    CHECK(headings_of(song_sheet(song, options)) == std::vector<std::string>{"VERSE", "CHORUS"});
+
+    // Lyrics without headers have no codes, and print all the same.
+    song.lyrics = "One\n\nTwo";
+    song.verse_order = "v1";
+    CHECK(song_sheet(song, options).sections.size() == 2);
 }
 
 TEST_CASE("A song sheet in play order prints a section each time it is sung", "[song_sheet]")

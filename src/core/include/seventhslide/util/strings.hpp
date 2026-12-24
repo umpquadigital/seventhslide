@@ -270,6 +270,14 @@ template <class Range>
     return join(split_ws(s), " ");
 }
 
+/// ``text`` with every ``from`` (never empty) written as ``to``.
+[[nodiscard]] inline std::string replace_all(std::string_view text,
+                                             std::string_view from,
+                                             std::string_view to)
+{
+    return join(split(text, from), to);
+}
+
 /// The integer ``s`` starts with, read the way ``std::stoi`` reads it (leading
 /// whitespace, an optional sign, then digits; anything after is ignored), or
 /// nullopt when there are no digits or the value does not fit an ``int``.

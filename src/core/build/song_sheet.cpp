@@ -7,33 +7,16 @@
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/parse/song_sections.hpp"
 #include "seventhslide/theme/song_theme_pack.hpp"
+#include "seventhslide/util/find.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <map>
 #include <set>
 #include <utility>
 
 namespace seventhslide::build {
 
 namespace {
-
-/// ``text`` with every ``from`` written as ``to``.
-[[nodiscard]] std::string replaced(std::string_view text, std::string_view from, std::string_view to)
-{
-    std::string out;
-    std::size_t at = 0;
-    while (true) {
-        const auto next = text.find(from, at);
-        if (next == std::string_view::npos) {
-            out.append(text.substr(at));
-            return out;
-        }
-        out.append(text.substr(at, next - at));
-        out.append(to);
-        at = next + from.size();
-    }
-}
 
 /// How long the accidental at the start of ``text`` is (``#``, ``b``, ``♯``
 /// or ``♭``); 0 for none.
@@ -60,86 +43,37 @@ namespace {
            && accidental_length(text.substr(1)) == text.size() - 1;
 }
 
-/// The heading of a section of type ``type`` numbered ``number``, of which
-/// the song has ``count``.
-[[nodiscard]] std::string heading_for(std::string_view type, int number, int count)
+/// The first of ``verses`` that ``code`` of a play order (``v1``, ``c1a``)
+/// plays, as ``parse::parse_verses`` matches the two, or null.
+[[nodiscard]] const parse::LabelledVerse* verse_for(std::string_view code,
+                                                    const std::vector<parse::LabelledVerse>& verses)
 {
-    auto heading = util::to_upper(type);
-    if (count > 1) {
-        heading += ' ';
-        heading += std::to_string(number);
-    }
-    return heading;
+    return util::find_by(verses, parse::base_verse_code(code), [](const parse::LabelledVerse& verse) {
+        return parse::label_to_code(verse.label);
+    });
 }
 
-/// How many verses of each type (by code letter) the song's verses list:
-/// the lettered parts of one verse (``Chorus:1a``, ``Chorus:1b``) count once.
-[[nodiscard]] std::map<char, int> sections_by_type(const std::vector<parse::LabelledVerse>& verses)
-{
-    std::map<char, std::set<std::string>> codes;
-    for (const auto& verse : verses) {
-        const auto code = parse::base_verse_code(parse::label_to_code(verse.label));
-        if (!code.empty() && parse::verse_type_for_code(code.front()) != nullptr) {
-            codes[code.front()].insert(code);
-        }
-    }
-    std::map<char, int> count;
-    for (const auto& [type, of_type] : codes) {
-        count[type] = static_cast<int>(of_type.size());
-    }
-    return count;
-}
-
-/// Whether play order ``order`` (``sheet_play_order``) names any of
-/// ``verses``, as ``parse::parse_verses`` matches a token to a section.
-[[nodiscard]] bool order_names_any(std::string_view order, const std::vector<parse::LabelledVerse>& verses)
-{
-    for (const auto token : util::split_ws(order)) {
-        const auto base = parse::base_verse_code(token);
-        for (const auto& verse : verses) {
-            if (parse::base_verse_code(parse::label_to_code(verse.label)) == base) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-/// The label section ``code`` of a play order was written under in
-/// ``verses`` (its first, for a code several share); else ``code``.
-[[nodiscard]] std::string_view label_of(std::string_view code, const std::vector<parse::LabelledVerse>& verses)
-{
-    const auto base = parse::base_verse_code(code);
-    for (const auto& verse : verses) {
-        if (parse::base_verse_code(parse::label_to_code(verse.label)) == base) {
-            return verse.label;
-        }
-    }
-    return code;
-}
-
-/// The heading of the section ``code`` (``v1``, ``c1a``), else the label it
-/// was written under (``label``) as the editor shows it.
+/// The heading of the section ``code`` (``v1``, ``c1a``): its type, numbered
+/// when ``codes``, those of all the song's sections, have more of that type;
+/// else the label it was written under (``label``) as the editor shows it.
 [[nodiscard]] std::string heading_of(std::string_view code,
                                      std::string_view label,
-                                     const std::map<char, int>& count)
+                                     const std::set<std::string>& codes)
 {
-    const auto base = parse::base_verse_code(code);
-    if (!base.empty() && parse::verse_type_for_code(base.front()) != nullptr) {
-        const auto named = parse::verse_label_from_code(base);
-        if (!named.type.empty()) {
-            const auto found = count.find(base.front());
-            return heading_for(named.type, named.number, found != count.end() ? found->second : 1);
-        }
+    const auto named = parse::verse_label_from_code(code);
+    if (named.type.empty()) {
+        return util::to_upper(parse::verse_display_name(label));
     }
-    return util::to_upper(parse::verse_display_name(label));
+    const auto of_type = std::ranges::count_if(
+        codes, [&](const std::string& other) { return other.front() == code.front(); });
+    return util::to_upper(named.type) + (of_type > 1 ? ' ' + std::to_string(named.number) : "");
 }
 
 /// ``text`` (a chord or a key as shown) spelled as a printed sheet spells
 /// it: ``#`` and ``b`` for ♯ and ♭.
 [[nodiscard]] std::string printed_spelling(std::string_view text)
 {
-    return replaced(replaced(text, music::k_sharp_sign, "#"), music::k_flat_sign, "b");
+    return util::replace_all(util::replace_all(text, music::k_sharp_sign, "#"), music::k_flat_sign, "b");
 }
 
 /// The lines of a section's ``body`` as the sheet prints them: slide breaks
@@ -174,18 +108,13 @@ namespace {
 
 [[nodiscard]] std::string credits_of(const model::Song& song)
 {
-    std::string out;
+    std::vector<std::string> names;
     for (const auto& author : song.authors) {
-        const auto name = util::trim(author.name);
-        if (name.empty()) {
-            continue;
+        if (auto name = util::trim(author.name); !name.empty()) {
+            names.push_back(std::move(name));
         }
-        if (!out.empty()) {
-            out += " | ";
-        }
-        out += name;
     }
-    return out;
+    return util::join(names, " | ");
 }
 
 [[nodiscard]] std::vector<std::string> footer_of(const model::Song& song, std::string_view licence)
@@ -217,7 +146,10 @@ SongSheet song_sheet(const model::Song& song, const SongSheetOptions& options, s
     // Chords as the song is played: its lyrics with them moved there.
     const auto lyrics = options.chords ? layout::lyrics_as_played(song) : song.lyrics;
     const auto listed = parse::labelled_verses(lyrics);
-    const auto count = sections_by_type(listed);
+    std::set<std::string> codes;
+    for (const auto& verse : listed) {
+        codes.insert(parse::label_to_code(verse.label));
+    }
 
     const auto add = [&](std::string heading, std::string_view body) {
         auto lines = sheet_lines(body, options.chords);
@@ -228,19 +160,22 @@ SongSheet song_sheet(const model::Song& song, const SongSheetOptions& options, s
     const auto order = options.order == SheetOrder::Arranged ? sheet_play_order(song, options.arrangement_id)
                                                               : std::string();
     // A play order that names nothing in the lyrics prints them as listed.
-    if (order_names_any(order, listed)) {
+    if (std::ranges::any_of(util::split_ws(order), [&](std::string_view code) {
+            return verse_for(code, listed) != nullptr;
+        })) {
         const auto blocks = parse::parse_verses(lyrics, order, true);
         for (std::size_t i = 0; i < blocks.size(); ++i) {
             const auto& code = blocks.verse_codes[i];
             if (!parse::is_title_code(code)) {
-                add(heading_of(code, label_of(code, listed), count), blocks.verses[i]);
+                const auto* verse = verse_for(code, listed);
+                add(heading_of(code, verse ? verse->label : code, codes), blocks.verses[i]);
             }
         }
     } else {
         for (const auto& verse : listed) {
             const auto code = parse::label_to_code(verse.label);
             if (!parse::is_title_code(code)) {
-                add(heading_of(code, verse.label, count), verse.content);
+                add(heading_of(code, verse.label, codes), verse.content);
             }
         }
     }
@@ -269,26 +204,19 @@ std::string sheet_play_order(const model::Song& song, std::string_view arrangeme
     // The song's own order is its current arrangement's, as it plays: that
     // arrangement's stored order can be behind it.
     std::string order = song.verse_order;
-    const auto map = arrangement_id.empty() ? theme::SongThemeMap{} : theme::SongThemeMap::from_json(song.theme_map);
-    if (!arrangement_id.empty() && arrangement_id != map.active()) {
-        const auto& arrangements = map.arrangements();
-        const auto found = std::ranges::find(arrangements, arrangement_id, &theme::SongArrangement::id);
-        if (found != arrangements.end()) {
-            order = found->order;
+    if (!arrangement_id.empty()) {
+        const auto map = theme::SongThemeMap::from_json(song.theme_map);
+        const auto* named = util::find_by(map.arrangements(), arrangement_id, &theme::SongArrangement::id);
+        if (named && arrangement_id != map.active()) {
+            order = named->order;
         }
     }
-    std::string out;
-    for (const auto token : util::split_ws(order)) {
-        const auto code = util::to_lower(token);
-        if (parse::is_title_code(code) || parse::is_theme_code(code)) {
-            continue;
-        }
-        if (!out.empty()) {
-            out += ' ';
-        }
-        out += code;
-    }
-    return out;
+    order = util::to_lower(order);
+    auto codes = util::split_ws(order);
+    std::erase_if(codes, [](std::string_view code) {
+        return parse::is_title_code(code) || parse::is_theme_code(code);
+    });
+    return util::join(codes, " ");
 }
 
 bool song_has_chords(const model::Song& song)

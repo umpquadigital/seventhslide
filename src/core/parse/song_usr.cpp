@@ -28,20 +28,6 @@
 namespace seventhslide::parse {
 namespace {
 
-[[nodiscard]] std::string replace_all(std::string_view text, std::string_view from, std::string_view to)
-{
-    std::string out;
-    out.reserve(text.size());
-    std::size_t start = 0;
-    for (auto at = text.find(from); at != std::string_view::npos; at = text.find(from, start)) {
-        out.append(text.substr(start, at - start));
-        out.append(to);
-        start = at + from.size();
-    }
-    out.append(text.substr(start));
-    return out;
-}
-
 /// "LeBlanc, Lenny" -> "Lenny LeBlanc".
 [[nodiscard]] std::string first_name_first(std::string_view name)
 {
@@ -81,11 +67,11 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
         } else if (key == "Author") {
             authors = std::move(value);
         } else if (key == "Copyright") {
-            song.copyright = replace_all(value, " | ", "; ");
+            song.copyright = util::replace_all(value, " | ", "; ");
         } else if (key == "Admin") {
             admin = std::move(value);
         } else if (key == "Themes") {
-            themes = replace_all(value, " | ", "/t");
+            themes = util::replace_all(value, " | ", "/t");
         } else if (key == "Keys") {
             song.key = util::trim(util::split(value, "/t").front());
         } else if (key == "Fields") {
@@ -124,7 +110,7 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
     for (std::size_t i = 0; i < word_list.size(); ++i) {
         const std::string_view field = i < field_list.size() ? field_list[i] : "";
         auto heading = heading_label(field).value_or(SectionHeading{"Other", 0});
-        const auto section = replace_all(replace_all(word_list[i], "/n", "\n"), " | ", "\n");
+        const auto section = util::replace_all(util::replace_all(word_list[i], "/n", "\n"), " | ", "\n");
         auto lines = util::split(section, "\n");
         // A section of another kind may say on its first line what it is:
         // "(PRE-CHORUS)", "(BRIDGE)". Any other "(...)" may be words, and stays.

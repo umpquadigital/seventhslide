@@ -127,6 +127,14 @@ TEST_CASE("util::split keeps empty parts, and util::join puts them back", "[util
     CHECK(util::join(util::split(",a,,", ","), "\n") == "\na\n\n");
 }
 
+TEST_CASE("util::replace_all replaces every match, from the left", "[util][strings]")
+{
+    CHECK(util::replace_all("--a----b-", "--", "+") == "+a++b-");
+    CHECK(util::replace_all("aaa", "aa", "aaa") == "aaaa");
+    CHECK(util::replace_all("no match", "--", "+") == "no match");
+    CHECK(util::replace_all("", "--", "+").empty());
+}
+
 TEST_CASE("util::utf8_length counts code points", "[util][strings]")
 {
     REQUIRE(util::utf8_length("") == 0);
