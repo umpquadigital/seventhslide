@@ -7,6 +7,7 @@
 
 #include "session_facade_fixture.hpp"
 
+#include "display_list_model.hpp"
 #include "machine_destinations.hpp"
 #include "programs_controller.hpp"
 #include "signage_machines_controller.hpp"
@@ -79,6 +80,18 @@ QVariantList table_of(SignageMachinesController& machines, const QString& machin
 {
     machines.destinationEditor()->setMachine(machine);
     return machines.destinationEditor()->list(machine);
+}
+
+/// What the displays of ``machine`` are called, as its table offers them.
+QStringList displays_of(SignageMachinesController& machines, const QString& machine)
+{
+    machines.destinationEditor()->setMachine(machine);
+    const auto* displays = machines.destinationEditor()->displays();
+    QStringList out;
+    for (int row = 0; row < displays->rowCount(); ++row) {
+        out << displays->data(displays->index(row), seventhslide::app::DisplayListModel::LabelRole).toString();
+    }
+    return out;
 }
 
 /// Give ``machine`` a destination of ``type``: its id, or empty when refused.
@@ -185,7 +198,6 @@ TEST_CASE_METHOD(SignagePage,
     add_member(list, "lobby", "Lobby screen", Role::Signage);
     add_member(list, "porch", "Porch screen", Role::Signage);
     nlohmann::json status = {{"name", "Lobby screen"}, {"app", "9.9.9"}};
-    status["cannot"] = nlohmann::json::array({"web"});
     status["hardware"]["displays"] = nlohmann::json::array({{{"key", "serial:L1"}, {"label", "Lobby TV"}}});
     std::map<std::string, SignageMachinesController::Heard> found{{"lobby", {status, true, {}, {}}}};
     machines.set_network(
@@ -197,16 +209,11 @@ TEST_CASE_METHOD(SignagePage,
     REQUIRE(machines.all().size() == 3);
     const auto lobby = listed(machines, QStringLiteral("lobby"));
     CHECK(lobby.value(QStringLiteral("found")) == true);
-    CHECK(lobby.value(QStringLiteral("onList")) == true);
     CHECK(lobby.value(QStringLiteral("app")) == QStringLiteral("9.9.9"));
-    CHECK(lobby.value(QStringLiteral("cannot")).toStringList() == QStringList{QStringLiteral("web")});
-    const auto displays = lobby.value(QStringLiteral("hardware")).toMap().value(QStringLiteral("displays")).toList();
-    REQUIRE(displays.size() == 1);
-    CHECK(displays.front().toMap().value(QStringLiteral("label")) == QStringLiteral("Lobby TV"));
+    CHECK(displays_of(machines, QStringLiteral("lobby")) == QStringList{QStringLiteral("Lobby TV")});
     // Known only: by its row, and by the list alone.
     CHECK(listed(machines, QStringLiteral("hall")).value(QStringLiteral("found")) == false);
-    CHECK(listed(machines, QStringLiteral("hall")).value(QStringLiteral("hardware")).toMap()
-              .value(QStringLiteral("displays")).toList().size() == 1);
+    CHECK(displays_of(machines, QStringLiteral("hall")) == QStringList{QStringLiteral("Hall TV")});
     CHECK(listed(machines, QStringLiteral("porch")).value(QStringLiteral("found")) == false);
     CHECK(listed(machines, QStringLiteral("porch")).value(QStringLiteral("reportedAt")).toString().isEmpty());
     // An editor is no machine.
@@ -750,7 +757,7 @@ TEST_CASE_METHOD(SignagePage,
                          {"from", "church"},
                          {"from_name", "Church PC"},
                          {"received_at", "2026-11-30T09:00:00Z"},
-                         {"send", was_sent.value(QStringLiteral("send")).toString().toStdString()}}}},
+                         {"send", SignageRepository(db).newest_send("lobby", false)->uid}}}},
                       false,
                       "Church server",
                       "2026-11-30T09:01:00Z"};
@@ -758,7 +765,6 @@ TEST_CASE_METHOD(SignagePage,
     CHECK_FALSE(lobby().value(QStringLiteral("found")).toBool());
     CHECK(lobby().value(QStringLiteral("heardThrough")) == QStringLiteral("Church server"));
     CHECK(lobby().value(QStringLiteral("delivered")).toBool());
-    CHECK(lobby().value(QStringLiteral("playing")).toMap().value(QStringLiteral("programId")).toLongLong() == program);
 
     // Changed here since (the app's edit watch says so): changes not sent,
     // until it is sent again.
@@ -769,12 +775,8 @@ TEST_CASE_METHOD(SignagePage,
     const auto before = sent->hash;
     REQUIRE(machines.send(program, QStringLiteral("lobby"), {{dest, output}}, {}).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return sent->hash != before; }, 10000));
-    REQUIRE(seventhslide::test::wait_until(
-        [&] {
-            return lobby().value(QStringLiteral("sent")).toMap().value(QStringLiteral("edition"))
-                   == QString::fromStdString(sent->hash);
-        },
-        10000));
+    REQUIRE(seventhslide::test::wait_until([&] { return lobby().value(QStringLiteral("upToDate")) == QVariant(true); },
+                                           10000));
     // Not played yet: on its way.
     CHECK_FALSE(lobby().value(QStringLiteral("delivered")).toBool());
 
@@ -965,7 +967,7 @@ TEST_CASE_METHOD(SignagePage, "The Signage page says what each machine runs, and
     machines.refresh();
     CHECK(row().value(QStringLiteral("otherProtocol")).toBool());
     CHECK(row().value(QStringLiteral("versions")) == QStringLiteral("older"));
-    CHECK(row().value(QStringLiteral("hardware")).toMap().value(QStringLiteral("displays")).toList().size() == 1);
+    CHECK(displays_of(machines, QStringLiteral("lobby")).size() == 1);
 
     CHECK(machines.updateNow(QStringLiteral("lobby")).isEmpty());
     CHECK(told == std::vector<std::string>{"lobby "});

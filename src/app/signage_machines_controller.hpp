@@ -30,7 +30,7 @@
 // (EditionMaker), kept in the library as a Send (``link::SyncNode::send``),
 // which every computer of the library hands on.
 // It sends a Stop (``stop``). What the library last sent each machine (its
-// newest Send) is listed beside what the machine says it plays
+// newest Send) is listed with whether the machine plays it
 // (signage_machine_rows.hpp), and compared with what this computer would send
 // it (EditionComparer): Up to date, or Changes not sent (``upToDate``).
 //
@@ -80,21 +80,17 @@ class SignageMachinesController final : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("The session has the signage machines: session.signageMachines")
 
-    /// ``[{machine, name, found, heardThrough, heardAt, onList, reportedAt,
-    /// app, versions, otherProtocol, update, updateAutomatic, updateHours, cannot, hardware,
-    /// sent, playing, delivered, fetching, upToDate, problem}]``: each
-    /// machine known, by name; ``hardware`` is ``{displays: [{key, label}],
-    /// sound, capture, decklink: [{id, label}], ndi: [names]}``. ``sent``,
-    /// what the library last sent it (``{send, stop, programId, program,
-    /// edition, name, fromName, sentAt, mine, gone}``; null for nothing);
+    /// ``[{machine, name, found, heardThrough, heardAt, reportedAt, app,
+    /// versions, otherProtocol, update, updateAutomatic, updateHours, sent,
+    /// delivered, fetching, upToDate, problem}]``: each machine known, by
+    /// name. ``sent``: what the library last sent it (``{stop, programId,
+    /// name, fromName, sentAt, mine, gone}``; null for nothing);
     /// whether that is what this computer would send it (``upToDate``: true,
     /// false, or null while not known). ``found``: connected here; else
     /// ``heardThrough`` names the computer its status last came through,
-    /// ``heardAt`` when. Of one heard either way: ``playing``, what it
-    /// plays (``{programId, program, edition, name, fromName, receivedAt,
-    /// send}``; null for nothing), whether that is what was sent
-    /// (``delivered``), how much of it is still to come (``fetching``:
-    /// ``{parts, files}``, or null), the trouble it reports, how its updates
+    /// ``heardAt`` when. Of one heard either way: whether it plays what was
+    /// sent (``delivered``), whether some of it is still to come
+    /// (``fetching``), the trouble it reports, how its updates
     /// stand (``update``: ``{state, version, why, from, channel, checking,
     /// checked, trouble}``, as ``machine::MachineUpdater::status``; empty for
     /// nothing heard), whether it updates by itself (``updateAutomatic``),
