@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -40,6 +41,36 @@ unsigned long this_process_id()
 #else
     return static_cast<unsigned long>(::getpid());
 #endif
+}
+
+/// One file written by ``writers`` threads at once, ``times`` each: every
+/// write works, and what is left is one of theirs, whole, and nothing else.
+void check_several_writers(const std::function<bool(const fs::path&, const std::string&)>& write,
+                           int writers, int times)
+{
+    TempDir dir;
+    const auto file = dir.path / "written.bin";
+    const std::string a(256 * 1024, 'a');
+    const std::string b(64 * 1024, 'b');
+    // Catch2's assertions are not thread-safe: count failures, check after.
+    std::atomic<int> failed{0};
+    std::vector<std::thread> threads;
+    for (int i = 0; i < writers; ++i) {
+        threads.emplace_back([&, i] {
+            for (int n = 0; n < times; ++n) {
+                if (!write(file, i % 2 ? a : b)) {
+                    ++failed;
+                }
+            }
+        });
+    }
+    for (auto& t : threads) {
+        t.join();
+    }
+    REQUIRE(failed == 0);
+    const auto got = read_file(file);
+    REQUIRE((got == a || got == b));
+    REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
 
 }  // namespace
@@ -128,29 +159,8 @@ TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[uti
 
 TEST_CASE("write_file_atomically survives several writers of one file", "[util][atomic_file]")
 {
-    TempDir dir;
-    const auto file = dir.path / "progress.json";
-    const std::string a(256 * 1024, 'a');
-    const std::string b(64 * 1024, 'b');
-    // Catch2's assertions are not thread-safe: count failures, check after.
-    std::atomic<int> failed{0};
-    std::vector<std::thread> writers;
-    for (int i = 0; i < 4; ++i) {
-        writers.emplace_back([&, i] {
-            for (int n = 0; n < 5; ++n) {
-                if (!write_file_atomically(file, i % 2 ? a : b)) {
-                    ++failed;
-                }
-            }
-        });
-    }
-    for (auto& t : writers) {
-        t.join();
-    }
-    REQUIRE(failed == 0);
-    const auto got = read_file(file);
-    REQUIRE((got == a || got == b));
-    REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+    check_several_writers(
+        [](const fs::path& file, const std::string& bytes) { return write_file_atomically(file, bytes); }, 4, 5);
 }
 
 #ifndef _WIN32
@@ -231,29 +241,7 @@ TEST_CASE("write_file_atomically writes every byte, or none", "[util][atomic_fil
 
 TEST_CASE("write_cache_file survives several writers of one file", "[util][atomic_file]")
 {
-    TempDir dir;
-    const auto file = dir.path / "thumb.jpg";
-    const std::string a(256 * 1024, 'a');
-    const std::string b(64 * 1024, 'b');
-    // Catch2's assertions are not thread-safe: count failures, check after.
-    std::atomic<int> failed{0};
-    std::vector<std::thread> writers;
-    for (int i = 0; i < 8; ++i) {
-        writers.emplace_back([&, i] {
-            for (int n = 0; n < 20; ++n) {
-                if (!seventhslide::util::write_cache_file(file, i % 2 ? a : b)) {
-                    ++failed;
-                }
-            }
-        });
-    }
-    for (auto& t : writers) {
-        t.join();
-    }
-    REQUIRE(failed == 0);
-    const auto got = read_file(file);
-    REQUIRE((got == a || got == b));
-    REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+    check_several_writers(seventhslide::util::write_cache_file, 8, 20);
 }
 
 TEST_CASE("write_new_file_atomically puts one of several writers' files in place, and keeps it",
