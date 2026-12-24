@@ -191,7 +191,8 @@ protected:
     /// Close the transport. Must be safe to call when never started.
     virtual void on_stop() = 0;
 
-    /// Hand one rendered frame to the transport, on the GUI thread.
+    /// Hand one rendered frame to the transport, on the GUI thread: only while
+    /// live, and never a null image.
     /// ``changed`` is false on keepalive ticks where the image is byte-for-byte
     /// the one passed last time. The image is the presenter's: a sink that
     /// keeps it (to convert it on a thread of its own) makes the presenter
