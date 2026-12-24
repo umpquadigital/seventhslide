@@ -33,6 +33,7 @@
 #include <mutex>
 #include <numbers>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <thread>
 #include <utility>
@@ -111,9 +112,30 @@ std::vector<float> read_frames(audio::AudioFilePlayer& player, std::size_t frame
     return out;
 }
 
+/// A player with ``frames`` frames of ramp_at loaded.
+struct RampPlayer {
+    explicit RampPlayer(std::size_t frames, bool loop = false, int channels = 2)
+    {
+        REQUIRE(player.load(write_ramp_wav(dir.path, "ramp.wav", frames, channels).string(), loop));
+    }
+
+    seventhslide::test::TempDir dir;
+    audio::AudioFilePlayer player;
+};
+
 std::filesystem::path fixture(const char* name)
 {
     return std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / name;
+}
+
+using Backend = audio::AudioEngine::Backend;
+
+/// The null backend's device: real time, no sound.
+audio::DeviceInfo null_device()
+{
+    const auto devices = audio::playback_devices(Backend::Null);
+    REQUIRE_FALSE(devices.empty());
+    return devices.front();
 }
 
 /// Two stacks, two outputs: o1 shows stack a, o2 shows both.
@@ -1141,12 +1163,9 @@ TEST_CASE("DriftBuffer drops nothing when the sender comes back at its own pace"
 TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting frames",
           "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;  // 1 s
-    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
     REQUIRE(player.has_media());
     REQUIRE(player.wait_buffered(5s));
     REQUIRE(player.duration_sec() == Approx(1.0));
@@ -1202,10 +1221,9 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
     REQUIRE(writer >= 0);
     // A byte every 10 ms: FFmpeg, looking for what the file is, reads on and
     // on. Stopped after a while, so a player that waits for FFmpeg ends.
-    std::atomic<bool> done{false};
-    std::thread trickle([&] {
+    std::jthread trickle([&](const std::stop_token& stop) {
         const auto until = std::chrono::steady_clock::now() + 5s;
-        while (!done && std::chrono::steady_clock::now() < until) {
+        while (!stop.stop_requested() && std::chrono::steady_clock::now() < until) {
             const char zero = 0;
             const auto wrote = ::write(writer, &zero, 1);
             (void)wrote;
@@ -1213,15 +1231,6 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
         }
         ::close(writer);  // the end of the file: FFmpeg's read ends
     });
-    struct Join {
-        std::atomic<bool>& done;
-        std::thread& thread;
-        ~Join()
-        {
-            done = true;
-            thread.join();
-        }
-    } join{done, trickle};
 
     {
         audio::AudioFilePlayer player;
@@ -1237,10 +1246,8 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
 
 TEST_CASE("AudioFilePlayer paused with its sound decoded ahead waits without looking", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
-    const auto wav = write_ramp_wav(dir.path, "ramp.wav", audio::k_sample_rate);
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(audio::k_sample_rate);
+    auto& player = ramp.player;
     REQUIRE(player.wait_buffered(5s));
     // Loaded paused: the decoder looks for room no more, however long it is
     // left (a playing one would have looked five times by now).
@@ -1292,12 +1299,9 @@ TEST_CASE("AudioFilePlayer loaded at a place plays from there", "[audio][player]
 
 TEST_CASE("AudioFilePlayer seeks to the frame", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate;
-    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
     player.play();
     read_frames(player, 2400);
 
@@ -1363,12 +1367,9 @@ TEST_CASE("AudioFilePlayer fades out a file replaced while it plays", "[audio][p
 
 TEST_CASE("AudioFilePlayer loops without a gap, its clock starting over", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;  // 0.25 s
-    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), true));
+    RampPlayer ramp(frames, true);
+    auto& player = ramp.player;
     REQUIRE(player.loop());
     player.play();
     const std::size_t total = 28800;  // 0.6 s: two passes and a bit
@@ -1383,12 +1384,9 @@ TEST_CASE("AudioFilePlayer loops without a gap, its clock starting over", "[audi
 TEST_CASE("AudioFilePlayer seeks within a looping file, and loops on from there",
           "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;  // 0.25 s
-    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), true));
+    RampPlayer ramp(frames, true);
+    auto& player = ramp.player;
     player.play();
     // Past the first restart, so the ring holds loop marks the seek must drop.
     read_frames(player, frames + 2400);
@@ -1406,12 +1404,9 @@ TEST_CASE("AudioFilePlayer seeks within a looping file, and loops on from there"
 
 TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
     REQUIRE(player.wait_buffered(5s));  // the length is known
     player.play();
     player.seek(10.0);
@@ -1423,12 +1418,9 @@ TEST_CASE("AudioFilePlayer clamps a seek past the end to the end", "[audio][play
 
 TEST_CASE("AudioFilePlayer stops at the end, and restarts", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
     player.play();
     const auto heard = read_frames(player, frames + 2400);
     REQUIRE(heard[(frames - 1) * 2] == ramp_at(frames - 1, frames));
@@ -1446,12 +1438,9 @@ TEST_CASE("AudioFilePlayer stops at the end, and restarts", "[audio][player]")
 
 TEST_CASE("AudioFilePlayer sought back from its end stays paused there", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir.path, "short.wav", frames);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
     player.play();
     (void)read_frames(player, frames + 2400);
     REQUIRE_FALSE(player.is_playing());
@@ -1472,12 +1461,9 @@ TEST_CASE("AudioFilePlayer sought back from its end stays paused there", "[audio
 
 TEST_CASE("AudioFilePlayer plays mono at full level on both sides", "[audio][player]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir.path, "mono.wav", frames, 1);
-
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
+    RampPlayer ramp(frames, false, 1);
+    auto& player = ramp.player;
     player.play();
     const auto heard = read_frames(player, 1000);
     for (std::size_t f = 0; f < 1000; ++f) {
@@ -1588,16 +1574,14 @@ TEST_CASE("AudioFilePlayer turns down what it cannot play", "[audio][player]")
 
 TEST_CASE("AudioEngine: a file through a stack and an output to Listen", "[audio][engine]")
 {
-    const seventhslide::test::TempDir dir;
     constexpr std::size_t frames = audio::k_sample_rate / 4;
-    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
+    RampPlayer ramp(frames);
+    auto& player = ramp.player;
 
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    audio::AudioEngine engine(Backend::Null);
     auto& mixer = engine.mixer();
     mixer.set_strip(audio::StripKind::Output, "o1", ChannelMix{0.0, false, true});
     mixer.set_routing({{"main"}, {{"o1", {"main"}}}});
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
     mixer.add_source("main", &player);
     player.play();
 
@@ -1615,7 +1599,7 @@ TEST_CASE("AudioEngine: a file through a stack and an output to Listen", "[audio
 TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, until removed",
           "[audio][engine][shows]")
 {
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    audio::AudioEngine engine(Backend::Null);
     TestSource first(0.6f, 0.6f);
     engine.mixer().set_strip(audio::StripKind::Stack, "main", ChannelMix{0.0, false, true});
     engine.mixer().set_routing({{"main"}, {}});
@@ -1654,7 +1638,7 @@ TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, un
 
 TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][engine]")
 {
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    audio::AudioEngine engine(Backend::Null);
     TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
@@ -1674,7 +1658,7 @@ TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][
 TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
 {
     // miniaudio's null device keeps real time without making a sound.
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    audio::AudioEngine engine(Backend::Null);
     TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
     engine.mixer().add_source("main", &source);
@@ -1703,9 +1687,7 @@ TEST_CASE("AudioEngine runs on a device's clock", "[audio][engine]")
 TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its timer",
           "[audio][engine][listen]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
+    const auto device = null_device();
     audio::AudioEngine engine(Backend::Null);
     TestSource source(0.1f, 0.1f);
     engine.mixer().set_routing({{"main"}, {}});
@@ -1718,7 +1700,7 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     // The system's default, with none chosen.
     REQUIRE(engine.start());
     CHECK(engine.listen_playing());
-    CHECK(engine.device_name() == devices.front().name);
+    CHECK(engine.device_name() == device.name);
 
     // A device that is not there leaves Listen silent, never on the default,
     // and the timer keeps the time.
@@ -1731,7 +1713,7 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     CHECK(engine.device_name().empty());
 
     // Off: the timer, and nothing to try again.
-    CHECK_FALSE(engine.start({.off = true, .key = devices.front().id}));
+    CHECK_FALSE(engine.start({.off = true, .key = device.id}));
     CHECK(engine.device_name().empty());
     CHECK_FALSE(engine.listen_playing());
     REQUIRE(keeps_time());
@@ -1739,8 +1721,8 @@ TEST_CASE("AudioEngine plays Listen on the device chosen, or keeps time on its t
     CHECK(engine.device_name().empty());
 
     // A device chosen by its id.
-    REQUIRE(engine.start({.key = devices.front().id}));
-    CHECK(engine.device_name() == devices.front().name);
+    REQUIRE(engine.start({.key = device.id}));
+    CHECK(engine.device_name() == device.name);
     CHECK(engine.listen_playing());
     REQUIRE(keeps_time());
     CHECK(engine.retry_listen_device());
@@ -1790,16 +1772,14 @@ private:
 TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in real time",
           "[audio][engine][listen]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
+    const auto device = null_device();
     CountingSink sink;
     audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     REQUIRE(engine.mixer().add_sink("out", &sink));
 
     // Stopped, a change waits for start to name the device.
-    engine.set_listen_device({.key = devices.front().id});
+    engine.set_listen_device({.key = device.id});
     CHECK_FALSE(engine.running());
     CHECK(engine.device_name().empty());
 
@@ -1809,8 +1789,8 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
     // there: each time the output goes on getting a block every 10 ms, from
     // one clock at a time.
     const std::vector<audio::ListenDevice> turns = {
-        {.off = true}, {.key = devices.front().id}, {}, {.key = "unplugged-headphones"},
-        {.key = devices.front().id}, {}};
+        {.off = true}, {.key = device.id}, {}, {.key = "unplugged-headphones"},
+        {.key = device.id}, {}};
     const auto from = std::chrono::steady_clock::now();
     const int first = sink.pushes;
     for (const auto& turn : turns) {
@@ -1818,7 +1798,7 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
         CHECK(engine.running());
         const bool plays = !turn.off && turn.key != "unplugged-headphones";
         CHECK(engine.listen_playing() == plays);
-        CHECK(engine.device_name() == (plays ? devices.front().name : std::string()));
+        CHECK(engine.device_name() == (plays ? device.name : std::string()));
         const int at = sink.pushes;
         REQUIRE(wait_until([&] { return sink.pushes >= at + 20; }));
     }
@@ -1840,10 +1820,7 @@ TEST_CASE("AudioEngine changes Listen's device while it runs, the outputs fed in
 
 TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][device]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    // The null device: real time, no sound.
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
+    const auto device = null_device();
 
     // Before the engine, so a failed REQUIRE stops the engine's timer before
     // the source it reads goes.
@@ -1854,9 +1831,9 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
     engine.start_timer();
 
     audio::DeviceSink sink(Backend::Null);
-    REQUIRE(sink.start(engine.mixer(), "out", devices.front().id));
+    REQUIRE(sink.start(engine.mixer(), "out", device.id));
     REQUIRE(sink.running());
-    REQUIRE(sink.device_name() == devices.front().name);
+    REQUIRE(sink.device_name() == device.name);
     // The device takes what the mixer gives it, at its own pace, and the
     // buffer between them stays under three times its target: past that,
     // smoothed over half a second, it trims back. Watched over a further half
@@ -1893,7 +1870,6 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
 
 TEST_CASE("DeviceSink stays silent on a device that is not there", "[audio][device]")
 {
-    using Backend = audio::AudioEngine::Backend;
     audio::Mixer mixer;
     mixer.set_routing({{"main"}, {{"out", {"main"}}}});
     audio::DeviceSink sink(Backend::Null);
@@ -1903,8 +1879,7 @@ TEST_CASE("DeviceSink stays silent on a device that is not there", "[audio][devi
     CHECK_FALSE(sink.running());
     CHECK_FALSE(sink.start(mixer, "out", ""));
     // Nothing joined the mixer: a block reaches no sink.
-    std::vector<float> listen(audio::k_block_frames * audio::k_channels);
-    mixer.process(listen.data(), audio::k_block_frames);
+    mix_block(mixer);
     CHECK(sink.buffer().fill() == 0);
 }
 
@@ -1994,10 +1969,7 @@ TEST_CASE("DeviceSink's delay holds the sound back by its length, silence first"
 TEST_CASE("DeviceSink opens a layout's channels, and says when they are not on the device",
           "[audio][device][layout]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
-    const auto& id = devices.front().id;
+    const auto id = null_device().id;
     audio::Mixer mixer;
     mixer.set_routing({{"main"}, {{"out", {"main"}}}});
     audio::DeviceSink sink(Backend::Null);
@@ -2027,25 +1999,23 @@ TEST_CASE("DeviceSink opens a layout's channels, and says when they are not on t
 TEST_CASE("DeviceSink stops running when its device stops asking, and runs once started again",
           "[audio][device]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
+    const auto device = null_device();
     audio::Mixer mixer;
     mixer.set_routing({{"main"}, {{"out", {"main"}}}});
     audio::DeviceSink sink(Backend::Null);
     const audio::SoundLayout layout{.first_channel = 1, .channels = 1};
 
-    REQUIRE(sink.start(mixer, "out", devices.front().id, layout));
+    REQUIRE(sink.start(mixer, "out", device.id, layout));
     REQUIRE(wait_until([&] { return sink.frames_played() > audio::k_block_frames; }));
     CHECK(sink.running());
 
     // Unplugged: PulseAudio says nothing, the device only stops asking.
     sink.stop_device_for_tests();
     REQUIRE(wait_until([&] { return !sink.running(); }));
-    CHECK(sink.device_name() == devices.front().name);
+    CHECK(sink.device_name() == device.name);
 
     // Back, and started again.
-    REQUIRE(sink.start(mixer, "out", devices.front().id, layout));
+    REQUIRE(sink.start(mixer, "out", device.id, layout));
     REQUIRE(wait_until([&] { return sink.frames_played() > audio::k_block_frames; }));
     CHECK(sink.running());
     sink.stop();
@@ -2137,14 +2107,12 @@ TEST_CASE("DeviceWatch keeps the devices it finds, and says when they change",
 TEST_CASE("DeviceWatch lists the system's devices, and stops without waiting for its next look",
           "[audio][device][watch]")
 {
-    using Backend = audio::AudioEngine::Backend;
-    const auto devices = audio::playback_devices(Backend::Null);
-    REQUIRE_FALSE(devices.empty());
+    const auto device = null_device();
     {
         audio::DeviceWatch watch(Backend::Null);
         REQUIRE(wait_until([&] { return watch.generation() == 1; }));
-        CHECK(watch.find(devices.front().id).has_value());
-        CHECK(watch.devices().front().name == devices.front().name);
+        CHECK(watch.find(device.id).has_value());
+        CHECK(watch.devices().front().name == device.name);
     }
 
     std::atomic<int> listings{0};
@@ -2195,7 +2163,7 @@ TEST_CASE("PipeWireSource offers an output's mix as a microphone", "[audio][pipe
         SKIP("no PipeWire here");
     }
     const QString recorder = QStandardPaths::findExecutable(QStringLiteral("pw-record"));
-    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    audio::AudioEngine engine(Backend::Null);
     TestSource tone(0.5f, 0.25f);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     engine.mixer().add_source("main", &tone);
