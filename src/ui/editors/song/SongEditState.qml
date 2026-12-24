@@ -313,7 +313,7 @@ QtObject {
         state.arrangements = unpacked.arrangements
         state.activeArrangementId = unpacked.active
         const cur = state.findArrangement(unpacked.active)
-        state.chipMaps = cur ? SongText.chipMaps(cur.chips) : {}
+        state.chipMaps = cur ? cur.chips : {}
         if (state.orderChips.length === 0 && cur && String(cur.order || "").trim().length) {
             state.rawOrder = String(cur.order)
             state.orderChips = SongText.orderTokens(String(cur.order))
@@ -345,7 +345,7 @@ QtObject {
             id: a.id,
             name: a.name,
             order: order,
-            chips: SongText.chipMaps(state.chipMapsAsEdited())
+            chips: state.chipMapsAsEdited()
         })
     }
 
@@ -872,7 +872,7 @@ QtObject {
             id: id,
             name: name,
             order: state.orderChips.join(" "),
-            chips: SongText.chipMaps(state.chipMaps)
+            chips: state.chipMaps
         }])
         state.activeArrangementId = id
     }

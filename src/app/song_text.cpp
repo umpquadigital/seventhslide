@@ -303,13 +303,13 @@ QVariantMap SongText::unpackThemeMap(const QVariantMap& themeMap, const QString&
             {QStringLiteral("order"),
              QString::fromStdString(parse::number_titles(
                  a.value(QStringLiteral("order")).toString().toStdString()))},
-            {QStringLiteral("chips"), chipMaps(a.value(QStringLiteral("chips")).toMap())}});
+            {QStringLiteral("chips"), chip_maps(a.value(QStringLiteral("chips")).toMap())}});
     }
     return {{QStringLiteral("arrangements"), arrangements},
             {QStringLiteral("active"), themeMap.value(QStringLiteral("active")).toString()}};
 }
 
-QVariantMap SongText::chipMaps(const QVariantMap& maps)
+QVariantMap SongText::chip_maps(const QVariantMap& maps)
 {
     QVariantMap out;
     for (auto it = maps.cbegin(); it != maps.cend(); ++it) {

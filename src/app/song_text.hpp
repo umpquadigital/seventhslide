@@ -103,14 +103,14 @@ public:
     /// ``themeMap`` comes from C++): ``{arrangements: [{id, name, order,
     /// chips}], active}``, a name left empty read as defaultArrangementName,
     /// the titles in an order numbered (parse::number_titles) and the chips as
-    /// ``chipMaps`` reads them. A map with no arrangements is one, ``a1``,
+    /// ``chip_maps`` reads them. A map with no arrangements is one, ``a1``,
     /// playing ``order``.
     Q_INVOKABLE [[nodiscard]] static QVariantMap unpackThemeMap(const QVariantMap& themeMap,
                                                                 const QString& order);
     /// Theme chip maps (``{TH1: {outputId: ...}}``) under their chips' ids
     /// as stored (theme::canonical_theme_chip_id): ``th1`` is ``TH1``, and a
     /// key that is no theme chip is left out. Each map is kept as it is.
-    Q_INVOKABLE [[nodiscard]] static QVariantMap chipMaps(const QVariantMap& maps);
+    [[nodiscard]] static QVariantMap chip_maps(const QVariantMap& maps);
     /// The id a new arrangement takes beside ``arrangements``: ``a`` and the
     /// lowest number none of their ids has.
     Q_INVOKABLE [[nodiscard]] static QString nextArrangementId(const QVariantList& arrangements);
