@@ -24,11 +24,6 @@ std::string_view to_string(BackgroundType type) noexcept
     return util::name_of(k_background_types, type);
 }
 
-BackgroundType background_type_from_string(std::string_view type) noexcept
-{
-    return util::value_of(k_background_types, type);
-}
-
 std::optional<BackgroundFill> background_fill_from_style(const nlohmann::json& style)
 {
     if (!style.is_object()) {
@@ -37,7 +32,7 @@ std::optional<BackgroundFill> background_fill_from_style(const nlohmann::json& s
     using seventhslide::json::str_or;
     BackgroundFill fill;
     // A style that does not name a type lets the stack underneath show through.
-    fill.type = background_type_from_string(str_or(style, "background_type"));
+    fill.type = util::value_of(k_background_types, str_or(style, "background_type"));
     fill.color = str_or(style, "background_color", fill.color);
     // An empty color string is a real value for a video poster (no plate).
     // A color fill has to paint something; the painters already treat a

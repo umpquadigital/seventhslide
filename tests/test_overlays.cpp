@@ -6,12 +6,15 @@
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <iterator>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using nlohmann::json;
@@ -21,10 +24,7 @@ using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::model::plain_text;
 using seventhslide::layout::song_template_vars;
-using seventhslide::layout::song_token_values;
 using seventhslide::layout::build_overlay_scene;
-using seventhslide::layout::build_title_overlay_scene;
-using seventhslide::layout::substitute_variables;
 using seventhslide::layout::token_key;
 
 namespace {
@@ -76,6 +76,29 @@ OverlayBox box_from_json(const json& j)
     return b;
 }
 
+/// ``text``'s lines with their tokens filled from ``values``, as a box shows them.
+std::string filled(std::string_view text, const std::map<std::string, std::string>& values)
+{
+    OverlayBox box;
+    for (const auto line : seventhslide::util::split(text, "\n")) {
+        box.lines.push_back({TextSpan{std::string(line), {}}});
+    }
+    const auto scene = build_overlay_scene({box}, values);
+    return scene.empty() ? std::string()
+                         : seventhslide::model::plain_text_lines(scene.boxes[0].lines);
+}
+
+/// The tokens of a song with nothing filled in, and over them ``vars``, a
+/// fixture's, by their keys.
+std::map<std::string, std::string> tokens_with(const json& vars)
+{
+    auto out = song_template_vars({});
+    for (const auto& [name, value] : vars.items()) {
+        out[token_key(name)] = value.get<std::string>();
+    }
+    return out;
+}
+
 void require_scene_eq(const OverlayScene& scene, const json& expected)
 {
     REQUIRE(scene.boxes.size() == expected.at("boxes").size());
@@ -120,17 +143,12 @@ TEST_CASE("token_key matches the golden fixture", "[layout][overlay]")
     }
 }
 
-TEST_CASE("substitute_variables matches the golden fixture", "[layout][overlay]")
+TEST_CASE("A line's filled tokens match the golden fixture", "[layout][overlay]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     for (const auto& c : doc.at("substitute")) {
         INFO(c.at("text").get<std::string>());
-        std::map<std::string, std::string> song_vars;
-        for (auto it = c.at("song_vars").begin(); it != c.at("song_vars").end(); ++it) {
-            song_vars[it.key()] = it.value().get<std::string>();
-        }
-        const auto ctx = song_token_values(song_vars);
-        REQUIRE(substitute_variables(c.at("text").get<std::string>(), ctx)
+        REQUIRE(filled(c.at("text").get<std::string>(), tokens_with(c.at("song_vars")))
                 == c.at("out").get<std::string>());
     }
 }
@@ -138,10 +156,10 @@ TEST_CASE("substitute_variables matches the golden fixture", "[layout][overlay]"
 TEST_CASE("A stray brace does not hide a required token", "[layout][overlay]")
 {
     const std::map<std::string, std::string> values{{"key", ""}, {"songbooks", "Hymns"}};
-    // Substitution already saw past the stray '{'; the drop check must too.
-    REQUIRE(substitute_variables("Key {a {-key}\n{songbooks}", values) == "Hymns");
-    REQUIRE(substitute_variables("x {a {songbooks}", values) == "x {a Hymns");
-    REQUIRE(substitute_variables("{unknown} and {", values) == "{unknown} and {");
+    // Filling a token sees past the stray '{'; dropping its line must too.
+    REQUIRE(filled("Key {a {-key}\n{songbooks}", values) == "Hymns");
+    REQUIRE(filled("x {a {songbooks}", values) == "x {a Hymns");
+    REQUIRE(filled("{unknown} and {", values) == "{unknown} and {");
 }
 
 TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
@@ -153,28 +171,28 @@ TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
                       {"The United Methodist Hymnal", "378", "New Britain"},
                       {"Seventh-day Adventist Hymnal", "999", "Wrong"},
                       {{}, {}, "Tune alone"}};
-    const auto values = song_token_values(song_template_vars(song));
+    const auto values = song_template_vars(song);
     CHECK(values.at("songbooks")
           == "Seventh-day Adventist Hymnal #108, The United Methodist Hymnal #378, "
              "Seventh-day Adventist Hymnal #999");
     CHECK(values.at("meter") == "CM");
     // A book named twice gives the first's number and tune.
-    CHECK(substitute_variables("{songbook-number:Seventh-day Adventist Hymnal} "
-                               "{TUNE:the united methodist hymnal}",
-                               values)
+    CHECK(filled("{songbook-number:Seventh-day Adventist Hymnal} "
+                 "{TUNE:the united methodist hymnal}",
+                 values)
           == "108 New Britain");
-    CHECK(substitute_variables("{tune:\u201cSeventh-day Adventist Hymnal\u201d}", values)
+    CHECK(filled("{tune:\u201cSeventh-day Adventist Hymnal\u201d}", values)
           == "Amazing Grace");
     // A book the song is not in: empty, and a line that asks for it goes.
-    CHECK(substitute_variables("Hymn #{songbook-number:Psalter}", values) == "Hymn #");
-    CHECK(substitute_variables("{song-title}\nHymn #{-songbook-number:Psalter}", values)
+    CHECK(filled("Hymn #{songbook-number:Psalter}", values) == "Hymn #");
+    CHECK(filled("{song-title}\nHymn #{-songbook-number:Psalter}", values)
           == "Amazing Grace");
 
     // In no songbook: {songbooks} is there, empty, so its line can go too.
     song.songbooks.clear();
-    const auto none = song_token_values(song_template_vars(song));
+    const auto none = song_template_vars(song);
     CHECK(none.at("songbooks").empty());
-    CHECK(substitute_variables("{-songbooks}\n{song-title}", none) == "Amazing Grace");
+    CHECK(filled("In {-songbooks}\n{song-title}", none) == "Amazing Grace");
 }
 
 TEST_CASE("A song's key tokens say the key it is played in, as written and its capo",
@@ -185,20 +203,20 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
     song.key = "C";
     song.transpose = 3;
     song.capo = 1;
-    const auto values = song_token_values(song_template_vars(song));
+    const auto values = song_template_vars(song);
     CHECK(values.at("key") == "E♭");
     CHECK(values.at("written-key") == "C");
     CHECK(values.at("capo") == "1");
-    CHECK(substitute_variables("Key of {key} (written in {written-key})\nCapo {-capo}", values)
+    CHECK(filled("Key of {key} (written in {written-key})\nCapo {-capo}", values)
           == "Key of E♭ (written in C)\nCapo 1");
 
     // No capo: empty, so a line that asks for it goes.
     song.capo = 0;
     song.transpose = 0;
-    const auto plain = song_token_values(song_template_vars(song));
+    const auto plain = song_template_vars(song);
     CHECK(plain.at("key") == "C");
     CHECK(plain.at("capo").empty());
-    CHECK(substitute_variables("{song-title}\nCapo {-capo}", plain) == "It Is Well");
+    CHECK(filled("{song-title}\nCapo {-capo}", plain) == "It Is Well");
 }
 
 TEST_CASE("A key filled into a title keeps its case", "[layout][overlay][case]")
@@ -295,7 +313,7 @@ TEST_CASE("The stage message takes its token's place as plain text", "[layout][o
     CHECK(box.lines[0][0].style.italic);
 }
 
-TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][overlay]")
+TEST_CASE("A title design's scene matches the golden fixture", "[layout][overlay]")
 {
     const auto doc = load_json(fixtures_dir("layout") / "overlays.expected.json");
     const auto& c = doc.at("title_scene");
@@ -303,11 +321,7 @@ TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][over
     for (const auto& b : c.at("boxes")) {
         boxes.push_back(box_from_json(b));
     }
-    std::map<std::string, std::string> song_vars;
-    for (auto it = c.at("song_vars").begin(); it != c.at("song_vars").end(); ++it) {
-        song_vars[it.key()] = it.value().get<std::string>();
-    }
-    const auto scene = build_title_overlay_scene(boxes, song_vars);
+    const auto scene = build_overlay_scene(boxes, tokens_with(c.at("song_vars")));
     require_scene_eq(scene, c.at("scene"));
 }
 
@@ -319,7 +333,7 @@ TEST_CASE("empty overlay when tokens missing", "[layout][overlay]")
     for (const auto& b : c.at("boxes")) {
         boxes.push_back(box_from_json(b));
     }
-    const auto scene = build_title_overlay_scene(boxes, {});
+    const auto scene = build_overlay_scene(boxes, song_template_vars({}));
     require_scene_eq(scene, c.at("scene"));
     REQUIRE(scene.empty());
 }

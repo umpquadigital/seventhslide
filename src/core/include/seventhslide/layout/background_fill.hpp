@@ -29,10 +29,6 @@ enum class BackgroundType {
 /// ``background_type``.
 [[nodiscard]] std::string_view to_string(BackgroundType type) noexcept;
 
-/// The type a stored ``background_type`` names. Missing, blank or unknown is
-/// ``Transparent``, as paint draws it.
-[[nodiscard]] BackgroundType background_type_from_string(std::string_view type) noexcept;
-
 /// The fill of a theme, of a slide with its own, and of a frame.
 struct BackgroundFill {
     /// ``Transparent`` unless the style names another.

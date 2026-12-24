@@ -47,10 +47,7 @@ inline constexpr std::string_view k_bible_ref_variables[] = {
     "version",
 };
 
-/// Built-in overlay tokens for copyright (``authors``, ``copyright``,
-/// ``ccli-number``, ``ccli-license``, ...). Always contains every
-/// ``k_template_variables`` key so unknown braces stay literal and known
-/// empties substitute to nothing.
+/// What the copyright notice's tokens say: ``layout::song_template_vars``.
 [[nodiscard]] std::map<std::string, std::string> copyright_token_values(
     const model::Song& song,
     std::string_view ccli_licence);

@@ -60,10 +60,6 @@ inline constexpr std::string_view k_songbook_variables[] = {
     "tune",
 };
 
-/// ``{token:book}`` as written in a theme: ``token`` (one of
-/// ``k_songbook_variables``) of songbook ``book``.
-[[nodiscard]] std::string songbook_token(std::string_view token, std::string_view book);
-
 /// Every token a theme can use for a song, in the order a picker lists them:
 /// ``k_template_variables``, with each of ``songbooks`` (book names, as the
 /// library has them) giving its ``k_songbook_variables`` after ``songbooks``,
@@ -198,34 +194,25 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] int clamp_overlay_line_gap(int raw) noexcept;
 [[nodiscard]] double clamp_overlay_letter_spacing(double raw) noexcept;
 
-/**
- * Fill ``{token}`` / ``{-token}`` placeholders.
- *
- * Empty known tokens substitute to nothing by default (literal neighbors stay);
- * so does a songbook's token for a book ``values`` has not got. A leading
- * ``-`` inside the braces (``{-songbook-number:Hymnal}``) opts that token
- * into whole-line hide when its value is empty, for decoration lines that
- * mean nothing without their value. A token not known stays as written.
- */
-[[nodiscard]] std::string substitute_variables(
-    std::string_view text,
-    const std::map<std::string, std::string>& values);
-
-/// Every built-in token (``k_template_variables``), empty, overlaid with
-/// ``song_vars``: what title overlays and the copyright notice fill from.
-[[nodiscard]] std::map<std::string, std::string> song_token_values(
-    const std::map<std::string, std::string>& song_vars);
-
-/// Song -> built-in token map (keys from ``k_template_variables``, and each
-/// of the song's songbooks' ``k_songbook_variables`` by ``songbook_token``).
+/// Song -> built-in token map: every one of ``k_template_variables`` (the
+/// section tokens empty), and ``{token:book}`` for each of the song's songbooks
+/// and ``k_songbook_variables``.
 /// ``ccli_licence`` fills ``ccli-license`` (church licence); ``ccli-number`` is
 /// the song's CCLI catalog number. A book named twice gives the first's.
 [[nodiscard]] std::map<std::string, std::string> song_template_vars(
     const model::Song& song,
     std::string_view ccli_licence = {});
 
-/// Resolve template boxes (lines hold ``{token}`` text) into a scene: tokens
-/// substituted, empty lines and boxes dropped, typography clamped.
+/**
+ * Resolve template boxes (lines hold ``{token}`` text) into a scene: tokens
+ * filled in, empty lines and boxes dropped, typography clamped.
+ *
+ * A known token with no value fills in as nothing (its literal neighbors
+ * stay); so does a songbook's token for a book ``token_values`` has not got. A
+ * leading ``-`` inside the braces (``{-songbook-number:Hymnal}``) drops the
+ * whole line when that value is empty, for decoration lines that mean nothing
+ * without it. A token not known stays as written.
+ */
 [[nodiscard]] OverlayScene build_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& token_values);
@@ -245,10 +232,5 @@ void fill_message(OverlayBox& box, std::string_view message);
 /// Whether a title slide's ``overlay`` says anything of its own: a box with
 /// words only while a message is up does not count.
 [[nodiscard]] bool has_title_text(const OverlayScene& overlay);
-
-/// Title slide: song vars only (no slots).
-[[nodiscard]] OverlayScene build_title_overlay_scene(
-    const std::vector<OverlayBox>& templates,
-    const std::map<std::string, std::string>& song_vars);
 
 }  // namespace seventhslide::layout
