@@ -177,9 +177,6 @@ struct NdiSink::VideoPath {
                 return;
             }
             if (!next.image.isNull()) {
-                // The alpha setting as it is now. Changing it marks the sink
-                // dirty, so the next picture is drawn for the new setting.
-                const bool keyed = alpha.load();
                 // Into the buffer NDI is not reading, kept from picture to
                 // picture while the size holds. ARGB32 (not premultiplied)
                 // is NDI's BGRA.
@@ -190,7 +187,8 @@ struct NdiSink::VideoPath {
                 }
                 const bool written =
                     !buf.isNull()
-                    && write_bgra(next.image, keyed ? BgraAlpha::Straight : BgraAlpha::Opaque,
+                    && write_bgra(next.image,
+                                  next.keyable ? BgraAlpha::Straight : BgraAlpha::Opaque,
                                   buf.bits(), buf.bytesPerLine(), buf.height());
                 next.image = QImage();  // the presenter's buffer, given back at once
                 if (!written) {
@@ -199,7 +197,7 @@ struct NdiSink::VideoPath {
                     continue;
                 }
                 index = spare;
-                alphas[index] = keyed;
+                alphas[index] = next.keyable;
             }
             const QImage& buf = buffers[index];
             if (buf.isNull()) {
@@ -225,10 +223,9 @@ struct NdiSink::VideoPath {
 
     const ndi::Api& api;
     ndi::send_instance_t sender;
-    /// What the window's thread hands over, whether to send it keyed, and the
-    /// frame rate receivers are told.
+    /// What the window's thread hands over, and the frame rate receivers are
+    /// told.
     LatestFrame frames;
-    std::atomic<bool> alpha{false};
     std::atomic<util::FrameRatio> frame_rate{util::FrameRatio{}};
     /// The sending thread's: ping-pong for the in-flight async send. Neither
     /// is shared, so writing one never copies it.
@@ -394,9 +391,9 @@ void NdiSink::on_stop()
 
 void NdiSink::deliver(const QImage& image, bool changed)
 {
-    pictures_->alpha = alpha_;
     pictures_->frame_rate = util::frame_ratio(frame_rate());
-    pictures_->frames.put(changed ? image : QImage());
+    // Painted over a transparent letterbox, it is sent keyed.
+    pictures_->frames.put(changed ? image : QImage(), picture_letterbox().alpha() == 0);
 }
 
 void NdiSink::poll_status()
