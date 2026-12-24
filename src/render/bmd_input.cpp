@@ -29,7 +29,6 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
     FrameReady on_frame;
     audio::StreamSource& sound;
     bmd::ComRef<IDeckLinkInput> input;
-    bool capturing = false;
     /// The signal is in fields (1080i, 576i): its pictures are made whole.
     /// The starting mode is.
     std::atomic<bool> interlaced{true};
@@ -194,7 +193,6 @@ BmdReceiver::BmdReceiver(QString device_name, FrameReady on_frame, audio::Stream
         impl_->input.reset();
         return;
     }
-    impl_->capturing = true;
     impl_->problem = QCoreApplication::translate("BmdReceiver", "Waiting for a signal on “%1”.")
                          .arg(impl_->name);
 }
@@ -211,7 +209,7 @@ BmdReceiver::~BmdReceiver()
 
 bool BmdReceiver::available() const noexcept
 {
-    return impl_->capturing;
+    return bool(impl_->input);  // an input that would not start is not kept
 }
 
 QString BmdReceiver::problem() const

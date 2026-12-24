@@ -54,10 +54,6 @@ struct BmdDisplayModeInfo {
     [[nodiscard]] std::chrono::nanoseconds tick_interval() const noexcept;
 };
 
-/// The DeckLink SDK release whose headers this build was made with ("16.6"),
-/// empty where no SDK is built in.
-[[nodiscard]] QString bmd_sdk_version();
-
 /// What the probe found of the DeckLink driver, Desktop Video.
 enum class BmdDriverState {
     Missing,      ///< not installed
@@ -96,10 +92,6 @@ enum class BmdDriverState {
 /// Driver API version ("16.4.0") of a driver that answered, usable or not;
 /// empty when none did.
 [[nodiscard]] QString bmd_runtime_version();
-
-/// Absolute path of the loaded driver library, empty when none was loaded or
-/// the platform cannot report it. Support logs only.
-[[nodiscard]] QString bmd_runtime_path();
 
 /// Operator-facing explanation of why Blackmagic is greyed out: the driver is
 /// missing, too old or not answering. Never empty.

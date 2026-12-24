@@ -80,6 +80,15 @@ QString bmd_unavailable_message(BmdDriverState state, const QString& version)
     return {};
 }
 
+QString bmd_no_device_message()
+{
+    return QStringLiteral(
+        "No Blackmagic output device found. Desktop Video is installed, but no card "
+        "with an output was detected. Connect a DeckLink or UltraStudio device, then "
+        "reopen this dialog. On a card with switchable profiles, check that the "
+        "sub-device is set to output.");
+}
+
 double BmdDisplayModeInfo::fps() const noexcept
 {
     if (frame_duration <= 0 || time_scale <= 0) {

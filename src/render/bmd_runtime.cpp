@@ -6,12 +6,12 @@
 
 #include <algorithm>
 #include <mutex>
+#include <string_view>
 #include <utility>
 
-#if !defined(__APPLE__)
-#include <dlfcn.h>
-#include <link.h>
-#endif
+// When this release changes, so may the oldest Desktop Video whose interfaces
+// the build calls (bmd_driver_supported).
+static_assert(std::string_view(BLACKMAGIC_DECKLINK_API_VERSION_STRING) == "16.6");
 
 namespace seventhslide::render {
 namespace {
@@ -22,36 +22,10 @@ struct Runtime {
     BmdDriverState state = BmdDriverState::Missing;
     bool probed = false;
     QString version;
-    QString path;
 };
 
 std::mutex g_mutex;
 Runtime g_runtime;
-
-/// Where the driver library actually got loaded from, for support logs. The
-/// SDK dispatch owns the handle and does not expose it, so ask the loader.
-[[nodiscard]] QString driver_path()
-{
-#if defined(__APPLE__)
-    // The SDK's dispatch loads the framework from this one place
-    // (kDeckLinkAPI_BundlePath), and from nowhere else.
-    return QStringLiteral("/Library/Frameworks/DeckLinkAPI.framework");
-#else
-    void* h = ::dlopen("libDeckLinkAPI.so", RTLD_NOLOAD | RTLD_LAZY);
-    if (h == nullptr) {
-        return {};
-    }
-    QString out;
-    struct link_map* lm = nullptr;
-    if (::dlinfo(h, RTLD_DI_LINKMAP, &lm) == 0 && lm != nullptr && lm->l_name != nullptr
-        && lm->l_name[0] != '\0') {
-        out = QString::fromUtf8(lm->l_name);
-    }
-    // NOLOAD still took a reference; drop ours and leave the dispatch's alone.
-    ::dlclose(h);
-    return out;
-#endif
-}
 
 /// Caller holds g_mutex.
 void probe_locked()
@@ -73,32 +47,20 @@ void probe_locked()
     ComRef<IDeckLinkIterator> it(too_old ? nullptr : CreateDeckLinkIteratorInstance());
     g_runtime.state = bmd_driver_state(bool(info), version, bool(it));
     g_runtime.version = version > 0 ? bmd_api_version_text(version) : QString();
-    g_runtime.path = g_runtime.state == BmdDriverState::Missing ? QString() : driver_path();
-}
-
-void ensure_probed()
-{
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_runtime.probed) {
-        probe_locked();
-    }
 }
 
 /// ``field`` of the runtime, once looked for.
 template <class T>
 [[nodiscard]] T probed(T Runtime::*field)
 {
-    ensure_probed();
     std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_runtime.probed) {
+        probe_locked();
+    }
     return g_runtime.*field;
 }
 
 }  // namespace
-
-QString bmd_sdk_version()
-{
-    return QStringLiteral(BLACKMAGIC_DECKLINK_API_VERSION_STRING);
-}
 
 BmdDriverState bmd_runtime_state()
 {
@@ -115,11 +77,6 @@ QString bmd_runtime_version()
     return probed(&Runtime::version);
 }
 
-QString bmd_runtime_path()
-{
-    return probed(&Runtime::path);
-}
-
 void bmd_runtime_refresh()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -131,15 +88,6 @@ QString bmd_missing_message()
     const BmdDriverState state = bmd_runtime_state();
     return bmd_unavailable_message(state == BmdDriverState::Ready ? BmdDriverState::Missing : state,
                                    bmd_runtime_version());
-}
-
-QString bmd_no_device_message()
-{
-    return QStringLiteral(
-        "No Blackmagic output device found. Desktop Video is installed, but no card "
-        "with an output was detected. Connect a DeckLink or UltraStudio device, then "
-        "reopen this dialog. On a card with switchable profiles, check that the "
-        "sub-device is set to output.");
 }
 
 std::vector<BmdDeviceInfo> bmd_list_devices()
@@ -166,11 +114,8 @@ std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
     if (output->GetDisplayModeIterator(modes.receive()) != S_OK || !modes) {
         return out;
     }
-    IDeckLinkDisplayMode* raw_mode = nullptr;
-    while (modes->Next(&raw_mode) == S_OK && raw_mode != nullptr) {
-        ComRef<IDeckLinkDisplayMode> mode(raw_mode);
-        raw_mode = nullptr;
-
+    ComRef<IDeckLinkDisplayMode> mode;
+    while (modes->Next(mode.receive()) == S_OK && mode) {
         BmdDisplayModeInfo info;
         bmd::SdkString s = nullptr;
         if (mode->GetName(&s) == S_OK) {

@@ -127,7 +127,8 @@ struct BmdSink::Impl {
     mutable std::optional<BmdDisplayModeInfo> mode_cache;
     mutable QString cache_device;
 
-    // Published by the worker, read by the GUI thread.
+    // Written by the worker alone while it runs, which reads them back; read
+    // by the GUI thread.
 
     /// The open card keys over its input (internal) or sends fill and key
     /// (external).
@@ -139,7 +140,8 @@ struct BmdSink::Impl {
     /// until the output starts again.
     std::atomic<bool> internal_refused{false};
     std::atomic<bool> external_refused{false};
-    /// The keyer is on now.
+    /// The keyer is on now, and the card frame holds a picture painted for it
+    /// or the clear frame: never one painted opaque.
     std::atomic<bool> keying{false};
     /// Keying over its input, what the card says of that input.
     std::atomic<Input> input{Input::Unknown};
@@ -197,11 +199,6 @@ void BmdSink::set_mode_key(QString key)
     d_->mode_cache.reset();
 }
 
-QString BmdSink::mode_key() const
-{
-    return d_->mode_key;
-}
-
 void BmdSink::set_alpha_enabled(bool on)
 {
     if (d_->alpha == on) {
@@ -211,11 +208,6 @@ void BmdSink::set_alpha_enabled(bool on)
     // Painted again over the other letterbox: the writer keys only pictures
     // painted for it.
     mark_dirty();
-}
-
-bool BmdSink::alpha_enabled() const noexcept
-{
-    return d_->alpha;
 }
 
 void BmdSink::set_external_key(bool on)
@@ -346,11 +338,7 @@ QSize BmdSink::negotiate_size(QSize want) const
 
 std::chrono::nanoseconds BmdSink::tick_interval() const
 {
-    const BmdDisplayModeInfo mode = active_mode();
-    if (mode.time_scale > 0 && mode.frame_duration > 0) {
-        return mode.tick_interval();
-    }
-    return OffscreenSink::tick_interval();
+    return active_mode().tick_interval();
 }
 
 bool BmdSink::on_resize(QSize size)
@@ -378,10 +366,6 @@ bool BmdSink::on_start(QSize size)
         set_last_error(bmd_no_device_message());
         return false;
     }
-
-    d_->frames.reset();
-    d_->reset_keying();
-    d_->show_failing = false;
 
     // Opening happens on the worker so the DeckLink objects live in the
     // apartment that drives them, but start() is synchronous, so wait for the
@@ -412,6 +396,7 @@ void BmdSink::on_stop()
     if (d_->worker.joinable()) {
         d_->worker.join();
     }
+    // As new for the next start, which always stops first.
     d_->frames.reset();
     d_->reset_keying();
     d_->show_failing = false;
@@ -439,14 +424,10 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
     // What the card says of its input; null when it says nothing.
     ComRef<IDeckLinkStatus> card_status;
     BMDDisplayMode display_mode{};
-    QString error;
-    bool audio_on_card = false;
     // The card takes BGRA (else 8-bit 4:2:2).
-    bool bgra = true;
-    // The keyer is on, and the card frame holds a picture painted for it or
-    // the clear frame: never one painted opaque. ``on_external``: as fill
-    // and key.
-    bool keyer_on = false;
+    bool bgra = false;
+    // The kind the keyer was last turned on as: fill and key, else over the
+    // card's input. It counts only while ``Impl::keying``.
     bool on_external = false;
     // The card frame holds a picture to show again on a keepalive.
     bool filled = false;
@@ -480,7 +461,6 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         }
         if (keyer->Enable(external) == S_OK) {
             keyer->SetLevel(255);
-            keyer_on = true;
             on_external = external;
             d_->keying = true;
         } else {
@@ -493,7 +473,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
     // mode it could not detect included - so it never warns on a guess.
     const auto read_input = [&]() {
         using Input = Impl::Input;
-        if (!card_status || !keyer_on || on_external) {
+        if (!card_status || !d_->keying || on_external) {
             return Input::Unknown;
         }
         bool locked = false;
@@ -516,16 +496,15 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         return Input::OtherMode;
     };
 
-    do {
+    // Open the card: why it could not be, or an empty text.
+    const QString error = [&]() -> QString {
         device = bmd::find_device(target());
         if (!device) {
-            error = bmd_no_device_message();
-            break;
+            return bmd_no_device_message();
         }
         output = bmd::query<IDeckLinkOutput>(device.get(), IID_IDeckLinkOutput);
         if (!output) {
-            error = QStringLiteral("This Blackmagic device has no video output.");
-            break;
+            return QStringLiteral("This Blackmagic device has no video output.");
         }
 
         display_mode = bmd::display_mode_from_key(mode.key);
@@ -533,31 +512,25 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         // BGRA first: it needs no colour conversion from what we render, and
         // it is the only way to carry alpha for the keyer. Not every output
         // card accepts it, so fall back to 8-bit YUV.
-        BMDPixelFormat pixel_format = bmdFormat8BitBGRA;
-        if (!bmd::output_supports(*output.get(), display_mode, pixel_format)) {
-            pixel_format = bmdFormat8BitYUV;
-            if (!bmd::output_supports(*output.get(), display_mode, pixel_format)) {
-                error = QStringLiteral("This device cannot output %1.").arg(mode.name);
-                break;
-            }
+        bgra = bmd::output_supports(*output.get(), display_mode, bmdFormat8BitBGRA);
+        if (!bgra && !bmd::output_supports(*output.get(), display_mode, bmdFormat8BitYUV)) {
+            return QStringLiteral("This device cannot output %1.").arg(mode.name);
         }
 
         if (output->EnableVideoOutput(display_mode, bmdVideoOutputFlagDefault) != S_OK) {
             // The usual cause by far: something else already owns this output.
-            error = QStringLiteral(
-                        "Could not open the Blackmagic output. Another application may "
-                        "already be using this device.");
-            break;
+            return QStringLiteral(
+                "Could not open the Blackmagic output. Another application may "
+                "already be using this device.");
         }
 
-        const int bytes_per_pixel = pixel_format == bmdFormat8BitBGRA ? 4 : 2;
-        if (output->CreateVideoFrame(mode.width, mode.height, mode.width * bytes_per_pixel,
-                                     pixel_format, bmdFrameFlagDefault, frame.receive())
+        if (output->CreateVideoFrame(mode.width, mode.height, mode.width * (bgra ? 4 : 2),
+                                     bgra ? bmdFormat8BitBGRA : bmdFormat8BitYUV,
+                                     bmdFrameFlagDefault, frame.receive())
                 != S_OK
             || !frame) {
-            error = QStringLiteral("Could not allocate a Blackmagic output frame.");
             output->DisableVideoOutput();
-            break;
+            return QStringLiteral("Could not allocate a Blackmagic output frame.");
         }
 
         // The keyer is taken whether or not keying is on, so it can be
@@ -569,8 +542,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
             if (keyer) {
                 d_->has_internal = info.supports_internal_key;
                 d_->has_external = info.supports_external_key;
-                d_->can_key = pixel_format == bmdFormat8BitBGRA
-                              && bmd::output_keys(*output.get(), display_mode);
+                d_->can_key = bgra && bmd::output_keys(*output.get(), display_mode);
             }
         }
         // Keyed over its input, the card is in the program's path: captions
@@ -588,20 +560,19 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
 
         // Sound beside the pictures. A card that will not take it leaves the
         // pictures running alone.
-        audio_on_card = output->EnableAudioOutput(bmdAudioSampleRate48kHz,
-                                                  bmdAudioSampleType32bitInteger,
-                                                  audio::k_channels,
-                                                  bmdAudioOutputStreamContinuous)
-                        == S_OK;
-        d_->audio_ok = audio_on_card;
+        d_->audio_ok = output->EnableAudioOutput(bmdAudioSampleRate48kHz,
+                                                 bmdAudioSampleType32bitInteger,
+                                                 audio::k_channels,
+                                                 bmdAudioOutputStreamContinuous)
+                       == S_OK;
 
-        bgra = pixel_format == bmdFormat8BitBGRA;
         // Keyed from the start: the output opens with the card's input
         // passing through, rather than black until the first picture.
         if (const bool external = d_->external; keyer && d_->keys(external)) {
             turn_keyer_on(external);
         }
-    } while (false);
+        return {};
+    }();
 
     opened.set_value(error);
     if (!error.isEmpty()) {
@@ -625,30 +596,31 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         if (next.stopped) {
             break;
         }
-        const bool was_keyed = keyer_on;
+        const bool was_keyed = d_->keying;
         const bool was_external = on_external;
         // Keying follows the settings between frames, so the card never
         // restarts for them.
         const bool want_external = d_->external;
         const bool want_key = keyer && d_->keys(want_external);
-        if (keyer_on && (!want_key || on_external != want_external)) {
+        if (d_->keying && (!want_key || on_external != want_external)) {
             // Off, or to the other kind, which turns on below over a clear
             // frame of its own: it never keys a picture packed for this one.
             keyer->Disable();
-            keyer_on = false;
             d_->keying = false;
             notify(true);
         }
-        if (!keyer_on && want_key) {
+        if (!d_->keying && want_key) {
             turn_keyer_on(want_external);
         }
-        if (audio_on_card && (keyer_on != was_keyed || on_external != was_external)) {
+        const bool keyed = d_->keying;
+        const bool keyer_turned = keyed != was_keyed || on_external != was_external;
+        if (d_->audio_ok && keyer_turned) {
             // The clear frames shown to turn the keyer took frames of the
             // sound the card holds: topped up before the picture's own show.
             write_audio(*output.get(), d_->drift, audio_target, audio_floats, audio_ints);
         }
         if (const auto now = std::chrono::steady_clock::now();
-            now >= next_input_poll || keyer_on != was_keyed || on_external != was_external) {
+            now >= next_input_poll || keyer_turned) {
             next_input_poll = now + k_input_poll;
             if (const auto input = read_input(); d_->input.exchange(input) != input) {
                 notify(false);
@@ -660,13 +632,13 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
         // before keying was turned on, or since turned off and on again) is
         // never shown: keyed, it would be an opaque frame over the program.
         // The one painted for the keyer follows.
-        if (!image.isNull() && (!keyer_on || next.keyable)) {
+        if (!image.isNull() && (!keyed || next.keyable)) {
             // The access ends before the frame is shown: the card reads it then.
             const bmd::FrameBytes bytes(frame.get(), bmdBufferAccessWrite);
             if (bytes.get() != nullptr) {
                 // Internal keying takes straight alpha; fill and key
                 // premultiplied (shaped) or straight, as the operator says.
-                const BgraAlpha alpha = !keyer_on ? BgraAlpha::Opaque
+                const BgraAlpha alpha = !keyed ? BgraAlpha::Opaque
                                         : on_external && d_->premultiplied
                                             ? BgraAlpha::Premultiplied
                                             : BgraAlpha::Straight;
@@ -686,14 +658,14 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
                 notify(false);
             }
         }
-        if (audio_on_card) {
+        if (d_->audio_ok) {
             write_audio(*output.get(), d_->drift, audio_target, audio_floats, audio_ints);
         }
     }
 
     // Nothing keyed is left on the card: a clear frame, then the keyer off.
     // A card that holds its last frame once closed holds that one.
-    if (keyer_on) {
+    if (d_->keying) {
         show_clear_frame(*output.get(), frame.get());
         keyer->Disable();
     }
@@ -701,12 +673,10 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode, std::promise<QString> opened)
     card_status.reset();
     config.reset();
     frame.reset();
-    if (output) {
-        if (audio_on_card) {
-            output->DisableAudioOutput();
-        }
-        output->DisableVideoOutput();
+    if (d_->audio_ok) {
+        output->DisableAudioOutput();
     }
+    output->DisableVideoOutput();
     d_->audio_ok = false;
     d_->keying = false;
 }

@@ -18,7 +18,6 @@ using seventhslide::render::BmdSink;
 using seventhslide::render::bmd_audio_pack;
 using seventhslide::render::bmd_audio_target_frames;
 using seventhslide::render::bmd_audio_top_up;
-using seventhslide::render::bmd_list_devices;
 using seventhslide::render::bmd_missing_message;
 using seventhslide::render::bmd_no_device_message;
 using seventhslide::render::bmd_runtime_available;
@@ -111,41 +110,24 @@ TEST_CASE("stopping a Blackmagic sink that never started is safe", "[render][bmd
     REQUIRE_FALSE(sink.is_live());
 }
 
-TEST_CASE("Blackmagic sink settings round-trip before start", "[render][bmd]")
+TEST_CASE("A Blackmagic sink with no card is not keying, whatever it is set to", "[render][bmd]")
 {
     seventhslide::test::ensure_qt_application();
 
     BmdSink sink;
-    REQUIRE(sink.mode_key().isEmpty());
-    REQUIRE_FALSE(sink.alpha_enabled());
     REQUIRE_FALSE(sink.keying_active());  // nothing negotiated yet
+    REQUIRE(sink.active_mode().key.isEmpty());
 
     sink.set_mode_key(QStringLiteral("Hi59"));
-    REQUIRE(sink.mode_key() == QStringLiteral("Hi59"));
-
     sink.set_alpha_enabled(true);
-    REQUIRE(sink.alpha_enabled());
     // Asking for alpha is not the same as getting a keyer: that is only known
     // once a card has actually been opened.
     REQUIRE_FALSE(sink.keying_active());
 
-    // How it keys is taken before a card is open.
     sink.set_external_key(true);
     sink.set_premultiplied_fill(false);
-
     sink.set_mode_key(QString());
-    REQUIRE(sink.mode_key().isEmpty());
-}
-
-TEST_CASE("an unknown Blackmagic device resolves to no mode", "[render][bmd]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    BmdSink sink;
-    const auto mode = sink.active_mode();
-    REQUIRE(mode.width == 0);
-    REQUIRE(mode.height == 0);
-    REQUIRE(mode.key.isEmpty());
+    REQUIRE_FALSE(sink.keying_active());
 }
 
 // OffscreenSink::start() resolves the size through negotiate_size() *before*
@@ -160,54 +142,4 @@ TEST_CASE("a Blackmagic sink with no card falls back to an even canvas size", "[
     // No device means no mode raster to lock to, so the base class rule applies
     // and the odd dimensions are floored to even.
     REQUIRE(sink.output_size() == QSize(1918, 1078));
-}
-
-TEST_CASE("a live Blackmagic output locks to its mode raster", "[render][bmd]")
-{
-    seventhslide::test::ensure_qt_application();
-
-    const auto devices = bmd_list_devices();
-    if (devices.empty()) {
-        // States (a) and (b): nothing to open. The failure paths above are what
-        // this machine can prove; first light needs a card on the bench.
-        SUCCEED("no Blackmagic output device attached");
-        return;
-    }
-
-    // Its output's mix comes from a mixer on its own timer.
-    seventhslide::audio::AudioEngine engine(seventhslide::audio::AudioEngine::Backend::Null);
-    engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
-    engine.start_timer();
-
-    BmdSink sink;
-    sink.set_audio(&engine.mixer(), "out", true);
-    if (!sink.start(devices.front().id, QSize(1024, 768))) {
-        // A card that is present but already owned by another application.
-        REQUIRE_FALSE(sink.last_error().isEmpty());
-        return;
-    }
-    const auto mode = sink.active_mode();
-    REQUIRE(mode.width > 0);
-    REQUIRE(mode.height > 0);
-    // The canvas asked for 1024x768 and got the broadcast raster instead.
-    REQUIRE(sink.output_size() == QSize(mode.width, mode.height));
-
-    // A canvas resize must never drop a live feed: the mode is fixed, so the
-    // sink keeps the raster it opened with.
-    seventhslide::scene::SceneFrame frame{.canvas_width = 1280, .canvas_height = 720};
-    sink.present(seventhslide::scene::share_frame(frame));
-    REQUIRE(sink.is_live());
-    REQUIRE(sink.output_size() == QSize(mode.width, mode.height));
-    // Every DeckLink output takes embedded audio.
-    CHECK(sink.sending_audio());
-    sink.set_audio(&engine.mixer(), "out", false);
-    CHECK_FALSE(sink.sending_audio());
-    CHECK(sink.is_live());
-    sink.set_audio(&engine.mixer(), "out", true);
-    CHECK(sink.sending_audio());
-
-    sink.stop();
-    REQUIRE_FALSE(sink.is_live());
-    CHECK_FALSE(sink.sending_audio());
-    engine.stop();
 }

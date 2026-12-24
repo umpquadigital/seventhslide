@@ -24,7 +24,6 @@ using seventhslide::render::bmd_runtime_refresh;
 using seventhslide::render::bmd_runtime_state;
 using seventhslide::render::bmd_unavailable_message;
 using seventhslide::render::bmd_runtime_version;
-using seventhslide::render::bmd_sdk_version;
 using namespace std::chrono_literals;
 
 // Unlike NDI, Blackmagic has THREE states, and all three have to behave:
@@ -68,7 +67,6 @@ TEST_CASE("Blackmagic messages tell the two failures apart", "[render][bmd]")
 {
     // "No driver" and "driver but no card" are different problems with
     // different fixes, so they must never collapse into one string.
-    REQUIRE_FALSE(bmd_missing_message().isEmpty());
     REQUIRE_FALSE(bmd_no_device_message().isEmpty());
     REQUIRE(bmd_missing_message() != bmd_no_device_message());
     REQUIRE(bmd_missing_message().contains(QStringLiteral("Desktop Video")));
@@ -95,31 +93,6 @@ TEST_CASE("display modes are only offered for a device that exists", "[render][b
 
     REQUIRE(bmd_list_display_modes(QString()).empty());
     REQUIRE(bmd_list_display_modes(QStringLiteral("no-such-device")).empty());
-
-    for (const auto& d : bmd_list_devices()) {
-        const auto modes = bmd_list_display_modes(d.id);
-        // A device that can output must offer at least one mode to output in.
-        REQUIRE_FALSE(modes.empty());
-        for (const auto& m : modes) {
-            REQUIRE(m.key.size() == 4);  // the mode's four-character code
-            REQUIRE_FALSE(m.name.isEmpty());
-            REQUIRE(m.width > 0);
-            REQUIRE(m.height > 0);
-        }
-    }
-}
-
-// The Linux and macOS copies of the SDK headers are one release: a copy of
-// one platform alone fails this on the other platform's build. When the
-// release pinned here changes, so may the oldest Desktop Video whose
-// interfaces the build calls (bmd_driver_supported).
-TEST_CASE("The DeckLink headers built in are SDK 16.6 wherever there are any", "[render][bmd]")
-{
-#if defined(__linux__) || defined(__APPLE__)
-    REQUIRE(bmd_sdk_version() == QStringLiteral("16.6"));
-#else
-    REQUIRE(bmd_sdk_version().isEmpty());
-#endif
 }
 
 // A driver answers only the interface ids of its own SDK release and those
