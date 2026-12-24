@@ -161,8 +161,7 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(fader));
     QTest::qWait(10);
     CHECK(mixer.library_mix().stack("main").gain_db == 0.0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui][audio]")
@@ -201,8 +200,7 @@ TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui
         CHECK(std::abs(mark_y - meter_y) <= 1.5);
     }
     CHECK(seventhslide::test::visible_text_under(main, QStringLiteral("20")) == nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]")
@@ -308,8 +306,7 @@ TEST_CASE("Horizontal, the Audio Mixer's faders run left to right", "[ui][audio]
         CHECK(std::abs(level_at.right() - lane.right()) <= 1.0);
         CHECK(button.x() + 12 < lane.left());
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][audio][preview]")
@@ -336,8 +333,7 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
     click(ui.window(), button_of(cue, "headphones"));
     CHECK(mixer.library_mix().stack(id).listen);
     CHECK_FALSE(mixer.library_mix().stack("main").listen);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui][audio]")
@@ -362,8 +358,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
         CHECK(strip->property("listen").toBool());
         click(ui.window(), button_of(strip, "headphones"));
         CHECK_FALSE(mixer.library_mix().output(main_output).listen);
-        INFO(ui.warnings());
-        CHECK(ui.warnings().empty());
+        ui.check_no_warnings();
     }
     // The next window opens on the tab left showing.
     MixerController again(facade.library_show().session(), facade.library_show().mixer()->mixer());
@@ -408,8 +403,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     CHECK_FALSE(mixer.meters_running());
     ui.dock_layout()->setShown(QStringLiteral("mixer"), true);
     REQUIRE(QTest::qWaitFor([&] { return mixer.meters_running(); }, 2000));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The Audio Mixer says where Listen plays", "[ui][audio]")

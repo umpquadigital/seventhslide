@@ -108,8 +108,7 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
     click(ui.window(), layout_menu_item(ui, QStringLiteral("Reset layout")));
     CHECK(layout->hidden().isEmpty());
     CHECK(library->isVisible());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Resting on Outputs or Audio Mixer in Layout offers horizontal and vertical",
@@ -260,8 +259,7 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
     CHECK(list->property("contentX").toReal() == 0);
     CHECK(list->property("contentY").toReal() == 0);
     CHECK(card("Stage").y() < card(first).y());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mode",
@@ -304,8 +302,7 @@ TEST_CASE("The lines resize and a title bar collapses its panel, without Edit Mo
     click(ui.window(), title_of(ui, QStringLiteral("service"), QStringLiteral("Service")));
     CHECK(layout->collapsed().isEmpty());
     CHECK(service->height() == opened_h);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]")
@@ -328,8 +325,7 @@ TEST_CASE("A drag from the Library opens a collapsed Service panel", "[ui][dock]
     drag(ui.window(), centre_of(song),
          title_of(ui, QStringLiteral("service"), QStringLiteral("Service")));
     CHECK(layout->collapsed().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][dock]")
@@ -364,8 +360,7 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
     CHECK(layout->state().describe() == "row(column(service,outputs,library),controller,mixer)");
     CHECK(layout->collapsed().isEmpty());
     CHECK(outputs->x() == 0);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another panel",
@@ -419,8 +414,7 @@ TEST_CASE("In Edit Mode a panel goes under the Controller, or beside another pan
     // Its turned title still opens it.
     click(ui.window(), title_of(ui, QStringLiteral("mixer"), QStringLiteral("Audio Mixer")));
     CHECK(layout->collapsed().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A panel being moved shows a line along the edge it would land on", "[ui][dock]")
@@ -490,8 +484,7 @@ TEST_CASE("A panel being moved shows a line along the edge it would land on", "[
     QTest::qWait(20);
     CHECK(layout->state() == DockState::defaults());
     CHECK(layout->collapsed().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]")
@@ -521,6 +514,5 @@ TEST_CASE("The bottom bar opens Libraries & Profiles and Settings", "[ui][dock]"
     click(ui.window(), centre_of(gear));
     CHECK(settings->property("open").toBool());
     CHECK(settings->property("tab").toString() == QStringLiteral("general"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

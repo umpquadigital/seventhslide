@@ -186,8 +186,7 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     drag(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby) == "Delta");
     CHECK(showing(facade, k_main) == "Bravo");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with Shift",
@@ -213,8 +212,7 @@ TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with 
     drag_released_with(w, centre_of(row_of(list, 3)),
                        centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
     CHECK(showing(facade, lobby) == "Delta");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
@@ -277,8 +275,7 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
                        centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
     CHECK(showing(facade, lobby) == "Bravo");
     CHECK(order() == std::vector{lib.items[1], lib.items[2], lib.items[0], lib.items[3]});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A picture dropped on a tab from the media browser goes to that stack",
@@ -307,8 +304,7 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
           == seventhslide::model::ContentKind::Image);
     CHECK(showing(facade, k_main) == "Bravo");
     CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
@@ -346,6 +342,5 @@ TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
     CHECK(showing(facade, lobby, StackSide::Preview).empty());
     CHECK(tab_gone(ui, QStringLiteral("Lobby")));
     CHECK(showing(facade, k_main) == "Bravo");
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

@@ -74,6 +74,13 @@ public:
 
     [[nodiscard]] const std::string& warnings() const { return warnings_; }
 
+    /// Check that the engine has warned of nothing so far.
+    void check_no_warnings() const
+    {
+        INFO(warnings_);
+        CHECK(warnings_.empty());
+    }
+
     /// The window's dock layout (where its panels sit).
     [[nodiscard]] app::DockLayout* dock_layout() const
     {

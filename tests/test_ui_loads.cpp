@@ -112,8 +112,7 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
     QTest::qWait(50);
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The operator shortcuts are window shortcuts, which win over the focused
@@ -245,8 +244,7 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
     CHECK_FALSE(session.stack_is_frozen(stack));
     CHECK_FALSE(session.output_is_frozen(second));
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Settings' theme priority and its stacks reorder by arrows over their
@@ -302,8 +300,7 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     const auto order = facade.getAppSettings().value(QStringLiteral("themePriority")).toStringList();
     CHECK(order == QStringList{QStringLiteral("service"), QStringLiteral("content"),
                                QStringLiteral("global")});
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
@@ -356,8 +353,7 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     CHECK_FALSE(facade.listenOff());
     CHECK(facade.getAppSettings().value(QStringLiteral("listenDevice")).toString().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settings]")
@@ -412,8 +408,7 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
     CHECK(names() == expected);
     CHECK_FALSE(up->isEnabled());
     CHECK(down->isEnabled());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before dropping a cue",
@@ -461,8 +456,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
     CHECK(facade.library_show().session().preview_stack_ids().empty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A click outside, Escape or Cancel closes a window at once when nothing is
@@ -614,8 +608,7 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
         // Discarded: the output is as it was.
         CHECK(width() == width_before);
     }
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A theme picked, or the picker cancelled, hands the keys back to the window
@@ -659,8 +652,7 @@ TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     QTest::qWait(20);
     CHECK_FALSE(dialog->property("open").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A window opens holding the keys itself, not on the field it held when it
@@ -706,8 +698,7 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     QTest::qWait(20);
     CHECK_FALSE(dialog->property("open").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The output editor's state asks for confirms; the dialog shows them. Each
@@ -733,8 +724,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
     REQUIRE(QMetaObject::invokeMethod(state, "deleteSelected"));
     CHECK(theme_confirm->property("open").toBool());
     REQUIRE(theme_confirm->setProperty("open", false));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The theme pages' bar: Edit Design, Duplicate and Delete act on the theme
@@ -793,8 +783,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     click(ui.window(), centre_of(edit));
     CHECK(facade.slideEdit()->active());
     CHECK(facade.slideEdit()->property("mode").toString() == QStringLiteral("text"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // Output cards reorder by dragging their title bar.
@@ -827,8 +816,7 @@ TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
     // Down past the middle of the second card: the first goes after it.
     drag(ui.window(), centre_of(first), centre_of(second) + QPoint(0, 120));
     CHECK(names() == (QStringList{before[1], before[0]}));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A preview has the shape of what it shows: a portrait output's card and the
@@ -886,8 +874,7 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
     const double thumb_h = gallery->property("thumbH").toDouble();
     REQUIRE(thumb_h > 0);
     CHECK(std::abs(thumb_w / thumb_h - 1080.0 / 1920.0) < 0.05);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The toolbar's Send to menu (StackSendMenu): the type default, then every
@@ -940,8 +927,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     click(w, centre_of(lobby));
     QTest::qWait(20);
     CHECK(facade.library_show().stacks()->armedSendToId().isEmpty());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The rundown's Send to menu names the stack a selected row's type plays on,
@@ -981,8 +967,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     CHECK_FALSE(first.contains(QStringLiteral("Lobby")));
     REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby_id).isEmpty());
     CHECK(menu->property("defaultLabel").toString() == QStringLiteral("Type default (Lobby)"));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The controller's ⋯ menu (an AppMenu): it opens under its button, a toggle
@@ -1018,8 +1003,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     QTest::keyClick(w, Qt::Key_Escape);
     QTest::qWait(20);
     CHECK_FALSE(menu->property("visible").toBool());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T takes it",
@@ -1224,8 +1208,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     QTest::qWait(20);
     CHECK_FALSE(preview_well->isVisible());
     CHECK(controller->property("minimumWidth").toInt() == narrow);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 namespace {
@@ -1384,8 +1367,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     CHECK(content_y(live_lines) == Catch::Approx(lobby_y).margin(0.5));
     stays_at(live_lines, lobby_y);
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A take puts each well's thumbnails where the other well's stood",
@@ -1469,8 +1451,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     stays_at(live_lines, song_y);
     stays_at(cued_thumbs, thumbs_y);
 
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // The operator window starts with what it shows. Each window, page and dialog
@@ -1532,8 +1513,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     CHECK(ui.built_component("SettingsSyncPanel") == nullptr);
     REQUIRE(settings->setProperty("tab", QStringLiteral("sync")));
     CHECK(ui.built_component("SettingsSyncPanel") != nullptr);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 // A secret typed in a field is dots, even while it is typed: the Web
@@ -1567,6 +1547,5 @@ TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
     CHECK(input->property("text").toString() == QStringLiteral("4321"));
     CHECK(input->property("echoMode").toInt() == 2);  // TextInput.Password
     CHECK_FALSE(input->property("displayText").toString().contains(QStringLiteral("4321")));
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }

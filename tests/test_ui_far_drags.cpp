@@ -151,8 +151,7 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
         seventhslide::db::MediaKind::Image, folder);
     CHECK(moved == std::vector<std::string>{"img299.png"});
     CHECK(list->property("currentIndex").toInt() == -1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A media row dragged out of the Library shows its ghost over the panels it crosses",
@@ -210,8 +209,7 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
     QTest::mouseRelease(w, Qt::LeftButton, {}, to);
     CHECK_FALSE(browser->property("dragging").toBool());
     CHECK_FALSE(ghost->isVisible());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
@@ -279,8 +277,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
         CHECK(id_at(0) == lib.items[0]);
     }
     CHECK(list->property("currentIndex").toInt() == -1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
@@ -321,8 +318,7 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
     CHECK(QTest::qWaitFor([&] { return name_at(0) == last; }, 2000));
     CHECK(on->rowCount() == count);
     CHECK(list->property("currentIndex").toInt() == -1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")
@@ -367,6 +363,5 @@ TEST_CASE("A verse dragged far from where it was in the song editor still lands"
     CHECK(first_words().contains(QStringLiteral("Words of verse 60")));
     CHECK(state->property("verses").toList().size() == count);
     CHECK(list->property("currentIndex").toInt() == -1);
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
