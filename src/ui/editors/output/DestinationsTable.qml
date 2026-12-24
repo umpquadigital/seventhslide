@@ -121,13 +121,10 @@ Item {
                 iconSource: Icons.url("plus", ink)
                 onClicked: {
                     panel.finishTyping()
-                    if (newMenu.visible) {
-                        newMenu.close()
-                        return
-                    }
                     // What can be added now: a runtime may have come since.
-                    panel.dialog.refreshRuntimes()
-                    newMenu.openAt()
+                    if (!newMenu.visible)
+                        panel.dialog.refreshRuntimes()
+                    newMenu.toggle()
                 }
 
                 AppMenu {

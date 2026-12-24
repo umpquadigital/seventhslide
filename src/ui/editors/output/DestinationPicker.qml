@@ -30,12 +30,9 @@ DropdownField {
     // The targets are asked for again as it opens: a screen or a device may
     // have come or gone since.
     onClicked: {
-        if (menu.visible) {
-            menu.close()
-        } else if (pick.dest) {
+        if (!menu.visible)
             pick.dialog.loadTargets(pick.menuKind)
-            menu.openAt()
-        }
+        menu.toggle()
     }
 
     OutputDestinationMenu {
