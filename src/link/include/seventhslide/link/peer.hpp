@@ -578,6 +578,10 @@ private:
     /// off this thread, on a timer, or when the link calls.
     template <class Work>
     void contained(Work&& work);
+    /// ``contained(work)``, for what the link calls: not once the connection
+    /// is closed, or about to be for something that threw.
+    template <class Work>
+    void while_open(Work&& work);
     /// Read what has come again in a moment, once reading was held back
     /// for room (``may_read``).
     void read_soon();

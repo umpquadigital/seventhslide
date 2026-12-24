@@ -69,10 +69,7 @@ void Peer::settle_waiting(const std::string& uid)
 
 void Peer::part_arrived(const std::string& uid, const std::string& sha256)
 {
-    if (closed_ || failing_) {
-        return;
-    }
-    contained([&] {
+    while_open([&] {
         const auto it = state_.find(uid);
         if (it == state_.end()) {
             return;

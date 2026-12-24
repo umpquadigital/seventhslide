@@ -330,8 +330,8 @@ try {
 
 void Peer::fetch_more(const std::string& uid)
 {
-    contained([&] {
-        if (ready_ && !closed_ && !failing_ && allowed_.contains(uid)) {
+    while_open([&] {
+        if (ready_ && allowed_.contains(uid)) {
             want_more(uid);
             // A file of an edition may be free to begin on now.
             ask_edition_files(uid);
