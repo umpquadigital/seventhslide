@@ -408,7 +408,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     REQUIRE(rows().contains(QStringLiteral("file:Beta.wav")));
 
     // Delete one file: gone from disk and from the folder.
-    REQUIRE(media.library(kind)->delete_file(QStringLiteral("b.wav")).isEmpty());
+    REQUIRE(media.library(kind)->deleteItems({QStringLiteral("b.wav")}, {}).isEmpty());
     REQUIRE_FALSE(std::filesystem::exists(audio / "b.wav"));
     REQUIRE_FALSE(rows().contains(QStringLiteral("file:Beta.wav")));
 
@@ -452,9 +452,9 @@ TEST_CASE("A video or an audio file a service plays is hidden when deleted, alon
     };
 
     auto* videos = facade.media()->library(MediaKindQml::Video);
-    CHECK(videos->delete_file(QStringLiteral("clip.mp4")).isEmpty());
+    CHECK(videos->deleteItems({QStringLiteral("clip.mp4")}, {}).isEmpty());
     CHECK(hidden(MediaKind::Video, "clip.mp4"));
-    CHECK(facade.media()->library(MediaKindQml::Audio)->delete_file(QStringLiteral("hymn.mp3")).isEmpty());
+    CHECK(facade.media()->library(MediaKindQml::Audio)->deleteItems({QStringLiteral("hymn.mp3")}, {}).isEmpty());
     CHECK(hidden(MediaKind::Audio, "hymn.mp3"));
 
     // A folder's: the one played is hidden, the one beside it goes.
@@ -681,7 +681,7 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
     const auto thumb = seventhslide::app::video_thumb_path(
         facade.media_root(), "real.mp4", seventhslide::app::k_media_thumb_tier_sm);
     REQUIRE(std::filesystem::exists(thumb));
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(QStringLiteral("real.mp4"))
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItems({QStringLiteral("real.mp4")}, {})
                 .isEmpty());
     CHECK_FALSE(std::filesystem::exists(thumb));
 }
