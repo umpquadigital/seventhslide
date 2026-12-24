@@ -50,7 +50,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -121,10 +120,6 @@ struct EditionContent {
 /// None when there is no such program.
 [[nodiscard]] std::optional<EditionContent> read_edition_content(db::Database& db, std::int64_t program_id,
                                                                  std::string_view machine);
-
-/// The files ``content`` uses, by path under the media folder: each entry's
-/// (``needs_of``), its outputs' theme backgrounds, and its fonts'.
-[[nodiscard]] std::set<std::string> edition_files(const EditionContent& content);
 
 /// An edition made: its index, and its parts' bytes by SHA-256.
 struct Edition {
