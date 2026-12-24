@@ -164,7 +164,8 @@ The UI is one QML module, `SeventhSlide`, with folders by area: `controls/`,
   `required property SomethingState dialog` (`tools/panel_refs.py`).
 - Read model roles through the model's role enum, never `Qt.UserRole + n`.
 - Delegates use `pragma ComponentBehavior: Bound` and declare the
-  `required property` values they read. qmllint must report no warnings.
+  `required property` values they read: one not declared is a ReferenceError at
+  run time. qmllint must report no warnings.
 - A QML file stays under 800 lines (`tools/qml_size.py`). Split a larger one
   by job.
 - Delete QML files, JS files and `Q_INVOKABLE`s that nothing uses

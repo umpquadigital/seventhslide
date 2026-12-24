@@ -189,9 +189,8 @@ jobs:
             tests/remote_web/test-results
           if-no-files-found: ignore
 
-      # Which categories count is each module's .qmllint.ini. qmllint's own
-      # --max-warnings crashes on the UI module (Qt 6.8.3), so the JSON reports
-      # are checked instead.
+      # qmllint's own --max-warnings crashes on the UI module (Qt 6.8.3), so
+      # the JSON reports are checked instead.
       - name: QML lint
         run: |
           cmake --build build --target seventhslide_ui_qmllint_json seventhslide_signage_qmllint_json

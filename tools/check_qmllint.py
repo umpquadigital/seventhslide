@@ -3,8 +3,7 @@
 
 qmllint 6.8's own --max-warnings / MaxWarnings path crashes on this module, so
 CI builds the seventhslide_ui_qmllint_json and seventhslide_signage_qmllint_json
-targets and runs this over each report instead. Which categories count as
-warnings is each module's .qmllint.ini.
+targets and runs this over each report instead.
 
 Usage: check_qmllint.py <build>/seventhslide_ui_qmllint.json
 """
