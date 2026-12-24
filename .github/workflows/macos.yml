@@ -4,7 +4,6 @@ name: macOS
 on:
   push:
     branches: [main]
-    tags: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -29,14 +28,6 @@ jobs:
       # Every script in tools/ parses on macOS's own Python (3.9).
       - name: Tool scripts
         run: /usr/bin/python3 -m py_compile tools/*.py
-
-      # The tool scripts run on macOS's own Python too (3.9).
-      - name: Layering, unused and tests
-        run: |
-          /usr/bin/python3 tools/core_layers.py
-          /usr/bin/python3 tools/controller_deps.py
-          /usr/bin/python3 tools/qml_unused.py
-          /usr/bin/python3 tools/test_sleeps.py
 
       - name: Install dependencies
         run: |

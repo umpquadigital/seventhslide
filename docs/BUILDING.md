@@ -333,7 +333,10 @@ To make a release:
 2. Once the Linux, macOS and Windows workflows have passed on that commit (a
    pull request's run does not count), tag it `v1.3.0` (or `v1.3.0-beta.1`)
    and push the tag. The workflow stops if they have not (re-run its failed
-   jobs once they have), or if the tag doesn't match the project version.
+   jobs once they have), or if the tag doesn't match the project version. The
+   three run on the last commit of each push to `main`. For any other commit,
+   push the tag, start the three by hand on it, and re-run the release
+   workflow's failed jobs once they have passed.
 3. The workflow builds the packages, checks that they install and start, and
    creates a draft release with the files, generated notes and build
    attestations (`gh attestation verify <file> --repo <owner>/<repo>`).
