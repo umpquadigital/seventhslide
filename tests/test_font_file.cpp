@@ -3,10 +3,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 
 #include <seventhslide/fonts/font_file.hpp>
-#include <seventhslide/util/read_file.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -22,9 +22,7 @@ namespace {
 
 std::string fixture(std::string_view file)
 {
-    auto bytes = seventhslide::util::read_file(fixture_font(file));
-    REQUIRE(bytes.has_value());
-    return *bytes;
+    return seventhslide::test::read_file(fixture_font(file));
 }
 
 std::uint32_t u32_at(std::string_view d, std::size_t at)
@@ -64,12 +62,12 @@ void check_agrees(std::string_view bytes)
     }
 }
 
-/// Where ``tag``'s record is in the directory of the font at ``base``.
-std::size_t record_of(std::string_view font, std::string_view tag, std::size_t base = 0)
+/// Where ``tag``'s record is in the directory of ``font``.
+std::size_t record_of(std::string_view font, std::string_view tag)
 {
-    const std::size_t count = u16_at(font, base + 4);
+    const std::size_t count = u16_at(font, 4);
     for (std::size_t i = 0; i < count; ++i) {
-        const auto record = base + 12 + i * 16;
+        const auto record = 12 + i * 16;
         if (font.substr(record, 4) == tag) {
             return record;
         }
