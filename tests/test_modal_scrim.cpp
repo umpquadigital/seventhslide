@@ -1,41 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qml.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <QCoreApplication>
-#include <QMouseEvent>
-#include <QQuickItem>
+#include <QPoint>
 #include <QQuickWindow>
-#include <QUrl>
-#include <QWheelEvent>
+#include <QTest>
 
-namespace {
-
-void move_to(QQuickWindow& window, QPointF pos)
-{
-    QMouseEvent move(QEvent::MouseMove, pos, window.mapToGlobal(pos), Qt::NoButton,
-                     Qt::NoButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(&window, &move);
-}
-
-void wheel_at(QQuickWindow& window, QPointF pos)
-{
-    QWheelEvent wheel(pos, window.mapToGlobal(pos), QPoint(), QPoint(0, 120), Qt::NoButton,
-                      Qt::NoModifier, Qt::NoScrollPhase, false);
-    QCoreApplication::sendEvent(&window, &wheel);
-}
-
-void click_at(QQuickWindow& window, QPointF pos, Qt::MouseButton button)
-{
-    QMouseEvent press(QEvent::MouseButtonPress, pos, window.mapToGlobal(pos), button, button,
-                      Qt::NoModifier);
-    QCoreApplication::sendEvent(&window, &press);
-    QMouseEvent release(QEvent::MouseButtonRelease, pos, window.mapToGlobal(pos), button,
-                        Qt::NoButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(&window, &release);
-}
-
-}  // namespace
+using seventhslide::test::click;
+using seventhslide::test::wheel;
 
 TEST_CASE("A modal scrim keeps hover, wheel and clicks off what is behind it", "[ui][modal]")
 {
@@ -67,32 +41,32 @@ Window {
         onClicked: win.scrimClicks++
     }
 }
-)QML",
-        QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
+)QML"));
     REQUIRE(window != nullptr);
     QCoreApplication::processEvents();
 
-    const QPointF centre(100, 100);
-    move_to(*window, centre);
-    move_to(*window, centre + QPointF(5, 5));
-    wheel_at(*window, centre);
-    click_at(*window, centre, Qt::RightButton);
+    const QPoint centre(100, 100);
+    QTest::mouseMove(window, centre);
+    QTest::mouseMove(window, centre + QPoint(5, 5));
+    wheel(window, centre, 120);
+    click(window, centre, {}, Qt::RightButton);
     REQUIRE(window->property("hovers").toInt() == 0);
     REQUIRE(window->property("wheels").toInt() == 0);
     REQUIRE(window->property("presses").toInt() == 0);
     // A right click is swallowed, not treated as "close the dialog".
     REQUIRE(window->property("scrimClicks").toInt() == 0);
 
-    click_at(*window, centre, Qt::LeftButton);
+    click(window, centre);
     REQUIRE(window->property("scrimClicks").toInt() == 1);
     REQUIRE(window->property("presses").toInt() == 0);
 
     // Without the scrim the same events do reach the area: the harness is live.
     window->setProperty("scrimVisible", false);
-    move_to(*window, centre);
-    move_to(*window, centre + QPointF(-5, -5));
-    wheel_at(*window, centre);
-    click_at(*window, centre, Qt::LeftButton);
+    // Two places the pointer is not at: Qt drops a move to where it is.
+    QTest::mouseMove(window, centre + QPoint(-5, -5));
+    QTest::mouseMove(window, centre + QPoint(-10, -10));
+    wheel(window, centre, 120);
+    click(window, centre);
     REQUIRE(window->property("hovers").toInt() > 0);
     REQUIRE(window->property("wheels").toInt() == 1);
     REQUIRE(window->property("presses").toInt() == 1);
@@ -124,8 +98,7 @@ Window {
         tint: Ui.Style.modalScrim
     }
 }
-)QML",
-        QUrl::fromLocalFile(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/"))));
+)QML"));
     REQUIRE(window != nullptr);
     QCoreApplication::processEvents();
     const auto dimmer = [&] { return window->property("dimmer").toString(); };

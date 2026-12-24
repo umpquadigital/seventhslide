@@ -106,6 +106,7 @@ ALLOWED = {
     "test_media_import.cpp": (54, 0, "polls for a staging file, and a cancel let land"),
     "test_mixer_plan.cpp": (1, 0, "a sound card's gap between blocks, in which a change takes the "
                                  "lock"),
+    "test_modal_scrim.cpp": (30, 0, "the click helper's settles"),
     "test_ndi_output.cpp": (650, 0, "the keepalive ticks of a real NDI sender, which say nothing"),
     "test_off_gui.cpp": (150, 0, "a report that must not come back after its pool is done"),
     "test_offscreen_fade.cpp": (40, 0, "ticks holding one video frame, which must change nothing"),
