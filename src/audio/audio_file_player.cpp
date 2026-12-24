@@ -61,15 +61,11 @@ struct AudioFilePlayer::Impl {
     std::size_t marks_count = 0;
     /// The decoder has written the file's last frame and does not loop.
     bool decoder_ended = false;
-    bool decoder_failed = false;
     bool stop = false;
-    /// A paused decoder with a full ring, or all its loop marks used, waits
-    /// for ``read`` to make room, and ``read`` tells it on ``wake`` once it
-    /// has taken some.
+    /// See ``wake``.
     bool room_asked = false;
     /// Times a decoder with a full ring has looked again for room.
     std::uint64_t refill_looks = 0;
-    std::string path;
     /// What the ring plays at, 0 to 1: it falls to 0 over a fade after a
     /// pause and rises from 0 when the sound starts again mid-file, so it
     /// never stops or starts part way through a wave.
@@ -79,11 +75,6 @@ struct AudioFilePlayer::Impl {
     std::array<float, k_fade_frames * k_channels> tail{};
     std::size_t tail_frames = 0;
     std::size_t tail_read = 0;
-    /// The level a transition sets (fade_level): where it is, where it is
-    /// going, and how far it moves a frame.
-    float level = 1.0f;
-    float level_target = 1.0f;
-    float level_step = 0.0f;
     /// When the mixer last read it.
     std::chrono::steady_clock::time_point last_read{};
 
@@ -114,13 +105,10 @@ struct AudioFilePlayer::Impl {
         marks_head = (marks_head + 1) % k_max_loop_marks;
         --marks_count;
     }
-    [[nodiscard]] bool next_mark(std::uint64_t& at) const
+    /// The file starts over at the next frame read.
+    [[nodiscard]] bool at_mark() const
     {
-        if (marks_count == 0) {
-            return false;
-        }
-        at = loop_marks[marks_head];
-        return true;
+        return marks_count > 0 && loop_marks[marks_head] == ring.read_count();
     }
 
     /// What the ring was about to play, fading out from where the sound is
@@ -162,46 +150,24 @@ struct AudioFilePlayer::Impl {
     std::size_t take_locked(float* out, std::size_t frames)
     {
         std::size_t done = 0;
-        while (done < frames) {
-            std::uint64_t mark = 0;
-            if (next_mark(mark) && ring.read_count() == mark) {
+        for (;;) {
+            // Looked for after the last frame too: a loop that starts over
+            // right there shows 0 now, not a block late.
+            if (at_mark()) {
                 position_frames = 0;
                 pop_mark();
-                continue;
             }
             std::size_t n = std::min(frames - done, ring.size());
-            if (next_mark(mark)) {
-                n = std::min<std::size_t>(n, mark - ring.read_count());
+            if (marks_count > 0) {
+                n = std::min<std::size_t>(n, loop_marks[marks_head] - ring.read_count());
             }
             if (n == 0) {
-                break;
+                return done;
             }
             ring.read(out + done * k_channels, n);
             done += n;
             position_frames += static_cast<std::int64_t>(n);
         }
-        // A loop that starts over right here shows 0 now, not a block late.
-        std::uint64_t mark = 0;
-        if (next_mark(mark) && ring.read_count() == mark) {
-            position_frames = 0;
-            pop_mark();
-        }
-        return done;
-    }
-
-    /// Back to nothing loaded. Under the lock, with no decode thread. A tail
-    /// still fading plays on.
-    void reset_locked()
-    {
-        ring.clear();
-        gain = 0.0f;
-        marks_head = 0;
-        marks_count = 0;
-        position_frames = 0;
-        seek_target = 0.0;
-        decoder_ended = false;
-        decoder_failed = false;
-        stop = false;
     }
 
     void stop_thread()
@@ -217,13 +183,13 @@ struct AudioFilePlayer::Impl {
         }
     }
 
-    void run();
+    /// The decode thread, on ``file``.
+    void run(const std::string& file);
 };
 
-void AudioFilePlayer::Impl::run()
+void AudioFilePlayer::Impl::run(const std::string& file)
 {
     std::unique_lock lock(mu);
-    const std::string file = path;
     // A file that starts part way through (a load's place, or a seek made
     // before this thread began) goes there as any seek does, the first time
     // round the loop below. Read under the lock with the generation it
@@ -231,10 +197,9 @@ void AudioFilePlayer::Impl::run()
     std::uint64_t done_generation = seek_target > 0.0 ? generation - 1 : generation;
     lock.unlock();
 
-    AudioDecoder decoder(&interrupt);
+    AudioDecoder decoder(interrupt);
     if (!decoder.open(file)) {
         lock.lock();
-        decoder_failed = true;
         has = false;
         lock.unlock();
         buffered.notify_all();
@@ -253,11 +218,36 @@ void AudioFilePlayer::Impl::run()
 
     // Nothing more to decode: tell whoever waits on it, then rest until a
     // seek or the end of the player.
-    const auto rest = [&](bool failed) {
-        decoder_failed = decoder_failed || failed;
+    const auto rest = [&] {
         decoder_ended = true;
         buffered.notify_all();
         wake.wait(lock, [&] { return stop || done_generation != generation; });
+    };
+    // Decode from ``target`` on next: a seek's place, or a loop's start.
+    const auto begin_pass = [&](double target) {
+        lock.unlock();
+        chunk.clear();
+        chunk_used = 0;
+        file_ended = false;
+        pass_frames = 0;
+        pass_from_start = target <= 0.0;
+        const bool ok = decoder.seek(target);
+        lock.lock();
+        if (!ok) {
+            rest();
+        }
+    };
+    // Until the mixer may have made room in a full ring, or passed a loop
+    // mark when all are used. A read may pass none: the loop below looks, and
+    // waits again.
+    const auto wait_for_room = [&] {
+        if (playing) {
+            wake.wait_for(lock, k_refill_poll);
+            return;
+        }
+        room_asked = true;
+        wake.wait(lock, [&] { return stop || done_generation != generation || !room_asked; });
+        room_asked = false;
     };
 
     lock.lock();
@@ -268,31 +258,14 @@ void AudioFilePlayer::Impl::run()
         if (done_generation != generation) {
             // A seek: what was decoded belongs to the old place.
             done_generation = generation;
-            const double target = seek_target;
-            lock.unlock();
-            chunk.clear();
-            chunk_used = 0;
-            file_ended = false;
-            pass_frames = 0;
-            pass_from_start = target <= 0.0;
-            const bool ok = decoder.seek(target);
-            lock.lock();
-            if (!ok) {
-                rest(true);
-            }
+            begin_pass(seek_target);
             continue;
         }
         const std::size_t chunk_frames = chunk.size() / k_channels;
         if (chunk_used < chunk_frames) {
             if (ring.space() == 0) {
                 buffered.notify_all();
-                if (playing) {
-                    wake.wait_for(lock, k_refill_poll);
-                } else {
-                    room_asked = true;
-                    wake.wait(lock, [&] { return stop || done_generation != generation || ring.space() > 0; });
-                    room_asked = false;
-                }
+                wait_for_room();
                 ++refill_looks;
                 continue;
             }
@@ -309,31 +282,14 @@ void AudioFilePlayer::Impl::run()
             }
             if (loop && pass_frames > 0) {
                 if (marks_count == k_max_loop_marks) {
-                    if (playing) {
-                        wake.wait_for(lock, k_refill_poll);
-                    } else {
-                        // Woken by any read that takes some, which may pass
-                        // no mark, so it looks again and asks again.
-                        room_asked = true;
-                        wake.wait(lock);
-                        room_asked = false;
-                    }
+                    wait_for_room();
                     continue;
                 }
                 push_mark(ring.written());
-                lock.unlock();
-                const bool ok = decoder.seek(0.0);
-                lock.lock();
-                if (!ok) {
-                    rest(true);
-                    continue;
-                }
-                file_ended = false;
-                pass_frames = 0;
-                pass_from_start = true;
+                begin_pass(0.0);
                 continue;
             }
-            rest(false);
+            rest();
             continue;
         }
 
@@ -347,7 +303,6 @@ void AudioFilePlayer::Impl::run()
         lock.lock();
         if (status == AudioDecoder::Status::Failed && !decoded_any) {
             // Opened, but not one frame of it plays: as a file that will not open.
-            decoder_failed = true;
             has = false;
             buffered.notify_all();
             return;
@@ -385,20 +340,15 @@ bool AudioFilePlayer::do_load(std::string_view path, bool loop, double start_sec
     }
     {
         std::lock_guard lock(impl_->mu);
-        impl_->reset_locked();
-        impl_->path = file;
         // The decoder starts here; the clock stands here until it plays.
         impl_->seek_target = start_sec;
         impl_->position_frames = std::llround(start_sec * k_sample_rate);
         ++impl_->generation;
     }
     impl_->loop = loop;
-    impl_->duration = 0.0;
-    impl_->at_end = false;
-    impl_->playing = false;
     impl_->has = true;
     impl_->interrupt = false;
-    impl_->thread = std::thread([impl = impl_.get()] { impl->run(); });
+    impl_->thread = std::thread([impl = impl_.get(), file] { impl->run(file); });
     return true;
 }
 
@@ -461,8 +411,13 @@ void AudioFilePlayer::unload()
     std::lock_guard lock(impl_->mu);
     // A file replaced while it plays fades out under the next.
     impl_->keep_tail_locked();
-    impl_->reset_locked();
-    impl_->path.clear();
+    impl_->ring.clear();
+    impl_->marks_head = 0;
+    impl_->marks_count = 0;
+    impl_->position_frames = 0;
+    impl_->seek_target = 0.0;
+    impl_->decoder_ended = false;
+    impl_->stop = false;
     impl_->has = false;
     impl_->playing = false;
     impl_->at_end = false;
@@ -574,45 +529,6 @@ void AudioFilePlayer::read(float* out, std::size_t frames)
             out[f * k_channels + c] += impl_->tail[tail_read * k_channels + c];
         }
     }
-    // A transition's level, over everything.
-    auto& level = impl_->level;
-    const float target = impl_->level_target;
-    if (level == 1.0f && target == 1.0f) {
-        return;
-    }
-    for (std::size_t f = 0; f < frames; ++f) {
-        if (level != target) {
-            const float step = impl_->level_step;
-            level = target > level ? std::min(target, level + step) : std::max(target, level - step);
-            // Steps of a fraction do not add up to the target exactly.
-            if (std::abs(target - level) < 0.5f * step) {
-                level = target;
-            }
-        }
-        for (int c = 0; c < k_channels; ++c) {
-            out[f * k_channels + c] *= level;
-        }
-    }
-}
-
-void AudioFilePlayer::fade_level(float target, std::chrono::milliseconds over)
-{
-    std::lock_guard lock(impl_->mu);
-    impl_->level_target = std::clamp(target, 0.0f, 1.0f);
-    const auto frames = over.count() * k_sample_rate / 1000;
-    if (frames <= 0) {
-        impl_->level = impl_->level_target;
-        impl_->level_step = 0.0f;
-        return;
-    }
-    impl_->level_step = std::max(1e-6f, std::abs(impl_->level_target - impl_->level)
-                                            / static_cast<float>(frames));
-}
-
-float AudioFilePlayer::level() const
-{
-    std::lock_guard lock(impl_->mu);
-    return impl_->level;
 }
 
 std::uint64_t AudioFilePlayer::refill_looks() const
@@ -625,8 +541,7 @@ bool AudioFilePlayer::wait_buffered(std::chrono::milliseconds timeout) const
 {
     std::unique_lock lock(impl_->mu);
     return impl_->buffered.wait_for(lock, timeout, [&] {
-        return !impl_->has || impl_->decoder_failed || impl_->decoder_ended
-            || impl_->ring.space() == 0;
+        return !impl_->has || impl_->decoder_ended || impl_->ring.space() == 0;
     });
 }
 

@@ -2482,6 +2482,57 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     CHECK(playback->object_player_count() == 0);
 }
 
+TEST_CASE("A video object muted while it plays is silent on its stack's strip, and plays on",
+          "[app][audio][mpv][builds]")
+{
+    namespace audio = seventhslide::audio;
+    AudioFacade t;
+    auto& facade = t.facade;
+    // A clip with a 440 Hz sound track, at -18 dBFS.
+    copy_video("tone_3366cc_64x36_8s.mp4", facade.media_root() / "videos" / "clip.mp4");
+    const auto id = add_library_freeform(facade, "Clip", 1);
+    auto doc = facade.freeformLibrary()->load_freeform_document(id);
+    REQUIRE(doc);
+    seventhslide::freeform::Object clip;
+    clip.id = "vid";
+    clip.type = seventhslide::freeform::ObjectType::Video;
+    clip.filename = "clip.mp4";
+    clip.w = 960;
+    clip.h = 540;
+    clip.video.loop = true;
+    doc->decks[0].slides[0].objects.push_back(clip);
+    REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
+
+    // From here on the document as saved, in which the clip has the name its
+    // player goes by.
+    doc = facade.freeformLibrary()->load_freeform_document(id);
+    REQUIRE(doc);
+    auto& saved = doc->decks[0].slides[0].objects.back();
+    const auto key = seventhslide::scene::video_object_key(saved.filename);
+    auto* playback = facade.library_show().playback();
+    const auto& mixer = facade.library_show().mixer()->mixer();
+    const auto meter = [&] {
+        return mixer
+            .meter(audio::StripKind::Stack, facade.library_show().session().focused_stack_id())
+            .level_db[0];
+    };
+    const auto set_mute = [&](bool mute) {
+        saved.video.mute = mute;
+        REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
+        // Still that clip alone, and still playing.
+        CHECK(playback->object_player_count() == 1);
+        CHECK(playback->object_playing(key));
+    };
+
+    REQUIRE(facade.library_show().live()->playFreeform(id));
+    REQUIRE(playback->object_playing(key));
+    REQUIRE(QTest::qWaitFor([&] { return meter() > -30.0f; }, 10000));
+    set_mute(true);
+    REQUIRE(QTest::qWaitFor([&] { return meter() < -60.0f; }, 10000));
+    set_mute(false);
+    CHECK(QTest::qWaitFor([&] { return meter() > -30.0f; }, 10000));
+}
+
 namespace {
 
 [[nodiscard]] const seventhslide::session::StackRuntime& preview_of(AudioFacade& t,

@@ -7,7 +7,6 @@
 #include <QImage>
 
 #include <algorithm>
-#include <chrono>
 #include <utility>
 
 namespace seventhslide::app {
@@ -103,7 +102,7 @@ bool ObjectVideos::sync(qint64 now_ms)
         player.place(mixer_, stack_id);
         if (video.mute != player.muted) {
             player.muted = video.mute;
-            player.sound->fade_level(video.mute ? 0.0f : 1.0f, std::chrono::milliseconds(0));
+            mixer_.set_source_level(player.sound.get(), video.mute ? 0.0f : 1.0f);
         }
         if (video.plays != player.playing) {
             player.playing = video.plays;
