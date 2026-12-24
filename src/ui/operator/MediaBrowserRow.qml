@@ -16,9 +16,6 @@ Item {
     required property string filename
     required property string thumbUrl
     required property int index
-    /// The thumbnail's size, 16:9 or near it.
-    readonly property int thumbW: 40
-    readonly property int thumbH: 22
     width: ListView.view.width - Style.scrollGutter(ListView.view)
     height: Style.listRowH
 
@@ -60,8 +57,8 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: Style.listRowInset
             anchors.verticalCenter: parent.verticalCenter
-            width: rowWrap.thumbW
-            height: rowWrap.thumbH
+            width: Style.listRowThumbW
+            height: Style.listRowThumbH
             radius: 2
             color: Style.thumbWell
             clip: true
@@ -73,7 +70,7 @@ Item {
                 source: rowWrap.kind === "file" ? rowWrap.thumbUrl : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
-                sourceSize: Qt.size(rowWrap.thumbW * 2, rowWrap.thumbH * 2)
+                sourceSize: Qt.size(Style.listRowThumbW * 2, Style.listRowThumbH * 2)
             }
             // The glyph until the thumbnail is in, and in its place when
             // there is none (sound, or a file that cannot be read).

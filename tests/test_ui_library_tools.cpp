@@ -16,6 +16,8 @@
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
 #include "freeform_import_controller.hpp"
+#include "glyphs.hpp"
+#include "icon_image_provider.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "operator_ui.hpp"
@@ -579,6 +581,29 @@ TEST_CASE("Library rows are one of two heights, by their lines", "[ui][library-t
     REQUIRE(visible_text_under(row_of(songs, 0), QStringLiteral("John Newton")) != nullptr);
     CHECK(row_of(songs, 0)->height() == 44);
     CHECK(row_of(songs, 1)->height() == 32);
+    // A song's row leads with its glyph, in a box the size of a media row's
+    // thumbnail, and either height starts the title at one place after it.
+    namespace glyphs = seventhslide::app::glyphs;
+    REQUIRE(glyphs::find("tile/song") != nullptr);
+    auto* style = qmlEngine(ui.window())->singletonInstance<QObject*>("SeventhSlide", "Style");
+    REQUIRE(style != nullptr);
+    const QString glyph = seventhslide::app::svg_icon_url(glyphs::svg(
+        "tile/song", seventhslide::app::Icons::ink_name(style->property("textCaption"))));
+    const auto title_x = [&](int at, const char* title) {
+        QQuickItem* row = row_of(songs, at);
+        const auto images = visible_items_of(row, "QQuickImage");
+        REQUIRE(images.size() == 1);
+        CHECK(images[0]->property("source").toUrl() == QUrl(glyph));
+        QQuickItem* box = images[0]->parentItem();
+        CHECK(box->width() == style->property("listRowThumbW").toReal());
+        CHECK(box->height() == style->property("listRowThumbH").toReal());
+        QQuickItem* text = visible_text_under(row, QString::fromLatin1(title));
+        REQUIRE(text != nullptr);
+        const qreal x = text->mapToItem(row, QPointF()).x();
+        CHECK(x > box->mapToItem(row, QPointF(box->width(), 0)).x());
+        return x;
+    };
+    CHECK(title_x(0, "Aaron") == title_x(1, "Alpha"));
 
     REQUIRE(panel->setProperty("tabIndex", 2));
     laid_out(ui.window());
