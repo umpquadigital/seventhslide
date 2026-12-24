@@ -50,7 +50,7 @@ ReleaseNotes::ReleaseNotes(QObject* parent) : QObject(parent), asks_(update_chec
 
 ReleaseNotes::~ReleaseNotes()
 {
-    stop();
+    drop_reply(reply_, this);
 }
 
 void ReleaseNotes::set_base(const QUrl& base)
@@ -59,22 +59,12 @@ void ReleaseNotes::set_base(const QUrl& base)
     asks_ = true;
 }
 
-void ReleaseNotes::stop()
-{
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-        reply_->deleteLater();
-        reply_ = nullptr;
-    }
-}
-
 void ReleaseNotes::setVersion(const QString& version)
 {
     if (version == version_) {
         return;
     }
-    stop();
+    drop_reply(reply_, this);
     version_ = version;
     emit changed();
     // What a machine says it may update to is a version and no more.

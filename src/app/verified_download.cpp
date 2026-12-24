@@ -22,11 +22,7 @@ VerifiedDownload::VerifiedDownload(QNetworkAccessManager& network, Spec spec, QO
 
 VerifiedDownload::~VerifiedDownload()
 {
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-        reply_->deleteLater();
-    }
+    drop_reply(reply_, this);
     if (part_.isOpen()) {
         part_.remove();
     }
@@ -152,6 +148,16 @@ QNetworkReply* get_small(QNetworkAccessManager& network,
                          }
                      });
     return reply;
+}
+
+void drop_reply(QPointer<QNetworkReply>& reply, const QObject* receiver)
+{
+    if (reply) {
+        reply->disconnect(receiver);
+        reply->abort();
+        reply->deleteLater();
+        reply = nullptr;
+    }
 }
 
 } // namespace seventhslide::app
