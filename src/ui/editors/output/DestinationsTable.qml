@@ -272,7 +272,7 @@ Item {
                                         dest: panel.dest
                                         menuKind: "display"
                                         valueText: panel.dialog.destScreenLabel(panel.dest)
-                                        currentKey: (panel.dest && panel.dest.screenKey) || ""
+                                        currentKey: (panel.dest && panel.dest.targetKey) || ""
                                     }
                                 }
                                 SettingRow {
@@ -283,8 +283,8 @@ Item {
                                         dialog: panel.dialog
                                         dest: panel.dest
                                         menuKind: "vcam"
-                                        valueText: panel.dialog.destCameraLabel(panel.dest)
-                                        currentKey: (panel.dest && panel.dest.screenKey) || ""
+                                        valueText: panel.dialog.destScreenLabel(panel.dest)
+                                        currentKey: (panel.dest && panel.dest.targetKey) || ""
                                     }
                                 }
                                 // Blackmagic needs two bindings, not one: a

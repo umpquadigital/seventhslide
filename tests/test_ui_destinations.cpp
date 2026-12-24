@@ -172,7 +172,6 @@ QVariantMap fake(const char* type)
             {QStringLiteral("type"), QString::fromLatin1(type)},
             {QStringLiteral("name"), QStringLiteral("Booth")},
             {QStringLiteral("enabled"), true},
-            {QStringLiteral("screenKey"), QStringLiteral("scr")},
             {QStringLiteral("screenLabel"), QStringLiteral("Screen One")},
             {QStringLiteral("targetKey"), QStringLiteral("dev")},
             {QStringLiteral("modeKey"), QStringLiteral("mode")},
@@ -220,7 +219,7 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
         tab.show({fake("display")}, QStringLiteral("d1"));
         CHECK(shown("Monitor"));
         CHECK_FALSE(shown("Video mode"));
-        open_and_close(QStringLiteral("Screen One"), "display", "scr");
+        open_and_close(QStringLiteral("Screen One"), "display", "dev");
     }
 
     SECTION("virtual camera")
@@ -228,7 +227,7 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
         tab.show({fake("vcam")}, QStringLiteral("d1"));
         CHECK(shown("Device"));
         CHECK_FALSE(shown("Monitor"));
-        open_and_close(QStringLiteral("Screen One"), "vcam", "scr");
+        open_and_close(QStringLiteral("Screen One"), "vcam", "dev");
     }
 
     SECTION("Blackmagic: a device and a video mode")
@@ -494,11 +493,11 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         // The session's destination, shown on no screen and then on this one.
         QVariantMap dest = fake("display");
         dest.insert(QStringLiteral("id"), id);
-        dest.insert(QStringLiteral("screenKey"), QString());
+        dest.insert(QStringLiteral("targetKey"), QString());
         tab.show({dest}, id);
         open("display");
         CHECK_FALSE(row(shown)->property("checked").toBool());
-        dest.insert(QStringLiteral("screenKey"), key);
+        dest.insert(QStringLiteral("targetKey"), key);
         tab.show({dest}, id);
         open("display");
         CHECK(row(shown)->property("checked").toBool());
