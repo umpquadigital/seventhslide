@@ -266,6 +266,10 @@ Window {
                             root.saveAsFreeform().prepareBible(verseStart, verseEnd)
                             root.saveAsFreeform().ask(name)
                         }
+                        onRequestSaveImagesAsFreeform: function (files, folders, name) {
+                            root.saveAsFreeform().prepareImages(files, folders)
+                            root.saveAsFreeform().ask(name)
+                        }
                     }
                 }
 

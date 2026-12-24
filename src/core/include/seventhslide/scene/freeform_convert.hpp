@@ -1,7 +1,7 @@
 #pragma once
 
-// Snapshot a live song/Bible build into a Freeform document.
-// One-way: the original song/Bible is untouched. Seam: plain C++20.
+// Snapshot a live song/Bible build, or library pictures, into a Freeform
+// document. One-way: the original is untouched. Seam: plain C++20.
 //
 // It lives beside the scene builder because it bakes what the scene paints:
 // each object is a frame's text box, rows and chrome, read through the same
@@ -14,6 +14,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace seventhslide::scene {
 
@@ -41,5 +42,17 @@ struct FreeformConvertOptions {
     const std::vector<model::OutputConfig>& outputs,
     layout::ITextMeasurer& measurer,
     const FreeformConvertOptions& opts);
+
+/// ``pictures`` (library filenames) as a document called ``name``: a slide for
+/// each on every output, in order, as the picture plays there by itself. That
+/// is on black, in the theme's image area, among the theme's other elements
+/// and changing by its image transition. ``built`` is the build an image
+/// plays with: no content, its themes picked for an image.
+[[nodiscard]] freeform::Document document_from_pictures(
+    const build::SlideBuildResult& built,
+    const std::vector<model::OutputConfig>& outputs,
+    layout::ITextMeasurer& measurer,
+    std::string name,
+    const std::vector<std::string>& pictures);
 
 }  // namespace seventhslide::scene

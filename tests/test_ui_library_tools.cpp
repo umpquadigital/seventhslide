@@ -37,6 +37,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QVariantList>
+#include <QFileInfo>
 #include <QUrl>
 #include <QWheelEvent>
 
@@ -48,6 +49,7 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -86,6 +88,13 @@ void call(QObject* o, const char* method)
 {
     INFO("method " << method);
     REQUIRE(QMetaObject::invokeMethod(o, method));
+}
+
+/// Run ``tab``'s way ``id`` to convert, as its button or its menu does.
+void convert_by(QObject* tab, const char* id)
+{
+    REQUIRE(QMetaObject::invokeMethod(tab, "convertChosen",
+                                      Q_ARG(QVariant, QVariant(QString::fromLatin1(id)))));
 }
 
 /// The tab the library panel is showing (a LibraryTab), whose toolbar
@@ -241,7 +250,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)));
     REQUIRE(panel->property("canConvert").toBool());
     QSignalSpy convert(panel, SIGNAL(requestSaveAsFreeform(int, QString)));
-    call(active_tab(panel), "convertSelected");
+    convert_by(active_tab(panel), "freeform");
     REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toLongLong() == lib.songs[1]);
@@ -632,7 +641,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)), k_shift);
     REQUIRE(panel->property("canConvert").toBool());
     QSignalSpy convert(panel, SIGNAL(requestSaveBibleAsFreeform(int, int, QString)));
-    call(active_tab(panel), "convertSelected");
+    convert_by(active_tab(panel), "freeform");
     REQUIRE(wait_until([&] { return !convert.isEmpty(); }, 5000));
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toInt() == 16);
@@ -1026,15 +1035,17 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("A media tab's Convert says Convert, and is off while a folder is selected",
+TEST_CASE("The Images tab's Convert offers Save as Freeform, and is that alone for a folder",
           "[ui][library-tools][convert]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.media_repo()->folders(seventhslide::db::MediaKind::Image).create("Backgrounds")
-            > 0);
+    const auto folder = facade.media_repo()
+                            ->folders(seventhslide::db::MediaKind::Image)
+                            .create("Backgrounds");
+    REQUIRE(facade.media_repo()->add_folder_item(seventhslide::db::MediaKind::Image, folder, "c.png"));
     facade.refresh_library();
     facade.media()->setMediaViewMode(QStringLiteral("list"));
     OperatorUi ui(facade);
@@ -1052,18 +1063,106 @@ TEST_CASE("A media tab's Convert says Convert, and is off while a folder is sele
     REQUIRE(convert != nullptr);
     CHECK(convert->property("hint").toString() == QStringLiteral("Convert"));
 
-    // The folder is the first row, the files after it.
+    CHECK_FALSE(convert->isEnabled());
+    QObject* menu = w->findChild<QObject*>(QStringLiteral("convertMenu"));
+    REQUIRE(menu != nullptr);
+    QSignalSpy save(panel, SIGNAL(requestSaveImagesAsFreeform(QVariant, QVariant, QString)));
+    REQUIRE(save.isValid());
+
+    // The folder is the first row, the files after it. A file: a menu of the
+    // two ways.
     click(w, centre_of(row_of(list, 1)));
     REQUIRE(browser->property("selectedFilenames").toStringList().size() == 1);
+    const QString file = browser->property("selectedFilename").toString();
     CHECK(panel->property("canConvert").toBool());
     CHECK(convert->isEnabled());
+    click(w, centre_of(convert));
+    CHECK(menu->property("visible").toBool());
+    QStringList ways;
+    for (const auto& choice : browser->property("convertChoices").toList()) {
+        ways.push_back(choice.toMap().value(QStringLiteral("id")).toString());
+    }
+    CHECK(ways == QStringList{QStringLiteral("files"), QStringLiteral("freeform")});
+    CHECK(save.isEmpty());
+    REQUIRE(wait_until([&] { return menu->property("opened").toBool(); }, 5000));
+    laid_out(w);
+    QQuickItem* overlay = nullptr;
+    for (QQuickItem* item : w->contentItem()->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickOverlay")) {
+            overlay = item;
+        }
+    }
+    REQUIRE(overlay != nullptr);
+    QQuickItem* row = seventhslide::test::visible_text_under(overlay, QStringLiteral("Save as Freeform…"));
+    REQUIRE(row != nullptr);
+    click(w, centre_of(row));
+    REQUIRE(wait_until([&] { return !menu->property("visible").toBool(); }, 5000));
+    REQUIRE(save.size() == 1);
+    CHECK(save.front().at(0).value<QVariant>().toStringList() == QStringList{file});
+    CHECK(save.front().at(2).toString() == QFileInfo(file).completeBaseName() + QStringLiteral(" (edit)"));
+    QObject* prompt = ui.built_component("SaveAsFreeformDialog");
+    REQUIRE(prompt != nullptr);
+    CHECK(prompt->property("open").toBool());
+    REQUIRE(QMetaObject::invokeMethod(prompt, "close"));
+    REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
 
-    click(w, centre_of(row_of(list, 0)), k_ctrl);
-    REQUIRE(browser->property("selectedEntryCount").toInt() == 2);
-    REQUIRE(browser->property("selectedFilenames").toStringList().size() == 1);
+    // A folder with a file: both, as one item.
+    laid_out(w);
+    click(w, centre_of(row_of(list, 0)));
+    click(w, centre_of(row_of(list, 1)), Qt::ControlModifier);
+    CHECK(convert->property("hint").toString() == QStringLiteral("Save as Freeform"));
+    click(w, centre_of(convert));
+    REQUIRE(save.size() == 2);
+    CHECK(save.back().at(0).value<QVariant>().toStringList() == QStringList{file});
+    CHECK(save.back().at(1).value<QVariant>().toList().size() == 1);
+    REQUIRE(QMetaObject::invokeMethod(prompt, "close"));
+    REQUIRE(wait_until([&] { return !prompt->property("open").toBool(); }, 5000));
+
+    // A folder: Save as Freeform, at once, named for it.
+    laid_out(w);
+    click(w, centre_of(row_of(list, 0)));
+    REQUIRE(browser->property("selectedFolderIds").toList().size() == 1);
+    CHECK(convert->property("hint").toString() == QStringLiteral("Save as Freeform"));
+    REQUIRE(convert->isEnabled());
+    click(w, centre_of(convert));
+    CHECK_FALSE(menu->property("visible").toBool());
+    REQUIRE(save.size() == 3);
+    CHECK(save.back().at(1).value<QVariant>().toList().size() == 1);
+    CHECK(save.back().at(2).toString() == QStringLiteral("Backgrounds (edit)"));
+    CHECK(prompt->property("open").toBool());
+    // Accepted, it is a Freeform item with a slide for the folder's image.
+    REQUIRE(QMetaObject::invokeMethod(prompt, "submit"));
+    REQUIRE(wait_until([&] { return !facade.freeform_repo()->list_items().empty(); }, 5000));
+    const auto items = facade.freeform_repo()->list_items();
+    CHECK(std::ranges::any_of(items, [](const auto& item) { return item.name == "Backgrounds (edit)"; }));
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("The Videos tab's Convert is for files, not folders", "[ui][library-tools][convert]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    const auto folder =
+        facade.media_repo()->folders(seventhslide::db::MediaKind::Video).create("Loops");
+    facade.refresh_library();
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 3));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isVideo");
+    REQUIRE(browser != nullptr);
+    CHECK(browser->property("convertChoices").toList().size() == 1);
+    REQUIRE(QMetaObject::invokeMethod(browser, "selectFolder",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(folder)),
+                                      Q_ARG(QVariant, false)));
+    REQUIRE(browser->property("selectedEntryCount").toInt() == 1);
     CHECK_FALSE(panel->property("canConvert").toBool());
-    CHECK_FALSE(convert->isEnabled());
-    CHECK(convert->property("hint").toString() == QStringLiteral("Convert"));
+    CHECK(browser->property("convertHint").toString() == QStringLiteral("Convert"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -1396,7 +1495,7 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
                                       Q_ARG(QVariant, QVariant(QStringLiteral("file:") + filename)),
                                       Q_ARG(QVariant, false)));
     REQUIRE(panel->property("canConvert").toBool());
-    call(active_tab(panel), "convertSelected");
+    convert_by(active_tab(panel), "files");
     QTest::qWait(10);  // time for Convert to come on, which it must not yet
     QObject* dialog = ui.find_component("ConvertDialog");
     REQUIRE(dialog != nullptr);

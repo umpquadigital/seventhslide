@@ -1,7 +1,7 @@
-// SessionFacade: turning a song or Bible passage into a Freeform item.
+// SessionFacade: turning a song, a Bible passage or images into a Freeform item.
 //
 // One slice of SessionFacade (the class is declared in session_facade.hpp):
-// "Save as Freeform" from a library song and from a Bible reference. Each
+// "Save as Freeform" from a library song, a Bible reference and images. Each
 // converts, copies into the new item's own files any file a background theme
 // owns that its slides name, then stores the result through the library.
 
@@ -15,8 +15,10 @@
 #include "font_controller.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
+#include "qml_ids.hpp"
 
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/own_media.hpp>
@@ -27,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -147,6 +150,57 @@ QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
         return out;
     }
     return save_converted(std::move(doc));
+}
+
+QVariantMap SessionFacade::saveImagesAsFreeform(const QStringList& filenames,
+                                               const QVariantList& folder_ids, const QString& name)
+try {
+    const auto refused = [](const QString& why) {
+        return QVariantMap{{QStringLiteral("id"), static_cast<qint64>(-1)},
+                           {QStringLiteral("error"), why}};
+    };
+    auto* media = media_repo();
+    if (!freeform_library_->repo() || media == nullptr) {
+        return refused(refusal::no_library());
+    }
+    const auto folders = parse_id_list(folder_ids);
+    if (!folders) {
+        return refused(refusal::folder_gone());
+    }
+    std::vector<std::string> pictures;
+    for (const auto folder : *folders) {
+        if (!media->folders(db::MediaKind::Image).get(folder)) {
+            return refused(refusal::folder_gone());
+        }
+        for (const auto& item : media->list_folder_items(db::MediaKind::Image, folder)) {
+            pictures.push_back(item.filename);
+        }
+    }
+    for (const auto& filename : filenames) {
+        if (!media->get_file(db::MediaKind::Image, filename.toStdString())) {
+            return refused(refusal::media_file_gone());
+        }
+        pictures.push_back(filename.toStdString());
+    }
+    if (pictures.empty()) {
+        return refused(tr("There are no images in that folder."));
+    }
+    build::SlideBuildInput in;
+    in.selection.kind = model::ContentKind::Image;
+    in.selection.theme_priority = library_engine_->session().theme_priority();
+    in.outputs = library_engine_->session().outputs();
+    if (in.outputs.empty()) {
+        return refused(tr("There are no outputs for the slides to go to."));
+    }
+    const auto built = build::build_slides(in, previews_.measurer());
+    auto doc = scene::document_from_pictures(built, in.outputs, previews_.measurer(),
+                                             name.trimmed().toStdString(), pictures);
+    if (const auto why = why_fonts_still_coming(doc); !why.isEmpty()) {
+        return refused(why);
+    }
+    return save_converted(std::move(doc));
+} catch (const std::exception& ex) {
+    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
 }
 
 QVariantMap SessionFacade::save_converted(freeform::Document doc)

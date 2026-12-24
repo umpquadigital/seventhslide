@@ -70,7 +70,7 @@ LibraryTab {
             tab.songEditor().openLibrary(tab.selectedSongId)
     }
 
-    function convertSelected() {
+    function convertChosen(id) {
         if (!tab.canConvert)
             return
         const name = tab.selectedSongTitle.length

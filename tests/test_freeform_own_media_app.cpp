@@ -7,6 +7,7 @@
 #include "freeform_library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
+#include "pixel_compare.hpp"
 #include "programs_controller.hpp"
 #include "rundown_adds.hpp"
 #include "rundown_controller.hpp"
@@ -413,4 +414,86 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     facade.library_show().stacks()->clearAllStacks();
     facade.freeformLibrary()->prune_own_media();
     CHECK_FALSE(fs::exists(ff::own_media_path(media_dir, *own)));
+}
+
+TEST_CASE("Images and image folders saved as Freeform show as they play", "[app][freeform][own-media]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    facade.set_outputs({make_main()});
+    const seventhslide::test::TempDir tmp;
+    fs::create_directories(tmp.path / "media");
+    facade.set_media_root(tmp.path / "media");
+    const auto media_dir = facade.media_root();
+    // Wide, tall and square, so each is letterboxed its own way.
+    const auto picture = [&](const char* name, QSize size, Qt::GlobalColor left, Qt::GlobalColor right) {
+        fs::create_directories(media_dir / "images");
+        QImage image(size, QImage::Format_RGB32);
+        image.fill(left);
+        for (int y = 0; y < size.height(); ++y) {
+            for (int x = size.width() / 2; x < size.width(); ++x) {
+                image.setPixelColor(x, y, right);
+            }
+        }
+        REQUIRE(image.save(QString::fromStdString((media_dir / "images" / name).string())));
+        facade.media_repo()->upsert_file(MediaKind::Image, name, name);
+    };
+    picture("wide.png", {400, 100}, Qt::red, Qt::blue);
+    picture("tall.png", {90, 300}, Qt::green, Qt::yellow);
+    picture("loose.png", {200, 200}, Qt::cyan, Qt::white);
+    const auto folder = facade.media_repo()->folders(MediaKind::Image).create("Set");
+    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, "wide.png");
+    (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, "tall.png");
+    const auto empty = facade.media_repo()->folders(MediaKind::Image).create("Empty");
+    facade.refresh_library();
+
+    const auto result = facade.saveImagesAsFreeform({QStringLiteral("loose.png")},
+                                                    {QVariant::fromValue<qint64>(folder)},
+                                                    QStringLiteral(" Set (edit) "));
+    REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
+    const auto id = result.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(id >= 0);
+    const auto doc = facade.freeformLibrary()->load_freeform_document(id);
+    REQUIRE(doc);
+    CHECK(doc->name == "Set (edit)");
+    REQUIRE(doc->decks.size() == 1);
+    REQUIRE(doc->decks[0].slides.size() == 3);
+
+    auto* live = facade.library_show().live();
+    const auto out = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto shown = [&](int slide) {
+        QImage last;
+        // Its picture is decoded off this thread: until it is in, black.
+        REQUIRE(seventhslide::test::wait_until([&] {
+            last = facade.library_show().outputPreviews()->render_output_preview(out, QSize(320, 180), slide);
+            return !last.isNull() && !seventhslide::test::near_black(last.pixel(160, 90), 12);
+        }, 5000));
+        return last;
+    };
+    const char* order[] = {"wide.png", "tall.png", "loose.png"};
+    for (int i = 0; i < 3; ++i) {
+        INFO(order[i]);
+        // The item's own copy, called what the library calls it.
+        const auto own = ff::own_media_of(doc->decks[0].slides[static_cast<std::size_t>(i)].objects.at(0).filename);
+        REQUIRE(own);
+        CHECK(own->owner == uid_of(facade, id));
+        CHECK(ff::own_media_title(own->name) == order[i]);
+        REQUIRE(live->playImage(QString::fromUtf8(order[i]), true));
+        const auto played = shown(-1);
+        REQUIRE(live->playFreeform(id, true));
+        CHECK(seventhslide::test::mean_abs_diff(played, shown(i)) < 0.5);
+    }
+
+    // What is not there is refused, and nothing is made.
+    const auto items = facade.freeform_repo()->list_items().size();
+    const auto refused = [&](const QStringList& files, const QVariantList& folders) {
+        const auto r = facade.saveImagesAsFreeform(files, folders, QStringLiteral("No"));
+        CHECK(r.value(QStringLiteral("id")).toLongLong() == -1);
+        return !r.value(QStringLiteral("error")).toString().isEmpty();
+    };
+    CHECK(refused({}, {QVariant::fromValue<qint64>(empty)}));
+    CHECK(refused({}, {QVariant::fromValue<qint64>(9999)}));
+    CHECK(refused({QStringLiteral("gone.png")}, {}));
+    CHECK(facade.freeform_repo()->list_items().size() == items);
 }

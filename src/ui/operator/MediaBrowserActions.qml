@@ -41,10 +41,24 @@ MediaBrowserEntries {
     canEdit: root.selectedEntryCount === 1
     canDuplicate: root.isItemLibrary && root.selectedItemIds.length > 0
     canDelete: root.selectedEntryCount > 0
-    // Files only: a folder is not one thing to convert.
-    canConvert: !root.isItemLibrary && root.selectedFilenames.length > 0
-                && root.selectedFolderIds.length === 0
-    convertHint: qsTr("Convert")
+    // Files convert; images, and folders of them, also save as Freeform.
+    canConvert: root.canConvertFiles || (root.isImage && root.selectedEntryCount > 0)
+    convertChoices: {
+        const files = { id: "files", label: qsTr("Convert…"), icon: "image" }
+        const freeform = { id: "freeform", label: qsTr("Save as Freeform…"), icon: "freeform" }
+        if (!root.isImage)
+            return [files]
+        return root.canConvertFiles ? [files, freeform] : [freeform]
+    }
+    convertHint: root.canConvert && !root.canConvertFiles ? qsTr("Save as Freeform") : qsTr("Convert")
+
+    /// Save image files ``files`` and the images in ``folders`` as a Freeform
+    /// item, ``name`` suggested.
+    signal saveAsFreeformRequested(var files, var folders, string name)
+
+    /// Files only: a folder is not one thing to convert.
+    readonly property bool canConvertFiles: !root.isItemLibrary && root.selectedFilenames.length > 0
+                                            && root.selectedFolderIds.length === 0
 
     property string folderNameMode: "create"  // create | rename | renameFile
     property string renameLockedExt: ""
@@ -81,10 +95,30 @@ MediaBrowserEntries {
     property var convertProbeId: -1
     property var convertRequests: []
 
-    /// Open Convert on the selected files, reading the first for its choices.
-    function convertSelected() {
+    function convertChosen(id) {
         if (!root.canConvert)
             return
+        if (id === "freeform")
+            root.saveSelectedAsFreeform()
+        else if (id === "files")
+            root.convertFiles()
+    }
+
+    /// Ask to save the selected images and folders as one Freeform item, named
+    /// for the one selected.
+    function saveSelectedAsFreeform() {
+        const files = root.keysInListOrder("file")
+        const folders = root.keysInListOrder("folder").map(Number)
+        let name = ""
+        if (files.length + folders.length === 1)
+            name = folders.length ? root.entryName("folder", folders[0])
+                                  : root.splitNameExt(root.displayNameForFile(files[0])).stem
+        root.saveAsFreeformRequested(files, folders,
+                                     name.length ? name + qsTr(" (edit)") : qsTr("Untitled"))
+    }
+
+    /// Open Convert on the selected files, reading the first for its choices.
+    function convertFiles() {
         const media = root.session.media
         const files = root.selectedFilenames.map(fn => ({
             title: media.mediaFileDisplayName(root.kind, fn),
