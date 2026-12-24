@@ -110,7 +110,7 @@ TEST_CASE("NdiSink streams to a real runtime", "[render][ndi][live]")
     REQUIRE(sink.status().receivers >= 0);
 
     // Let the keepalive timer run: this exercises deliver() on unchanged
-    // frames, the ping-pong buffers, and the status poll.
+    // frames.
     run_events_for(250);
     REQUIRE(sink.is_live());
     REQUIRE(sink.status().receivers >= 0);
