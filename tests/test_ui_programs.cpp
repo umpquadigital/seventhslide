@@ -96,8 +96,12 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     seventhslide::test::click(ui.window(), seventhslide::test::centre_of(auto_send));
     QTest::qWait(20);
     CHECK(auto_send->property("checked").toBool());
+    const int showing = window->property("showing").toInt();
     call(settings, "save");
     CHECK_FALSE(settings->property("open").toBool());
+    // Back from it, the Services window reads its rows again and has the keys.
+    CHECK(window->property("showing").toInt() == showing + 1);
+    CHECK(qobject_cast<QQuickItem*>(window)->hasActiveFocus());
     const auto saved = facade.programs()->program(id);
     CHECK(saved.value(QStringLiteral("name")) == QStringLiteral("Lobby"));
     CHECK(saved.value(QStringLiteral("timeZone")) == QStringLiteral("Europe/London"));

@@ -23,9 +23,6 @@ ModalWindow {
     /// What the program had when the window opened.
     property var saved: ({})
 
-    /// The window closed, saved or not.
-    signal closed()
-
     /// Program ``which``'s settings; ``focusName`` puts the cursor in its
     /// name (a program just made, to be named).
     function openFor(which, focusName) {
@@ -44,15 +41,6 @@ ModalWindow {
         root.forceActiveFocus()
         if (focusName)
             Qt.callLater(nameField.focusInput)
-    }
-
-    function close() {
-        const was = root.open
-        root.open = false
-        root.errorText = ""
-        root.programId = -1
-        if (was)
-            root.closed()
     }
 
     function hasChanges() {

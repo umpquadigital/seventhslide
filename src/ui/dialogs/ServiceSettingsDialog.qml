@@ -27,9 +27,6 @@ ModalWindow {
     /// The theme map as it was opened, to tell whether it changed.
     property string loadedThemeMap: ""
 
-    /// The window closed, saved or not.
-    signal closed()
-
     onTabChanged: {
         if (themePicker.open)
             themePicker.close()
@@ -59,7 +56,7 @@ ModalWindow {
         root.themeMap = root.session.library.getServiceThemeMap(which)
         root.loadedThemeMap = JSON.stringify(root.themeMap)
         audio.load(details.audioFades)
-        timers.load(which)
+        ownTimers.load(which)
         root.errorText = ""
         root.tab = "general"
         root.open = true
@@ -72,13 +69,9 @@ ModalWindow {
         if (themePicker.open)
             themePicker.close()
         audioDialog.close()
-        const was = root.open
         root.open = false
-        root.errorText = ""
         root.themeMap = {}
         root.serviceUid = ""
-        if (was)
-            root.closed()
     }
 
     /// A timer's name being typed is dropped, and the theme picker closed when
@@ -94,7 +87,7 @@ ModalWindow {
     }
 
     function hasChanges() {
-        return root.open && (general.hasChanges() || audio.hasChanges() || timers.hasChanges()
+        return root.open && (general.hasChanges() || audio.hasChanges() || ownTimers.hasChanges()
                              || JSON.stringify(root.themeMap) !== root.loadedThemeMap)
     }
 
@@ -112,8 +105,8 @@ ModalWindow {
             change.themeMap = root.themeMap
         if (audio.hasChanges())
             change.audioFades = audio.fadesSet()
-        if (timers.hasChanges())
-            change.timers = timers.change()
+        if (ownTimers.hasChanges())
+            change.timers = ownTimers.change()
         const library = root.session.library
         const err = library.updateService(library.serviceIdFor(root.serviceUid), change)
         if (err.length) {
@@ -136,7 +129,7 @@ ModalWindow {
 
     /// The service's own timers, kept on Save.
     ServiceTimersState {
-        id: timers
+        id: ownTimers
         session: root.session
     }
 
@@ -239,9 +232,17 @@ ModalWindow {
             id: timersPage
             objectName: "serviceTimersPage"
             shown: root.tab === "timers"
-            sourceComponent: ServiceTimersPage {
+            sourceComponent: TimerTable {
                 anchors.fill: parent
-                dialog: timers
+                timers: ownTimers.timers
+                rows: ownTimers.draft
+                ofService: true
+                blurb: qsTr("Timers for this service only, such as each segment’s length. A clock on an output or "
+                            + "a slide shows one by its name.")
+                onAdded: function (fields) { ownTimers.add(fields) }
+                onChanged: function (fields) { ownTimers.put(fields) }
+                onRemoved: function (uid) { ownTimers.remove(uid) }
+                onMoved: function (uid, step) { ownTimers.move(uid, step) }
                 onReported: function (error) { root.errorText = error }
                 onConfirmWanted: function (deleting, question, act) {
                     timerConfirm.askThen(deleting, question, act)
