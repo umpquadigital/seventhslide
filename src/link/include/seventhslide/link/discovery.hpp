@@ -27,7 +27,6 @@
 #include <QUdpSocket>
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>

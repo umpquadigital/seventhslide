@@ -47,7 +47,6 @@
 #include "seventhslide/link/link.hpp"
 #include "seventhslide/link/reach.hpp"
 #include "seventhslide/link/sync_node.hpp"
-#include "seventhslide/server/command_line.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/util/file_lock.hpp"
 
@@ -59,7 +58,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>

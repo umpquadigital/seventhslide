@@ -6,7 +6,6 @@
 //
 // Seam: the sync engine's store and media declarations.
 
-#include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/link/library_store.hpp"
 #include "seventhslide/sync/gate.hpp"

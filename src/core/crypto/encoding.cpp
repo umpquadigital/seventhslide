@@ -1,6 +1,5 @@
 #include "seventhslide/crypto/encoding.hpp"
 
-#include <array>
 #include <cstdint>
 
 namespace seventhslide::crypto {

@@ -27,6 +27,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <chrono>
 #include <stdexcept>
 #include <system_error>
 
