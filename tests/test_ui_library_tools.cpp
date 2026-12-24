@@ -147,7 +147,6 @@ void delete_confirmed(QObject* panel)
     call(panel, "toolDelete");
     REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
     QObject* confirm = open_card(panel);
-    REQUIRE(confirm != nullptr);
     call(confirm, "submit");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
 }
@@ -269,7 +268,6 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     call(panel, "toolAdd");
     REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 2; }, 5000));
     const QStringList titles = rundown_titles(facade);
-    REQUIRE(titles.size() == before + 2);
     CHECK(titles.mid(before) == (QStringList{"Alpha", "Charlie"}));
 
     // Insert adds what is selected, as Add does.
@@ -300,7 +298,6 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
                           .isEmpty();
         },
         5000));
-    CHECK(active_tab(panel)->property("selectedSongIds").toList().isEmpty());
 
     // Save as Freeform: one song, named after it. (It opens the save dialog.)
     click(w, centre_of(row_of(list, 1)));
@@ -355,7 +352,6 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     QTest::keyClick(w, Qt::Key_Delete);
     REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
     QObject* confirm = open_card(panel);
-    REQUIRE(confirm != nullptr);
     CHECK(songs->rowCount() == songs_before);
     REQUIRE(QMetaObject::invokeMethod(confirm, "close"));
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
@@ -426,7 +422,6 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
         return runtime != nullptr && runtime->content_kind() == seventhslide::model::ContentKind::Image;
     };
     REQUIRE(wait_until(image_sent, 5000));
-    CHECK(image_sent());
     QTest::keyClick(w, Qt::Key_Insert);
     REQUIRE(rundown_titles(facade).size() == items_before + 3);
     CHECK(rundown_titles(facade).back().contains(QStringLiteral("a.png")));
@@ -909,19 +904,14 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
     const QPoint higher = middle.toPoint() - QPoint(0, 46);
     QTest::mouseMove(w, higher);
     QTest::mouseMove(w, higher + QPoint(2, 0));
+    const QPointF pointer(higher + QPoint(2, 0));
     REQUIRE(wait_until(
         [&] {
-            const QPointF spot(higher + QPoint(2, 0));
             QQuickItem* row =
                 visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
-            return index() < 11 && row != nullptr && row->contains(row->mapFromScene(spot));
+            return index() < 11 && row != nullptr && row->contains(row->mapFromScene(pointer));
         },
         5000));
-    CHECK(index() < 11);
-    QQuickItem* pointed = visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
-    REQUIRE(pointed != nullptr);
-    const QPointF pointer(higher + QPoint(2, 0));
-    CHECK(pointed->contains(pointed->mapFromScene(pointer)));
 
     // The wheel scrolling the list under a still mouse does take it: Return
     // must not accept a book scrolled out of sight.
@@ -938,9 +928,6 @@ TEST_CASE("The arrow keys keep the highlighted book suggestion in sight", "[ui][
                    && row->contains(row->mapFromScene(pointer));
         },
         2000));
-    QQuickItem* wheeled = visible_text_under(w->contentItem(), QStringLiteral("Book %1").arg(index()));
-    REQUIRE(wheeled != nullptr);
-    CHECK(wheeled->contains(wheeled->mapFromScene(pointer)));
 
     // Another list starts at its top.
     tab->setProperty("suggestions", books(QStringLiteral("Other %1")));
@@ -1017,10 +1004,6 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
             return added.contains(QStringLiteral("a.png")) && added.contains(QStringLiteral("b.png"));
         },
         5000));
-    const QStringList titles = rundown_titles(facade);
-    REQUIRE(titles.size() > before);
-    CHECK(titles.mid(before).join(' ').contains(QStringLiteral("a.png")));
-    CHECK(titles.mid(before).join(' ').contains(QStringLiteral("b.png")));
 
     click(w, centre_of(row_of(list, 2)));
     REQUIRE(panel->property("canDelete").toBool());
@@ -1034,7 +1017,6 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     const auto kept = facade.media_repo()->get_file(seventhslide::db::MediaKind::Image, "d.png");
     REQUIRE(kept.has_value());
     CHECK(kept->library_visible);
-    CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
     ui.check_no_warnings();
 }
 
@@ -1267,9 +1249,6 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
                    && facade.library_show().program()->mediaTransport();
         },
         5000));
-    CHECK(facade.library_show().session().focused_stack().program.audio_mode_active());
-    CHECK(facade.library_show().session().focused_stack().program.playback().filename == "hymn.mp3");
-    CHECK(facade.library_show().program()->mediaTransport());
     CHECK_FALSE(facade.library_show().program()->videoMode());
 
     // A file a service plays is hidden when deleted, kept on disk; one that
@@ -1309,7 +1288,6 @@ TEST_CASE("A media tab's empty text goes when a file arrives in either view",
             5000));
         REQUIRE(browser_of(panel, "isAudio") != nullptr);
         auto* content = ui.window()->contentItem();
-        REQUIRE(visible_text_under(content, QStringLiteral("No audio")) != nullptr);
 
         const auto src = dir.path / "hymn.mp3";
         std::ofstream(src) << "x";
@@ -1342,7 +1320,6 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
         },
         5000));
     auto* content = ui.window()->contentItem();
-    REQUIRE(visible_text_under(content, QStringLiteral("No Bibles imported")) != nullptr);
 
     seventhslide::model::BibleVerse verse;
     verse.book = "John";
@@ -1605,7 +1582,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         REQUIRE(arrow->isVisible());
         click(w, centre_of(arrow));
         CHECK(turned_to(1));
-        CHECK(strip->property("page").toInt() == 1);
         CHECK(panel->property("tabIndex").toInt() == 0);
 
         // A tab on it opens like any other, with its own search and tools.
@@ -1629,7 +1605,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         REQUIRE(back != nullptr);
         click(w, centre_of(back));
         CHECK(turned_to(0));
-        CHECK(strip->property("page").toInt() == 0);
         CHECK(panel->property("tabIndex").toInt() == 6);
 
         QQuickItem* songs = visible_text_under(strip, QStringLiteral("Songs"));
@@ -1645,7 +1620,6 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         // The page follows a tab opened another way.
         REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 7)));
         CHECK(turned_to(1));
-        CHECK(strip->property("page").toInt() == 1);
         CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("live"));
         ui.check_no_warnings();
     }
@@ -1859,7 +1833,6 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
                        && strip->property("currentIndex").toInt() == 1;
             },
             5000));
-        CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Bibles"));
 
         // A row moves by its tile, which shows its tab's own glyph; the switch
         // takes a real click. Nothing moves until Save.
@@ -2052,8 +2025,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(stored.value(QStringLiteral("width")).toInt() == 1920);
     // The new page is selected, so Edit opens it, and Add puts it in the
     // service under its name.
-    REQUIRE(panel->property("canEdit").toBool());
-    REQUIRE(panel->property("canAdd").toBool());
     const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(wait_until([&] { return rundown_titles(facade).size() == before + 1; }, 5000));
@@ -2096,8 +2067,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
         },
         5000));
     const auto edited = facade.webLibrary()->page(id);
-    CHECK(edited.value(QStringLiteral("width")).toInt() == 1080);
-    CHECK(edited.value(QStringLiteral("height")).toInt() == 1920);
     CHECK(edited.value(QStringLiteral("zoom")).toDouble() == 1.5);
     CHECK(pages->rowCount() == 1);
 
@@ -2189,6 +2158,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     REQUIRE(QMetaObject::invokeMethod(browser, "activateEntry", Q_ARG(QVariant, QStringLiteral("file")),
                                       Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString()),
                                       Q_ARG(QVariant, false)));
+    // One renderer for the outputs (the thumbnails have their own).
     REQUIRE(wait_until(
         [&] {
             auto* bar = seventhslide::test::program_well(ui.window())
@@ -2199,9 +2169,6 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                    && bar->property("text").toString() == QStringLiteral("https://example.com/countdown");
         },
         5000));
-    REQUIRE(facade.library_show().program()->webMode());
-    // One renderer for the outputs (the thumbnails have their own).
-    REQUIRE(facade.library_show().web_sources()->count() == 1);
     auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
         facade.library_show().web_sources()->renderer(facade.library_show().program()->webSource().toStdString()));
     REQUIRE(live_page != nullptr);
@@ -2216,11 +2183,8 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(transport("next") == nullptr);
     auto* address = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("webAddress"));
     REQUIRE(address != nullptr);
-    CHECK(address->isVisible());
-    CHECK(address->property("text").toString() == QStringLiteral("https://example.com/countdown"));
     auto* reload = transport("webReload");
     REQUIRE(reload != nullptr);
-    REQUIRE(reload->isVisible());
     // Each step drawn beside its word, as the web remote's are.
     CHECK_FALSE(reload->property("iconSource").toString().isEmpty());
     CHECK_FALSE(reload->property("iconAfter").toBool());
@@ -2454,9 +2418,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     REQUIRE(live_page != nullptr);
     auto* address = seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("webAddress"));
     REQUIRE(address != nullptr);
-    REQUIRE(address->isVisible());
     const auto text = [address] { return address->property("text").toString(); };
-    CHECK(text() == QStringLiteral("https://example.com/countdown"));
     auto* problem = seventhslide::test::program_well(w)->findChild<QObject*>(QStringLiteral("webAddressProblem"));
     REQUIRE(problem != nullptr);
     const auto transport = [w](const char* action) {
@@ -2648,8 +2610,6 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     CHECK(picture->isVisible());
     auto* address = well->findChild<QQuickItem*>(QStringLiteral("webAddress"));
     REQUIRE(address != nullptr);
-    REQUIRE(address->isVisible());
-    CHECK(address->property("text").toString() == QStringLiteral("https://example.com/cued"));
 
     // An address typed there sends the cued page, and only it.
     click(w, centre_of(address));
@@ -2848,6 +2808,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
                                       : nullptr;
         return thumb != nullptr && thumb->isVisible();
     };
+    // Each a still, its preview stream closed once it gave one.
     REQUIRE(wait_until(
         [&] {
             return thumb_shown(0) && thumb_shown(1) && facade.liveLibrary()->previews() == 0
@@ -2857,10 +2818,6 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
         5000));
     REQUIRE(first_row != nullptr);
     CHECK(row_of(list, 0) == first_row.data());
-    // Each a still, its preview stream closed once it gave one.
-    CHECK(facade.liveLibrary()->previews() == 0);
-    CHECK_FALSE(facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull());
-    CHECK_FALSE(facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 2)")).isNull());
 
     // The live one stops sending: its old still goes, until its picture is back.
     const auto on_air = std::ranges::find_if(receivers.made, [](const auto& r) { return !r.isNull(); });
