@@ -9,6 +9,7 @@
 #include "sync_controller.hpp"
 #include "facade_all.hpp"
 #include "test_qml.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -141,13 +142,7 @@ public:
 
     static QObject* built_under(QObject* root, const char* name)
     {
-        const QString prefix = QString::fromLatin1(name) + QStringLiteral("_QMLTYPE_");
-        for (QObject* o : root->findChildren<QObject*>()) {
-            if (QString::fromLatin1(o->metaObject()->className()).startsWith(prefix)) {
-                return o;
-            }
-        }
-        return nullptr;
+        return qml_object(root, name);
     }
 
 private:
