@@ -27,6 +27,7 @@ using seventhslide::render::DestinationKind;
 using seventhslide::render::OutputWindowHost;
 using seventhslide::render::destination_send_size;
 using seventhslide::scene::SceneFrame;
+using seventhslide::test::destination_record;
 using seventhslide::test::RecordingSink;
 using seventhslide::test::run_events_for;
 
@@ -39,17 +40,6 @@ namespace {
     frame.canvas_width = w;
     frame.canvas_height = h;
     return seventhslide::scene::share_frame(frame);
-}
-
-/// A stored destination record of ``type`` on "out-main", with ``extra``.
-[[nodiscard]] nlohmann::json record(const char* id, const char* type,
-                                    nlohmann::json extra = nlohmann::json::object())
-{
-    extra["id"] = id;
-    extra["output"] = "out-main";
-    extra["type"] = type;
-    extra["enabled"] = false;
-    return extra;
 }
 
 /// The destination ``id`` of ``host``, as it stands now.
@@ -189,9 +179,9 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
     seventhslide::test::ensure_qt_application();
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
-        record("n", "ndi", {{"audio", false}}),
-        record("d", "display"),
-        record("b", "bmd"),
+        destination_record("n", "ndi", {{"audio", false}}),
+        destination_record("d", "display"),
+        destination_record("b", "bmd"),
     }));
     // As the output is, until changed.
     CHECK(destination(host, "n").max_height == 0);
@@ -235,13 +225,13 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
     OutputWindowHost host;
     host.replace_destinations(nlohmann::json::array({
         // One that does not say its format.
-        record("old", "ndi"),
-        record("n", "ndi", {{"video", false}, {"audio", false}}),
-        record("d", "display", {{"video", false}, {"max_height", 720}}),
-        record("b", "bmd", {{"max_height", 720}}),
-        record("neg", "vcam", {{"max_height", -5}}),
+        destination_record("old", "ndi"),
+        destination_record("n", "ndi", {{"video", false}, {"audio", false}}),
+        destination_record("d", "display", {{"video", false}, {"max_height", 720}}),
+        destination_record("b", "bmd", {{"max_height", 720}}),
+        destination_record("neg", "vcam", {{"max_height", -5}}),
         // A sound device has no picture, and its sound is always on.
-        record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720}}),
+        destination_record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720}}),
     }));
     CHECK(destination(host, "old").max_height == 0);
     CHECK(destination(host, "old").video);

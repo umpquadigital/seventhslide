@@ -12,17 +12,13 @@
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::FontStyle;
 using seventhslide::layout::bind_measurer;
+using seventhslide::test::len_measure;
+using seventhslide::test::run_len;
 using seventhslide::test::split_marked_line_to_fit;
 using seventhslide::layout::split_line_to_fit;
 using seventhslide::layout::wrap_plain_text_to_width;
 
 namespace {
-
-/// Character-length measurer - matches Python tests/test_split_by_words.py.
-double len_measure(std::string_view s)
-{
-    return static_cast<double>(s.size());
-}
 
 /// ``text``'s words cut at ``delimiters`` (``chunk_word_runs``), as text.
 std::vector<std::string> chunks(std::string_view text, std::string_view delimiters)
@@ -47,12 +43,6 @@ std::vector<std::string> packed(std::string_view text, double max_w, int max_row
         out.push_back(words.text(run));
     }
     return out;
-}
-
-/// ``len_measure`` for runs of marked-up text (tags are never measured).
-double marked_len(std::string_view s, const seventhslide::model::TextStyle& /*style*/)
-{
-    return static_cast<double>(s.size());
 }
 
 // Plain words are measured whole and styled words run by run: neither kind of
@@ -191,12 +181,12 @@ TEST_CASE("A word wider than the box is cut across rows", "[layout][wrap]")
 
     // Marked text keeps its styles across the cut, and one wide character stays.
     using seventhslide::layout::wrap_marked_text_to_width;
-    REQUIRE(wrap_marked_text_to_width("<b>abcdefgh</b> i", marked_len, 5)
+    REQUIRE(wrap_marked_text_to_width("<b>abcdefgh</b> i", run_len, 5)
             == std::vector<std::string>{"<b>abcde</b>", "<b>fgh</b> i"});
-    REQUIRE(wrap_marked_text_to_width("abc", marked_len, 0.5)
+    REQUIRE(wrap_marked_text_to_width("abc", run_len, 0.5)
             == std::vector<std::string>{"a", "b", "c"});
     // Words that fit are not touched, and neither is the only row of one.
-    REQUIRE(wrap_marked_text_to_width("<b>abc</b> de", marked_len, 6)
+    REQUIRE(wrap_marked_text_to_width("<b>abc</b> de", run_len, 6)
             == std::vector<std::string>{"<b>abc</b> de"});
 }
 
@@ -206,9 +196,9 @@ TEST_CASE("split_line_to_fit tiers match the golden fixture", "[layout][wrap]")
             == std::vector<std::string>{"aa bb"});
     // A marked line is measured without its tags, and every piece keeps its
     // styles (the stripped pieces the Python version returned lost them).
-    REQUIRE(split_marked_line_to_fit("<b>aa</b> bb", marked_len, 12, 10, 100)
+    REQUIRE(split_marked_line_to_fit("<b>aa</b> bb", run_len, 12, 10, 100)
             == std::vector<std::string>{"<b>aa</b> bb"});
-    REQUIRE(split_marked_line_to_fit("<b>aaaa</b> bbbb cccc dddd", marked_len, 10, 5, 10)
+    REQUIRE(split_marked_line_to_fit("<b>aaaa</b> bbbb cccc dddd", run_len, 10, 5, 10)
             == std::vector<std::string>{"<b>aaaa</b>", "bbbb", "cccc", "dddd"});
     REQUIRE(split_line_to_fit("aaaa bbbb cccc dddd", len_measure, 10, 5, 10)
             == std::vector<std::string>{"aaaa", "bbbb", "cccc", "dddd"});

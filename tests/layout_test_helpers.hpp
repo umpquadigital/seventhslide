@@ -1,8 +1,12 @@
 #pragma once
 
-// Layout steps the tests drive on their own.
+// Layout steps the tests drive on their own, measurers of one unit a
+// character, and what a painted line holds.
 
+#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <algorithm>
 #include <string>
@@ -10,6 +14,19 @@
 #include <vector>
 
 namespace seventhslide::test {
+
+/// One unit per character (plain words).
+[[nodiscard]] inline double len_measure(std::string_view s)
+{
+    return static_cast<double>(s.size());
+}
+
+/// One unit per character of each run: how the Python goldens measure marked
+/// lines (tags take no width).
+[[nodiscard]] inline double run_len(std::string_view s, const model::TextStyle& /*style*/)
+{
+    return len_measure(s);
+}
 
 /// ``layout::split_word_runs_to_fit`` for one marked-up line, as song layout
 /// runs it: each piece is balanced markup keeping its styles, and a line that
@@ -35,6 +52,30 @@ namespace seventhslide::test {
         pieces.push_back(words.text(run));
     }
     return pieces;
+}
+
+/// The chords of ``line`` in order, accidentals as written.
+[[nodiscard]] inline std::vector<std::string> chord_names(const layout::ChordLine& line)
+{
+    std::vector<std::string> out;
+    for (const auto& item : line.items) {
+        if (item.kind == layout::ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty()) {
+            out.push_back(*item.cell.chord);
+        }
+    }
+    return out;
+}
+
+/// ``text`` with its whitespace gone: rows compared by the words on them.
+[[nodiscard]] inline std::string words_only(std::string_view text)
+{
+    std::string out;
+    for (const char c : text) {
+        if (!util::is_space(c)) {
+            out.push_back(c);
+        }
+    }
+    return out;
 }
 
 }  // namespace seventhslide::test

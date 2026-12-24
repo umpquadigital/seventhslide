@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "layout_test_helpers.hpp"
 #include "theme_test_helpers.hpp"
 
 #include <seventhslide/build/slide_builder.hpp>
@@ -32,7 +33,6 @@ using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::ChordItemKind;
-using seventhslide::layout::ChordLine;
 using seventhslide::music::Spelling;
 using seventhslide::scene::SceneLineRole;
 using seventhslide::scene::SceneTextContent;
@@ -87,17 +87,7 @@ constexpr const char* k_long_line =
     return total;
 }
 
-/// The chords of ``line`` in order, accidentals as written.
-[[nodiscard]] std::vector<std::string> chord_names(const ChordLine& line)
-{
-    std::vector<std::string> out;
-    for (const auto& item : line.items) {
-        if (item.kind == ChordItemKind::Cell && item.cell.chord && !item.cell.chord->empty()) {
-            out.push_back(*item.cell.chord);
-        }
-    }
-    return out;
-}
+using seventhslide::test::chord_names;
 
 [[nodiscard]] std::vector<std::string> chord_names(const SceneTextContent& text)
 {
