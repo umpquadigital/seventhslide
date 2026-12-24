@@ -234,11 +234,7 @@ void StackRuntime::load_playback_from_media()
 
 void StackRuntime::sync_playback()
 {
-    if (!has_transport() || playback_.empty()) {
-        scene_extras_.video = std::nullopt;
-        return;
-    }
-    if (media_player_ && media_player_->has_media()) {
+    if (!playback_.empty() && media_player_ && media_player_->has_media()) {
         playback_.position_sec = media_player_->position_sec();
         playback_.is_playing = media_player_->is_playing();
         if (const double length = media::shown_duration_sec(media_player_); length > 0.0) {
@@ -286,7 +282,7 @@ bool StackRuntime::has_transport() const noexcept
 
 bool StackRuntime::is_playing() const noexcept
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return false;
     }
     if (media_player_ && media_player_->has_media()) {
@@ -297,7 +293,7 @@ bool StackRuntime::is_playing() const noexcept
 
 double StackRuntime::media_position_sec() const noexcept
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return 0.0;
     }
     if (media_player_ && media_player_->has_media()) {
@@ -308,7 +304,7 @@ double StackRuntime::media_position_sec() const noexcept
 
 double StackRuntime::media_duration_sec() const noexcept
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return 0.0;
     }
     if (media_player_ && media_player_->has_media()) {
@@ -319,7 +315,7 @@ double StackRuntime::media_duration_sec() const noexcept
 
 void StackRuntime::set_media_playing(bool playing)
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return;
     }
     playback_.is_playing = playing;
@@ -328,7 +324,7 @@ void StackRuntime::set_media_playing(bool playing)
 
 bool StackRuntime::media_play()
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return false;
     }
     playback_.is_playing = true;
@@ -345,13 +341,13 @@ bool StackRuntime::media_play()
 
 bool StackRuntime::media_ended() const
 {
-    return has_transport() && !playback_.empty() && media_player_ != nullptr
+    return !playback_.empty() && media_player_ != nullptr
         && media_player_->has_media() && media_player_->ended();
 }
 
 bool StackRuntime::media_pause()
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return false;
     }
     playback_.is_playing = false;
@@ -364,7 +360,7 @@ bool StackRuntime::media_pause()
 
 bool StackRuntime::media_seek(double position_sec)
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return false;
     }
     playback_.position_sec = position_sec < 0.0 ? 0.0 : position_sec;
@@ -377,7 +373,7 @@ bool StackRuntime::media_seek(double position_sec)
 
 bool StackRuntime::media_restart()
 {
-    if (!has_transport() || playback_.empty()) {
+    if (playback_.empty()) {
         return false;
     }
     playback_.position_sec = 0.0;
