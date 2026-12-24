@@ -31,9 +31,6 @@ INCLUDE = re.compile(r"#\s*include\s*<(?:cctype|ctype\.h)>")
 ALLOWED = {
     "src/core/sync/member_list.cpp": "the sync thread's",
     "src/core/sync/sync_engine_internal.hpp": "the sync thread's",
-    "src/link/admin.cpp": "the sync thread's",
-    "src/link/sync_node.cpp": "the sync thread's",
-    "src/link/sync_settings.cpp": "the sync thread's",
 }
 
 
