@@ -4,7 +4,6 @@
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/static_media.hpp>
-#include <seventhslide/model/theme_keys.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
@@ -16,10 +15,8 @@
 #include <seventhslide/util/word_list.hpp>
 
 #include <algorithm>
-#include <iterator>
 #include <chrono>
 #include <ctime>
-#include <fstream>
 #include <iomanip>
 #include <optional>
 #include <sstream>

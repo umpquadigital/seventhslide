@@ -1,11 +1,9 @@
 #include "seventhslide/build/slide_builder.hpp"
 
 #include "seventhslide/build/title_slides.hpp"
-#include "seventhslide/json/read.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/slide_grouper.hpp"
 #include "seventhslide/layout/song_key.hpp"
-#include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
@@ -16,8 +14,8 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <iterator>
+#include <set>
 #include <utility>
 
 namespace seventhslide::build {

@@ -106,8 +106,6 @@ public:
     }
     [[nodiscard]] constexpr bool empty() const noexcept { return bits_ == 0; }
 
-    [[nodiscard]] constexpr bool operator==(const CategorySet&) const noexcept = default;
-
 private:
     [[nodiscard]] static constexpr unsigned bit(ThemeCategory category) noexcept
     {
