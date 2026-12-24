@@ -574,10 +574,14 @@ TEST_CASE("Mixer: each output fades a source by its own", "[audio][mixer][fades]
     REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.0f).margin(1e-6));
     REQUIRE(mixer.source_level(&a, "o1") == 0.0f);
 
-    // Back up on o1 alone.
-    mixer.fade_source(&a, "o1", 1.0f, 0ms);
+    // Back up on o1 alone, in a straight line too.
+    mixer.fade_source(&a, "o1", 1.0f, 20ms);
     mix_block(mixer);
-    REQUIRE(o1.last[0] == Approx(0.5f));
+    REQUIRE(o1.last[0] == Approx(0.5f * 0.5f / k_block).margin(1e-6));
+    REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.25f).margin(1e-6));
+    mix_block(mixer);
+    REQUIRE(o1.last[(k_block - 1) * 2] == Approx(0.5f).margin(1e-6));
+    REQUIRE(mixer.source_level(&a, "o1") == 1.0f);
     REQUIRE(std::ranges::all_of(o2.last, [](float v) { return v == 0.0f; }));
 
     // Every level at once.
@@ -1336,37 +1340,6 @@ TEST_CASE("AudioFilePlayer loaded at a place plays from there", "[audio][player]
         heard = read_frames(player, 2 * k_block);
         REQUIRE(heard[(2 * k_block - 1) * 2] == ramp_at(frames / 4 + 2 * k_block - 1, frames));
     }
-}
-
-TEST_CASE("AudioFilePlayer fades its level over a transition's length", "[audio][player][transition]")
-{
-    const seventhslide::test::TempDir dir;
-    constexpr std::size_t frames = audio::k_sample_rate;  // 1 s
-    const auto wav = write_ramp_wav(dir.path, "ramp.wav", frames);
-    audio::AudioFilePlayer player;
-    REQUIRE(player.load(wav.string(), false));
-    REQUIRE(player.wait_buffered(5s));
-    CHECK(player.level() == 1.0f);
-
-    // In from nothing over 100 ms: 4800 frames, evenly.
-    player.fade_level(0.0f, 0ms);
-    CHECK(player.level() == 0.0f);
-    player.fade_level(1.0f, 100ms);
-    player.play();
-    auto heard = read_frames(player, 4800);
-    for (std::size_t f = 0; f < 4800; f += 480) {
-        const float level = static_cast<float>(f + 1) / 4800.0f;
-        REQUIRE(heard[f * 2] == Approx(ramp_at(f, frames) * level).margin(1e-4));
-    }
-    CHECK(player.level() == 1.0f);
-
-    // Out to nothing over 50 ms, then silence while it still plays.
-    player.fade_level(0.0f, 50ms);
-    heard = read_frames(player, 2400);
-    CHECK(std::abs(heard[2 * 2399]) < 1e-3f);
-    heard = read_frames(player, 480);
-    CHECK(std::ranges::all_of(heard, [](float v) { return v == 0.0f; }));
-    CHECK(player.is_playing());
 }
 
 TEST_CASE("AudioFilePlayer seeks to the frame", "[audio][player]")

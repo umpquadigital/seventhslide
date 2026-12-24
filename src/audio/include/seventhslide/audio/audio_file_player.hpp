@@ -57,15 +57,6 @@ public:
 
     void read(float* out, std::size_t frames) override;
 
-    /// The player's own level on top of everything above, 0 to 1, moved to
-    /// ``target`` evenly over ``over`` (at once for 0): the same on every
-    /// output, as a video object's mute. A media item's fades are each
-    /// output's, in the mixer (``Mixer::fade_source``). Starts at 1; a load
-    /// leaves it where it is.
-    void fade_level(float target, std::chrono::milliseconds over);
-    /// Where the level is now.
-    [[nodiscard]] float level() const;
-
     /// Wait until the decoder has filled what it keeps ahead, reached the end
     /// of the file, or failed. False on ``timeout``. For tests and tools,
     /// which read faster than real time; a zero ``timeout`` asks whether it
