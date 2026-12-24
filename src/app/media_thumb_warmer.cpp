@@ -7,6 +7,7 @@
 #include <QMetaObject>
 
 #include <filesystem>
+#include <utility>
 
 namespace seventhslide::app {
 
@@ -32,6 +33,8 @@ void MediaThumbWarmer::cancel()
     // Jobs queued from now on belong to a new batch.
     cancelled_ = std::make_shared<std::atomic<bool>>(false);
     queued_.clear();
+    const std::lock_guard lock(video_made_mutex_);
+    video_made_.clear();
 }
 
 void MediaThumbWarmer::warm(db::MediaKind kind, std::vector<std::string> filenames,
@@ -96,30 +99,25 @@ void MediaThumbWarmer::post_video_thumbs_made(const std::shared_ptr<std::atomic<
     }
     {
         const std::lock_guard lock(video_made_mutex_);
-        video_made_.emplace_back(cancelled, filename);
-    }
-    // One pass for however many thumbs land before the GUI thread gets to it.
-    if (video_posted_.exchange(true)) {
-        return;
+        if (cancelled->load()) {
+            return;
+        }
+        video_made_.push_back(filename);
+        // One pass for however many thumbs land before the GUI thread gets to it.
+        if (video_made_.size() > 1) {
+            return;
+        }
     }
     QMetaObject::invokeMethod(
         this,
         [this] {
-            video_posted_.store(false);
-            std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> made;
+            std::vector<std::string> made;
             {
                 const std::lock_guard lock(video_made_mutex_);
                 made.swap(video_made_);
             }
-            std::vector<std::string> names;
-            names.reserve(made.size());
-            for (auto& [batch_cancelled, name] : made) {
-                if (!batch_cancelled->load()) {  // else of a library since closed
-                    names.push_back(std::move(name));
-                }
-            }
-            if (!names.empty()) {
-                emit videoThumbsMade(names);
+            if (!made.empty()) {  // emptied when its library closed
+                emit videoThumbsMade(made);
             }
         },
         Qt::QueuedConnection);
