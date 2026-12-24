@@ -82,20 +82,18 @@ Sha256::Sha256() : state_(std::make_unique<State>())
 }
 
 Sha256::~Sha256() = default;
-Sha256::Sha256(Sha256&&) noexcept = default;
-Sha256& Sha256::operator=(Sha256&&) noexcept = default;
 
 void Sha256::update(std::string_view bytes)
 {
-    if (!state_ || state_->finished) {
-        throw std::logic_error("SHA-256 used after it finished or moved");
+    if (state_->finished) {
+        throw std::logic_error("SHA-256 used after it finished");
     }
     openssl::check(EVP_DigestUpdate(state_->ctx.get(), bytes.data(), bytes.size()), "SHA-256 failed");
 }
 
 std::string Sha256::finish_hex()
 {
-    if (!state_ || state_->finished) {
+    if (state_->finished) {
         throw std::logic_error("SHA-256 already finished");
     }
     // Finished whether or not it succeeds: a failed context is not used again.
