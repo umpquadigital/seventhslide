@@ -6,11 +6,7 @@
 #include "seventhslide/build/song_layout.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 
-#include <cstddef>
 #include <functional>
-#include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
 namespace seventhslide::build {

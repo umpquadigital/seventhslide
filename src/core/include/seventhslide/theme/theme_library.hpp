@@ -10,7 +10,6 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -91,8 +90,8 @@ struct ThemeMutationResult {
 /// Append a new theme. Optional ``style_in`` is filtered; empty -> snapshot from ``oc``.
 /// A text ``style_in``'s elements are in ``oc``'s canvas pixels (the designer
 /// edits on the output's canvas) and are stamped with that canvas.
-/// ``duplicate_from_id`` copies style/tags/extras from an existing theme of the same kind.
-/// Always stamps extras ``created_at`` (ISO local ``yyyy-MM-ddTHH:mm:ss``).
+/// ``duplicate_from_id`` copies style and tags from an existing theme of the same kind.
+/// Always stamps ``created_at`` (ISO local ``yyyy-MM-ddTHH:mm:ss``).
 [[nodiscard]] ThemeMutationResult create_theme(model::OutputConfig& oc,
                                                ThemeKind kind,
                                                std::string_view name,
@@ -116,7 +115,6 @@ struct ThemeMutationResult {
 [[nodiscard]] ThemeMutationResult delete_theme(model::OutputConfig& oc,
                                                ThemeKind kind,
                                                std::string_view theme_id);
-
 
 /// Set one default: ``category`` a ThemeCategory's name, ``field`` a
 /// ThemeField's (``theme`` names a text theme, ``bg`` a background theme).

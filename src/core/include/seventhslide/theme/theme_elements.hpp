@@ -22,14 +22,13 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace seventhslide::theme {
 
-/// Style key holding the whole element model (one object, four context lists).
+/// Style key holding the whole element model (one object, one list per context).
 inline constexpr std::string_view k_elements_key = "elements";
 
 /// The stock copyright element's text. ``{-token}`` drops the whole line when
@@ -159,8 +158,6 @@ struct ObjectControls {
 
 [[nodiscard]] ObjectControls object_controls(freeform::ObjectType type,
                                              ElementBinding binding) noexcept;
-
-
 
 /// Which slides of the current item show the element.
 enum class SlideRule {
@@ -309,9 +306,6 @@ struct Element {
     std::string label;
     BodyOptions body;
 
-    [[nodiscard]] const std::string& id() const noexcept { return object.id; }
-    [[nodiscard]] freeform::ObjectType type() const noexcept { return object.type; }
-
     [[nodiscard]] bool operator==(const Element&) const noexcept = default;
 };
 
@@ -367,7 +361,7 @@ void to_json(nlohmann::json& j, const Element& v);
 void from_json(const nlohmann::json& j, Element& v);
 
 /// ``style``'s element model (``style["elements"]``: one list per context), or
-/// an empty object when it has none. ``OutputConfig::elements`` holds the same.
+/// an empty object when it has none.
 [[nodiscard]] const nlohmann::json& element_model(const nlohmann::json& style) noexcept;
 
 /// Elements of ``all`` that paint on ``slide_index`` of ``slide_count``, z-sorted.
@@ -377,7 +371,6 @@ void from_json(const nlohmann::json& j, Element& v);
                                                     int slide_index,
                                                     int slide_count,
                                                     const ElementConditions& cond = {});
-
 
 /// True when the style carries a non-empty element model.
 [[nodiscard]] bool has_elements(const nlohmann::json& style) noexcept;
@@ -444,7 +437,6 @@ void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to);
  */
 bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas);
 
-
 /**
  * The Titles context's visible text elements, as overlay boxes.
  *
@@ -457,6 +449,5 @@ bool resize_elements(nlohmann::json& style, geom::CanvasSize canvas);
  */
 [[nodiscard]] std::vector<layout::OverlayBox> title_boxes(const ElementSet& set,
                                                           const ElementConditions& cond);
-
 
 }  // namespace seventhslide::theme

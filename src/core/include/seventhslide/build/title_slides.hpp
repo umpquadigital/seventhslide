@@ -6,9 +6,7 @@
 
 #include "seventhslide/build/song_layout.hpp"
 
-#include <string>
 #include <string_view>
-#include <vector>
 
 namespace seventhslide::build {
 

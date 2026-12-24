@@ -9,7 +9,6 @@
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/model/transition.hpp"
 
-#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>

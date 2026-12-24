@@ -3,7 +3,6 @@
 #include "seventhslide/freeform/object_properties.hpp"
 #include "seventhslide/theme/body_fields.hpp"
 
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>

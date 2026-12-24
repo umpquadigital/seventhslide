@@ -7,8 +7,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 
 #include "seventhslide/layout/overlays.hpp"
-#include "seventhslide/model/content.hpp"
-#include "seventhslide/model/transition.hpp"
+#include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -24,9 +23,7 @@ namespace seventhslide::theme {
 namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
-using seventhslide::json::num_or;
 using seventhslide::json::str_or;
-
 
 /// Clocks, indicators and countdowns size to their text, not to a box the
 /// designer drew, so a new one gets a box big enough for what it paints and the
@@ -389,8 +386,6 @@ const nlohmann::json& element_model(const nlohmann::json& style) noexcept
 
 bool has_elements(const nlohmann::json& style) noexcept
 {
-    // An output carries an empty ``{}`` here (only text themes have a design),
-    // and that must not count as having a design.
     return !element_model(style).empty();
 }
 

@@ -15,14 +15,8 @@
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 
-#include <nlohmann/json.hpp>
-
-#include <cstdint>
-#include <map>
 #include <optional>
-#include <set>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace seventhslide::build {

@@ -46,8 +46,6 @@ struct BodyBox : canvas::TextBox, BodyOptions {
     bool shown = false;
     /// The element's place in the stack among the theme's elements.
     int z = 0;
-
-    [[nodiscard]] bool operator==(const BodyBox&) const noexcept = default;
 };
 
 /// A video, still or web-page rectangle. ``enabled`` is false when the theme
@@ -62,8 +60,6 @@ struct MediaRect {
     /// The area element's place in the stack among the theme's elements.
     int z = 0;
     std::string fit = "contain";
-
-    [[nodiscard]] bool operator==(const MediaRect&) const noexcept = default;
 };
 
 /// The key a text theme stores its transitions under: one per content
@@ -132,8 +128,6 @@ struct ThemeBehavior {
     /// ``ctx``'s transition (``settings_context``: Titles is the Song's).
     [[nodiscard]] const model::Transition& transition(ElementContext ctx) const noexcept;
     [[nodiscard]] model::Transition& transition(ElementContext ctx) noexcept;
-
-    [[nodiscard]] bool operator==(const ThemeBehavior&) const noexcept = default;
 };
 
 /// The background theme: what it paints, and how that comes in.
@@ -163,8 +157,6 @@ struct ResolvedTheme {
     /// Fitted to the output canvas. Scene objects that are not body boxes
     /// (copyright, clocks, indicators) are painted from here.
     ElementSet elements;
-
-    [[nodiscard]] bool operator==(const ResolvedTheme&) const noexcept = default;
 };
 
 /**
@@ -224,6 +216,5 @@ void set_slide_breaks(nlohmann::json& style, SlideBreaks breaks, std::string_vie
 [[nodiscard]] ResolvedTheme resolve_styles(const nlohmann::json& text_style,
                                            const nlohmann::json& bg_style,
                                            geom::CanvasSize canvas);
-
 
 }  // namespace seventhslide::theme

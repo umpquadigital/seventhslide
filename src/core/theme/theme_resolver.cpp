@@ -1,6 +1,5 @@
 #include "seventhslide/theme/theme_resolver.hpp"
 
-#include "seventhslide/json/read.hpp"
 #include "seventhslide/theme/theme_library.hpp"
 #include "seventhslide/util/find.hpp"
 

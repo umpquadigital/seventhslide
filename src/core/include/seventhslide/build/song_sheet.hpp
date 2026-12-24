@@ -44,8 +44,6 @@ struct SheetSection {
     /// with its chords spelled as printed sheets spell them (``F#m``, ``Bb``);
     /// without chords when the sheet has none.
     std::vector<layout::ChordLine> lines;
-
-    [[nodiscard]] bool operator==(const SheetSection&) const = default;
 };
 
 struct SongSheet {
@@ -63,8 +61,6 @@ struct SongSheet {
     /// Whether the footer starts with the song's CCLI number, which is
     /// printed bold.
     bool footer_numbered = false;
-
-    [[nodiscard]] bool operator==(const SongSheet&) const = default;
 };
 
 /// ``song`` as a sheet prints it, under ``options``. ``ccli_licence_number``
