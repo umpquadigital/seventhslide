@@ -230,11 +230,6 @@ void keep_proportions_json(nlohmann::json& obj, const BoxRect& before, geom::Can
 /// as 0).
 [[nodiscard]] BoxRect frame_of_json(const nlohmann::json& obj);
 
-/// Carry ``obj`` from ``from`` onto ``to`` as a resize does: ``map_object`` by
-/// ``CanvasMapping::resize``, then ``keep_proportions``.
-void resize_object(Object& obj, geom::CanvasSize from, geom::CanvasSize to);
-void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::CanvasSize to);
-
 /// True for ``x``, ``y``, ``width``, ``height`` and ``rotation``, which the
 /// editors set through their geometry commands.
 [[nodiscard]] bool is_geometry_property(std::string_view name) noexcept;

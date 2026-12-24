@@ -372,23 +372,6 @@ void keep_proportions_json(nlohmann::json& obj, const BoxRect& before, geom::Can
     obj["h"] = frame.h;
 }
 
-void resize_object(Object& obj, geom::CanvasSize from, geom::CanvasSize to)
-{
-    const BoxRect before = obj;
-    map_object(obj, geom::CanvasMapping::resize(from, to));
-    keep_proportions(obj, before, from, to);
-}
-
-void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::CanvasSize to)
-{
-    if (!obj.is_object()) {
-        return;
-    }
-    const BoxRect before = frame_of_json(obj);
-    map_object_json(obj, geom::CanvasMapping::resize(from, to));
-    keep_proportions_json(obj, before, from, to);
-}
-
 void to_json(nlohmann::json& j, const Object& v)
 {
     j = nlohmann::json{
