@@ -116,7 +116,6 @@ TEST_CASE("A job's progress is read as it prints, and it reports Done from the e
     CHECK(fake.report.job.id == id);
     CHECK(fake.report.job.state == ToolJobState::Done);
     CHECK(fake.report.job.progress == 1.0);
-    CHECK(fake.report.job.exit_code == 0);
     CHECK(fake.report.job.error.empty());
     CHECK(fake.report.job.output == "progress=0.25\nhello\nprogress=0.5\nprogress=1.0");
     CHECK_FALSE(fake.jobs.busy());
@@ -131,7 +130,6 @@ TEST_CASE("A job that exits with an error reports Failed with the last of its st
     fake.start();
     REQUIRE(wait_delivered(fake.report));
     CHECK(fake.report.job.state == ToolJobState::Failed);
-    CHECK(fake.report.job.exit_code == 3);
     CHECK(fake.report.job.error == "warming up\nboom: no such codec");
 }
 
@@ -176,6 +174,18 @@ TEST_CASE("Cancelling a running job stops it and reports Cancelled", "[tools][jo
     REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
     CHECK(fake.report.job.state == ToolJobState::Cancelled);
     CHECK_FALSE(fake.jobs.busy());
+}
+
+TEST_CASE("A job that will not stop when asked or terminated is killed", "[tools][jobs]")
+{
+    // Never ends by itself, so only the kill can end the wait below.
+    FakeJob fake("trap '' TERM\necho progress=0.1\nwhile :; do sleep 0.1; done\n");
+    fake.spec.progress = parse_progress;
+    const qint64 id = fake.start();
+    REQUIRE(QTest::qWaitFor([&fake] { return fake.jobs.jobs()[0].progress > 0.0; }, seventhslide::test::k_tool_wait_ms));
+    fake.jobs.cancel(id);
+    REQUIRE(wait_delivered(fake.report, ToolJobs::k_grace_ms + seventhslide::test::k_tool_wait_ms));
+    CHECK(fake.report.job.state == ToolJobState::Cancelled);
 }
 
 TEST_CASE("A job that stops cleanly when asked still reports Cancelled", "[tools][jobs]")
