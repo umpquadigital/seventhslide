@@ -3,10 +3,10 @@
 # stand-in apt-get and dnf: the package it installs is always the one the
 # app checked, whatever is put in its place meanwhile.
 #
-#     sh tests/packaging/test_install_update.sh packaging/linux/seventhslide-install-update
+#     sh tests/packaging/test_install_update.sh packaging
 
 set -eu
-helper=$1
+helper=$1/linux/seventhslide-install-update
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
