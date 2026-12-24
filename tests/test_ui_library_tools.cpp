@@ -110,6 +110,21 @@ QObject* open_card(QObject* root)
     return nullptr;
 }
 
+/// Wait until the ``type`` dialog under ``root`` is open, and give it. It is
+/// made when it is first opened.
+QObject* opened(QObject* root, const char* type)
+{
+    INFO("dialog " << type);
+    QObject* made = nullptr;
+    REQUIRE(wait_until(
+        [&] {
+            made = qml_object(root, type);
+            return made != nullptr && made->property("open").toBool();
+        },
+        5000));
+    return made;
+}
+
 /// Ask the toolbar to delete, and accept the confirm it shows.
 void delete_confirmed(QObject* panel)
 {
@@ -202,15 +217,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 1)));
     REQUIRE(panel->property("canEdit").toBool());
     call(active_tab(panel), "editSelected");
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(panel, "SongEditDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* editor = qml_object(panel, "SongEditDialog");
-    REQUIRE(editor != nullptr);
-    CHECK(editor->property("open").toBool());
+    QObject* editor = opened(panel, "SongEditDialog");
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
@@ -298,14 +305,7 @@ TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]
     // F2 edits the song.
     click(w, centre_of(row_of(list, 0)));
     QTest::keyClick(w, Qt::Key_F2);
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(panel, "SongEditDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* editor = qml_object(panel, "SongEditDialog");
-    REQUIRE(editor != nullptr);
+    QObject* editor = opened(panel, "SongEditDialog");
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
 
@@ -418,15 +418,7 @@ TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][
     CHECK(rundown_titles(facade).back() == QStringLiteral("Delta"));
 
     QTest::keyClick(w, Qt::Key_F2);
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(column, "SongEditDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* editor = qml_object(column, "SongEditDialog");
-    REQUIRE(editor != nullptr);
-    CHECK(editor->property("open").toBool());
+    QObject* editor = opened(column, "SongEditDialog");
     REQUIRE(QMetaObject::invokeMethod(editor, "close"));
     REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
     INFO(ui.warnings());
@@ -2008,15 +2000,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
 
     // + opens the page dialog, empty; an address that is not one keeps Add off.
     call(active_tab(panel), "createItem");
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(browser, "WebPageDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* dialog = qml_object(browser, "WebPageDialog");
-    REQUIRE(dialog != nullptr);
-    REQUIRE(dialog->property("open").toBool());
+    QObject* dialog = opened(browser, "WebPageDialog");
     dialog->setProperty("url", QStringLiteral("not an address"));
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
     dialog->setProperty("url", QStringLiteral("example.com/countdown"));
@@ -2863,15 +2847,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // from the toolbar (found sources are neither).
     CHECK_FALSE(panel->property("canDelete").toBool());
     call(tab, "createItem");
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(tab, "StreamDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* dialog = qml_object(tab, "StreamDialog");
-    REQUIRE(dialog != nullptr);
-    REQUIRE(dialog->property("open").toBool());
+    QObject* dialog = opened(tab, "StreamDialog");
     dialog->setProperty("url", QStringLiteral("not a stream"));
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
     dialog->setProperty("url", QStringLiteral("srt://stage.local:9000"));
@@ -3033,15 +3009,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     click(w, centre_of(row_of(list, 0)));
     REQUIRE(songs->property("canExport").toBool());
     REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("images"))));
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(songs, "ExportImagesDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* ask = qml_object(songs, "ExportImagesDialog");
-    REQUIRE(ask != nullptr);
-    CHECK(ask->property("open").toBool());
+    QObject* ask = opened(songs, "ExportImagesDialog");
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("subject").toString() == QStringLiteral("Alpha"));
     CHECK(ask->property("detail").toString() == QStringLiteral("Song"));
@@ -3051,15 +3019,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     // Sheets to print ask whether to print chords, in which order and, for
     // several songs, into how many files.
     REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("sheets"))));
-    REQUIRE(wait_until(
-        [&] {
-            QObject* made = qml_object(songs, "ExportSongSheetsDialog");
-            return made != nullptr && made->property("open").toBool();
-        },
-        5000));
-    QObject* sheets = qml_object(songs, "ExportSongSheetsDialog");
-    REQUIRE(sheets != nullptr);
-    CHECK(sheets->property("open").toBool());
+    QObject* sheets = opened(songs, "ExportSongSheetsDialog");
     CHECK(sheets->property("fileTitle").toString() == QStringLiteral("Alpha"));
     CHECK(sheets->property("songCount").toInt() == 1);
     QVariant options;
