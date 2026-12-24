@@ -6,10 +6,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "memory_show_setup.hpp"
 #include "operator_ui.hpp"
 #include "rundown_adds.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
@@ -33,7 +33,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::laid_out;
@@ -107,10 +107,8 @@ QPoint top_of(QQuickItem* row)
 
 TEST_CASE("A media browser row dragged far from where it was still drops", "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto images = dir.path / "media" / "images";
     std::filesystem::create_directories(images);
     constexpr int count = 300;
@@ -157,10 +155,8 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
 TEST_CASE("A media row dragged out of the Library shows its ghost over the panels it crosses",
           "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto images = dir.path / "media" / "images";
     std::filesystem::create_directories(images);
     for (int i = 0; i < 3; ++i) {
@@ -214,10 +210,9 @@ TEST_CASE("A media row dragged out of the Library shows its ghost over the panel
 
 TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     auto* rundown = facade.library_show().rundown();
     for (int i = 0; i < 200; ++i) {
         REQUIRE(rundown->addDivider(QStringLiteral("Part %1").arg(i)));
@@ -282,10 +277,8 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
 
 TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto setup = std::make_unique<seventhslide::test::MemoryShowSetup>();
     constexpr int count = 16;
     for (int i = 0; i < count; ++i) {
@@ -323,10 +316,8 @@ TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag
 
 TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Many Verses";
     constexpr int count = 60;

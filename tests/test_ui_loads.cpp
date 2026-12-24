@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "facade_helpers.hpp"
 #include "rundown_adds.hpp"
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
@@ -14,7 +15,6 @@
 #include "output_settings_controller.hpp"
 #include "facade_all.hpp"
 #include "stack_controller.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "theme_controller.hpp"
@@ -28,6 +28,7 @@
 #include <functional>
 
 #include <QVariant>
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QPoint>
 #include <QQuickItem>
@@ -47,7 +48,8 @@ using namespace seventhslide::test::rundown_adds;
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
+using seventhslide::test::MemoryFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
@@ -66,9 +68,7 @@ using seventhslide::test::visible_named;
 // other test instantiates the module.
 TEST_CASE("The operator UI loads", "[ui][smoke]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
 
     OperatorUi ui(facade);
     INFO(ui.warnings());
@@ -81,10 +81,8 @@ TEST_CASE("The operator UI loads", "[ui][smoke]")
 // the Settings pages and the song editor still work.
 TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Amazing Grace";
     song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
@@ -122,9 +120,7 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
 // never move the live output or blank it.
 TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
 
     using seventhslide::db::MediaKind;
@@ -181,9 +177,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
 // them all.
 TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", "[ui][shortcuts]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     seventhslide::model::Song song;
     song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
@@ -252,10 +246,8 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
 // result from the session.
 TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
@@ -306,13 +298,10 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
 TEST_CASE("Settings: whether Blank hides background themes is chosen on the General page",
           "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
-    REQUIRE(dialog != nullptr);
     REQUIRE(QMetaObject::invokeMethod(dialog, "openDialog"));
     QObject* toggle = nullptr;
     REQUIRE(seventhslide::test::wait_until([&] {
@@ -329,17 +318,14 @@ TEST_CASE("Settings: whether Blank hides background themes is chosen on the Gene
     CHECK_FALSE(kept());
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     CHECK(kept());
-    INFO(ui.warnings());
-    CHECK(ui.warnings().empty());
+    ui.check_no_warnings();
 }
 
 TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
           "[ui][settings][audio]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     // A device picked before, not plugged in now (no test lists devices).
     REQUIRE(facade.updateAppSettings({{QStringLiteral("listenDevice"), QStringLiteral("usb-headset")}})
                 .isEmpty());
@@ -388,10 +374,8 @@ TEST_CASE("Settings: where Listen plays is picked on the General page and saved 
 
 TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto names = [&facade] {
         QStringList out;
         for (const QVariant& s : facade.library_show().stacks()->stacks()) {
@@ -444,10 +428,8 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
 TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before dropping a cue",
           "[ui][settings][preview]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto main = facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id"))
                           .toString().toStdString();
     OperatorUi ui(facade);
@@ -494,10 +476,8 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
 // Service Settings and the output editor, as in the slide editor.
 TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][settings][output-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     seventhslide::model::Song song;
     song.title = "Amazing Grace";
     song.lyrics = "---[Verse:1]---\nAmazing grace\nHow sweet the sound";
@@ -645,10 +625,8 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
 // it was opened over: Escape then closes Service Settings.
 TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
     OperatorUi ui(facade);
@@ -689,10 +667,8 @@ TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][
 // last closed, so Escape closes it at once.
 TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(service_id > 0);
     OperatorUi ui(facade);
@@ -735,10 +711,8 @@ TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
 // request reaches the piece of view that answers it.
 TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();
@@ -761,10 +735,8 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
 // selected, and wait for one.
 TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][output-edit]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto count = [&facade] {
         return facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song")).size();
     };
@@ -819,10 +791,8 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
 // Output cards reorder by dragging their title bar.
 TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"));
     REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
     const auto names = [&facade] {
@@ -853,10 +823,8 @@ TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
 // slide thumbnails for it are not a narrow strip in a 16:9 box.
 TEST_CASE("Previews take their output's shape", "[ui][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"));
     REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
     auto outputs = facade.library_show().session().outputs();
@@ -911,10 +879,8 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
 // stack; picking one arms it, and picking it again lets it go.
 TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
     QString lobby_id;
     for (const auto& stack : facade.library_show().session().stack_defs()) {
@@ -964,10 +930,8 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
 // and follows it when the operator points the type elsewhere.
 TEST_CASE("The rundown's type default names the stack the type plays on now", "[ui][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
     QString lobby_id;
     for (const auto& stack : facade.library_show().session().stack_defs()) {
@@ -1005,10 +969,8 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
 // Escape closes it.
 TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][controller]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* menu = ui.find_component("ControllerOptionsMenu");
@@ -1039,9 +1001,7 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
 TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T takes it",
           "[ui][preview]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     using seventhslide::db::MediaKind;
     for (const char* file : {"a.png", "b.png", "c.png"}) {
@@ -1308,9 +1268,7 @@ void stays_at(QQuickItem* view, qreal y)
 TEST_CASE("A take puts each well's lines where the other well's stood, not scrolled there",
           "[ui][preview][scroll]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     const auto main = facade.library_show().stacks()->focusedStackId();
     REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     // Library songs, not service rows: neither side has a rundown item to
@@ -1402,9 +1360,7 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 TEST_CASE("A take puts each well's thumbnails where the other well's stood",
           "[ui][preview][scroll]")
 {
-    seventhslide::test::ensure_qt_application();
-    SessionFacade facade;
-    REQUIRE(facade.open_memory_database());
+    MemoryFacade facade;
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
     using seventhslide::db::MediaKind;
     // Two folders of forty pictures each: more rows than a well shows.
@@ -1488,10 +1444,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
 // is made the first time it is asked for, and kept.
 TEST_CASE("The operator window builds no window until it is opened", "[ui]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     for (const char* name : {"AppSettingsDialog", "CollaborationWindow", "OutputEditDialog",
                              "SongEditDialog", "SaveAsFreeformDialog", "ServicePickerDialog",
@@ -1550,10 +1504,8 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
 // remote's PIN on Remote & API as the admin password.
 TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     OperatorUi ui(facade);
     REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
 

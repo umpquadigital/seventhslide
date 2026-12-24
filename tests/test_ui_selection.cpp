@@ -6,11 +6,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include "facade_helpers.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
-#include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::app::SessionFacade;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::browser_of;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
@@ -45,10 +45,9 @@ using namespace seventhslide::test::ui;
 
 TEST_CASE("Selecting songs in the library", "[ui][selection]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel->setProperty("tabIndex", 0));
@@ -108,10 +107,8 @@ TEST_CASE("Selecting songs in the library", "[ui][selection]")
 
 TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
     REQUIRE(panel->setProperty("tabIndex", 2));
@@ -157,10 +154,9 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
 
 TEST_CASE("Selecting items in the service", "[ui][selection]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
     QTest::qWait(50);
@@ -199,10 +195,8 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     const auto folder = facade.media_repo()
                             ->folders(seventhslide::db::MediaKind::Image)
                             .create("Backgrounds");
@@ -283,10 +277,8 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
 // while the view scrolls far from it still drops: the view keeps it.
 TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][selection][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto images = dir.path / "media" / "images";
     std::filesystem::create_directories(images);
     constexpr int count = 300;
@@ -364,10 +356,8 @@ TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][s
 
 TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    (void)build(facade, dir.path);
+    BuiltFacade facade(dir.path);
     std::vector<qint64> items;
     for (const char* name : {"One", "Two", "Three"}) {
         items.push_back(facade.freeformLibrary()->createFreeform(QString::fromLatin1(name)));
@@ -405,10 +395,9 @@ TEST_CASE("Selecting Freeform items in the library", "[ui][selection]")
 // Rows of the rundown move by dragging; a selected group moves together.
 TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    const Library lib = build(facade, dir.path);
+    BuiltFacade facade(dir.path);
+    const Library& lib = facade.lib;
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
     QTest::qWait(50);
