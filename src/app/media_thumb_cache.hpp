@@ -75,10 +75,6 @@ bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
                                    const std::filesystem::path& source_path,
                                    std::string_view image_filename);
 
-/// Delete every tier of one library image, the larger ones too.
-void remove_media_thumbs(const std::filesystem::path& media_dir,
-                         std::string_view image_filename);
-
 /// A video's thumb at one tier. The whole filename names it, so ``a.mp4``,
 /// ``a.mov`` and an image ``a.png`` never share one.
 [[nodiscard]] std::filesystem::path video_thumb_path(const std::filesystem::path& media_dir,
@@ -97,10 +93,8 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
                          const std::filesystem::path& source_path,
                          std::string_view video_filename);
 
-void remove_video_thumbs(const std::filesystem::path& media_dir,
-                         std::string_view video_filename);
-
-/// Delete the thumbs of library file ``filename`` of ``kind`` (audio has none).
+/// Delete the thumbs of library file ``filename`` of ``kind``, an image's
+/// larger ones too (audio has none).
 void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
                    std::string_view filename);
 

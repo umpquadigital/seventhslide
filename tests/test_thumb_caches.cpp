@@ -45,6 +45,7 @@ namespace fs = std::filesystem;
 
 using namespace seventhslide::app;
 
+using seventhslide::db::MediaKind;
 using seventhslide::fonts::FontIndex;
 using seventhslide::fonts::FontRegistry;
 using seventhslide::test::TempDir;
@@ -247,7 +248,7 @@ TEST_CASE("ensure_media_thumbs_all_tiers writes every tier once", "[app][thumbs]
                                                  k_media_thumb_tier_md)));
 }
 
-TEST_CASE("remove_media_thumbs clears every tier and tolerates absence", "[app][thumbs]")
+TEST_CASE("remove_thumbs clears every tier and tolerates absence", "[app][thumbs]")
 {
     seventhslide::test::ensure_qt_application();
     TempDir tmp;
@@ -255,7 +256,7 @@ TEST_CASE("remove_media_thumbs clears every tier and tolerates absence", "[app][
     const fs::path source = write_source_image(tmp.path / "media", "gone.png", 200, 200);
 
     REQUIRE(ensure_media_thumbs_all_tiers(root, source, "gone.png"));
-    remove_media_thumbs(root, "gone.png");
+    remove_thumbs(root, MediaKind::Image, "gone.png");
 
     for (const int tier :
          {k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg}) {
@@ -264,8 +265,8 @@ TEST_CASE("remove_media_thumbs clears every tier and tolerates absence", "[app][
     }
 
     // Deleting an image whose thumbs were never generated is not an error.
-    REQUIRE_NOTHROW(remove_media_thumbs(root, "never-existed.png"));
-    REQUIRE_NOTHROW(remove_media_thumbs({}, "gone.png"));
+    REQUIRE_NOTHROW(remove_thumbs(root, MediaKind::Image, "never-existed.png"));
+    REQUIRE_NOTHROW(remove_thumbs({}, MediaKind::Image, "gone.png"));
 }
 
 TEST_CASE("A library image has larger tiers, made only when asked for", "[app][thumbs]")
@@ -305,7 +306,7 @@ TEST_CASE("A library image has larger tiers, made only when asked for", "[app][t
     CHECK(widest <= 1920);
     CHECK(fs::exists(media_thumb_path(root, "wide.png", 1920)));
 
-    remove_media_thumbs(root, "wide.png");
+    remove_thumbs(root, MediaKind::Image, "wide.png");
     for (const int tier : k_image_large_tiers) {
         CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
     }
@@ -409,7 +410,7 @@ TEST_CASE("ensure_video_thumbs writes every tier from one frame, then removes th
     // Removing a video's thumbs leaves an image's of the same stem alone.
     const fs::path pic = write_source_image(root / "images", "clip.png", 80, 60);
     REQUIRE(ensure_media_thumbs_all_tiers(root, pic, "clip.png"));
-    remove_video_thumbs(root, "clip.mp4");
+    remove_thumbs(root, MediaKind::Video, "clip.mp4");
     for (const int tier : k_media_thumb_tiers) {
         INFO("tier " << tier);
         REQUIRE_FALSE(fs::exists(video_thumb_path(root, "clip.mp4", tier)));

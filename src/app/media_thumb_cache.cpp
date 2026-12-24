@@ -254,28 +254,6 @@ bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
     return ensure_image_tiers(media_dir, source_path, image_filename, k_media_thumb_tiers);
 }
 
-void remove_media_thumbs(const std::filesystem::path& media_dir,
-                         std::string_view image_filename)
-{
-    if (media_dir.empty()) {
-        return;
-    }
-    const auto remove_tier = [&](int tier) {
-        const auto path = media_thumb_path(media_dir, image_filename, tier);
-        if (path.empty()) {
-            return;
-        }
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
-    };
-    for (const int tier : k_media_thumb_tiers) {
-        remove_tier(tier);
-    }
-    for (const int tier : k_image_large_tiers) {
-        remove_tier(tier);
-    }
-}
-
 std::filesystem::path video_thumb_path(const std::filesystem::path& media_dir,
                                        std::string_view video_filename,
                                        int max_edge)
@@ -308,26 +286,21 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
         [&](int edge) { return grab_video_frame(source_path, edge); });
 }
 
-void remove_video_thumbs(const std::filesystem::path& media_dir,
-                         std::string_view video_filename)
-{
-    for (const int tier : k_media_thumb_tiers) {
-        const auto path = video_thumb_path(media_dir, video_filename, tier);
-        if (path.empty()) {
-            continue;
-        }
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
-    }
-}
-
 void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
                    std::string_view filename)
 {
+    std::error_code ec;  // one that is not there is as good as removed
     if (kind == db::MediaKind::Image) {
-        remove_media_thumbs(media_dir, filename);
+        for (const int tier : k_media_thumb_tiers) {
+            std::filesystem::remove(media_thumb_path(media_dir, filename, tier), ec);
+        }
+        for (const int tier : k_image_large_tiers) {
+            std::filesystem::remove(media_thumb_path(media_dir, filename, tier), ec);
+        }
     } else if (kind == db::MediaKind::Video) {
-        remove_video_thumbs(media_dir, filename);
+        for (const int tier : k_media_thumb_tiers) {
+            std::filesystem::remove(video_thumb_path(media_dir, filename, tier), ec);
+        }
     }
 }
 
