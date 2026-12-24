@@ -5,6 +5,7 @@
 // a test holds the list to fixtures/remote/pin_access.json.
 
 #include <seventhslide/remote/remote_access.hpp>
+#include <seventhslide/util/enum_names.hpp>
 
 #include <algorithm>
 #include <string>
@@ -83,7 +84,7 @@ constexpr const char* k_needs_token = "This needs a token.";
 /// when it may.
 std::string scope_refusal(const std::vector<std::string>& scopes, protocol::Scope scope)
 {
-    const std::string_view name = protocol::scope_name(scope);
+    const std::string_view name = util::name_of(library::k_scopes, scope);
     if (std::ranges::find(scopes, name) != scopes.end()) {
         return {};
     }

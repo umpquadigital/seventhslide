@@ -9,12 +9,12 @@
 // computer's own and are not synced: each grants access to this computer's
 // show. A token does not run out; revoking it ends it.
 //
-// Lives beside the library registry in the app data dir. The file is a
-// ``JsonStoreFile``: one there that cannot be read or is damaged, or that a
-// newer SeventhSlide wrote (``newer_refusal``), reads as no tokens, and every
-// change is refused rather than written over it. While so, it is read again
-// each time it is asked about, so the tokens work once it is put right or
-// moved aside.
+// Lives in ``api_tokens.json``, beside the library registry in the app data
+// dir. The file is a ``JsonStoreFile``: one there that cannot be read or is
+// damaged, or that a newer SeventhSlide wrote (``newer_refusal``), reads as no
+// tokens, and every change is refused rather than written over it. While so,
+// it is read again each time it is asked about, so the tokens work once it is
+// put right or moved aside.
 //
 // When a token was last used changes in memory only (``note_used``), and is
 // written when the app quits (``save_last_used``) and with every make and
@@ -23,6 +23,7 @@
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
 #include "seventhslide/library/store_file.hpp"
+#include "seventhslide/util/enum_names.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -35,16 +36,22 @@
 
 namespace seventhslide::library {
 
-/// ``api_tokens.json`` inside the app data dir.
-inline constexpr std::string_view k_api_tokens_filename = "api_tokens.json";
+/// What a token may do, and what a command of the API needs. Every token has
+/// ``Read``.
+enum class Scope {
+    Read,     ///< answers a question, or moves only the client's own tab
+    Control,  ///< runs the show
+    Rundown,  ///< changes services and their rundowns
+    Library,  ///< changes the library's songs and web pages
+    Setup,    ///< turns outputs, their destinations and Live on and off
+};
 
-/// A token's scopes as the file and the API name them. Every token has
-/// ``read``.
-inline constexpr std::string_view k_scope_read = "read";
-inline constexpr std::string_view k_scope_control = "control";
-inline constexpr std::string_view k_scope_rundown = "rundown";
-inline constexpr std::string_view k_scope_library = "library";
-inline constexpr std::string_view k_scope_setup = "setup";
+/// The scopes as the file and the API name them, in the order a token lists
+/// its own.
+inline constexpr util::Named<Scope> k_scopes[] = {
+    {Scope::Read, "read"},       {Scope::Control, "control"}, {Scope::Rundown, "rundown"},
+    {Scope::Library, "library"}, {Scope::Setup, "setup"},
+};
 
 /// The longest name a token may have, in characters.
 inline constexpr std::size_t k_longest_token_name = 64;
@@ -56,7 +63,7 @@ struct ApiToken {
     /// characters, every one seen where it stands (``util::is_printable``:
     /// no control characters), and no other token's, whatever its case.
     std::string name;
-    /// ``read``, then those given of the others, in the order above.
+    /// ``read``, then those given of the others, in ``k_scopes``' order.
     std::vector<std::string> scopes;
     /// When it was made and last used, ISO 8601 in UTC; ``last_used`` empty
     /// when never.
@@ -122,8 +129,9 @@ public:
     bool save_last_used();
 
 private:
-    struct Entry {
-        ApiToken token;
+    /// A token as the file keeps it. The digest stays in here: what is handed
+    /// out is the ``ApiToken`` alone.
+    struct Entry : ApiToken {
         /// Lower-case hex SHA-256 of the token's secret.
         std::string digest;
     };

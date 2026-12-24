@@ -14,6 +14,8 @@
 #include "store_problems.hpp"
 #include "web_sources.hpp"
 
+#include <seventhslide/util/enum_names.hpp>
+
 #include <QAbstractItemModel>
 #include <QDateTime>
 #include <QList>
@@ -45,15 +47,15 @@ std::string now_text()
 QString access_text(const std::vector<std::string>& scopes)
 {
     QStringList granted;
-    const auto add = [&](std::string_view scope, const QString& name) {
-        if (std::find(scopes.begin(), scopes.end(), scope) != scopes.end()) {
+    const auto add = [&](library::Scope scope, const QString& name) {
+        if (std::ranges::find(scopes, util::name_of(library::k_scopes, scope)) != scopes.end()) {
             granted.push_back(name);
         }
     };
-    add(library::k_scope_control, RemoteController::tr("Control"));
-    add(library::k_scope_rundown, RemoteController::tr("Rundown"));
-    add(library::k_scope_library, RemoteController::tr("Library"));
-    add(library::k_scope_setup, RemoteController::tr("Setup"));
+    add(library::Scope::Control, RemoteController::tr("Control"));
+    add(library::Scope::Rundown, RemoteController::tr("Rundown"));
+    add(library::Scope::Library, RemoteController::tr("Library"));
+    add(library::Scope::Setup, RemoteController::tr("Setup"));
     return granted.isEmpty() ? RemoteController::tr("Read") : QLocale().createSeparatedList(granted);
 }
 

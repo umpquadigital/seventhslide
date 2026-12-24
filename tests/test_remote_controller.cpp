@@ -296,7 +296,7 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    const auto file = tmp.path / std::string(seventhslide::library::k_api_tokens_filename);
+    const auto file = tmp.path / "api_tokens.json";
     QString id;
     QString secret;
     {
@@ -308,6 +308,7 @@ TEST_CASE("Beside another copy, tokens are neither made nor revoked", "[app][rem
         id = remote.tokens().front().toMap().value(QStringLiteral("id")).toString();
     }
     const auto bytes = seventhslide::test::file_bytes(file);
+    REQUIRE_FALSE(bytes.empty());
 
     const QString why = seventhslide::app::opened_beside_another();
     SessionFacade beside;

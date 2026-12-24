@@ -11,6 +11,7 @@
 // Everything in this file is a pure function of a bridge, so it tests against a
 // fake with no sockets.
 
+#include <seventhslide/library/api_token_store.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <chrono>
@@ -43,16 +44,7 @@ enum class ArgType {
 };
 
 /// What a command may do, which says what a client needs to be let run it.
-enum class Scope {
-    Read,     ///< answers a question, or moves only the client's own tab
-    Control,  ///< runs the show
-    Rundown,  ///< changes services and their rundowns
-    Library,  ///< changes the library's songs and web pages
-    Setup,    ///< turns outputs, their destinations and Live on and off
-};
-
-/// A scope's name in the schema and in a token (``read``).
-[[nodiscard]] std::string_view scope_name(Scope scope) noexcept;
+using library::Scope;
 
 struct ArgSpec {
     std::string_view key;

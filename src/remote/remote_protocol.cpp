@@ -4,8 +4,6 @@
 
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
-#include <seventhslide/library/api_token_store.hpp>
-#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -21,13 +19,6 @@ namespace {
 using C = Command;
 using S = Section;
 using A = ArgType;
-
-/// By the names the tokens' file has them by.
-constexpr util::Named<Scope> k_scopes[] = {
-    {Scope::Read, library::k_scope_read},       {Scope::Control, library::k_scope_control},
-    {Scope::Rundown, library::k_scope_rundown}, {Scope::Library, library::k_scope_library},
-    {Scope::Setup, library::k_scope_setup},
-};
 
 /// Navigation inside the current item, on either side.
 const std::vector<S> k_nav{S::Program, S::ProgramImages, S::Preview, S::PreviewImages};
@@ -515,11 +506,6 @@ std::string object_problem(const std::vector<ArgSpec>& specs, const nlohmann::js
 }
 
 } // namespace
-
-std::string_view scope_name(Scope scope) noexcept
-{
-    return util::name_of(k_scopes, scope);
-}
 
 const std::vector<CommandSpec>& command_table()
 {
