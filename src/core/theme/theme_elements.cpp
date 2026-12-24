@@ -5,6 +5,7 @@
 #include "seventhslide/json/read.hpp"
 
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/freeform/paint.hpp"
 
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/rich_text.hpp"
@@ -770,17 +771,12 @@ std::vector<layout::OverlayBox> title_boxes(const ElementSet& set, const Element
             continue;
         }
         const auto& o = el.object;
-        layout::OverlayBox box;
-        static_cast<canvas::BoxRect&>(box) = o;
-        static_cast<canvas::BoxType&>(box) = o;
-        box.rotation = o.rotation;
+        auto box = freeform::overlay_box_of(o);
         box.z = o.z;
         if (el.ignore_blank) {
             box.id = o.id;
             box.ignores_blank = true;
         }
-        box.effects = o.effects;
-        box.paragraph = o.paragraph;
         for (const auto& rich : model::parse_markup_lines(o.text)) {
             box.lines.push_back(layout::styled_line(rich, o.bold, o.italic, o.underline));
         }

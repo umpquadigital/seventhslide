@@ -39,6 +39,10 @@ void fill_painted_type(canvas::BoxType& type, ObjectType kind);
 /// ``clock_mode`` on it.
 [[nodiscard]] canvas::Object painted_object(const Object& obj);
 
+/// The text box ``obj`` is, with no lines: its place, turn, typography as set,
+/// effects and paragraph.
+[[nodiscard]] layout::OverlayBox overlay_box_of(const Object& obj);
+
 /// An indicator's box, geometry and typography only: which verse or slide it
 /// reads changes with the cursor, so its line is added per frame.
 [[nodiscard]] layout::OverlayBox indicator_box(const Object& obj);
