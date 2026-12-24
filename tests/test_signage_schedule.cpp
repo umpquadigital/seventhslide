@@ -57,6 +57,14 @@ TEST_CASE("Starts and Ends are local times of real dates, and an end comes after
     CHECK_FALSE(is_local_time("2026-03-29T24:00:00"));
     CHECK_FALSE(is_local_time("2026-03-29 01:30:00"));
     CHECK_FALSE(is_local_time("2026-3-29T01:30:00"));
+    CHECK_FALSE(is_local_time("2026-03-29T01:30:60"));
+    CHECK_FALSE(is_local_time("2026-03-29T01:60:00"));
+    CHECK_FALSE(is_local_time("2026-03-29T01:30:0x"));
+    CHECK_FALSE(is_local_time("2026-03-29T01:30:00Z"));
+    CHECK_FALSE(is_local_time("2026-03-29T01:30:00.000"));
+    CHECK_FALSE(is_local_time("0000-03-29T01:30:00"));
+    CHECK_FALSE(is_local_time("\xEF\xBB\xBF" "2026-03-29T01:30:00"));
+    CHECK_FALSE(is_local_time(""));
     CHECK(times_refusal("", "").empty());
     CHECK(times_refusal("2026-03-29T09:00:00", "").empty());
     CHECK(times_refusal("", "2026-03-29T09:00:00").empty());
