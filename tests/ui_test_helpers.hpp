@@ -132,6 +132,28 @@ inline QObject* browser_of(QObject* root, const char* is_kind)
     return found;
 }
 
+/// The first dialog under ``root`` titled ``title`` (an object that has both a
+/// title and an ``open``), shown or not; null when there is none.
+inline QObject* dialog_titled(QObject* root, const QString& title)
+{
+    for (QObject* o : root->findChildren<QObject*>()) {
+        if (o->property("title").toString() == title && o->property("open").isValid()) {
+            return o;
+        }
+    }
+    return nullptr;
+}
+
+/// The item of ``window`` whose objectName is ``name``. The test fails when
+/// there is none.
+inline QQuickItem* item(QQuickWindow* window, const char* name)
+{
+    auto* found = window->findChild<QQuickItem*>(QString::fromLatin1(name));
+    INFO(name);
+    REQUIRE(found != nullptr);
+    return found;
+}
+
 /// The Controller's well of what is live (its Program's), under ``root``
 /// (the window): what a test of the live page, video or source looks in, as
 /// a stack with Preview on has a second well beside it.

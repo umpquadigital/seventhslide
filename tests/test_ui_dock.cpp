@@ -30,26 +30,12 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::dock_panel;
 using seventhslide::test::drag;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wheel;
 
 namespace {
-
-/// The DockPanel holding panel ``id``.
-QQuickItem* dock_panel(const OperatorUi& ui, const QString& id)
-{
-    for (QQuickItem* item : ui.window()->findChildren<QQuickItem*>()) {
-        if (QString::fromLatin1(item->metaObject()->className())
-                    .startsWith(QStringLiteral("DockPanel_QMLTYPE_"))
-            && item->property("dockId").toString() == id) {
-            return item;
-        }
-    }
-    INFO("panel " << id.toStdString());
-    FAIL("no such panel");
-    return nullptr;
-}
 
 /// Panel ``panel``'s title bar.
 QQuickItem* title_bar(QQuickItem* panel)

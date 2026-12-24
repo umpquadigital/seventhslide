@@ -51,6 +51,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::point_in;
+using seventhslide::test::dialog_titled;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
@@ -460,13 +461,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     song.verse_order = "v1";
     facade.library_show().session().play_song(song, main);
     REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
-    QObject* confirm = nullptr;
-    for (QObject* child : dialog->findChildren<QObject*>()) {
-        if (seventhslide::test::is_qml_type(child, "AppDialog")
-            && child->property("title").toString() == QStringLiteral("Turn Preview off")) {
-            confirm = child;
-        }
-    }
+    QObject* confirm = dialog_titled(dialog, QStringLiteral("Turn Preview off"));
     REQUIRE(confirm != nullptr);
     click(ui.window(), centre_of(toggle()));
     CHECK(confirm->property("open").toBool());
@@ -749,15 +744,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
     REQUIRE(dialog != nullptr);
     QObject* state = qml_object(dialog, "OutputEditState");
     REQUIRE(state != nullptr);
-    const auto titled = [dialog](const QString& title) -> QObject* {
-        for (QObject* o : dialog->findChildren<QObject*>()) {
-            if (o->property("title").toString() == title && o->property("open").isValid()) {
-                return o;
-            }
-        }
-        return nullptr;
-    };
-    QObject* theme_confirm = titled(QStringLiteral("Delete theme"));
+    QObject* theme_confirm = dialog_titled(dialog, QStringLiteral("Delete theme"));
     REQUIRE(theme_confirm != nullptr);
 
     ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
@@ -819,13 +806,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     REQUIRE(state->setProperty("selectedId", theme));
     QTest::qWait(20);
     click(ui.window(), centre_of(remove));
-    QObject* confirm = nullptr;
-    for (QObject* o : dialog->findChildren<QObject*>()) {
-        if (o->property("title").toString() == QStringLiteral("Delete theme")
-            && o->property("open").isValid()) {
-            confirm = o;
-        }
-    }
+    QObject* confirm = dialog_titled(dialog, QStringLiteral("Delete theme"));
     REQUIRE(confirm != nullptr);
     CHECK(confirm->property("open").toBool());
     REQUIRE(confirm->setProperty("open", false));

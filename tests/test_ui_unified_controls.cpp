@@ -23,6 +23,7 @@ namespace {
 
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::item;
 using seventhslide::test::QmlScene;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_items_of;
@@ -37,12 +38,17 @@ QQuickWindow* show(QmlScene& scene, const char* qml)
     return window;
 }
 
-QQuickItem* item(QQuickWindow* window, const char* name)
+/// The one cell on screen of a glyph picker's grid that shows ``name``.
+QQuickItem* glyph_cell(QQuickWindow* window, const char* name)
 {
-    auto* found = window->findChild<QQuickItem*>(QString::fromLatin1(name));
-    INFO(name);
-    REQUIRE(found != nullptr);
-    return found;
+    QList<QQuickItem*> cells;
+    for (QQuickItem* cell : visible_items_of(window->contentItem(), "QQuickRectangle")) {
+        if (cell->property("modelData").toString() == QLatin1String(name)) {
+            cells.push_back(cell);
+        }
+    }
+    REQUIRE(cells.size() == 1);
+    return cells.front();
 }
 
 // Every new control, as a page would declare it.
@@ -241,19 +247,12 @@ Window {
     REQUIRE(picker->property("menuOpen").toBool());
 
     // The grid's second glyph is "person".
-    QList<QQuickItem*> choices;
-    for (QQuickItem* b : seventhslide::test::visible_items_of(window->contentItem(),
-                                                             "QQuickRectangle")) {
-        if (b->property("modelData").toString() == QStringLiteral("person")) {
-            choices.push_back(b);
-        }
-    }
-    REQUIRE(choices.size() == 1);
+    QQuickItem* person = glyph_cell(window, "person");
     // The grid lines up with the button's right edge.
     const QPointF buttonRight = picker->mapToScene(QPointF(picker->width(), 0));
-    CHECK(choices.front()->mapToScene(QPointF(0, 0)).x() < buttonRight.x());
+    CHECK(person->mapToScene(QPointF(0, 0)).x() < buttonRight.x());
 
-    click(window, centre_of(choices.front()));
+    click(window, centre_of(person));
     CHECK(window->property("chosen").toString() == QStringLiteral("person"));
     CHECK_FALSE(picker->property("menuOpen").toBool());
 }
@@ -284,15 +283,8 @@ Window {
     click(window, centre_of(picker));
     REQUIRE(picker->property("menuOpen").toBool());
 
-    QList<QQuickItem*> choices;
-    for (QQuickItem* b : seventhslide::test::visible_items_of(window->contentItem(),
-                                                             "QQuickRectangle")) {
-        if (b->property("modelData").toString() == QStringLiteral("video")) {
-            choices.push_back(b);
-        }
-    }
-    REQUIRE(choices.size() == 1);
-    click(window, centre_of(choices.front()));
+    QQuickItem* video = glyph_cell(window, "video");
+    click(window, centre_of(video));
     CHECK(window->property("chosen").toString() == QStringLiteral("video"));
     CHECK_FALSE(picker->property("menuOpen").toBool());
 }

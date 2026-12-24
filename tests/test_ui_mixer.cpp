@@ -38,26 +38,13 @@ using seventhslide::library::ChannelMix;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::dock_panel;
 using seventhslide::test::drag;
 using seventhslide::test::list_view_of;
 using seventhslide::test::row_of;
 using seventhslide::test::visible_items_of;
 
 namespace {
-
-/// The DockPanel holding panel ``id``.
-QQuickItem* dock_panel(const OperatorUi& ui, const QString& id)
-{
-    for (QQuickItem* item : ui.window()->findChildren<QQuickItem*>()) {
-        if (QString::fromLatin1(item->metaObject()->className())
-                    .startsWith(QStringLiteral("DockPanel_QMLTYPE_"))
-            && item->property("dockId").toString() == id) {
-            return item;
-        }
-    }
-    FAIL("no panel " << id.toStdString());
-    return nullptr;
-}
 
 /// The first visible item under ``root`` whose ``property`` is ``value``.
 QQuickItem* item_with(QQuickItem* root, const char* property, const QVariant& value)

@@ -2170,6 +2170,7 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
     EditorWindow w;
     w.open_freeform("Cancel");
     REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    // The editor's own, the last: its theme picker has one with the same title.
     QObject* confirm = nullptr;
     for (QObject* o : w.dialog->findChildren<QObject*>()) {
         if (o->property("title").toString() == QStringLiteral("Discard your changes?")) {

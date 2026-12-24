@@ -18,6 +18,7 @@
 #include <QObject>
 #include <QQmlEngine>
 #include <QQmlError>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QString>
@@ -153,5 +154,18 @@ private:
     seventhslide::test::QmlScene scene_;
     QQuickWindow* window_ = nullptr;
 };
+
+/// The DockPanel of ``ui``'s window holding panel ``id``. The test fails when
+/// there is none.
+inline QQuickItem* dock_panel(const OperatorUi& ui, const QString& id)
+{
+    for (QQuickItem* item : ui.window()->findChildren<QQuickItem*>()) {
+        if (is_qml_type(item, "DockPanel") && item->property("dockId").toString() == id) {
+            return item;
+        }
+    }
+    FAIL("no panel " << id.toStdString());
+    return nullptr;
+}
 
 }  // namespace seventhslide::test
