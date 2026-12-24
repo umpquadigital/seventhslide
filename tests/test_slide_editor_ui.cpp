@@ -2254,6 +2254,69 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     CHECK(click_box() == box);
 }
 
+// One box selected shows its handles and that it can be moved; several have one
+// set of handles round them all, and a drag of its corner resizes each. With
+// Shift the press there is for the box under it.
+TEST_CASE("The stage's handles are the one box's, or go round several", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Handles");
+    const auto shape = [&](double x, double y) {
+        REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
+        const auto id = w.selection().value(QStringLiteral("id")).toString();
+        REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, x, y, 200, 100)).isEmpty());
+        return id;
+    };
+    const QString first = shape(400, 300);
+    const QString second = shape(700, 500);
+    auto* quick = w.exposed();
+    auto* canvas = qobject_cast<QQuickItem*>(qml_object(w.dialog, "CanvasStage"));
+    REQUIRE(canvas != nullptr);
+    const auto at = [&](double x, double y) {
+        const double sc = canvas->width() / 1920.0;
+        return canvas->mapToScene(QPointF(x * sc, y * sc)).toPoint();
+    };
+    const auto number = [&](const QString& id, const char* key) {
+        return w.canvas_object(id).value(QLatin1StringView(key)).toDouble();
+    };
+    const auto cursor_over = [&](double x, double y) {
+        QTest::mouseMove(quick, at(x, y));
+        QTest::qWait(0);
+        return quick->cursor().shape();
+    };
+
+    w.objects()->selectObject(first);
+    CHECK(cursor_over(500, 350) == Qt::SizeAllCursor);
+    CHECK(cursor_over(598, 398) == Qt::SizeFDiagCursor);
+    REQUIRE(w.objects()->setLocked(true).isEmpty());
+    CHECK(cursor_over(500, 350) == Qt::ForbiddenCursor);
+    CHECK(cursor_over(598, 398) == Qt::ForbiddenCursor);
+    REQUIRE(w.objects()->setLocked(false).isEmpty());
+
+    w.objects()->selectIds({first, second});
+    CHECK(cursor_over(500, 350) == Qt::ArrowCursor);
+    CHECK(cursor_over(895, 595) == Qt::SizeFDiagCursor);
+    QTest::mousePress(quick, Qt::LeftButton, {}, at(895, 595));
+    for (int i = 1; i <= 4; ++i) {
+        QTest::mouseMove(quick, at(895 + 50 * i, 595 + 50 * i));
+    }
+    QTest::mouseRelease(quick, Qt::LeftButton, {}, at(1095, 795));
+    QTest::qWait(0);
+    const double width = number(second, "width");
+    CHECK(number(first, "x") == 400);
+    CHECK(number(first, "y") == 300);
+    CHECK(number(first, "width") > 200);
+    CHECK(number(second, "x") > 700);
+    CHECK(width > 200);
+
+    const QPoint corner = at(number(second, "x") + width - 5,
+                             number(second, "y") + number(second, "height") - 5);
+    QTest::mouseClick(quick, Qt::LeftButton, Qt::ShiftModifier, corner);
+    QTest::qWait(0);
+    CHECK(w.objects()->selectedIds() == QStringList{first});
+    CHECK(number(second, "width") == width);
+}
+
 TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
 {
     // The stage shows a theme as one picture of the whole design; a move

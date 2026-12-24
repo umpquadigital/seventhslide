@@ -28,13 +28,10 @@ Item {
     /// Where the eight handles of a selection of two or more go, in stage
     /// pixels (``{x, y, w, h}``); null while there are none to show.
     readonly property var handleBox: {
-        if (intern.handle === "marquee" || root.editingId.length)
+        const rects = root.selectedRects()
+        if (intern.handle === "marquee" || root.editingId.length || rects.length < 2)
             return null
-        if (root.selectedIds.length < 2)
-            return null
-        const u = root.unionHandleRect()
-        if (!u)
-            return null
+        const u = tools.unionBounds(rects)
         const sc = root.stageScale()
         return { x: u.x * sc, y: u.y * sc, w: u.w * sc, h: u.h * sc }
     }
@@ -92,11 +89,11 @@ Item {
         return root.selectedRects().some(r => r.locked)
     }
 
-    function unionHandleRect() {
+    /// The rect the selection's handles are on: the one object's, or the box
+    /// round several; null with none selected.
+    function handleRect() {
         const rects = root.selectedRects()
-        if (rects.length < 2)
-            return null
-        return tools.unionBounds(rects)
+        return rects.length > 1 ? tools.unionBounds(rects) : rects[0] || null
     }
 
     function stageScale() {
@@ -161,24 +158,14 @@ Item {
                 return tools.cursorFor(intern.handle)
             if (root.editingId.length)
                 return Qt.ArrowCursor
-            const sc = root.stageScale()
-            const ids = root.selectedIds
-            if (ids.length > 1) {
-                const u = root.unionHandleRect()
-                if (u) {
-                    const h = tools.hitHandle(mouseX, mouseY, u, sc)
-                    if (h.length)
-                        return root.selectionLocked() ? Qt.ForbiddenCursor : tools.cursorFor(h)
-                }
-            } else if (ids.length === 1) {
-                const r = root.rectOf(ids[0])
-                if (r) {
-                    const h = tools.hitHandle(mouseX, mouseY, r, sc)
-                    if (h.length)
-                        return r.locked ? Qt.ForbiddenCursor : tools.cursorFor(h)
-                    if (tools.pointInRect(mouseX / sc, mouseY / sc, r))
-                        return r.locked ? Qt.ForbiddenCursor : Qt.SizeAllCursor
-                }
+            const r = root.handleRect()
+            if (r) {
+                const sc = root.stageScale()
+                const h = tools.hitHandle(mouseX, mouseY, r, sc)
+                // Off its handles, one object alone is moved.
+                if (h.length || (root.selectedIds.length === 1
+                                 && tools.pointInRect(mouseX / sc, mouseY / sc, r)))
+                    return root.selectionLocked() ? Qt.ForbiddenCursor : tools.cursorFor(h.length ? h : "move")
             }
             return Qt.ArrowCursor
         }
@@ -195,40 +182,19 @@ Item {
             intern.additive = root.additiveFrom(mouse)
             intern.startMx = mouse.x
             intern.startMy = mouse.y
-            intern.moved = false
-            intern.previewRects = []
-            intern.previewById = {}
-            intern.snapV = -1
-            intern.snapH = -1
 
-            const ids = root.selectedIds
-            if (ids.length > 1 && !intern.additive) {
-                const u = root.unionHandleRect()
-                if (u) {
-                    const h = tools.hitHandle(mouse.x, mouse.y, u, sc)
-                    if (h.length) {
-                        intern.handle = h
-                        intern.startRects = root.selectedRects()
-                        return
-                    }
-                }
-            } else if (ids.length === 1) {
-                const r = root.rectOf(ids[0])
-                if (r) {
-                    const h = tools.hitHandle(mouse.x, mouse.y, r, sc)
-                    if (h.length) {
-                        intern.handle = h
-                        intern.startRects = [Object.assign({}, r)]
-                        return
-                    }
-                }
+            // Adding to several selected, a press is for the object under it.
+            const r = intern.additive && root.selectedIds.length > 1 ? null : root.handleRect()
+            const h = r ? tools.hitHandle(mouse.x, mouse.y, r, sc) : ""
+            if (h.length) {
+                intern.handle = h
+                intern.startRects = root.selectedRects()
+                return
             }
 
             const hitId = tools.hitObject(cx, cy)
             if (hitId.length) {
                 if (intern.additive) {
-                    intern.handle = ""
-                    intern.startRects = []
                     root.selected(hitId, true)
                     return
                 }
@@ -237,8 +203,8 @@ Item {
                 intern.handle = "pending"
                 intern.startRects = root.selectedRects()
                 if (!intern.startRects.length) {
-                    const r = root.rectOf(hitId)
-                    intern.startRects = r ? [Object.assign({ id: hitId }, r)] : []
+                    const hit = root.rectOf(hitId)
+                    intern.startRects = hit ? [Object.assign({ id: hitId }, hit)] : []
                 }
                 return
             }
@@ -248,7 +214,6 @@ Item {
             intern.marqueeY1 = cy
             intern.marqueeX2 = cx
             intern.marqueeY2 = cy
-            intern.startRects = []
         }
         onPositionChanged: function (mouse) {
             if (!pressed)
