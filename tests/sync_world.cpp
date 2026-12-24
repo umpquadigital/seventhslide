@@ -339,23 +339,6 @@ PathParts parts_of(const std::string& path)
     return out;
 }
 
-bool is_write(StoreOp op)
-{
-    return op == StoreOp::Write || op == StoreOp::WriteSnapshot || op == StoreOp::WritePart
-           || op == StoreOp::WriteAdminKey;
-}
-
-bool is_read(StoreOp op)
-{
-    return op == StoreOp::Read || op == StoreOp::ReadSnapshot || op == StoreOp::ReadPart
-           || op == StoreOp::ReadAdminKey;
-}
-
-bool is_set_aside_op(StoreOp op)
-{
-    return op == StoreOp::SetAside || op == StoreOp::SetAsideSnapshot || op == StoreOp::SetAsidePart;
-}
-
 /// What the judge goes by, worked out once from a state.
 class Judging {
 public:
@@ -548,7 +531,7 @@ private:
         }
         // A copy no call wrote, read where none was written: never excused.
         for (const auto* c : calls) {
-            if (!written.contains(c->root) && (is_read(c->op) || is_set_aside_op(c->op))) {
+            if (!written.contains(c->root) && (is_read(c->op) || is_set_aside(c->op))) {
                 return std::nullopt;
             }
         }
@@ -575,7 +558,7 @@ private:
                 } else if ((e->op == StoreOp::RemovePart || e->op == StoreOp::RemoveSnapshot) && e->answer
                            && *e->answer) {
                     consider(e->ended, "removed (" + op_name(e->op) + ")", false);
-                } else if (is_set_aside_op(e->op)
+                } else if (is_set_aside(e->op)
                            && (e->fault == Fault::Vanished || std::ranges::find(e->still_there, path) == e->still_there.end())) {
                     consider(e->ended, "set aside (" + op_name(e->op) + ")", false);
                 }
@@ -1963,6 +1946,14 @@ struct World::Impl {
     static StoreRead read_store(const std::filesystem::path& root)
     {
         StoreRead out;
+        // Whether ``check`` says so, and throws nothing.
+        const auto is_whole = [](const auto& check) {
+            try {
+                return check();
+            } catch (const std::exception&) {
+                return false;
+            }
+        };
         try {
             seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root));
             const std::array<std::pair<Numbered, const char*>, 3> kinds{
@@ -1970,13 +1961,10 @@ struct World::Impl {
             for (const auto& [kind, folder] : kinds) {
                 for (const auto& m : store.machines(kind)) {
                     for (const auto n : store.sequences(kind, m)) {
-                        bool whole = true;
-                        try {
+                        out.files[std::string(folder) + "/" + m + "/" + std::to_string(n)] = is_whole([&] {
                             (void)seventhslide::sync::unseal(store.read(kind, m, n), "a file");
-                        } catch (const std::exception&) {
-                            whole = false;
-                        }
-                        out.files[std::string(folder) + "/" + m + "/" + std::to_string(n)] = whole;
+                            return true;
+                        });
                     }
                     if (kind == Numbered::Changes) {
                         out.dropped_through[m] = store.dropped_through(m);
@@ -1985,8 +1973,7 @@ struct World::Impl {
             }
             for (const auto& name : store.snapshots()) {
                 const auto path = "snapshot_index/" + name.machine + "/" + std::to_string(name.files);
-                bool whole = true;
-                try {
+                out.files[path] = is_whole([&] {
                     const auto index = seventhslide::sync::snapshot_index_from_json(
                         seventhslide::sync::unseal(store.read_snapshot(name), "a snapshot").body);
                     out.snapshot_files[path] = index.files;
@@ -1994,28 +1981,19 @@ struct World::Impl {
                     for (const auto& p : index.parts) {
                         parts.push_back(p.sha256);
                     }
-                } catch (const std::exception&) {
-                    whole = false;
-                }
-                out.files[path] = whole;
+                    return true;
+                });
             }
             for (const auto& part : store.parts()) {
-                bool whole = true;
-                try {
-                    whole = seventhslide::crypto::sha256_hex(store.read_part(part.sha256)) == part.sha256;
-                } catch (const std::exception&) {
-                    whole = false;
-                }
-                out.files["snapshot_parts/" + part.sha256] = whole;
+                out.files["snapshot_parts/" + part.sha256] = is_whole([&] {
+                    return seventhslide::crypto::sha256_hex(store.read_part(part.sha256)) == part.sha256;
+                });
             }
             for (const auto& fp : store.admin_keys()) {
-                bool whole = true;
-                try {
+                out.files["admin_keys/" + fp] = is_whole([&] {
                     (void)store.read_admin_key(fp);
-                } catch (const std::exception&) {
-                    whole = false;
-                }
-                out.files["admin_keys/" + fp] = whole;
+                    return true;
+                });
             }
         } catch (const std::exception& ex) {
             out.unreadable = ex.what();

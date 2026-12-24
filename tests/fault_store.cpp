@@ -20,11 +20,6 @@ namespace {
 
 using sync::Numbered;
 
-std::string file_name(std::int64_t number)
-{
-    return numbered_file_name(number);
-}
-
 const char* folder_of(Numbered kind)
 {
     switch (kind) {
@@ -58,23 +53,6 @@ bool is_listing(StoreOp op)
 {
     return op == StoreOp::Machines || op == StoreOp::Sequences || op == StoreOp::Snapshots || op == StoreOp::Parts
            || op == StoreOp::AdminKeys;
-}
-
-bool is_read(StoreOp op)
-{
-    return op == StoreOp::Read || op == StoreOp::ReadSnapshot || op == StoreOp::ReadPart
-           || op == StoreOp::ReadAdminKey;
-}
-
-bool is_write(StoreOp op)
-{
-    return op == StoreOp::Write || op == StoreOp::WriteSnapshot || op == StoreOp::WritePart
-           || op == StoreOp::WriteAdminKey;
-}
-
-bool is_set_aside(StoreOp op)
-{
-    return op == StoreOp::SetAside || op == StoreOp::SetAsideSnapshot || op == StoreOp::SetAsidePart;
 }
 
 bool is_remove(StoreOp op)
@@ -268,6 +246,23 @@ std::uint64_t splitmix(std::uint64_t x)
 bool under_path(std::string_view path, std::string_view under)
 {
     return under.empty() || path == under || (under.ends_with('/') && path.starts_with(under));
+}
+
+bool is_read(StoreOp op)
+{
+    return op == StoreOp::Read || op == StoreOp::ReadSnapshot || op == StoreOp::ReadPart
+           || op == StoreOp::ReadAdminKey;
+}
+
+bool is_write(StoreOp op)
+{
+    return op == StoreOp::Write || op == StoreOp::WriteSnapshot || op == StoreOp::WritePart
+           || op == StoreOp::WriteAdminKey;
+}
+
+bool is_set_aside(StoreOp op)
+{
+    return op == StoreOp::SetAside || op == StoreOp::SetAsideSnapshot || op == StoreOp::SetAsidePart;
 }
 
 std::string op_name(StoreOp op)
@@ -913,44 +908,47 @@ std::vector<std::int64_t> FaultStore::sequences(Numbered kind, std::string_view 
     return run<std::vector<std::int64_t>>(t, [&] { return inner_->sequences(kind, machine); });
 }
 
+FaultStore::Target FaultStore::numbered_target(StoreOp op, Numbered kind, std::string_view machine,
+                                               std::int64_t sequence) const
+{
+    return {.op = op,
+            .path = numbered(kind, machine, sequence),
+            .file = root_ / folder_of(kind) / std::string(machine) / numbered_file_name(sequence),
+            .what = what_of(kind),
+            .valid = sync::is_machine_id(machine) && sequence >= 1};
+}
+
 std::string FaultStore::read(Numbered kind, std::string_view machine, std::int64_t sequence)
 {
-    const Target t{.op = StoreOp::Read,
-                   .path = numbered(kind, machine, sequence),
-                   .file = root_ / folder_of(kind) / std::string(machine) / file_name(sequence),
-                   .what = what_of(kind),
-                   .valid = sync::is_machine_id(machine) && sequence >= 1};
-    return run<std::string>(t, [&] { return inner_->read(kind, machine, sequence); });
+    return run<std::string>(numbered_target(StoreOp::Read, kind, machine, sequence),
+                            [&] { return inner_->read(kind, machine, sequence); });
 }
 
 void FaultStore::write(Numbered kind, std::string_view machine, std::int64_t sequence, std::string_view contents)
 {
-    const Target t{.op = StoreOp::Write,
-                   .path = numbered(kind, machine, sequence),
-                   .file = root_ / folder_of(kind) / std::string(machine) / file_name(sequence),
-                   .what = what_of(kind),
-                   .valid = sync::is_machine_id(machine) && sequence >= 1,
-                   .change = kind == Numbered::Changes ? sequence : 0};
+    auto t = numbered_target(StoreOp::Write, kind, machine, sequence);
+    t.change = kind == Numbered::Changes ? sequence : 0;
     run<void>(t, [&] { inner_->write(kind, machine, sequence, contents); });
 }
 
 void FaultStore::set_aside(Numbered kind, std::string_view machine, std::int64_t sequence)
 {
-    const Target t{.op = StoreOp::SetAside,
-                   .path = numbered(kind, machine, sequence),
-                   .file = root_ / folder_of(kind) / std::string(machine) / file_name(sequence),
-                   .what = what_of(kind),
-                   .valid = sync::is_machine_id(machine) && sequence >= 1};
+    const auto t = numbered_target(StoreOp::SetAside, kind, machine, sequence);
     run<void>(t, [&] { inner_->set_aside(kind, machine, sequence); }, left_there(t));
+}
+
+FaultStore::Target FaultStore::snapshot_target(StoreOp op, const sync::SnapshotName& name) const
+{
+    return {.op = op,
+            .path = snapshot_path(name),
+            .file = root_ / "snapshot_index" / name.machine / numbered_file_name(name.files),
+            .what = k_snapshot_what,
+            .valid = valid_name(name)};
 }
 
 void FaultStore::set_aside_snapshot(const sync::SnapshotName& name)
 {
-    const Target t{.op = StoreOp::SetAsideSnapshot,
-                   .path = snapshot_path(name),
-                   .file = root_ / "snapshot_index" / name.machine / file_name(name.files),
-                   .what = k_snapshot_what,
-                   .valid = valid_name(name)};
+    const auto t = snapshot_target(StoreOp::SetAsideSnapshot, name);
     run<void>(t, [&] { inner_->set_aside_snapshot(name); }, left_there(t));
 }
 
@@ -1017,32 +1015,17 @@ std::vector<sync::SnapshotName> FaultStore::snapshots()
 
 std::string FaultStore::read_snapshot(const sync::SnapshotName& name)
 {
-    const Target t{.op = StoreOp::ReadSnapshot,
-                   .path = snapshot_path(name),
-                   .file = root_ / "snapshot_index" / name.machine / file_name(name.files),
-                   .what = k_snapshot_what,
-                   .valid = valid_name(name)};
-    return run<std::string>(t, [&] { return inner_->read_snapshot(name); });
+    return run<std::string>(snapshot_target(StoreOp::ReadSnapshot, name), [&] { return inner_->read_snapshot(name); });
 }
 
 void FaultStore::write_snapshot(const sync::SnapshotName& name, std::string_view contents)
 {
-    const Target t{.op = StoreOp::WriteSnapshot,
-                   .path = snapshot_path(name),
-                   .file = root_ / "snapshot_index" / name.machine / file_name(name.files),
-                   .what = k_snapshot_what,
-                   .valid = valid_name(name)};
-    run<void>(t, [&] { inner_->write_snapshot(name, contents); });
+    run<void>(snapshot_target(StoreOp::WriteSnapshot, name), [&] { inner_->write_snapshot(name, contents); });
 }
 
 bool FaultStore::remove_snapshot(const sync::SnapshotName& name)
 {
-    const Target t{.op = StoreOp::RemoveSnapshot,
-                   .path = snapshot_path(name),
-                   .file = root_ / "snapshot_index" / name.machine / file_name(name.files),
-                   .what = k_snapshot_what,
-                   .valid = valid_name(name)};
-    return run<bool>(t, [&] { return inner_->remove_snapshot(name); });
+    return run<bool>(snapshot_target(StoreOp::RemoveSnapshot, name), [&] { return inner_->remove_snapshot(name); });
 }
 
 std::vector<sync::PartFile> FaultStore::parts()
@@ -1104,26 +1087,26 @@ std::vector<std::string> FaultStore::admin_keys()
     return run<std::vector<std::string>>(t, [&] { return inner_->admin_keys(); });
 }
 
-std::string FaultStore::read_admin_key(std::string_view fingerprint)
+FaultStore::Target FaultStore::admin_key_target(StoreOp op, std::string_view fingerprint) const
 {
     const std::string f(fingerprint);
-    const Target t{.op = StoreOp::ReadAdminKey,
-                   .path = "admin_keys/" + f,
-                   .file = root_ / "admin_keys" / (f + ".json"),
-                   .what = k_admin_key_what,
-                   .valid = sync::is_fingerprint(fingerprint)};
-    return run<std::string>(t, [&] { return inner_->read_admin_key(fingerprint); });
+    return {.op = op,
+            .path = "admin_keys/" + f,
+            .file = root_ / "admin_keys" / (f + ".json"),
+            .what = k_admin_key_what,
+            .valid = sync::is_fingerprint(fingerprint)};
+}
+
+std::string FaultStore::read_admin_key(std::string_view fingerprint)
+{
+    return run<std::string>(admin_key_target(StoreOp::ReadAdminKey, fingerprint),
+                            [&] { return inner_->read_admin_key(fingerprint); });
 }
 
 void FaultStore::write_admin_key(std::string_view fingerprint, std::string_view contents)
 {
-    const std::string f(fingerprint);
-    const Target t{.op = StoreOp::WriteAdminKey,
-                   .path = "admin_keys/" + f,
-                   .file = root_ / "admin_keys" / (f + ".json"),
-                   .what = k_admin_key_what,
-                   .valid = sync::is_fingerprint(fingerprint)};
-    run<void>(t, [&] { inner_->write_admin_key(fingerprint, contents); });
+    run<void>(admin_key_target(StoreOp::WriteAdminKey, fingerprint),
+              [&] { inner_->write_admin_key(fingerprint, contents); });
 }
 
 Scoped unlistable(FaultPlan& plan, std::string under)
