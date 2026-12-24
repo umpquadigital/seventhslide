@@ -477,9 +477,13 @@ private:
     /// ``peer`` speaks another protocol: kept, when it is a signage machine
     /// of a library held.
     void hear_other_protocol(const Peer& peer);
-    /// Why this computer may not set up ``machine`` of ``uid``: it is no
-    /// editor, or that is no signage machine of it; empty when it may.
-    [[nodiscard]] std::string why_not_machine(const std::string& uid, const std::string& machine) const;
+    /// Why this computer may not do what ``may`` asks of its role with
+    /// signage machine ``machine`` of ``uid``: ``refusal`` when its role may
+    /// not, or that the library has no such machine; empty when it may.
+    /// Unless told otherwise, that is to set the machine up.
+    [[nodiscard]] std::string why_not_machine(
+        const std::string& uid, const std::string& machine, bool (*may)(sync::Role) = sync::edits,
+        const char* refusal = "Only an editor of the library may set up its signage machines.") const;
     /// The connection to signage machine ``machine`` of ``uid``; null for none.
     [[nodiscard]] Peer* machine_peer(const std::string& uid, const std::string& machine) const;
     /// Hand ``peer``'s machine its newest Send, and hear what it is offered
