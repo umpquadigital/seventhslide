@@ -37,102 +37,22 @@ jobs:
       - name: Tool scripts
         run: python3 -m py_compile tools/*.py
 
-      # Core is one library, so a dependency cycle between its modules still
-      # builds; these keep the layering in docs/CODING.md true, and the app's
-      # controllers to the dependencies it names.
-      - name: Layering
+      # What each checks is at its top; every one runs, so one push shows all.
+      - name: Checks
         run: |
-          python3 tools/core_layers.py
-          python3 tools/controller_deps.py
-
-      # FFmpeg's log level, error text and frees in one place
-      # (seventhslide/audio/ffmpeg.hpp), for every module that uses it.
-      - name: FFmpeg helpers
-        run: python3 tools/ffmpeg_shared.py
-
-      # Nothing kept that nothing uses: a QML type, JS file or QML class only
-      # CMake names, an invokable or property QML does not use, a fixture
-      # nothing reads, a name no build writes.
-      - name: Unused
-        run: |
-          python3 tools/qml_unused.py
-          python3 tools/qml_api_unused.py
-          python3 tools/fixture_refs.py
-          python3 tools/retired_keys.py
-
-      # Tests that wait for what they expect rather than a fixed time, and
-      # tests a preset leaves out that are tests.
-      - name: Tests
-        run: |
-          python3 tools/test_sleeps.py
-          python3 tools/excluded_tests.py
-
-      # What the workflows run and the build fetches from outside this
-      # repository is fixed: each action by its commit, each download by its
-      # SHA-256 or commit; and each workflow's token reads unless a job asks
-      # for more.
-      - name: Supply chain
-        run: |
-          python3 tools/actions_pinned.py
-          python3 tools/fetch_pinned.py
-
-      # Each platform's packages, the same in docs/BUILDING.md, CI and the
-      # release.
-      - name: Package lists
-        run: python3 tools/package_lists.py
-
-      # Comments and docs that say how things are now: no path kept for an
-      # earlier build, every server command in docs/SERVER.md, and the API's
-      # commands and sections in docs/API.md as the server's schema has them.
-      - name: Comments and docs
-        run: |
-          python3 tools/legacy_markers.py
-          python3 tools/server_commands.py
-          python3 tools/api_docs.py
-
-      # This computer's own files written by library::StoreFile, which never
-      # writes over one it found damaged or could not read.
-      - name: Store files
-        run: python3 tools/store_files.py
-
-      # ASCII text tested by util/strings.hpp, never by <cctype>, whose tests
-      # follow the locale.
-      - name: ASCII text
-        run: python3 tools/cctype_calls.py
-
-      # What a view leaves to others: a text field is the control kit's, and
-      # Enter in a card's field accepts the card; a file chooser's media
-      # formats, and every content rule, are C++'s; a footer is FooterButtons;
-      # a window is a ModalWindow; a QML file stays short enough to read. And
-      # what it owes the operator: an icon-only button says what it does, and a
-      # control that takes a click says what it is.
-      - name: Views
-        run: |
-          python3 tools/text_fields.py
-          python3 tools/card_enter.py
-          python3 tools/file_filters.py
-          python3 tools/button_hints.py
-          python3 tools/control_roles.py
-          python3 tools/footer_buttons.py
-          python3 tools/modal_windows.py
-          python3 tools/ui_wording.py
-          python3 tools/plural_forms.py
-          python3 tools/qml_rules.py
-          python3 tools/qml_size.py
-
-      # Colours from Style.qml in the views, a string view made a QString as
-      # docs/CODING.md spells it, a failure shown in words for people, a
-      # number read from outside made an integer only where it fits, a
-      # statement a loop runs prepared once, and a staging name made in the
-      # one place the sweep reads.
-      - name: Conventions
-        run: |
-          python3 tools/colour_literals.py
-          python3 tools/qstring_views.py
-          python3 tools/entry_errors.py
-          python3 tools/json_int_casts.py
-          python3 tools/db_loop_statements.py
-          python3 tools/staging_names.py
+          failed=
+          for check in \
+            actions_pinned api_docs button_hints card_enter cctype_calls \
+            colour_literals control_roles controller_deps core_layers \
+            db_loop_statements entry_errors excluded_tests fetch_pinned ffmpeg_shared \
+            file_filters fixture_refs footer_buttons json_int_casts legacy_markers \
+            modal_windows package_lists panel_refs plural_forms qml_api_unused \
+            qml_defaults qml_rules qml_size qml_stray_ids qml_unused qstring_views \
+            remote_tokens retired_keys server_commands staging_names store_files \
+            test_sleeps text_fields ui_wording; do
+            python3 "tools/$check.py" || failed="$failed $check"
+          done
+          if [ "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
       # The system packages and Qt 6.8, as the sanitizer job below has them. One
       # that hangs ends here, not at the job's limit; a slow package mirror has
@@ -208,20 +128,6 @@ jobs:
         run: |
           cmake --build build --target seventhslide_lupdate
           git diff --exit-code -- src/i18n
-
-      # The web remote copies the tokens it uses from Style.qml and writes
-      # no colour of its own; this holds the copy to the original.
-      - name: Web remote style tokens
-        run: python3 tools/remote_tokens.py
-
-      # A name a panel uses on its state (``dialog.X``) resolves only at run
-      # time, which lint does not check; and lint does not report another
-      # file's id used inside a function nested in another. These check them.
-      - name: QML panel references
-        run: |
-          python3 tools/panel_refs.py
-          python3 tools/qml_defaults.py
-          python3 tools/qml_stray_ids.py
 
       # Computers syncing in worlds of their own, seeded, and every store call
       # failed once: one at a time, last, as they take minutes. A seed that
