@@ -743,6 +743,39 @@ TEST_CASE("A package carries each kind of row, each file once, and a row whose f
     CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 1);
 }
 
+TEST_CASE("A package leaves out a file whose name has a drive in it", "[freeform-files][app]")
+{
+    const seventhslide::test::TempDir out;
+    MediaFacade from;
+    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
+    // On Windows the name is a file on another drive; elsewhere it is a plain
+    // file here, and is left out all the same.
+#if !defined(_WIN32)
+    write_file(from.media_root() / "images" / "D:x.png", png_bytes(Qt::red));
+#endif
+    const auto service_id = from.library()->createService(QStringLiteral("Evening"));
+    auto* services = from.service_repo();
+    (void)services->add_item(service_id, model::k_item_type_image, model::image_item_data("D:x.png", "Row"));
+    model::FreeformItem card;
+    card.name = "Card";
+    card.document =
+        sample_document("Card", {"src-main"}, "D:x.png", seventhslide::test::k_fixture_sans).to_json();
+    (void)services->add_item(service_id, model::k_item_type_freeform, model::freeform_item_data(card));
+
+    auto& exporter = *from.exporter();
+    const auto file = out.path / "Evening.zip";
+    const auto exported = wait_for_export(exporter, exporter.exportServicePackage(service_id, {}, url_of(file)));
+    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
+    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    std::string refusal;
+    const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
+    INFO(refusal);
+    REQUIRE(opened);
+    REQUIRE(opened->rundown->rows.size() == 2);
+    CHECK(opened->rundown->rows[0].file.empty());
+    CHECK(opened->manifest.media.empty());
+}
+
 TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freeform-files][app]")
 {
     const seventhslide::test::TempDir out;

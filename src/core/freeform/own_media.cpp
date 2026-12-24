@@ -50,21 +50,23 @@ constexpr std::size_t k_title_bytes = 80;
     return library::is_staging_name(name) || name.ends_with(".part") || name.ends_with(".tmp");
 }
 
-/// ``name`` is one file's name in a folder, and nothing more: no folder in
-/// it, and no ``:``, with which Windows reads ``D:x.png`` as a file on
-/// another drive and joins nothing in front of it.
-[[nodiscard]] bool is_plain_file_name(std::string_view name) noexcept
-{
-    return !name.empty() && name != "." && name != ".."
-           && name.find_first_of("/\\:") == std::string_view::npos;
-}
-
 [[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
 {
     return kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
 }
 
 }  // namespace
+
+std::string OwnMedia::sync_path() const
+{
+    return std::string(model::k_freeform_media_subdir) + "/" + place();
+}
+
+bool is_plain_file_name(std::string_view name) noexcept
+{
+    return !name.empty() && name != "." && name != ".."
+           && name.find_first_of("/\\:") == std::string_view::npos;
+}
 
 bool is_own_media_part(std::string_view part) noexcept
 {

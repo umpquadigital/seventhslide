@@ -1413,7 +1413,7 @@ try {
     for (const auto& item : job->rows) {
         const auto kind = item.kind();
         const auto add = [&](db::MediaKind media_kind, const nlohmann::json& name) {
-            if (name.is_string() && plain_name(name.get<std::string>())) {
+            if (name.is_string() && freeform::is_plain_file_name(name.get<std::string>())) {
                 const auto sync_path = std::string(db::media_subdir(media_kind)) + "/" + name.get<std::string>();
                 std::error_code ec;
                 if (!fs::exists(job->media.media_root / sync_path, ec)) {
