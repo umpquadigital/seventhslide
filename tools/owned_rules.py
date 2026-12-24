@@ -1,34 +1,40 @@
 #!/usr/bin/env python3
-"""Check that a content rule C++ owns is not written again in QML or JavaScript.
+"""Check that what one place owns is not written again elsewhere.
 
-Rules about content live in C++, and the views call them. Once a rule has
-moved, a second copy in a view drifts from the C++ one without any test
-noticing; so does a rule one shared JavaScript file owns (js/ListKeys.js).
-Each entry of RULES names a rule, the code that owns it, the folders it is
+Some rules live in one place, which the rest calls: rules about content in
+C++, which the views call; a rule of the views in one shared JavaScript file
+(js/ListKeys.js); a rule of the C++ in one helper (library::StoreFile). A
+second copy drifts from the first without any test noticing. Each entry of
+RULES names a rule, the code that owns it, the folders and the files it is
 checked in, and a pattern that only a copy of it would write. This fails on
-every match in the QML and JavaScript of those folders, unless ALLOWED names
-the file for that rule, and on an ALLOWED entry that matches nothing. Comments
-are not read; strings and regular expressions are.
+every match, unless ALLOWED names the file for that rule, and on an ALLOWED
+entry that matches nothing. Comments are not read, nor what is inside a string
+of the C++; the views' strings and regular expressions are.
 
-    python3 tools/qml_rules.py    # exit 1 and list each one found
+    python3 tools/owned_rules.py    # exit 1 and list each one found
 """
 from __future__ import annotations
 
+import functools
 import re
 import sys
 from typing import NamedTuple
 
-from _check import blank, line_of, report, source_files, unused
+from _check import CPP, blank, line_of, report, source_files, unused
 
 
 class Rule(NamedTuple):
     name: str
-    owner: str  # what the views call instead
+    owner: str  # what to use instead
     dirs: tuple[str, ...]
     pattern: re.Pattern[str]
+    suffixes: set[str] = {".qml", ".js"}
 
 
 VIEWS = ("src/ui", "src/remote/web/js")
+# <cctype>'s functions.
+CCTYPE = (r"is(?:space|alpha|digit|alnum|upper|lower|xdigit|punct|print|cntrl|graph|blank)"
+          r"|to(?:lower|upper)")
 
 RULES = [
     Rule("a Bible reference's book part",
@@ -138,6 +144,52 @@ RULES = [
          ("src/ui",),
          # Ctrl+S read from a key event (its S, with Ctrl or not), or a shortcut's.
          re.compile(r"\bQt\.Key_S\b|\bStandardKey\.Save\b|[\"']ctrl\+s[\"']", re.I)),
+    Rule("an editor field's default",
+         "the value C++ gives with its default filled in (docs/CODING.md)",
+         ("src/ui/editors",),
+         # A value to fall back on, || 75 or || "linear"; || 0 and || "" guard a null. A
+         # function's optional argument takes a default parameter: function open(tab = "general").
+         re.compile(r'\|\|[ \t]*(?:(?!0\b)\d[\d.]*|"[^"]+")')),
+    Rule("FFmpeg's log level and error words",
+         "audio::quiet_ffmpeg and audio::av_error_text",
+         ("src",),
+         # FFmpeg's own calls. Two that set its level undo each other.
+         re.compile(r"\b(?:av_log_set_level|av_strerror|av_make_error_string)\s*\("),
+         CPP),
+    Rule("the owner of an FFmpeg object",
+         "the deleters and unique_ptrs in seventhslide/audio/ffmpeg.hpp",
+         ("src",),
+         # A deleter's operator() taking an AV..., Sws... or Swr... pointer; a lambda is not seen.
+         re.compile(r"\boperator\(\)\s*\(\s*(?:const\s+)?(?:AV|Sws|Swr)\w*\s*(?:const\s*)?\*"),
+         CPP),
+    Rule("the name of a file still being written",
+         "library::staging_path and is_staging_name",
+         ("src",),
+         # Its parts, put together by hand: the sweep after a crash finds only staging_path's.
+         re.compile(r"\bk_staging_(?:prefix|suffix)\b"),
+         CPP),
+    Rule("how this computer's own files are written",
+         "library::StoreFile",
+         ("src/core/library",),
+         # A file written by hand, which may write over one found damaged or not readable.
+         re.compile(r"\b(?:write_file_atomically|write_new_file_atomically|write_cache_file"
+                    r"|move_file_durably|ofstream|fopen|QFile)\b"),
+         CPP),
+    Rule("a string view made a QString",
+         "QString::fromUtf8(view)",
+         ("src",),
+         # Its data() given, with a length, or without one and read to a NUL it may not have.
+         re.compile(r"from(?:Utf8|Latin1|Local8Bit)\([^()]*\.data\(\)\s*[,)]"),
+         CPP),
+    Rule("a test of ASCII text",
+         "util/strings.hpp (is_space, is_digit, to_lower and the rest)",
+         ("src",),
+         # <cctype>, whose tests follow the locale: included, a function of it called (std::isspace
+         # or a bare isspace, not x.isspace or my_isspace), or one passed by name (::tolower).
+         re.compile(r"#\s*include\s*<(?:cctype|ctype\.h)>"
+                    rf"|(?:\bstd::|::|(?<![\w.:>]))(?:{CCTYPE})\s*\("
+                    rf"|(?:\bstd::|(?<![\w:])::)(?:{CCTYPE})\b"),
+         CPP),
 ]
 
 # (rule name, file): why it may write the pattern.
@@ -145,25 +197,35 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("a QR code's size", "src/ui/controls/QrImage.qml"): "the control that sizes them",
     ("the keys that style typed words", "src/ui/js/TextKeys.js"): "the one test of those keys",
     ("the key that saves an editor", "src/ui/controls/FooterButtons.qml"): "the one Save key",
+    ("FFmpeg's log level and error words", "src/audio/ffmpeg.cpp"): "the one place for them",
+    ("the owner of an FFmpeg object", "src/audio/include/seventhslide/audio/ffmpeg.hpp"): "the owners",
+    ("the owner of an FFmpeg object", "src/audio/ffmpeg.cpp"): "the owners' code",
+    ("the name of a file still being written", "src/core/include/seventhslide/library/library.hpp"):
+        "the names",
+    ("the name of a file still being written", "src/core/library/library.cpp"):
+        "staging_path and is_staging_name",
+    ("how this computer's own files are written", "src/core/library/store_file.cpp"): "StoreFile",
+    ("a test of ASCII text", "src/core/sync/member_list.cpp"): "the sync thread's",
 }
 
 
 def main() -> int:
     problems: list[str] = []
     used: set[tuple[str, str]] = set()
+    code_of = functools.lru_cache(maxsize=None)(blank)  # several rules read the same files
     for rule in RULES:
-        for rel, text in source_files(rule.dirs, {".qml", ".js"}):
+        for rel, text in source_files(rule.dirs, rule.suffixes):
             found = sorted({line_of(text, m.start())
-                            for m in rule.pattern.finditer(blank(text, strings=False))})
+                            for m in rule.pattern.finditer(code_of(text, strings=".cpp" in rule.suffixes))})
             if found and (rule.name, rel) in ALLOWED:
                 used.add((rule.name, rel))
                 continue
             lines = text.split("\n")
             problems += [f"{rel}:{n}: {lines[n - 1].strip()} ({rule.name}: {rule.owner})"
                          for n in found]
-    problems += unused("qml_rules.py", [f"{name}: {f}" for name, f in ALLOWED
-                                        if (name, f) not in used])
-    return report("qml rules", problems)
+    problems += unused("owned_rules.py", [f"{name}: {f}" for name, f in ALLOWED
+                                          if (name, f) not in used])
+    return report("owned rules", problems)
 
 
 if __name__ == "__main__":
