@@ -309,8 +309,8 @@ CI runs clang-tidy with the two checks in `.clang-tidy`:
 - GitHub Actions from other repositories are pinned to a full commit SHA, with
   the version in a comment. Every workflow sets
   `permissions: contents: read` at the top (`tools/actions_pinned.py`).
-- `FetchContent` dependencies are pinned by `URL_HASH SHA256` or a full commit
-  in `GIT_TAG` (`tools/fetch_pinned.py`).
+- `FetchContent` dependencies are files pinned by `URL_HASH SHA256`
+  (`tools/fetch_pinned.py`).
 - Package lists appear in BUILDING.md, the CI workflows and `release.yml`.
   Change them together (`tools/package_lists.py`).
 - New checks in `tools/` use the helpers in `tools/_check.py`.
