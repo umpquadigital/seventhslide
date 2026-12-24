@@ -32,29 +32,24 @@ namespace seventhslide::layout {
 template <class LayOut, class Fits>
 [[nodiscard]] auto shrink_to_fit(const std::vector<double>& scales, LayOut lay_out, Fits fits)
 {
-    using Laid = decltype(lay_out(1.0));
-    // Every step below ``lo`` is too big. The steps tried stop at one that
-    // fits, ``hi``, or at the last, which is taken fitting or not.
+    // Every step below ``lo`` is too big, and ``out`` is laid out at ``hi``,
+    // which fits once the first loop is done. The last step is taken fitting
+    // or not.
     const std::size_t last = scales.size() - 1;
     std::size_t lo = 0;
     std::size_t hi = 0;
-    Laid out{};
-    for (std::size_t probe = 0;; probe = std::min(last, probe * 2 + 1)) {
-        Laid laid = lay_out(scales[probe]);
-        const bool fit = fits(laid);
-        if (fit || probe == last) {
-            out = std::move(laid);
-            if (!fit) {
-                return out;
-            }
-            hi = probe;
-            break;
+    auto out = lay_out(scales[hi]);
+    while (!fits(out)) {
+        if (hi == last) {
+            return out;
         }
-        lo = probe + 1;
+        lo = hi + 1;
+        hi = std::min(last, hi * 2 + 1);
+        out = lay_out(scales[hi]);
     }
     while (lo < hi) {
         const std::size_t mid = lo + (hi - lo) / 2;
-        Laid laid = lay_out(scales[mid]);
+        auto laid = lay_out(scales[mid]);
         if (fits(laid)) {
             hi = mid;
             out = std::move(laid);

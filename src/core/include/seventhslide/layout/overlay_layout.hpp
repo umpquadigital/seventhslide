@@ -21,9 +21,9 @@ namespace seventhslide::layout {
  * Each run is measured in the box font with its own style on top (family,
  * size, bold, italic, margin), the box's bold and italic having been baked
  * into the runs already. A row is as tall as its largest run at the box line
- * height (default 1.15); each run sits centred in the row by its own font's
- * metrics. Logical lines are ``line_gap`` percent of the font size apart. A
- * line with no text keeps one empty row.
+ * height (default 1.15), and all its runs sit on one baseline, set by the box's
+ * font at that size. Logical lines are ``line_gap`` percent of the font size
+ * apart. A line with no text keeps one empty row.
  *
  * Empty for a box with no lines or no area (paint skips those).
  */

@@ -6,7 +6,6 @@
 
 #include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/util/numbers.hpp"
-#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -57,20 +56,6 @@ inline constexpr double k_max_letter_spacing_px = 200.0;
         return 0.0;
     }
     return std::clamp(px, k_min_letter_spacing_px, k_max_letter_spacing_px);
-}
-
-/// Extra width from CSS-style tracking between UTF-8 code points.
-[[nodiscard]] inline double tracking_extra_px(std::string_view text, double letter_spacing) noexcept
-{
-    const double spacing = clamp_letter_spacing_px(letter_spacing);
-    if (spacing == 0.0 || text.empty()) {
-        return 0.0;
-    }
-    const std::size_t n = util::utf8_length(text);
-    if (n < 2) {
-        return 0.0;
-    }
-    return static_cast<double>(n - 1) * spacing;
 }
 
 /// CSS ``line-height`` -> ``ceil(size_px * factor)`` (default factor 1.2).
@@ -125,12 +110,6 @@ public:
     /// the approx fallback (wrapping would otherwise collapse).
     [[nodiscard]] virtual double measure_width(
         std::string_view text, const FontStyle& style) = 0;
-
-    /// Line box height in pixels for ``style`` (independent of glyph load success).
-    [[nodiscard]] virtual int line_height_px(const FontStyle& style) const
-    {
-        return css_line_height_px(style.size_px, style.line_height);
-    }
 
     /// Ascent, descent and height of ``style``'s font. The default is a
     /// proportion of the size, for measurers with no real font behind them.

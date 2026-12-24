@@ -5,7 +5,7 @@
 #include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 
-#include <algorithm>
+#include <utility>
 
 namespace seventhslide::scene {
 
@@ -18,26 +18,25 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
     const auto font = layout::make_font_style(box, line.type);
     const double size = font.size_px;
     const double factor = box.line_height > 0.0 ? box.line_height : 1.2;
-    out.height = layout::line_box_height_px(size, factor);
-    const auto metrics = measurer.font_metrics(font);
-    // Taller line boxes centre the font's own height in them.
-    const double half_leading = std::max(0.0, (out.height - metrics.height) * 0.5);
 
     if (line.has_chords) {
         // The chord row opens up the lyric's line box where its capitals
         // begin: line spacing and the room above the capitals stay above the
         // chords, so chord lines sit as far apart as plain lines do, and each
         // chord is the gap away from its words.
+        const auto metrics = measurer.font_metrics(font);
+        out.height = layout::line_box_height_px(size, factor);
+        const double lyric_baseline = layout::baseline_in_line_box(out.height, metrics);
         const auto chord_font = layout::chord_font(font, chords);
         const int chord_row = layout::chord_row_px(measurer, font, chords);
         auto placed = layout::place_chord_items(line.chords.items, font, chord_font, measurer);
         out.x = std::move(placed.x);
         out.hyphens = std::move(placed.hyphens);
         out.width = placed.width;
-        const double above_caps = half_leading + metrics.ascent - metrics.cap_height;
         out.height += chord_row;
-        out.chord_baseline = above_caps + measurer.font_metrics(chord_font).cap_height;
-        out.baseline = half_leading + chord_row + metrics.ascent;
+        out.chord_baseline =
+            lyric_baseline - metrics.cap_height + measurer.font_metrics(chord_font).cap_height;
+        out.baseline = lyric_baseline + chord_row;
         return out;
     }
 

@@ -143,7 +143,7 @@ struct LineFace {
         const auto& song = theme.song;
         style = layout::make_font_style(song, type);
         measure = layout::bind_run_measurer(measurer, style);
-        line_height = measurer.line_height_px(style);
+        line_height = layout::css_line_height_px(style.size_px, style.line_height);
         chord_row = layout::chord_row_px(measurer, style, song.chords);
     }
 
