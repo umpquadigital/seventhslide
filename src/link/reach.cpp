@@ -46,10 +46,7 @@ std::string address_of(const QHostAddress& host, quint16 port)
 
 bool is_local_address(const QHostAddress& address)
 {
-    // A connection taken on both families shows an IPv4 peer as ``::ffff:...``.
-    bool v4 = false;
-    const QHostAddress plain(address.toIPv4Address(&v4));
-    const auto& a = v4 ? plain : address;
+    const auto a = plain_address(address);
     if (a.isNull() || a.isLoopback() || a.isLinkLocal()) {
         return !a.isNull();
     }
