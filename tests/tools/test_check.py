@@ -15,7 +15,8 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "tools"))
 
 import _check  # noqa: E402
-from _check import blank, closing, line_of, own_text, problem_at, report, source_files, unused  # noqa: E402
+from _check import (  # noqa: E402
+    arguments, blank, closing, line_of, own_text, problem_at, report, source_files, unused)
 
 
 class Blank(unittest.TestCase):
@@ -156,6 +157,19 @@ class Closing(unittest.TestCase):
 
     def test_unclosed_is_the_end(self):
         self.assertEqual(closing("f(a, (b)", 1), 8)
+
+
+class Arguments(unittest.TestCase):
+    def test_cut_at_the_calls_own_commas(self):
+        self.assertEqual(arguments("f(a, g(b, c), {d, e}[0]) + h(i)", 1), ["a", "g(b, c)", "{d, e}[0]"])
+
+    def test_none_and_an_empty_last(self):
+        self.assertEqual(arguments("f( )", 1), [])
+        self.assertEqual(arguments("f(a, )", 1), ["a", ""])
+
+    def test_text_from_shown(self):
+        shown = 'f("a, (b", c)'
+        self.assertEqual(arguments(blank(shown), 1, shown), ['"a, (b"', "c"])
 
 
 class OwnText(unittest.TestCase):

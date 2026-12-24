@@ -36,7 +36,7 @@ but must not use QML or Qt Quick. Only `crypto` uses OpenSSL.
 
 Core's modules are layered. A module may include its own headers and those of
 lower tiers; modules in the same tier don't include each other.
-`tools/core_layers.py` enforces this, so update the list there as well as here.
+`tools/core_layers.py` reads the list below and enforces this.
 
 1. `util`
 2. `json`, `geom`, `platform`, `media`, `crypto`, `music`
@@ -309,8 +309,8 @@ CI runs clang-tidy with the two checks in `.clang-tidy`:
 - GitHub Actions from other repositories are pinned to a full commit SHA, with
   the version in a comment. Every workflow sets
   `permissions: contents: read` at the top (`tools/actions_pinned.py`).
-- `FetchContent` dependencies are pinned by `URL_HASH SHA256` or a full commit
-  in `GIT_TAG` (`tools/fetch_pinned.py`).
+- `FetchContent` dependencies are files pinned by `URL_HASH SHA256`
+  (`tools/fetch_pinned.py`).
 - Package lists appear in BUILDING.md, the CI workflows and `release.yml`.
   Change them together (`tools/package_lists.py`).
 - New checks in `tools/` use the helpers in `tools/_check.py`.

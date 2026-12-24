@@ -117,6 +117,25 @@ def closing(code: str, at: int) -> int:
     return len(code)
 
 
+def arguments(code: str, open_paren: int, shown: str | None = None) -> list[str]:
+    """The arguments of the call whose ``(`` is at ``open_paren``. Its
+    brackets and commas are found in ``code``; the arguments are from
+    ``shown``, the same text with its strings, when that is given."""
+    text = code if shown is None else shown
+    end = closing(code, open_paren)
+    args, depth, start = [], 0, open_paren + 1
+    for i in range(start, end):
+        if code[i] in "([{":
+            depth += 1
+        elif code[i] in ")]}":
+            depth -= 1
+        elif code[i] == "," and depth == 0:
+            args.append(text[start:i].strip())
+            start = i + 1
+    last = text[start:end].strip()
+    return [*args, last] if last or args else []
+
+
 def own_text(code: str, brace: int, kept: str | None = None) -> str:
     """The text of the object whose ``{`` is at ``brace``, its children's
     blanked: what it sets itself. Its braces are found in ``code``; its text
