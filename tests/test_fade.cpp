@@ -51,8 +51,6 @@ namespace {
     frame.content_transition = seventhslide::model::transition_from_fade(enable_fade, duration_ms);
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = 200;
     text.box.height = 100;
     text.box.font_family = "DejaVu Sans";
@@ -271,8 +269,6 @@ TEST_CASE("paint_text_content multiplies outer painter opacity for fade", "[rend
     seventhslide::test::ensure_qt_application();
 
     SceneTextContent text;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = 200;
     text.box.height = 80;
     text.box.font_family = "DejaVu Sans";

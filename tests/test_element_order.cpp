@@ -141,8 +141,6 @@ struct Media {
     frame.background.color = "#000000";
     seventhslide::scene::SceneTextContent text;
     text.z = body_z;
-    text.box.x = 0;
-    text.box.y = 0;
     text.box.width = k_w;
     text.box.height = k_h;
     text.box.font_family = "Liberation Sans";

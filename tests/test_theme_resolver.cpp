@@ -36,8 +36,6 @@ OutputConfig make_fixture_output(const nlohmann::json& doc)
     OutputConfig oc;
     oc.id = doc.at("output").at("id").get<std::string>();
     oc.name = doc.at("output").at("name").get<std::string>();
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     oc.category_defaults = doc.at("output").at("category_defaults");
 
     // The same three looks in every kind's library, so a case reads the same

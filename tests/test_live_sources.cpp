@@ -223,8 +223,6 @@ TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows"
     // round the Video area): its picture over its plate hides what is
     // beneath there; shown clear, what is beneath shows there too.
     scene::SceneFrame below;
-    below.canvas_width = 1920;
-    below.canvas_height = 1080;
     below.mode = scene::SceneMode::Empty;
     below.background.type = seventhslide::layout::BackgroundType::Color;
     below.background.color = "#ff0000";
@@ -339,8 +337,6 @@ TEST_CASE("The black behind a live source shown clear comes and goes with the ch
     // A's black, going out after A's frame has, is still A's, and shows
     // nothing while A is lost.
     scene::SceneFrame slide;
-    slide.canvas_width = 1920;
-    slide.canvas_height = 1080;
     slide.mode = scene::SceneMode::Empty;
     const scene::SceneBackground black = a.background;
     render::ScenePresentation fade;
@@ -397,8 +393,6 @@ TEST_CASE("An output repaints as its live source is lost, its picture the same",
         fading.present(scene::share_frame(camera_frame("ndi:CAM", clear)));
         fading.set_source_frames(lost);
         scene::SceneFrame slide;
-        slide.canvas_width = 1920;
-        slide.canvas_height = 1080;
         slide.mode = scene::SceneMode::Song;
         slide.transition_key = "song";
         slide.background_transition = seventhslide::model::transition_from_fade(true, 500);
