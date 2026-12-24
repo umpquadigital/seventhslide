@@ -26,6 +26,8 @@ public:
     void set_setting(std::string_view key, const nlohmann::json& value);
 
     // --- outputs (full replace) ---
+    /// Every output, by its place, and those of one place by their ids: the
+    /// same order in every library that holds them.
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs();
     void save_outputs(const std::vector<model::OutputConfig>& outputs);
 
