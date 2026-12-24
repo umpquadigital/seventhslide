@@ -42,7 +42,6 @@
 #include <seventhslide/util/unique_name.hpp>
 
 #include <algorithm>
-#include <fstream>
 #include <functional>
 #include <map>
 #include <optional>
@@ -58,35 +57,9 @@ namespace {
 namespace fs = std::filesystem;
 using nlohmann::json;
 
-constexpr std::size_t k_hash_chunk = 1 << 20;
-
 [[nodiscard]] std::string extension_of(std::string_view name)
 {
     return util::to_lower(fs::path(std::string(name)).extension().string());
-}
-
-/// ``path``'s SHA-256, or nullopt when it cannot be read or ``cancelled`` is set.
-[[nodiscard]] std::optional<std::string> sha256_of(const fs::path& path, const std::atomic<bool>& cancelled)
-{
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        return std::nullopt;
-    }
-    crypto::Sha256 sha;
-    std::string chunk(k_hash_chunk, '\0');
-    while (in) {
-        if (cancelled.load()) {
-            return std::nullopt;
-        }
-        in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-        if (in.gcount() > 0) {
-            sha.update(std::string_view(chunk.data(), static_cast<std::size_t>(in.gcount())));
-        }
-    }
-    if (in.bad()) {
-        return std::nullopt;
-    }
-    return sha.finish_hex();
 }
 
 /// ``yyyy-MM-ddTHH:mm:ss``, as a service's date is kept.
@@ -201,7 +174,7 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
     const auto sha_of_need = [&](std::size_t n) -> const std::string& {
         auto& known = own_sha[n];
         if (known.empty()) {
-            known = sha256_of(plan.got[n].staged, cancelled).value_or("-");
+            known = crypto::sha256_hex_of_file(plan.got[n].staged, &cancelled).value_or("-");
         }
         return known;
     };
@@ -270,7 +243,7 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         for (auto it = lib_lo; !here.same_as && it != lib_hi; ++it) {
             auto& known = library_sha[it->second];
             if (known.empty()) {
-                known = sha256_of(dir / it->second, cancelled).value_or("-");
+                known = crypto::sha256_hex_of_file(dir / it->second, &cancelled).value_or("-");
             }
             if (known == sha) {
                 here.reuse = it->second;  // the staged copy stays until the commit

@@ -25,7 +25,8 @@ std::string sha256_hex(std::string_view bytes)
     return to_hex(sha256(bytes));
 }
 
-std::optional<std::string> sha256_hex_of_file(const std::filesystem::path& path)
+std::optional<std::string> sha256_hex_of_file(const std::filesystem::path& path,
+                                              const std::atomic<bool>* cancelled)
 {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
@@ -34,6 +35,9 @@ std::optional<std::string> sha256_hex_of_file(const std::filesystem::path& path)
     Sha256 hash;
     std::array<char, 64 * 1024> buffer{};
     while (in) {
+        if (cancelled != nullptr && cancelled->load()) {
+            return std::nullopt;
+        }
         in.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         hash.update(std::string_view(buffer.data(), static_cast<std::size_t>(in.gcount())));
     }
