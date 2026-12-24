@@ -1146,30 +1146,6 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
         reach.set_typed_addresses(fingerprint, {right});
         CHECK(Reach(laptop.link, file, quick_reach()).typed_addresses(fingerprint) == std::vector<std::string>{right});
     }
-    SECTION("one kept as an earlier SeventhSlide kept it is read")
-    {
-        std::ofstream(file) << nlohmann::json{{"format", 1}, {"computers", nlohmann::json::object()},
-                                              {"typed", {{fingerprint, right}}}}
-                                   .dump();
-        CHECK(Reach(laptop.link, file, quick_reach()).typed_addresses(fingerprint) == std::vector<std::string>{right});
-    }
-    SECTION("an invite reached out to as an earlier SeventhSlide kept it, an address an entry, is read")
-    {
-        const auto at = [](const char* address, const char* invite) {
-            return nlohmann::json{{"library", "lib"}, {"address", address}, {"invite", invite}, {"expires", k_expires}};
-        };
-        std::ofstream(file) << nlohmann::json{{"format", 1},
-                                              {"computers", nlohmann::json::object()},
-                                              {"expected", {at("far.example.org:8766", "feedface"),
-                                                            at("203.0.113.9:9000", "feedface"),
-                                                            at("far.example.org:8766", "feedface"),
-                                                            at("elsewhere.example.org:8766", "")}}}
-                                   .dump();
-        const Reach read(laptop.link, file, quick_reach());
-        CHECK(read.invite_addresses("lib", "feedface")
-              == std::vector<std::string>{"far.example.org:8766", "203.0.113.9:9000"});
-        CHECK(read.invite_addresses("lib", "").empty());
-    }
     SECTION("cleared while it is being tried, it does not come back by getting through")
     {
         Reach reach(laptop.link, file, quick_reach());

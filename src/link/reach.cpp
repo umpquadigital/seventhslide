@@ -788,20 +788,11 @@ void Reach::load()
     if (got.state == library::StoreFileRead::State::Missing) {
         return;
     }
-    // The addresses of each, "host:port" each; one alone as an earlier
-    // SeventhSlide kept it.
+    // The addresses of each, "host:port" each.
     const auto addresses_in = [](const json& kept) {
-        std::vector<std::string> out;
-        const auto take = [&](const json& a) {
-            if (a.is_string() && sync::parse_address(a.get<std::string>()) && out.size() < sync::k_most_addresses) {
-                out.push_back(a.get<std::string>());
-            }
-        };
-        if (kept.is_array()) {
-            std::ranges::for_each(kept, take);
-        } else {
-            take(kept);
-        }
+        auto out = seventhslide::json::strings_in(kept);
+        std::erase_if(out, [](const std::string& a) { return !sync::parse_address(a); });
+        out.resize(std::min(out.size(), sync::k_most_addresses));
         return out;
     };
     if (const auto typed = j.find("typed"); typed != j.end() && typed->is_object()) {
@@ -820,30 +811,6 @@ void Reach::load()
             if (auto kept = addresses_in(e.value("addresses", json())); !kept.empty()) {
                 expected_.push_back({e["library"].get<std::string>(), e["invite"].get<std::string>(),
                                      e["expires"].get<std::string>(), std::move(kept)});
-            }
-        }
-    }
-    // As an earlier SeventhSlide kept them: an address each, an invite's in
-    // turn. Those that name no invite cannot be told used, and are let go.
-    if (const auto expected = j.find("expected"); expected != j.end() && expected->is_array()) {
-        for (const auto& e : *expected) {
-            if (!e.is_object() || !e.value("library", json()).is_string() || !e.value("invite", json()).is_string()
-                || !e.value("expires", json()).is_string() || e["invite"].get<std::string>().empty()) {
-                continue;
-            }
-            auto kept = addresses_in(e.value("address", json()));
-            if (kept.empty()) {
-                continue;
-            }
-            const auto library = e["library"].get<std::string>();
-            const auto invite = e["invite"].get<std::string>();
-            const auto same = std::ranges::find_if(
-                expected_, [&](const Expected& x) { return x.library == library && x.invite == invite; });
-            if (same == expected_.end()) {
-                expected_.push_back({library, invite, e["expires"].get<std::string>(), std::move(kept)});
-            } else if (std::ranges::find(same->addresses, kept.front()) == same->addresses.end()
-                       && same->addresses.size() < sync::k_most_addresses) {
-                same->addresses.push_back(kept.front());
             }
         }
     }
