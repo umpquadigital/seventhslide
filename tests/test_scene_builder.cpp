@@ -67,11 +67,7 @@ using seventhslide::test::oracle_dir;
 
 OutputConfig make_song_oc(std::string name = "Main", std::string id = "out-main")
 {
-    OutputConfig oc;
-    oc.id = std::move(id);
-    oc.name = std::move(name);
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    OutputConfig oc{.id = std::move(id), .name = std::move(name)};
     seventhslide::test::set_look(oc, {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 500}, {"font_family", "Helvetica"}, {"font_size", 48}, {"follow_lines", 2}, {"highlight_color", "#ffffff"}, {"other_lines", {{"color", "#888888"}}}, {"active_line", {{"size", 60}}}, {"background_type", "color"}, {"background_color", "#010203"}});
     return oc;
 }
@@ -270,11 +266,8 @@ TEST_CASE("build_scene_frame fills the copyright notice's tokens", "[scene][copy
     auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
     const auto built = build_slides(in, measurer);
 
-    Song meta;
-    meta.show_copyright = true;
-    meta.authors = {"Wayne Hooper"};
-    meta.copyright = "© 1962";
-    meta.ccli_song_number = "7201044";
+    Song meta{.authors = {"Wayne Hooper"}, .copyright = "© 1962", .ccli_song_number = "7201044",
+              .show_copyright = true};
 
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "999");
@@ -294,11 +287,8 @@ TEST_CASE("a song that opts out of copyright keeps every other token", "[scene][
     auto in = song_input("---[Verse:1]---\nOne\n", "v1", {oc});
     const auto built = build_slides(in, measurer);
 
-    Song meta;
-    meta.title = "We Have This Hope";
-    meta.authors = {"Wayne Hooper"};
-    meta.key = "A";
-    meta.show_copyright = false;
+    Song meta{.title = "We Have This Hope", .authors = {"Wayne Hooper"}, .show_copyright = false,
+              .key = "A"};
 
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "999");
@@ -390,9 +380,7 @@ TEST_CASE("a switched-off title design leaves the cue in the song design", "[sce
         return build_slides(in, measurer);
     };
 
-    Song meta;
-    meta.show_copyright = true;
-    meta.authors = {"Wayne Hooper"};
+    Song meta{.authors = {"Wayne Hooper"}, .show_copyright = true};
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "");
     extras.song_copyright = meta.show_copyright;
@@ -474,9 +462,7 @@ TEST_CASE("a slide rule counts the slides its own design paints", "[scene][eleme
     REQUIRE(groups[0].is_title);
     REQUIRE_FALSE(groups[1].is_title);
 
-    Song meta;
-    meta.authors = {"Wayne Hooper"};
-    meta.show_copyright = true;
+    Song meta{.authors = {"Wayne Hooper"}, .show_copyright = true};
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(meta, "");
     extras.song_copyright = true;
@@ -507,12 +493,8 @@ TEST_CASE("build_scene_frame fills the reference's tokens", "[scene][bible_ref]"
     in.bible.verses = {{16, "For God so loved"}};
     const auto built = build_slides(in, measurer);
 
-    seventhslide::model::BiblePassage passage;
-    passage.book = "John";
-    passage.chapter = 3;
-    passage.verse_start = 16;
-    passage.verse_end = 16;
-    passage.version = "KJV";
+    seventhslide::model::BiblePassage passage{.book = "John", .chapter = 3, .verse_start = 16,
+                                              .verse_end = 16, .version = "KJV"};
 
     seventhslide::scene::SceneExtras extras;
     extras.bible_ref_vars = seventhslide::scene::bible_ref_token_values(passage);
@@ -561,10 +543,8 @@ TEST_CASE("build_scene_frame separates title slides from song body", "[scene][cl
         if (title_on) {
             th::add_element(design.titles, th::clock_element("te_title_clock", 10, 10, 20));
         }
-        ThemeEntry text;
-        text.id = "t1";
-        text.name = "Titles";
-        text.style = th::with_titles(json::object(), design, {box});
+        ThemeEntry text{.id = "t1", .name = "Titles",
+                        .style = th::with_titles(json::object(), design, {box})};
 
         oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
         oc.song_themes = {text};
@@ -882,11 +862,7 @@ TEST_CASE("build_scene_frame video background theme", "[scene]")
 TEST_CASE("build_scene_frame expands long song lines into visual wraps", "[scene][wrap]")
 {
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     // ApproxTextMeasurer: ~0.5*size per char -> wide glyphs.
     seventhslide::test::set_look(oc, {{"box_x", 0}, {"box_y", 0}, {"width_px", 200}, {"height_px", 400},
                                       {"font_family", "X"}, {"font_size", 40}, {"follow_lines", 0},
@@ -945,12 +921,8 @@ TEST_CASE("build_scene_frame freeform objects and overlay", "[scene][freeform]")
     ApproxTextMeasurer measurer;
     const auto j = load_json(fixtures_dir("freeform") / "simple_two_outputs.json");
 
-    OutputConfig main;
-    main.name = "Main";
-    main.id = "out-main";
-    OutputConfig lt;
-    lt.name = "Lower Third";
-    lt.id = "out-lt";
+    OutputConfig main{.id = "out-main", .name = "Main"};
+    OutputConfig lt{.id = "out-lt", .name = "Lower Third"};
 
     auto input = input_for(ContentKind::Freeform, {main, lt});
     input.freeform.document = seventhslide::freeform::Document::from_json(j);
@@ -1266,9 +1238,7 @@ TEST_CASE("A Freeform indicator shows a verse played twice running twice", "[sce
     REQUIRE(doc.cues[4].section_start);
 
     ApproxTextMeasurer measurer;
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     const auto indicator_at = [&](const seventhslide::freeform::Document& d, int line) {
         auto in = input_for(ContentKind::Freeform, {oc});
         in.freeform.document = d;
@@ -1323,9 +1293,7 @@ TEST_CASE("show_lyrics hides the song body and keeps the chrome", "[scene][show_
     seventhslide::scene::SceneExtras extras;
     extras.copyright_vars = copyright_token_values(
         [] {
-            Song song;
-            song.show_copyright = true;
-            song.authors = {"Writer"};
+            Song song{.authors = {"Writer"}, .show_copyright = true};
             return song;
         }(),
         "");

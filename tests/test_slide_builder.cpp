@@ -53,10 +53,8 @@ ThemeEntry titled_text_theme(std::string id)
     auto box = seventhslide::test::title_text_element();
     box.object.font_size = 64;
 
-    ThemeEntry text;
-    text.id = std::move(id);
-    text.name = "Titles";
-    text.style = seventhslide::test::style_with_titles(json::object(), {box});
+    ThemeEntry text{.id = std::move(id), .name = "Titles",
+                    .style = seventhslide::test::style_with_titles(json::object(), {box})};
     return text;
 }
 
@@ -147,8 +145,6 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
     oc.name = "Main";
     oc.id = "out-main";
     seventhslide::test::set_look(oc, {{"font_size", 20}});
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     seventhslide::test::set_look(oc, {{"width_px", 1000}, {"height_px", 800}});
     oc.song_themes = {
         ThemeEntry{"t_big", "Big", seventhslide::test::flat_style({{"font_size", 72}, {"align", "left"}})},
@@ -171,11 +167,7 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
 
 TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[session][chords]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"font_size", 20}, {"show_chords", true}});
 
     auto in = song_input("---[Verse:1]---\n[G]Amazing [D/F#]grace\n[Em]how [break]sweet\n", "v1",
@@ -209,11 +201,7 @@ TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo o
     // first and too small for the line, shows G shapes and splits it, so its
     // parts are the rows the line list and Save as Freeform read.
     const auto output = [](std::string id, int width, int height, bool capo) {
-        OutputConfig oc;
-        oc.name = id;
-        oc.id = std::move(id);
-        oc.canvas_width = 1920;
-        oc.canvas_height = 1080;
+        OutputConfig oc{.id = id, .name = std::move(id)};
         json look = {{"font_size", 20}, {"show_chords", true}, {"width_px", width}, {"height_px", height}};
         if (capo) {
             look["chord_shapes"] = "capo";
@@ -255,8 +243,6 @@ TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
     oc.song_themes = {text};
 
@@ -282,11 +268,7 @@ TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")
 
 TEST_CASE("title slide shows upcoming lyrics when the theme overlay is off", "[session][title]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 500}, {"font_size", 48}, {"follow_lines", 4}, {"title_slide_show_lines", true}, {"fluid_slides", true}, {"other_lines", {{"color", "#888888"}}}});
 
     auto in = song_input("---[Verse:1]---\nLine one\nLine two\n---[Verse:2]---\nLine three\n",
@@ -319,8 +301,6 @@ TEST_CASE("a theme with its title design switched off paints no title overlay", 
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
 
     ApproxTextMeasurer measurer;
@@ -360,8 +340,6 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
     OutputConfig main_oc;
     main_oc.name = "Main";
     main_oc.id = "out-main";
-    main_oc.canvas_width = 1920;
-    main_oc.canvas_height = 1080;
     main_oc.category_defaults = json{{"song", {{"theme", "t1"}}}};
     main_oc.song_themes = {main_text};
 
@@ -388,9 +366,7 @@ TEST_CASE("switching a title design off is one output's business", "[session][ti
 
 TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
 
     auto in = input_for(ContentKind::Freeform, {oc});
     in.freeform.document = hello_document({"out-main"});
@@ -410,9 +386,7 @@ TEST_CASE("SlideBuilder compiles a Freeform document", "[session]")
 
 TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
 {
-    OutputConfig oc;
-    oc.name = "Main";
-    oc.id = "out-main";
+    OutputConfig oc{.id = "out-main", .name = "Main"};
     seventhslide::test::set_look(oc, {{"show_bible_text", true}, {"bible_text_box_width", 800}, {"bible_text_box_height", 400}, {"bible_main_font_size", 40}, {"bible_main_font_family", "Helvetica"}});
 
     auto bible_in = input_for(ContentKind::Bible, {oc});
@@ -546,8 +520,6 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 1}, {"fluid_slides", true},
                  {"other_lines", {{"color", "#888888"}}}, {"highlight_color", "#ffffff"}};
@@ -606,8 +578,6 @@ TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chi
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     json look = {{"box_x", 100}, {"box_y", 200}, {"width_px", 1600}, {"height_px", 800},
                  {"font_size", 48}, {"follow_lines", 2}, {"title_slide_show_lines", true},
                  {"other_lines", {{"color", "#888888"}}}};
@@ -743,8 +713,6 @@ TEST_CASE("paging does not mix active lines across a theme chip", "[session][the
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
-    oc.canvas_width = 1920;
-    oc.canvas_height = 1080;
     seventhslide::test::set_look(oc, {{"width_px", 1600}, {"height_px", 800}, {"font_size", 48}, {"follow_lines", 0}, {"fluid_slides", true}});
     oc.song_themes = {
         ThemeEntry{"t-a", "A", {{"font_size", 48}}},
@@ -797,18 +765,14 @@ namespace {
 
 [[nodiscard]] OutputConfig song_box(std::string id, int width_px, int lines_high)
 {
-    OutputConfig oc;
-    oc.id = id;
-    oc.name = std::move(id);
+    OutputConfig oc{.id = id, .name = std::move(id)};
     seventhslide::test::set_look(oc, {{"width_px", width_px}, {"height_px", lines_high * 58}, {"font_size", 48}});
     return oc;
 }
 
 [[nodiscard]] OutputConfig bible_box(std::string id, int width, int height)
 {
-    OutputConfig oc;
-    oc.id = id;
-    oc.name = std::move(id);
+    OutputConfig oc{.id = id, .name = std::move(id)};
     seventhslide::test::set_look(oc, {{"show_bible_text", true},
                                       {"bible_text_box_width", width},
                                       {"bible_text_box_height", height},
