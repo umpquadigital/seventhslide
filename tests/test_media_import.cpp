@@ -46,6 +46,7 @@ using seventhslide::db::MediaKind;
 using seventhslide::test::DiskFacade;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::wait_for_import;
+using seventhslide::test::wait_for_reply;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
@@ -462,34 +463,34 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
         DiskFacade facade(dir.path);
         root = facade.media_root();
     }
-    fs::create_directories(root / "videos");
-    fs::create_directories(root / "images");
-    write_filler_file(root / "videos" / ".import-0123abcd.part", 100, 'v');
-    write_filler_file(root / "images" / ".import-4567ef01.part", 100, 'v');
-    write_filler_file(root / "videos" / "keep.mp4", 100, 'v');
-    write_filler_file(root / "videos" / ".import-notes.txt", 100, 'v');
-    // A download's folder, with yt-dlp's half-made file in it.
-    fs::create_directories(root / "videos" / ".import-dl000000.part");
-    write_filler_file(root / "videos" / ".import-dl000000.part" / "abc.mp4.part", 100, 'v');
-    fs::create_directories(root / "theme_backgrounds");
-    write_filler_file(root / "theme_backgrounds" / ".import-89abcdef.part", 100, 'v');
-    fs::create_directories(root / "thumbs" / "160");
-    fs::create_directories(root / "thumbs" / "freeform");
-    write_filler_file(root / "thumbs" / "160" / "a.jpg.999999999-0.tmp", 100, 'v');
-    write_filler_file(root / "thumbs" / "freeform" / "3.stamp.999999999-1.tmp", 100, 'v');
-    write_filler_file(root / "thumbs" / "160" / "a.jpg", 100, 'v');
+    struct Left {
+        const char* path;
+        bool stays;
+    };
+    const std::vector<Left> files{
+        {"videos/.import-0123abcd.part", false},
+        {"images/.import-4567ef01.part", false},
+        {"theme_backgrounds/.import-89abcdef.part", false},
+        // In a download's folder, which goes too.
+        {"videos/.import-dl000000.part/abc.mp4.part", false},
+        {"thumbs/160/a.jpg.999999999-0.tmp", false},
+        {"thumbs/freeform/3.stamp.999999999-1.tmp", false},
+        {"videos/keep.mp4", true},
+        {"videos/.import-notes.txt", true},
+        {"thumbs/160/a.jpg", true},
+    };
+    for (const auto& file : files) {
+        fs::create_directories((root / file.path).parent_path());
+        write_filler_file(root / file.path, 100, 'v');
+    }
 
     DiskFacade facade(dir.path);
 
-    REQUIRE_FALSE(fs::exists(root / "videos" / ".import-0123abcd.part"));
-    REQUIRE_FALSE(fs::exists(root / "images" / ".import-4567ef01.part"));
-    REQUIRE_FALSE(fs::exists(root / "theme_backgrounds" / ".import-89abcdef.part"));
-    REQUIRE(fs::exists(root / "videos" / "keep.mp4"));
-    REQUIRE(fs::exists(root / "videos" / ".import-notes.txt"));
-    REQUIRE_FALSE(fs::exists(root / "videos" / ".import-dl000000.part"));
-    REQUIRE_FALSE(fs::exists(root / "thumbs" / "160" / "a.jpg.999999999-0.tmp"));
-    REQUIRE_FALSE(fs::exists(root / "thumbs" / "freeform" / "3.stamp.999999999-1.tmp"));
-    REQUIRE(fs::exists(root / "thumbs" / "160" / "a.jpg"));
+    for (const auto& file : files) {
+        INFO(file.path);
+        CHECK(fs::exists(root / file.path) == file.stays);
+    }
+    CHECK_FALSE(fs::exists(root / "videos" / ".import-dl000000.part"));
 }
 
 TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app][media][import]")
@@ -565,18 +566,12 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     auto& themes = *facade.library_show().themes();
     const auto bg_themes = themes.list(QStringLiteral("Main"), QStringLiteral("bg"));
     REQUIRE_FALSE(bg_themes.isEmpty());
-    bool uploaded = false;
-    QObject::connect(&themes, &seventhslide::app::ThemeController::assetUploadFinished,
-                     [&](qint64, const QString& error) {
-                         CHECK(error.isEmpty());
-                         uploaded = true;
-                     });
-    REQUIRE(themes.upload_asset(QStringLiteral("Main"),
-                               bg_themes.front().toMap().value(QStringLiteral("id")).toString(),
-                               QStringLiteral("bg"),
-                               QUrl::fromLocalFile(qpath(dir.path / "dawn.png")).toString())
-            > 0);
-    REQUIRE(QTest::qWaitFor([&] { return uploaded; }, 10000));
+    const auto upload = themes.upload_asset(QStringLiteral("Main"),
+                                            bg_themes.front().toMap().value(QStringLiteral("id")).toString(),
+                                            QStringLiteral("bg"),
+                                            QUrl::fromLocalFile(qpath(dir.path / "dawn.png")).toString());
+    CHECK(wait_for_reply<QString>(themes, &seventhslide::app::ThemeController::assetUploadFinished, upload, 10000)
+              .isEmpty());
     // Thumbnails are written in the background; let them land.
     REQUIRE(QTest::qWaitFor(
         [&] { return fs::exists(facade.media_root() / seventhslide::library::k_thumbs_dirname); },

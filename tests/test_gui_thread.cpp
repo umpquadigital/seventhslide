@@ -2,13 +2,13 @@
 
 #include "gui_thread.hpp"
 #include "test_qt_app.hpp"
+#include "test_wait.hpp"
 
 #include <QCoreApplication>
 #include <QObject>
 #include <QThread>
 
 #include <atomic>
-#include <chrono>
 #include <thread>
 
 using seventhslide::app::call_on_gui_thread;
@@ -40,10 +40,7 @@ TEST_CASE("call_on_gui_thread marshals a worker's call to the GUI thread", "[app
         value = result.second;
         finished = true;
     });
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!finished && std::chrono::steady_clock::now() < deadline) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-    }
+    (void)seventhslide::test::wait_until([&] { return finished.load(); }, 5000);
     worker.join();
     REQUIRE(finished);
     REQUIRE(ran_on == gui);
