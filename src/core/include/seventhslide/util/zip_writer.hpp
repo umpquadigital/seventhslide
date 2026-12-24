@@ -107,8 +107,9 @@ private:
     Entry pending_;
     /// Bytes written so far.
     std::uint64_t offset_ = 0;
-    bool finished_ = false;
-    bool broken_ = false;
+    /// No entry can be begun: one is part written, and may have stopped there,
+    /// or finish was called.
+    bool closed_ = false;
     std::string error_;
 };
 

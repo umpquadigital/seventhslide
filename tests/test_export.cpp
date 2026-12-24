@@ -192,6 +192,7 @@ TEST_CASE("ZipWriter refuses what would make a bad archive", "[export][zip]")
     CHECK_FALSE(zip.error().empty());
     REQUIRE(zip.finish());
     CHECK_FALSE(zip.add("b.png", "late"));
+    CHECK_FALSE(zip.finish());
     CHECK(read_zip(out.str()).size() == 1);
 }
 

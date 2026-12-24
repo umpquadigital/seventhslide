@@ -44,7 +44,7 @@ public:
 
 private:
     struct State;
-    std::unique_ptr<State> state_;
+    std::unique_ptr<State> state_;  ///< null once finished
 };
 
 }  // namespace seventhslide::crypto

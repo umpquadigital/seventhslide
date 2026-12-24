@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <utility>
 
 namespace seventhslide::crypto {
 
@@ -61,7 +62,6 @@ std::map<std::string, std::string> parse_sha256sums(std::string_view text)
 
 struct Sha256::State {
     openssl::Owned<EVP_MD_CTX> ctx{EVP_MD_CTX_new()};
-    bool finished = false;
 };
 
 Sha256::Sha256() : state_(std::make_unique<State>())
@@ -74,7 +74,7 @@ Sha256::~Sha256() = default;
 
 void Sha256::update(std::string_view bytes)
 {
-    if (state_->finished) {
+    if (!state_) {
         throw std::logic_error("SHA-256 used after it finished");
     }
     openssl::check(EVP_DigestUpdate(state_->ctx.get(), bytes.data(), bytes.size()), "SHA-256 failed");
@@ -82,14 +82,14 @@ void Sha256::update(std::string_view bytes)
 
 std::string Sha256::finish_hex()
 {
-    if (state_->finished) {
+    if (!state_) {
         throw std::logic_error("SHA-256 already finished");
     }
     // Finished whether or not it succeeds: a failed context is not used again.
-    state_->finished = true;
+    const auto state = std::move(state_);
     unsigned char digest[EVP_MAX_MD_SIZE];
     unsigned int size = 0;
-    openssl::check(EVP_DigestFinal_ex(state_->ctx.get(), digest, &size), "SHA-256 failed");
+    openssl::check(EVP_DigestFinal_ex(state->ctx.get(), digest, &size), "SHA-256 failed");
     return to_hex(std::string_view(reinterpret_cast<const char*>(digest), size));
 }
 
