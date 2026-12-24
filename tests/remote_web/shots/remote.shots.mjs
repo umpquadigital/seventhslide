@@ -10,6 +10,7 @@
 
 import path from 'node:path';
 
+import { LIBRARY_TABS } from '../harness/remote-page.mjs';
 import { expect, test } from '../harness/test.mjs';
 
 const SIZES = {
@@ -18,7 +19,7 @@ const SIZES = {
   phone: { width: 390, height: 844 },
 };
 
-const dir = process.env.SEVENTHSLIDE_REMOTE_SHOTS_DIR || 'test-results/shots';
+const dir = process.env.SEVENTHSLIDE_REMOTE_SHOTS_DIR;
 
 for (const [size, viewport] of Object.entries(SIZES)) {
   test.describe(size, () => {
@@ -55,7 +56,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       // Narrow screens keep the service and the library in a drawer.
       const drawer = await remote.drawerButton.isVisible();
       if (drawer) await remote.openDrawer();
-      for (const tab of remote.libraryTabLabels) {
+      for (const tab of LIBRARY_TABS) {
         await remote.showLibrary(tab);
         await shot(`04-library-${tab.toLowerCase()}`);
       }

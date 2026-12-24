@@ -7,12 +7,10 @@
 const WAIT_TIMEOUT_MS = 5_000;
 
 export class Observer {
-  constructor(app, socket) {
-    this.app = app;
+  constructor(socket) {
     this.socket = socket;
     /** Every section, as the last snapshot and patches left them. */
     this.state = {};
-    this.boot = '';
     this.seq = 0;
     this.acks = new Map();
     this.listeners = new Set();
@@ -26,22 +24,19 @@ export class Observer {
   static async connect(app) {
     const socket = new WebSocket(`ws://127.0.0.1:${app.port}/api/v1/ws`,
       { headers: { Authorization: `Bearer ${app.fixture.observerToken}` } });
-    const observer = new Observer(app, socket);
+    const observer = new Observer(socket);
     await observer.waitFor((s) => s.program !== undefined, 'the first snapshot');
     return observer;
   }
 
   receive(msg) {
-    if (msg.type === 'hello') {
-      this.boot = msg.boot;
-    } else if (msg.type === 'snapshot') {
-      this.state = { ...msg.sections };
+    if (msg.type === 'snapshot') {
+      this.state = msg.sections;
     } else if (msg.type === 'patch') {
       Object.assign(this.state, msg.sections);
     } else if (msg.type === 'ack') {
-      const resolve = this.acks.get(msg.id);
+      this.acks.get(msg.id)(msg);
       this.acks.delete(msg.id);
-      if (resolve) resolve(msg);
     }
     for (const listener of this.listeners) listener();
   }
@@ -57,21 +52,14 @@ export class Observer {
     return find(await this.waitFor(find, `${title} in the rundown`)).id;
   }
 
-  /** Send a command; answers the ack (``ok``, ``error``, ``code``,
-   *  ``data``). */
-  send(name, args = {}) {
+  /** Send a command that has to succeed, and wait until it has. */
+  async run(name, args = {}) {
     const id = `obs${++this.seq}`;
-    return new Promise((resolve) => {
+    const ack = await new Promise((resolve) => {
       this.acks.set(id, resolve);
       this.socket.send(JSON.stringify({ type: 'cmd', id, name, args }));
     });
-  }
-
-  /** Send a command that has to succeed. */
-  async run(name, args = {}) {
-    const ack = await this.send(name, args);
     if (!ack.ok) throw new Error(`${name} was refused: ${ack.error}`);
-    return ack;
   }
 
   /** Wait until ``predicate(state)`` holds; ``what`` names it in the failure. */

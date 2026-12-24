@@ -3,7 +3,6 @@
 // The library's "Sunday Service" plays its reading (John 3:16-17) on the
 // second stack, "Lower thirds"; everything else plays on "Main".
 
-import { Observer } from '../harness/observer.mjs';
 import { RemotePage } from '../harness/remote-page.mjs';
 import { expect, test } from '../harness/test.mjs';
 
@@ -41,32 +40,25 @@ test('a tab shows for each stack live, from the first, and the device follows wh
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 });
 
-test('each device has its own tab', async ({ app, browser, remote }) => {
-  // A device that only watches, on the console's tab, Main.
-  const bystander = await Observer.connect(app);
-  try {
-    await playBoth(remote);
-    const other = await browser.newContext();
-    try {
-      const second = new RemotePage(await other.newPage(), app);
-      await second.open();
-      await second.signIn();
-      await expect(second.stackTabs).toHaveCount(2);
-      await second.stackTab('Lower thirds').click();
-      await expect(second.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
-      await second.stackTab('Main').click();
-      await expect(second.stackTab('Main')).toHaveClass(/\bis-active\b/);
+test('each device has its own tab', async ({ app, browser, remote, observer }) => {
+  // The observer only watches from here, on Main.
+  await observer.run('tab.select', { stack: 'main' });
+  await playBoth(remote);
+  const other = await browser.newContext();
+  const second = new RemotePage(await other.newPage(), app);
+  await second.open();
+  await second.signIn();
+  await expect(second.stackTabs).toHaveCount(2);
+  await second.stackTab('Lower thirds').click();
+  await expect(second.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
+  await second.stackTab('Main').click();
+  await expect(second.stackTab('Main')).toHaveClass(/\bis-active\b/);
 
-      // What the others did moved neither the page nor the bystander.
-      await remote.letPass(300);
-      await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
-      expect(bystander.program.stack).toBe('main');
-    } finally {
-      await other.close();
-    }
-  } finally {
-    bystander.close();
-  }
+  // What the others did moved neither the page nor the observer.
+  await remote.letPass(300);
+  await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
+  expect(observer.program.stack).toBe('main');
+  await other.close();
 });
 
 test('a device keeps its tab across a reload', async ({ remote }) => {
@@ -120,7 +112,6 @@ test('Clear stack clears the device\'s stack; Clear all clears every one', async
   await remote.openControllerMenu();
   await expect(remote.clearAllStacks).toBeHidden();  // only offered while the tabs show
   await remote.page.keyboard.press('Escape');
-  await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });
 
   await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();

@@ -16,21 +16,23 @@ const GRACE = [
 
 test('the song library lists, searches and clears', async ({ remote }) => {
   await expect(remote.libraryTab('Songs')).toHaveClass(/\bactive\b/);
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText([
+  await expect(remote.libraryTitles).toHaveText([
     'Amazing Grace', 'Be Thou My Vision', 'Come Thou Fount', 'Holy Holy Holy',
     'It Is Well', 'Rock of Ages',
   ]);
   await expect(remote.libraryRow('Holy Holy Holy').locator('.row-sub'))
     .toHaveText('Reginald Heber, John B. Dykes');
 
+  await expect(remote.librarySearchClear).toBeHidden();
   await remote.librarySearch.fill('grace');
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
+  await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
   await remote.librarySearch.fill('no such song');
   await expect(remote.libraryRows).toHaveCount(0);
   await expect(remote.libraryList).toHaveText('');
 
   await remote.librarySearchClear.click();
   await expect(remote.librarySearch).toHaveValue('');
+  await expect(remote.librarySearchClear).toBeHidden();
   await expect(remote.libraryRows).toHaveCount(6);
 });
 
@@ -159,7 +161,7 @@ test('a command while the app is away says so, and nothing moves', async ({ app,
   // Next was not sent, so the line map does not show it as if it had been.
   // Read at once: a reconnect failing later would put the line back anyway.
   await remote.next.click();
-  expect(await remote.currentLine.locator('.line-content').textContent()).toBe(GRACE[0]);
+  expect(await remote.currentWords.textContent()).toBe(GRACE[0]);
   await expect(remote.toasts).toHaveCount(2);
   // And the page throws nothing (the fixture checks): a refusal is an
   // answer, not an error nobody catches.

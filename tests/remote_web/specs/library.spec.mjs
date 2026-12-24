@@ -41,10 +41,10 @@ test('an answer for an older search does not replace a newer one', async ({ remo
   await remote.librarySearch.fill('a');
   await remote.page.waitForRequest(/\/api\/v1\/library\/songs\?q=a&/);
   await remote.librarySearch.fill('amazing');
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
+  await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
   await slow;
   await remote.letPass(100);
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
+  await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
 });
 
 test('from the keyboard, the arrows choose a row and Enter plays it', async ({ remote, observer }) => {
@@ -65,11 +65,11 @@ test('from the keyboard, the arrows choose a row and Enter plays it', async ({ r
 
 test('a search finds what the console finds: more than one word, and lyrics', async ({ remote }) => {
   await remote.librarySearch.fill('amazing grace');
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
+  await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
 
   // Found by a lyric line, the row shows the line.
   await remote.librarySearch.fill('saved a wretch');
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
+  await expect(remote.libraryTitles).toHaveText(['Amazing Grace']);
   await expect(remote.libraryRows.locator('.row-sub.is-lyric')).toHaveText('That saved a wretch like me');
 });
 
@@ -85,7 +85,7 @@ test('a live source shows its still, and its glyph while its picture is lost', a
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>',
   }));
   await remote.showLibrary('Live');
-  await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Camera 1', 'Camera 2']);
+  await expect(remote.libraryTitles).toHaveText(['Camera 1', 'Camera 2']);
   await expect(remote.libraryRows.nth(0).locator('.row-sub')).toHaveText('NDI, 720p');
   await expect(remote.libraryRows.nth(0).locator('img')).toBeVisible();
   await expect(remote.libraryRows.nth(0).locator('.ic')).toHaveCount(0);

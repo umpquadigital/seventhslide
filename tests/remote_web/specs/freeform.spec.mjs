@@ -1,11 +1,6 @@
 // The Freeform tab and a Freeform deck live: its slides as pictures.
 
-import { expect, test } from '../harness/test.mjs';
-
-async function expectLoaded(locator) {
-  await expect.poll(() => locator.evaluate((img) => img.complete && img.naturalWidth),
-    { message: 'the picture to load' }).toBeGreaterThan(0);
-}
+import { expect, expectLoaded, test } from '../harness/test.mjs';
 
 test.beforeEach(async ({ remote }) => {
   await remote.showLibrary('Freeform');
@@ -13,7 +8,7 @@ test.beforeEach(async ({ remote }) => {
 
 test('folders and items are listed, each item with its first slide', async ({ remote }) => {
   // Items keep the order they were put in.
-  await expect(remote.libraryRows.locator('.row-title'))
+  await expect(remote.libraryTitles)
     .toHaveText(['Announcements', 'Welcome', 'Offering', 'Three slides']);
   await expectLoaded(remote.libraryRow('Welcome').locator('img'));
 

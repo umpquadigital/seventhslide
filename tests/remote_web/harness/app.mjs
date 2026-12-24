@@ -147,9 +147,10 @@ export class App {
     await this.start();
   }
 
-  logTail(lines = 40) {
+  /** The log's last lines. */
+  logTail() {
     try {
-      return fs.readFileSync(this.logPath, 'utf8').split('\n').slice(-lines).join('\n');
+      return fs.readFileSync(this.logPath, 'utf8').split('\n').slice(-40).join('\n');
     } catch {
       return '(no log)';
     }
@@ -158,9 +159,7 @@ export class App {
 
 /** A fresh library in ``dir`` and the app serving it (``options``: see
  *  buildLibrary). */
-export async function launchApp(dir, options = {}) {
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
+export async function launchApp(dir, options) {
   const port = await freePort();
   const fixture = await buildLibrary(dir, port, options);
   const app = new App(dir, port, fixture);
