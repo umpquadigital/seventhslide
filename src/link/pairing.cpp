@@ -314,9 +314,8 @@ void PairingGuest::message(Peer* peer, const json& m)
                          .arg((wait_s + k_minute_s - 1) / k_minute_s)
                    : QStringLiteral("The signage machine showed another code just now. Try again in a moment."));
     } else if (type == "pair_done") {
-        const auto ok = m.find("ok");
         // Joined, only by the invite sent it.
-        if (ok != m.end() && ok->is_boolean() && ok->get<bool>() && proven()) {
+        if (seventhslide::json::bool_or(m, "ok", false) && proven()) {
             finish({});
             return;
         }

@@ -5,6 +5,7 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/link/tls.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/identity.hpp"
@@ -617,12 +618,10 @@ void Peer::take_hello(const json& message)
     if (const auto name = message.find("name"); name != message.end() && name->is_string()) {
         name_ = sync::fit_computer_name(name->get_ref<const std::string&>());
     }
-    if (const auto replaces = message.find("replaces"); replaces != message.end() && replaces->is_boolean()) {
-        replaces_ = replaces_ || replaces->get<bool>();
-    }
+    replaces_ = replaces_ || seventhslide::json::bool_or(message, "replaces", false);
     // To pair: let in only while this machine waits to be paired; a pairing
     // connection made from here is ready once it hears back.
-    if (const auto pair = message.find("pair"); pair != message.end() && pair->is_boolean() && pair->get<bool>()) {
+    if (seventhslide::json::bool_or(message, "pair", false)) {
         if (!shared_.pairs || !shared_.pairs()) {
             close(QStringLiteral("This signage machine is linked to a library already, or pairs with no computer "
                                  "now"));
@@ -836,8 +835,7 @@ void Peer::take_signage_status(const SyncedLibrary& lib, const json& m)
     if (text.size() > k_largest_status) {
         return;
     }
-    const auto relayed = m.find("relayed");
-    const bool direct = relayed == m.end() || !relayed->is_boolean() || !relayed->get<bool>();
+    const bool direct = !seventhslide::json::bool_or(m, "relayed", false);
     // From the machine itself, or passed on by a computer that holds the
     // library.
     const auto there = role_there(lib);

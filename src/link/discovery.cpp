@@ -1,5 +1,6 @@
 #include "seventhslide/link/discovery.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/link/link.hpp"
 #include "seventhslide/link/reach.hpp"
 #include "seventhslide/sync/sync_store.hpp"
@@ -64,9 +65,8 @@ std::optional<Announcement> read_announcement(const QByteArray& datagram)
         return std::nullopt;
     }
     // A later version says at least this much, the same way.
-    const auto pairs = j.find("pairs");
     return Announcement{fingerprint->get<std::string>(), static_cast<quint16>(port->get<std::int64_t>()),
-                        pairs != j.end() && pairs->is_boolean() && pairs->get<bool>()};
+                        seventhslide::json::bool_or(j, "pairs", false)};
 }
 
 Discovery::Discovery(std::string fingerprint, quint16 link_port, Options options, QObject* parent)
