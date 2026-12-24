@@ -18,6 +18,7 @@ namespace {
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
+using seventhslide::json::optional_bool;
 using seventhslide::json::str_or;
 
 /// The objects in the list ``j[key]``, each read as a ``T``; anything else in
@@ -216,16 +217,9 @@ void from_json(const nlohmann::json& j, Object& v)
     v.upcoming_color = str_or(j, "upcoming_color");
     v.upcoming_font_size =
         std::clamp(int_or(j, "upcoming_font_size", 0), 0, static_cast<int>(canvas::k_max_reach));
-    const auto flag = [&j](const char* key) -> std::optional<bool> {
-        const auto it = j.find(key);
-        if (it == j.end() || !it->is_boolean()) {
-            return std::nullopt;
-        }
-        return it->get<bool>();
-    };
-    v.upcoming_bold = flag("upcoming_bold");
-    v.upcoming_italic = flag("upcoming_italic");
-    v.upcoming_underline = flag("upcoming_underline");
+    v.upcoming_bold = optional_bool(j, "upcoming_bold");
+    v.upcoming_italic = optional_bool(j, "upcoming_italic");
+    v.upcoming_underline = optional_bool(j, "upcoming_underline");
     v.show_chords = bool_or(j, "show_chords", false);
     const layout::ChordStyle chords;
     v.chords = layout::clamped(layout::ChordStyle{
@@ -298,9 +292,7 @@ void from_json(const nlohmann::json& j, Slide& v)
     v.id = str_or(j, "id");
     v.notes = str_or(j, "notes");
     v.objects = records_in<Object>(j, "objects");
-    if (j.contains("background") && j["background"].is_object()) {
-        v.background = j["background"].get<SlideBackground>();
-    }
+    seventhslide::json::read_object(j, "background", v.background);
     if (j.contains("transition")) {
         v.transition = model::optional_transition_from_json(j["transition"]);
     }
@@ -371,10 +363,6 @@ void from_json(const nlohmann::json& j, Deck& v)
 
 nlohmann::json Document::to_json() const
 {
-    nlohmann::json fields_json = nlohmann::json::object();
-    for (const auto& [k, val] : fields) {
-        fields_json[k] = val;
-    }
     nlohmann::json out = nlohmann::json{
         {"schema", std::string(k_schema)},
         {"schema_version", k_schema_version},
@@ -382,7 +370,7 @@ nlohmann::json Document::to_json() const
         {"line_control", line_control},
         {"next_id", next_id},
         {"cues", cues},
-        {"fields", std::move(fields_json)},
+        {"fields", fields},
         {"decks", decks},
     };
     model::optional_transition_to_json(out, "background_transition", background_transition);

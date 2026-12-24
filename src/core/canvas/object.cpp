@@ -606,9 +606,7 @@ void from_json(const nlohmann::json& j, Object& v)
     const bool shape = v.type == ObjectType::Shape;
     v.fill.kind = fill_kind_from_string(str_or(j, "fill_kind", std::string(to_string(default_fill.kind))));
     v.fill.color = str_or(j, "fill", shape ? std::string(k_default_shape_fill) : std::string{});
-    if (const auto* g = json::find(j, "gradient"); g != nullptr && g->is_object()) {
-        v.fill.gradient = g->get<Gradient>();
-    }
+    json::read_object(j, "gradient", v.fill.gradient);
     if (const auto* p = json::find(j, "fill_picture");
         p != nullptr && p->is_object() && v.fill.kind == FillKind::Picture) {
         v.fill.picture = p->get<PictureFill>();
@@ -619,18 +617,10 @@ void from_json(const nlohmann::json& j, Object& v)
     v.line.dash = line_dash_from_string(str_or(j, "line_dash", std::string(to_string(default_line.dash))));
     v.line.start = line_end_from_string(str_or(j, "line_start", std::string(to_string(default_line.start))));
     v.line.end = line_end_from_string(str_or(j, "line_end", std::string(to_string(default_line.end))));
-    if (const auto* e = json::find(j, "effects"); e != nullptr && e->is_object()) {
-        v.effects = e->get<Effects>();
-    }
-    if (const auto* p = json::find(j, "paragraph"); p != nullptr && p->is_object()) {
-        v.paragraph = p->get<Paragraph>();
-    }
-    if (const auto* p = json::find(j, "picture"); p != nullptr && p->is_object()) {
-        v.picture = p->get<Picture>();
-    }
-    if (const auto* vid = json::find(j, "video"); vid != nullptr && vid->is_object()) {
-        v.video = vid->get<Video>();
-    }
+    json::read_object(j, "effects", v.effects);
+    json::read_object(j, "paragraph", v.paragraph);
+    json::read_object(j, "picture", v.picture);
+    json::read_object(j, "video", v.video);
     // Only a table has cells: what another object's stored form says of
     // them is not read.
     if (const auto* t = json::find(j, "table");
