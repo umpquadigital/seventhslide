@@ -18,7 +18,7 @@ import pathlib
 import re
 import sys
 
-from _check import blank, problem_at, report, source_files
+from _check import ROOT_OBJECT, blank, problem_at, report, source_files
 
 DIALOG_RE = re.compile(r'^\s{4}required property (\w+) dialog\s*$', re.M)
 # Read from the text as written: the type is in a comment.
@@ -54,7 +54,7 @@ def type_members(name: str, types: dict[str, str]) -> set[str]:
         if name not in types:
             return out | QT_ITEM_MEMBERS
         out |= members(types[name])
-        base = re.search(r'^([A-Z]\w*)\s*\{', types[name], re.M)
+        base = ROOT_OBJECT.search(types[name])
         if not base:
             return out
         name = base.group(1)
