@@ -52,10 +52,7 @@ YtdlpUpdater::YtdlpUpdater(ToolsController& tools, QObject* parent)
 
 YtdlpUpdater::~YtdlpUpdater()
 {
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-    }
+    drop_reply(reply_, this);
     // A build still downloading is stopped by its own destructor, as a child.
 }
 

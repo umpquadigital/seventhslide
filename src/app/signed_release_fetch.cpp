@@ -54,11 +54,7 @@ SignedReleaseFetch::SignedReleaseFetch(QNetworkAccessManager& network, Spec spec
 
 SignedReleaseFetch::~SignedReleaseFetch()
 {
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-        reply_->deleteLater();
-    }
+    drop_reply(reply_, this);
 }
 
 void SignedReleaseFetch::start()

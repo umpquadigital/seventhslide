@@ -66,10 +66,7 @@ AppUpdater::AppUpdater(QObject* parent)
 
 AppUpdater::~AppUpdater()
 {
-    if (reply_) {
-        reply_->disconnect(this);
-        reply_->abort();
-    }
+    drop_reply(reply_, this);
     // A download still running is stopped by its own destructor, as a child.
     // An install still running is left to QProcess: it stops pkexec while
     // the password is still being asked for, and cannot stop apt-get or dnf

@@ -65,7 +65,6 @@ signals:
 
 private:
     void on_reply(QNetworkReply* reply, const QString& version);
-    void stop();
 
     QNetworkAccessManager network_;
     QUrl base_;

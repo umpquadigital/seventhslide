@@ -118,4 +118,8 @@ private:
                                        qint64 max_bytes,
                                        std::chrono::milliseconds timeout);
 
+/// Let go of a ``reply`` no longer wanted, if there is one: it is stopped,
+/// ``receiver`` hears nothing more of it, and ``reply`` is null after.
+void drop_reply(QPointer<QNetworkReply>& reply, const QObject* receiver);
+
 } // namespace seventhslide::app
