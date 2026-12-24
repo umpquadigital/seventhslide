@@ -2,7 +2,7 @@
 
 // SessionFacade as the tests open it: each type is the application, the facade
 // and an open library in one line. Opening it is a check, so a library that
-// does not open fails the test.
+// does not open fails the test. The functions put things in the library.
 
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -10,7 +10,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/model/content.hpp>
+
+#include <cstdint>
 #include <filesystem>
+#include <string>
 
 namespace seventhslide::test {
 
@@ -41,5 +46,18 @@ struct LibrariesFacade : private QtBootstrap, app::SessionFacade {
         REQUIRE(init_libraries(data_dir));
     }
 };
+
+/// Put a song in the open library; its id. The lists show it once they are
+/// read again. An empty ``order`` stores none: read back, the song has the order
+/// its words are in.
+inline std::int64_t insert_song(app::SessionFacade& facade, const std::string& title,
+                                const std::string& lyrics, const std::string& order = "v1")
+{
+    model::Song song;
+    song.title = title;
+    song.lyrics = lyrics;
+    song.verse_order = order;
+    return facade.song_repo()->insert(song);
+}
 
 }  // namespace seventhslide::test

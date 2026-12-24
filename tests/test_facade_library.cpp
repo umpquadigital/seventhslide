@@ -95,17 +95,8 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    Song a;
-    a.title = "Alpha";
-    a.lyrics = "[V1]\nOne\nTwo";
-    a.verse_order = "v1";
-    const auto id_a = facade.song_repo()->insert(a);
-
-    Song b;
-    b.title = "Beta";
-    b.lyrics = "[V1]\nThree\nFour";
-    b.verse_order = "v1";
-    const auto id_b = facade.song_repo()->insert(b);
+    const auto id_a = insert_song(facade, "Alpha", "[V1]\nOne\nTwo");
+    const auto id_b = insert_song(facade, "Beta", "[V1]\nThree\nFour");
 
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->songs()->rowCount() == 2);
@@ -161,21 +152,9 @@ TEST_CASE("A song added at a place goes in there", "[app][dnd]")
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Order")) > 0);
 
-    Song a;
-    a.title = "First";
-    a.lyrics = "[V1]\nA";
-    a.verse_order = "v1";
-    const auto id_a = facade.song_repo()->insert(a);
-    Song b;
-    b.title = "Second";
-    b.lyrics = "[V1]\nB";
-    b.verse_order = "v1";
-    const auto id_b = facade.song_repo()->insert(b);
-    Song c;
-    c.title = "Insert";
-    c.lyrics = "[V1]\nC";
-    c.verse_order = "v1";
-    const auto id_c = facade.song_repo()->insert(c);
+    const auto id_a = insert_song(facade, "First", "[V1]\nA");
+    const auto id_b = insert_song(facade, "Second", "[V1]\nB");
+    const auto id_c = insert_song(facade, "Insert", "[V1]\nC");
     facade.library()->refresh_songs();
 
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
@@ -206,16 +185,8 @@ TEST_CASE("SessionFacade service dividers add / rename / numbering", "[app][divi
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Sections")) > 0);
 
-    Song a;
-    a.title = "Alpha";
-    a.lyrics = "[V1]\nOne";
-    a.verse_order = "v1";
-    const auto id_a = facade.song_repo()->insert(a);
-    Song b;
-    b.title = "Beta";
-    b.lyrics = "[V1]\nTwo";
-    b.verse_order = "v1";
-    const auto id_b = facade.song_repo()->insert(b);
+    const auto id_a = insert_song(facade, "Alpha", "[V1]\nOne");
+    const auto id_b = insert_song(facade, "Beta", "[V1]\nTwo");
     facade.library()->refresh_songs();
 
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
@@ -961,11 +932,7 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    Song lib;
-    lib.title = "Library Title";
-    lib.lyrics = "[V1]\nOriginal line\nSecond line";
-    lib.verse_order = "v1";
-    const auto song_id = facade.song_repo()->insert(lib);
+    const auto song_id = insert_song(facade, "Library Title", "[V1]\nOriginal line\nSecond line");
 
     REQUIRE(facade.library()->createService(QStringLiteral("Edit svc")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
@@ -1067,11 +1034,7 @@ TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    Song lib;
-    lib.title = "T";
-    lib.lyrics = "[V1]\nOne";
-    lib.verse_order = "v1";
-    const auto song_id = facade.song_repo()->insert(lib);
+    const auto song_id = insert_song(facade, "T", "[V1]\nOne");
     REQUIRE(facade.library()->createService(QStringLiteral("Bad")) > 0);
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     const auto item_id = facade.library_show().rundown()->items()
@@ -1128,10 +1091,7 @@ TEST_CASE("A song stored without a verse order has the one it is written in", "[
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    seventhslide::model::Song song;
-    song.title = "T";
-    song.lyrics = "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nSing\n";
-    const auto song_id = facade.song_repo()->insert(song);
+    const auto song_id = insert_song(facade, "T", "---[Verse:1]---\nOne\n\n---[Chorus:1]---\nSing\n", "");
     CHECK(facade.song_repo()->get(song_id)->verse_order == "v1 c1");
     CHECK(facade.library()->getSong(song_id).value(QStringLiteral("verseOrder")).toString()
           == QStringLiteral("v1 c1"));
@@ -1840,14 +1800,8 @@ TEST_CASE("SessionFacade rejects an also-play list without touching the rundown"
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
-    seventhslide::model::Song a;
-    a.title = "First";
-    a.lyrics = "v1\nOne";
-    seventhslide::model::Song b;
-    b.title = "Second";
-    b.lyrics = "v1\nTwo";
-    const auto id_a = facade.song_repo()->insert(a);
-    const auto id_b = facade.song_repo()->insert(b);
+    const auto id_a = insert_song(facade, "First", "v1\nOne", "");
+    const auto id_b = insert_song(facade, "Second", "v1\nTwo", "");
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_a)));
     REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(id_b)));
 
@@ -1885,10 +1839,7 @@ TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "
 
     std::vector<qint64> ids;
     for (int i = 0; i < 3; ++i) {
-        seventhslide::model::Song song;
-        song.title = "Song " + std::to_string(i);
-        song.lyrics = "v1\nLine";
-        const auto song_id = facade.song_repo()->insert(song);
+        const auto song_id = insert_song(facade, "Song " + std::to_string(i), "v1\nLine", "");
         REQUIRE(add_song(*facade.library_show().rundown(), static_cast<qint64>(song_id)));
     }
     auto* model = facade.library_show().rundown()->items();
@@ -2150,11 +2101,7 @@ TEST_CASE("Several songs are deleted in one step, one already gone passed over",
     REQUIRE(facade.open_memory_database());
     std::vector<qint64> ids;
     for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
-        seventhslide::model::Song song;
-        song.title = title;
-        song.lyrics = "[V1]\nLine";
-        song.verse_order = "v1";
-        ids.push_back(facade.song_repo()->insert(song));
+        ids.push_back(insert_song(facade, title, "[V1]\nLine"));
     }
     facade.library()->refresh_songs();
     auto* songs = facade.library()->songs();

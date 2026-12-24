@@ -1617,11 +1617,7 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
     REQUIRE(facade.library_show().rundown()->openService(static_cast<qint64>(service_id)));
     REQUIRE(facade.library_show().rundown()->name() == QStringLiteral("Sunday AM"));
 
-    seventhslide::model::Song song;
-    song.title = "Hymn";
-    song.lyrics = "---[Verse:1]---\nPraise\n";
-    song.verse_order = "v1";
-    const auto song_id = facade.song_repo()->insert(song);
+    const auto song_id = insert_song(facade, "Hymn", "---[Verse:1]---\nPraise\n");
     REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(song_id)));
 
     REQUIRE(facade.library_show().rundown()->serviceId() == static_cast<qint64>(service_id));
