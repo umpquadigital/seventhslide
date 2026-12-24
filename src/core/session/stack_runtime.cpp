@@ -750,28 +750,21 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
             continue;
         }
         const auto req = frame_request(rt, ctx.outputs, player_, cache.extras, mode, &ctx.measurer);
+        const FrameCache::Place place{.canvas_width = req.canvas_width,
+                                      .canvas_height = req.canvas_height,
+                                      .slide_index = req.slide_index,
+                                      .line_index = req.line_index,
+                                      .step = req.step,
+                                      .animate_step = req.animate_step,
+                                      .within_slide = req.within_slide,
+                                      .transition = req.transition};
         const auto it = cache.entries.find(rt.output_id);
-        if (it != cache.entries.end() && it->second.canvas_width == req.canvas_width
-            && it->second.canvas_height == req.canvas_height
-            && it->second.slide_index == req.slide_index
-            && it->second.line_index == req.line_index && it->second.step == req.step
-            && it->second.animate_step == req.animate_step
-            && it->second.within_slide == req.within_slide
-            && it->second.transition == req.transition) {
+        if (it != cache.entries.end() && it->second.place == place) {
             frames.push_back(it->second.frame);
             continue;
         }
-        FrameCache::Entry entry{.canvas_width = req.canvas_width,
-                                .canvas_height = req.canvas_height,
-                                .slide_index = req.slide_index,
-                                .line_index = req.line_index,
-                                .step = req.step,
-                                .animate_step = req.animate_step,
-                                .within_slide = req.within_slide,
-                                .transition = req.transition,
-                                .frame = scene::build_scene_frame(req)};
-        frames.push_back(entry.frame);
-        cache.entries.insert_or_assign(rt.output_id, std::move(entry));
+        frames.push_back(scene::build_scene_frame(req));
+        cache.entries.insert_or_assign(rt.output_id, FrameCache::Entry{place, frames.back()});
     }
     return frames;
 }
