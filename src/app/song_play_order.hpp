@@ -44,7 +44,7 @@ class SongPlayOrder : public QObject {
     Q_PROPERTY(bool showingThemes READ showingThemes NOTIFY showingThemesChanged)
     /// The theme changes in the order: ``[{code, orderIndex}]``, the code
     /// upper-cased.
-    Q_PROPERTY(QVariantList themeChips READ themeChips NOTIFY themeChipsChanged)
+    Q_PROPERTY(QVariantList themeChips READ themeChips NOTIFY chipsChanged)
 
 public:
     using QObject::QObject;
@@ -112,19 +112,17 @@ signals:
     void themePlaceChanged();
     void themeOpenChanged();
     void showingThemesChanged();
-    void themeChipsChanged();
     /// The theme change open changed, or was opened again: its map editor
     /// loads ``themeMap()``.
     void themeLoaded();
 
 private:
-    /// Open theme change ``code``'s map ("" or no theme change: none), as
+    /// Open the map of theme change ``code``, in any case ("" for none), as
     /// picked at ``index`` in the order; without ``index``, where it was
     /// picked stays as it was.
     void pick_theme(const QString& code);
     void pick_theme(const QString& code, int index);
     void set_theme_index(int index);
-    void clear_theme();
     void ensure_theme();
     /// While the theme changes show, the pick is the open change, so the
     /// order and the list agree; with no change left, the verses show again.

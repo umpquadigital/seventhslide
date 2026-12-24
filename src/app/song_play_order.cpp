@@ -37,7 +37,6 @@ void SongPlayOrder::setChips(QStringList chips)
     }
     chips_ = std::move(chips);
     emit chipsChanged();
-    emit themeChipsChanged();
     emit pickedVerseChanged();
     emit themePlaceChanged();
     emit showingThemesChanged();
@@ -221,8 +220,7 @@ void SongPlayOrder::move(int from, int insertBefore)
 
 void SongPlayOrder::pick_theme(const QString& code)
 {
-    const auto id = code.toUpper();
-    theme_code_ = SongText::isThemeCode(id) ? id : QString();
+    theme_code_ = code.toUpper();
     emit themeChanged();
     emit themePlaceChanged();
     emit themeLoaded();
@@ -236,14 +234,14 @@ void SongPlayOrder::pick_theme(const QString& code, int index)
 
 void SongPlayOrder::resetTheme()
 {
-    clear_theme();
+    pick_theme({}, -1);
     ensure_theme();
 }
 
 void SongPlayOrder::load(const QString& order, const QVariantMap& maps)
 {
     setChips(SongText::orderTokens(order.trimmed()));
-    setMaps(SongText::chipMaps(maps));
+    setMaps(SongText::chip_maps(maps));
     setPicked(chips_.isEmpty() ? -1 : 0);
     resetTheme();
     follow_theme();
@@ -280,20 +278,11 @@ void SongPlayOrder::set_theme_index(int index)
     emit themePlaceChanged();
 }
 
-void SongPlayOrder::clear_theme()
-{
-    theme_code_.clear();
-    theme_index_ = -1;
-    emit themeChanged();
-    emit themePlaceChanged();
-    emit themeLoaded();
-}
-
 void SongPlayOrder::ensure_theme()
 {
     const auto codes = theme_codes();
     if (codes.isEmpty()) {
-        clear_theme();
+        pick_theme({}, -1);
         return;
     }
     pick_theme(codes.contains(theme_code_) ? theme_code_ : codes.first());
