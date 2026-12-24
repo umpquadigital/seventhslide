@@ -23,20 +23,26 @@ namespace {
     return SongThemeMap::from_json(raw).to_json();
 }
 
-/// What chip ``chip_id`` (as stored: ``TH1``) of ``raw``'s active arrangement
-/// picks, as stored.
-[[nodiscard]] json chip_of(const json& raw, std::string_view chip_id)
+/// A one-arrangement song map whose chips are ``chips``.
+[[nodiscard]] json song_map(const json& chips)
 {
-    const auto map = SongThemeMap::from_json(raw);
-    for (const auto& arrangement : map.arrangements()) {
-        if (arrangement.id == map.active()) {
-            const auto it = arrangement.chips.find(chip_id);
-            if (it != arrangement.chips.end()) {
-                return it->second.to_json();
-            }
-        }
+    return {{"active", "a1"},
+            {"arrangements", json::array({json{{"id", "a1"}, {"chips", chips}}})}};
+}
+
+/// What each run of ``order`` plays with in ``map``, as stored.
+[[nodiscard]] std::vector<json> played(const json& map, std::string_view order)
+{
+    std::vector<json> out;
+    for (const auto& run : SongThemeMap::from_json(map).runs(order)) {
+        out.push_back(run.picks.to_json());
     }
-    return seventhslide::theme::OutputThemeMap{}.to_json();
+    return out;
+}
+
+[[nodiscard]] json main_song(const json& song_pick)
+{
+    return {{"out-main", {{"song", song_pick}}}};
 }
 
 }  // namespace
@@ -75,7 +81,6 @@ TEST_CASE("A song theme map without arrangements picks no themes", "[theme][song
     const json bare = {{"out-main", {{"song", {{"theme", "tid"}, {"bg", "bid"}}}}}};
     REQUIRE(SongThemeMap::from_json(bare).empty());
     REQUIRE(compact(bare).empty());
-    REQUIRE(chip_of(bare, "TH1").empty());
     REQUIRE(compact(json::object()).empty());
     REQUIRE(compact(json::array()).empty());
 }
@@ -89,23 +94,18 @@ TEST_CASE("A song theme map stores arrangements and chip maps", "[theme][song_pa
                            {"name", "Sunday"},
                            {"order", "TH1 V1 TH2 C1"},
                            {"chips",
-                            {{"TH1", {{"out-main", {{"song", {{"theme", "t-a"}, {"bg", "b-a"}}}}}}},
-                             {"th2", {{"out-main", {{"song", {{"theme", "t-b"}}}}}}}}}}})}};
+                            {{"TH1", main_song({{"theme", "t-a"}, {"bg", "b-a"}})},
+                             {"th2", main_song({{"theme", "t-b"}})}}}}})}};
 
     const auto compacted = compact(stored);
     REQUIRE(compacted["active"] == "a1");
     REQUIRE(compacted["arrangements"].size() == 1);
-    REQUIRE(compacted["arrangements"][0]["chips"].contains("TH2"));
-
-    REQUIRE(chip_of(stored, "").empty());
-    REQUIRE(chip_of(stored, "TH1")["out-main"]["song"]["theme"] == "t-a");
-    REQUIRE(chip_of(stored, "TH2")["out-main"]["song"]["theme"] == "t-b");
-    REQUIRE_FALSE(chip_of(stored, "TH2")["out-main"]["song"].contains("bg"));
+    REQUIRE(compacted["arrangements"][0]["chips"]
+            == json{{"TH1", main_song({{"theme", "t-a"}, {"bg", "b-a"}})}, {"TH2", main_song({{"theme", "t-b"}})}});
     // A chip is found whatever case the play order spells it in.
     const auto runs = SongThemeMap::from_json(stored).runs("th1 V1");
     REQUIRE_FALSE(runs.empty());
     REQUIRE(runs.back().picks.to_json()["out-main"]["song"]["theme"] == "t-a");
-    REQUIRE(chip_of(stored, "TH3").empty());
 
     // What is stored reads back as itself.
     REQUIRE(SongThemeMap::from_json(compacted) == SongThemeMap::from_json(stored));
@@ -129,21 +129,13 @@ TEST_CASE("Compacting a song theme map tolerates malformed fields", "[theme][son
 
 TEST_CASE("A song's theme chip picks only the song's themes", "[theme][song_pack]")
 {
-    const json stored = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"},
-                           {"order", "TH1 V1"},
-                           {"chips",
-                            {{"TH1",
-                              {{"out-main",
-                                {{"song", {{"theme", "t-a"}}},
-                                 {"bible", {{"theme", "t-b"}, {"bg", "b-b"}}},
-                                 {"media", {{"theme", "t-m"}}}}}}}}}}})}};
-    // A song plays only song looks: a chip's other picks are not kept.
-    REQUIRE(chip_of(stored, "TH1") == json{{"out-main", {{"song", {{"theme", "t-a"}}}}}});
-    REQUIRE(compact(stored)["arrangements"][0]["chips"]["TH1"]
-            == json{{"out-main", {{"song", {{"theme", "t-a"}}}}}});
+    const json stored = song_map({{"TH1",
+                                   {{"out-main",
+                                     {{"song", {{"theme", "t-a"}}},
+                                      {"bible", {{"theme", "t-b"}, {"bg", "b-b"}}},
+                                      {"media", {{"theme", "t-m"}}}}}}}});
+    // A song stores only song looks: a chip's other picks are not kept.
+    REQUIRE(compact(stored)["arrangements"][0]["chips"]["TH1"] == main_song({{"theme", "t-a"}}));
 }
 
 // A song's map is read the one way it is stored: a map that never went
@@ -151,8 +143,8 @@ TEST_CASE("A song's theme chip picks only the song's themes", "[theme][song_pack
 // saved, so the song editor and the output never disagree.
 TEST_CASE("A song theme map plays as it is stored", "[theme][song_pack]")
 {
-    const json pick_a = {{"out-main", {{"song", {{"theme", "t-a"}}}}}};
-    const json pick_b = {{"out-main", {{"song", {{"theme", "t-b"}}}}}};
+    const json pick_a = main_song({{"theme", "t-a"}});
+    const json pick_b = main_song({{"theme", "t-b"}});
 
     // An arrangement without an id is not one; with no active named, the
     // first that is plays.
@@ -161,15 +153,12 @@ TEST_CASE("A song theme map plays as it is stored", "[theme][song_pack]")
          json::array({json{{"chips", {{"TH1", pick_a}}}},
                       json{{"id", "a2"}, {"chips", {{"TH1", pick_b}}}}})}};
     REQUIRE(SongThemeMap::from_json(idless_first).active() == "a2");
-    REQUIRE(chip_of(idless_first, "TH1") == pick_b);
+    REQUIRE(played(idless_first, "TH1 V1") == std::vector<json>{pick_b});
 
     // Two spellings of one chip are one chip: the one a save keeps plays.
-    const json both_cases = {
-        {"active", "a1"},
-        {"arrangements",
-         json::array({json{{"id", "a1"}, {"chips", {{"TH1", pick_a}, {"th1", pick_b}}}}})}};
+    const json both_cases = song_map({{"TH1", pick_a}, {"th1", pick_b}});
     REQUIRE(compact(both_cases)["arrangements"][0]["chips"] == json{{"TH1", pick_b}});
-    REQUIRE(chip_of(both_cases, "TH1") == pick_b);
+    REQUIRE(played(both_cases, "TH1 V1") == std::vector<json>{pick_b});
 }
 
 TEST_CASE("The song editor's arrangements pack to what a song stores", "[theme][song_theme_pack]")
@@ -204,37 +193,10 @@ TEST_CASE("The song editor's arrangements pack to what a song stores", "[theme][
     CHECK(two.at("arrangements")[1].at("id") == "a2");
 }
 
-namespace {
-
-/// A one-arrangement song map whose chips are ``chips``.
-[[nodiscard]] json song_map(const json& chips)
-{
-    return {{"active", "a1"},
-            {"arrangements", json::array({json{{"id", "a1"}, {"chips", chips}}})}};
-}
-
-/// What each run of ``order`` plays with in ``map``, as stored.
-[[nodiscard]] std::vector<json> played(const json& map, std::string_view order)
-{
-    std::vector<json> out;
-    for (const auto& run : SongThemeMap::from_json(map).runs(order)) {
-        out.push_back(run.picks.to_json());
-    }
-    return out;
-}
-
-[[nodiscard]] json main_song(const json& song_pick)
-{
-    return {{"out-main", {{"song", song_pick}}}};
-}
-
-}  // namespace
-
 TEST_CASE("A song keeps a theme change's Above, and nothing else does", "[theme][song_pack]")
 {
     const auto above = std::string(k_inherit_above);
     const json chips = {{"TH2", main_song({{"theme", "t-b"}, {"bg", above}})}};
-    REQUIRE(chip_of(song_map(chips), "TH2") == main_song({{"theme", "t-b"}, {"bg", above}}));
     REQUIRE(compact(song_map(chips))["arrangements"][0]["chips"] == chips);
 
     // A service, a rundown item or an output default has no change before it:
