@@ -627,8 +627,7 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
     seventhslide::test::TempDir second_dir;
     auto first = std::make_unique<SessionFacade>();
     REQUIRE(first->open_database(first_dir.path / "library.db"));
-    SessionFacade second;
-    REQUIRE(second.open_database(second_dir.path / "library.db"));
+    DiskFacade second(second_dir.path);
 
     QQuickWindow window;
     window.resize(64, 36);
@@ -1550,20 +1549,15 @@ TEST_CASE("Renaming an output keeps its Freeform slides and theme overrides", "[
 
 TEST_CASE("Output ids survive reopening the library", "[app][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto path = std::filesystem::path(dir.path().toStdString()) / "library.db";
+    const seventhslide::test::TempDir dir;
 
     std::string first_id;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(path));
+        DiskFacade facade(dir.path);
         first_id = facade.library_show().session().primary_output()->id;
         REQUIRE_FALSE(first_id.empty());
     }
-    SessionFacade reopened;
-    REQUIRE(reopened.open_database(path));
+    DiskFacade reopened(dir.path);
     REQUIRE(reopened.library_show().session().primary_output()->id == first_id);
 }
 
@@ -2102,10 +2096,8 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
 {
     // Found in the one composition a change makes for the outputs (none is
     // composed only to look for it), and let go when the stage is cleared.
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto loops = facade.media_root() / "theme_backgrounds";
     std::filesystem::create_directories(loops);
     std::filesystem::copy_file(
@@ -2133,10 +2125,8 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
 TEST_CASE("A background video plays beside a content video an output leaves out",
           "[app][video][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     const auto loops = facade.media_root() / "theme_backgrounds";
     const auto videos = facade.media_root() / "videos";
     std::filesystem::create_directories(loops);

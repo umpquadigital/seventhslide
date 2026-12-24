@@ -141,10 +141,8 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
 // worker does: its paint is the cold decode, and the GUI thread's the hit.
 TEST_CASE("A live library image paints off the GUI thread as it does on it", "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "library.db"));
+    DiskFacade facade(tmp.path);
     const auto images = facade.media_root() / "images";
     std::filesystem::create_directories(images);
     QImage green(64, 64, QImage::Format_RGB32);
@@ -183,10 +181,8 @@ TEST_CASE("A theme preview painted after its cache was cleared is not kept", "[a
 TEST_CASE("A stale Freeform tile painted across a save does not replace the saved one",
           "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "library.db"));
+    DiskFacade facade(tmp.path);
     const auto root = facade.media_root();
 
     const auto id = text_tile(facade, 800, 200, "Hello");  // no tile on disk yet
@@ -216,10 +212,8 @@ TEST_CASE("A stale Freeform tile painted across a save does not replace the save
 TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
           "[app][previews]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "library.db"));
+    DiskFacade facade(tmp.path);
     const QSize size(320, 180);
 
     const auto id = text_tile(facade, 1200, 400, "Amazing grace, how sweet the sound");

@@ -43,6 +43,7 @@ using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
+using seventhslide::test::DiskFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::wait_until;
 
@@ -239,11 +240,9 @@ TEST_CASE("Every shipped Bible reads in full, named for its abbreviation", "[bib
 
 TEST_CASE("A library takes a copy of the shipped Bibles once, and its own stay", "[bible][app]")
 {
-    seventhslide::test::ensure_qt_application();
     const ShippedFixtures shipped;
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp.path / "library.db"));
+    DiskFacade facade(tmp.path);
     BibleRepository bibles(*facade.open_library().database());
     // This program ships none: the library opened takes nothing, and has not
     // had its copy.

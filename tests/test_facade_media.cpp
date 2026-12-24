@@ -582,9 +582,7 @@ TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app
 TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][media]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto root = std::filesystem::path(dir.path().toStdString());
+    const seventhslide::test::TempDir dir;
 
     // Large enough that three thumbnail tiers per image take real time.
     constexpr int k_images = 24;
@@ -592,15 +590,14 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
     for (int i = 0; i < k_images; ++i) {
         QImage img(1600, 1600, QImage::Format_RGB32);
         img.fill(QColor::fromHsv((i * 15) % 360, 200, 200));
-        const auto path = dir.filePath(QStringLiteral("src_%1.png").arg(i));
+        const auto path = QString::fromStdString((dir.path / ("src_" + std::to_string(i) + ".png")).string());
         REQUIRE(img.save(path));
         sources.push_back(path);
     }
 
     std::filesystem::path thumbs;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(root / "library.db"));
+        DiskFacade facade(dir.path);
         thumbs = facade.media_root() / "thumbs";
         const auto result = seventhslide::test::wait_for_import(
             *facade.media(),
@@ -621,11 +618,8 @@ TEST_CASE("Tearing down the app does not wait for a thumbnail backlog", "[app][m
 
 TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    SessionFacade facade;
-    REQUIRE(facade.open_database(std::filesystem::path(dir.path().toStdString()) / "library.db"));
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
 
     using seventhslide::db::MediaKind;
     const auto videos = facade.media_root() / "videos";
@@ -670,11 +664,8 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
 
 TEST_CASE("A media listing looks at its files off the window's thread", "[app][media][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    SessionFacade facade;
-    REQUIRE(facade.open_database(std::filesystem::path(dir.path().toStdString()) / "library.db"));
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
 
     using seventhslide::db::MediaKind;
     const auto images = facade.media_root() / "images";
@@ -725,11 +716,8 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
 TEST_CASE("Media that arrives after its rows shows in them without reopening",
           "[app][media][thumbs]")
 {
-    seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    SessionFacade facade;
-    REQUIRE(facade.open_database(std::filesystem::path(dir.path().toStdString()) / "library.db"));
+    const seventhslide::test::TempDir dir;
+    DiskFacade facade(dir.path);
 
     // Named by the library, and not here yet.
     using seventhslide::db::MediaKind;
@@ -792,10 +780,8 @@ TEST_CASE("The media view mode can be set from QML and is remembered", "[app][me
 TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][media]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto base = std::filesystem::path(dir.path().toStdString());
-    const auto root = base / "media";
+    const seventhslide::test::TempDir dir;
+    const auto root = dir.path / "media";
 
     SessionFacade facade;
     facade.set_media_root(root);
@@ -805,9 +791,9 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
 
     std::filesystem::create_directories(root / "images");
     std::ofstream(root / "images" / "a.png") << "x";
-    std::ofstream(base / "outside.png") << "x";
+    std::ofstream(dir.path / "outside.png") << "x";
     std::error_code ec;
-    std::filesystem::create_symlink(base / "outside.png", root / "images" / "link.png", ec);
+    std::filesystem::create_symlink(dir.path / "outside.png", root / "images" / "link.png", ec);
     const bool linked = !ec;
 
     std::filesystem::path found;
@@ -827,13 +813,12 @@ TEST_CASE("Media files resolve from any thread, once the folder exists", "[app][
 TEST_CASE("Media files resolve by name inside the media folder only", "[app][media]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto root = std::filesystem::path(dir.path().toStdString()) / "media";
+    const seventhslide::test::TempDir dir;
+    const auto root = dir.path / "media";
     std::filesystem::create_directories(root / "videos");
     const auto video = root / "videos" / "Café Intro (1).mp4";
     std::ofstream(video) << "x";
-    std::ofstream(std::filesystem::path(dir.path().toStdString()) / "outside.mp4") << "x";
+    std::ofstream(dir.path / "outside.mp4") << "x";
 
     SessionFacade facade;
     facade.set_media_root(root);

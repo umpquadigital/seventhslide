@@ -4,7 +4,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "facade_all.hpp"
+#include "facade_helpers.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
@@ -43,6 +43,7 @@ using seventhslide::app::FontStore;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::FontRepository;
 using seventhslide::layout::FontStyle;
+using seventhslide::test::LibrariesFacade;
 using seventhslide::test::wait_until;
 
 namespace {
@@ -583,8 +584,7 @@ TEST_CASE("Files waiting for nothing to be live go when the program does", "[fon
     fs::path folder;
     std::size_t shipped = 0;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(dir.path / "data"));
+        LibrariesFacade facade(dir.path / "data");
         REQUIRE(seventhslide::test::took_shipped_fonts(*facade.open_library().database()));
         settle();
         folder = facade.media_root() / "fonts";

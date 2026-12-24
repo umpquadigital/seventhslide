@@ -131,11 +131,9 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
 TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
           "[app][preview][machine]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         auto* stacks = facade.library_show().stacks();
         CHECK(stacks->takeFadeMs() == 500);
         QSignalSpy changed(stacks, &StackController::takeFadeMsChanged);
@@ -151,8 +149,7 @@ TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
         CHECK(stacks->takeFadeMs() == seventhslide::model::k_min_take_fade_ms);
         REQUIRE(stacks->setTakeFadeMs(750).isEmpty());
     }
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     CHECK(restarted.library_show().stacks()->takeFadeMs() == 750);
 }
 

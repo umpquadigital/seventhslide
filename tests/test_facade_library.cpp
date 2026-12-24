@@ -410,14 +410,11 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
 
 TEST_CASE("A library opens on the Bible last used in it on this computer", "[app][bible]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const seventhslide::test::TempDir other_dir;
-    const auto path = dir.path / "library.db";
     qint64 web = 0;
     {
-        SessionFacade facade;
-        REQUIRE(facade.open_database(path));
+        DiskFacade facade(dir.path);
         const auto amp = facade.bible_repo()->import_bible("Amplified", "", {});
         web = facade.bible_repo()->import_bible("World English", "", {});
         facade.bibles()->refresh_bibles();
@@ -426,13 +423,11 @@ TEST_CASE("A library opens on the Bible last used in it on this computer", "[app
     }
     {
         // Another library keeps its own.
-        SessionFacade other;
-        REQUIRE(other.open_database(other_dir.path / "library.db"));
+        DiskFacade other(other_dir.path);
         const auto kjv = other.bible_repo()->import_bible("King James", "", {});
         REQUIRE(other.bibles()->selectBible(kjv));
     }
-    SessionFacade facade;
-    REQUIRE(facade.open_database(path));
+    DiskFacade facade(dir.path);
     CHECK(facade.bibles()->selectedBibleId() == web);
 }
 
@@ -1530,10 +1525,8 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
 
 TEST_CASE("A Bible is imported off the window's thread, and shows once it is in", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto* library = facade.bibles();
     // Let the shipped Bibles' copy (none in the tests) settle first.
     QTest::qWait(50);
@@ -1582,13 +1575,11 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
 
 TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     // Before the facade, so it goes after it: the facade holds the library's
     // fonts open, and Windows removes no file that is open.
     const seventhslide::test::TempDir tmp_dir;
     const auto& tmp = tmp_dir.path;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(tmp / "library.db"));
+    DiskFacade facade(tmp);
 
     std::filesystem::create_directories(tmp / "images");
     std::filesystem::create_directories(tmp / "videos");

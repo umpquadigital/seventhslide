@@ -91,10 +91,8 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
 
 TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     const auto save = [&facade](const QString& pin) {
         return facade.updateAppSettings({{QStringLiteral("remotePin"), pin},
                                          {QStringLiteral("organizationName"), pin}});
@@ -118,13 +116,11 @@ TEST_CASE("A remote PIN shorter than six digits is refused, and nothing is saved
 
 TEST_CASE("This computer's settings outlive a damaged machine.json, and a change lasts the run", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir tmp;
     const auto file = tmp.path / "machine.json";
     const auto set = [](bool on) { return QVariantMap{{QStringLiteral("remoteEnabled"), on}}; };
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
                                           {QStringLiteral("remotePin"), QStringLiteral("246810")}})
                     .isEmpty());
@@ -277,10 +273,8 @@ TEST_CASE("New settings, a take, a stack removed and a stack run out each set wh
 TEST_CASE("A library's folder is deleted only for its typed name, and only when it is the library's alone",
           "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     auto* libraries = facade.libraries();
     REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
     const auto kids = tmp.path / "libraries" / "kids";
@@ -331,12 +325,10 @@ TEST_CASE("A library's folder is deleted only for its typed name, and only when 
 TEST_CASE("A library deleted just after a video played from it has no file of it open",
           "[app][library][mpv]")
 {
-    seventhslide::test::ensure_qt_application();
     using seventhslide::render::MpvMediaPlayer;
     using namespace std::chrono_literals;
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     auto* libraries = facade.libraries();
     const auto first = libraries->activeLibraryId();
     REQUIRE(libraries->createLibrary(QStringLiteral("Kids")).isEmpty());
@@ -448,14 +440,12 @@ TEST_CASE("A damaged tokens file is told as damaged and left as it is", "[app][l
 
 TEST_CASE("An output switched off stays off after a restart, in its library only", "[app][library][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto stage_id = [](SessionFacade& f) {
         return f.library_show().outputSettings()->getOutputSettings(QStringLiteral("Stage")).value(QStringLiteral("id")).toString().toStdString();
     };
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
         REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
         REQUIRE_FALSE(facade.library_show().session().output_is_on(stage_id(facade)));
@@ -466,26 +456,22 @@ TEST_CASE("An output switched off stays off after a restart, in its library only
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
         CHECK_FALSE(facade.library_show().session().output_is_on(stage_id(facade)));
     }
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     CHECK_FALSE(restarted.library_show().session().output_is_on(stage_id(restarted)));
     CHECK(restarted.library_show().outputsOn()->rowCount() == 1);
     CHECK(restarted.library_show().outputs()->rowCount() == 2);
 
     REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
-    SessionFacade again;
-    REQUIRE(again.init_libraries(tmp.path));
+    LibrariesFacade again(tmp.path);
     CHECK(again.library_show().session().outputs_off().empty());
 }
 
 TEST_CASE("Only a library made here starts with an output; one opened keeps what it has",
           "[app][library][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         // Made at the first start: Main.
         REQUIRE(facade.library_show().outputs()->rowCount() == 1);
         CHECK(facade.library_show().session().outputs().front().name == "Main");
@@ -501,8 +487,7 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
         CHECK(facade.library_show().outputs()->rowCount() == 0);
         CHECK(facade.library_show().outputsOn()->rowCount() == 0);
     }
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     CHECK(restarted.library_show().outputs()->rowCount() == 0);
     CHECK(restarted.library_show().session().primary_output() == nullptr);
     // Nothing was written for it.
@@ -515,10 +500,8 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
 
 TEST_CASE("A library refuses an output past the most it may have", "[app][library][outputs]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     facade.library_show().session().outputs().resize(seventhslide::model::k_max_outputs);
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare"));
     CHECK(created.value(QStringLiteral("error")).toString().contains(QStringLiteral("at most 64 outputs")));
@@ -527,14 +510,11 @@ TEST_CASE("A library refuses an output past the most it may have", "[app][librar
 
 TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
-
     namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path& data_dir = tmp.path;
 
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(data_dir));
+    LibrariesFacade facade(data_dir);
     REQUIRE(facade.ready());
     REQUIRE(facade.libraries()->libraries().size() == 1);
     REQUIRE(facade.libraries()->activeLibraryId() == QStringLiteral("default"));
@@ -577,8 +557,7 @@ TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app]
 
     // The choice survives a restart.
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(data_dir));
+    LibrariesFacade restarted(data_dir);
     REQUIRE(restarted.libraries()->activeLibraryId() == QStringLiteral("kids"));
     REQUIRE(restarted.library()->songs()->rowCount() == 0);
 
@@ -622,7 +601,6 @@ bool holds_remote_settings(const nlohmann::json& settings)
 
 TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[app][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path data_dir = tmp.path;
@@ -630,8 +608,7 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     const fs::path kids = data_dir / "libraries" / "kids";
 
     // Saving writes the remote's to this computer and the rest to the library.
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(data_dir));
+    LibrariesFacade facade(data_dir);
     REQUIRE(facade
                 .updateAppSettings({{QStringLiteral("remoteEnabled"), true},
                                     {QStringLiteral("webRemoteEnabled"), false},
@@ -661,8 +638,7 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
     CHECK(facade.remotePin() == QStringLiteral("333333"));
     CHECK(facade.getAppSettings().value(QStringLiteral("organizationName")).toString()
           == QStringLiteral("Grace Church"));
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(data_dir));
+    LibrariesFacade restarted(data_dir);
     CHECK(restarted.remoteEnabled());
     CHECK_FALSE(restarted.webRemoteEnabled());
     CHECK(restarted.remotePin() == QStringLiteral("333333"));
@@ -672,13 +648,11 @@ TEST_CASE("SessionFacade keeps the web remote's settings on this computer", "[ap
 TEST_CASE("Where Listen plays is kept on this computer, and a save in a test opens no device",
           "[app][audio][libraries]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto listen_device = QStringLiteral("listenDevice");
     const auto listen_off = QStringLiteral("listenOff");
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         // The system's default device until picked.
         auto cur = facade.getAppSettings();
         CHECK(cur.value(listen_device).toString().isEmpty());
@@ -709,8 +683,7 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
     const auto library = library_settings(tmp.path / "libraries" / "default");
     CHECK_FALSE(library.contains(seventhslide::model::k_setting_listen_device));
     CHECK_FALSE(library.contains(seventhslide::model::k_setting_listen_off));
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     const auto kept = restarted.getAppSettings();
     CHECK(kept.value(listen_device).toString() == QStringLiteral("usb-headset"));
     CHECK_FALSE(kept.value(listen_off).toBool());
@@ -722,9 +695,8 @@ TEST_CASE("Where Listen plays is kept on this computer, and a save in a test ope
 TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libraries]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir tmp;
-    REQUIRE(tmp.isValid());
-    const std::filesystem::path data_dir = tmp.path().toStdString();
+    const seventhslide::test::TempDir tmp;
+    const auto& data_dir = tmp.path;
 
     const auto titles = [](const seventhslide::render::OutputWindowHost& host) {
         QStringList out;
@@ -958,10 +930,8 @@ TEST_CASE("A profile switch leaves a service's items as they are, and what they 
 TEST_CASE("Closing a library writes nothing to its style profile, and the next switch saves it",
           "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     const auto stored = [&](qint64 id) {
         return facade.open_library().profile_repository()->get(id)->data;
     };
@@ -1008,10 +978,8 @@ TEST_CASE("Closing a library writes nothing to its style profile, and the next s
 TEST_CASE("A library this computer only views opens read-only, and nothing is put right in it",
           "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
 
@@ -1163,10 +1131,8 @@ TEST_CASE("A viewed library made writable while open takes what opening it put r
 
 TEST_CASE("Whether a library opens read-only is asked of the library opening", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     std::vector<std::string> asked;
     facade.set_read_only_check([&](const std::string& id) {
@@ -1201,10 +1167,8 @@ TEST_CASE("A read-only library closing is not ready before it is not read-only",
 TEST_CASE("A library opened while another is active keeps its own outputs' settings here",
           "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(tmp.path));
+    LibrariesFacade facade(tmp.path);
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
 
     auto& switcher = static_cast<seventhslide::app::ILibrarySwitcher&>(facade);
@@ -1327,8 +1291,6 @@ TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][
 
 TEST_CASE("A library that will not open rolls back to the previous one", "[app][library]")
 {
-    seventhslide::test::ensure_qt_application();
-
     namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const fs::path& data_dir = tmp.path;
@@ -1346,8 +1308,7 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
         }
     } restore{data_dir};
 
-    SessionFacade facade;
-    REQUIRE(facade.init_libraries(data_dir));
+    LibrariesFacade facade(data_dir);
 
     (void)insert_song(facade, "Still Here", "[V1]\nline", "");
     facade.library()->refresh_songs();
@@ -1369,17 +1330,15 @@ TEST_CASE("A library that will not open rolls back to the previous one", "[app][
     REQUIRE(facade.library()->songs()->rowCount() == 1);
 
     // And the registry on disk agrees, so the next launch is fine too.
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(data_dir));
+    LibrariesFacade restarted(data_dir);
     REQUIRE(restarted.libraries()->activeLibraryId() == QStringLiteral("default"));
 }
 
 TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]")
 {
     seventhslide::test::ensure_qt_application();
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const auto path = std::filesystem::path(dir.filePath(QStringLiteral("broken.db")).toStdString());
+    const seventhslide::test::TempDir dir;
+    const auto path = dir.path / "broken.db";
 
     SessionFacade facade;
     REQUIRE(facade.open_database(path));
@@ -1565,10 +1524,8 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
 // so each one is fired here and its effect checked.
 TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     QSignalSpy session_changed(&facade.library_show(), &ShowConsole::sessionChanged);
     QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
 
@@ -1652,10 +1609,8 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
 TEST_CASE("Stack commands pass the model's refusal through and save only what it accepts",
           "[app][stacks]")
 {
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
+    DiskFacade facade(dir.path);
     auto* stacks = facade.library_show().stacks();
     const auto names = [stacks]() {
         QStringList out;
@@ -1701,8 +1656,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     CHECK(names() == QStringList{QStringLiteral("Lower Third"), start.front()});
 
     // Saved: a second session on the same library reads the same stacks.
-    SessionFacade again;
-    REQUIRE(again.open_database(dir.path / "library.db"));
+    DiskFacade again(dir.path);
     QStringList reread;
     for (const auto& row : again.library_show().stacks()->stacks()) {
         reread << row.toMap().value(QStringLiteral("name")).toString();
@@ -1764,7 +1718,6 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
           "[app][stacks][preview]")
 {
     using seventhslide::session::StackSide;
-    seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto row_of = [](SessionFacade& f, const QString& id) {
         for (const auto& row : f.library_show().stacks()->stacks()) {
@@ -1779,8 +1732,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     QString main;
     QString lower;
     {
-        SessionFacade facade;
-        REQUIRE(facade.init_libraries(tmp.path));
+        LibrariesFacade facade(tmp.path);
         auto* stacks = facade.library_show().stacks();
         main = stacks->stacks().front().toMap().value(QStringLiteral("id")).toString();
         lower = new_stack(facade, "Lower thirds", "layers");
@@ -1826,8 +1778,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
         CHECK(store.preview_stacks("kids").empty());
         CHECK(store.preview_stacks("default") == Ids{main.toStdString()});
     }
-    SessionFacade restarted;
-    REQUIRE(restarted.init_libraries(tmp.path));
+    LibrariesFacade restarted(tmp.path);
     CHECK(restarted.library_show().session().preview_stack_ids() == Ids{main.toStdString()});
 
     // Something cued is what taking the Preview away drops; what is live
@@ -1847,8 +1798,7 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     CHECK(restarted.library_show().session().find_stack(main.toStdString())->program.occupied());
     CHECK_FALSE(restarted.library_show().stacks()->previewCued(main));
 
-    SessionFacade again;
-    REQUIRE(again.init_libraries(tmp.path));
+    LibrariesFacade again(tmp.path);
     CHECK(again.library_show().session().preview_stack_ids().empty());
 }
 
@@ -1868,13 +1818,11 @@ TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stac
 
 TEST_CASE("A copy opened beside another leaves alone what may be the other's", "[app]")
 {
-    seventhslide::test::ensure_qt_application();
     namespace fs = std::filesystem;
     const seventhslide::test::TempDir tmp;
     const auto& data = tmp.path;
     {
-        SessionFacade first;
-        REQUIRE(first.init_libraries(data));
+        LibrariesFacade first(data);
         REQUIRE(first.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     }
     const auto library = data / "libraries" / "default";
@@ -1916,8 +1864,7 @@ TEST_CASE("A copy opened beside another leaves alone what may be the other's", "
     CHECK(seventhslide::test::file_bytes(data / "libraries.json") == list);
     CHECK(seventhslide::test::file_bytes(data / "machine.json") == machine);
 
-    SessionFacade again;
-    REQUIRE(again.init_libraries(data));
+    LibrariesFacade again(data);
     CHECK(again.libraries()->activeLibraryId() == QStringLiteral("default"));
     for (const auto& file : others) {
         CAPTURE(file);
