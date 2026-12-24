@@ -224,7 +224,8 @@ TEST_CASE("The Signage page lists the machines found on this network, and those 
     machines.refresh();
     CHECK(listed(machines, QStringLiteral("lobby")).value(QStringLiteral("found")) == false);
 
-    // Removed from the list: gone, with what was set for it.
+    // Removed from the list: gone, with its destinations. The program's
+    // routes stay.
     const auto program = facade.programs()->createProgram(QStringLiteral("Lobby")).value(QStringLiteral("id")).toLongLong();
     const auto hall_screen = add_to(machines, QStringLiteral("hall"), QStringLiteral("display"));
     REQUIRE_FALSE(hall_screen.isEmpty());
@@ -234,7 +235,17 @@ TEST_CASE("The Signage page lists the machines found on this network, and those 
     CHECK(listed(machines, QStringLiteral("hall")).isEmpty());
     CHECK_FALSE(repo.machine("hall").has_value());
     CHECK(repo.load_machine_destinations("hall").empty());
-    CHECK(repo.load_routes(program, "hall").empty());
+    CHECK(repo.load_routes(program, "hall").size() == 1);
+
+    // A destination or a Send that comes after goes too, with no row of the
+    // machine's beside it.
+    repo.save_machine_destination("hall", {{"id", "late"}, {"type", "display"}});
+    machines.refresh();
+    CHECK(repo.load_machine_destinations("hall").empty());
+    keep_send(*facade.open_library().database(), seventhslide::crypto::SigningKey::generate(), uid, "hall", {},
+              nullptr);
+    machines.refresh();
+    CHECK_FALSE(repo.newest_send("hall").has_value());
 
     // On a library this computer only views, it is listed and nothing more:
     // a machine removed is left for an editor to forget.
@@ -539,6 +550,8 @@ TEST_CASE_METHOD(Lobby,
     auto outputs = repo.load_outputs(program);
     REQUIRE(outputs.size() == 1);
     const auto main = QString::fromStdString(outputs.front().id);
+    // A route to a destination it doesn't have is none.
+    repo.set_routes(program, "lobby", {{"gone", outputs.front().id}});
 
     // Never sent there: each destination takes the output in its place, in
     // order, until either runs out.
@@ -610,7 +623,7 @@ TEST_CASE_METHOD(Lobby,
                             QVariantMap{{QStringLiteral("kind"), QStringLiteral("device")},
                                         {QStringLiteral("name"), QStringLiteral("/dev/video9")}}}})
                     .isEmpty());
-    CHECK(repo.load_routes(program, "lobby").empty());
+    CHECK_FALSE(repo.load_routes(program, "lobby").contains(dests.at(0).toStdString()));
     CHECK(repo.load_sources(program, "lobby").empty());
     REQUIRE(machines.send(program, machine, {{dests.at(0), side_id}, {dests.at(1), main}}, live).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return sends == 1; }, 10000));

@@ -20,9 +20,10 @@
 // computer's own destinations (``DestinationsController``), which are the
 // operator's. On a library this computer only views, nothing changes.
 //
-// A machine removed from the list takes its rows with it: the first computer
-// that edits the library to see the removal deletes them, and the deletion
-// syncs.
+// A machine removed from the list takes its row, its destinations and its
+// Sends with it: the first computer that edits the library to see the removal
+// deletes them, and the deletion syncs. Its routes and sources are the
+// programs', and stay.
 //
 // To any machine of the library, wherever it is, an editor sends a program
 // (``send``): the edition this computer makes of it as it stands here
@@ -157,9 +158,10 @@ public:
     /// What sending program ``program_id`` to ``machine`` asks:
     /// ``{outputs: [{id, name}], destinations: [{id, type, name, output}],
     /// sources: [{key, kind, name, mapped}], sourceChoices}``: the output
-    /// that drives each destination, as last sent (never sent there: each
-    /// takes the output in its place, in order), and the live sources that
-    /// want a device of the machine's own (``sources``, ``sourceChoices``).
+    /// that drives each destination, as last sent (sent to none of these
+    /// yet: each takes the output in its place, in order), and the live
+    /// sources that want a device of the machine's own (``sources``,
+    /// ``sourceChoices``).
     Q_INVOKABLE [[nodiscard]] QVariantMap sendPlan(qint64 program_id, const QString& machine);
 
     /// The live sources program ``program_id``'s entries name, and what
@@ -219,8 +221,9 @@ private:
     /// What the list is made from, of library ``uid``.
     [[nodiscard]] SignageMachineSources read_sources(db::SignageRepository& repo, const std::string& uid);
     [[nodiscard]] static Unsealed unseal(const db::SignageSendRow& row);
-    /// Let go of the rows of machines removed from the list.
-    void forget_removed(db::SignageRepository& repo, SignageMachineSources& sources);
+    /// Let go of the rows of machines removed from the list, whichever of its
+    /// rows a machine has.
+    void forget_removed(db::SignageRepository& repo, const SignageMachineSources& sources);
     /// ``machine`` as listed; null when it is not.
     [[nodiscard]] const SignageMachineRow* row_of(const std::string& machine) const;
 
