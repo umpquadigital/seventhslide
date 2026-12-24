@@ -22,12 +22,14 @@
 
 namespace seventhslide::render {
 
-void ScenePresenter::FadeClock::start(int ms)
+void ScenePresenter::FadeClock::start(int ms, double from)
 {
     duration_ms = ms;
     running = ms > 0;
-    reached = 0.0;
-    started = std::chrono::steady_clock::now();
+    reached = from;
+    started = std::chrono::steady_clock::now()
+              - std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                  std::chrono::duration<double, std::milli>(ms * from));
 }
 
 double ScenePresenter::FadeClock::fraction(std::chrono::nanoseconds grid)
@@ -830,7 +832,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             // Nothing was under it while a blank had it: what is now, it covers.
             layer.hides_below = was.current && was.current->is_blank
                 && was.current->background_blanks && it == previous.begin();
-            layer.background_clock.start(layer.background.last_spec().duration_ms);
+            // One that turned back has as long to go as it had come.
+            layer.background_clock.start(
+                layer.background.last_spec().duration_ms,
+                layer.background.progress() > 0.0 ? 1.0 - layer.background_clock.reached : 0.0);
         } else if (bg_action != FadePresentAction::Noop) {
             layer.background_clock.stop();
             layer.background.finish();
@@ -943,6 +948,7 @@ void ScenePresenter::set_fade_progress_for_test(double t)
                 layer.slide_ms > 0 ? std::min(1.0, layer.elapsed_ms / layer.slide_ms) : 1.0);
         }
         layer.background.set_progress(t);
+        layer.background_clock.reached = t;
     }
     bump();
 }
