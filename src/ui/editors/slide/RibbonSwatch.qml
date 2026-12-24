@@ -2,11 +2,9 @@ import QtQuick
 import SeventhSlide
 
 // A colour on the ribbon or the sidebar: a split button whose face is a glyph
-// over a bar of the colour. Either part opens the
-// app's colour picker. ``label`` is the quiet caption before it.
+// over a bar of the color. Either part opens the app's color picker.
 Row {
     id: swatch
-    property string label: ""
     property alias value: picker.value
     property alias dialogTitle: picker.dialogTitle
     property alias alpha: picker.alpha
@@ -24,17 +22,9 @@ Row {
         picker.openDialog()
     }
 
-    spacing: 6
     height: swatch.compact ? Style.btnCompactH : Style.ribbonH
     opacity: enabled ? 1 : Style.offOpacity
 
-    Text {
-        visible: swatch.label.length > 0
-        anchors.verticalCenter: parent.verticalCenter
-        text: swatch.label
-        color: Style.textCaption
-        font.pixelSize: swatch.compact ? Style.fontSmall : Style.ribbonCaption
-    }
     AppButton {
         id: button
         size: swatch.compact ? "compact" : "ribbon"

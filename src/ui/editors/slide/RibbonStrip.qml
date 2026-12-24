@@ -5,7 +5,7 @@ import SeventhSlide
 // Choices that belong together (align left / centre / right, B I U) as one
 // outlined strip, SegmentedControl's shape with icons or glyph labels, where
 // any number may be on. ``items``: [{id, icon, label, bold, italic,
-// underline, strike, on, hint}]; ``clicked(id)`` says which was pressed.
+// underline, on, hint}]; ``clicked(id)`` says which was pressed.
 Rectangle {
     id: strip
     property var items: []
@@ -70,7 +70,6 @@ Rectangle {
                     font.bold: !!cell.modelData.bold
                     font.italic: !!cell.modelData.italic
                     font.underline: !!cell.modelData.underline
-                    font.strikeout: !!cell.modelData.strike
                 }
                 HintTip {
                     text: cell.hint
