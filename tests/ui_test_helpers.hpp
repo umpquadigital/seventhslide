@@ -114,6 +114,19 @@ inline QList<QQuickItem*> visible_qml_items_of(QQuickItem* root, const char* typ
     return out;
 }
 
+/// The first control of QML type ``type`` on the row of ``panel`` labelled
+/// ``label``: the nearest item round the label that has one.
+inline QQuickItem* control_on_row(QQuickItem* panel, const char* label, const char* type)
+{
+    QQuickItem* row = visible_text_under(panel, QString::fromLatin1(label));
+    while (row != nullptr && visible_qml_items_of(row, type).isEmpty()) {
+        row = row->parentItem();
+    }
+    INFO(type << " on the row " << label);
+    REQUIRE(row != nullptr);
+    return visible_qml_items_of(row, type).front();
+}
+
 /// Whether ``object``'s QML type is ``type`` or one built on it (an
 /// IconToolButton is an AppButton).
 inline bool is_qml_type(const QObject* object, const char* type)
