@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "db_test_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "test_qt_app.hpp"
@@ -31,6 +32,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::FontStore;
 using seventhslide::db::FontRepository;
 using seventhslide::db::LibraryFont;
+using seventhslide::test::files_in;
 using seventhslide::test::fixture_font;
 using seventhslide::test::memory_library;
 
@@ -52,16 +54,6 @@ std::vector<std::string> names_of(const std::vector<LibraryFont>& fonts)
 {
     std::vector<std::string> out;
     std::ranges::transform(fonts, std::back_inserter(out), &LibraryFont::filename);
-    return out;
-}
-
-std::vector<fs::path> files_in(const fs::path& folder)
-{
-    std::vector<fs::path> out;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(folder, ec)) {
-        out.push_back(entry.path());
-    }
     return out;
 }
 

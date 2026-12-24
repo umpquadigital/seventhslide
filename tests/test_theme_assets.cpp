@@ -31,6 +31,7 @@ using seventhslide::app::OutputSettingsController;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ThemeController;
 using seventhslide::test::DiskFacade;
+using seventhslide::test::files_in;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
@@ -82,16 +83,6 @@ void give_background(ThemeController& themes, const QString& theme_id, const fs:
 {
     write_filler_file(src, bytes, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, file_url(src))).isEmpty());
-}
-
-std::vector<fs::path> files_in(const fs::path& dir)
-{
-    std::vector<fs::path> out;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        out.push_back(entry.path());
-    }
-    return out;
 }
 
 fs::path owned_file(const fs::path& media_root, const QString& url)

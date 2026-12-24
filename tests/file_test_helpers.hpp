@@ -1,9 +1,9 @@
 #pragma once
 
-// What the tests share to make the files they work on and read them back:
-// each fails the test when the file cannot be made or read. A test that reads
-// a file which may be missing, expecting nothing, or writes one without making
-// its folder, uses ``file_bytes`` and ``write_file_bytes``
+// What the tests share to make the files they work on and read them back, each
+// failing the test when the file cannot be made or read, and to list a folder.
+// A test that reads a file which may be missing, expecting nothing, or writes
+// one without making its folder, uses ``file_bytes`` and ``write_file_bytes``
 // (store_file_helpers.hpp), which check nothing.
 
 #include <catch2/catch_test_macros.hpp>
@@ -15,6 +15,8 @@
 #include <ios>
 #include <iterator>
 #include <string>
+#include <system_error>
+#include <vector>
 
 namespace seventhslide::test {
 
@@ -51,6 +53,17 @@ inline void write_filler_file(const std::filesystem::path& path, std::size_t siz
     }
     out.close();
     REQUIRE(out.good());
+}
+
+/// What is in ``folder``; none when it is not there.
+[[nodiscard]] inline std::vector<std::filesystem::path> files_in(const std::filesystem::path& folder)
+{
+    std::vector<std::filesystem::path> out;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+        out.push_back(entry.path());
+    }
+    return out;
 }
 
 }  // namespace seventhslide::test
