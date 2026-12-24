@@ -67,7 +67,6 @@ TEST_CASE("Blackmagic messages tell the two failures apart", "[render][bmd]")
 {
     // "No driver" and "driver but no card" are different problems with
     // different fixes, so they must never collapse into one string.
-    REQUIRE_FALSE(bmd_missing_message().isEmpty());
     REQUIRE_FALSE(bmd_no_device_message().isEmpty());
     REQUIRE(bmd_missing_message() != bmd_no_device_message());
     REQUIRE(bmd_missing_message().contains(QStringLiteral("Desktop Video")));
@@ -94,18 +93,6 @@ TEST_CASE("display modes are only offered for a device that exists", "[render][b
 
     REQUIRE(bmd_list_display_modes(QString()).empty());
     REQUIRE(bmd_list_display_modes(QStringLiteral("no-such-device")).empty());
-
-    for (const auto& d : bmd_list_devices()) {
-        const auto modes = bmd_list_display_modes(d.id);
-        // A device that can output must offer at least one mode to output in.
-        REQUIRE_FALSE(modes.empty());
-        for (const auto& m : modes) {
-            REQUIRE(m.key.size() == 4);  // the mode's four-character code
-            REQUIRE_FALSE(m.name.isEmpty());
-            REQUIRE(m.width > 0);
-            REQUIRE(m.height > 0);
-        }
-    }
 }
 
 // A driver answers only the interface ids of its own SDK release and those
