@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "fake_tool.hpp"
 #include "file_test_helpers.hpp"
 #include "http_stub.hpp"
 #include "silent_server.hpp"
@@ -14,13 +15,13 @@
 #include "ytdlp_updater.hpp"
 
 #include <QCoreApplication>
-#include <QCryptographicHash>
 #include <QDateTime>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUrl>
 
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/media/ytdlp.hpp>
 #include <seventhslide/platform/tools.hpp>
 
@@ -28,39 +29,22 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <string_view>
 #include <tuple>
 
 namespace fs = std::filesystem;
 using seventhslide::app::ToolsController;
 using seventhslide::app::YtdlpUpdater;
+using seventhslide::crypto::sha256_hex;
 using seventhslide::platform::ToolSource;
 using seventhslide::test::read_file;
+using seventhslide::test::tool_platform;
 
 namespace {
-
-// The updater plays this computer's own kind: a copy is found by its file
-// name (yt-dlp.exe on Windows), and on Linux and macOS by its execute bit,
-// which a Windows file system has none of.
-#if defined(_WIN32)
-constexpr std::string_view k_platform = "windows";
-#elif defined(__APPLE__)
-constexpr std::string_view k_platform = "macos";
-#else
-constexpr std::string_view k_platform = "linux";
-#endif
 
 /// The release's build for this computer: yt-dlp_linux, yt-dlp.exe, ...
 std::string release_asset()
 {
-    return seventhslide::media::ytdlp_release_asset(k_platform, "x86_64");
-}
-
-std::string sha256(const std::string& bytes)
-{
-    return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
-        .toHex()
-        .toStdString();
+    return seventhslide::media::ytdlp_release_asset(tool_platform(), "x86_64");
 }
 
 /// A release folder holding ``build`` as this computer's asset
@@ -71,9 +55,9 @@ void publish(const fs::path& release, const std::string& build, std::string list
     fs::create_directories(release);
     std::ofstream{release / release_asset(), std::ios::binary} << build;
     if (listed.empty()) {
-        listed = sha256(build);
+        listed = sha256_hex(build);
     }
-    std::ofstream{release / "SHA2-256SUMS"} << sha256("other") << "  yt-dlp_other\n"
+    std::ofstream{release / "SHA2-256SUMS"} << sha256_hex("other") << "  yt-dlp_other\n"
                                             << listed << "  " << release_asset() << "\n";
 }
 
@@ -86,13 +70,13 @@ struct Fixture {
         : tools([this] {
             seventhslide::test::ensure_qt_application();
             seventhslide::platform::ToolSearch search;
-            search.platform_id = std::string{k_platform};
+            search.platform_id = tool_platform();
             search.tools_dir = tmp.path / "tools";
             return search;
         }())
         , updater(*tools.ytdlp())
     {
-        updater.set_platform(std::string{k_platform}, "x86_64");
+        updater.set_platform(tool_platform(), "x86_64");
         updater.set_release_base(QUrl::fromLocalFile(
             QString::fromStdString((tmp.path / "release").string()) + QStringLiteral("/")));
         for (const char* key : {"tools/ytdlpChecked", "tools/ytdlpAutoCheck", "tools/ytdlpNewer",
@@ -117,6 +101,13 @@ struct Fixture {
         updater.update();
         REQUIRE(finished.wait(10000));
         return {finished[0][0].toBool(), finished[0][1].toString()};
+    }
+
+    /// Publish ``build``, and install it or update to it.
+    void install(const std::string& build)
+    {
+        publish(tmp.path / "release", build);
+        REQUIRE(update().first);
     }
 
     /// Wait for the versions an install reads (it finds the tools again)
@@ -155,8 +146,7 @@ TEST_CASE("A copy that matches the release is up to date; a newer release replac
           "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
 
     auto [ok, message] = f.update();
     CHECK(ok);
@@ -174,11 +164,10 @@ TEST_CASE("A download that does not match the published checksum is never used",
           "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
 
     // The release says one thing, and serves another.
-    publish(f.tmp.path / "release", k_build_b, sha256("something else"));
+    publish(f.tmp.path / "release", k_build_b, sha256_hex("something else"));
     const auto [ok, message] = f.update();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("checksum")));
@@ -189,8 +178,7 @@ TEST_CASE("A download that does not match the published checksum is never used",
 TEST_CASE("A check that gets no answer gives up, and says so", "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
 
     // A network that takes the request and never answers.
     seventhslide::test::SilentServer github;
@@ -235,7 +223,7 @@ TEST_CASE("A release with no build for this computer, or none at all, says so",
     CHECK(message.contains(QStringLiteral("Could not reach")));
 
     fs::create_directories(f.tmp.path / "release");
-    std::ofstream{f.tmp.path / "release" / "SHA2-256SUMS"} << sha256("x") << "  yt-dlp_other\n";
+    std::ofstream{f.tmp.path / "release" / "SHA2-256SUMS"} << sha256_hex("x") << "  yt-dlp_other\n";
     std::tie(ok, message) = f.update();
     CHECK_FALSE(ok);
     CHECK(message.contains(QString::fromStdString(release_asset())));
@@ -249,8 +237,7 @@ TEST_CASE("A release with no build for this computer, or none at all, says so",
 TEST_CASE("A check only asks: a newer build is installed by update alone", "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
     CHECK(f.updater.lastChecked().isValid());
 
     auto [ok, message] = f.check();
@@ -289,11 +276,10 @@ TEST_CASE("A check reads the newer build's version from where the release's addr
           "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
 
     // GitHub's latest/download/ answers with the release's own folder.
-    const std::string sums = sha256(k_build_b) + "  " + release_asset() + "\n";
+    const std::string sums = sha256_hex(k_build_b) + "  " + release_asset() + "\n";
     seventhslide::test::HttpStub folder(
         QByteArray("HTTP/1.1 200 OK\r\nContent-Length: ") + QByteArray::number(sums.size())
         + "\r\nConnection: close\r\n\r\n" + QByteArray::fromStdString(sums));
@@ -315,8 +301,7 @@ TEST_CASE("A check reads the newer build's version from where the release's addr
 TEST_CASE("A download waits for an install or update, never for a check", "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
     seventhslide::test::SilentServer github;
     f.updater.set_release_base(github.url());
     f.updater.set_transfer_timeout(std::chrono::milliseconds(500));
@@ -392,8 +377,7 @@ TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp]
     // Nothing to remove is no refusal.
     CHECK(f.updater.uninstall().isEmpty());
 
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
     REQUIRE(f.updater.installed());
     f.settle();
 
@@ -419,8 +403,7 @@ TEST_CASE("The app's own copy can be uninstalled, and installed again", "[ytdlp]
 TEST_CASE("The app's own copy is not uninstalled while anything runs it", "[ytdlp][updater]")
 {
     Fixture f;
-    publish(f.tmp.path / "release", k_build_a);
-    REQUIRE(f.update().first);
+    f.install(k_build_a);
 
     SECTION("a check")
     {
@@ -487,8 +470,7 @@ TEST_CASE("The status says what is news beside whether yt-dlp is installed",
     CHECK_FALSE(f.updater.failed());
 
     // Updated: news the page shows under the version.
-    publish(f.tmp.path / "release", k_build_b);
-    REQUIRE(f.update().first);
+    f.install(k_build_b);
     CHECK(f.updater.status() == QStringLiteral("Updated"));
     CHECK(f.updater.action() == QStringLiteral("update"));
 
