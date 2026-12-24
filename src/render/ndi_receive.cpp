@@ -32,7 +32,6 @@ NdiFinder::NdiFinder()
 {
     if (const auto* api = receiving_api()) {
         ndi::find_create_t create;
-        create.show_local_sources = true;
         finder_ = api->find_create_v2(&create);
     }
 }
