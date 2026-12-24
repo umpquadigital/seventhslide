@@ -71,7 +71,7 @@ struct ShapeAdjust {
     [[nodiscard]] bool operator==(const ShapeAdjust&) const noexcept = default;
 };
 
-// --- Which adjustments a kind actually uses (drives editor chrome) ---------
+// --- Which adjustments a kind uses -----------------------------------------
 
 [[nodiscard]] bool uses_corner(ShapeKind kind) noexcept;
 [[nodiscard]] bool uses_points(ShapeKind kind) noexcept;
