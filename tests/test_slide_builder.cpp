@@ -37,7 +37,6 @@ using seventhslide::devsupport::overlay_nonempty_flags;
 using seventhslide::build::pad_line_to_slide;
 using seventhslide::build::set_empty_slides;
 using seventhslide::model::ContentKind;
-using seventhslide::theme::ThemeSelection;
 using seventhslide::test::load_json;
 
 namespace {
@@ -479,8 +478,6 @@ TEST_CASE("SlideBuilder bible and empty kinds", "[session]")
 
 TEST_CASE("SlideBuilder theme chips resolve per-slide styles", "[session][theme_chips]")
 {
-    using seventhslide::model::ThemeEntry;
-
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -569,8 +566,6 @@ TEST_CASE("A verse either side of a theme chip is two sections", "[session][them
 // nothing (Previous), and leaves a theme to the service where it says Above.
 TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][theme_chips]")
 {
-    using seventhslide::model::ThemeEntry;
-
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -624,8 +619,6 @@ TEST_CASE("SlideBuilder theme chips follow the change before them", "[session][t
 
 TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][follow]")
 {
-    using seventhslide::model::ThemeEntry;
-
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -702,8 +695,6 @@ TEST_CASE("follow lines display past a theme chip", "[session][theme_chips][foll
 
 TEST_CASE("title upcoming lines display past a theme chip", "[session][theme_chips][follow]")
 {
-    using seventhslide::model::ThemeEntry;
-
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";
@@ -877,8 +868,6 @@ TEST_CASE("A title design's boxes keep their paragraphs and words' effects", "[s
 
 TEST_CASE("paging does not mix active lines across a theme chip", "[session][theme_chips]")
 {
-    using seventhslide::model::ThemeEntry;
-
     OutputConfig oc;
     oc.name = "Main";
     oc.id = "out-main";

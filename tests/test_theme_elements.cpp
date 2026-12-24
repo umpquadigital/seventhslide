@@ -17,7 +17,6 @@
 #include <vector>
 
 using seventhslide::freeform::ObjectType;
-using seventhslide::model::OutputConfig;
 using seventhslide::theme::Element;
 using seventhslide::theme::ElementBinding;
 using seventhslide::theme::ElementContext;

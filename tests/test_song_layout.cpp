@@ -18,8 +18,6 @@
 #include <string>
 
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::ITextMeasurer;
-using seventhslide::layout::FontStyle;
 using seventhslide::layout::SlideGrouper;
 using seventhslide::layout::build_line_to_slide;
 using seventhslide::build::compute_song_layout;

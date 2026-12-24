@@ -23,7 +23,6 @@ using nlohmann::json;
 using seventhslide::build::LayoutLine;
 using seventhslide::build::LayoutResult;
 using seventhslide::layout::SlideGroup;
-using seventhslide::layout::WidthMeasurer;
 using seventhslide::build::balance_strength_from_percent;
 using seventhslide::build::even_one_slide;
 using seventhslide::build::even_slide_lines;

@@ -150,7 +150,6 @@ TEST_CASE("Every design context is one kind of theme's", "[theme][kinds]")
     CHECK(seventhslide::theme::primary_context(ThemeKind::Bible) == ElementContext::Bible);
     CHECK(seventhslide::theme::primary_context(ThemeKind::Media) == ElementContext::Image);
 
-    using seventhslide::theme::ThemeCategory;
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Song) == ThemeKind::Song);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Bible) == ThemeKind::Bible);
     CHECK(seventhslide::theme::text_kind_of(ThemeCategory::Media) == ThemeKind::Media);

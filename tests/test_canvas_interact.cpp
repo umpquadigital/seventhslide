@@ -20,7 +20,6 @@ using seventhslide::canvas::clamp_rect;
 using seventhslide::canvas::geometry_from_drag;
 using seventhslide::canvas::hit_handle;
 using seventhslide::canvas::hit_object;
-using seventhslide::canvas::k_min_height;
 using seventhslide::canvas::k_min_width;
 using seventhslide::canvas::nearest_snap;
 using seventhslide::canvas::point_in_rect;

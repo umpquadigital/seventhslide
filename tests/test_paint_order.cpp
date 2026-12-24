@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::scene::ChangeOrder;
 using seventhslide::scene::PaintPart;
 using seventhslide::scene::PaintSide;
 using seventhslide::scene::PaintStep;

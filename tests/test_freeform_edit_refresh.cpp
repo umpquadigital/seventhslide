@@ -25,7 +25,6 @@
 namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
 namespace CanvasDistributeQml = seventhslide::app::CanvasDistributeQml;
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
-namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;

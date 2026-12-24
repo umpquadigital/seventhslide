@@ -20,7 +20,6 @@ using seventhslide::build::BibleCitationStyle;
 using seventhslide::build::BibleOutputSlides;
 using seventhslide::build::BibleVerseChunks;
 using seventhslide::build::BibleVerseInput;
-using seventhslide::layout::ITextMeasurer;
 using seventhslide::layout::FontStyle;
 using seventhslide::build::bible_text_measurer;
 using seventhslide::build::build_bible_slides_for_output;

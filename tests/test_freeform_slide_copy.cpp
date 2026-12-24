@@ -15,11 +15,9 @@
 #include <string>
 #include <vector>
 
-using seventhslide::freeform::Deck;
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::Slide;
-using seventhslide::freeform::SlideBackgroundKind;
 using seventhslide::freeform::duplicate_slide;
 using seventhslide::freeform::find_deck;
 using seventhslide::freeform::normalize;

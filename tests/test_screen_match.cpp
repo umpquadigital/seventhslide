@@ -20,7 +20,6 @@ using seventhslide::render::follow_key_moves;
 using seventhslide::render::identity_key;
 using seventhslide::render::key_bounds;
 using seventhslide::render::key_identity;
-using seventhslide::render::KeyMove;
 using seventhslide::render::match_screen_index;
 using seventhslide::render::same_monitor;
 using seventhslide::render::ScreenFacts;

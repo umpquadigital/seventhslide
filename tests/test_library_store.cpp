@@ -35,7 +35,6 @@ using Catch::Matchers::ContainsSubstring;
 using seventhslide::link::LibraryStore;
 using namespace seventhslide::test::link_fixture;
 using seventhslide::test::FaultPlan;
-using seventhslide::test::FaultRule;
 using seventhslide::test::FaultStore;
 using seventhslide::test::StoreOp;
 using seventhslide::test::wait_until;
