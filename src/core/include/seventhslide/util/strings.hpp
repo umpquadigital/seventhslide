@@ -220,19 +220,6 @@ struct BraceSpan {
     return out;
 }
 
-/// The words of ``s`` joined by single spaces: trimmed, runs collapsed.
-[[nodiscard]] inline std::string collapse_ws(std::string_view s)
-{
-    std::string out;
-    for (const auto word : split_ws(s)) {
-        if (!out.empty()) {
-            out.push_back(' ');
-        }
-        out.append(word);
-    }
-    return out;
-}
-
 /// ``split_ws`` as owned strings.
 [[nodiscard]] inline std::vector<std::string> split_words(std::string_view s)
 {
@@ -269,6 +256,12 @@ template <class Range>
         out += part;
     }
     return out;
+}
+
+/// The words of ``s`` joined by single spaces: trimmed, runs collapsed.
+[[nodiscard]] inline std::string collapse_ws(std::string_view s)
+{
+    return join(split_ws(s), " ");
 }
 
 /// The integer ``s`` starts with, read the way ``std::stoi`` reads it (leading
