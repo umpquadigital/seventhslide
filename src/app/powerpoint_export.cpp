@@ -3,12 +3,12 @@
 
 #include "powerpoint_export.hpp"
 
+#include <seventhslide/util/numbers.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QCoreApplication>
 
 #include <algorithm>
-#include <charconv>
 #include <string>
 #include <system_error>
 
@@ -25,20 +25,6 @@ namespace seventhslide::app::powerpoint {
 namespace {
 
 namespace fs = std::filesystem;
-
-/// ``text`` as a number when it is all digits; nullopt otherwise.
-std::optional<int> whole_number(std::string_view text)
-{
-    if (text.empty() || !std::all_of(text.begin(), text.end(), [](char c) { return util::is_digit(c); })) {
-        return std::nullopt;
-    }
-    int value = 0;
-    const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (ec != std::errc{} || end != text.data() + text.size()) {
-        return std::nullopt;
-    }
-    return value;
-}
 
 #if defined(_WIN32)
 
@@ -184,9 +170,9 @@ std::optional<double> progress_of(std::string_view line)
     if (space == std::string_view::npos) {
         return std::nullopt;
     }
-    const auto done = whole_number(line.substr(0, space));
-    const auto count = whole_number(line.substr(space + 1));
-    if (!done || !count || *count <= 0) {
+    const auto done = util::number_of<int>(line.substr(0, space));
+    const auto count = util::number_of<int>(line.substr(space + 1));
+    if (!done || !count || *done < 0 || *count <= 0) {
         return std::nullopt;
     }
     return std::clamp(static_cast<double>(*done) / static_cast<double>(*count), 0.0, 1.0);
@@ -211,7 +197,7 @@ std::vector<SlidePicture> slide_pictures(const fs::path& out_dir)
         if (path.extension() != ".png") {
             continue;
         }
-        if (const auto number = whole_number(path.stem().string()); number && *number > 0) {
+        if (const auto number = util::number_of<int>(path.stem().string()); number && *number > 0) {
             out.push_back({*number, path});
         }
     }

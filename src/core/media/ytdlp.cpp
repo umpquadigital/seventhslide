@@ -6,7 +6,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <charconv>
 #include <set>
 
 namespace seventhslide::media {
@@ -24,17 +23,6 @@ double number_or(const nlohmann::json& j, const char* key)
 {
     const auto it = j.find(key);
     return it != j.end() && it->is_number() ? it->get<double>() : 0.0;
-}
-
-/// A number yt-dlp's template printed, or nullopt for "NA" and the like.
-std::optional<double> number_of(std::string_view word)
-{
-    double value = 0.0;
-    const auto result = std::from_chars(word.data(), word.data() + word.size(), value);
-    if (result.ec != std::errc{} || result.ptr != word.data() + word.size()) {
-        return std::nullopt;
-    }
-    return value;
 }
 
 /// ``value`` when it is one of ``allowed``, else the first of them: nothing
@@ -160,14 +148,16 @@ std::optional<double> YtdlpProgress::read(std::string_view line)
     if (parts.size() < 7 || parts[0] != k_ytdlp_progress_tag) {
         return std::nullopt;
     }
-    const auto downloaded = number_of(parts[1]);
+    // yt-dlp prints "NA" for a number it does not have.
+    const auto number = util::number_of<double>;
+    const auto downloaded = number(parts[1]);
     if (!downloaded) {
         return std::nullopt;
     }
-    const double stream_total = number_of(parts[2]).value_or(number_of(parts[3]).value_or(0.0));
-    const double item_total = number_of(parts[4]).value_or(0.0);
-    const int index = util::int_from(number_of(parts[5]).value_or(1.0)).value_or(1);
-    const int count = std::max(1, util::int_from(number_of(parts[6]).value_or(1.0)).value_or(1));
+    const double stream_total = number(parts[2]).value_or(number(parts[3]).value_or(0.0));
+    const double item_total = number(parts[4]).value_or(0.0);
+    const int index = util::int_from(number(parts[5]).value_or(1.0)).value_or(1);
+    const int count = std::max(1, util::int_from(number(parts[6]).value_or(1.0)).value_or(1));
 
     if (index != item_) {
         item_ = index;

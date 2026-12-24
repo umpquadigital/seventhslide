@@ -4,14 +4,17 @@
 // program's output) made a whole number. A cast of a double to an integer type
 // that cannot hold it is undefined behaviour, so every such conversion goes
 // through ``int_from``, which says when the value does not fit
-// (``tools/json_int_casts.py`` checks for casts that skip it).
+// (``tools/json_int_casts.py`` checks for casts that skip it). Text that has to
+// be a number and nothing else is read by ``number_of``.
 //
 // Plain C++20 (no Qt).
 
+#include <charconv>
 #include <concepts>
-#include <cstdint>
 #include <limits>
 #include <optional>
+#include <string_view>
+#include <system_error>
 
 namespace seventhslide::util {
 
@@ -30,6 +33,18 @@ template <std::integral Int = int>
         return std::nullopt;
     }
     return static_cast<Int>(v);
+}
+
+/// The number the whole of ``text`` is, as ``std::from_chars`` reads one (no
+/// spaces, no plus sign); nullopt for anything else, or a number ``T`` cannot
+/// hold.
+template <class T>
+[[nodiscard]] std::optional<T> number_of(std::string_view text) noexcept
+{
+    T value{};
+    const auto* const end = text.data() + text.size();
+    const auto [at, ec] = std::from_chars(text.data(), end, value);
+    return ec == std::errc{} && at == end ? std::optional(value) : std::nullopt;
 }
 
 }  // namespace seventhslide::util

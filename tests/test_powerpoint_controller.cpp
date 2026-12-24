@@ -114,6 +114,7 @@ TEST_CASE("A slide's progress line says how far PowerPoint is", "[app][powerpoin
     CHECK(powerpoint::progress_of("SSSLIDE 3 12") == 0.25);
     CHECK(powerpoint::progress_of("  SSSLIDE 12 12\r") == 1.0);
     CHECK_FALSE(powerpoint::progress_of("SSSLIDE 3 0"));
+    CHECK_FALSE(powerpoint::progress_of("SSSLIDE -5 10"));
     CHECK_FALSE(powerpoint::progress_of("SSSLIDE three 12"));
     CHECK_FALSE(powerpoint::progress_of("SSSLIDE 3"));
     CHECK_FALSE(powerpoint::progress_of("Slide 3 of 12"));
