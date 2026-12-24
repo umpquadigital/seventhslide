@@ -69,9 +69,7 @@ WorldState in_step()
              {"founder", "m0"}, {"node1", "m1"}, {"node2", "m2"}}) {
         NodeRead n;
         n.name = name;
-        n.hello = "hello-" + name;
         n.machine = machine;
-        n.founder = name == "founder";
         n.holds = true;
         n.live = true;
         n.joined = true;
@@ -86,7 +84,7 @@ WorldState in_step()
         s.nodes.push_back(n);
         Life life;
         life.name = name;
-        life.hello = n.hello;
+        life.hello = "hello-" + name;
         life.machines = {machine};
         s.lives.push_back(life);
         s.listed[machine] = {false, seventhslide::sync::k_all_files};
@@ -423,8 +421,6 @@ TEST_CASE("The judge finds each cause", "[world]")
         s = in_step();
         NodeRead left;
         left.name = "node3";
-        left.hello = "hello-node3";
-        left.left = true;
         s.nodes.push_back(left);
         Life life;
         life.name = "node3";

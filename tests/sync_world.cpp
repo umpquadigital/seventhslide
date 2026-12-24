@@ -367,7 +367,6 @@ public:
                 live_.push_back(i);
                 live_machines_.insert(n.machine);
             }
-            by_hello_[n.hello] = i;
         }
         for (std::size_t i = 0; i < s.lives.size(); ++i) {
             for (const auto& m : s.lives[i].machines) {
@@ -503,12 +502,6 @@ public:
         return c.over && (c.threw.empty() || c.fault == Fault::LandedThenFails);
     }
 
-    [[nodiscard]] std::optional<std::size_t> node_of_hello(const std::string& hello) const
-    {
-        const auto it = by_hello_.find(hello);
-        return it == by_hello_.end() ? std::nullopt : std::optional(it->second);
-    }
-
 private:
     /// The newest whole snapshot a live store holds, and its parts.
     void newest_snapshot()
@@ -543,7 +536,6 @@ private:
         const auto p = parts_of(path);
         LostFile file{path, {}, {}};
         struct Copy {
-            std::filesystem::path root;
             Time from;
             std::optional<Time> to;
         };
@@ -608,7 +600,7 @@ private:
                 return std::nullopt;  // the product ended it, or it is there and not whole
             }
             file.ended_by.push_back(c->root.string() + ": " + end->second);
-            copies.push_back({c->root, c->ended, end->first});
+            copies.push_back({c->ended, end->first});
         }
         if (copies.empty()) {
             return std::nullopt;
@@ -632,7 +624,6 @@ private:
     const WorldState& s_;
     std::vector<std::size_t> live_;
     std::set<std::string> live_machines_;
-    std::map<std::string, std::size_t> by_hello_;
     std::map<std::string, std::size_t> life_of_machine_;
     std::map<std::string, std::vector<const Call*>> calls_by_path_;
     std::vector<const Call*> drops_;
@@ -1116,9 +1107,6 @@ struct World::Impl {
         int list_tries = 0;
         Time list_tried;
         int join_looks_moved = 0;
-        bool left = false;
-        bool removed = false;
-        std::string left_machine;
         /// The machine id each of its leaves left under.
         std::vector<std::string> leaves;
         std::vector<std::string> machines;
@@ -1142,7 +1130,6 @@ struct World::Impl {
     /// What ends after some events: a pause, a fault, a hold.
     struct Later {
         std::size_t at = 0;
-        int node = 0;
         std::function<void()> act;
     };
 
@@ -1161,7 +1148,6 @@ struct World::Impl {
     /// LandedThenFails is of it.
     int last_fault = 0;
     bool healed = false;
-    bool ended = false;
     /// When the world's deadline ends (``WorldConfig::deadline_ms``), and
     /// the part of it the events leave for ``finish``.
     std::optional<Time> end_by;
@@ -1467,8 +1453,6 @@ struct World::Impl {
             }
             s.window.reset();
             s.state = Slot::State::Member;
-            s.left = false;
-            s.removed = false;
             s.not_held = false;
             s.machines.push_back(joined.library->machine());
             follow_library(s);
@@ -1535,7 +1519,7 @@ struct World::Impl {
             }
             auto& s = nodes[static_cast<std::size_t>(*at)];
             s.host->node().link().shared().hold_reading = [] { return true; };
-            later.push_back({i + 1, *at, [this, n = *at] {
+            later.push_back({i + 1, [this, n = *at] {
                                  if (nodes[static_cast<std::size_t>(n)].host->running()) {
                                      nodes[static_cast<std::size_t>(n)].host->node().link().shared().hold_reading = nullptr;
                                  }
@@ -1548,7 +1532,7 @@ struct World::Impl {
                 return "skipped";
             }
             nodes[static_cast<std::size_t>(*at)].host->node().set_paused(true);
-            later.push_back({i + static_cast<std::size_t>(e.lasting), *at, [this, n = *at] {
+            later.push_back({i + static_cast<std::size_t>(e.lasting), [this, n = *at] {
                                  if (nodes[static_cast<std::size_t>(n)].host->running()) {
                                      nodes[static_cast<std::size_t>(n)].host->node().set_paused(false);
                                  }
@@ -1643,7 +1627,7 @@ struct World::Impl {
             faults.add({.ops = {StoreOp::ReadPart}, .stores = {StoreRole::Link}, .fault = Fault::Held}),
         };
         f.held_rules.insert(f.held_rules.end(), rules.begin(), rules.end());
-        later.push_back({i + static_cast<std::size_t>(lasting), 0, [this, rules] {
+        later.push_back({i + static_cast<std::size_t>(lasting), [this, rules] {
                              for (const int r : rules) {
                                  nodes[0].host->faults().remove(r);
                                  std::erase(nodes[0].held_rules, r);
@@ -1699,8 +1683,6 @@ struct World::Impl {
                                                 },
                                                 within(ms(3000)));
         let_go_for_good(s);
-        s.left = true;
-        s.left_machine = machine;
         s.leaves.push_back(machine);
         return s.host->name() + (heard ? "" : ", not heard");
     }
@@ -1745,8 +1727,6 @@ struct World::Impl {
             },
             within(ms(5000)));
         let_go_for_good(s);
-        s.removed = true;
-        s.left_machine = machine;
         return s.host->name() + (knows ? "" : ", not known there");
     }
 
@@ -1783,7 +1763,7 @@ struct World::Impl {
         switch (e.fault) {
         case FaultKind::UnlistableMembers: {
             auto scope = std::make_shared<Scoped>(unlistable(plan, "members/"));
-            later.push_back({until, *at, [scope] { scope->end(); }});
+            later.push_back({until, [scope] { scope->end(); }});
             return s.host->name();
         }
         case FaultKind::UnlistableAny:
@@ -1834,7 +1814,7 @@ struct World::Impl {
             s.landed_restarted = false;
             return s.host->name();
         }
-        later.push_back({until, *at, [this, n = *at, rules] {
+        later.push_back({until, [this, n = *at, rules] {
                              for (const int r : rules) {
                                  nodes[static_cast<std::size_t>(n)].host->faults().remove(r);
                              }
@@ -2065,14 +2045,6 @@ struct World::Impl {
         for (auto& s : nodes) {
             NodeRead n;
             n.name = s.host->name();
-            n.hello = s.host->hello();
-            n.founder = s.founder;
-            n.left = s.left;
-            n.removed = s.removed;
-            if (s.left) {
-                const auto it = state.listed.find(s.left_machine);
-                n.leave_arrived = it != state.listed.end() && it->second.removed;
-            }
             for (const auto& m : s.leaves) {
                 const auto it = state.listed.find(m);
                 if (it == state.listed.end() || !it->second.removed) {
@@ -2095,8 +2067,6 @@ struct World::Impl {
                     n.waiting_on.push_back(w.machine);
                 }
                 n.applied = report.applied;
-                n.busy = s.host->node().busy();
-                n.others_lack_own = s.host->node().link().others_lack_own();
                 n.trouble = s.host->node().link().trouble(uid);
                 n.store = read_store(l->root());
                 if (auto* db = window(s); db != nullptr && n.joined) {
@@ -2105,13 +2075,6 @@ struct World::Impl {
                     n.counter = counter.empty() ? 0 : std::atoll(counter.c_str());
                     library.forget(order::Aspect::Counter);  // every computer edits
                     n.library = std::move(library);
-                }
-            }
-            if (s.host->running()) {
-                for (const auto* p : s.host->node().link().peers()) {
-                    if (p->ready()) {
-                        n.ready_peers.push_back(p->machine());
-                    }
                 }
             }
             state.nodes.push_back(std::move(n));
@@ -2245,7 +2208,6 @@ struct World::Impl {
             result.trace = trace(result);
         }
         result.took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-        ended = true;
         return result;
     }
 
