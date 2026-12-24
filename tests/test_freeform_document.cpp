@@ -1818,11 +1818,9 @@ TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
         }
         return out;
     };
-    const auto same_spans = [](const std::vector<CueSpan>& a, const std::vector<CueSpan>& b) {
-        return std::ranges::equal(a, b, [](const CueSpan& x, const CueSpan& y) {
-            return x.slide_index == y.slide_index && x.first_cue == y.first_cue
-                   && x.last_cue == y.last_cue;
-        });
+    const auto same_span = [](const CueSpan& x, const CueSpan& y) {
+        return x.slide_index == y.slide_index && x.first_cue == y.first_cue
+               && x.last_cue == y.last_cue;
     };
     const auto same_rows = [](const std::vector<ListRow>& a, const std::vector<ListRow>& b) {
         return std::ranges::equal(a, b, [](const ListRow& x, const ListRow& y) {
@@ -1845,13 +1843,12 @@ TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
         doc.line_control = line_control;
         for (const auto& map : maps) {
             deck.line_to_slide = map;
-            const auto spans = seventhslide::freeform::deck_spans(doc, deck);
-            CHECK(same_spans(spans, spans_by_slide(doc, deck)));
+            const auto spans = spans_by_slide(doc, deck);
             CHECK(same_rows(deck_list_rows(doc, deck), rows_by_slide(doc, deck)));
             for (int s = 0; s < deck.slide_count(); ++s) {
                 const auto one = seventhslide::freeform::span_of(doc, deck, s);
                 REQUIRE(one);
-                CHECK(same_spans({*one}, {spans[static_cast<std::size_t>(s)]}));
+                CHECK(same_span(*one, spans[static_cast<std::size_t>(s)]));
             }
             CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, -1));
             CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, deck.slide_count()));

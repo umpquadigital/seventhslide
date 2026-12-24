@@ -1197,8 +1197,8 @@ TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
     REQUIRE(doc.line_control);
     REQUIRE(doc.cues.size() == 8);
     REQUIRE(doc.decks.size() == 2);
-    REQUIRE(seventhslide::freeform::deck_spans(doc, doc.decks[0]).size() == 2);
-    REQUIRE(seventhslide::freeform::deck_spans(doc, doc.decks[1]).size() == 4);
+    REQUIRE(doc.decks[0].slide_count() == 2);
+    REQUIRE(doc.decks[1].slide_count() == 4);
 
     REQUIRE_FALSE(cues->setLineControl(false).isEmpty());
     REQUIRE(cues->lineControl());

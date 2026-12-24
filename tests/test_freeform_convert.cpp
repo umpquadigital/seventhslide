@@ -27,7 +27,7 @@ using seventhslide::freeform::compile;
 using seventhslide::scene::FreeformConvertOptions;
 using seventhslide::freeform::ObjectType;
 using seventhslide::freeform::deck_list_rows;
-using seventhslide::freeform::deck_spans;
+using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
 using seventhslide::freeform::ListRowKind;
@@ -726,10 +726,10 @@ TEST_CASE("document_from_build owns only active lines in the cue map", "[freefor
     REQUIRE(doc.decks[0].line_to_slide[2] == 2);
     REQUIRE(doc.decks[0].line_to_slide[3] == 3);
 
-    const auto spans = deck_spans(doc, doc.decks[0]);
-    REQUIRE_FALSE(spans.empty());
-    REQUIRE(spans[0].first_cue == 0);
-    REQUIRE(spans[0].last_cue == 0);
+    const auto span = span_of(doc, doc.decks[0], 0);
+    REQUIRE(span);
+    REQUIRE(span->first_cue == 0);
+    REQUIRE(span->last_cue == 0);
 
     const auto rows = deck_list_rows(doc, doc.decks[0]);
     int cues_on_slide0 = 0;
@@ -1372,11 +1372,11 @@ TEST_CASE("document_from_build keeps the title cue on the title slide", "[freefo
     REQUIRE(std::is_sorted(map.begin(), map.end()));
     REQUIRE(map.back() == deck.slide_count() - 1);
     // Every slide is reachable: cues are spread over the deck, not piled on one.
-    const auto spans = deck_spans(doc, deck);
-    REQUIRE(static_cast<int>(spans.size()) == deck.slide_count());
-    for (const auto& span : spans) {
-        INFO("slide " << span.slide_index);
-        REQUIRE(span.last_cue >= span.first_cue);
+    for (int s = 0; s < deck.slide_count(); ++s) {
+        INFO("slide " << s);
+        const auto span = span_of(doc, deck, s);
+        REQUIRE(span);
+        REQUIRE(span->last_cue >= span->first_cue);
     }
 }
 
