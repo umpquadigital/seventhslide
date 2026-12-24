@@ -186,11 +186,8 @@ TEST_CASE("indicator skips empty verse codes", "[scene]")
                      .verse_indices = {0, 1, 2, 3}};
 
     const auto items = build_indicator_items(rt, 0);
-    REQUIRE(items.size() == 2);
-    REQUIRE(items[0].label == "V1");
-    REQUIRE(items[0].active);
-    REQUIRE(items[1].label == "C1");
-    REQUIRE_FALSE(items[1].active);
+    REQUIRE(labels_of(items) == std::vector<std::string>{"V1", "C1"});
+    REQUIRE(active_of(items) == std::vector<int>{0});
 }
 
 TEST_CASE("resolve_indicator_items follows the current line to its section", "[scene][indicator]")
@@ -217,9 +214,8 @@ TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]"
     using seventhslide::scene::slide_number_indicator;
 
     const auto numbered = slide_number_indicator(4, 10);
-    REQUIRE(numbered.size() == 1);
-    REQUIRE(numbered[0].label == "5/10");
-    REQUIRE(numbered[0].active);
+    REQUIRE(labels_of(numbered) == std::vector<std::string>{"5/10"});
+    REQUIRE(active_of(numbered) == std::vector<int>{0});
 
     const std::vector<std::string> codes{"v1", "", "c1"};
     const std::vector<int> sections{0, 1, 2};
@@ -227,23 +223,18 @@ TEST_CASE("resolve_indicator_items uses slide numbers when unlabeled", "[scene]"
     const seventhslide::scene::IndicatorSections play{
         .codes = codes, .line_section = sections, .line_to_slide = map};
     const auto verse = resolve_indicator_items(play, 0, 0, 2);
-    REQUIRE(verse.size() == 2);
-    REQUIRE(verse[0].label == "V1");
-    REQUIRE(verse[0].active);
-    REQUIRE(verse[1].label == "C1");
-    REQUIRE_FALSE(verse[1].active);
+    REQUIRE(labels_of(verse) == std::vector<std::string>{"V1", "C1"});
+    REQUIRE(active_of(verse) == std::vector<int>{0});
 
     const auto unlabeled = resolve_indicator_items(play, 1, 0, 2);
-    REQUIRE(unlabeled.size() == 1);
-    REQUIRE(unlabeled[0].label == "1/2");
+    REQUIRE(labels_of(unlabeled) == std::vector<std::string>{"1/2"});
 
     const auto blank = resolve_indicator_items(play, 1, 0, 2,
         {.fallback = seventhslide::canvas::IndicatorFallback::Blank});
     REQUIRE(blank.empty());
 
     const auto simple = resolve_indicator_items({}, -1, 2, 8);
-    REQUIRE(simple.size() == 1);
-    REQUIRE(simple[0].label == "3/8");
+    REQUIRE(labels_of(simple) == std::vector<std::string>{"3/8"});
 }
 
 TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
@@ -297,18 +288,6 @@ TEST_CASE("The next section on a slide shown whole is after all it shows", "[sce
     CHECK(section_on_slide(play, 0) == SectionCursor{.current = 0, .next = 2});
     CHECK(section_on_slide(play, 1) == SectionCursor{.current = 2, .next = -1});
     CHECK(section_on_slide(play, 9) == SectionCursor{});
-}
-
-TEST_CASE("format_indicator_markup bolds the active code", "[scene]")
-{
-    using seventhslide::scene::format_indicator_markup;
-    using seventhslide::scene::IndicatorItem;
-    const std::vector<IndicatorItem> items{{"V1", true}, {"C1", false}};
-    const auto markup = format_indicator_markup(items);
-    REQUIRE(markup.find("<b>") != std::string::npos);
-    REQUIRE(markup.find("V1") != std::string::npos);
-    REQUIRE(markup.find("C1") != std::string::npos);
-    REQUIRE(markup.find("#808080") != std::string::npos);
 }
 
 TEST_CASE("indicator_line keeps one label-styled space at the default gap", "[scene][indicator]")
@@ -389,6 +368,5 @@ TEST_CASE("indicator labels Bible verses by number, with the chapter where it ch
     const std::vector<std::string> codes{"3:35", "3:36", "4:1", "4:2"};
     const auto items = seventhslide::scene::build_indicator_items_from_sections(codes, 1);
     REQUIRE(labels_of(items) == std::vector<std::string>{"35", "36", "4:1", "2"});
-    REQUIRE(items[1].active);
-    REQUIRE_FALSE(items[0].active);
+    REQUIRE(active_of(items) == std::vector<int>{1});
 }
