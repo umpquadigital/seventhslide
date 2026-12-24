@@ -11,16 +11,8 @@
 // The client names each command and its arguments where it sends them
 // (`send('slide.goTo', { line })`, or `command(...)` in a well, which adds the
 // side), so they can be read here.
-//
-//     node commands.mjs
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const top = path.resolve(here, '..', '..');
-const read = (rel) => fs.readFileSync(path.join(top, rel), 'utf8');
+import { clientFiles, read } from './tree.mjs';
 
 /** The API's commands: wire name to its arguments. */
 function schemaCommands() {
@@ -41,10 +33,9 @@ function enumerator(name) {
 
 /** The client's modules, without their comments. */
 function clientModules() {
-  const dir = 'src/remote/web/js';
-  return fs.readdirSync(path.join(top, dir)).map((file) => ({
+  return clientFiles('js').map(({ file, text }) => ({
     file,
-    js: read(path.join(dir, file))
+    js: text
       .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
       .replace(/^\s*\/\/.*$/gm, ''),
   }));
@@ -167,10 +158,4 @@ export function checkCommands() {
     }
   }
   return problems;
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const problems = checkCommands();
-  for (const p of problems) console.error(p);
-  process.exit(problems.length ? 1 : 0);
 }
