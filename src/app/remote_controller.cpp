@@ -204,8 +204,8 @@ void RemoteController::wire_facade_signals()
 
 void RemoteController::apply_settings()
 {
-    const bool want = facade_.remoteEnabled();
-    const int want_port = facade_.remotePort();
+    const bool want = facade_.remote_enabled();
+    const int want_port = facade_.remote_port();
 
     if (!want) {
         if (server_.running()) {
@@ -219,14 +219,14 @@ void RemoteController::apply_settings()
     if (server_.running() && started_port_ == want_port) {
         // Only the PIN and the web remote's switch can have moved; no need to
         // drop the listening socket, or the programs using the API.
-        server_.set_pin(facade_.remotePin());
+        server_.set_pin(facade_.remote_pin());
         server_.set_web_remote(facade_.webRemoteEnabled());
         return;
     }
 
     remote::RemoteServer::Config cfg;
     cfg.port = static_cast<quint16>(want_port);
-    cfg.pin = facade_.remotePin();
+    cfg.pin = facade_.remote_pin();
     cfg.web_remote = facade_.webRemoteEnabled();
     if (server_.start(cfg)) {
         started_port_ = server_.port();
@@ -239,7 +239,7 @@ void RemoteController::apply_settings()
 QStringList RemoteController::joinUrls() const
 {
     return facade_.list_remote_candidate_urls(server_.running() ? server_.port()
-                                                             : facade_.remotePort());
+                                                             : facade_.remote_port());
 }
 
 library::ApiTokenStore* RemoteController::token_store() const

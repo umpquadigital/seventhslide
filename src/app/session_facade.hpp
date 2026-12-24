@@ -96,10 +96,6 @@ namespace seventhslide::build {
 struct SlideBuildInput;
 }
 
-namespace seventhslide::freeform {
-struct Document;
-}
-
 namespace seventhslide::scene {
 struct FreeformConvertOptions;
 }
@@ -160,15 +156,11 @@ class SessionFacade : public QObject,
     /// Why sync is off, for the Sync page; empty while it is
     /// not (and in tests without sync).
     Q_PROPERTY(QString syncOff READ syncOff NOTIFY syncOffChanged)
-    /// Whether the API is on: the server runs.
-    Q_PROPERTY(bool remoteEnabled READ remoteEnabled NOTIFY appSettingsChanged)
     /// Whether the API serves the web remote too, as saved; kept while the
     /// API is off.
     Q_PROPERTY(bool webRemoteEnabled READ webRemoteEnabled NOTIFY appSettingsChanged)
-    Q_PROPERTY(int remotePort READ remotePort NOTIFY appSettingsChanged)
     /// The port the remote uses unless told otherwise.
     Q_PROPERTY(int defaultRemotePort READ defaultRemotePort CONSTANT)
-    Q_PROPERTY(QString remotePin READ remotePin NOTIFY appSettingsChanged)
     /// How receivers on other computers take this one's NDI sources: "auto",
     /// "rudp", "udp", "multi_tcp" or "tcp" (single TCP).
     Q_PROPERTY(QString ndiTransport READ ndiTransport NOTIFY appSettingsChanged)
@@ -264,7 +256,6 @@ public:
     /// In-memory DB. Tests only: the app never substitutes one for a library
     /// that failed to open (that would silently lose the session's work).
     bool open_memory_database();
-    /// Why the library could not be opened; empty while it is open.
     [[nodiscard]] QString databaseError() const { return ready_ ? QString() : open_library_.last_error(); }
     /// Skip DB; install the library show's outputs directly (tests /
     /// headless). None is allowed.
@@ -293,12 +284,8 @@ public:
     void watch_sound_devices(std::unique_ptr<audio::DeviceWatch> watch);
 
     // --- Shows ---
-    /// The library show: the open library's services on this computer's
-    /// outputs, and what the web remote works.
     [[nodiscard]] ShowConsole& library_show() noexcept { return *library_console_; }
     [[nodiscard]] const ShowConsole& library_show() const noexcept { return *library_console_; }
-    /// The show the operator works: the second show while one is open, else
-    /// the library show.
     [[nodiscard]] ShowConsole& shown_show() noexcept;
     [[nodiscard]] ShowConsole* libraryShow() noexcept { return library_console_.get(); }
     [[nodiscard]] ShowConsole* shownShow() noexcept { return &shown_show(); }
@@ -357,7 +344,8 @@ public:
     /// The library's media files came or went: what waits for them, or plays
     /// them, looks again.
     void files_changed();
-    [[nodiscard]] bool remoteEnabled() const noexcept
+    /// Whether the API is on: the server runs.
+    [[nodiscard]] bool remote_enabled() const noexcept
     {
         return open_library_.machine_settings().remote_enabled;
     }
@@ -365,7 +353,7 @@ public:
     {
         return open_library_.machine_settings().web_remote_enabled;
     }
-    [[nodiscard]] int remotePort() const noexcept
+    [[nodiscard]] int remote_port() const noexcept
     {
         return open_library_.machine_settings().remote_port;
     }
@@ -375,7 +363,7 @@ public:
     {
         return model::normalize_remote_port(port);
     }
-    [[nodiscard]] QString remotePin() const
+    [[nodiscard]] QString remote_pin() const
     {
         return QString::fromStdString(open_library_.machine_settings().remote_pin);
     }
@@ -385,8 +373,6 @@ public:
     /// The library show's setup: its outputs, stacks and theme priority, and
     /// the key this computer keeps its own things under.
     [[nodiscard]] LibrarySetup& library_setup() noexcept { return library_setup_; }
-    /// What every show draws and plays with.
-    [[nodiscard]] LibraryResources& resources() noexcept { return resources_; }
     [[nodiscard]] db::SongRepository* song_repo() noexcept;
     [[nodiscard]] db::ServiceRepository* service_repo() noexcept;
     [[nodiscard]] db::BibleRepository* bible_repo() noexcept;
