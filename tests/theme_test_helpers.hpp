@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -300,6 +301,22 @@ inline nlohmann::json every_transition(const model::Transition& spec)
         all[std::string(theme::to_string(ctx))] = spec;
     }
     return all;
+}
+
+/// A song's ``theme_map`` with one arrangement, played in ``order``, whose
+/// theme chips pick ``chips`` (a chip's name to its picks) on ``output``.
+[[nodiscard]] inline nlohmann::json chip_pack(std::string order,
+                                              const std::map<std::string, nlohmann::json>& chips,
+                                              const std::string& output = "out-main")
+{
+    nlohmann::json picks = nlohmann::json::object();
+    for (const auto& [chip, pick] : chips) {
+        picks[chip][output]["song"] = pick;
+    }
+    nlohmann::json arrangement = {{"id", "a1"}, {"name", "Default"}};
+    arrangement["order"] = std::move(order);
+    arrangement["chips"] = std::move(picks);
+    return {{"active", "a1"}, {"arrangements", nlohmann::json::array({std::move(arrangement)})}};
 }
 
 /// Paint ``set`` as ``oc``'s look: each kind's text theme, holding its kind's
