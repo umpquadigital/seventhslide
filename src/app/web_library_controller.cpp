@@ -6,7 +6,6 @@
 #include "open_library.hpp"
 
 #include <seventhslide/db/search_text.hpp>
-#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/web_page.hpp>
 
 #include <nlohmann/json.hpp>
