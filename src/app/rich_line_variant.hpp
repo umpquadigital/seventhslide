@@ -19,16 +19,11 @@
 
 namespace seventhslide::app {
 
-[[nodiscard]] inline bool rich_span_styled(const model::TextSpan& sp) noexcept
-{
-    return sp.style.has_inline_style();
-}
-
 [[nodiscard]] inline bool rich_lines_styled(const std::vector<model::RichLine>& lines) noexcept
 {
     for (const auto& line : lines) {
         for (const auto& sp : line) {
-            if (rich_span_styled(sp)) {
+            if (sp.style.has_inline_style()) {
                 return true;
             }
         }

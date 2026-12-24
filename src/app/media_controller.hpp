@@ -222,7 +222,8 @@ public:
                                    const QStringList& local_paths,
                                    qint64 folder_id = -1);
 
-    /// Sync brought Freeform documents' own files: what shows them looks again.
+    /// Sync brought Freeform documents' own files, or thumbnails of their
+    /// videos were made: what shows them looks again.
     void own_media_arrived();
 
     /// MediaImporter::ImportNote.
@@ -338,8 +339,6 @@ private:
         std::optional<freeform::OwnMedia> own;
     };
     [[nodiscard]] std::optional<MediaPlace> place_of(db::MediaKind kind, const std::string& ref) const;
-    /// ``kind``'s browser built again (``FolderLibrary::rebuild_browser``).
-    void rebuild_media_browser(db::MediaKind kind);
     /// The shown folder's files of ``kind`` that match the search, as
     /// ``db::list_media`` lists them; then the ones not known since the
     /// registry was last read are looked at and their thumbnails warmed.

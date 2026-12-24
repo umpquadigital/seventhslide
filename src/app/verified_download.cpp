@@ -20,11 +20,6 @@ QString path_text(const std::filesystem::path& path)
     return QString::fromStdU16String(path.u16string());
 }
 
-int timeout_ms(std::chrono::milliseconds timeout)
-{
-    return static_cast<int>(timeout.count());
-}
-
 } // namespace
 
 VerifiedDownload::VerifiedDownload(QNetworkAccessManager& network, Spec spec, QObject* parent)
@@ -57,7 +52,7 @@ void VerifiedDownload::start()
         return;
     }
     QNetworkRequest request = spec_.request;
-    request.setTransferTimeout(timeout_ms(spec_.timeout));
+    request.setTransferTimeout(spec_.timeout);
     QNetworkReply* reply = network_.get(request);
     reply_ = reply;
     connect(reply, &QNetworkReply::readyRead, this, &VerifiedDownload::on_data);
@@ -162,7 +157,7 @@ QNetworkReply* get_small(QNetworkAccessManager& network,
                          qint64 max_bytes,
                          std::chrono::milliseconds timeout)
 {
-    request.setTransferTimeout(timeout_ms(timeout));
+    request.setTransferTimeout(timeout);
     QNetworkReply* reply = network.get(request);
     QObject::connect(reply, &QNetworkReply::downloadProgress, reply,
                      [reply, max_bytes](qint64 received, qint64) {
