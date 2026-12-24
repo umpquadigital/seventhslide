@@ -158,19 +158,17 @@ SignageMachinesController::Unsealed SignageMachinesController::unseal(const db::
     }
 }
 
-void SignageMachinesController::forget_removed(db::SignageRepository& repo, SignageMachineSources& sources)
+void SignageMachinesController::forget_removed(db::SignageRepository& repo, const SignageMachineSources& sources)
 {
     if (!sources.members || !editable()) {
         return;
     }
-    std::erase_if(sources.recorded, [&](const auto& row) {
-        const auto* m = sources.members->find(row.first);
-        if (m == nullptr || !m->removed) {
-            return false;
+    for (const auto& machine : repo.machines_with_rows()) {
+        const auto* m = sources.members->find(machine);
+        if (m != nullptr && m->removed) {
+            repo.forget_machine(machine);
         }
-        repo.forget_machine(row.first);
-        return true;
-    });
+    }
 }
 
 const SignageMachineRow* SignageMachinesController::row_of(const std::string& machine) const
@@ -205,9 +203,13 @@ try {
     const auto& destinations = list.all();
     const auto titles = list.titles();
     auto routes = repo.load_routes(program_id, m);
-    // Never sent there: each destination with a picture takes the output in
-    // its place among them, in order, until either runs out; a sound device
-    // plays the first output's sound.
+    // A route to a destination the machine doesn't have shows nothing there.
+    std::erase_if(routes, [&](const auto& route) {
+        return std::ranges::none_of(destinations, [&](const auto& d) { return d.id.toStdString() == route.first; });
+    });
+    // Sent to none of these yet: each destination with a picture takes the
+    // output in its place among them, in order, until either runs out; a sound
+    // device plays the first output's sound.
     if (routes.empty() && !outputs.empty()) {
         std::size_t next = 0;
         for (const auto& d : destinations) {

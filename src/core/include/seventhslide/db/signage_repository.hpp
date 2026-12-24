@@ -141,8 +141,11 @@ public:
     /// Keep ``machine``'s name and hardware, when they differ from its row
     /// (``reported_at`` is written with them); whether anything was written.
     bool record_machine(const model::SignageMachine& machine);
-    /// Take machine ``machine_id``'s row, destinations, routes, sources and
-    /// Sends away: it is no longer a member.
+    /// Every machine id with something ``forget_machine`` takes away, in order.
+    [[nodiscard]] std::vector<std::string> machines_with_rows();
+    /// Take machine ``machine_id``'s row, destinations and Sends away: it is
+    /// no longer a member. A program's routes and sources on it are the
+    /// program's, and stay.
     void forget_machine(std::string_view machine_id);
 
     // --- Sends ---

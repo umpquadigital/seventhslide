@@ -535,11 +535,21 @@ bool SignageRepository::record_machine(const model::SignageMachine& machine)
     return true;
 }
 
+std::vector<std::string> SignageRepository::machines_with_rows()
+{
+    auto q = exec(db_,
+                  QStringLiteral("SELECT machine_id FROM signage_machines "
+                                 "UNION SELECT machine_id FROM signage_destinations "
+                                 "UNION SELECT machine_id FROM signage_sends "
+                                 "ORDER BY machine_id"),
+                  {}, "list the machines with rows");
+    return rows_of(q, [](const QSqlQuery& row) { return row.value(0).toString().toStdString(); });
+}
+
 void SignageRepository::forget_machine(std::string_view machine_id)
 {
     Transaction tx(db_);
-    for (const auto* table :
-         {"signage_routes", "signage_destinations", "signage_sources", "signage_sends", "signage_machines"}) {
+    for (const auto* table : {"signage_destinations", "signage_sends", "signage_machines"}) {
         exec(db_, QStringLiteral("DELETE FROM %1 WHERE machine_id = ?").arg(QLatin1StringView(table)),
              {sql_text(machine_id)}, "forget a signage machine");
     }

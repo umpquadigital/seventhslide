@@ -332,17 +332,32 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
     repo.set_source(program.id, "lobby", "ndi:CAM (1)", nullptr);
     CHECK(repo.load_sources(program.id, "lobby").empty());
 
-    // A program deleted takes its routes and sources; the machine keeps its
-    // destinations, and forgetting it takes the rest.
     repo.set_source(program.id, "lobby", "ndi:CAM (1)", {{"kind", "ndi"}, {"name", "CAM (1)"}});
+    // A machine forgotten goes with its destinations and Sends, and each is
+    // enough to list it. The program's routes and sources stay.
+    using Ids = std::vector<std::string>;
+    REQUIRE(repo.machine("lobby").has_value());
+    CHECK(repo.machines_with_rows() == Ids{"lobby"});
+    repo.save_machine_destination("porch", screen);
+    repo.add_send({.uid = "s1", .machine_id = "yard", .sent_at = "2026-12-01T09:00:00Z", .sender = "church",
+                   .send = "{}", .edition = {}});
+    CHECK(repo.machines_with_rows() == Ids{"lobby", "porch", "yard"});
+    for (const auto* machine : {"lobby", "porch", "yard"}) {
+        repo.forget_machine(machine);
+    }
+    CHECK(repo.machines_with_rows().empty());
+    CHECK(repo.load_routes(program.id, "lobby").size() == 1);
+    CHECK(repo.load_sources(program.id, "lobby").size() == 1);
+
+    // A program deleted takes its routes and sources; the machine keeps its
+    // destinations.
+    REQUIRE(repo.record_machine(lobby));
+    repo.save_machine_destination("lobby", screen);
     REQUIRE(repo.delete_program(program.id));
     CHECK(db.query_int("SELECT COUNT(*) FROM signage_routes", -1) == 0);
     CHECK(db.query_int("SELECT COUNT(*) FROM signage_sources", -1) == 0);
     CHECK(repo.load_machine_destinations("lobby").size() == 1);
     CHECK(repo.machine("lobby").has_value());
-    repo.forget_machine("lobby");
-    CHECK(db.query_int("SELECT COUNT(*) FROM signage_destinations", -1) == 0);
-    CHECK_FALSE(repo.machine("lobby").has_value());
 }
 
 TEST_CASE("A machine's hardware reads back what it has, and leaves out what it is not", "[db][signage]")
